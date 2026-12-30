@@ -1,6 +1,7 @@
 /** Convex core distance and penetration in the xy plane. */
 import { COLLISION_DEFAULTS } from '@danielsimonjr/physjs-core';
 import { add, dot, length, neg, scale, sub, unit, type Vec } from './vector';
+import { rememberSimplex, type PlanarPair, type SimplexWork } from './simplex-cache';
 
 type Vertices = readonly number[][];
 
@@ -16,7 +17,8 @@ function boundary(vertices: Vertices, sign: number) {
       b = vertices[offset]!;
     if (sign * (a[1]! - b[1]!) < 0 || (a[1] === b[1] && sign * (a[0]! - b[0]!) < 0)) offset = i;
   }
-  const at = (i: number) => vertices[(offset + i) % vertices.length]!;
+  const index = (i: number) => (offset + i) % vertices.length;
+  const at = (i: number) => vertices[index(i)]!;
   const count = vertices.length === 1 ? 0 : vertices.length;
   const direction = (i: number) => {
     if (i >= count) return Infinity;
@@ -25,7 +27,44 @@ function boundary(vertices: Vertices, sign: number) {
     const angle = Math.atan2(sign * (b[1]! - a[1]!), sign * (b[0]! - a[0]!));
     return angle < 0 ? angle + 2 * Math.PI : angle;
   };
-  return { at, direction, count };
+  return { at, index, direction, count };
+}
+
+/** Reproject the last Minkowski edge onto the new transforms. The resulting
+ * segment is always inside the difference. Its closest point is globally
+ * optimal only if both witnesses lie on opposing support planes. */
+function projectEdge(a: Vertices, b: Vertices, pairs: readonly PlanarPair[]) {
+  const [i, j] = pairs[0]!;
+  let coreA = a[i]!,
+    coreB = b[j]!;
+  if (pairs.length > 1) {
+    const [k, l] = pairs[1]!;
+    const u = sub(a[k]!, coreA),
+      v = sub(b[l]!, coreB);
+    const edge = sub(u, v);
+    const squared = dot(edge, edge);
+    if (!squared) return;
+    const t = Math.max(0, Math.min(1, -dot(sub(coreA, coreB), edge) / squared));
+    coreA = add(coreA, scale(u, t));
+    coreB = add(coreB, scale(v, t));
+  }
+  const span = sub(coreB, coreA);
+  const gap = length(span);
+  if (!(gap > COLLISION_DEFAULTS.tolerance) || !Number.isFinite(gap)) return;
+  const normal = scale(span, 1 / gap);
+  const slack = Math.min(
+    0.01 * COLLISION_DEFAULTS.tolerance,
+    64 * Number.EPSILON * Math.max(1, gap)
+  );
+  const supports = (vertices: Vertices, p: Vec, sign: number) => {
+    for (const q of vertices) {
+      const gain = (q[0]! - p[0]!) * normal[0]! + (q[1]! - p[1]!) * normal[1]!;
+      if (!(sign * gain <= slack)) return false;
+    }
+    return true;
+  };
+  if (!supports(a, coreA, 1) || !supports(b, coreB, -1)) return;
+  return { gap, normal, coreA, coreB };
 }
 
 /**
@@ -33,7 +72,18 @@ function boundary(vertices: Vertices, sign: number) {
  * from the origin to its boundary is the core gap outside and the minimum
  * translation depth inside. Interpolate both witnesses on the same edge.
  */
-export function planarCores(a: Vertices, b: Vertices) {
+export function planarCores(a: Vertices, b: Vertices, work?: SimplexWork) {
+  if (work?.seed?.kind === 'planar') {
+    work.stats.iterations++;
+    const answer = projectEdge(a, b, work.seed.pairs);
+    if (answer) {
+      work.stats.warmStarts++;
+      rememberSimplex(work, work.seed);
+      return answer;
+    }
+    work.stats.fallbacks++;
+  }
+  let best: readonly PlanarPair[] | undefined;
   const A = boundary(a, 1),
     B = boundary(b, -1);
   let i = 0,
@@ -45,6 +95,9 @@ export function planarCores(a: Vertices, b: Vertices) {
     positiveSide = false;
   let outward = [0, 1, 0];
   while (i < A.count || j < B.count) {
+    if (work) work.stats.iterations++;
+    const fromA = i,
+      fromB = j;
     const pa = A.at(i),
       pb = B.at(j);
     const da = A.direction(i),
@@ -65,6 +118,11 @@ export function planarCores(a: Vertices, b: Vertices) {
     const d2 = dot(closest, closest);
     if (d2 >= squared) continue;
     squared = d2;
+    if (work) {
+      const first: PlanarPair = [A.index(fromA), B.index(fromB)];
+      const last: PlanarPair = [A.index(i), B.index(j)];
+      best = t === 0 ? [first] : t === 1 ? [last] : [first, last];
+    }
     coreA = add(pa, scale(u, t));
     coreB = add(pb, scale(v, t));
     outward = scale([edge[1]!, -edge[0]!, 0], 1 / Math.sqrt(norm2));
@@ -74,6 +132,8 @@ export function planarCores(a: Vertices, b: Vertices) {
   // Degenerate cores have no interior.
   const penetration = inside && positiveSide;
   const normal = unit(penetration ? d : neg(d), COLLISION_DEFAULTS.tolerance) ?? outward;
+  if (work && best && !penetration && distance > COLLISION_DEFAULTS.tolerance)
+    rememberSimplex(work, { kind: 'planar', pairs: best });
   return { normal, gap: penetration ? -distance : distance, coreA, coreB };
 }
 

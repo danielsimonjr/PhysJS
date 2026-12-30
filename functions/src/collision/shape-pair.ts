@@ -15,7 +15,10 @@ import { shapeProxy, type Proxy } from './proxy';
 import { rigidMotion, rigidSweep } from './rigid-sweep';
 import { validateShape } from './shapes';
 import { sweep } from './sweep';
+import { beginSimplex, finishSimplex, type SimplexCache } from './simplex-cache';
 import { add, scale, sub, type Vec } from './vector';
+
+export { createSimplexCache, type SimplexCache, type SimplexCacheStats } from './simplex-cache';
 
 /** Geometry and placement of a shape for a pair query. */
 export interface ShapePose {
@@ -50,8 +53,18 @@ export interface ShapeDistance {
   readonly pointB: number[];
 }
 
+/** Options for a convex pair distance query. */
+export interface ShapeDistanceOptions {
+  /** Include both sweep radii (default), or measure the underlying cores. */
+  readonly useRadii?: boolean;
+  /** Reuse a separating simplex across successive queries. */
+  readonly cache?: SimplexCache;
+}
+
 /** Bounds and tolerances for a search for first contact. */
 export interface ImpactOptions {
+  /** Reuse a separating simplex across samples and successive queries. */
+  readonly cache?: SimplexCache;
   /** End of the search interval in [0,1]. Defaults to one. */
   readonly maxFraction?: number;
   /** Desired non-negative gap at first approach, metres. Defaults to zero. */
@@ -122,17 +135,24 @@ function report(near: Proximity, origin: Vec, dims: number): ShapeDistance {
 export function shapeDistance(
   a: ShapePose,
   b: ShapePose,
-  options: { readonly useRadii?: boolean } = {}
+  options: ShapeDistanceOptions = {}
 ): ShapeDistance {
   if (options.useRadii !== undefined && typeof options.useRadii !== 'boolean')
     throw new TypeError('useRadii must be boolean');
   const { left, right, dims, origin } = pair(a, b);
   const core = (p: Proxy) => (options.useRadii === false ? { ...p, radius: 0 } : p);
-  return report(
-    proximity(core(shapeProxy(left.shape, left.pose)), core(shapeProxy(right.shape, right.pose))),
+  const work = beginSimplex(options.cache, left.shape, right.shape);
+  const result = report(
+    proximity(
+      core(shapeProxy(left.shape, left.pose)),
+      core(shapeProxy(right.shape, right.pose)),
+      work
+    ),
     origin,
     dims
   );
+  finishSimplex(work);
+  return result;
 }
 
 /** Earliest approach of two independently translating and rotating shapes.
@@ -169,24 +189,31 @@ export function timeOfImpact(
   }
   const A = motion(a, left),
     B = motion(b, right);
+  const work = beginSimplex(options.cache, left.shape, right.shape);
   // The fixed-orientation kernel solves in the frame translating with B.
   const turning = A.angle > 0 || B.angle > 0;
   const hit = turning
-    ? rigidSweep(A, B, margin, limit)
+    ? rigidSweep(A, B, margin, limit, false, undefined, work)
     : sweep(
         A.shape,
         A.pose,
         finite(sub(A.move, B.move)),
         shapeProxy(B.shape, B.pose),
         margin,
-        limit
+        limit,
+        work
       );
-  if (!hit) return;
+  if (!hit) {
+    finishSimplex(work);
+    return;
+  }
   const { near, fraction } = hit;
   const offset = turning ? origin : add(origin, scale(B.move, fraction));
-  return {
+  const result = {
     ...report(near, offset, dims),
     fraction,
     initialOverlap: fraction === 0 && near.separation < -COLLISION_DEFAULTS.tolerance,
   };
+  finishSimplex(work);
+  return result;
 }

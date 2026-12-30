@@ -2,6 +2,7 @@ import { COLLISION_DEFAULTS, type ShapeDescriptor } from '@danielsimonjr/physjs-
 import type { Pose } from './pose';
 import { shapeProxy, type Proxy } from './proxy';
 import { proximity } from './narrowphase';
+import type { SimplexWork } from './simplex-cache';
 import { add, dot, scale } from './vector';
 
 /** Conservative advancement of a fixed-orientation convex shape relative to a stationary target. */
@@ -11,14 +12,16 @@ export function sweep(
   v: number[],
   target: Proxy,
   skin = 0,
-  limit = 1
+  limit = 1,
+  work?: SimplexWork
 ) {
   return sweepProxy(
     (fraction) => shapeProxy(shape, { ...pose, position: add(pose.position, scale(v, fraction)) }),
     v,
     target,
     skin,
-    limit
+    limit,
+    work
   );
 }
 
@@ -28,13 +31,14 @@ export function sweepProxy(
   v: number[],
   target: Proxy,
   skin = 0,
-  limit = 1
+  limit = 1,
+  work?: SimplexWork
 ) {
   let fraction = 0;
   const { maxIterations, tolerance } = COLLISION_DEFAULTS;
   for (let i = 0; i < maxIterations; i++) {
     const probe = probeAt(fraction);
-    const near = proximity(probe, target);
+    const near = proximity(probe, target, work);
     const closing = dot(v, near.normal);
     const gap = near.separation - skin;
     if (gap <= tolerance) return { fraction, closing, near, proxyA: probe, proxyB: target };

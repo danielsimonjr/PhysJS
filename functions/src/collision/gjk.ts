@@ -8,11 +8,15 @@
 import { det, lusolve } from '@danielsimonjr/mathts-functions';
 import { COLLISION_DEFAULTS } from '@danielsimonjr/physjs-core';
 import type { Proxy } from './proxy';
+import { directionToLocal, pointToWorld } from './pose';
+import { kernelOf } from './shape-kernels';
+import { rememberSimplex, type SimplexWork, type SpatialPair } from './simplex-cache';
 import { AXES, add, cross, dot, length, neg, scale, sub, unit, type Vec } from './vector';
 
 /** A vertex of `A - B` with the support points that made it. */
 interface Vertex {
   readonly w: number[];
+  readonly local?: SpatialPair;
   readonly a: number[];
   readonly b: number[];
 }
@@ -43,7 +47,20 @@ export interface EpaResult {
   readonly pointB: number[];
 }
 
-const vertex = (A: Proxy, B: Proxy, d: Vec): Vertex => {
+function project(A: Proxy, B: Proxy, local: SpatialPair): Vertex {
+  const a = pointToWorld(A.pose!, local.a),
+    b = pointToWorld(B.pose!, local.b);
+  return { w: sub(a, b), a, b, local };
+}
+
+const vertex = (A: Proxy, B: Proxy, d: Vec, work?: SimplexWork): Vertex => {
+  if (work) {
+    // Capture exact local points before adding a potentially large world offset.
+    return project(A, B, {
+      a: kernelOf(work.a).support(work.a, directionToLocal(A.pose!, d)),
+      b: kernelOf(work.b).support(work.b, directionToLocal(B.pose!, neg(d))),
+    });
+  }
   const a = A.support(d);
   const b = B.support(neg(d));
   return { w: sub(a, b), a, b };
@@ -92,13 +109,47 @@ function closestOnSimplex(simplex: readonly Vertex[]): { simplex: Vertex[]; weig
   return best!;
 }
 
+/** Start GJK on the previous simplex in the current poses. If it is still
+ * the closest feature, a single support pair proves separation. Otherwise
+ * restart with the ordinary seed, preserving the cold EPA path on overlap. */
+function projectSimplex(A: Proxy, B: Proxy, pairs: readonly SpatialPair[]): GjkResult | undefined {
+  const simplex = pairs.map((pair) => project(A, B, pair));
+  const weights = affineWeights(simplex.map((s) => s.w));
+  if (!weights || weights.some((x) => !Number.isFinite(x) || x < 0)) return;
+  const points = witness(simplex, weights);
+  const span = sub(points.pointB, points.pointA);
+  const distance = length(span);
+  if (!(distance > COLLISION_DEFAULTS.tolerance) || !Number.isFinite(distance)) return;
+  const n = scale(span, 1 / distance);
+  const limit = dot(n, sub(B.support(neg(n)), A.support(n)));
+  // The witness distance is an upper bound, and the projected support
+  // separation a lower bound. A failed check only costs a fresh search.
+  const slack = Math.min(
+    0.01 * COLLISION_DEFAULTS.tolerance,
+    128 * Number.EPSILON * Math.max(1, distance)
+  );
+  if (!(Math.abs(distance - limit) <= slack)) return;
+  return { overlap: false, ...points, distance, simplex };
+}
+
 /** GJK distance between the cores of `A` and `B`. */
-export function gjk(A: Proxy, B: Proxy): GjkResult {
+export function gjk(A: Proxy, B: Proxy, work?: SimplexWork): GjkResult {
+  if (work?.seed?.kind === 'spatial') {
+    work.stats.iterations++;
+    const answer = projectSimplex(A, B, work.seed.pairs);
+    if (answer) {
+      work.stats.warmStarts++;
+      rememberSimplex(work, work.seed);
+      return answer;
+    }
+    work.stats.fallbacks++;
+  }
   const { tolerance, maxIterations } = COLLISION_DEFAULTS;
   const seed = unit(sub(B.center, A.center), tolerance) ?? [...AXES[0]!];
-  let simplex: Vertex[] = [vertex(A, B, seed)];
+  let simplex: Vertex[] = [vertex(A, B, seed, work)];
   let weights = [1];
   for (let iteration = 0; iteration < maxIterations; iteration++) {
+    if (work) work.stats.iterations++;
     const v = combine(
       simplex.map((s) => s.w),
       weights
@@ -107,10 +158,11 @@ export function gjk(A: Proxy, B: Proxy): GjkResult {
     if (vv <= tolerance * tolerance || simplex.length === 4) {
       return { overlap: true, ...witness(simplex, weights), distance: 0, simplex };
     }
-    const next = vertex(A, B, neg(v));
+    const next = vertex(A, B, neg(v), work);
     const gain = vv - dot(v, next.w);
     const repeated = simplex.some((s) => length(sub(s.w, next.w)) <= tolerance);
     if (gain <= tolerance * Math.sqrt(vv) || repeated) {
+      if (work) rememberSimplex(work, { kind: 'spatial', pairs: simplex.map((s) => s.local!) });
       return { overlap: false, ...witness(simplex, weights), distance: Math.sqrt(vv), simplex };
     }
     ({ simplex, weights } = closestOnSimplex([...simplex, next]));

@@ -61,6 +61,32 @@ For `timeOfImpact`, supply total world `displacement` in metres and `angularDisp
 
 The search includes both ends of `[0, maxFraction]`, with `maxFraction` in [0, 1] and defaulting to one. The first approach to within `targetDistance` metres (default zero) returns the fraction and distance fields at that pose. An initial overlap or a gap already within the target gives fraction zero, even for separating motion. `initialOverlap` indicates initial penetration beyond the 1 nm collision tolerance. A miss gives `undefined`. Conservative advancement uses up to 64 iterations for fixed orientations and 256 for rotation. Difficult grazing or many-turn sweeps can exhaust the budget and throw a `RangeError`. Split long intervals to reduce angular travel per call. Large world coordinates can limit precision in the returned world points.
 
+### Reusing a simplex
+
+When tracking the same pair through many poses, create one `SimplexCache` per ordered pair. Pass it to either query. The sweep also reuses the simplex as it advances along the motion.
+
+```ts
+import { createSimplexCache, shapeDistance, timeOfImpact } from '@danielsimonjr/physjs';
+
+const cache = createSimplexCache();
+const wall = { shape: { type: 'rectangle', halfExtents: [0.5, 2] } } as const;
+const ball = { shape: { type: 'circle', radius: 0.25 }, position: [2, 0] } as const;
+shapeDistance(wall, ball, { cache });
+const next = { ...ball, position: [1.75, 0.2], displacement: [-2, 0] };
+console.log(shapeDistance(wall, next, { cache }).distance); // 1 m
+console.log(cache.count, cache.stats.warmStarts); // 2 support pairs, 1 verified reuse
+console.log(timeOfImpact(wall, next, { cache })?.fraction); // 0.5
+console.log(cache.stats.evaluations); // 2 distance evaluations
+cache.clear();
+```
+
+Each evaluation places the saved core features at the current poses and recomputes the closest points. In 2D, the solver projects onto the previous Minkowski vertex or edge and checks the two supporting planes against all vertices. In 3D it solves for the closest point in the saved GJK simplex. A new support pair must bound the gap to within numerical tolerance. A changed feature, invalid projection or overlapping cores trigger the ordinary search. Equally close features can give different valid witnesses. Omitting `cache` keeps the original query path.
+
+- The cache compares the complete ordered geometry by value, including vertex order. In-place edits and changes of shape or dimension automatically discard stale data. Equal copies, new poses and `useRadii` changes can reuse the simplex. The shape checks and the planar support check take time proportional to vertex count. Frequent changes of feature or smooth support points can make caching slower.
+- `count` reports the support pairs in the last separating core simplex of the completed call, up to two in 2D or three in 3D. A sweep can keep a separating sample from before its final touch. If there was no such sample, `count` is zero. Half-spaces, point pairs and analytic 3D point and segment combinations do not need a simplex.
+- `stats` is an immutable snapshot of the last completed query, including a miss. `evaluations` counts distance samples. `warmStarts` counts accepted projections and `fallbacks` counts rejected projections. `iterations` counts projection attempts plus ordinary planar edge visits or GJK loop passes. It excludes supporting vertex scans and EPA. `geometryChanged` flags a change from the previous ordered geometry.
+- A thrown query preserves the prior cache. `clear()` resets the geometry, simplex and statistics. The cache belongs to the caller and only affects these direct pair queries. It is absent from world snapshots. Create a new one after serialization or in another worker.
+
 ## Rays from inside a solid
 
 `raycast` and `raycastAll` count a solid containing the ray origin as a hit at distance zero by default. To find the exit, pass `{ solid: false }` in the filter object. The same option works on a captured index.
@@ -85,6 +111,21 @@ The [recorded outputs](../../functions/tests/fixtures/shape-pair.json) and [test
 The translational `b2ComputeTimeOfImpact` and `b3TimeOfImpact` probes hit at 5 mm penetration within 0.6 μm when starting apart. Their hit point agrees with the midpoint of the two witnesses there within 1 μm per coordinate. The native angular sweeps normalize a linear interpolation of endpoint rotations, using a planar rotation in Box2D and a quaternion in Box3D. For the rotating capsule the native gaps reach approximately −5 mm. The constant-speed PhysJS solution first touches at `acos(0.35) / (π/2)`. Tests check analytic impact fractions within 10⁻⁸ and include misses, cutoff and initial overlap.
 
 Twenty-six Rapier 2D and 3D 0.21.0 `castRayAndGetNormal` probes with `solid=false` compare balls, capsules, boxes, rounded boxes and half-spaces at identity poses. Both direct and indexed ray hits agree within 0.3 μm in distance and 2 × 10⁻⁷ per normal component. For a unit sphere, origin (0.25, 0.4, −0.2) and direction (0, 0.8, 0.6), `b3RayCastHollowSphere` gives the same 0.6817596 m exit and an outward normal, opposite to the PhysJS and Rapier convention.
+
+### Moving pairs and simplex reuse
+
+The [native trace](../../functions/tests/fixtures/box-simplex.json) and [comparison tests](../../functions/tests/simplex-cache.test.ts) use 16 poses in each dimension. The table sums distance iterations with a fresh cache per query and then with one persistent cache. The units differ between implementations. Box counts GJK iterations. PhysJS counts the work described above. The final column counts PhysJS iterations across the 16 sweeps, first with a fresh cache per sweep and then with one persistent cache. Both sweep runs reuse simplices between samples.
+
+| Native reference | Native distance | PhysJS distance | PhysJS time of impact |
+| --- | ---: | ---: | ---: |
+| Box2D 3.2.0 | 52 → 20 | 128 → 31 | 176 → 103 |
+| Box3D 0.1.0 | 62 → 7 | 60 → 22 | 95 → 66 |
+
+Each dimension had 14 verified distance warm starts and one fallback at the abrupt motion in pose 12. Distances and witness coordinates agreed with the native output within 0.6 μm, and normal components within 6 × 10⁻⁷. The sweeps matched all 24 hits and eight misses. Adding `0.005 / 2.5` to the PhysJS hit fractions to account for the native penetration target gave an absolute fraction error below 1.2 × 10⁻⁷. The native time-of-impact calls have no caller-supplied cache.
+
+To reproduce the native inputs, use centred box cores with half-extents (0.9, 0.65, 0.75) and (0.35, 0.45, 0.28) m and radii 0.10 and 0.06 m. Omit z in 2D. Order the planar vertices counterclockwise from the lower left. In 3D use the low three bits of vertex index 0–7 for the signs of x, y and z, taking a set bit as positive. Keep A at identity. For index `i = 0…15`, place B at `(2.7 − 0.008i, 0.018i − 0.16, 0.14 − 0.003i)`, adding 1.8 m to y from index 12. Rotate B by `0.38 + 0.007i` rad around the planar origin of B or the spatial axis (1, 2, 3)/√14 through B. Construct rotations with single-precision sine and cosine, using the half-angle for quaternions. Call the distance functions above with radii enabled, once with a zeroed cache and again with a cache zeroed only before pose zero. For each time-of-impact call hold both orientations fixed, translate B by −2.5 m along x and set the maximum fraction to one.
+
+After `bun run build`, run [`bun examples/benchmark-simplex.mjs`](../../examples/benchmark-simplex.mjs) for timings on the first 12 poses. A local Bun 1.4.2 run measured median milliseconds per 1,000 calls over seven alternating batches. Uncached and cached distance times were 44 and 29 ms in 2D, 134 and 37 ms in 3D. Sweep times were 66 and 28 ms in 2D, 424 and 107 ms in 3D. Timing depends on the runtime, hardware and motion.
 
 ## Dynamic broadphase
 

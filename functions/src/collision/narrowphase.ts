@@ -9,6 +9,7 @@ import { segmentSegmentClosest } from '@danielsimonjr/mathts-functions';
 import { COLLISION_DEFAULTS, type ContactPoint } from '@danielsimonjr/physjs-core';
 import { planarCores, planarFeature } from './planar';
 import { epa, gjk } from './gjk';
+import type { SimplexWork } from './simplex-cache';
 import { isAnalytic, type Proxy } from './proxy';
 import { AXES, add, cross, dot, length, neg, scale, sub, unit, type Vec } from './vector';
 
@@ -124,8 +125,8 @@ function analyticCores(A: Proxy, B: Proxy) {
 }
 
 /** Core separation by GJK, or minus the EPA depth when the cores overlap. */
-function supportCores(A: Proxy, B: Proxy) {
-  const result = gjk(A, B);
+function supportCores(A: Proxy, B: Proxy, work?: SimplexWork) {
+  const result = gjk(A, B, work);
   if (!result.overlap) {
     const normal =
       unit(sub(result.pointB, result.pointA), COLLISION_DEFAULTS.tolerance) ?? fallbackNormal(A, B);
@@ -139,7 +140,8 @@ function supportCores(A: Proxy, B: Proxy) {
 }
 
 /** Separation, normal and surface points of two proxies. */
-export function proximity(A: Proxy, B: Proxy): Proximity {
+export function proximity(A: Proxy, B: Proxy, work?: SimplexWork): Proximity {
+  if (work) work.stats.evaluations++;
   if (A.halfSpace || B.halfSpace) {
     if (A.halfSpace && B.halfSpace)
       throw new RangeError('two half-spaces have no finite contact manifold');
@@ -161,10 +163,10 @@ export function proximity(A: Proxy, B: Proxy): Proximity {
   }
   const cores =
     A.planar && B.planar
-      ? planarCores(A.planar, B.planar)
+      ? planarCores(A.planar, B.planar, work)
       : isAnalytic(A.core) && isAnalytic(B.core)
         ? analyticCores(A, B)
-        : supportCores(A, B);
+        : supportCores(A, B, work);
   const { normal } = cores;
   return {
     coreGap: cores.gap,

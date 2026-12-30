@@ -1,0 +1,28 @@
+{
+  "Name": "Road tire",
+  "Type": "Tire",
+  "Template": "FialaTire",
+  "Mass": 10,
+  "Inertia": [0.25, 0.5, 0.25],
+  "Coefficient of Friction": 0.8,
+  "Fiala Parameters": {
+    "Unloaded Radius": 0.32,
+    "Width": 0.2,
+    "Vertical Stiffness": 200000,
+    "Vertical Curve Data": [
+      [0, 0],
+      [0.005, 610],
+      [0.01, 1570],
+      [0.015, 3000],
+      [0.023, 5400],
+      [0.041, 11800],
+      [0.055, 18400]
+    ],
+    "Vertical Damping": 950,
+    "Rolling Resistance": 0.0048,
+    "CSLIP": 64000,
+    "CALPHA": 54000,
+    "UMIN": 0.62,
+    "UMAX": 0.94
+  }
+}

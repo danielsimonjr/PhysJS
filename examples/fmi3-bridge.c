@@ -73,12 +73,8 @@ void fmi3FreeInstance(fmi3Instance instance) {
     free(h);
 }
 
-fmi3Instance fmi3InstantiateCoSimulation(
-    fmi3String name, fmi3String token, fmi3String path, fmi3Boolean visible,
-    fmi3Boolean logging, fmi3Boolean events, fmi3Boolean earlyReturn,
-    const fmi3ValueReference variables[], size_t count, fmi3InstanceEnvironment env,
-    fmi3LogMessageCallback log, fmi3IntermediateUpdateCallback update) {
-    if (!name || !*name || !token || !path || *path != '/' || events || count) return NULL;
+static fmi3Instance launch(fmi3String name, fmi3String token, fmi3String path, uint32_t handshake) {
+    if (!name || !*name || !token || !path || *path != '/') return NULL;
     int pair[2];
     if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, pair)) return NULL;
     Host *h = malloc(sizeof *h);
@@ -95,7 +91,7 @@ fmi3Instance fmi3InstantiateCoSimulation(
     free(script);
     close(pair[1]);
     h->fd = pair[0];
-    if (command(h, 0, token, strlen(token)) != fmi3OK) {
+    if (command(h, handshake, token, strlen(token)) != fmi3OK) {
         fmi3FreeInstance(h);
         return NULL;
     }
@@ -106,6 +102,77 @@ failed:
     close(pair[0]);
     close(pair[1]);
     return NULL;
+}
+
+fmi3Instance fmi3InstantiateCoSimulation(
+    fmi3String name, fmi3String token, fmi3String path, fmi3Boolean visible,
+    fmi3Boolean logging, fmi3Boolean events, fmi3Boolean earlyReturn,
+    const fmi3ValueReference variables[], size_t count, fmi3InstanceEnvironment env,
+    fmi3LogMessageCallback log, fmi3IntermediateUpdateCallback update) {
+    if (events || count) return NULL;
+    return launch(name, token, path, 0);
+}
+
+fmi3Instance fmi3InstantiateModelExchange(fmi3String name, fmi3String token, fmi3String path,
+    fmi3Boolean visible, fmi3Boolean logging, fmi3InstanceEnvironment env, fmi3LogMessageCallback log) {
+    return launch(name, token, path, 20);
+}
+
+fmi3Status fmi3EnterEventMode(fmi3Instance h) { return command(h, 10, NULL, 0); }
+fmi3Status fmi3UpdateDiscreteStates(fmi3Instance h, fmi3Boolean *again, fmi3Boolean *terminate,
+    fmi3Boolean *nominals, fmi3Boolean *changed, fmi3Boolean *scheduled, fmi3Float64 *next) {
+    if (!again || !terminate || !nominals || !changed || !scheduled || !next) return fmi3Error;
+    *again = *terminate = *nominals = *changed = *scheduled = fmi3False;
+    *next = 0;
+    return command(h, 11, NULL, 0);
+}
+fmi3Status fmi3EnterContinuousTimeMode(fmi3Instance h) { return command(h, 12, NULL, 0); }
+fmi3Status fmi3CompletedIntegratorStep(fmi3Instance h, fmi3Boolean noRestore,
+    fmi3Boolean *event, fmi3Boolean *terminate) {
+    if (!event || !terminate) return fmi3Error;
+    *event = *terminate = fmi3False;
+    return command(h, 13, &noRestore, sizeof noRestore);
+}
+fmi3Status fmi3SetTime(fmi3Instance h, fmi3Float64 t) { return command(h, 14, &t, sizeof t); }
+fmi3Status fmi3SetContinuousStates(fmi3Instance h, const fmi3Float64 x[], size_t n) {
+    if (n > LIMIT / 8) return fmi3Error;
+    return command(h, 15, x, 8*n);
+}
+
+static fmi3Status vector(fmi3Instance h, uint32_t code, fmi3Float64 out[], size_t n) {
+    if (n > LIMIT / 8) return fmi3Error;
+    uint32_t count = (uint32_t)n;
+    return call(h, code, &count, sizeof count, NULL, 0, out, 8*n, NULL);
+}
+fmi3Status fmi3GetContinuousStates(fmi3Instance h, fmi3Float64 out[], size_t n) {
+    return vector(h, 16, out, n);
+}
+fmi3Status fmi3GetContinuousStateDerivatives(fmi3Instance h, fmi3Float64 out[], size_t n) {
+    return vector(h, 17, out, n);
+}
+fmi3Status fmi3GetEventIndicators(fmi3Instance h, fmi3Float64 out[], size_t n) {
+    return vector(h, 18, out, n);
+}
+fmi3Status fmi3GetNumberOfContinuousStates(fmi3Instance h, size_t *n) {
+    if (!n) return fmi3Error;
+    uint32_t count = 0;
+    fmi3Status status = call(h, 19, NULL, 0, NULL, 0, &count, sizeof count, NULL);
+    if (status == fmi3OK) *n = count;
+    return status;
+}
+fmi3Status fmi3GetNumberOfEventIndicators(fmi3Instance h, size_t *n) {
+    if (!n) return fmi3Error;
+    size_t unused;
+    fmi3Status status = fmi3GetNumberOfContinuousStates(h, &unused);
+    if (status == fmi3OK) *n = 0;
+    return status;
+}
+fmi3Status fmi3GetNominalsOfContinuousStates(fmi3Instance h, fmi3Float64 out[], size_t n) {
+    size_t count;
+    if (!out || fmi3GetNumberOfContinuousStates(h, &count) != fmi3OK || count != n)
+        return fmi3Error;
+    for (size_t i = 0; i < n; i++) out[i] = 1;
+    return fmi3OK;
 }
 
 fmi3Status fmi3SetDebugLogging(fmi3Instance h, fmi3Boolean on, size_t count,

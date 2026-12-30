@@ -53,6 +53,27 @@ Use only trusted, compatible local snapshots. Both `restore` and `restoreScenari
 
 World vectors use xyz and rotations use wxyz, even for planar worlds. Curves are approximated for wireframe display. Hull lines include triangulation edges. Planar broadphase bounds include the solver's embedding along z. Requesting contacts runs collision detection on a temporary sweep order without draining events or changing the world's checksum. This reports geometric overlap before application-specific filtering. Avoid changing the world from drawing callbacks.
 
+### Packed line buffers
+
+Use `debugRender` to pass a complete frame to a renderer, a worker or a file writer. It returns independent `Float32Array` buffers and leaves simulation time, state and events unchanged.
+
+```ts
+import { debugRender, QueryFilterFlags } from '@danielsimonjr/physjs';
+
+const { vertices, colors } = debugRender(world, {
+  flags: QueryFilterFlags.EXCLUDE_SENSORS,
+});
+const segmentCount = vertices.length / (2 * world.dims);
+```
+
+Two consecutive vertices form a line segment. A vertex has XY or XYZ coordinates in metres and four corresponding RGBA values with alpha 1. The frame starts with half-metre body axes at the centre of mass, followed by collider outlines and three lines per joint from the authored origin through the two anchors to the other origin. Sleeping objects appear dimmer and disabled ones appear grey.
+
+The filter accepts the same flags, groups, body types, exclusions and predicate as [scene queries](QUERY_INDEX.md). It evaluates each eligible collider once. Use a pure predicate. A rejected shape hides its own outline, its body's axes and any joint attached to that body. Other accepted shapes remain visible. Bodies with no colliders retain their axes unless explicitly excluded by handle.
+
+The [comparison tests](../../functions/tests/debug-render.test.ts) use [83 Rapier 0.21.0 frames](../../functions/tests/fixtures/rapier-debug.json) with all 32 masks in each dimension, mixed sensors, a rope, sleep and disabled states. They check 695 planar and 1,865 spatial segments in order. The peak coordinate difference was 1.41 µm and the largest colour difference was 1.05 × 10⁻⁷. Disabling a collider wakes its body in PhysJS. The control restores the body's sleep state before comparing colours. Both hosts use the same centres of mass.
+
+The packed renderer uses twenty samples per circle. A planar disc includes a direction tick. The planar capsule follows Rapier's direct connection of the sampled cap endpoints. The callback renderer keeps its own outlines. Shapes outside the tested primitives, including general rounded hulls, can have different triangulation or edge ordering. These buffers describe a rigid world and its proxies. For individual contacts use `debugDraw`.
+
 ## Box command recordings
 
 `inspectBoxRecording(bytes)` reads the header and counts framed commands and steps. `decodeBoxSnapshot(bytes)` reconstructs the initial world from a supported recording. `replayBoxRecording(bytes, options)` reconstructs it and runs the commands. These functions accept a Uint8Array (including a Node Buffer) or ArrayBuffer containing the complete recording. Use trusted local recordings only. A large file can request significant amounts of computation and memory.
@@ -408,6 +429,38 @@ for (const q of queries) {
 - Positions and translations are in metres. Bounds are absolute. Proxy points and mover plane points are relative to the query origin. A point cloud can have zero radius or be flat. Box3D can record multiple planes per shape. PhysJS evaluates the closest plane of each collider at overlap. Native enlarged tree bounds, speculative contacts and initial-overlap rules can yield different results.
 
 The [Box2D](../../functions/tests/fixtures/queries.b2rec) and [Box3D](../../functions/tests/fixtures/queries.b3rec) captures start with three fixed balls of radius 0.5 m at X = 4, 7 and 10 m. The filter excludes the third. A 10 m ray from X = 1 m first hits at fractions 0.25 and 0.55. The second closest-ray probe at Y = 2 m misses. Replayed shape and mover casts use [5 mm linear slop](QUERY_INDEX.md#endpoint-rotations-and-sweep-tolerances). A square cloud with half-width 0.25 m and radius 0.125 m first hits at 0.213 in PhysJS and 0.213000014 in each native engine. A vertical capsule with endpoints at Y = ±0.3 m and radius 0.25 m reaches 0.2255 and 0.225500017 respectively. Excluding the first ball in Box3D gives 0.5255 in both engines. A mover already touching can encroach by another 5 mm if its cores remain sufficiently far apart. Placing the capsule at X = 3.35 m yields the same plane penetration of 0.1 m to within 0.1 μm. The [tests](../../functions/tests/box-queries.test.ts) also compare the ray results after each live geometry replacement.
+
+### Querying native shapes across frames
+
+Use `boxSceneQueries(world, bindings)` to read current poses, IDs and materials. `createBoxQueryIndex(world, bindings)` captures all three together. A decoded snapshot or replay supplies both required maps, `shapeFilters` and `surfaces`. After seeking, pass the maps from that frame. The PhysJS snapshot alone does not contain the native bindings.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { createBoxQueryIndex, replayBoxRecording, seekFrame } from '@danielsimonjr/physjs';
+
+const bytes = readFileSync('functions/tests/fixtures/query-features-1.b3rec');
+const replay = replayBoxRecording(bytes);
+const index = createBoxQueryIndex(replay.world, replay);
+seekFrame(replay.world, replay.history, 1);
+index.refresh({
+  shapeFilters: replay.filterHistory.get(1)!,
+  surfaces: replay.surfaceHistory.get(1)!,
+});
+
+const hit = index.raycast([6.8, 4, 0.8], [0, -1, 0], 7);
+console.log(hit?.childIndex, hit?.triangleIndex); // 3, 1
+console.log(hit?.userMaterialId === 0xfedcba9876543215n); // true
+```
+
+The live and captured views expose `raycast`, `raycastAll`, `shapeCast`, `shapeCastAll`, `overlap`, `pointQuery` and `queryAabb`. Use the [ordinary argument order](QUERY_INDEX.md#query-methods) with the world omitted. To select native categories, pass `filter: { categoryBits: 1n, maskBits: 1n << 55n }` in the options. The default category is bit zero in Box2D and all bits in Box3D. Both default masks accept every category. Native masks work alongside PhysJS exclusions and predicates. The index retains its capture until `refresh()` succeeds. Its `size` counts enabled colliders.
+
+- Each result includes a PhysJS `body` and `collider`. A bound result adds `shapeId` including its generation and `userMaterialId` from the active surface, both as unsigned 64-bit bigints. Box3D adds a zero-based `materialIndex`. A local collider without a binding remains individually selectable.
+- A compound result also has `childIndex`. Mesh instances each have their own `triangleIndex` numbering. A height-field hole reserves two triangle numbers. The indices belong to the native runtime geometry, which can reorder authored triangles. Older checkpoints without part indices still load and leave unknown indices absent. A change into a primitive clears the obsolete indices.
+- By default, a ray or sweep returns the earliest hit per native shape. The closest ray skips initial hits **after** grouping, so starting inside a compound skips that entire shape. Set `skipInitial: false` to include it. All-hit rays and shape casts include initial hits by default. Ray fractions refer to a finite `maxDistance` and are absent on unbounded rays. Sweeps use 5 mm linear slop unless you supply a different value or a `skin`.
+- Overlaps report the first matching collider per shape in handle order. Its material identifies that representative part. Use `perCollider: true` to inspect all matching children or triangles for any of these queries. For an existing command transcript, `firstBoxHits(query.evaluated.hits)` keeps the first hit in each shape without changing the source. Each unbound hit remains separate.
+- Box3D 0.1.0 can report zero for an inapplicable index on a ray and −1 on a sphere cast. `query.native.hits` preserves those raw values. The evaluated and scene results omit inapplicable fields, leaving index zero unambiguous. Overlap callbacks in the native API report only the parent shape. PhysJS derives the additional fields from the selected collider.
+
+The [command recording](../../functions/tests/fixtures/query-features-0.b3rec) and [populated recording](../../functions/tests/fixtures/query-features-1.b3rec) exercise two instances of a mesh, a sparse height field, stacked compound children, slot-zero material changes, shape replacement, and deletion followed by reuse of the same slot. Each recording contains 144 queries. The [tests](../../functions/tests/box-scene.test.ts) compare 112 cast hits and 21 overlap IDs in the [native trace](../../functions/tests/fixtures/query-features.txt). Grouped live, indexed and replay results agreed on shape IDs, applicable part indices and cast materials, with fraction errors below 4.5 × 10⁻⁸. The closest ray starting inside the upper sphere reached the next shape at fraction 0.471428573. For repeatability the populated fixture clears three unused geometry addresses in the raw shape records. Its registry and all query payloads are unchanged.
 
 ### Live geometry, mass and target transforms
 
@@ -817,7 +870,7 @@ for (const { frame, substep, jointId, force, torque } of result.jointEvents) {
 The default `'legacy'` path still calls the stepper once per recorded substep. Ordered replay calls it once per **frame** and supplies the recorded pass count to the [live solver](MOTION.md#multiple-substeps-per-contact-update). Detection, filtering and contact transitions run once. The solver holds the initial contact anchors, integrates applied loads over every pass, then relaxes the joint and contact rows after motion. Restitution runs at the end. A custom synchronous `advance` must forward all hooks. Both built-in steppers advance `world.steps` by one per frame in this mode.
 
 - `decodeBoxSnapshot(bytes, { constraintOrder: 'box' })` reads awake joint and touching contact colours, as well as the [loaded weld](#loaded-welds-and-joint-checkpoints), [axis](#loaded-distance-prismatic-and-revolute-joints) and [drive impulses](#loaded-motors-wheels-and-bearings). Pass its result to `replayBoxCommands` to keep these choices. Choosing ordered playback only after decoding starts with a rebuilt graph and no imported weld, axis or drive impulses. Later PhysJS snapshots retain graph colours, compatible relaxed row impulses and the latest compression samples. A restart still needs the corresponding bindings and world controls.
-- Joint events report the first qualifying one-based `substep`, including 1 for a single pass. Each joint can report once per frame. Box3D hinge and parallel thresholds use the [native quaternion-row convention](MOTION.md#reading-spatial-joint-loads). Use `getJointReaction` for the final signed physical loads.
+- Joint events report the first qualifying one-based `substep`, including 1 for a single pass. Each joint can report once per frame. Box3D hinge, parallel and spherical thresholds use the [native reporting conventions](MOTION.md#reading-spatial-joint-loads). Use `getJointReaction` for the final signed physical loads.
 - The ordered schedule uses recorded contact tuning even at default values, normalized Box rotation and [frame-end CCD](#deferred-impacts). Explicit conflicting options are rejected. Use semi-implicit Euler, sequential friction and a common pass count for the world. The ordinary replay options for sensor timing, contact subscriptions, materials and filters remain separate.
 - Regular graph colours reserve each participating dynamic body for one constraint. When all regular colours fill, [overflow joints](#joint-removal-and-overflow) run first, followed by [overflow contacts](#serial-contacts-and-impulses). Both use their own serial lists. Native allocation order, sleeping islands and singular joint axes can also change results.
 
@@ -946,11 +999,42 @@ Use `constraintOrder: 'box'` when decoding a populated image. Each distance, rai
 
 Each accepted pass stores the relaxed impulses for the next pass. A changed substep duration still applies the previous impulse in full at warm start. The first projection enforces the new motor and spring caps before integration. Box3D distance joints project stops before the motor, while Box2D projects the motor first. A recorded spatial rail starting a frame exactly at its stop uses position recovery. Within that frame it keeps the hard projection for a predicted landing at the boundary. PhysJS predicts across the full travel, so a fast rail may still stop sooner than Box3D.
 
-Changing a rail or pivot enable flag clears only its channel. Editing either local frame or moving a mass frame expires the cache. Disabled rows contribute no new solved impulses. Stale dormant impulses in a native distance joint can differ after switching to a rigid tether or disabling a loaded limit. The [checkpoint procedure](#loaded-welds-and-joint-checkpoints) also applies to these joints. Earlier checkpoints without the optional fields remain valid. Switching to legacy playback expires the cache on the first accepted step.
+Changing a rail or pivot enable flag clears only its channel. Editing either local frame or moving a mass frame expires the cache. Disabled rows contribute no new solved impulses. Native distance joints can retain dormant impulses after switching to a rigid tether or disabling a loaded limit. [Box2D distance replay](#box2d-distance-replay-and-joint-reports) can preserve them explicitly. The [checkpoint procedure](#loaded-welds-and-joint-checkpoints) also applies to these joints. Earlier checkpoints without the optional fields remain valid. Switching to legacy playback expires the cache on the first accepted step.
 
 The [Box2D](../../functions/tests/fixtures/loaded-axis.b2rec) and [Box3D](../../functions/tests/fixtures/loaded-axis.b3rec) recordings begin after a 10 ms loading step. Six lanes each have an anchored joint and two touching balls of radius 0.5 m and density 1. They cover rigid and driven distances, rails and pivots at both stops, and spatial guide frames turned 0.69 rad. Recorded frames two and three disable and restore different drives and limits. Frame four turns warm starting off. Frames five and six use two passes each with warm starting on. The [84 native samples](../../functions/tests/fixtures/loaded-axis.txt) include the loaded images, body motion, motor readback, force and occupied colours.
 
 On the first recorded frame, dropping only the axis impulses raised maximum component velocity error from below 0.00000011 m/s to 0.1601 m/s in Box2D and 0.2090 m/s in Box3D. With restoration, both steppers matched the first frame within 0.6 µm and 0.0000006 rad/s. Across all frames the largest position, speed and spin differences stayed below 0.15 mm, 0.004 m/s and 0.016 rad/s. Motor forces and torques agreed within 0.0000003 N or N m. These bounds apply to this fixture. Overflow order, changing contact topology, moving anchors and singular swing axes can produce different results.
+
+#### Box2D distance replay and joint reports
+
+Ordered Box2D playback accepts two independent options. Enable `reportJointReactions` for the signed getters in `jointState` and `jointHistory`. Select `distanceReplay: 'box2d-3.2.0'` to reproduce the effect of retained impulses on motion. The default `'physical'` distance policy clears inactive channels when solved.
+
+```ts
+const replay = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  reportJointReactions: true,
+  distanceReplay: 'box2d-3.2.0',
+});
+for (const [id, state] of replay.jointHistory.get(7)!) {
+  const { force, torque, motorForce, springForce } = state.nativeReaction!;
+  console.log(id, force, torque, motorForce, springForce);
+}
+```
+
+The [Box2D 3.2.0 distance solver](https://github.com/erincatto/box2d/blob/v3.2.0/src/distance_joint.c) applies the sum of all previous impulses at warm start. An edit can leave an impulse outside the active solve. The explicit historical mode transfers each such impulse once per warm pass. It holds the dormant value while solving the remaining channels and keeps it in `axisImpulses` for the next pass. Switching the motor off clears the motor channel. A cold start clears all channels, even if the spring has zero frequency and no projection remains. The historical mode can continue to accelerate bodies after an edit. Use the default for ordinary physical simulation.
+
+In [run 0](../../functions/tests/fixtures/planar-reaction-0.b2rec), lane 1 switches off its distance limits on frame 5 and its spring on frame 7. The rigid link then reports 6 N of motor force. A separate rigid constraint opposes the drive, giving a net X force of −2.042 N. Default replay reads 0 N from the inactive drive and −2.198 N along X. On frame 10 the commands turn the spring frequency to zero and disable the motor and both stops. The native warm start continues to apply the last −5 N spring reading. [Run 2](../../functions/tests/fixtures/planar-reaction-2.b2rec) changes from four passes to one at frame 10. This gives −1.25 N for the same cached impulse before a cold start on frame 11 clears it.
+
+The planar `nativeReaction` field records the following readings after relaxation. The reporting option alone leaves motion, impulses and event decisions unchanged.
+
+- `force` contains signed X and Y force in N. `torque` contains the signed Z torque in N m. As in the native getters, prismatic and revolute totals omit the independent spring. Use `getJointReaction(world, handle, 'spring')` for that channel.
+- The signed `motorForce` applies to distance and prismatic joints. `motorTorque` applies to revolute and wheel joints. `springForce` applies to distance joints. These values use the current inverse pass duration.
+- `linearSeparation` and `angularSeparation` use the [Box2D getter conventions](https://github.com/erincatto/box2d/blob/v3.2.0/src/joint.c) in metres and radians. Slider and wheel separation use body A's X axis, even with a rotated guide. Pivot limits use the relative body angle. Rigid weld and slider angular error can be negative. A compliant weld reports zero on its compliant channels. Use `getJointCoordinate` or `getWheelState` for travel in the actual joint frame.
+- Box2D omits torque and separation dispatch for movers and pogos. PhysJS supplies zero torque and omits the two separation fields. For a pogo use `getPogoState` for length, speed and signed impulse. Ordered replay restores the force at frame zero and on disabled bodies. In run 2 the disabled pogo holds 0.16 N s as the pass rate changes. Its force magnitude rises from 16 to 64 N without moving the body or issuing a new threshold event.
+
+Supply both desired options when calling `decodeBoxSnapshot`. At an interior restart restore `jointState` from the matching `jointHistory` entry alongside the world and other bindings. Reports follow the same eviction policy. Earlier saved states without reports acquire them after the next recorded step.
+
+The [native measurements](../../functions/tests/fixtures/planar-reaction.txt) cover all nine joint families in twelve independent lanes. Circles have radius 0.5 m and density 1 kg/m². Each run uses 10 ms steps, no gravity, no sleep and no CCD. Runs 0 and 1 use one and four warm passes respectively. Run 2 changes pass count and includes cold starts. All 255 native events and 177 absences matched on [both steppers](../../functions/tests/box-planar-readback.test.ts). Across 468 samples, force components stayed within 0.0011 N, torque within 0.0005 N m, and separation within 4 µm and 0.0001 rad. Restarts on the opposite backend during a disabled pogo and an inactive motor reproduced subsequent reports, events and checksums. The bounds apply to these isolated pairs. Contact order, larger offsets and coupled mechanisms can increase errors.
 
 #### Loaded motors, wheels and bearings
 
@@ -974,9 +1058,68 @@ Both [steppers](../../functions/tests/box-loaded-drives.test.ts) reproduced unin
 
 Box3D 0.1.0 has three relevant differences.
 
-- Its [wheel warm start](https://github.com/erincatto/box3d/blob/v0.1.0/src/wheel_joint.c) applies a spin impulse about each frame's Z axis when steering is off. PhysJS applies one impulse about the wheel axle. The [isolated capture](../../functions/tests/fixtures/loaded-spin.b3rec) uses a free sphere with inertia π/60 kg m² and a 3 N m motor for four 10 ms passes. [Native controls](../../functions/tests/fixtures/loaded-spin.txt) reach 4.010704 rad/s with warm starting on and steering off, and 2.291831 rad/s in the three other combinations. PhysJS reaches 2.291831 rad/s, consistent with the motor cap.
+- Its [wheel warm start](https://github.com/erincatto/box3d/blob/v0.1.0/src/wheel_joint.c) applies a spin impulse about each frame's Z axis when steering is off. PhysJS applies one impulse about the wheel axle by default. See [Box3D wheel replay](#box3d-wheel-replay) for the explicit historical option. The [isolated capture](../../functions/tests/fixtures/loaded-spin.b3rec) uses a free sphere with inertia π/60 kg m² and a 3 N m motor for four 10 ms passes. [Native controls](../../functions/tests/fixtures/loaded-spin.txt) reach 4.010704 rad/s with warm starting on and steering off, and 2.291831 rad/s in the three other combinations. The default PhysJS response reaches 2.291831 rad/s, consistent with the motor cap.
 - Its wheel force getter puts both transverse impulses first and substitutes the lower suspension length for the lower stop impulse. The torque getter gives only the spin contribution. In lane one, the initial native X force reads −31.1335 N. PhysJS reports that guide force along Y and 56.5650 N along X.
 - Its [spherical torque getter](https://github.com/erincatto/box3d/blob/v0.1.0/src/spherical_joint.c) adds the positive cone impulse and uses the B axis for twist. PhysJS uses the solver signs and the twist derivative. The initial X torque reads 5.71445 N m in Box3D and −6.29579 N m in PhysJS. The parallel joint getter can also differ because PhysJS uses the current orientations.
+
+#### Box3D joint reaction reports
+
+Use `reportJointReactions: true` with `constraintOrder: 'box'` for a signed, world-space comparison with Box3D 0.1.0's `b3Joint_GetConstraintForce` and `b3Joint_GetConstraintTorque`. The option adds `nativeReaction` to the initial joint image and each recorded frame. It supports all nine spatial joint families. It leaves the solver, wheel warm-start policy, physical readings and threshold decisions unchanged.
+
+```ts
+const playback = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  reportJointReactions: true,
+});
+for (const [id, state] of playback.jointHistory.get(1)!) {
+  const { force, torque } = state.nativeReaction!;
+  console.log(id, force, torque);
+}
+```
+
+For a comparison with [the first recording](../../functions/tests/fixtures/reaction-0.b3rec), also set `wheelReplay: 'box3d-0.1.0'` to reproduce its wheel dynamics. For a restart, enable reports in `decodeBoxSnapshot` and use its returned options with `replayBoxCommands`. Restore the matching `jointHistory` entry along with the world. The optional `bearingFrames` field preserves the hinge and parallel orientations used during preparation. Older checkpoints omit these reports. A new solve supplies the missing preparation data.
+
+Use `getJointReaction` for physical forces and torques. Reapplying a getter vector as a load can inject energy. The [Box3D getter conventions](https://github.com/erincatto/box3d/tree/v0.1.0/src) reproduced here include these differences.
+
+- Spherical twist uses B's axis and the cone contribution adds the positive stop magnitude. The event test uses the orientations at frame start and the biased impulses. The getter uses the orientations at frame end and the relaxed impulses.
+- The hinge adds axial torque along both the prepared axis and the current axis. The hinge and parallel getters use prepared orientations to convert their two transverse impulses.
+- The prismatic getter puts axial force last, adds both stop magnitudes, and rotates the angular impulse through frame A. The wheel getter also puts the axial component last. That component includes a lower suspension **length** in place of a lower stop impulse. Its result is dimensionally inconsistent. Its torque contains only the spin about frame A's Z axis.
+
+The [four captures](../../functions/tests/fixtures/reaction.txt) measure one initial step and 18 recorded 10 ms steps on 14 independent pairs. All movable bodies are spheres of radius 0.5 m and density 1 kg/m³. Gravity, sleeping and CCD are off. Run 0 uses one warm pass, run 1 four warm passes, and run 2 one cold pass. Run 3 changes between one, two and four passes and turns warm starting off and back on. The first six pairs exercise spherical motor reversals, stops, a tilted axis, a free support and a spring. The other eight cover the remaining families.
+
+In lane 0 a 2 N m motor pushes against the cone at 0.15 rad. At the end of frame 1 the physical torque is approximately zero and the native getter reads 4 N m. To measure the trigger, the probe repeated the initial step and frame 1 with 23 successive threshold choices per configuration. Box3D reported an event up to 4.05613708 N m with one warm pass and 5.2265625 N m with four. Increasing either threshold by 0.000016 N m suppressed the event. Both [PhysJS steppers](../../functions/tests/box-joint-readback.test.ts) reproduced all 18 [trigger intervals](../../functions/tests/fixtures/reaction-peaks.txt) within 0.0018 N m. The event API gives the ID only, so this comparison bounds the peak over the passes.
+
+Ordered replay matched all 196 native notifications and 812 absences after load. Using the physical compression torque in the live event query changed 60 decisions. Across 1,064 samples, maximum component differences were below 0.00016 N, 0.006 N m and 0.00043 rad/s. A cross-backend restart on frame 6 of run 3 preserved all subsequent readings, events and the final checksum. In the earlier [contact capture](../../functions/tests/fixtures/loaded-drives.txt), the maximum differences over 42 spatial samples rose to 0.18 N and 0.04 N m. These bounds apply to the measured mechanisms. A zero-angle cone has two alignment rows in PhysJS, so a single native cone channel cannot reproduce its load. Nearly reversed axes and different solver or contact order can also change the result.
+
+#### Box3D wheel replay
+
+For physically torque-limited wheels, keep the default `wheelReplay: 'physical'`. To reproduce the additional angular impulse of Box3D 0.1.0 on a recorded mechanism, set both options below. This historical behavior can exceed the motor's torque cap, even when a command has just set the cap to zero. It applies only to ordered replay of Box3D files. Ordinary simulation, Box2D and the other joint families keep their existing behavior.
+
+```ts
+const playback = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  wheelReplay: 'box3d-0.1.0',
+});
+for (const sample of playback.wheelWarmStarts) {
+  console.log(sample.frame, sample.substep, sample.jointId, sample.extraAngularImpulse);
+}
+```
+
+The historical mode follows three wheel rules.
+
+- With steering off, warm starting adds the cached spin impulse along frame A's Z axis as well as the ordinary spin impulse along frame B's Z axis. `wheelWarmStarts` records each nonzero addition as a world-space angular impulse on B in N m s. A dynamic A receives its opposite. Frame and substep numbers start at one. The list spans the replay and is empty in the default mode. The solver still projects the ordinary motor impulse to its current cap. `getJointReaction(world, joint, 'motor')` and the compression-phase torque threshold use the motor channel alone.
+- Enabling or disabling steering resets the bearing impulses. The historical mode retains the steering spring and stop impulses while steering is disabled. They are inactive and available again after re-enabling steering. Cold starting clears the previous frame's impulses. Subsequent substeps can still warm start within the frame.
+- At exactly a suspension stop, the first pass uses the recorded joint's soft recovery. This affects the release from a loaded stop after a direction change.
+
+For a restart, pass these options to `decodeBoxSnapshot`. Its returned bindings include `wheelReplay`. Restore the world and `jointState: replay.jointHistory.get(i)` along with the other matching frame bindings. The diagnostics list is output only. Reapplying it at restart would double-count the extra impulse.
+
+The [first capture](../../functions/tests/fixtures/wheel-reversal-0.b3rec) starts one 10 ms step after loading eight wheels. Each wheel is a unit-density sphere of radius 0.5 m with inertia π/60 kg m². The first motor targets +100 rad/s with a 3 N m cap. On the first recorded frame, the speed rises from 0.572958 to 1.718873 rad/s. The 0.03 N m s of extra impulse brings the actual average torque to 6 N m while the getter reads 3 N m. Physical replay reaches 1.145916 rad/s. With two mobile bodies, reversing the drive on frame 2 leaves relative speed unchanged for one step because the old impulse cancels the reversed drive.
+
+The [four recordings](../../functions/tests/fixtures/wheel-reversal.txt) cover one, two or four passes, changing caps and targets, a rotated local axle, steering at both stops and travel limits of ±27 mm. Both [steppers](../../functions/tests/box-wheel-replay.test.ts) matched 466 native joint notifications and 110 absences after load. Physical replay differed on 13 decisions. Across 608 samples, the historical mode matched relative spin speed within 0.000012 rad/s, angular velocity components within 0.000026 rad/s, steering angle within 1 μrad and spin torque within 0.000045 N m. The largest suspension position difference was below 6 nm. Restoring a checkpoint while steering was disabled preserved the later reactions, diagnostics and final checksum on the other stepper.
+
+These bounds apply to isolated spheres with centred anchors. In the earlier [loaded drive capture](../../functions/tests/fixtures/loaded-drives.b3rec), the powered unsteered wheel contacts another sphere. Over seven samples, the largest angular velocity component difference across those two bodies fell from 1.1723 to below 0.00011 rad/s. Position differed by up to 0.123 mm and linear velocity by under 0.000022 m/s.
+
+The native joint event API supplies IDs only. Torque and substep values in replay are PhysJS measurements. The [optional joint reports](#box3d-joint-reaction-reports) reproduce the separate native wheel getter conventions. Large camber, contacts, asymmetric inertia or offsets can change the response.
 
 #### Loaded welds and joint checkpoints
 

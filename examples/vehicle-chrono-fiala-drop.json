@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "world": {
+    "dims": 3,
+    "gravity": [0, -9.81, 0]
+  },
+  "assets": [
+    {
+      "id": "road",
+      "body": {
+        "type": "static"
+      },
+      "colliders": [
+        {
+          "density": 1,
+          "friction": 0.75,
+          "shape": {
+            "type": "halfSpace",
+            "normal": [0, 1, 0]
+          }
+        }
+      ]
+    },
+    {
+      "id": "body",
+      "body": {
+        "type": "dynamic",
+        "mass": 1200,
+        "inertia": [800, 1500, 600],
+        "linearVelocity": [0, -1.8, 0]
+      }
+    }
+  ],
+  "instances": [
+    {
+      "id": "road",
+      "asset": "road",
+      "position": [0, 0, 0]
+    },
+    {
+      "id": "car",
+      "asset": "body",
+      "position": [0, 0.665, 0],
+      "axisLocks": {
+        "translation": [true, false, true],
+        "rotation": [true, true, true]
+      }
+    }
+  ],
+  "controllers": [
+    {
+      "id": "drop",
+      "type": "wheeled",
+      "chassis": "car",
+      "options": {
+        "wheelbase": 2.6,
+        "track": 1.6,
+        "anchorY": 0,
+        "radius": 0.32,
+        "restLength": 0.4,
+        "stiffness": 30000,
+        "damping": 1800,
+        "friction": 0.8,
+        "cornering": 6000,
+        "maxSteer": 0.5,
+        "maxBrakeTorque": 1600,
+        "frontBrake": 0.5,
+        "frontDrive": 0.5,
+        "torqueCurve": [
+          [800, 220],
+          [5000, 220]
+        ],
+        "gears": [1],
+        "reverseRatio": 3,
+        "finalDrive": 4,
+        "efficiency": 1,
+        "wheelInertia": 1.2,
+        "drivetrainInertia": 0,
+        "tire": {
+          "model": "chronoFiala",
+          "width": 0.2,
+          "radialStiffness": 200000,
+          "verticalCurve": [
+            [0, 0],
+            [0.005, 610],
+            [0.01, 1570],
+            [0.015, 3000],
+            [0.023, 5400],
+            [0.041, 11800],
+            [0.055, 18400]
+          ],
+          "rollingLever": 0.0048,
+          "longitudinalStiffness": 64000,
+          "lateralStiffness": 54000,
+          "minFriction": 0.62,
+          "maxFriction": 0.94,
+          "referenceFriction": 0.8
+        },
+        "frictionRule": "min",
+        "tireContact": "ray",
+        "suspension": {
+          "unsprungMass": 40,
+          "inertia": [1, 1, 1],
+          "initialLength": 0.305,
+          "limits": [0.08, 0.6],
+          "tireDamping": 950
+        },
+        "tireIntegration": "explicit"
+      }
+    }
+  ]
+}

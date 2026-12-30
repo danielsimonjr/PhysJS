@@ -10,6 +10,8 @@ import {
   type TireEnvelopeContact,
   type TireTreadSample,
 } from './tire-envelope';
+import { pac02Transport } from './pac02';
+import { pac89RollingLimit } from './pac89';
 import { prepareTread, radialForce, type TreadModel } from './tmeasy';
 import type { TireForces } from './tires';
 import type { VehicleOptions } from './vehicle';
@@ -42,6 +44,7 @@ interface TreadInput {
   world: World;
   options: VehicleOptions;
   model: TreadModel;
+  side: 'left' | 'right';
   body: BodyHandle;
   center: Vec;
   axle: Vec;
@@ -50,7 +53,8 @@ interface TreadInput {
   compression?: number;
   initial: number;
   dt: number;
-  memory: Float64Array;
+  memory: Float64Array | undefined;
+  relaxedSlip: Float64Array | undefined;
   filter: QueryFilter;
   exposed?: ReturnType<typeof terrain>;
   surface: (profile: TireEnvelopeContact) => {
@@ -67,6 +71,7 @@ export function solveTread({
   world,
   options: o,
   model,
+  side,
   body,
   center,
   axle,
@@ -75,13 +80,16 @@ export function solveTread({
   initial,
   dt,
   memory,
+  relaxedSlip,
   filter,
   exposed,
   surface,
 }: TreadInput) {
   const count = o.treadStrips!,
     weight = 1 / count;
-  const local = { ...model, width: model.width! * weight };
+  // The Fiala aligning moment uses the complete brush width. Divide
+  // its wrench once, along with the other full-width forces.
+  const local = model.model === 'chronoFiala' ? model : { ...model, width: model.width! * weight };
   const suspension =
     compression === undefined
       ? { travel: o.restLength, stiffness: o.stiffness, tire: model }
@@ -129,13 +137,20 @@ export function solveTread({
       lateralSpeed: dot(velocity, e.lateral),
       angularSpeed: initial,
       camber: e.camber,
+      side,
       deflection: e.depth,
       time: world.time,
     };
-    const law = prepareTread(local, input, [memory[2 * index]!, memory[2 * index + 1]!]);
+    const law = prepareTread(
+      local,
+      input,
+      memory ? [memory[2 * index]!, memory[2 * index + 1]!] : undefined,
+      pac02Transport(relaxedSlip, 2 * index, dt)
+    );
     const full = law.evaluate(input);
     const tire = {
       ...full,
+      ...(full.rollingTorque !== undefined && { rollingTorque: full.rollingTorque * weight }),
       longitudinalForce: full.longitudinalForce * weight,
       lateralForce: full.lateralForce * weight,
       aligningMoment: full.aligningMoment * weight,
@@ -144,7 +159,12 @@ export function solveTread({
     bristles.set(law.advance(input, dt), 2 * index);
     const share = load * weight;
     const rolling =
-      -(model.rollingResistance ?? 0) * share * o.radius * Math.tanh(initial) * law.startup;
+      model.model === 'pac02' || model.model === 'chronoFiala'
+        ? tire.rollingTorque!
+        : model.model === 'pac89'
+          ? -pac89RollingLimit(model, share, law.effectiveRadius, input.longitudinalSpeed) *
+            Math.sign(initial)
+          : -(model.rollingResistance ?? 0) * share * o.radius * Math.tanh(initial) * law.startup;
     const f = add(
       scale(normal, share),
       add(scale(e.forward, tire.longitudinalForce), scale(e.lateral, tire.lateralForce))
@@ -191,6 +211,17 @@ export function solveTread({
     lateralForce: total('lateralForce'),
     aligningMoment: total('aligningMoment'),
     overturningMoment: total('overturningMoment'),
+    ...((model.model === 'pac02' || model.model === 'chronoFiala') && { rollingTorque }),
+    ...(model.model === 'pac02' && {
+      longitudinalSaturation: total('longitudinalSaturation', true),
+      lateralSaturation: total('lateralSaturation', true),
+    }),
+    ...(relaxedSlip && {
+      relaxedSlipRatio: total('relaxedSlipRatio', true),
+      relaxedSlipAngle: total('relaxedSlipAngle', true),
+      longitudinalRelaxationLength: total('longitudinalRelaxationLength', true),
+      lateralRelaxationLength: total('lateralRelaxationLength', true),
+    }),
     slipRatio: total('slipRatio', true),
     slipAngle: total('slipAngle', true),
     effectiveRadius: total('effectiveRadius', true),

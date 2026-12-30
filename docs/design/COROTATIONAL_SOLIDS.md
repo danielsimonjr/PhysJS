@@ -1,6 +1,8 @@
-# Corotational tetrahedra
+# Corotational solids
 
-Set `material: 'corotational'` in a dense `solid` or `sparse-solid` to model large rotations and small elastic stretches. The material resolves the local rotation from positions at each evaluation. It needs no incremental rotation history. Four-node and [ten-node](QUADRATIC_TETRAHEDRA.md) tetrahedra use the same `young`, `poisson` and `density` inputs as the [other solid models](SOLID_MECHANICS.md#finite-strain-solids). Trusses retain their axial law. Omitting `material` still selects neo-Hookean elasticity.
+Set `material: 'corotational'` in a dense `solid` or `sparse-solid` to model large rotations and small elastic stretches. The material resolves the local rotation from positions at each evaluation. It needs no incremental rotation history. Four-node and [ten-node](QUADRATIC_TETRAHEDRA.md) tetrahedra and [eight-node bricks](HEXAHEDRA.md) use the same `young`, `poisson` and `density` inputs as the [other solid models](SOLID_MECHANICS.md#finite-strain-solids). Trusses retain their axial law. Omitting `material` still selects neo-Hookean elasticity.
+
+For the centroid-based frame in ChElementHexaCorot_8 and the brick validation data, see [hexahedra](HEXAHEDRA.md#integration-and-solver-choices). The following sections cover tetrahedra.
 
 ## Running a curved cantilever
 

@@ -17,6 +17,7 @@ import { length, sub } from '../collision/vector';
 import { fields, scalar } from './common';
 import { prepareClusterJoints, type SoftClusterJoint } from './soft-cluster-joint';
 import { clusterConstraint, type SoftClusterJointReaction } from './soft-cluster-constraint';
+import { foldAngle } from './soft-fold';
 import type { SoftBody, SoftEdge } from './soft-body';
 import { tearSoftEdges, type SoftTear } from './soft-cut';
 import { simplex, enclosed, softPair } from './soft-volume';
@@ -179,14 +180,23 @@ function schedule(s: SoftBody): SoftEdge[] {
   return edges;
 }
 
-function assemble(s: SoftBody, nodes: Particle[], dt: number, rows: Row[]) {
+type InitialLoad = { strain: number; impulse: number };
+function assemble(
+  s: SoftBody,
+  nodes: Particle[],
+  dt: number,
+  rows: Row[],
+  initial: Map<SoftEdge, InitialLoad>
+) {
   const m = s.material;
   for (const edge of schedule(s)) {
-    edge.impulse = 0;
     const a = nodes[edge.a]!,
       b = nodes[edge.b]!;
     const d = sub(b.position, a.position),
       l = length(d);
+    if (m.tearSampling === 'rapier' && !edge.bend)
+      initial.set(edge, { strain: l / edge.restLength - 1, impulse: edge.impulse });
+    edge.impulse = 0;
     const axis = l
       ? d.map((x) => x / l)
       : sub(s.rest[edge.b]!, s.rest[edge.a]!).map((x) => x / edge.originalLength);
@@ -197,11 +207,27 @@ function assemble(s: SoftBody, nodes: Particle[], dt: number, rows: Row[]) {
       edge.restLength - l,
       dt,
       edge.hertz ?? (edge.bend ? m.bendHertz : m.edgeHertz),
-      m.dampingRatio,
+      edge.dampingRatio ?? m.dampingRatio,
       m.tensionOnly,
       edge
     );
   }
+  if (m.bendHertz)
+    for (const hinge of s.dihedrals) {
+      if (!hinge.active) continue;
+      const local = hinge.nodes.map((i) => nodes[i]!);
+      const fold = foldAngle(local.map((n) => n.position));
+      if (fold?.gradient)
+        constraint(
+          rows,
+          local,
+          fold.gradient,
+          fold.value - hinge.restAngle,
+          dt,
+          m.bendHertz,
+          m.dampingRatio
+        );
+    }
   if (m.volumeHertz) {
     for (const cell of s.cells) {
       if (!cell.active) continue;
@@ -220,7 +246,13 @@ function assemble(s: SoftBody, nodes: Particle[], dt: number, rows: Row[]) {
   }
 }
 
-function finishMaterial(s: SoftBody, body: number, dt: number, report: SoftStepReport) {
+function finishMaterial(
+  s: SoftBody,
+  body: number,
+  dt: number,
+  report: SoftStepReport,
+  initial: Map<SoftEdge, InitialLoad>
+) {
   const x = s.particles.map((h) => Array.from(getPosition(s.world, h)));
   const m = s.material;
   const torn: number[] = [];
@@ -229,7 +261,19 @@ function finishMaterial(s: SoftBody, body: number, dt: number, report: SoftStepR
     const current = length(sub(x[e.b]!, x[e.a]!));
     const strain = current / e.restLength - 1;
     report.maxStrain = Math.max(report.maxStrain, strain);
-    if ((m.tearStrain && strain > m.tearStrain) || (m.tearForce && e.impulse > m.tearForce * dt)) {
+    // Rapier samples strain before integration and holds the larger of
+    // the preceding and current tensile impulses for one step.
+    const start = initial.get(e);
+    const load = Math.max(0, e.impulse, start?.impulse ?? 0) / dt;
+    const extension = Math.max(0, start?.strain ?? strain);
+    const stress =
+      Math.max(m.tearStrain ? extension / m.tearStrain : 0, m.tearForce ? load / m.tearForce : 0) /
+      e.tearResistance;
+    // Filter the combined normalized load, including strain-driven tears.
+    e.stress = m.tearSmoothing
+      ? e.stress + (stress - e.stress) * -Math.expm1(-dt / m.tearSmoothing)
+      : stress;
+    if (e.stress > 1) {
       torn.push(i);
     } else if (
       m.plasticYield &&
@@ -411,6 +455,7 @@ function advanceSoft(
   const rigid = rigidSweeps(coupled);
   const iterations = base + extra;
   const rows: Row[] = [];
+  const initial = new Map<SoftEdge, InitialLoad>();
   const { linearVelocity, inverseMass } = world.bodies.fields;
   for (const s of bodies) {
     const nodes = s.particles.map((h) => {
@@ -421,7 +466,7 @@ function advanceSoft(
         pending.bodies.get(slot)?.v ?? linearVelocity.subarray(3 * slot, 3 * slot + 3);
       return { position: Array.from(getPosition(world, h)), velocity, inverse: inverseMass[slot]! };
     });
-    assemble(s, nodes, dt, rows);
+    assemble(s, nodes, dt, rows, initial);
   }
   // Every joint measures its initial velocity before any cluster seed.
   for (const c of attachments) c.warm();
@@ -458,7 +503,7 @@ function advanceSoft(
       rigidOverlaps: rigidOverlaps.map((c) => c.report()),
       overlaps: overlaps.map((c) => c.report()),
     };
-  bodies.forEach((s, i) => finishMaterial(s, i, dt, report));
+  bodies.forEach((s, i) => finishMaterial(s, i, dt, report, initial));
   notify();
   return report;
 }

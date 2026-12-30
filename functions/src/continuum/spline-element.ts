@@ -1,4 +1,4 @@
-import { resultantJets, sectionEnergy } from './section-differential';
+import { resultantJets, sectionEnergy, type VisitSection } from './section-differential';
 import { quaternionMultiply, quaternionConjugate } from '@danielsimonjr/mathts-functions';
 import { rotationVector } from '../multibody/spherical';
 import { cosseratTrial, cosseratWidth, type CosseratResponse } from './cosserat';
@@ -115,6 +115,26 @@ function distributed(
     ...scale(F, variable(g)),
     ...combine(scale(M, variable(g)), couple, -shape.basis[j]!),
   ]);
+}
+
+export function visitSpline(
+  member: SpatialMember,
+  u: Float64Array,
+  q: Float64Array,
+  work: SplineWorkspace,
+  visit: VisitSection
+) {
+  const s = member.spline!,
+    n = member.nodes.length * 6;
+  const { rotations, points } = controls(member, u, q);
+  const D = differential(work, member.cosserat!.momentRule === 'average' ? -n : n);
+  const { sample } = kinematics(D, s, member.axes, points, rotations, true);
+  const mark = D.mark();
+  for (const shape of s.stations) {
+    D.reset(mark);
+    const { axes, strain, dr } = sample(shape);
+    visit(D, shape, axes, strain, dr);
+  }
 }
 
 export function splineElement(

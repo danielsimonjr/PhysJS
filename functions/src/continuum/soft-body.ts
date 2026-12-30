@@ -23,7 +23,8 @@ import { MAX_BODIES } from '../world/handles';
 import { readValue } from '../world/validate';
 import { length, sub } from '../collision/vector';
 import { fields, scalar } from './common';
-import type { SoftMesh } from './soft-mesh';
+import { foldAngle } from './soft-fold';
+import type { SoftMesh, SoftEdgeOverride } from './soft-mesh';
 import { enclosed, exterior, isClosed, simplex, softPair } from './soft-volume';
 
 /** Material controls for a soft body. */
@@ -38,6 +39,10 @@ export interface SoftMaterial {
   /** Relative stretch and force in N. Positive thresholds enable tearing. */
   readonly tearStrain?: number;
   readonly tearForce?: number;
+  /** Exponential filter time constant for normalized breaking load (seconds). */
+  readonly tearSmoothing?: number;
+  /** End-of-step sampling (default) or Rapier's initial strain and adjacent peak force. */
+  readonly tearSampling?: 'end' | 'rapier';
   /** Edge plastic flow, relative yield strain, rate per second and relative limit. */
   readonly plasticYield?: number;
   readonly plasticCreep?: number;
@@ -79,6 +84,11 @@ export interface SoftEdge {
   restLength: number;
   /** Per-edge override. Null follows the material. */
   hertz: number | null;
+  dampingRatio: number | null;
+  /** Positive multiplier of both breaking thresholds. */
+  tearResistance: number;
+  /** Last normalized breaking load after smoothing, dimensionless. */
+  stress: number;
   /** Last signed impulse in N s, positive for tension. */
   impulse: number;
   active: boolean;
@@ -102,6 +112,12 @@ export interface SoftBody {
   readonly rest: readonly number[][];
   readonly edges: readonly SoftEdge[];
   readonly cells: readonly SoftCell[];
+  /** Unsigned rest angles (radians) around an edge shared by two triangles. */
+  readonly dihedrals: readonly {
+    readonly nodes: readonly number[];
+    readonly restAngle: number;
+    active: boolean;
+  }[];
   readonly attachments: Map<number, JointHandle>;
   material: Required<SoftMaterial>;
   selfContacts: boolean;
@@ -129,6 +145,8 @@ function material(input: SoftMaterial): Required<SoftMaterial> {
     'tensionOnly',
     'tearStrain',
     'tearForce',
+    'tearSmoothing',
+    'tearSampling',
     'plasticYield',
     'plasticCreep',
     'plasticMax',
@@ -141,6 +159,8 @@ function material(input: SoftMaterial): Required<SoftMaterial> {
     tensionOnly = false,
     tearStrain = 0,
     tearForce = 0,
+    tearSmoothing = 0,
+    tearSampling = 'end',
     plasticYield = 0,
     plasticCreep = 0,
     plasticMax = 1,
@@ -152,12 +172,15 @@ function material(input: SoftMaterial): Required<SoftMaterial> {
     dampingRatio,
     tearStrain,
     tearForce,
+    tearSmoothing,
     plasticYield,
     plasticCreep,
     plasticMax,
   };
   for (const [name, value] of Object.entries(m)) scalar(name, value, 'nonNegative');
-  return { ...m, tensionOnly: bool('tensionOnly', tensionOnly) };
+  if (tearSampling !== 'end' && tearSampling !== 'rapier')
+    throw new RangeError('invalid tear sampling');
+  return { ...m, tearSampling, tensionOnly: bool('tensionOnly', tensionOnly) };
 }
 
 /** Replace selected material parameters without discarding edge history. */
@@ -185,6 +208,39 @@ function list(nodes: NumericInput, count: number, n: number) {
   return ids.map((i) => index(n, i));
 }
 
+function configureEdge(e: SoftEdge, patch: Omit<SoftEdgeOverride, 'edge'> | null) {
+  if (patch === null) {
+    e.hertz = null;
+    e.dampingRatio = null;
+    e.tearResistance = 1;
+    return;
+  }
+  // Validate the entire patch before altering a live spring.
+  const hertz = patch.hertz === undefined ? e.hertz : scalar('hertz', patch.hertz, 'nonNegative');
+  const dampingRatio =
+    patch.dampingRatio === undefined
+      ? e.dampingRatio
+      : scalar('dampingRatio', patch.dampingRatio, 'nonNegative');
+  const tearResistance =
+    patch.tearResistance === undefined
+      ? e.tearResistance
+      : scalar('tearResistance', patch.tearResistance);
+  Object.assign(e, { hertz, dampingRatio, tearResistance });
+}
+
+/** Patch one live spring without changing its deformation history.
+ * Null resets all overrides, including the strength multiplier. */
+export function setSoftEdgeProperties(
+  s: SoftBody,
+  i: number,
+  patch: Omit<SoftEdgeOverride, 'edge'> | null
+) {
+  if (!Number.isInteger(i) || !s.edges[i]?.active)
+    throw new RangeError('expected active soft edge');
+  if (patch !== null) fields('edge properties', patch, ['hertz', 'dampingRatio', 'tearResistance']);
+  configureEdge(s.edges[i]!, patch);
+}
+
 /** Override a single structural or bending spring, for example a cloth warp. */
 export function setSoftEdgeHertz(s: SoftBody, i: number, hertz: number | null) {
   if (!Number.isInteger(i) || !s.edges[i]?.active)
@@ -197,7 +253,9 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
   fields('soft body', options, [
     'positions',
     'edges',
+    'edgeOverrides',
     'bendEdges',
+    'dihedrals',
     'cells',
     'surface',
     'particleRadius',
@@ -278,6 +336,9 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
       originalLength,
       restLength: originalLength,
       hertz: null,
+      dampingRatio: null,
+      tearResistance: 1,
+      stress: 0,
       impulse: 0,
       active: true,
     });
@@ -309,6 +370,30 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     const pair = list(ids, 2, n);
     edge(pair[0]!, pair[1]!, true);
   }
+  if (options.edgeOverrides !== undefined) {
+    if (!Array.isArray(options.edgeOverrides)) throw new RangeError('expected edge overrides');
+    const seen = new Set<number>();
+    for (const patch of options.edgeOverrides) {
+      fields('edge override', patch, ['edge', 'hertz', 'dampingRatio', 'tearResistance']);
+      const i = patch.edge;
+      if (!Number.isInteger(i) || !edges[i] || seen.has(i))
+        throw new RangeError('invalid or duplicate soft edge override');
+      seen.add(i);
+      configureEdge(edges[i]!, patch);
+    }
+  }
+  if (options.dihedrals !== undefined && (dims !== 3 || !Array.isArray(options.dihedrals)))
+    throw new RangeError('expected an array of 3D dihedral hinges');
+  const unique = new Set<string>();
+  const dihedrals = (options.dihedrals ?? []).map((ids) => {
+    const nodes = list(ids, 4, n);
+    const key = softPair(nodes[0]!, nodes[1]!) + '|' + softPair(nodes[2]!, nodes[3]!);
+    if (unique.has(key)) throw new RangeError('duplicate dihedral hinge');
+    unique.add(key);
+    const angle = foldAngle(nodes.map((i) => rest[i]!));
+    if (!angle || !Number.isFinite(angle.value)) throw new RangeError('degenerate dihedral hinge');
+    return { nodes, restAngle: angle.value, active: true };
+  });
   const restVolume = isClosed(surface)
     ? scalar('rest volume', Math.abs(enclosed(rest, surface).value), 'nonNegative')
     : 0;
@@ -356,6 +441,7 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     rest,
     edges,
     cells,
+    dihedrals,
     surface,
     ...(!surface.length && !cells.length && { edgeSurface: true }),
     selfContacts,

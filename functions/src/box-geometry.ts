@@ -7,6 +7,7 @@ import {
 } from '@danielsimonjr/mathts-functions';
 import type { ColliderDescriptor } from '@danielsimonjr/physjs-core';
 import { chain2d, triangleMesh } from './collision/terrain';
+import type { BoxShapeFilter } from './box-filters';
 import {
   boxSurface,
   withUnusedSlotZero,
@@ -367,6 +368,35 @@ function spatial(
   const parts = triangleMesh(vertices, indices);
   if (!instance) return parts;
   return parts.map((part, i) => ({ ...part, ...instance.material(cells[Math.floor(i / 2)]!) }));
+}
+
+/** Keep the native per-shape indices when one geometry expands to many colliders.
+ * The height lookup is sparse and runs in the opposite direction for contact restoration. */
+export function boxPartFilters(
+  filter: BoxShapeFilter,
+  geometry: readonly Geometry[],
+  heightTriangles?: readonly number[]
+): BoxShapeFilter[] {
+  if (!geometry.length) return [filter]; // Planar chain segment restored separately.
+  const heightIds: number[] = [];
+  heightTriangles?.forEach((slot, face) => {
+    heightIds[slot] = face;
+  });
+  let previous = -1,
+    triangle = 0;
+  return geometry.map((part, i) => {
+    const child = filter.compound
+      ? (part.surface?.compoundChild?.ordinal ?? previous + 1)
+      : undefined;
+    if (child !== undefined && child !== previous) {
+      previous = child;
+      triangle = 0;
+    }
+    if (part.shape.type !== 'triangle')
+      return child === undefined ? filter : { ...filter, childIndex: child };
+    const triangleIndex = heightIds[i] ?? triangle++;
+    return { ...filter, triangleIndex, ...(child !== undefined && { childIndex: child }) };
+  });
 }
 
 /** Read the shape geometry from the binary box representation. */

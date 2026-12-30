@@ -1,7 +1,7 @@
-/** Finite rotations of tetrahedral solids, with a local Biot strain law
- * or the single corner frame used by Chrono 10. */
+/** Finite rotations of solids, with a local Biot strain law
+ * or the single element frame used by Chrono 10. */
 import { det, mat3Inverse } from '@danielsimonjr/mathts-functions';
-import { cross, dot, sub, type Vec } from '../collision/vector';
+import { cross, dot, sub, scale, length, type Vec } from '../collision/vector';
 import { InvalidDeformation } from './nonlinear';
 
 const axes = [0, 1, 2];
@@ -122,10 +122,68 @@ function gradient(x: Matrix, gradients: Matrix) {
  * quadratic remainder. The identity Σ Xₐ ⊗ ∇Nₐ = I preserves the physical F
  * while avoiding cancellation of large terms on thin, rotated cells. */
 export function rotatingCell(rest: Matrix, u: Matrix, center: Matrix, native: boolean) {
-  const relative = u.map((v) => sub(v, u[0]!));
+  // Three additional vector slots in a curvature brick transform as
+  // derivatives of position. A rigid translation leaves these unchanged.
+  const physical = rest.length === 11 ? 8 : rest.length;
+  const relative = u.map((v, i) => (i < physical ? sub(v, u[0]!) : v));
   const affine = gradient(relative, center);
-  const residual = relative.map((v, i) => sub(v, apply(affine, sub(rest[i]!, rest[0]!))));
-  return { affine, residual, corner: native ? cornerFrame(rest, u) : undefined };
+  const residual = relative.map((v, i) =>
+    i < physical ? sub(v, apply(affine, sub(rest[i]!, rest[0]!))) : v
+  );
+  const corner = !native ? undefined : physical === 8 ? faceFrame(rest, u) : cornerFrame(rest, u);
+  return { affine, residual, corner };
+}
+
+const tSigns = [-1, -1, -1, -1, 1, 1, 1, 1];
+const sSigns = [-1, -1, 1, 1, -1, -1, 1, 1];
+
+// The first axis joins the centroids of the ±t faces. The second lies
+// in the plane of the first and the ±s centroid difference.
+function brickAxes(x: Matrix) {
+  const direction = (signs: number[]) =>
+    axes.map((k) => x.reduce((s, v, i) => s + signs[i]! * v[k]!, 0));
+  const u = direction(tSigns),
+    v = direction(sSigns);
+  const L = length(u),
+    a = scale(u, 1 / L);
+  const normal = cross(a, v);
+  const h = length(normal),
+    c = scale(normal, 1 / h),
+    b = cross(c, a);
+  if (!(L > 0 && h > 64 * Number.EPSILON * length(v)))
+    throw new InvalidDeformation('Degenerate brick frame');
+  return { basis: [a, b, c], L, h, d: dot(v, a), b, c };
+}
+
+function faceFrame(rest: Matrix, u: Matrix) {
+  const X = rest.slice(0, 8).map((p) => sub(p, rest[0]!));
+  const x = X.map((p, i) => axes.map((k) => p[k]! + (u[i]![k]! - u[0]![k]!)));
+  const reference = brickAxes(X).basis;
+  const { basis, L, h, d, b, c } = brickAxes(x);
+  const rotation = multiply(transpose(basis), reference),
+    rt = transpose(rotation);
+  const local = x.map((p) => apply(rt, p));
+  // u=L a and v=d a+h b. The b,c projections of δu and c projection
+  // of δv determine the frame spin in its moving axes. Express that
+  // spin in the original material axes to reuse the local stress law.
+  const toRest = transpose(reference);
+  const angular = x.map((_, i) =>
+    axes.map((j) => {
+      const wb = (-tSigns[i]! * c[j]!) / L;
+      const wc = (tSigns[i]! * b[j]!) / L;
+      const wa = (sSigns[i]! * c[j]! + d * wb) / h;
+      return apply(toRest, [wa, wb, wc]);
+    })
+  );
+  // The centroid frame uses only the eight corners. Rotate curvature
+  // vectors into it without subtracting the translated origin.
+  for (const v of u.slice(8)) local.push(apply(rt, v));
+  return {
+    rotation,
+    angular,
+    local,
+    displacement: local.map((p, i) => (i < 8 ? sub(p, X[i]!) : p)),
+  };
 }
 
 /** The native ten-node tetrahedron extracts one polar factor from its
@@ -198,7 +256,7 @@ export function cornerLaw(
       });
   function block(a: number, b: number) {
     const k = frozen(rotated[a]!, rotated[b]!, lambda, mu);
-    if (!freeze && b < 4)
+    if (!freeze && b < angular.length)
       for (const i of axes)
         for (const j of axes)
           for (const l of axes) k[i]![j]! += correction[l]![a]![i]! * angular[b]![j]![l]!;

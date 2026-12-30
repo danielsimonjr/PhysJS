@@ -47,6 +47,12 @@ import { weldPass, type WeldResponse } from './joints/weld-pass';
 import { box2DJointEvents, box3DJointEvents } from './dynamics/box-planar';
 import { isSleeping } from './dynamics/sleep';
 import { getBodyType, isBodyEnabled } from './world/bodies';
+import {
+  checkedFrames,
+  checkedReading,
+  nativeReaction,
+  planarReaction,
+} from './box-joint-readback';
 import { JointImageReader, type BoxJointSettings, type BoxJointState } from './box-joint-image';
 
 interface Reader {
@@ -559,6 +565,8 @@ function commonSettings(s: BoxJointSettings = defaults) {
 interface Binding extends Controls {
   opcode: number;
   saved?: BoxJointState;
+  nativeReaction?: NonNullable<BoxJointState['nativeReaction']>;
+  bearingFrames?: readonly number[];
   control: BoxJointSettings;
   tuned: boolean;
   reported?: number;
@@ -630,6 +638,15 @@ export class BoxJoints {
   private readonly definitions = new Map<bigint, Binding>();
   readonly handles = new Map<bigint, JointHandle>();
   private readonly ops: Catalog;
+  /** Box3D 0.1.0 unsteered warm-start impulses in addition to the motor
+   * channel, in world axes on body B (N m s). Empty in ordinary playback. */
+  readonly wheelWarmStarts: {
+    frame: number;
+    substep: number;
+    jointId: bigint;
+    joint: JointHandle;
+    extraAngularImpulse: readonly number[];
+  }[] = [];
   readonly events: {
     frame: number;
     /** First qualifying compression sweep in ordered replay, one-based. */
@@ -665,6 +682,8 @@ export class BoxJoints {
           settings: b.control,
           ...(b.tuned && { tuned: true as const }),
           ...(b.driveImpulses && { driveImpulses: b.driveImpulses }),
+          ...(b.nativeReaction && { nativeReaction: b.nativeReaction }),
+          ...(b.bearingFrames && { bearingFrames: b.bearingFrames }),
           ...(b.axisImpulses && { axisImpulses: b.axisImpulses }),
           ...(b.weldImpulses && { weldImpulses: b.weldImpulses }),
           unitRotations: true,
@@ -678,7 +697,7 @@ export class BoxJoints {
   }
   hooks(boxWelds: boolean, commit: boolean, frame: number, mixed = false) {
     const jointResponse = new Map<JointHandle, WeldResponse & AxisResponse & DriveResponse>();
-    for (const b of this.definitions.values()) {
+    for (const [jointId, b] of this.definitions) {
       // A checkpoint can change solvers. The iterative path does not emit
       // a relaxed weld cache, so an older impulse expires on its first step.
       if (!boxWelds && commit && b.weldImpulses) {
@@ -691,30 +710,69 @@ export class BoxJoints {
         delete b.driveImpulses;
       }
       const joint = this.world.joints.byHandle.get(b.handle);
+      // The signed getter uses pre-solve frames even after rotation. Only
+      // replace the frames when a solver actually commits new impulses.
+      const frames =
+        this.reportReactions && commit && (joint?.type === 'hinge' || joint?.type === 'parallel')
+          ? [
+              ...quaternionMultiply(
+                [...bodyPose(this.world, b.bodyA).rotation],
+                localFrame(this.frames.get(b.bodyA), b.a).q
+              ),
+              ...quaternionMultiply(
+                [...bodyPose(this.world, b.bodyB).rotation],
+                localFrame(this.frames.get(b.bodyB), b.b).q
+              ),
+            ]
+          : undefined;
       if (mixed && joint && hasAxis(joint)) {
         jointResponse.set(b.handle, {
           ...b.control,
           [axisPass]: {
             frameA: localFrame(this.frames.get(b.bodyA), b.a).q,
             previous: () => b.axisImpulses,
+            ...(this.nativeDistance &&
+              joint.type === 'distance' && { retainDistance: true as const }),
             ...(commit && {
               remember: (cache: AxisImpulses) => {
                 delete b.saved;
+                if (frames) b.bearingFrames = frames;
                 b.axisImpulses = cache;
               },
             }),
           },
         });
       } else if (mixed && joint && driveSize(joint)) {
+        const nativeWheel = this.nativeWheel && joint.type === 'wheel';
+        const unsteered = nativeWheel && !b.save(joint).switches[3];
         jointResponse.set(b.handle, {
           ...b.control,
           [drivePass]: {
             frameA: localFrame(this.frames.get(b.bodyA), b.a).q,
             previous: () => b.driveImpulses,
+            ...(nativeWheel && { nativeWheel: true as const }),
+            ...(unsteered && {
+              extraSpin: (substep: number, extraAngularImpulse: readonly number[]) => {
+                if (commit)
+                  this.wheelWarmStarts.push({
+                    frame,
+                    substep,
+                    jointId,
+                    joint: b.handle,
+                    extraAngularImpulse,
+                  });
+              },
+            }),
             ...(commit && {
               remember: (cache: readonly number[]) => {
                 delete b.saved;
-                b.driveImpulses = cache;
+                if (frames) b.bearingFrames = frames;
+                // Box3D suspends the steering spring and stops while the
+                // bearing is fixed. A cold start clears dormant channels too.
+                b.driveImpulses =
+                  unsteered && b.driveImpulses && this.world.solver.options?.warmStart !== false
+                    ? [...cache.slice(0, 8), ...b.driveImpulses.slice(8)]
+                    : cache;
               },
             }),
           },
@@ -742,6 +800,26 @@ export class BoxJoints {
     }
     return jointResponse.size ? { jointResponse } : {};
   }
+  sampleReactions(inverseDt: number) {
+    for (const b of this.definitions.values()) {
+      const joint = this.world.joints.byHandle.get(b.handle)!;
+      if (this.world.dims === 2) {
+        b.nativeReaction = planarReaction(
+          this.world,
+          joint,
+          b,
+          b.save(joint),
+          inverseDt,
+          this.loadedReaction(b, joint, inverseDt)
+        );
+      } else {
+        const frameA = localFrame(this.frames.get(b.bodyA), b.a).q;
+        const lowerTravel = joint.type === 'wheel' ? b.save(joint).values[2]! : 0;
+        b.nativeReaction = nativeReaction(this.world, joint, frameA, b, inverseDt, lowerTravel);
+      }
+      delete b.saved;
+    }
+  }
   /** Disabled joints keep their impulses. Native reaction getters convert
    * those impulses with the current inverse substep, even after a rate change. */
   disabledReactions(inverseDt: number) {
@@ -755,6 +833,13 @@ export class BoxJoints {
     }
   }
   private loadedReaction(b: Binding, joint: JointRecord, inverseDt: number) {
+    if (joint.pogo) {
+      const value = joint.pogo.impulse * inverseDt;
+      if (!Number.isFinite(value)) throw new RangeError('invalid Box pogo reaction');
+      const force = joint.pogo.normal.map((v) => v * value),
+        torque = [0, 0, 0];
+      return { force, torque, spring: { force, torque } };
+    }
     if (b.weldImpulses) {
       const load = b.weldImpulses.map((x) => x * inverseDt);
       if (!load.every(Number.isFinite)) throw new RangeError('invalid Box weld reaction');
@@ -840,7 +925,10 @@ export class BoxJoints {
   }
   constructor(
     private readonly world: World,
-    private readonly frames: ReadonlyMap<BodyHandle, BoxBodyFrame>
+    private readonly frames: ReadonlyMap<BodyHandle, BoxBodyFrame>,
+    private readonly nativeWheel = false,
+    private readonly reportReactions = false,
+    private readonly nativeDistance = false
   ) {
     this.ops = world.dims === 2 ? planarOps : spatialOps;
   }
@@ -859,7 +947,12 @@ export class BoxJoints {
 
   /** A fresh world needs the joint itself. A replay clone already has it and
    * only needs independent edit state. Neither operation wakes sleeping bodies. */
-  restore(states: ReadonlyMap<bigint, BoxJointState>, initial: boolean, inverseSubstep = 0) {
+  restore(
+    states: ReadonlyMap<bigint, BoxJointState>,
+    initial: boolean,
+    inverseSubstep = 0,
+    ordered = false
+  ) {
     const bound = new Set<JointHandle>();
     for (const [id, state] of states) {
       const { handle, bodyA, bodyB, collideConnected, opcode } = state;
@@ -893,6 +986,12 @@ export class BoxJoints {
       };
       r.finish();
       let joint = record(this.world, binding, this.frames);
+      if (this.reportReactions) {
+        if (state.bearingFrames !== undefined)
+          binding.bearingFrames = checkedFrames(joint, state.bearingFrames);
+        if (state.nativeReaction !== undefined)
+          binding.nativeReaction = checkedReading(state.nativeReaction, this.world.dims);
+      }
       if (state.driveImpulses !== undefined) {
         const impulses = checkedDrive(this.world.dims, joint, state.driveImpulses);
         binding.driveImpulses = impulses;
@@ -914,7 +1013,10 @@ export class BoxJoints {
         binding.weldImpulses = [...impulse];
       }
       if (initial) {
-        const reaction = inverseSubstep > 0 && this.loadedReaction(binding, joint, inverseSubstep);
+        const reaction =
+          inverseSubstep > 0 &&
+          (ordered || binding.weldImpulses) &&
+          this.loadedReaction(binding, joint, inverseSubstep);
         if (reaction) joint = { ...joint, reaction };
         if (handle !== this.world.joints.next) throw new RangeError('invalid initial joint index');
         this.world.joints.next++;
@@ -1036,7 +1138,8 @@ export class BoxJoints {
           j.driveImpulses,
           switches,
           j.save(joint).switches,
-          op - j.firstEdit
+          op - j.firstEdit,
+          this.nativeWheel
         );
       if (cache && switches) {
         // Native flag setters invalidate just the switched channel. A

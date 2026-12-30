@@ -14,6 +14,21 @@ export interface BoxJointSettings {
 /** Joint state in a box image. */
 export interface BoxJointState {
   readonly settings?: BoxJointSettings;
+  /** Signed world vectors using Box2D 3.2.0 and Box3D 0.1.0 getter
+   * conventions. Planar vectors have two force and one torque component. */
+  readonly nativeReaction?: {
+    readonly force: readonly number[];
+    readonly torque: readonly number[];
+    /** Box2D separation gauges in metres and radians. Absent on mover and pogo. */
+    readonly linearSeparation?: number;
+    readonly angularSeparation?: number;
+    /** Box2D signed drive and spring gauges where available, in N and N m. */
+    readonly motorForce?: number;
+    readonly motorTorque?: number;
+    readonly springForce?: number;
+  };
+  /** Ordered Box3D diagnostic state. Prepared world joint frames for the two bearings. */
+  readonly bearingFrames?: readonly number[];
   /** Previous relaxed weld impulse on B in world axes. Three linear
    * components in N s, then three angular components in N m s. */
   readonly weldImpulses?: readonly number[];
@@ -90,7 +105,8 @@ export function jointImage(
   start: number,
   dims: 2 | 3,
   warmWeld = false,
-  ordered = false
+  ordered = false,
+  reportJointReactions = false
 ) {
   const kind = view.getInt32(start + 12, true);
   const layout = (dims === 2 ? planar : spatial)[kind];
@@ -114,7 +130,17 @@ export function jointImage(
     forceThreshold: view.getFloat32(common + 20, true),
     torqueThreshold: view.getFloat32(common + 24, true),
   };
-  const state = { opcode, values, switches, settings };
+  // These cached quaternions precede the final integration. An unsolved
+  // bearing has a zeroed preparation record.
+  let bearingFrames: number[] | undefined;
+  if (reportJointReactions && dims === 3 && (opcode === 0x90 || opcode === 0x95)) {
+    const rotation = (offset: number) =>
+      [12, 0, 4, 8].map((i) => view.getFloat32(base + offset + i, true));
+    const frames =
+      opcode === 0x90 ? [...rotation(44), ...rotation(60)] : [...rotation(84), ...rotation(112)];
+    if (frames.some((v) => v !== 0)) bearingFrames = frames;
+  }
+  const state = { opcode, values, switches, settings, ...(bearingFrames && { bearingFrames }) };
   if (ordered && (floats === distance || cache === 'axis')) {
     // A distance stores its motor after the two stops. A rail or pivot
     // starts with its vector guide and puts the motor before the stops.

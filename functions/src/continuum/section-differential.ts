@@ -3,6 +3,16 @@ import type { CosseratResponse } from './cosserat';
 
 type Differential = ReturnType<typeof beamDifferential>;
 
+/** Kinematics valid only during this station's evaluation. The element
+ * reuses its jet storage before visiting the next station. */
+export type VisitSection = (
+  D: Differential,
+  shape: { weight: number; t: number; basis: number[]; gradient: number[] },
+  axes: Vector[],
+  strain: Vector,
+  dr: Vector
+) => void;
+
 // First variation of resultants used in the independent moment transfer.
 export function resultantJets(D: Differential, strain: Vector, section: CosseratResponse) {
   const { stress, tangent, tangentMatrix } = section;

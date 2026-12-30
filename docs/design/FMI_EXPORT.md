@@ -1,6 +1,6 @@
-# Export a rigid or articulated scene as an FMI 3 co-simulation unit
+# Export an FMI 3 simulation unit
 
-Use [FMI 3.0 co-simulation](https://fmi-standard.org/docs/3.0.2/) to step a PhysJS world from an external solver. Inputs are world forces and couples at named markers. Each output follows the [Chrono moving frame convention](FMI.md#chrono-moving-frame-measurements). The TypeScript and AssemblyScript/WASM steppers expose the same ports. The XML and the in-process model are part of the public package. An optional example packages a runnable Linux FMU.
+Use [FMI 3.0 co-simulation](https://fmi-standard.org/docs/3.0.2/) to step a PhysJS world from an external solver. Inputs are world forces and couples at named markers. Each output follows the [Chrono moving frame convention](FMI.md#chrono-moving-frame-measurements). The TypeScript and AssemblyScript/WASM steppers expose the same ports. The XML and the in-process model are part of the public package. An optional example packages a runnable Linux FMU. For an external integrator, use [Model Exchange](#model-exchange).
 
 ## Start a session in memory
 
@@ -112,4 +112,70 @@ FMPy 0.3.32 validated the metadata and executed the four Linux FMUs for the two 
 
 The [articulated tests](../../functions/tests/fmi-reduced.test.ts) repeat the [five-shaft backlash run](../../functions/tests/fixtures/chrono-shaft-restart.csv) with three changing torques. This variant replaces the example clutch and input split with two compliant meshes. FMPy compared the TypeScript JSON and WebAssembly YAML exports with the five native shaft trajectories at 240 Hz. The largest differences at the offset markers were 9.08 × 10⁻¹³ m in position and 7.21 × 10⁻¹¹ m/s in velocity. Both FMUs reproduced the last 67 steps after a serialized restore and all 96 steps after reset. Separate mixed scenes test marker forces, payload motion and changing the rigid backend during replay.
 
-This exporter covers standalone rigid and reduced scenarios. It rejects scenes with separate vehicle controllers, fluid, terrain evolution, hydraulic or deformable state. It omits FMI 2 export, model exchange export, scheduled execution, event mode, intermediate callbacks, parameters, array ports, native standalone simulation, cross-platform binaries and arbitrary Chrono subsystem packaging. A host must supply a suitable step size. No reference engine is needed to run the FMU.
+The co-simulation exporter covers standalone rigid and reduced scenarios. It rejects scenes with separate vehicle controllers, fluid, terrain evolution, hydraulic or deformable state. It omits FMI 2 export, scheduled execution, event mode, intermediate callbacks, parameters, array ports, native standalone simulation, cross-platform binaries and arbitrary Chrono subsystem packaging. A host must supply a suitable step size. No reference engine is needed to run the FMU.
+
+## Model Exchange
+
+`exportFmi3ModelExchange` lets the host choose the time steps and integrate continuous equations. Use this for independent rigid bodies, smooth reduced mechanisms or both. The ports and moving-frame conventions above also apply here. Load the scenario as JSON or YAML. For example, an in-memory unit in 2D can take a force at an offset marker.
+
+```ts
+import { exportFmi3ModelExchange, startFmi3ModelExchange } from '@danielsimonjr/physjs';
+
+const model = exportFmi3ModelExchange({
+  version: 1,
+  world: { dims: 2, gravity: [0, -9.81] },
+  assets: [{ id: 'disk', body: { type: 'dynamic', mass: 2, inertia: [4] } }],
+  instances: [{ id: 'wheel', asset: 'disk' }],
+}, {
+  modelIdentifier: 'Wheel',
+  ports: [{ name: 'rim', body: 'wheel', position: [0.5, -0.25], loads: true }],
+});
+
+const unit = model.instantiate();
+const host = startFmi3ModelExchange(model.description, unit, { maxStep: 0.001 });
+host.advance(0.02, { 'rim.force.y': 3 });
+const height = host.real('rim.pos.y');
+host.terminate();
+```
+
+For an external host, select `me` in the packaging example. For instance, run `bun examples/fmi3-export.mjs wheel.yaml ports.json wheel.fmu me` after setting the FMI headers path as above. The worker evaluates derivatives in TypeScript. The host integrates them. The `ts` and `wasm` arguments continue to select the rigid stepper for co-simulation.
+
+### States and loads
+
+Each enabled dynamic or velocity-driven body contributes a continuous block in scenario order. Fixed bodies can supply reference frames. `description.continuousStates` lists all names in integration order. State blocks start at `state1` and their derivatives at `rate1`.
+
+| Dimensions | Centre of mass and principal frame | World velocities |
+| --- | --- | --- |
+| 2D | x, y, unwrapped angle | vx, vy, wz |
+| 3D | x, y, z, qw, qx, qy, qz | vx, vy, vz, wx, wy, wz |
+
+The marker output uses the authored body axes, even if the mass centre or principal axes differ. Trial quaternion components stay in the host state. PhysJS normalizes the orientation for marker and load calculations. The quaternion derivative is one half of the product of the world spin quaternion and the trial orientation.
+
+Gravity scale, persistent loads, damping, applied couples and the moment of an offset point load enter the acceleration. Velocity-driven bodies have zero acceleration. In space the `angular-momentum` and `gyroscopic-euler` settings include the gyroscopic torque. `semi-implicit-euler` omits it as in the rigid solver. A host may evaluate the same stage repeatedly or replace it with a prior trial state. A checkpoint preserves the lifecycle phase, time, inputs and continuous vector. The smooth unit has no discrete events or zero crossings.
+
+For contact, rigid joint constraints, locks or prescribed position targets use co-simulation. The continuous export rejects disabled moving bodies and colliders on more than one body. The model assumes positive moments and has no sleep, speed clamps or discontinuous force policies.
+
+### Articulated continuous states
+
+Use the same `mechanism` and `link` ports as for co-simulation. The continuous vector starts with ordinary bodies. Each mechanism then contributes all its generalized positions, followed by all its speeds. Blocks follow scenario order. For example, `stateTree1.link2.angle` is the angle in the first model's second link and `rateTree1.link2.omega` its angular acceleration. Count a floating base as link 1. Fixed links have no states.
+
+| Joint | Position | Velocity |
+| --- | --- | --- |
+| Prismatic | Distance | Speed |
+| Hinge or revolute | Angle | Angular speed |
+| Spherical | Relative quaternion, scalar first | Three angular components in parent axes |
+| Floating base | World position, quaternion with scalar first | Linear and angular velocities in world axes |
+
+At each trial the exporter combines all marker wrenches through their joint Jacobians and applies the drive's position and speed feedback with its effort bounds. It solves for accelerations including gravity, inertial coupling, ideal mimic and planetary relations, point closures and distance constraints. Initialization requires closure and velocity residuals within 10⁻⁹ in SI units for loops and ideal planetary rows. The host owns integration. No projection corrects drift or inconsistent trial states. Monitor long runs and refine the integration tolerances.
+
+Use co-simulation for joint stops, cone or twist limits, backlash, compliant meshes, bearing damping, clutches, engines, gearboxes, converters, inter-mechanism joints and shared shaft networks. Continuous derivatives run in TypeScript. The synchronous WebAssembly stepper is available for rigid phases of co-simulation.
+
+### Independent validation
+
+The [tests](../../functions/tests/fmi-export-exchange.test.ts) and exported Linux units use [192 Chrono 10 states](../../functions/tests/fixtures/chrono-exchange.csv). Each body weighs 2 kg. The spatial principal moments are 2, 3 and 4 kg m², and the planar moment is 4 kg m². Loads act at (0.5, −0.25, 0.75) m in the body frame, omitting Z in 2D. The comparison uses Chrono's acceleration assembly and moving-frame outputs.
+
+FMPy validated both model descriptions, integrated the free trajectories with CVode and sampled the loaded states, including 63 exact repeats after serialized rollback and 96 after reset per unit. Maximum differences were 4.26 × 10⁻¹⁰ m/s² in linear acceleration and 2.65 × 10⁻¹⁰ rad/s² in angular acceleration. Each marker component agreed within 8.89 × 10⁻¹⁶ in SI units. Over 250 ms of free flight the largest CVode position error was 1.19 nm.
+
+The [articulated comparison](../../functions/tests/fmi-exchange-trees.test.ts) loads a 3 kg sliding cart with a 2 kg pendulum, a 0.6 m pivot offset and a 0.3 kg m² central moment. A force and a couple act on a marker at (0.12, 0.05, 0) m from the bob's centre. Across [128 Chrono 10 operating points](../../functions/tests/fixtures/chrono-cart.csv), acceleration agreed with the analytic two-coordinate mass matrix within 5 × 10⁻¹² in SI units. Differences from Chrono's `StateSolveA` reached 0.000118 m/s² and 0.000316 rad/s². The last two columns retain `DoAssembly(ACCELERATION)`, whose velocity differencing produced discrepancies up to 0.904 m/s² and 0.666 rad/s² when the bob was spinning.
+
+FMPy validated both JSON and YAML exports. Each recovered 95 subsequent samples after a serialized restart and all 128 after reset. The maximum marker error was 4.45 × 10⁻¹⁶. With no applied loads, CVode and an independent RK4 solution differed by at most 4.79 nm in cart position and 1.29 × 10⁻⁸ rad in pendulum angle over 51 samples in 0.5 s.

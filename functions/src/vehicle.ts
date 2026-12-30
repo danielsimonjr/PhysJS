@@ -37,6 +37,8 @@ import {
   type VehicleSpinTransport,
 } from './vehicle-spin';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
+import { pac02Transport, readRelaxedSlip } from './pac02';
+import { pac89RollingLimit } from './pac89';
 import { checkTireRadius, hasTread, prepareTread, radialForce } from './tmeasy';
 import { fourPointContact, type TireFourPointContact } from './tire-four-point';
 import { mixedTread, solveTread, type VehicleTreadState } from './vehicle-tread';
@@ -159,15 +161,15 @@ export interface VehicleOptions {
   readonly soilShear?: SoilContactShear;
   /** Split tire support between exposed pavement and soil. Requires suspension and tread strips. */
   readonly mixedTerrain?: boolean;
-  /** TMeasy or TMsimple terrain sampling. Four-point and envelope methods use a +Y-up terrain. Default ray. */
+  /** TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala terrain sampling. Four-point and envelope methods use a +Y-up terrain. Default ray. */
   readonly tireContact?: 'ray' | 'envelope' | 'fourPoint';
   /** Equal-width lateral tread elements (1–64). Requires envelope contact and explicit integration. */
   readonly treadStrips?: number;
-  /** TMeasy or TMsimple slip and rolling moment sampled at entering speeds or solved implicitly (default). */
+  /** TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala slip and rolling moment. PAC02 and Chrono Fiala use entering speeds. Other tread models default to implicit. */
   readonly tireIntegration?: 'explicit' | 'implicit';
   /** Optional physical wheel carriers. Without these, suspension is massless. */
   readonly suspension?: VehicleSuspensionOptions;
-  /** Per-wheel spindle tilt in radians, positive toward local +Y. Requires TMeasy or TMsimple width. */
+  /** Per-wheel spindle tilt in radians, positive toward local +Y. Requires TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala width. */
   readonly camber?: readonly number[];
   /** Optional tire/road friction mixing for the inertial model. */
   readonly frictionRule?: CombineRule;
@@ -177,7 +179,7 @@ export interface VehicleOptions {
   readonly drivetrainInertia?: number;
   /** Optional two-map engine, automatic shift schedule and physical flywheel. Requires wheel inertia. */
   readonly automatic?: AutomaticTransmissionOptions;
-  /** Physical engine, converter, shifts and differentials. Requires explicit TMeasy or TMsimple. */
+  /** Physical engine, converter, shifts and differentials. Requires explicit TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala. */
   readonly shaftDrive?: VehicleShaftDriveOptions;
   /** Apply the vector reaction due to steering, carrier and chassis rotation. */
   readonly spinTransport?: boolean;
@@ -212,6 +214,7 @@ export interface Vehicle {
     readonly wheelSpeeds: Float64Array;
     readonly wheelAngles: Float64Array;
     readonly bristles?: Float64Array;
+    readonly relaxedSlip?: Float64Array;
     readonly spinAxes?: Float64Array;
   };
 }
@@ -295,8 +298,10 @@ export interface VehicleState {
   readonly spinAxes?: readonly number[];
   readonly wheelSpeeds: readonly number[];
   readonly wheelAngles: readonly number[];
-  /** TMeasy and TMsimple. One longitudinal/lateral displacement pair (m) per wheel and strip, wheel first. */
+  /** TMeasy, TMsimple, PAC89 and PAC02. One longitudinal/lateral displacement pair (m) per wheel and strip, wheel first. */
   readonly bristles?: readonly number[];
+  /** Transient PAC02 only. Ratio and angle (rad) per wheel and strip in bristle order. */
+  readonly relaxedSlip?: readonly number[];
 }
 
 /** Read the initialized vehicle state. */
@@ -309,6 +314,7 @@ export function getVehicleState(vehicle: Vehicle): VehicleState {
     wheelAngles: Array.from(vehicle.state.wheelAngles),
     ...(vehicle.state.spinAxes && { spinAxes: Array.from(vehicle.state.spinAxes) }),
     ...(vehicle.state.bristles && { bristles: Array.from(vehicle.state.bristles) }),
+    ...(vehicle.state.relaxedSlip && { relaxedSlip: Array.from(vehicle.state.relaxedSlip) }),
   };
 }
 
@@ -319,10 +325,14 @@ export function setVehicleState(vehicle: Vehicle, state: VehicleState): void {
     'wheelSpeeds',
     'wheelAngles',
     ...(vehicle.state.bristles ? ['bristles'] : []),
+    ...(vehicle.state.relaxedSlip ? ['relaxedSlip'] : []),
     ...(vehicle.state.spinAxes ? ['spinAxes'] : []),
     ...(vehicle.powertrain ? ['powertrain'] : []),
     ...(vehicle.shaftDrive ? ['shaftDrive'] : []),
   ]);
+  const relaxedSlip = vehicle.state.relaxedSlip
+    ? readRelaxedSlip(state.relaxedSlip, vehicle.state.relaxedSlip.length)
+    : undefined;
   const axes = vehicle.state.spinAxes ? checkedSpinAxes(state.spinAxes) : undefined;
   const bristles = vehicle.state.bristles
     ? readValue('bristles', state.bristles, {
@@ -339,6 +349,7 @@ export function setVehicleState(vehicle: Vehicle, state: VehicleState): void {
   vehicle.state.wheelSpeeds.set(speeds);
   vehicle.state.wheelAngles.set(angles);
   if (bristles) vehicle.state.bristles!.set(bristles);
+  if (relaxedSlip) vehicle.state.relaxedSlip!.set(relaxedSlip);
   if (axes) vehicle.state.spinAxes!.set(axes);
 }
 
@@ -428,7 +439,9 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
       !hasTread(options.tire) ||
       options.automatic !== undefined)
   )
-    throw new RangeError('shaftDrive requires explicit TMeasy or TMsimple and excludes automatic');
+    throw new RangeError(
+      'shaftDrive requires explicit TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala and excludes automatic'
+    );
   if (options.automatic !== undefined && !options.tire)
     throw new RangeError('automatic transmission requires an inertial tire model');
   if (!Array.isArray(options.gears) || !options.gears.length)
@@ -463,14 +476,16 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     (!hasTread(options.tire) || options.tire.width === undefined)
   )
     throw new RangeError(
-      'camber, wishbone, four-point and envelope contact require TMeasy or TMsimple tire width'
+      'camber, wishbone, four-point and envelope contact require TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tire width'
     );
   if (
     options.tireIntegration !== undefined &&
     (!hasTread(options.tire) ||
       (options.tireIntegration !== 'explicit' && options.tireIntegration !== 'implicit'))
   )
-    throw new RangeError('expected explicit or implicit TMeasy or TMsimple integration');
+    throw new RangeError(
+      'expected explicit or implicit TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala integration'
+    );
   if (options.mixedTerrain !== undefined && typeof options.mixedTerrain !== 'boolean')
     throw new TypeError('mixedTerrain must be boolean');
   if (options.mixedTerrain && (!options.suspension || options.treadStrips === undefined))
@@ -483,12 +498,18 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
   if (options.tireContact === 'envelope' || options.tireContact === 'fourPoint')
     scalar('squared radius', options.radius ** 2);
   if (options.suspension !== undefined && !hasTread(options.tire))
-    throw new RangeError('unsprung suspension requires a TMeasy or TMsimple tire');
+    throw new RangeError(
+      'unsprung suspension requires a TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala tire'
+    );
   if (
     options.soilShear !== undefined &&
     (!options.suspension || !hasTread(options.tire) || options.tire.width === undefined)
   )
     throw new RangeError('soil shear requires physical suspension and tire width');
+  if (options.tire?.model === 'chronoFiala' && options.tireIntegration === 'implicit')
+    throw new RangeError('Chrono Fiala requires explicit wheel integration');
+  if (options.tire?.model === 'pac02' && options.tireIntegration === 'implicit')
+    throw new RangeError('PAC02 requires explicit wheel integration');
   if (options.tire !== undefined) {
     const tire = checkedTire(options.tire);
     if (hasTread(tire) && options.tireContact === 'fourPoint')
@@ -535,9 +556,12 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
       ...(options.spinTransport && {
         spinAxes: initialSpinAxes(bodyPose(world, chassis), options),
       }),
-      ...(hasTread(tire) && {
-        bristles: new Float64Array(8 * (options.treadStrips ?? 1)),
-      }),
+      ...(tire.model === 'pac02' &&
+        tire.relaxation && { relaxedSlip: new Float64Array(8 * (options.treadStrips ?? 1)) }),
+      ...(hasTread(tire) &&
+        tire.model !== 'chronoFiala' && {
+          bristles: new Float64Array(8 * (options.treadStrips ?? 1)),
+        }),
     };
     const shaftDrive =
       options.shaftDrive === undefined
@@ -603,9 +627,12 @@ function wheelSpin(
   dt: number,
   inertia: number,
   smooth = false,
-  explicit = false
+  explicit = false,
+  fittedTorque?: number
 ) {
-  const sampled = explicit ? -rolling * Math.tanh(initial) : 0;
+  const sampled = explicit
+    ? (fittedTorque ?? -rolling * (smooth ? Math.tanh(initial) : Math.sign(initial)))
+    : 0;
   const freeTorque = (initial * inertia) / dt + drive + sampled;
   const brakeTorque = -Math.sign(freeTorque) * Math.min(Math.abs(freeTorque), brake);
   const remaining = freeTorque + brakeTorque;
@@ -738,7 +765,8 @@ function inertialWheels(
     model = o.tire!;
   const pose = bodyPose(world, chassis);
   const down = directionToWorld(pose, [0, -1, 0]);
-  const explicit = o.tireIntegration === 'explicit';
+  const explicit =
+    o.tireIntegration === 'explicit' || model.model === 'pac02' || model.model === 'chronoFiala';
   // A physical rotor is advanced by the clutch impulse and must not be counted twice.
   const reflected =
     vehicle.powertrain || vehicle.shaftDrive ? 0 : (o.drivetrainInertia ?? 0) * ratio * ratio;
@@ -810,6 +838,7 @@ function inertialWheels(
               world,
               body: loadedBody,
               model,
+              side: i % 2 ? 'right' : 'left',
               options: o,
               center: hub ?? add(mount, scale(down, o.restLength)),
               axle,
@@ -817,7 +846,8 @@ function inertialWheels(
               initial,
               dt,
               filter,
-              memory: state.bristles!.subarray(stride * i, stride * (i + 1)),
+              memory: state.bristles?.subarray(stride * i, stride * (i + 1)),
+              relaxedSlip: state.relaxedSlip?.subarray(stride * i, stride * (i + 1)),
               ...(strut &&
                 hub && {
                   compression: strutTarget(world, strut, o.restLength) - dot(sub(hub, mount), down),
@@ -833,7 +863,7 @@ function inertialWheels(
         rollingTorque = 0,
         bristles = new Float64Array(stride),
       } = road ?? {};
-      // One brake, drive and inertia serve the whole tread. Both tire laws use
+      // One brake, drive and inertia serve the whole tread. All tread laws use
       // effective rolling radius. Soil contributes its full hub moment.
       const soilTorque = ground ? dot(ground.torque, axle) : 0;
       const totalTorque = (tread?.axleTorque ?? 0) + soilTorque;
@@ -923,17 +953,19 @@ function inertialWheels(
     let tire: TireForces | undefined;
     let rolling = 0,
       radius = o.radius;
+    let rollingAtForce: ((force: number) => number) | undefined;
     let bristles: readonly [number, number] = [0, 0];
     const spin = (force: number) =>
       wheelSpin(
         initial,
         driveTorque - radius * force,
         service,
-        rolling,
+        rollingAtForce ? rollingAtForce(force) : rolling,
         dt,
         inertia,
-        hasTread(model),
-        explicit
+        hasTread(model) && model.model !== 'pac89',
+        explicit,
+        tire?.rollingTorque
       );
     if (hit && tangent) {
       const n = hit.normal,
@@ -967,7 +999,10 @@ function inertialWheels(
       // A separating damper can unload a geometric overlap completely.
       // Preserve the existing massless ray report at zero load.
       if (depth === undefined || normalLoad > 0) {
-        rolling = (model.rollingResistance ?? 0) * normalLoad * o.radius;
+        rolling =
+          model.model === 'pac02' || model.model === 'chronoFiala'
+            ? 0
+            : (model.rollingResistance ?? 0) * normalLoad * o.radius;
         const input = {
           radius: o.radius,
           normalLoad,
@@ -977,7 +1012,9 @@ function inertialWheels(
           angularSpeed: initial,
           ...(frame && { camber: frame.camber }),
           ...(depth !== undefined && { deflection: depth }),
-          ...(hasTread(model) && model.startup && { time: world.time }),
+          ...(model.model === 'pac02' && { side: i % 2 ? ('right' as const) : ('left' as const) }),
+          ...((model.model === 'tmeasy' || model.model === 'tmsimple') &&
+            model.startup && { time: world.time }),
         };
         // Guide constraints couple carrier and sprung mass transversely.
         const supported =
@@ -986,11 +1023,28 @@ function inertialWheels(
           (strut ? suspensionBodies(strut).reduce((sum, b) => sum + getMass(world, b), 0) : 0);
         const response = dt * (1 / supported + 4 * roadInverse);
         const tm = hasTread(model)
-          ? prepareTread(model, input, [state.bristles![2 * i]!, state.bristles![2 * i + 1]!])
+          ? prepareTread(
+              model,
+              input,
+              state.bristles ? [state.bristles[2 * i]!, state.bristles[2 * i + 1]!] : undefined,
+              pac02Transport(state.relaxedSlip, 2 * i, dt)
+            )
           : undefined;
         if (tm) {
           radius = tm.effectiveRadius;
-          rolling *= tm.startup;
+          if (model.model === 'pac89') {
+            // Hub velocity determines the PAC89 rolling limit. During the
+            // implicit search evaluate its ramp at each trial hub speed.
+            rolling = pac89RollingLimit(model, normalLoad, radius, input.longitudinalSpeed);
+            if (!explicit)
+              rollingAtForce = (force) =>
+                pac89RollingLimit(
+                  model,
+                  normalLoad,
+                  radius,
+                  input.longitudinalSpeed + response * force
+                );
+          } else rolling *= tm.startup;
         }
         tire = explicit && tm ? tm.evaluate(input) : solveTire(model, input, response, spin, tm);
         // The inner force search only reads the old tread state. Advance it
@@ -1015,7 +1069,13 @@ function inertialWheels(
       }
     }
     const { angularSpeed, brakeTorque, rollingTorque } = vehicle.shaftDrive
-      ? { angularSpeed: initial, brakeTorque: 0, rollingTorque: -rolling * Math.tanh(initial) }
+      ? {
+          angularSpeed: initial,
+          brakeTorque: 0,
+          rollingTorque:
+            tire?.rollingTorque ??
+            -rolling * (model.model === 'pac89' ? Math.sign(initial) : Math.tanh(initial)),
+        }
       : spin(tire?.longitudinalForce ?? 0);
     const angle = state.wheelAngles[i]! + dt * angularSpeed;
     // The tire force already acts at the patch. Remove the part of its
@@ -1195,11 +1255,27 @@ function inertialWheels(
     for (const [i, w] of transport.wheels.entries()) state.spinAxes!.set(w.predictedAxis, i * 3);
     state.spinAxes!.set(transport.drive.predictedAxis, 12);
   }
+  // Commit only loaded patches. Uncovered strips, including those now
+  // supported entirely by soil, release their previous slip history.
+  const slip = state.relaxedSlip;
+  slip?.fill(0);
   const reports = solved.map(({ report, bristles }, i) => {
     const { angle, angularSpeed } = report;
     state.wheelSpeeds[i] = angularSpeed;
     state.wheelAngles[i] = angle;
     state.bristles?.set(bristles, bristles.length * i);
+    if (slip && report.tire) {
+      if (report.tread) {
+        for (const strip of report.tread.strips) {
+          const offset = bristles.length * i + 2 * strip.index;
+          slip[offset] = strip.tire.relaxedSlipRatio!;
+          slip[offset + 1] = strip.tire.relaxedSlipAngle!;
+        }
+      } else {
+        slip[2 * i] = report.tire.relaxedSlipRatio!;
+        slip[2 * i + 1] = report.tire.relaxedSlipAngle!;
+      }
+    }
     return report;
   });
   return { reports, shaft, ...(transport && { spinTransport: transport }) };

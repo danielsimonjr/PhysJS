@@ -57,13 +57,24 @@ function variable(
 }
 
 /** All names and the token below are formed entirely from validated ASCII identifiers. */
-function xml(model: Fmi3Description) {
+export function xml(model: Fmi3Description, states?: { start: Float64Array; offset: number }) {
+  const derivative = states ? states.offset + states.start.length : Infinity;
+  const extra = states
+    ? [
+        ['m/s2', 'm="1" s="-2"'],
+        ['1/s2', 's="-2"'],
+        ['rad', 'rad="1"'],
+      ]
+    : [];
+
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<fmiModelDescription fmiVersion="3.0" modelName="${model.modelName}" instantiationToken="${model.instantiationToken}" generationTool="PhysJS" variableNamingConvention="structured">`,
-    `  <CoSimulation modelIdentifier="${model.modelIdentifier}" canHandleVariableCommunicationStepSize="true" canGetAndSetFMUState="true" canSerializeFMUState="true"/>`,
+    states
+      ? `  <ModelExchange modelIdentifier="${model.modelIdentifier}" canGetAndSetFMUState="true" canSerializeFMUState="true"/>`
+      : `  <CoSimulation modelIdentifier="${model.modelIdentifier}" canHandleVariableCommunicationStepSize="true" canGetAndSetFMUState="true" canSerializeFMUState="true"/>`,
     '  <UnitDefinitions>',
-    ...Object.values(units).map(
+    ...[...Object.values(units), ...extra].map(
       ([unit, dimensions]) => `    <Unit name="${unit}"><BaseUnit ${dimensions}/></Unit>`
     ),
     '  </UnitDefinitions>',
@@ -71,29 +82,37 @@ function xml(model: Fmi3Description) {
   ];
   for (const v of model.variables) {
     const init =
-      v.causality === 'input'
-        ? ' start="0"'
-        : v.causality === 'output'
-          ? ' initial="calculated"'
-          : '';
+      states && v.reference >= states.offset
+        ? v.reference < derivative
+          ? ` initial="exact" start="${states.start[v.reference - states.offset]}"`
+          : ` initial="calculated" derivative="${v.reference - states.start.length}"`
+        : v.causality === 'input'
+          ? ' start="0"'
+          : v.causality === 'output'
+            ? ' initial="calculated"'
+            : '';
     lines.push(
       `    <Float64 name="${v.name}" valueReference="${v.reference}" causality="${v.causality}" unit="${v.unit}" variability="continuous"${init}/>`
     );
   }
   lines.push('  </ModelVariables>', '  <ModelStructure>');
-  for (const kind of ['Output', 'InitialUnknown'])
-    for (const v of model.variables)
-      if (v.causality === 'output')
-        lines.push(`    <${kind} valueReference="${v.reference}" dependencies=""/>`);
+  for (const kind of ['Output', 'ContinuousStateDerivative', 'InitialUnknown']) {
+    for (const v of model.variables) {
+      const rate = v.reference >= derivative;
+      if (
+        (kind !== 'ContinuousStateDerivative' && v.causality === 'output') ||
+        (kind !== 'Output' && rate)
+      )
+        lines.push(
+          `    <${kind} valueReference="${v.reference}"${states ? '' : ' dependencies=""'}/>`
+        );
+    }
+  }
   lines.push('  </ModelStructure>', '</fmiModelDescription>', '');
   return lines.join('\n');
 }
 
-/**
- * Compile a rigid or reduced scenario to a reusable FMI 3 co-simulation model.
- * Each instance owns a world and supports serialized rollback between steps.
- */
-export function exportFmi3Scenario(scenario: Scenario, options: Fmi3ExportOptions) {
+export function prepareFmi3Export(scenario: Scenario, options: Fmi3ExportOptions) {
   const modelIdentifier = options.modelIdentifier;
   const valid = (name: string) => typeof name === 'string' && /^[a-zA-Z_]\w*$/.test(name);
   if (!valid(modelIdentifier) || !options.ports.length)
@@ -168,6 +187,18 @@ export function exportFmi3Scenario(scenario: Scenario, options: Fmi3ExportOption
     state: true,
     variables: Object.freeze(variables),
   });
+  return { scene, base, dims, variables, ports, description, header };
+}
+
+/**
+ * Compile a rigid or reduced scenario to a reusable FMI 3 co-simulation model.
+ * Each instance owns a world and supports serialized rollback between steps.
+ */
+export function exportFmi3Scenario(scenario: Scenario, options: Fmi3ExportOptions) {
+  const { scene, base, dims, variables, ports, description, header } = prepareFmi3Export(
+    scenario,
+    options
+  );
   function fresh(): LoadedScenario {
     return scene.reduced
       ? createScenario(scene.scenario)

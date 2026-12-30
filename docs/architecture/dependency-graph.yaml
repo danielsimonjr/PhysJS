@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 833
+  totalFiles: 870
   totalModules: 5
-  totalExports: 3535
+  totalExports: 3701
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -1417,9 +1417,11 @@ modules:
           typeOnly: false
         - file: functions/src/dynamics/solver.ts
           imports:
+            - applyImpulse
+            - makeRow
             - JointResponse
             - Row
-          typeOnly: true
+          typeOnly: false
         - file: functions/src/joints/coordinates.ts
           imports:
             - rotate
@@ -1430,10 +1432,13 @@ modules:
         - drivePass
         - DrivePass
         - DriveResponse
+        - reportAxes
+        - reportedTorque
         - driveSize
         - checkedDrive
         - editDrive
         - driveReaction
+        - replayExtraSpin
         - seedDrive
         - rememberDrive
     functions/src/box-events.ts:
@@ -1513,6 +1518,7 @@ modules:
         - BoxCustomFilter
         - readBoxFilter
         - projected
+        - checkedBoxShape
         - bindBoxFilters
         - ordinary
         - boxContactFilter
@@ -1531,6 +1537,10 @@ modules:
             - chain2d
             - triangleMesh
           typeOnly: false
+        - file: functions/src/box-filters.ts
+          imports:
+            - BoxShapeFilter
+          typeOnly: true
         - file: functions/src/box-material.ts
           imports:
             - boxSurface
@@ -1545,6 +1555,7 @@ modules:
       exports:
         - BoxQueryTag
         - boxRegistry
+        - boxPartFilters
         - boxGeometry
     functions/src/box-inertia.ts:
       externalDependencies:
@@ -1686,6 +1697,51 @@ modules:
         - BoxJointState
         - jointImage
         - JointImageReader
+    functions/src/box-joint-readback.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - JointRecord
+            - World
+          typeOnly: true
+        - file: functions/src/box-axis-impulse.ts
+          imports:
+            - axisReaction
+          typeOnly: false
+        - file: functions/src/box-drive-impulse.ts
+          imports:
+            - reportAxes
+            - reportedTorque
+          typeOnly: false
+        - file: functions/src/box-joint-image.ts
+          imports:
+            - BoxJointState
+          typeOnly: true
+        - file: functions/src/collision/pose.ts
+          imports:
+            - bodyPose
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - cross
+            - dot
+            - length
+            - scale
+            - sub
+          typeOnly: false
+        - file: functions/src/joints/coordinates.ts
+          imports:
+            - rotate
+          typeOnly: false
+      exports:
+        - checkedReading
+        - planarReaction
+        - checkedFrames
+        - nativeReaction
     functions/src/box-joints.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -1761,6 +1817,13 @@ modules:
           imports:
             - getBodyType
             - isBodyEnabled
+          typeOnly: false
+        - file: functions/src/box-joint-readback.ts
+          imports:
+            - checkedFrames
+            - checkedReading
+            - nativeReaction
+            - planarReaction
           typeOnly: false
         - file: functions/src/box-joint-image.ts
           imports:
@@ -2102,6 +2165,12 @@ modules:
           imports:
             - BoxSurface
           typeOnly: true
+        - file: functions/src/box-scene.ts
+          imports:
+            - boxHitIdentity
+            - firstBoxHits
+            - BoxHitIdentity
+          typeOnly: false
         - file: functions/src/box-geometry.ts
           imports:
             - BoxQueryTag
@@ -2331,6 +2400,7 @@ modules:
         - file: functions/src/box-geometry.ts
           imports:
             - boxGeometry
+            - boxPartFilters
             - boxRegistry
             - BoxQueryTag
           typeOnly: false
@@ -2459,6 +2529,67 @@ modules:
         - BoxExtent
         - boxExtents
         - boxSweeps
+    functions/src/box-scene.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - ColliderHandle
+            - NumericInput
+            - ShapeDescriptor
+            - World
+          typeOnly: true
+        - file: functions/src/box-filters.ts
+          imports:
+            - checkedBoxShape
+            - boxQueryFilter
+            - BoxShapeFilter
+            - BoxQueryFilter
+          typeOnly: false
+        - file: functions/src/box-material.ts
+          imports:
+            - BoxSurface
+          typeOnly: true
+        - file: functions/src/collision/query-index.ts
+          imports:
+            - createQueryIndex
+            - QueryIndex
+          typeOnly: false
+        - file: functions/src/collision/queries.ts
+          imports:
+            - raycastAll
+            - shapeCastAll
+            - visitAabb
+            - visitOverlaps
+            - visitPointHits
+            - QueryFilter
+            - RayOptions
+            - CastOptions
+            - SceneRayHit
+            - ShapeCastHit
+            - OverlapVisitor
+          typeOnly: false
+        - file: functions/src/collision/sweep-target.ts
+          imports:
+            - BOX_LINEAR_SLOP
+          typeOnly: false
+      exports:
+        - BoxQueryBindings
+        - BoxHitIdentity
+        - BoxOverlapHit
+        - BoxRayHit
+        - BoxShapeHit
+        - BoxSceneOptions
+        - BoxRayOptions
+        - BoxCastOptions
+        - boxHitIdentity
+        - firstBoxHits
+        - boxSceneQueries
+        - createBoxQueryIndex
+        - BoxSceneQueries
+        - BoxQueryIndex
     functions/src/box-sensors.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -2601,6 +2732,7 @@ modules:
         - file: functions/src/box-geometry.ts
           imports:
             - boxGeometry
+            - boxPartFilters
             - boxRegistry
           typeOnly: false
         - file: functions/src/box-recording.ts
@@ -2797,6 +2929,37 @@ modules:
       exports:
         - BoxWorldSettings
         - BoxWorldControl
+    functions/src/chrono-fiala.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+          typeOnly: false
+        - file: functions/src/tires.ts
+          imports:
+            - TireForces
+            - TireInput
+          typeOnly: true
+        - file: functions/src/tread-state.ts
+          imports:
+            - sineStep
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+            - requireRecord
+          typeOnly: false
+      exports:
+        - ChronoFialaModel
+        - checkedChronoFiala
+        - fialaLoad
+        - fialaDepth
+        - chronoFialaNormalForce
+        - prepareChronoFiala
+        - loadFialaTireJson
     functions/src/collision/broadphase.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -3819,17 +3982,11 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
-        - file: functions/src/world/handles.ts
-          imports:
-            - activeCollider
-          typeOnly: false
         - file: core/src/index.ts
           imports:
             - BodyHandle
-            - BodyTypeName
-            - ColliderRecord
-            - InteractionGroups
             - ColliderHandle
+            - ColliderRecord
             - NumericInput
             - RayHit
             - ShapeDescriptor
@@ -3847,10 +4004,6 @@ modules:
             - SurfaceRayOptions
             - SurfaceRayHit
           typeOnly: true
-        - file: functions/src/collision/interaction.ts
-          imports:
-            - checkedMask
-          typeOnly: false
         - file: functions/src/collision/projection.ts
           imports:
             - boundaryProjection
@@ -3861,7 +4014,6 @@ modules:
           imports:
             - BODY_FIELDS
             - COLLISION_DEFAULTS
-            - QueryFilterFlags
           typeOnly: false
         - file: functions/src/world/planar.ts
           imports:
@@ -3874,7 +4026,6 @@ modules:
           typeOnly: false
         - file: functions/src/collision/broadphase.ts
           imports:
-            - groupsMatch
             - aabbOverlap
             - colliderAabb
             - poseAabb
@@ -3965,14 +4116,19 @@ modules:
           imports:
             - parallelBoxPatch
           typeOnly: false
-        - file: functions/src/world/bodies.ts
-          imports:
-            - getBodyType
-          typeOnly: false
         - file: functions/src/collision/projection.ts
           imports:
             - ShapeFeature
             - SurfaceProjection
+          typeOnly: true
+        - file: functions/src/collision/query-filter.ts
+          imports:
+            - candidates
+            - QueryFilter
+          typeOnly: false
+        - file: functions/src/collision/query-filter.ts
+          imports:
+            - QueryFilter
           typeOnly: true
         - file: functions/src/collision/prescribed-motion.ts
           imports:
@@ -3992,14 +4148,22 @@ modules:
         - SceneRayHit
         - raycast
         - raycastAll
+        - RayCastHit
+        - CastVisit
+        - visitRayHits
+        - OverlapVisitor
+        - OverlapVisit
         - overlap
+        - visitOverlaps
         - MoverOptions
         - MoverPlane
         - characterContacts
         - characterContactPatches
         - collideMover
         - pointQuery
+        - visitPointHits
         - queryAabb
+        - visitAabb
         - PointProjection
         - ProjectionOptions
         - FeatureProjection
@@ -4009,6 +4173,40 @@ modules:
         - ShapeCastHit
         - CastOptions
         - shapeCast
+        - shapeCastAll
+        - visitShapeHits
+    functions/src/collision/query-filter.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - QueryFilterFlags
+            - BodyHandle
+            - BodyTypeName
+            - ColliderHandle
+            - ColliderRecord
+            - InteractionGroups
+            - World
+          typeOnly: false
+        - file: functions/src/world/bodies.ts
+          imports:
+            - getBodyType
+          typeOnly: false
+        - file: functions/src/world/handles.ts
+          imports:
+            - activeCollider
+          typeOnly: false
+        - file: functions/src/collision/interaction.ts
+          imports:
+            - checkedMask
+          typeOnly: false
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - groupsMatch
+          typeOnly: false
+      exports:
+        - QueryFilter
     functions/src/collision/query-index.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -4065,9 +4263,9 @@ modules:
           imports:
             - validateShape
           typeOnly: false
-        - file: functions/src/collision/vector.ts
+        - file: functions/src/collision/local-ray.ts
           imports:
-            - unit
+            - normalizeRay
           typeOnly: false
         - file: functions/src/collision/interaction.ts
           imports:
@@ -5088,6 +5286,7 @@ modules:
             - Plastic
             - SparsePlastic
             - TetraPlasticHistory
+            - HexaPlasticHistory
           typeOnly: false
         - file: functions/src/continuum/solid.ts
           imports:
@@ -5778,6 +5977,69 @@ modules:
         - SpatialBeamCheckpoint
         - spatialBeamCheckpoint
         - restoreSpatialBeam
+    functions/src/continuum/beam-damping.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - finite
+          typeOnly: false
+        - file: functions/src/continuum/cosserat.ts
+          imports:
+            - independentLaw
+            - CosseratDamping
+            - CosseratLaw
+            - CosseratMatrix
+          typeOnly: false
+        - file: functions/src/continuum/spatial-linear.ts
+          imports:
+            - denseTangent
+            - sparseTangent
+          typeOnly: false
+        - file: functions/src/continuum/spatial-system.ts
+          imports:
+            - rotationJacobian
+            - validateSpatial
+            - SpatialLaw
+          typeOnly: false
+        - file: functions/src/continuum/spatial-element.ts
+          imports:
+            - visitMidpoint
+          typeOnly: false
+        - file: functions/src/continuum/spline-element.ts
+          imports:
+            - visitSpline
+          typeOnly: false
+        - file: functions/src/continuum/section-differential.ts
+          imports:
+            - VisitSection
+          typeOnly: true
+        - file: functions/src/continuum/spline-rotation.ts
+          imports:
+            - SplineWorkspace
+          typeOnly: true
+        - file: functions/src/continuum/spatial-beam.ts
+          imports:
+            - SpatialBeam
+            - SparseSpatialBeam
+          typeOnly: true
+        - file: functions/src/continuum/nonlinear.ts
+          imports:
+            - InvalidDeformation
+          typeOnly: false
+      exports:
+        - CosseratDampingResponse
+        - BeamDampingStation
+        - SpatialBeamDamping
+        - cosseratDampingResponse
+        - beamDampingLaw
+        - spatialBeamDamping
     functions/src/continuum/beam-differential.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -5888,6 +6150,8 @@ modules:
             - cross
             - dot
             - sub
+            - scale
+            - length
             - Vec
           typeOnly: false
         - file: functions/src/continuum/nonlinear.ts
@@ -5992,6 +6256,7 @@ modules:
         - file: functions/src/continuum/common.ts
           imports:
             - fields
+            - scalar
           typeOnly: false
         - file: functions/src/continuum/nonlinear.ts
           imports:
@@ -6000,6 +6265,7 @@ modules:
       exports:
         - CosseratPlasticity
         - CosseratMatrix
+        - CosseratDamping
         - CosseratBeam
         - CosseratHistory
         - CosseratResponse
@@ -6008,6 +6274,7 @@ modules:
         - cosseratWidth
         - validateCosseratHistory
         - cosseratTrial
+        - independentLaw
         - cosseratSectionResponse
     functions/src/continuum/coupling.ts:
       externalDependencies: []
@@ -6146,11 +6413,16 @@ modules:
             - returnDruckerPrager
             - DruckerPragerResponse
           typeOnly: false
+        - file: functions/src/continuum/hexahedron.ts
+          imports:
+            - checkHexaTrial
+          typeOnly: false
         - file: functions/src/continuum/structure.ts
           imports:
             - StructuralElement
             - TetraElement
             - QuadraticTetraElement
+            - HexaElement
           typeOnly: true
         - file: functions/src/continuum/quadratic-tetra.ts
           imports:
@@ -6414,6 +6686,77 @@ modules:
         - Granular
         - createGranular
         - stepGranular
+    functions/src/continuum/hexa-enhancement.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/vector.ts
+          imports:
+            - cross
+            - dot
+            - scale
+            - unit
+            - Vec
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - scalar
+          typeOnly: false
+        - file: functions/src/continuum/hexahedron.ts
+          imports:
+            - hexaJacobian
+            - HexaGeometry
+          typeOnly: false
+      exports:
+        - HexaStrainRule
+        - HexaStrainResult
+        - prepareEnhancement
+        - HexaEnhancement
+        - enhancementAt
+        - condenseEnhancement
+        - addEASForceDefect
+    functions/src/continuum/hexahedron.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - cross
+            - dot
+            - length
+            - scale
+            - sub
+            - Vec
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - finite
+            - scalar
+            - vector
+          typeOnly: false
+        - file: functions/src/continuum/nonlinear.ts
+          imports:
+            - InvalidDeformation
+          typeOnly: false
+        - file: functions/src/continuum/structure.ts
+          imports:
+            - Structure
+          typeOnly: true
+      exports:
+        - hexaEdges
+        - HexaGeometry
+        - hexahedron
+        - checkHexaTrial
+        - hexaMass
+        - natural
+        - hexaJacobian
+        - hexaGradients
+        - hexaCurvature
+        - hexaPoint
+        - hexaVolume
+        - hexaFaceForces
     functions/src/continuum/index.ts:
       externalDependencies:
         - yaml
@@ -6656,8 +6999,11 @@ modules:
           typeOnly: false
         - file: functions/src/continuum/spatial-beam.ts
           imports:
+            - BeamDampingStation
             - BeamSpline
             - CosseratBeam
+            - CosseratDamping
+            - CosseratDampingResponse
             - CosseratFiber
             - CosseratFiberLaw
             - CosseratFiberMaterial
@@ -6673,6 +7019,7 @@ modules:
             - SparseSpatialBeamResponse
             - SpatialBeam
             - SpatialBeamCheckpoint
+            - SpatialBeamDamping
             - SpatialBeamElement
             - SpatialBeamInertia
             - SpatialBeamMass
@@ -6685,6 +7032,7 @@ modules:
             - SplineShape
             - SplineSpan
             - SplineStation
+            - cosseratDampingResponse
             - cosseratFiberProperties
             - cosseratFiberSectionResponse
             - cosseratSectionResponse
@@ -6695,6 +7043,7 @@ modules:
             - solveSpatialBeam
             - sparseSpatialBeamResponse
             - spatialBeamCheckpoint
+            - spatialBeamDamping
             - spatialBeamInertia
             - spatialBeamMass
             - spatialBeamResponse
@@ -6739,6 +7088,8 @@ modules:
           imports:
             - DruckerPragerOptions
             - DruckerPragerResponse
+            - HexaPlasticHistory
+            - HexaPlasticResponse
             - Plastic
             - PlasticElementResponse
             - PlasticHistory
@@ -6836,6 +7187,7 @@ modules:
             - SparseSolidResponse
             - SparseSolidSolveResult
             - SparseSolidSolverOptions
+            - chronoHexaEASForces
             - createSolid
             - createSparseSolid
             - solidModes
@@ -6869,6 +7221,11 @@ modules:
         - file: functions/src/continuum/structure.ts
           imports:
             - ElementStress
+            - HexaCurvature
+            - HexaElement
+            - HexaGeometry
+            - HexaStrainResult
+            - HexaStrainRule
             - QuadraticTetraElement
             - SparseSolveError
             - SparseSolveReport
@@ -6886,6 +7243,11 @@ modules:
             - createSparseStructure
             - createStructure
             - elementStress
+            - hexaCurvature
+            - hexaFaceForces
+            - hexaPoint
+            - hexaStressAt
+            - hexaVolume
             - solveSparseStatic
             - solveStatic
             - stepSparseStructure
@@ -6949,11 +7311,17 @@ modules:
           typeOnly: false
         - file: functions/src/continuum/soft-mesh.ts
           imports:
+            - SoftEdgeOverride
             - SoftMesh
+            - SoftSpring
             - softCloth
+            - softClothAnisotropic
+            - softClothTube
             - softDisk
             - softGrid
             - softRope
+            - softSphere
+            - softTriMesh
           typeOnly: false
         - file: functions/src/continuum/soft-body.ts
           imports:
@@ -6968,6 +7336,7 @@ modules:
             - removeSoftBody
             - resetSoftPlasticity
             - setSoftEdgeHertz
+            - setSoftEdgeProperties
             - setSoftMaterial
             - setSoftPinned
             - setSoftTarget
@@ -7445,6 +7814,7 @@ modules:
             - StructureNode
             - StructureOptions
             - TetraElement
+            - HexaElement
             - QuadraticTetraElement
             - TrussElement
           typeOnly: false
@@ -7458,10 +7828,12 @@ modules:
         - PlasticNode
         - PlasticOptions
         - TetraPlasticHistory
+        - HexaPlasticHistory
         - PlasticHistory
         - Plastic
         - SparsePlastic
         - TetraPlasticResponse
+        - HexaPlasticResponse
         - PlasticElementResponse
         - PlasticResponse
         - SparsePlasticResponse
@@ -7573,6 +7945,7 @@ modules:
             - CosseratResponse
           typeOnly: true
       exports:
+        - VisitSection
         - resultantJets
         - sectionEnergy
     functions/src/continuum/shell-capsule.ts:
@@ -8212,9 +8585,14 @@ modules:
             - fields
             - scalar
           typeOnly: false
+        - file: functions/src/continuum/soft-fold.ts
+          imports:
+            - foldAngle
+          typeOnly: false
         - file: functions/src/continuum/soft-mesh.ts
           imports:
             - SoftMesh
+            - SoftEdgeOverride
           typeOnly: true
         - file: functions/src/continuum/soft-volume.ts
           imports:
@@ -8232,6 +8610,7 @@ modules:
         - SoftBody
         - setSoftMaterial
         - setSoftVolumeFactor
+        - setSoftEdgeProperties
         - setSoftEdgeHertz
         - addSoftBody
         - setSoftPinned
@@ -8655,6 +9034,21 @@ modules:
         - DeformableHit
         - eligible
         - deformableHits
+    functions/src/continuum/soft-fold.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - cross
+            - dot
+            - length
+            - scale
+            - sub
+          typeOnly: false
+      exports:
+        - foldAngle
     functions/src/continuum/soft-mesh.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -8671,16 +9065,35 @@ modules:
           imports:
             - readValue
           typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - cross
+            - length
+            - sub
+            - add
+            - unit
+          typeOnly: false
+        - file: functions/src/continuum/soft-volume.ts
+          imports:
+            - softPair
+          typeOnly: false
         - file: functions/src/continuum/common.ts
           imports:
+            - fields
             - scalar
           typeOnly: false
       exports:
+        - SoftSpring
+        - SoftEdgeOverride
         - SoftMesh
         - softRope
         - softCloth
+        - softClothAnisotropic
         - softGrid
         - softDisk
+        - softClothTube
+        - softTriMesh
+        - softSphere
     functions/src/continuum/soft-overlap.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -9020,6 +9433,10 @@ modules:
             - clusterConstraint
             - SoftClusterJointReaction
           typeOnly: false
+        - file: functions/src/continuum/soft-fold.ts
+          imports:
+            - foldAngle
+          typeOnly: false
         - file: functions/src/continuum/soft-body.ts
           imports:
             - SoftBody
@@ -9242,6 +9659,13 @@ modules:
         - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/hexa-enhancement.ts
+          imports:
+            - addEASForceDefect
+            - condenseEnhancement
+            - enhancementAt
+            - HexaStrainResult
+          typeOnly: false
         - file: functions/src/collision/vector.ts
           imports:
             - add
@@ -9249,6 +9673,12 @@ modules:
             - length
             - scale
             - sub
+          typeOnly: false
+        - file: functions/src/continuum/hexahedron.ts
+          imports:
+            - checkHexaTrial
+            - hexaGradients
+            - natural
           typeOnly: false
         - file: functions/src/continuum/modes.ts
           imports:
@@ -9295,6 +9725,7 @@ modules:
             - fields
             - finite
             - scalar
+            - vector
           typeOnly: false
         - file: functions/src/continuum/quadratic-tetra.ts
           imports:
@@ -9326,6 +9757,7 @@ modules:
         - SolidResponse
         - SparseSolidResponse
         - solidStressAt
+        - chronoHexaEASForces
         - solidResponse
         - sparseSolidResponse
         - SolidSolverOptions
@@ -9432,6 +9864,18 @@ modules:
         - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/beam-damping.ts
+          imports:
+            - beamDampingLaw
+          typeOnly: false
+        - file: functions/src/continuum/beam-damping.ts
+          imports:
+            - spatialBeamDamping
+            - cosseratDampingResponse
+            - SpatialBeamDamping
+            - CosseratDampingResponse
+            - BeamDampingStation
+          typeOnly: false
         - file: functions/src/continuum/cosserat-fiber.ts
           imports:
             - cosseratFiberSectionResponse
@@ -9511,6 +9955,7 @@ modules:
             - CosseratBeam
             - CosseratMatrix
             - CosseratHistory
+            - CosseratDamping
             - CosseratPlasticity
             - CosseratResponse
           typeOnly: false
@@ -9599,6 +10044,11 @@ modules:
             - SpatialMemberResult
           typeOnly: true
       exports:
+        - spatialBeamDamping
+        - cosseratDampingResponse
+        - SpatialBeamDamping
+        - CosseratDampingResponse
+        - BeamDampingStation
         - cosseratFiberSectionResponse
         - cosseratFiberProperties
         - CosseratFiberMaterial
@@ -9621,6 +10071,7 @@ modules:
         - CosseratBeam
         - CosseratMatrix
         - CosseratHistory
+        - CosseratDamping
         - CosseratPlasticity
         - CosseratResponse
         - spatialBeamCheckpoint
@@ -9656,6 +10107,7 @@ modules:
           imports:
             - resultantJets
             - sectionEnergy
+            - VisitSection
           typeOnly: false
         - file: functions/src/continuum/spline-geometry.ts
           imports:
@@ -9692,6 +10144,7 @@ modules:
       exports:
         - SpatialMember
         - SpatialMemberResult
+        - visitMidpoint
         - spatialElement
     functions/src/continuum/spatial-inertia.ts:
       externalDependencies:
@@ -10023,6 +10476,7 @@ modules:
           imports:
             - resultantJets
             - sectionEnergy
+            - VisitSection
           typeOnly: false
         - file: functions/src/multibody/spherical.ts
           imports:
@@ -10078,6 +10532,7 @@ modules:
       exports:
         - SplineStation
         - prepareSpline
+        - visitSpline
         - splineElement
         - splineSection
         - SplineFrame
@@ -10214,6 +10669,37 @@ modules:
         - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/hexa-enhancement.ts
+          imports:
+            - condenseEnhancement
+            - prepareEnhancement
+            - enhancementAt
+            - HexaStrainRule
+            - HexaStrainResult
+            - HexaEnhancement
+          typeOnly: false
+        - file: functions/src/continuum/hexa-enhancement.ts
+          imports:
+            - HexaStrainRule
+            - HexaStrainResult
+          typeOnly: true
+        - file: functions/src/continuum/hexahedron.ts
+          imports:
+            - hexahedron
+            - hexaMass
+            - natural
+            - hexaGradients
+            - hexaEdges
+            - HexaGeometry
+          typeOnly: false
+        - file: functions/src/continuum/hexahedron.ts
+          imports:
+            - hexaVolume
+            - hexaPoint
+            - hexaCurvature
+            - hexaFaceForces
+            - HexaGeometry
+          typeOnly: false
         - file: functions/src/continuum/modes.ts
           imports:
             - eigenmodes
@@ -10265,6 +10751,13 @@ modules:
             - SparseSolveReport
           typeOnly: false
       exports:
+        - HexaStrainRule
+        - HexaStrainResult
+        - hexaVolume
+        - hexaPoint
+        - hexaCurvature
+        - hexaFaceForces
+        - HexaGeometry
         - tetraPoint
         - tetraVolume
         - tetraFaceForces
@@ -10276,6 +10769,8 @@ modules:
         - TrussElement
         - TetraElement
         - QuadraticTetraElement
+        - HexaCurvature
+        - HexaElement
         - StructureOptions
         - Structure
         - SparseStructure
@@ -10291,6 +10786,7 @@ modules:
         - ElementStress
         - elementStress
         - tetraStressAt
+        - hexaStressAt
         - StructuralMode
         - structureModes
     functions/src/continuum/tapered-beam.ts:
@@ -10463,6 +10959,53 @@ modules:
         - ParticleDevice
         - createWebGPUParticleStepper
         - createWebGPUCoupledFluidStepper
+    functions/src/debug-render.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - ShapeDescriptor
+            - World
+          typeOnly: true
+        - file: functions/src/collision/pose.ts
+          imports:
+            - bodyPose
+            - colliderPose
+            - directionToWorld
+            - pointToWorld
+          typeOnly: false
+        - file: functions/src/collision/query-filter.ts
+          imports:
+            - candidates
+            - QueryFilter
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+          typeOnly: false
+        - file: functions/src/dynamics/sleep.ts
+          imports:
+            - isSleeping
+          typeOnly: false
+        - file: functions/src/world/bodies.ts
+          imports:
+            - getBodyType
+            - isBodyEnabled
+          typeOnly: false
+        - file: functions/src/world/handles.ts
+          imports:
+            - activeCollider
+            - packHandle
+          typeOnly: false
+        - file: functions/src/world/mass-frame.ts
+          imports:
+            - originPose
+          typeOnly: false
+      exports:
+        - DebugRenderBuffers
+        - renderLines
     functions/src/diagnostics.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -10532,7 +11075,21 @@ modules:
           imports:
             - step
           typeOnly: false
+        - file: functions/src/debug-render.ts
+          imports:
+            - renderLines
+            - DebugRenderBuffers
+          typeOnly: false
+        - file: functions/src/collision/query-filter.ts
+          imports:
+            - QueryFilter
+          typeOnly: true
+        - file: functions/src/debug-render.ts
+          imports:
+            - DebugRenderBuffers
+          typeOnly: true
       exports:
+        - DebugRenderBuffers
         - RecordedFrame
         - WorldRecording
         - createRecording
@@ -10545,6 +11102,7 @@ modules:
         - DebugVector
         - DebugDrawCallbacks
         - debugDraw
+        - debugRender
     functions/src/dynamics/actions.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -10633,12 +11191,16 @@ modules:
             - rememberAxis
             - seedAxis
             - AxisPass
+            - AxisImpulses
             - AxisResponse
           typeOnly: false
         - file: functions/src/box-drive-impulse.ts
           imports:
             - drivePass
             - rememberDrive
+            - reportAxes
+            - reportedTorque
+            - replayExtraSpin
             - seedDrive
             - DrivePass
             - DriveResponse
@@ -11544,6 +12106,44 @@ modules:
         - parseFmi3
         - Fmi3ExchangeDescription
         - parseFmi3ModelExchangeDescription
+    functions/src/fmi/exchange-trees.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/vector.ts
+          imports:
+            - scale
+          typeOnly: false
+        - file: functions/src/multibody/loops.ts
+          imports:
+            - closureState
+            - planetaryGeometry
+          typeOnly: false
+        - file: functions/src/multibody/dynamics.ts
+          imports:
+            - forwardDynamics
+          typeOnly: false
+        - file: functions/src/multibody/model.ts
+          imports:
+            - checkedRotation
+            - Multibody
+            - MultibodyDrive
+          typeOnly: false
+        - file: functions/src/multibody/spherical.ts
+          imports:
+            - sphericalError
+          typeOnly: false
+        - file: functions/src/scenario.ts
+          imports:
+            - LoadedScenario
+          typeOnly: true
+        - file: functions/src/fmi/mechanisms.ts
+          imports:
+            - linkMarkers
+          typeOnly: false
+      exports:
+        - exchangeTrees
     functions/src/fmi/exchange.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -11577,6 +12177,87 @@ modules:
         - FmiExchangeSettings
         - startFmi2ModelExchange
         - startFmi3ModelExchange
+    functions/src/fmi/export-exchange.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BODY_TYPES
+            - BodyHandle
+          typeOnly: false
+        - file: functions/src/collision/pose.ts
+          imports:
+            - directionToLocal
+            - directionToWorld
+            - bodyPose
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - cross
+            - scale
+          typeOnly: false
+        - file: functions/src/dynamics/actions.ts
+          imports:
+            - applyForceAtPoint
+          typeOnly: false
+        - file: functions/src/dynamics/loads.ts
+          imports:
+            - applyTorque
+          typeOnly: false
+        - file: functions/src/dynamics/sample.ts
+          imports:
+            - loadSample
+            - SAMPLE_LAYOUT
+          typeOnly: false
+        - file: functions/src/scenario.ts
+          imports:
+            - Scenario
+          typeOnly: true
+        - file: functions/src/world/bodies.ts
+          imports:
+            - getBodyType
+            - isBodyEnabled
+            - getPosition
+            - getRotation
+            - getAngularVelocity
+            - getLinearVelocity
+            - setPosition
+            - setRotation
+            - setAngularVelocity
+            - setLinearVelocity
+          typeOnly: false
+        - file: functions/src/world/handles.ts
+          imports:
+            - requireSlot
+          typeOnly: false
+        - file: functions/src/fmi/description.ts
+          imports:
+            - Fmi3ExchangeDescription
+            - Fmi3Variable
+          typeOnly: true
+        - file: functions/src/fmi/exchange.ts
+          imports:
+            - Fmi3ModelExchange
+          typeOnly: true
+        - file: functions/src/fmi/export.ts
+          imports:
+            - prepareFmi3Export
+            - xml
+            - Fmi3ExportOptions
+          typeOnly: false
+        - file: functions/src/fmi/frames.ts
+          imports:
+            - fmiBodyFrame
+            - chronoFmiFrameValues
+          typeOnly: false
+        - file: functions/src/fmi/exchange-trees.ts
+          imports:
+            - exchangeTrees
+          typeOnly: false
+      exports:
+        - exportFmi3ModelExchange
     functions/src/fmi/export.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -11644,6 +12325,8 @@ modules:
         - Fmi3ExportPort
         - Fmi3LinkPort
         - Fmi3ExportOptions
+        - xml
+        - prepareFmi3Export
         - exportFmi3Scenario
     functions/src/fmi/fmi2.ts:
       externalDependencies: []
@@ -11830,10 +12513,14 @@ modules:
           typeOnly: false
         - file: functions/src/fmi/export.ts
           imports:
+            - exportFmi3Scenario
             - Fmi3ExportOptions
             - Fmi3ExportPort
             - Fmi3LinkPort
-            - exportFmi3Scenario
+          typeOnly: false
+        - file: functions/src/fmi/export-exchange.ts
+          imports:
+            - exportFmi3ModelExchange
           typeOnly: false
       exports:
         - Fmi3Component
@@ -11869,6 +12556,11 @@ modules:
         - Fmi3IntermediateSample
         - Fmi3IntermediateResponse
         - Fmi3IntermediateUpdate
+        - exportFmi3Scenario
+        - Fmi3ExportOptions
+        - Fmi3ExportPort
+        - Fmi3LinkPort
+        - exportFmi3ModelExchange
     functions/src/fmi/instance.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -12560,12 +13252,16 @@ modules:
         - file: functions/src/collision/queries.ts
           imports:
             - CastOptions
+            - CastVisit
             - FeatureProjection
             - MoverOptions
             - MoverPlane
+            - OverlapVisit
+            - OverlapVisitor
             - PointProjection
             - ProjectionOptions
             - QueryFilter
+            - RayCastHit
             - RayOptions
             - SceneRayHit
             - ShapeCastHit
@@ -12585,6 +13281,12 @@ modules:
             - raycast
             - raycastAll
             - shapeCast
+            - shapeCastAll
+            - visitAabb
+            - visitOverlaps
+            - visitPointHits
+            - visitRayHits
+            - visitShapeHits
           typeOnly: false
         - file: functions/src/collision/shape-pair.ts
           imports:
@@ -12956,6 +13658,7 @@ modules:
             - AncfOrthotropicBeamElement
             - AncfQuadraticBeamNode
             - AncfQuadraticBeamOptions
+            - BeamDampingStation
             - BeamElement
             - BeamProfile
             - BeamSectionProperties
@@ -12970,6 +13673,8 @@ modules:
             - ContinuumScenario
             - CorotationalStress
             - CosseratBeam
+            - CosseratDamping
+            - CosseratDampingResponse
             - CosseratFiber
             - CosseratFiberLaw
             - CosseratFiberMaterial
@@ -13005,6 +13710,13 @@ modules:
             - FrameOptions
             - Granular
             - GranularOptions
+            - HexaCurvature
+            - HexaElement
+            - HexaGeometry
+            - HexaPlasticHistory
+            - HexaPlasticResponse
+            - HexaStrainResult
+            - HexaStrainRule
             - LayeredShellElement
             - LumpedInertia
             - PeridynamicBond
@@ -13067,6 +13779,7 @@ modules:
             - SoftClusterMeshOptions
             - SoftDeformableContact
             - SoftEdge
+            - SoftEdgeOverride
             - SoftMaterial
             - SoftMesh
             - SoftOverlapContact
@@ -13080,6 +13793,7 @@ modules:
             - SoftSkinOptions
             - SoftSkinPoint
             - SoftSkinProjection
+            - SoftSpring
             - SoftStepOptions
             - SoftStepReport
             - SoftSurfaceContact
@@ -13129,6 +13843,7 @@ modules:
             - SparseWarpingFrame
             - SpatialBeam
             - SpatialBeamCheckpoint
+            - SpatialBeamDamping
             - SpatialBeamElement
             - SpatialBeamInertia
             - SpatialBeamMass
@@ -13187,8 +13902,10 @@ modules:
             - applySoftSkinImpulse
             - attachSoftParticle
             - bindSoftSkin
+            - chronoHexaEASForces
             - closestAncfCable
             - closestAncfCablePair
+            - cosseratDampingResponse
             - cosseratFiberProperties
             - cosseratFiberSectionResponse
             - cosseratSectionResponse
@@ -13236,6 +13953,11 @@ modules:
             - frameSection
             - getSoftClusterJointControl
             - getSoftClusterJointState
+            - hexaCurvature
+            - hexaFaceForces
+            - hexaPoint
+            - hexaStressAt
+            - hexaVolume
             - isSoftClusterJointLive
             - isSoftClusterLive
             - loadContinuum
@@ -13262,6 +13984,7 @@ modules:
             - setSoftClusterPinned
             - setSoftClusterTarget
             - setSoftEdgeHertz
+            - setSoftEdgeProperties
             - setSoftMaterial
             - setSoftPinned
             - setSoftTarget
@@ -13270,6 +13993,8 @@ modules:
             - shellEnergy
             - shellResponse
             - softCloth
+            - softClothAnisotropic
+            - softClothTube
             - softClusterFrame
             - softClusterMeshes
             - softClusterReaction
@@ -13279,7 +14004,9 @@ modules:
             - softPieces
             - softRope
             - softSkinVertex
+            - softSphere
             - softState
+            - softTriMesh
             - solidModes
             - solidResponse
             - solidStressAt
@@ -13318,6 +14045,7 @@ modules:
             - sparseStructureModes
             - sparseWarpingFrameModes
             - spatialBeamCheckpoint
+            - spatialBeamDamping
             - spatialBeamInertia
             - spatialBeamMass
             - spatialBeamResponse
@@ -13531,11 +14259,13 @@ modules:
         - file: functions/src/diagnostics.ts
           imports:
             - DebugDrawCallbacks
+            - DebugRenderBuffers
             - DebugVector
             - RecordedFrame
             - WorldRecording
             - createRecording
             - debugDraw
+            - debugRender
             - recordFrame
             - recordStep
             - replay
@@ -13936,6 +14666,8 @@ modules:
           typeOnly: false
         - file: functions/src/tmeasy.ts
           imports:
+            - pac02NormalForce
+            - pac89NormalForce
             - tmeasyNormalForce
             - tmsimpleNormalForce
             - TMeasyCurve
@@ -13943,6 +14675,27 @@ modules:
             - TMsimpleCurve
             - TMsimpleModel
           typeOnly: false
+        - file: functions/src/chrono-fiala.ts
+          imports:
+            - loadFialaTireJson
+            - chronoFialaNormalForce
+            - ChronoFialaModel
+          typeOnly: false
+        - file: functions/src/pac02-tir.ts
+          imports:
+            - loadPac02Tir
+            - Pac02TirOptions
+          typeOnly: false
+        - file: functions/src/pac02.ts
+          imports:
+            - pac02RelaxationLengths
+            - Pac02Model
+            - Pac02Coefficient
+          typeOnly: false
+        - file: functions/src/pac89.ts
+          imports:
+            - Pac89Model
+          typeOnly: true
         - file: functions/src/tmsimple.ts
           imports:
             - estimateTMsimpleTire
@@ -13967,6 +14720,8 @@ modules:
         - file: functions/src/tires.ts
           imports:
             - evaluateTire
+            - stepPac02Tire
+            - stepPac89Tire
             - stepTMeasyTire
             - stepTMsimpleTire
             - TireModel
@@ -14063,6 +14818,22 @@ modules:
           imports:
             - BoxQuery
           typeOnly: true
+        - file: functions/src/box-scene.ts
+          imports:
+            - boxSceneQueries
+            - createBoxQueryIndex
+            - firstBoxHits
+            - BoxSceneQueries
+            - BoxQueryIndex
+            - BoxQueryBindings
+            - BoxHitIdentity
+            - BoxOverlapHit
+            - BoxRayHit
+            - BoxShapeHit
+            - BoxSceneOptions
+            - BoxRayOptions
+            - BoxCastOptions
+          typeOnly: false
         - file: functions/src/box-geometry.ts
           imports:
             - BoxQueryTag
@@ -14232,6 +15003,7 @@ modules:
             - chronoFmiFrameValues
             - chronoFmiQuaternion
             - chronoFmiVector
+            - exportFmi3ModelExchange
             - exportFmi3Scenario
             - fmi3IntermediateReferences
             - fmiBodyFrame
@@ -14540,12 +15312,23 @@ modules:
         - solveIslandJob
         - IslandJob
         - IslandResult
+        - pac02NormalForce
+        - pac89NormalForce
         - tmeasyNormalForce
         - tmsimpleNormalForce
         - TMeasyCurve
         - TMeasyModel
         - TMsimpleCurve
         - TMsimpleModel
+        - loadFialaTireJson
+        - chronoFialaNormalForce
+        - ChronoFialaModel
+        - loadPac02Tir
+        - Pac02TirOptions
+        - pac02RelaxationLengths
+        - Pac02Model
+        - Pac02Coefficient
+        - Pac89Model
         - estimateTMsimpleTire
         - TMsimpleEstimateOptions
         - sampleTireFourPoint
@@ -14559,6 +15342,8 @@ modules:
         - TireEnvelopeContact
         - TireEnvelopeOptions
         - evaluateTire
+        - stepPac02Tire
+        - stepPac89Tire
         - stepTMeasyTire
         - stepTMsimpleTire
         - TireModel
@@ -14606,6 +15391,19 @@ modules:
         - Box3DContactOptions
         - ContactResponse
         - BoxQuery
+        - boxSceneQueries
+        - createBoxQueryIndex
+        - firstBoxHits
+        - BoxSceneQueries
+        - BoxQueryIndex
+        - BoxQueryBindings
+        - BoxHitIdentity
+        - BoxOverlapHit
+        - BoxRayHit
+        - BoxShapeHit
+        - BoxSceneOptions
+        - BoxRayOptions
+        - BoxCastOptions
         - BoxQueryTag
         - getBoxBodyPose
         - BoxBodyFrame
@@ -17124,6 +17922,87 @@ modules:
         - geodeticToEnu
         - readGnss
         - readMagnetometer
+    functions/src/pac02-tir.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+          typeOnly: false
+        - file: functions/src/pac02.ts
+          imports:
+            - checkedPac02
+            - pac02Groups
+            - Pac02Coefficient
+            - Pac02Model
+          typeOnly: false
+      exports:
+        - Pac02TirOptions
+        - loadPac02Tir
+    functions/src/pac02.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+          typeOnly: false
+        - file: functions/src/tires.ts
+          imports:
+            - TireForces
+            - TireInput
+          typeOnly: true
+        - file: functions/src/tread-state.ts
+          imports:
+            - prepareBristles
+            - sineStep
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+      exports:
+        - pac02Groups
+        - Pac02Coefficient
+        - Pac02Model
+        - checkedPac02
+        - bottomingLoad
+        - pac02RelaxationLengths
+        - Pac02Transport
+        - readRelaxedSlip
+        - pac02Transport
+        - preparePac02
+    functions/src/pac89.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+          typeOnly: false
+        - file: functions/src/tires.ts
+          imports:
+            - TireForces
+            - TireInput
+          typeOnly: true
+        - file: functions/src/tread-state.ts
+          imports:
+            - prepareBristles
+            - sineStep
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+      exports:
+        - Pac89Model
+        - checkedPac89
+        - pac89RollingLimit
+        - preparePac89
     functions/src/pid.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -18111,7 +18990,7 @@ modules:
           imports:
             - addSoftBody
             - attachSoftParticle
-            - setSoftEdgeHertz
+            - setSoftEdgeProperties
             - setSoftMaterial
             - setSoftVolumeFactor
             - SoftBody
@@ -18119,7 +18998,12 @@ modules:
           typeOnly: false
         - file: functions/src/continuum/soft-mesh.ts
           imports:
+            - softTriMesh
+            - softSphere
+            - softClothTube
             - softCloth
+            - softClothAnisotropic
+            - SoftSpring
             - softDisk
             - softGrid
             - softRope
@@ -18140,6 +19024,7 @@ modules:
         - file: functions/src/continuum/common.ts
           imports:
             - fields
+            - scalar
           typeOnly: false
         - file: functions/src/world/validate.ts
           imports:
@@ -18549,6 +19434,17 @@ modules:
             - TMsimpleModel
             - TreadModel
           typeOnly: false
+        - file: functions/src/pac02.ts
+          imports:
+            - Pac02Model
+            - pac02Transport
+            - readRelaxedSlip
+          typeOnly: false
+        - file: functions/src/pac89.ts
+          imports:
+            - pac89RollingLimit
+            - Pac89Model
+          typeOnly: false
         - file: functions/src/world/validate.ts
           imports:
             - readValue
@@ -18567,14 +19463,43 @@ modules:
         - evaluateTire
         - stepTMeasyTire
         - stepTMsimpleTire
+        - stepPac89Tire
+        - stepPac02Tire
     functions/src/tmeasy.ts:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/chrono-fiala.ts
+          imports:
+            - checkedChronoFiala
+            - fialaLoad
+            - fialaDepth
+            - prepareChronoFiala
+            - ChronoFialaModel
+          typeOnly: false
         - file: functions/src/continuum/common.ts
           imports:
             - fields
             - scalar
+          typeOnly: false
+        - file: functions/src/pac02.ts
+          imports:
+            - Pac02Transport
+            - checkedPac02
+            - preparePac02
+            - bottomingLoad
+            - Pac02Model
+          typeOnly: false
+        - file: functions/src/pac89.ts
+          imports:
+            - checkedPac89
+            - preparePac89
+            - Pac89Model
+          typeOnly: false
+        - file: functions/src/tread-state.ts
+          imports:
+            - prepareBristles
+            - sineStep
           typeOnly: false
         - file: functions/src/world/validate.ts
           imports:
@@ -18598,6 +19523,8 @@ modules:
         - radialForce
         - tmeasyNormalForce
         - tmsimpleNormalForce
+        - pac89NormalForce
+        - pac02NormalForce
         - prepareTread
     functions/src/tmsimple.ts:
       externalDependencies: []
@@ -18821,6 +19748,17 @@ modules:
         - createTrackedVehicle
         - trackShoePoses
         - applyTrackedVehicle
+    functions/src/tread-state.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/tires.ts
+          imports:
+            - TireInput
+          typeOnly: true
+      exports:
+        - sineStep
+        - prepareBristles
     functions/src/urdf-coupled.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -19889,6 +20827,14 @@ modules:
             - TireEnvelopeContact
             - TireTreadSample
           typeOnly: false
+        - file: functions/src/pac02.ts
+          imports:
+            - pac02Transport
+          typeOnly: false
+        - file: functions/src/pac89.ts
+          imports:
+            - pac89RollingLimit
+          typeOnly: false
         - file: functions/src/tmeasy.ts
           imports:
             - prepareTread
@@ -20047,6 +20993,15 @@ modules:
           imports:
             - PendingLoads
             - requireEnabledChassis
+          typeOnly: false
+        - file: functions/src/pac02.ts
+          imports:
+            - pac02Transport
+            - readRelaxedSlip
+          typeOnly: false
+        - file: functions/src/pac89.ts
+          imports:
+            - pac89RollingLimit
           typeOnly: false
         - file: functions/src/tmeasy.ts
           imports:
@@ -22529,6 +23484,31 @@ modules:
             - BeamSectionProperties
           typeOnly: false
       exports: []
+    functions/tests/beam-damping.test.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSpatialBeam
+            - createSparseSpatialBeam
+            - spatialBeamDamping
+            - cosseratDampingResponse
+            - spatialBeamCheckpoint
+            - restoreSpatialBeam
+            - solveSpatialBeam
+            - stepSpatialBeam
+            - stepSparseSpatialBeam
+            - stepAdaptive
+            - AdaptiveStepError
+            - loadContinuum
+            - serializeContinuum
+            - CosseratBeam
+          typeOnly: false
+      exports: []
     functions/tests/beam-mass.test.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -23138,6 +24118,30 @@ modules:
             - BoxJointState
           typeOnly: false
       exports: []
+    functions/tests/box-joint-readback.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - box3DJointEvents
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - getAngularVelocity
+            - getJointReaction
+            - replayBoxCommands
+            - replayBoxRecording
+            - seekFrame
+            - step
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
+          typeOnly: false
+      exports: []
     functions/tests/box-joints.test.ts:
       externalDependencies:
         - bun:test
@@ -23447,6 +24451,30 @@ modules:
             - commandsAfterFrame
           typeOnly: false
       exports: []
+    functions/tests/box-planar-readback.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - getJointCoordinate
+            - getJointReaction
+            - getPogoState
+            - replayBoxCommands
+            - replayBoxRecording
+            - seekFrame
+            - step
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
+          typeOnly: false
+      exports: []
     functions/tests/box-proxies.test.ts:
       externalDependencies:
         - bun:test
@@ -23581,6 +24609,37 @@ modules:
             - snapshotScenario
             - step
             - World
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
+          typeOnly: false
+      exports: []
+    functions/tests/box-scene.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - boxSceneQueries
+            - createBoxQueryIndex
+            - createWorld
+            - createWasmStepper
+            - checksum
+            - decodeBoxSnapshot
+            - firstBoxHits
+            - replayBoxCommands
+            - replayBoxRecording
+            - seekFrame
+            - step
+            - BoxQuery
+            - BoxQueryBindings
+            - BoxHitIdentity
+            - BoxShapeFilter
           typeOnly: false
         - file: functions/tests/box-frame.ts
           imports:
@@ -23870,6 +24929,32 @@ modules:
             - replayBoxRecording
             - seekFrame
             - step
+          typeOnly: false
+      exports: []
+    functions/tests/box-wheel-replay.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - getAngularVelocity
+            - getJointReaction
+            - getLinearVelocity
+            - getPosition
+            - getWheelState
+            - replayBoxCommands
+            - replayBoxRecording
+            - seekFrame
+            - step
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
           typeOnly: false
       exports: []
     functions/tests/box-world.test.ts:
@@ -24214,6 +25299,42 @@ modules:
             - makeStack
           typeOnly: false
       exports: []
+    functions/tests/cast-visitors.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - checksum
+            - createQueryIndex
+            - createWasmStepper
+            - createWorld
+            - overlap
+            - pointQuery
+            - queryAabb
+            - raycast
+            - raycastAll
+            - restore
+            - setBodyEnabled
+            - shapeCast
+            - shapeCastAll
+            - snapshot
+            - step
+            - visitAabb
+            - visitOverlaps
+            - visitPointHits
+            - visitRayHits
+            - visitShapeHits
+            - OverlapVisitor
+            - RayCastHit
+            - ShapeCastHit
+            - ShapeDescriptor
+          typeOnly: false
+      exports: []
     functions/tests/chain-corners.test.ts:
       externalDependencies:
         - bun:test
@@ -24449,6 +25570,32 @@ modules:
             - checksum
             - setMassProperties
             - World
+          typeOnly: false
+      exports: []
+    functions/tests/chrono-fiala.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - applyVehicle
+            - createWasmStepper
+            - evaluateTire
+            - getAngularVelocity
+            - getLinearVelocity
+            - getPosition
+            - loadFialaTireJson
+            - getVehicleSuspensionState
+            - getVehicleState
+            - loadScenario
+            - chronoFialaNormalForce
+            - restoreScenario
+            - serializeScenario
+            - snapshotScenario
+            - step
+            - LoadedScenario
           typeOnly: false
       exports: []
     functions/tests/clutch-thermal.test.ts:
@@ -25186,6 +26333,31 @@ modules:
             - SpatialShellElement
           typeOnly: false
       exports: []
+    functions/tests/debug-render.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - debugRender
+            - createWorld
+            - addBody
+            - addCollider
+            - addJoint
+            - sleepBody
+            - setColliderEnabled
+            - setBodyEnabled
+            - checksum
+            - step
+            - createWasmStepper
+            - snapshot
+            - restore
+            - ShapeDescriptor
+            - QueryFilter
+          typeOnly: false
+      exports: []
     functions/tests/decomposition.test.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -25709,6 +26881,37 @@ modules:
             - FmiXmlNode
           typeOnly: false
       exports: []
+    functions/tests/fmi-exchange-trees.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - exportFmi3ModelExchange
+            - startFmi3ModelExchange
+            - loadScenario
+            - serializeScenario
+            - Scenario
+          typeOnly: false
+      exports: []
+    functions/tests/fmi-export-exchange.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - exportFmi3ModelExchange
+            - exportFmi3Scenario
+            - startFmi3ModelExchange
+            - loadScenario
+            - serializeScenario
+            - Scenario
+          typeOnly: false
+      exports: []
     functions/tests/fmi-export.test.ts:
       externalDependencies:
         - bun:test
@@ -26093,6 +27296,135 @@ modules:
             - runPhysicsJob
             - SolverWorker
             - ShapeDescriptor
+          typeOnly: false
+      exports: []
+    functions/tests/hexa-curvature.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createStructure
+            - createSparseStructure
+            - structureModes
+            - sparseStructureModes
+            - solveStatic
+            - solveSparseStatic
+            - createSolid
+            - createSparseSolid
+            - solidResponse
+            - sparseSolidResponse
+            - stepSolid
+            - stepSparseSolid
+            - solveSolid
+            - solveSparseSolid
+            - hexaPoint
+            - hexaFaceForces
+            - hexaCurvature
+            - hexaVolume
+            - hexaStressAt
+            - solidStressAt
+            - createPlastic
+            - createSparsePlastic
+            - plasticResponse
+            - sparsePlasticResponse
+            - createFinitePlastic
+            - finitePlasticResponse
+            - solveFinitePlastic
+            - solveSparseFinitePlastic
+            - stepAdaptive
+            - AdaptiveStepError
+            - loadContinuum
+            - serializeContinuum
+            - HexaElement
+            - SolidOptions
+            - FinitePlasticOptions
+          typeOnly: false
+      exports: []
+    functions/tests/hexa-enhancement.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createStructure
+            - createSparseStructure
+            - elementStress
+            - solveStatic
+            - solveSparseStatic
+            - createSolid
+            - solveSolid
+            - solveSparseSolid
+            - createSparseSolid
+            - solidResponse
+            - sparseSolidResponse
+            - stepSolid
+            - stepSparseSolid
+            - solidModes
+            - sparseSolidModes
+            - chronoHexaEASForces
+            - hexaFaceForces
+            - hexaPoint
+            - hexaStressAt
+            - solidStressAt
+            - createPlastic
+            - createFinitePlastic
+            - loadContinuum
+            - serializeContinuum
+            - stepAdaptive
+            - AdaptiveStepError
+            - HexaElement
+            - SolidOptions
+            - HexaStrainRule
+          typeOnly: false
+      exports: []
+    functions/tests/hexahedron.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createStructure
+            - createSparseStructure
+            - structureModes
+            - sparseStructureModes
+            - elementStress
+            - solveStatic
+            - solveSparseStatic
+            - createSolid
+            - createSparseSolid
+            - solidResponse
+            - sparseSolidResponse
+            - solidStressAt
+            - stepSparseSolid
+            - stepSolid
+            - solveSolid
+            - solveSparseSolid
+            - hexaPoint
+            - hexaStressAt
+            - hexaFaceForces
+            - hexaVolume
+            - createPlastic
+            - createFinitePlastic
+            - createSparseFinitePlastic
+            - finitePlasticResponse
+            - sparseFinitePlasticResponse
+            - solvePlastic
+            - solveFinitePlastic
+            - solveSparseFinitePlastic
+            - stepAdaptive
+            - AdaptiveStepError
+            - loadContinuum
+            - serializeContinuum
+            - HexaElement
+            - SolidOptions
+            - FinitePlasticOptions
           typeOnly: false
       exports: []
     functions/tests/hydraulic-hose.test.ts:
@@ -27289,6 +28621,87 @@ modules:
             - step
             - stepContinuous
             - AttachedChainOptions
+          typeOnly: false
+      exports: []
+    functions/tests/pac02-transient.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - applyVehicle
+            - createWasmStepper
+            - evaluateTire
+            - getAngularVelocity
+            - getLinearVelocity
+            - getPosition
+            - loadPac02Tir
+            - loadScenario
+            - pac02RelaxationLengths
+            - getVehicleState
+            - setVehicleState
+            - setPosition
+            - restoreScenario
+            - serializeScenario
+            - snapshotScenario
+            - step
+            - stepPac02Tire
+            - LoadedScenario
+            - Pac02Model
+          typeOnly: false
+      exports: []
+    functions/tests/pac02.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - applyVehicle
+            - createWasmStepper
+            - evaluateTire
+            - getAngularVelocity
+            - getLinearVelocity
+            - getPosition
+            - loadPac02Tir
+            - loadScenario
+            - pac02NormalForce
+            - restoreScenario
+            - serializeScenario
+            - snapshotScenario
+            - step
+            - stepPac02Tire
+            - LoadedScenario
+            - Pac02Model
+          typeOnly: false
+      exports: []
+    functions/tests/pac89.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - applyVehicle
+            - createWasmStepper
+            - evaluateTire
+            - getAngularVelocity
+            - getLinearVelocity
+            - getPosition
+            - getVehicleState
+            - loadScenario
+            - pac89NormalForce
+            - restoreScenario
+            - serializeScenario
+            - snapshotScenario
+            - step
+            - stepPac89Tire
+            - LoadedScenario
+            - Pac89Model
           typeOnly: false
       exports: []
     functions/tests/pair-hooks.test.ts:
@@ -29536,6 +30949,33 @@ modules:
             - SoftBodyOptions
           typeOnly: false
       exports: []
+    functions/tests/soft-fold.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addSoftBody
+            - checksum
+            - createWasmSoftStepper
+            - createWorld
+            - loadScenario
+            - restoreScenario
+            - serializeScenario
+            - setLinearVelocity
+            - setPosition
+            - snapshotScenario
+            - softClothTube
+            - softSphere
+            - softState
+            - softTriMesh
+            - stepSoftBodies
+            - tearSoftEdges
+            - Scenario
+          typeOnly: false
+      exports: []
     functions/tests/soft-recovery.test.ts:
       externalDependencies:
         - bun:test
@@ -29705,6 +31145,34 @@ modules:
             - step
             - stepSoftBodies
             - tearSoftEdges
+          typeOnly: false
+      exports: []
+    functions/tests/soft-yarns.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addSoftBody
+            - checksum
+            - createWasmSoftStepper
+            - createWorld
+            - loadScenario
+            - restoreScenario
+            - serializeScenario
+            - setLinearVelocity
+            - setPosition
+            - setSoftEdgeHertz
+            - setSoftEdgeProperties
+            - setSoftMaterial
+            - snapshotScenario
+            - softClothAnisotropic
+            - softState
+            - stepSoftBodies
+            - tearSoftEdges
+            - Scenario
           typeOnly: false
       exports: []
     functions/tests/soil-coupling.test.ts:
@@ -32169,6 +33637,19 @@ modules:
             - solidStressAt
             - Ros2Socket
             - CosseratFiberSection
+            - DebugRenderBuffers
+            - SoftSpring
+            - SoftMesh
+            - BoxQueryBindings
+            - softClothAnisotropic
+            - softSphere
+            - createBoxQueryIndex
+            - visitRayHits
+            - loadFialaTireJson
+            - Pac02TirOptions
+            - loadPac02Tir
+            - debugRender
+            - exportFmi3ModelExchange
             - cosseratFiberProperties
             - TMsimpleEstimateOptions
             - estimateTMsimpleTire
@@ -32398,6 +33879,13 @@ modules:
         - gradeBeam
         - tireCurve
         - ChainReplayBindings
+        - renderScene
+        - parseTireCalibration
+        - sampleMechanism
+        - makeFabric
+        - inspectCollisionScene
+        - calibratedTire
+        - pressureShell
     tests/engine.test.ts:
       externalDependencies:
         - vitest
@@ -32667,6 +34155,18 @@ modules:
             - serializeContinuum
             - solveFrame
             - spatialBeamInertia
+            - stepSparseSpatialBeam
+          typeOnly: false
+      exports: []
+    examples/beam-damping.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSparseSpatialBeam
+            - sparseSpatialBeamResponse
+            - spatialBeamDamping
             - stepSparseSpatialBeam
           typeOnly: false
       exports: []
@@ -33116,6 +34616,7 @@ modules:
           imports:
             - loadScenario
             - exportFmi3Scenario
+            - exportFmi3ModelExchange
           typeOnly: false
       exports: []
     examples/fmi3-native.mjs:
@@ -33145,6 +34646,7 @@ modules:
           imports:
             - createWasmStepper
             - exportFmi3Scenario
+            - exportFmi3ModelExchange
           typeOnly: false
       exports: []
     examples/fmi3.mjs:
@@ -33182,6 +34684,47 @@ modules:
             - geomagneticField
             - step
             - updateSensors
+          typeOnly: false
+      exports: []
+    examples/hexa-curvature.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSparseStructure
+            - solveSparseStatic
+            - hexaFaceForces
+            - hexaPoint
+            - hexaCurvature
+            - hexaStressAt
+          typeOnly: false
+      exports: []
+    examples/hexa-enhancement.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSparseStructure
+            - hexaFaceForces
+            - hexaPoint
+            - hexaStressAt
+            - solveSparseStatic
+          typeOnly: false
+      exports: []
+    examples/hexahedron.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSparseFinitePlastic
+            - hexaFaceForces
+            - hexaPoint
+            - hexaVolume
+            - solveSparseFinitePlastic
+            - sparseFinitePlasticResponse
           typeOnly: false
       exports: []
     examples/hydraulic-idler.mjs:
@@ -33838,38 +35381,38 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 833
-  totalSourceFiles: 833
+  totalTypeScriptFiles: 870
+  totalSourceFiles: 870
   totalModules: 5
-  totalLinesOfCode: 199339
-  totalExports: 3535
+  totalLinesOfCode: 210969
+  totalExports: 3701
   entryRoots: 2
-  reachableFiles: 358
+  reachableFiles: 373
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
-  runtimeCircularDeps: 999
-  typeOnlyCircularDeps: 1593
-  totalTypeOnlyImports: 545
+  runtimeCircularDeps: 1000
+  typeOnlyCircularDeps: 1631
+  totalTypeOnlyImports: 567
   noImporterFileCount: 6
-  unusedExportsCount: 18
+  unusedExportsCount: 17
   circularDepsTruncated: true
   runtimeCyclicComponents: 3
   typeOnlyCyclicComponents: 18
   runtimeFilesInCycles: 36
-  typeOnlyFilesInCycles: 180
+  typeOnlyFilesInCycles: 192
   totalClasses: 26
-  totalInterfaces: 773
-  totalFunctions: 1555
+  totalInterfaces: 798
+  totalFunctions: 1635
   totalTypeGuards: 11
   totalEnums: 0
-  totalConstants: 133
-  totalReExports: 941
+  totalConstants: 137
+  totalReExports: 986
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 358
+  reachableCount: 373
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs
@@ -33881,7 +35424,7 @@ reachability:
   testOnly: []
 warnings:
   - >-
-    find_cycles: simple-cycle enumeration hit its safety cap (found 1593 cycles / 2000001 backtracking steps) and
+    find_cycles: simple-cycle enumeration hit its safety cap (found 1631 cycles / 2000001 backtracking steps) and
     stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total.
     This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
     enumeration became impractical.

@@ -1,3 +1,11 @@
+import { beamDampingLaw } from './beam-damping';
+export {
+  spatialBeamDamping,
+  cosseratDampingResponse,
+  type SpatialBeamDamping,
+  type CosseratDampingResponse,
+  type BeamDampingStation,
+} from './beam-damping';
 export {
   cosseratFiberSectionResponse,
   cosseratFiberProperties,
@@ -45,6 +53,7 @@ export {
   type CosseratBeam,
   type CosseratMatrix,
   type CosseratHistory,
+  type CosseratDamping,
   type CosseratPlasticity,
   type CosseratResponse,
 } from './cosserat';
@@ -568,6 +577,9 @@ function law(s: Model): SpatialLaw<SpatialMemberResult> {
       },
     }),
     ...(s.lumpedRemainder && { inertia: beamInertiaLaw(s, scratch) }),
+    ...(s.elements.some((e) => e.cosserat?.damping) && {
+      materialDamping: beamDampingLaw(s, scratch),
+    }),
     residualOnly:
       !!s.lumpedRemainder || s.elements.some((e) => e.cosserat?.momentRule === 'average'),
     evaluate: (u, q, add) => {

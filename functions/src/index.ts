@@ -361,6 +361,8 @@ export * from './tracks';
 export * from './hydraulics';
 export * from './hydraulic-step';
 export {
+  pac02NormalForce,
+  pac89NormalForce,
   tmeasyNormalForce,
   tmsimpleNormalForce,
   type TMeasyCurve,
@@ -368,6 +370,10 @@ export {
   type TMsimpleCurve,
   type TMsimpleModel,
 } from './tmeasy';
+export { loadFialaTireJson, chronoFialaNormalForce, type ChronoFialaModel } from './chrono-fiala';
+export { loadPac02Tir, type Pac02TirOptions } from './pac02-tir';
+export { pac02RelaxationLengths, type Pac02Model, type Pac02Coefficient } from './pac02';
+export type { Pac89Model } from './pac89';
 export { estimateTMsimpleTire, type TMsimpleEstimateOptions } from './tmsimple';
 export {
   sampleTireFourPoint,
@@ -385,6 +391,8 @@ export {
 } from './tire-envelope';
 export {
   evaluateTire,
+  stepPac02Tire,
+  stepPac89Tire,
   stepTMeasyTire,
   stepTMsimpleTire,
   type TireModel,
@@ -435,6 +443,21 @@ export {
 export { box3DContactHooks, type Box3DContactOptions } from './box-patch';
 export type { ContactResponse } from './dynamics/contact-response';
 export type { BoxQuery } from './box-queries';
+export {
+  boxSceneQueries,
+  createBoxQueryIndex,
+  firstBoxHits,
+  type BoxSceneQueries,
+  type BoxQueryIndex,
+  type BoxQueryBindings,
+  type BoxHitIdentity,
+  type BoxOverlapHit,
+  type BoxRayHit,
+  type BoxShapeHit,
+  type BoxSceneOptions,
+  type BoxRayOptions,
+  type BoxCastOptions,
+} from './box-scene';
 export type { BoxQueryTag } from './box-geometry';
 export { getBoxBodyPose, type BoxBodyFrame } from './box-mass';
 export type { BoxJointState, BoxJointSettings } from './box-joint-image';

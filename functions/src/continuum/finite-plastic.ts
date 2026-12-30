@@ -1,4 +1,4 @@
-/** Total Lagrangian tetrahedra with multiplicative, Hencky J2 or Drucker–Prager plasticity. */
+/** Total Lagrangian solids with multiplicative, Hencky J2 or Drucker–Prager plasticity. */
 import {
   type CsrMatrix,
   eigSym3,
@@ -28,7 +28,13 @@ import {
   returnDruckerPrager,
   type DruckerPragerResponse,
 } from './drucker-prager';
-import type { StructuralElement, TetraElement, QuadraticTetraElement } from './structure';
+import { checkHexaTrial } from './hexahedron';
+import type {
+  StructuralElement,
+  TetraElement,
+  QuadraticTetraElement,
+  HexaElement,
+} from './structure';
 import { checkQuadraticTrial } from './quadratic-tetra';
 import { initializeSites, integratePlastic, type PlasticAssembly } from './plastic-quadrature';
 
@@ -42,11 +48,12 @@ export type FinitePlasticForceVolume = 'reference' | 'current';
 export type SparseFinitePlasticSolverOptions = SparsePlasticSolverOptions;
 export type SparseFinitePlasticSolveResult = SparsePlasticSolveResult;
 
-/** Inputs for a tetrahedral model with finite plastic deformation. */
+/** Inputs for a solid model with finite plastic deformation. */
 export interface FinitePlasticOptions extends Omit<PlasticOptions, 'elements'> {
   /** Selects the internal force integral only. Defaults to 'reference'. */
   readonly forceVolume?: FinitePlasticForceVolume;
-  readonly elements: readonly ((TetraElement | QuadraticTetraElement) & PlasticMaterial)[];
+  readonly elements: readonly ((TetraElement | QuadraticTetraElement | HexaElement) &
+    PlasticMaterial)[];
 }
 
 /** Plastic metric and internal state retained between load steps. */
@@ -58,27 +65,27 @@ export interface FinitePlasticPointHistory {
   readonly deviatoricPlasticWork?: number;
 }
 
-/** History at the center and, for ten-node cells, all quadrature points. */
+/** History at the center and, for bricks and ten-node cells, all quadrature points. */
 export interface FinitePlasticHistory extends FinitePlasticPointHistory {
   readonly points?: readonly FinitePlasticPointHistory[];
 }
 
-type Tetra = Extract<StructuralElement, { type: 'tetra' }>;
+type Cell = Extract<StructuralElement, { type: 'tetra' | 'hexa' }>;
 /** Solid with finite plastic deformation and element history. */
 export interface FinitePlastic extends Omit<Plastic, 'history' | 'type' | 'elements'> {
   readonly type: 'finite-plastic';
   /** The current-volume convention changes internal forces and their tangent only. */
   readonly forceVolume?: FinitePlasticForceVolume;
-  readonly elements: readonly Tetra[];
+  readonly elements: readonly Cell[];
   history: readonly FinitePlasticHistory[];
 }
 /** Finite plasticity model with a sparse tangent matrix. */
 export interface SparseFinitePlastic extends Omit<FinitePlastic, 'type'> {
   readonly type: 'sparse-finite-plastic';
 }
-/** Trial response and updated history of one tetrahedral material point. */
+/** Trial response and updated history of one material point. */
 export interface FinitePlasticPointResponse extends FinitePlasticPointHistory {
-  readonly type: 'tetra';
+  readonly type: 'tetra' | 'hexa';
   /** Current/reference volume and deformation gradient. */
   jacobian: number;
   deformation: number[][];
@@ -96,7 +103,7 @@ export interface FinitePlasticPointResponse extends FinitePlasticPointHistory {
   increment: number;
   druckerPrager?: DruckerPragerResponse;
 }
-/** Trial response at the center and all quadrature points of a ten-node cell. */
+/** Trial response at the center and all quadrature points of a brick or ten-node cell. */
 export interface FinitePlasticElementResponse extends FinitePlasticPointResponse {
   readonly points?: readonly FinitePlasticPointResponse[];
 }
@@ -140,8 +147,8 @@ function initialize(
   if (forceVolume !== undefined && forceVolume !== 'reference' && forceVolume !== 'current')
     throw new RangeError('Expected reference or current forceVolume');
   const { type: _, history: _small, elements, ...rest } = create(mesh);
-  if (!elements.every((e): e is Tetra => e.type === 'tetra'))
-    throw new RangeError('Finite plasticity requires tetrahedra');
+  if (!elements.every((e): e is Cell => e.type !== 'truss'))
+    throw new RangeError('Finite plasticity requires tetrahedra or hexahedra');
   const history = elements.map((e, i) =>
     initializeSites<FinitePlasticPointHistory>(e, () => ({
       ...(nonAssociated(rest.materials[i]!) && { deviatoricPlasticWork: 0 }),
@@ -231,7 +238,7 @@ function logSlope(a: number, b: number) {
 }
 
 function response(
-  e: Tetra,
+  e: Cell,
   material: ResolvedPlasticMaterial,
   prior: FinitePlasticPointHistory,
   u: Float64Array
@@ -248,13 +255,17 @@ function response(
       // Subtract a common translation before taking the material derivative.
       const origin = u[3 * nodes[0]! + i]!;
       f[i + 3 * j] = nodes.reduce(
-        (sum, node, a) => sum + (u[3 * node + i]! - origin) * gradients[a]![j]!,
+        (sum, node, a) =>
+          sum +
+          (u[3 * node + i]! - (e.hexa?.dimensions && a >= 8 ? 0 : origin)) * gradients[a]![j]!,
         Number(i === j)
       );
     }
   const jacobian = determinant(f);
   if (!Number.isFinite(jacobian) || jacobian <= 1e-12)
-    throw new InvalidDeformation('Collapsed or inverted tetrahedron');
+    throw new InvalidDeformation(
+      e.type === 'hexa' ? 'Collapsed or inverted hexahedron' : 'Collapsed or inverted tetrahedron'
+    );
   const inverse = matrix();
   mat3Inverse(inverse, f);
   const b = product(product(f, previous), transpose(f));
@@ -316,7 +327,7 @@ function response(
     if (!admissible(next, target)) throw new InvalidDeformation('Ill-conditioned plastic metric');
   }
   const result: FinitePlasticPointResponse = {
-    type: 'tetra',
+    type: e.type,
     jacobian,
     deformation: rows(f),
     elasticStrain: rows(spectral(q, elastic)),
@@ -353,7 +364,7 @@ function response(
 }
 
 function assembleElement(
-  e: Tetra,
+  e: Cell,
   state: ReturnType<typeof response>,
   internal: Float64Array,
   add: Add,
@@ -434,9 +445,10 @@ function assemble(s: Model, u: Float64Array, history: History, add: Add) {
   const elements = s.elements.map((e, k) => {
     const material = s.materials[k]!;
     let displacement = u;
-    if (e.quadratic) {
+    if (e.quadratic || e.hexa) {
       const local = e.nodes.map((n) => Array.from(u.subarray(3 * n, 3 * n + 3)));
-      checkQuadraticTrial(e.quadratic, local);
+      if (e.hexa) checkHexaTrial(e.hexa, local);
+      else checkQuadraticTrial(e.quadratic!, local);
       displacement = Float64Array.from(local.flat());
     }
     return integratePlastic<FinitePlasticPointHistory, FinitePlasticPointResponse>(

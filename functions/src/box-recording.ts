@@ -81,7 +81,7 @@ import {
   setColliderMaterial,
   setCollisionGroups,
 } from './world/colliders';
-import { boxGeometry, boxRegistry, type BoxQueryTag } from './box-geometry';
+import { boxGeometry, boxPartFilters, boxRegistry, type BoxQueryTag } from './box-geometry';
 import { queryKind, readBoxQuery, type BoxQuery } from './box-queries';
 import type { BoxJointState } from './box-joint-image';
 import {
@@ -165,6 +165,15 @@ export interface BoxReplayOptions {
   /** 'box' schedules mixed contacts and joints in one ordered frame.
    * Uses Box rotation, deferred CCD and recorded contact settings. */
   readonly constraintOrder?: 'legacy' | 'box';
+  /** 'physical' applies the cached motor impulse once. Ordered Box3D replay can
+   * reproduce 0.1.0's extra impulse, which can exceed the motor torque cap. */
+  readonly wheelReplay?: 'physical' | 'box3d-0.1.0';
+  /** Reproduce Box2D 3.2.0's retained warm impulses after switching off a
+   * loaded distance spring or limit. The default clears inactive channels. */
+  readonly distanceReplay?: 'physical' | 'box2d-3.2.0';
+  /** Include native getter vectors and available planar separation and
+   * drive gauges in ordered replay joint checkpoints. */
+  readonly reportJointReactions?: boolean;
   /** Record native and physically transferred normal impulses on ordered frames. */
   readonly reportContactImpulses?: boolean;
   /** Normalized Euler for native turns or the default exponential map. */
@@ -496,12 +505,37 @@ export function checkBoxOrder(
   options: Pick<
     BoxReplayOptions,
     | 'constraintOrder'
+    | 'wheelReplay'
+    | 'distanceReplay'
+    | 'reportJointReactions'
     | 'weldSolver'
     | 'rotationIntegration'
     | 'continuousResponse'
     | 'useContactDefaults'
-  >
+  >,
+  dims: 2 | 3
 ) {
+  if (
+    options.reportJointReactions !== undefined &&
+    typeof options.reportJointReactions !== 'boolean'
+  )
+    throw new RangeError('invalid Box joint reaction setting');
+  if (options.reportJointReactions && options.constraintOrder !== 'box')
+    throw new RangeError('joint reaction reports require ordered Box' + dims + 'D replay');
+  const { distanceReplay } = options;
+  if (
+    distanceReplay !== undefined &&
+    distanceReplay !== 'physical' &&
+    distanceReplay !== 'box2d-3.2.0'
+  )
+    throw new RangeError('invalid distance replay setting');
+  if (distanceReplay === 'box2d-3.2.0' && (dims !== 2 || options.constraintOrder !== 'box'))
+    throw new RangeError('Box2D 3.2.0 distance mode requires ordered Box2D replay');
+  const { wheelReplay } = options;
+  if (wheelReplay !== undefined && wheelReplay !== 'physical' && wheelReplay !== 'box3d-0.1.0')
+    throw new RangeError('invalid wheel replay setting');
+  if (wheelReplay === 'box3d-0.1.0' && (dims !== 3 || options.constraintOrder !== 'box'))
+    throw new RangeError('Box3D 0.1.0 wheel mode requires ordered Box3D replay');
   const { constraintOrder: mode } = options;
   if (mode !== undefined && mode !== 'legacy' && mode !== 'box')
     throw new RangeError('invalid Box constraint order');
@@ -604,7 +638,8 @@ function newShape(
   const preSolve = r.flag();
   const invokeContacts = r.flag();
   const update = r.flag();
-  const geometry = boxGeometry(r, op, registry, palette);
+  const heightTriangles: number[] | undefined = world.dims === 3 && op === 0x44 ? [] : undefined;
+  const geometry = boxGeometry(r, op, registry, palette, false, heightTriangles);
   const id = r.id();
   if (parts.has(id) || !id) throw new RangeError('invalid new shape ID');
   const asleep = isSleeping(world, body);
@@ -625,13 +660,18 @@ function newShape(
   if (asleep && !isSleeping(world, body)) sleepBody(world, body);
   if (explosionScale !== 1) scales.set(id, explosionScale);
   parts.set(id, handles);
-  for (const [i, h] of handles.entries()) {
-    filters.set(h, {
+  const bindings = boxPartFilters(
+    {
       ...bits,
       enableCustomFiltering,
       shapeId: id,
       ...(op === 0x45 && { compound: true }),
-    });
+    },
+    geometry,
+    heightTriangles
+  );
+  for (const [i, h] of handles.entries()) {
+    filters.set(h, bindings[i]!);
     surfaces.set(h, geometry[i]!.surface ?? properties.surface);
   }
   events.edit(handles, { sensor: sensorEvents, contact: contactEvents, preSolve });
@@ -711,8 +751,8 @@ function shapeCommand(
         surfaces.set(first, Object.freeze(surface));
       }
       const binding = filters.get(first);
-      if (binding?.compound) {
-        const { compound: _, ...primitive } = binding;
+      if (binding?.compound || binding?.triangleIndex !== undefined) {
+        const { compound: _, childIndex: _child, triangleIndex: _face, ...primitive } = binding;
         filters.set(first, primitive);
       }
       // A native mesh or compound has a single ID. Keep its first handle.
@@ -1052,7 +1092,13 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.pendingWorldInertia
   );
   for (const handle of bodies.values()) masses.sync(handle);
-  const joints = new BoxJoints(world, masses.frames);
+  const joints = new BoxJoints(
+    world,
+    masses.frames,
+    options.wheelReplay === 'box3d-0.1.0',
+    options.reportJointReactions,
+    options.distanceReplay === 'box2d-3.2.0'
+  );
   masses.onReframe = (body) => joints.refresh(body);
   if (options.jointState) joints.restore(options.jointState, false);
   const slots = sweepState?.shapeSlots ?? options.shapeSlots;
@@ -1072,7 +1118,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.rotationIntegration !== 'exponential'
   )
     throw new RangeError('invalid Box rotation integration');
-  const mixed = checkBoxOrder(options);
+  const mixed = checkBoxOrder(options, file.dims);
   if (
     options.reportContactImpulses !== undefined &&
     typeof options.reportContactImpulses !== 'boolean'
@@ -1422,6 +1468,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             contactImpulseHistory.set(index, impulses.finish());
             contactImpulseHistory.delete(index - history.capacity);
           }
+          if (options.reportJointReactions) joints.sampleReactions(passes / frameDuration);
           jointHistory.set(index, joints.checkpoint());
           jointHistory.delete(index - history.capacity);
           subscriptionHistory.set(index, events.bindings());
@@ -1654,6 +1701,12 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     chains,
     joints: joints.handles,
     ...(options.constraintOrder !== undefined && { constraintOrder: options.constraintOrder }),
+    ...(options.reportJointReactions !== undefined && {
+      reportJointReactions: options.reportJointReactions,
+    }),
+    ...(options.wheelReplay !== undefined && { wheelReplay: options.wheelReplay }),
+    ...(options.distanceReplay !== undefined && { distanceReplay: options.distanceReplay }),
+    wheelWarmStarts: joints.wheelWarmStarts,
     jointState: joints.checkpoint(),
     jointHistory,
     bodyFrames: masses.frames,

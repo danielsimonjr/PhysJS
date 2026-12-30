@@ -11,6 +11,8 @@ import { rotate, rotationError } from './joints/coordinates';
 export type AxisImpulses = NonNullable<BoxJointState['axisImpulses']>;
 export const axisPass = Symbol('Box axis impulses');
 export interface AxisPass<T = AxisImpulses> {
+  /** Ordered Box2D 3.2.0 option. Carry impulses of dormant distance rows. */
+  readonly retainDistance?: true;
   readonly frameA: readonly number[];
   readonly previous: () => T | undefined;
   readonly remember?: (cache: T) => void;
@@ -125,7 +127,11 @@ export function axisReaction(
   };
 }
 
-type JointRow = Row & { readonly component?: string; readonly bearingAxis?: true };
+type JointRow = Row & {
+  readonly retainedChannel?: 0 | 1 | 2 | 3;
+  readonly component?: string;
+  readonly bearingAxis?: true;
+};
 /** Return a projection from native channels to solver rows. Its transpose
  * takes the relaxed solution back to native coordinates. Each guide changes
  * between orthonormal bases, including the basis *before* the quaternion
@@ -143,6 +149,7 @@ function projection(
   const basis = spatial ? bearingBasis(joint, a, b, frameA) : undefined;
   let swing = 0;
   return (row: JointRow): number | number[] => {
+    if (row.retainedChannel !== undefined) return row.retainedChannel;
     if (row.component === 'spring') return 0;
     if (row.component === 'motor') return 1;
     if (row.lower === 0) return 2;

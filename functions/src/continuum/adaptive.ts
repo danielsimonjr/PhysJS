@@ -28,6 +28,7 @@ import {
   type Plastic,
   type SparsePlastic,
   type TetraPlasticHistory,
+  type HexaPlasticHistory,
 } from './plastic';
 import {
   stepSolid,
@@ -170,8 +171,8 @@ function difference(coarse: VectorModel, fine: VectorModel, tol: Tolerances): nu
     measure(coarse.velocity[i]!, fine.velocity[i]!, tol.velocity);
   }
   function site(
-    a: TetraPlasticHistory | FinitePlasticPointHistory,
-    b: TetraPlasticHistory | FinitePlasticPointHistory,
+    a: TetraPlasticHistory | HexaPlasticHistory | FinitePlasticPointHistory,
+    b: TetraPlasticHistory | HexaPlasticHistory | FinitePlasticPointHistory,
     initial: number
   ) {
     measure(a.equivalentPlasticStrain, b.equivalentPlasticStrain, tol.strain);

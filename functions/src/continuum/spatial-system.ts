@@ -281,6 +281,15 @@ export function rotationJacobian(r: number[]) {
 export interface SpatialLaw<Result> {
   /** A nonconservative contact law has no energy descent criterion. */
   residualOnly?: boolean;
+  /** Add material damping and its full Newton derivative at this step. */
+  materialDamping?(
+    u: Float64Array,
+    q: Float64Array,
+    motion: Float64Array,
+    h: number,
+    internal: Float64Array,
+    add: SpatialAdd
+  ): void;
   /** Replace nodal inertia and gravity by projected distributed momenta.
    * The previous state is fixed for the duration of a Newton solve. */
   inertia?(
@@ -498,6 +507,7 @@ export function solveSpatial<Result>(
           addMassCoupling(d, i, gravity, internal, add);
         }
       distributed?.(trial.q, motion, internal, add);
+      if (h) law.materialDamping?.(trial.u, trial.q, motion, h, internal, add);
       for (let i = 0; i < n; i++) {
         internal[i]! += inertia[i]! * motion[i]! - external[i]!;
         potential += 0.5 * inertia[i]! * motion[i]! ** 2;
@@ -560,6 +570,7 @@ export function solveSpatial<Result>(
             !tensor &&
             !gravity &&
             !law.residualOnly &&
+            !(h && law.materialDamping) &&
             slope < 0 &&
             next.potential - state.potential - trialWork <= 1e-4 * alpha * slope;
           if (descent || next.norm <= (1 - 1e-4 * alpha) * state.norm) {

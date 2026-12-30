@@ -2,17 +2,28 @@ import type { BodyHandle, JointHandle, NumericInput, World } from '@danielsimonj
 import {
   addSoftBody,
   attachSoftParticle,
-  setSoftEdgeHertz,
+  setSoftEdgeProperties,
   setSoftMaterial,
   setSoftVolumeFactor,
   type SoftBody,
   type SoftBodyOptions,
 } from './continuum/soft-body';
-import { softCloth, softDisk, softGrid, softRope, type SoftMesh } from './continuum/soft-mesh';
+import {
+  softTriMesh,
+  softSphere,
+  softClothTube,
+  softCloth,
+  softClothAnisotropic,
+  type SoftSpring,
+  softDisk,
+  softGrid,
+  softRope,
+  type SoftMesh,
+} from './continuum/soft-mesh';
 import { tearSoftEdges } from './continuum/soft-cut';
 import { getBodyType } from './world/bodies';
 import { getJoint } from './joints/joints';
-import { fields } from './continuum/common';
+import { fields, scalar } from './continuum/common';
 import { requireRecord } from './world/validate';
 
 import type { SoftSkin } from './continuum/soft-binding';
@@ -22,6 +33,26 @@ export const skinNames = new WeakMap<SoftSkin, string>();
 
 /** Serialized geometry of a soft mesh. */
 export type ScenarioSoftMesh =
+  | {
+      readonly type: 'sphere';
+      readonly center: NumericInput;
+      readonly radius: number;
+      readonly subdivisions: number;
+    }
+  | {
+      readonly type: 'clothTube';
+      readonly origin: NumericInput;
+      readonly axis: NumericInput;
+      readonly radiusStart: number;
+      readonly radiusEnd: number;
+      readonly numAround: number;
+      readonly numAlong: number;
+    }
+  | {
+      readonly type: 'trimesh';
+      readonly vertices: readonly NumericInput[];
+      readonly triangles: readonly NumericInput[];
+    }
   | {
       readonly type: 'rope';
       readonly start: NumericInput;
@@ -33,6 +64,17 @@ export type ScenarioSoftMesh =
       readonly center: NumericInput;
       readonly halfExtents: NumericInput;
       readonly counts: NumericInput;
+    }
+  | {
+      readonly type: 'clothAnisotropic';
+      readonly origin: NumericInput;
+      readonly du: NumericInput;
+      readonly dv: NumericInput;
+      readonly nu: number;
+      readonly nv: number;
+      readonly warp: SoftSpring;
+      readonly weft: SoftSpring;
+      readonly shear: SoftSpring;
     }
   | {
       readonly type: 'cloth';
@@ -64,12 +106,40 @@ function generate(mesh: ScenarioSoftMesh): SoftMesh & { volumeFactor?: number } 
   requireRecord('soft mesh', input);
   const check = (...names: string[]) => fields('soft mesh', mesh, ['type', ...names]);
   switch (mesh.type) {
+    case 'sphere':
+      check('center', 'radius', 'subdivisions');
+      return softSphere(mesh.center, mesh.radius, mesh.subdivisions);
+    case 'clothTube':
+      check('origin', 'axis', 'radiusStart', 'radiusEnd', 'numAround', 'numAlong');
+      return softClothTube(
+        mesh.origin,
+        mesh.axis,
+        mesh.radiusStart,
+        mesh.radiusEnd,
+        mesh.numAround,
+        mesh.numAlong
+      );
+    case 'trimesh':
+      check('vertices', 'triangles');
+      return softTriMesh(mesh.vertices, mesh.triangles);
     case 'rope':
       check('start', 'end', 'particles');
       return softRope(mesh.start, mesh.end, mesh.particles);
     case 'grid':
       check('center', 'halfExtents', 'counts');
       return softGrid(mesh.center, mesh.halfExtents, mesh.counts);
+    case 'clothAnisotropic':
+      check('origin', 'du', 'dv', 'nu', 'nv', 'warp', 'weft', 'shear');
+      return softClothAnisotropic(
+        mesh.origin,
+        mesh.du,
+        mesh.dv,
+        mesh.nu,
+        mesh.nv,
+        mesh.warp,
+        mesh.weft,
+        mesh.shear
+      );
     case 'cloth':
       check('origin', 'du', 'dv', 'nu', 'nv');
       return softCloth(mesh.origin, mesh.du, mesh.dv, mesh.nu, mesh.nv);
@@ -77,7 +147,16 @@ function generate(mesh: ScenarioSoftMesh): SoftMesh & { volumeFactor?: number } 
       check('center', 'radius', 'particles');
       return softDisk(mesh.center, mesh.radius, mesh.particles);
     case 'mesh': {
-      check('positions', 'edges', 'bendEdges', 'cells', 'surface', 'particleRadius');
+      check(
+        'positions',
+        'edges',
+        'edgeOverrides',
+        'bendEdges',
+        'dihedrals',
+        'cells',
+        'surface',
+        'particleRadius'
+      );
       const { type: _, ...geometry } = mesh;
       return geometry;
     }
@@ -95,7 +174,15 @@ export function instantiateSoftBody(
   const { id: _, mesh, attachments = [], ...options } = spec;
   if (!Array.isArray(attachments)) throw new TypeError('expected soft attachments');
   // Keep generator defaults, but reject stray connectivity outside the mesh.
-  for (const name of ['positions', 'edges', 'cells', 'surface', 'bendEdges'])
+  for (const name of [
+    'positions',
+    'edges',
+    'edgeOverrides',
+    'cells',
+    'surface',
+    'bendEdges',
+    'dihedrals',
+  ])
     if (Object.hasOwn(options, name)) throw new TypeError('put ' + name + ' inside the soft mesh');
   const s = addSoftBody(world, { ...generate(mesh), ...options });
   for (const attachment of attachments) {
@@ -120,7 +207,15 @@ interface SoftHistory {
   readonly volumeFactor: number;
   readonly version: number;
   readonly attachments: Map<number, JointHandle>;
-  readonly edges: { rest: number; impulse: number; hertz?: number; active: boolean }[];
+  readonly edges: {
+    rest: number;
+    impulse: number;
+    hertz?: number;
+    dampingRatio?: number;
+    tearResistance?: number;
+    stress?: number;
+    active: boolean;
+  }[];
 }
 type SoftBindings = ReadonlyMap<string, SoftBody>;
 
@@ -164,6 +259,9 @@ export function packSoftBodies(world: World, bodies: SoftBindings): Map<string, 
         impulse: e.impulse,
         active: e.active,
         ...(e.hertz !== null && { hertz: e.hertz }),
+        ...(e.dampingRatio !== null && { dampingRatio: e.dampingRatio }),
+        ...(e.tearResistance !== 1 && { tearResistance: e.tearResistance }),
+        ...(e.stress !== 0 && { stress: e.stress }),
       })),
     });
   }
@@ -211,7 +309,15 @@ export function unpackSoftBodies(
         (!edge.active && edge.impulse !== 0)
       )
         throw new RangeError('invalid soft edge state');
-      if (edge.hertz !== undefined) setSoftEdgeHertz(s, i, edge.hertz);
+      // The snapshot supersedes even overrides authored by a generator.
+      setSoftEdgeProperties(s, i, null);
+      setSoftEdgeProperties(s, i, {
+        ...(edge.hertz !== undefined && { hertz: edge.hertz }),
+        ...(edge.dampingRatio !== undefined && { dampingRatio: edge.dampingRatio }),
+        ...(edge.tearResistance !== undefined && { tearResistance: edge.tearResistance }),
+      });
+      s.edges[i]!.stress =
+        edge.stress === undefined ? 0 : scalar('stress', edge.stress, 'nonNegative');
       s.edges[i]!.restLength = edge.rest;
       s.edges[i]!.impulse = edge.impulse;
       if (!edge.active) removed.push(i);

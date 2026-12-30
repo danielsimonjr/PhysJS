@@ -32,7 +32,7 @@ import {
 import { hasPendingInertia } from './box-inertia';
 import { BoxJoints } from './box-joints';
 import { addChain, getChainSegments } from './world/chains';
-import { boxGeometry, boxRegistry } from './box-geometry';
+import { boxGeometry, boxPartFilters, boxRegistry } from './box-geometry';
 import {
   boxMaterial,
   openBoxFile,
@@ -388,7 +388,7 @@ function readShapes(
 ) {
   const l = r.layout;
   const proxySlots = new Map<bigint, number>();
-  const nativeFilters = new Map<bigint, BoxShapeFilter>();
+  const nativeFilters = new Map<bigint, BoxShapeFilter[]>();
   const explosionScales = new Map<bigint, number>();
   const shapes = new Map<number, SnapshotShape>();
   const sensors = new Map<number, number>();
@@ -436,12 +436,12 @@ function readShapes(
       throw new RangeError('invalid shape geometry kind');
     const id = storedId(worldIndex, i, generation);
     if (!r.planar && r.i32(base + 20) >= 0) proxySlots.set(id, base);
-    nativeFilters.set(id, {
+    const filter: BoxShapeFilter = {
       ...bits,
       shapeId: id,
       enableCustomFiltering,
       ...(op === 0x45 && { compound: true }),
-    });
+    };
     subscriptions.set(id, { sensor: sensorEvents, contact: contactEvents, preSolve });
     if (!r.planar) {
       const multiplier = r.atOffset(base + l.density + 4).number();
@@ -477,6 +477,7 @@ function readShapes(
             true,
             heightTriangles
           );
+    nativeFilters.set(id, boxPartFilters(filter, geometry, heightTriangles));
     // Native compound children are ordered capsules, hulls, meshes, spheres.
     // Each mesh child has its own triangle numbering, even for shared blobs.
     const contactParts: ContactParts = [];
@@ -909,7 +910,8 @@ function restoreJoints(
   data: ReturnType<typeof tail>,
   inverseSubstep?: number,
   graphColors?: Map<string, number>,
-  overflowJoints?: JointHandle[]
+  overflowJoints?: JointHandle[],
+  reportJointReactions = false
 ) {
   const { jointRows, colors } = data;
   const total =
@@ -951,11 +953,24 @@ function restoreJoints(
       bodyA,
       bodyB,
       collideConnected: r.atOffset(row + 66).flag(),
-      ...jointImage(r.view, sim, r.dims, inverseSubstep !== undefined, graphColors !== undefined),
+      ...jointImage(
+        r.view,
+        sim,
+        r.dims,
+        inverseSubstep !== undefined,
+        graphColors !== undefined,
+        reportJointReactions
+      ),
     });
   }
-  const bindings = new BoxJoints(world, frames);
-  bindings.restore(jointState, true, inverseSubstep);
+  const bindings = new BoxJoints(world, frames, false, reportJointReactions);
+  bindings.restore(jointState, true, inverseSubstep, graphColors !== undefined);
+  if (reportJointReactions) {
+    bindings.sampleReactions(inverseSubstep ?? 0);
+    for (const [id, state] of bindings.checkpoint()) {
+      jointState.set(id, { ...jointState.get(id)!, nativeReaction: state.nativeReaction! });
+    }
+  }
   return { joints: bindings.handles, jointState };
 }
 
@@ -1141,7 +1156,8 @@ function restore(
   constraintOrder?: BoxReplayOptions['constraintOrder'],
   sensorTiming?: BoxReplayOptions['sensorTiming'],
   sweepOrder?: BoxReplayOptions['sweepOrder'],
-  sleepOrder?: BoxReplayOptions['sleepOrder']
+  sleepOrder?: BoxReplayOptions['sleepOrder'],
+  reportJointReactions = false
 ) {
   const { pendingSplit, ...config } = configuration(r);
   const bodyPool = r.pool(),
@@ -1246,7 +1262,7 @@ function restore(
   );
   const shapeFilters = new Map<ColliderHandle, BoxShapeFilter>();
   for (const [id, handles] of shapeParts)
-    for (const h of handles) shapeFilters.set(h, nativeFilters.get(id)!);
+    for (const [i, h] of handles.entries()) shapeFilters.set(h, nativeFilters.get(id)![i]!);
   const graphColors = constraintOrder === 'box' ? new Map<string, number>() : undefined;
   const attachments = graphColors ? new Map<BodyHandle, number[]>() : undefined;
   checkLinks(r, bodySlots, rows.start, data, attachments);
@@ -1262,7 +1278,8 @@ function restore(
     data,
     weldSolver === 'box' || graphColors ? config.inverseSubstep : undefined,
     graphColors,
-    overflowJoints
+    overflowJoints,
+    reportJointReactions
   );
   const meshPairs = new Map<string, readonly [ColliderHandle, ColliderHandle]>();
   const overflowContacts: string[] = [];
@@ -1418,6 +1435,9 @@ export function decodeBoxSnapshot(
     | 'contactSubscriptions'
     | 'weldSolver'
     | 'constraintOrder'
+    | 'wheelReplay'
+    | 'distanceReplay'
+    | 'reportJointReactions'
     | 'sensorTiming'
     | 'sweepOrder'
     | 'sleepOrder'
@@ -1425,10 +1445,11 @@ export function decodeBoxSnapshot(
     readonly integrator?: World['integrator'];
   } = {}
 ) {
+  const { data, begin, end, dims, snapshotBytes } = openBoxFile(source);
   checkBoxCorners(options.cornerPolicy);
   checkBoxWeldSolver(options.weldSolver);
   if (
-    checkBoxOrder(options) &&
+    checkBoxOrder(options, dims) &&
     options.integrator !== undefined &&
     options.integrator !== 'semi-implicit-euler'
   )
@@ -1436,7 +1457,6 @@ export function decodeBoxSnapshot(
   checkBoxContactSubscriptions(options.contactSubscriptions);
   checkSensorTiming(options.sensorTiming);
   checkSweepOrder(options);
-  const { data, begin, end, dims, snapshotBytes } = openBoxFile(source);
   if (data.getUint8(dims === 2 ? 17 : 8) !== 8 || snapshotBytes < 16)
     throw new RangeError('expected a 64-bit Box snapshot');
   // The snapshot lacks a world slot. Both formats start with a StateHash record
@@ -1450,7 +1470,7 @@ export function decodeBoxSnapshot(
     dims
   );
   try {
-    return restore(
+    const initial = restore(
       r,
       worldIndex,
       boxRegistry(data, end),
@@ -1461,8 +1481,17 @@ export function decodeBoxSnapshot(
       options.constraintOrder,
       options.sensorTiming,
       options.sweepOrder,
-      options.sleepOrder
+      options.sleepOrder,
+      options.reportJointReactions
     );
+    return {
+      ...initial,
+      ...(options.reportJointReactions !== undefined && {
+        reportJointReactions: options.reportJointReactions,
+      }),
+      ...(options.wheelReplay !== undefined && { wheelReplay: options.wheelReplay }),
+      ...(options.distanceReplay !== undefined && { distanceReplay: options.distanceReplay }),
+    };
   } catch (cause) {
     throw new RangeError(
       'Box snapshot: ' + (cause instanceof Error ? cause.message : String(cause)),
@@ -1486,6 +1515,9 @@ export function replayBoxRecording(
     | 'rotationIntegration'
     | 'weldSolver'
     | 'constraintOrder'
+    | 'wheelReplay'
+    | 'distanceReplay'
+    | 'reportJointReactions'
     | 'reportContactImpulses'
     | 'cornerPolicy'
     | 'pairDiscovery'

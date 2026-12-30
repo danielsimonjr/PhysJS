@@ -127,7 +127,7 @@ interface PointRows {
   cone?: ConeMetric;
   frictionAfterMotion?: boolean;
   rollingAfterMotion?: boolean;
-  meshPatch?: true;
+  centralPatch?: true;
   readonly resistance: RollingBlock<Row>[];
   /** One block shared across the manifold, solved after the last point. */
   rolling?: RollingBlock<Row>;
@@ -385,14 +385,14 @@ export const pairKey = (m: { colliderA: number; colliderB: number }): string =>
 /** Internal marker for a rolling limit evaluated on the relaxed normal load. */
 export const deferRollingResistance = Symbol('defer rolling resistance');
 
-/** Internal marker for an ordered mesh footprint. False retires a triangle
+/** Internal marker for an ordered contact footprint. False retires a triangle
  * already represented by the owner of that footprint. */
-export const retainedMeshPatch = Symbol('retained mesh patch');
+export const retainedContactPatch = Symbol('retained contact patch');
 
 /** The material value of a contact, combined from its colliders by the field's rule. */
 export type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
   [deferRollingResistance]?: true;
-  [retainedMeshPatch]?:
+  [retainedContactPatch]?:
     | false
     | {
         readonly contact: ContactManifold;
@@ -400,6 +400,7 @@ export type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
         readonly recycled?: readonly CachedImpulse[];
         readonly vertexFrames: readonly ('localA' | 'localB' | undefined)[];
         readonly restOffset: number;
+        readonly interleave: boolean;
       };
   /** Additional world surface velocity of A relative to B, in m/s. Only the
    * tangent component contributes, alongside collider-local conveyor speeds. */
@@ -444,7 +445,7 @@ export interface JointResponse {
   readonly dampingRatio: number;
 }
 export const cachedConstraintInertia = Symbol('cached world inverse inertia');
-/** Internal contact pass for imported shapes split across multiple colliders. */
+/** Internal contact pass for grouped mesh faces and convex manifolds. */
 export const mixContactPatches = Symbol('mix contact patches');
 /** Callbacks for the phases of a simulation step. */
 export interface StepHooks {
@@ -491,7 +492,7 @@ export function material(
 }
 
 /** The row speed is B minus A, so the prescribed surface motion enters as A minus B. */
-function conveyor(world: World, contact: ContactManifold) {
+export function conveyor(world: World, contact: ContactManifold) {
   const a = world.colliders.byHandle.get(contact.colliderA)!;
   const b = world.colliders.byHandle.get(contact.colliderB)!;
   if (!a.surfaceVelocity && !b.surfaceVelocity) return undefined;
@@ -589,7 +590,8 @@ export function prepareConstraints(
   };
   const cache = new Map<string, CachedImpulse[]>();
   const points: PointRows[] = [];
-  const patches: { start: number; rows: PointRows[]; grouped: PointRows[] }[] = [];
+  const patches: { interleave: boolean; start: number; rows: PointRows[]; grouped: PointRows[] }[] =
+    [];
   const previous = (source: ContactManifold) => [
     ...(world.solver.cache.get(pairKey(source)) ?? []),
   ];
@@ -599,7 +601,7 @@ export function prepareConstraints(
   const deferred: Row[] = [];
   for (const manifold of manifolds) {
     const mix = overrides.get(manifold);
-    const patch = retain ? mix?.[retainedMeshPatch] : undefined;
+    const patch = retain ? mix?.[retainedContactPatch] : undefined;
     if (patch === false) continue;
     const m = patch?.contact ?? manifold;
     let a = bodyOf(m.bodyA);
@@ -678,15 +680,16 @@ export function prepareConstraints(
           position: point.position,
           localA: recycled?.localA ?? anchor(a, point.position),
           localB: recycled?.localB ?? anchor(b, point.position),
-          ...(patch && {
-            meshAnchor: recycled?.meshAnchor ?? {
-              index,
-              count: m.points.length,
-              depth: point.depth,
-              rotationA: a.rotation,
-              rotationB: b.rotation,
-            },
-          }),
+          ...(patch &&
+            patch.restOffset !== 0 && {
+              meshAnchor: recycled?.meshAnchor ?? {
+                index,
+                count: m.points.length,
+                depth: point.depth,
+                rotationA: a.rotation,
+                rotationB: b.rotation,
+              },
+            }),
           direction: normal,
           normal: 0,
           tangent: [0, 0],
@@ -728,7 +731,7 @@ export function prepareConstraints(
         friction,
       };
       if (patch) {
-        p.meshPatch = true;
+        p.centralPatch = true;
         p.rollingAfterMotion = true;
       }
       if (rebound !== undefined) p.rebound = rebound;
@@ -829,7 +832,7 @@ export function prepareConstraints(
             indices.map((i) => entries[i]!)
           );
       }
-      patches.push({ start: points.length, rows, grouped });
+      patches.push({ interleave: patch.interleave, start: points.length, rows, grouped });
     } else if (warmStart) cache.set(pairKey(m), entries);
     points.push(...rows);
   }
@@ -862,15 +865,47 @@ export function prepareConstraints(
         w.splice(0, 3, ...f.angularVelocity.subarray(3 * slot, 3 * slot + 3));
       }
       joints.relax?.();
+      // Live Box3D solves the complete manifold before touching the next
+      // normal row. Replay keeps its established split-pass ordering.
+      let next = 0;
       relaxation?.relax(
         response?.frictionAfterMotion
           ? () => {
               for (const p of points) {
-                if (p.meshPatch) continue;
+                if (p.centralPatch) continue;
                 if (p.frictionAfterMotion) solveTangents(p);
                 if (p.rollingAfterMotion) sweepResistance(p, rowSpeed, applyResistance);
               }
-              for (const patch of patches) solveMeshFriction(patch.rows);
+              for (const patch of patches) if (!patch.interleave) solvePatchFriction(patch.rows);
+            }
+          : undefined,
+        patches[0]?.interleave
+          ? {
+              speed(index) {
+                const point = points[index]!;
+                if (!point.centralPatch) return;
+                // A finite turn changes the contact gap even when the first-order
+                // projection of a corner's angular velocity is zero.
+                const { a, b, linear } = point.normal;
+                function displacement(body: SolverBody) {
+                  if (body.source && body.source.v !== body.v) return ZERO3();
+                  const slot = body.slot;
+                  const q = Array.from(f.rotation.subarray(4 * slot, 4 * slot + 4));
+                  const arm = quaternionRotate(q, anchor(body, point.position));
+                  return sub(
+                    add(Array.from(f.position.subarray(3 * slot, 3 * slot + 3)), arm),
+                    point.position
+                  );
+                }
+                return dot(linear, sub(displacement(b), displacement(a))) / dt;
+              },
+              afterNormal(index) {
+                const patch = patches[next];
+                if (patch && index + 1 === patch.start + patch.rows.length) {
+                  solvePatchFriction(patch.rows);
+                  next++;
+                }
+              },
             }
           : undefined
       );
@@ -879,7 +914,7 @@ export function prepareConstraints(
         // Remove the excess before publishing velocities, reports or warm impulses.
         // A larger rebound load must not increase the compression-phase friction.
         for (const p of points) {
-          if (p.meshPatch) continue;
+          if (p.centralPatch) continue;
           limitTangents(p);
           if (p.rolling || p.resistance.length) sweepResistance(p, undefined, applyResistance);
         }
@@ -1004,10 +1039,10 @@ const project = (row: Row, lo: number, hi: number, target = row.target) => {
   row.impulse = next;
 };
 
-/** One central Coulomb disk per Box3D mesh manifold. All tangents act
+/** One central Coulomb disk per retained Box3D manifold. All tangents act
  * through the same centroid. Equal shares at the source points reproduce
  * the same force and torque in reports and warm starts. */
-function solveMeshFriction(points: PointRows[]) {
+function solvePatchFriction(points: PointRows[]) {
   const first = points[0]!;
   const [x, y] = first.tangents;
   // Every twist row has the same axis and angular response. Clip warm
@@ -1103,7 +1138,7 @@ export function rigidSweeps({ joints, points }: SolverBatch) {
     for (const p of points) {
       // Box3D executes one soft compression pass per substep, then a hard
       // relaxation after integration. Further passes redistribute the load.
-      if (p.meshPatch && !initial) continue;
+      if (p.centralPatch && !initial) continue;
       if (p.cone) solveCone(p, p.cone);
       else {
         project(p.normal, 0, Infinity);

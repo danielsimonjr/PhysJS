@@ -354,6 +354,7 @@ export {
 } from './box-filters';
 export type { BoxSubscriptions } from './box-events';
 export type { BoxWorldSettings } from './box-world';
+export { box3DContactHooks, type Box3DContactOptions } from './box-patch';
 export type { ContactResponse } from './dynamics/contact-response';
 export type { BoxQuery } from './box-queries';
 export type { BoxQueryTag } from './box-geometry';

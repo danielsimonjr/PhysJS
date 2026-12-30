@@ -72,21 +72,32 @@ export class NormalResponse {
     return normal;
   }
 
-  relax(afterCompression?: () => void) {
+  relax(
+    afterCompression?: () => void,
+    patches?: {
+      speed(index: number): number | undefined;
+      afterNormal(index: number): void;
+    }
+  ) {
     function project(row: Row, mass: number, target: number) {
       const impulse = Math.max(0, row.impulse + mass * (target - rowSpeed(row)));
       applyImpulse(row, impulse - row.impulse);
       row.impulse = impulse;
     }
-    // Estimate the new gap from the actual displacement along each fixed
-    // normal. Capture every velocity before modifying either shared endpoint.
+    // Live patches can measure integrated anchor displacement directly.
+    // Capture all other speeds before modifying either shared endpoint.
     let rebound = false;
-    for (const p of this.rows) {
-      p.gapSpeed = Math.min(0, p.gapSpeed - rowSpeed(p.row));
+    for (let i = 0; i < this.rows.length; i++) {
+      const p = this.rows[i]!;
+      p.gapSpeed = Math.min(0, p.gapSpeed - (patches?.speed(i) ?? rowSpeed(p.row)));
       if (!p.row.impulse) p.bounce = 0;
       if (p.bounce) rebound = true;
     }
-    for (const p of this.rows) project(p.row, p.mass, p.gapSpeed);
+    for (let i = 0; i < this.rows.length; i++) {
+      const p = this.rows[i]!;
+      project(p.row, p.mass, p.gapSpeed);
+      patches?.afterNormal(i);
+    }
     afterCompression?.();
     if (rebound)
       for (let i = 0; i < this.settings.restitutionIterations; i++)

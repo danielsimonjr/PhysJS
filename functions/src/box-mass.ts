@@ -19,7 +19,9 @@ import type {
 } from '@danielsimonjr/physjs-core';
 import { BoxInertia } from './box-inertia';
 import { add, sub } from './collision/vector';
-import { wakeSlot } from './dynamics/sleep';
+import { BODY_FIELDS } from '@danielsimonjr/physjs-core';
+import { readWorldValue } from './world/planar';
+import { readValue } from './world/validate';
 import { velocityAtPoint } from './dynamics/actions';
 import {
   getBodyType,
@@ -41,7 +43,7 @@ import {
 } from './world/colliders';
 import { getBodyChains, getChain, setChainVertices } from './world/chains';
 import { requireSlot } from './world/handles';
-import { setBodyType, setMassProperties, setGravityScale } from './world/mobility';
+import { setBodyType, setGravityScale } from './world/mobility';
 
 /** Pose of the PhysJS mass frame in native body coordinates. XYZ and WXYZ, even in 2D. */
 export interface BoxBodyFrame {
@@ -459,25 +461,39 @@ export class BoxMass {
   manual(body: BodyHandle, mass: number, center: number[], tensor: number[]) {
     const data = nativeMass(center, tensor);
     if (getBodyType(this.world, body) !== 'dynamic') return;
-    this.inertia.preserve(body);
-    if (data.frame || this.frames.has(body)) {
-      this.hold(body);
-      this.reframe(body, data);
-    }
-    // Native zero mass and zero inertia each mean zero inverse response.
-    // Use the same infinite columns as a PhysJS dynamic body with no solids.
+    // A manual native mass edit neither wakes a sleeping island nor resets
+    // the sleep timer. A sleeping Box3D body retains its old world tensor until
+    // a later active step, even if intervening steps advance other bodies.
+    const { world } = this;
+    const slot = requireSlot(world.bodies, body);
+    if (mass !== 0) readValue('mass', mass, BODY_FIELDS.mass);
     const inertia = data.inertia.every((x) => x === 0)
       ? data.inertia.map(() => Infinity)
       : data.inertia;
-    if (mass === 0) {
-      const slot = requireSlot(this.world.bodies, body);
-      const moments = this.world.dims === 2 ? [Infinity, Infinity, inertia[0]!] : inertia;
-      if (moments.some((x) => !(x > 0))) throw new RangeError('unsupported dynamic inertia');
-      writeMassProperties(this.world, slot, Infinity, moments);
-      refreshDerived(this.world, slot);
-      clearBodyImpulses(this.world, body);
-      wakeSlot(this.world, slot);
-    } else setMassProperties(this.world, body, mass, inertia);
+    const moments = readWorldValue(world, 'inertia', inertia, BODY_FIELDS.inertia, 'moment');
+    this.inertia.preserve(body);
+    if (data.frame || this.frames.has(body)) {
+      // Re-expressing colliders and joint anchors in the new mass frame can
+      // wake neighbours via the ordinary geometry setters. Preserve their
+      // sleep state too. Centred principal edits need no copies.
+      const { size, fields } = world.bodies;
+      const asleep = fields.asleep.slice(0, size);
+      const timers = fields.sleepTimer.slice(0, size);
+      const count = world.events.length;
+      try {
+        this.hold(body);
+        this.reframe(body, data);
+      } finally {
+        fields.asleep.set(asleep);
+        fields.sleepTimer.set(timers);
+        for (let i = world.events.length - 1; i >= count; --i)
+          if (world.events[i]!.type === 'wake') world.events.splice(i, 1);
+      }
+    }
+    // Native zero mass and zero inertia each mean zero inverse response.
+    writeMassProperties(world, slot, mass === 0 ? Infinity : mass, moments);
+    refreshDerived(world, slot);
+    clearBodyImpulses(world, body);
     this.sync(body);
   }
 

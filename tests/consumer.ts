@@ -102,6 +102,14 @@ import {
   setActiveEvents,
   solidStressAt,
   type Ros2Socket,
+  type Ros2ViperJoints,
+  type BoxIslandState,
+  type BoxBodyEvent,
+  type BoxSleepEvent,
+  ros2GetState,
+  readRos2State,
+  applyRos2ViperDriver,
+  ros2ViperState,
   type Vehicle,
   type VehicleSuspensionState,
   type VehicleWishboneOptions,
@@ -895,3 +903,26 @@ export function coupledEngines(scene: LoadedScenario, selector: ShaftGearSelecto
   return getShaftEngineState(scene.world, 'motor');
 }
 export type MeasuredSweep = { sensors: readonly BoxSensorEvent[]; sweep: BoxSweepState };
+
+export type BoxIslandTrace = {
+  state: BoxIslandState;
+  bodies: readonly BoxBodyEvent[];
+  transitions: readonly BoxSleepEvent[];
+};
+export function attachManagedDrive(socket: Ros2Socket, onError: (error: Error) => void) {
+  const name = '/controller/get_state';
+  const bridge = createRos2Bridge(socket, {
+    services: [{ name, type: 'lifecycle_msgs/srv/GetState' }],
+    onError,
+  });
+  return {
+    bridge,
+    async active() {
+      if (!bridge.hasService(name)) return false;
+      return readRos2State(await bridge.callService(name, ros2GetState())).id === 3;
+    },
+  };
+}
+export function driveRover(robot: UrdfRobot, map: Ros2ViperJoints, data: Uint8Array) {
+  applyRos2ViperDriver(robot, map, ros2ViperState(undefined, data), 0.01);
+}

@@ -1,11 +1,11 @@
 {
-  "totalFiles": 470,
+  "totalFiles": 471,
   "byDisposition": {
     "reachable": 227,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 5,
-    "test": 192,
+    "test": 193,
     "tool": 3,
     "config": 5,
     "bench": 0,
@@ -13,7 +13,7 @@
   },
   "byArea": {
     "src": 234,
-    "tests": 192,
+    "tests": 193,
     "config": 5,
     "examples": 36,
     "tools": 3
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 49,
     "@danielsimonjr/physjs-core": 26,
-    "@danielsimonjr/physjs": 395
+    "@danielsimonjr/physjs": 396
   },
   "files": [
     {
@@ -169,7 +169,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 292
+      "loc": 295
     },
     {
       "file": "core/src/types/numeric.ts",
@@ -568,7 +568,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 199
+      "loc": 219
     },
     {
       "file": "functions/src/box-patch.ts",
@@ -645,7 +645,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 271
+      "loc": 272
     },
     {
       "file": "functions/src/collision/decompose-planar.ts",
@@ -897,7 +897,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 118
+      "loc": 129
     },
     {
       "file": "functions/src/continuum/adaptive-spatial.ts",
@@ -1464,7 +1464,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 903
+      "loc": 920
     },
     {
       "file": "functions/src/joints/settings.ts",
@@ -1478,7 +1478,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 123
+      "loc": 128
     },
     {
       "file": "functions/src/joints/transmission.ts",
@@ -1835,7 +1835,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 397
+      "loc": 398
     },
     {
       "file": "functions/src/world/create-world.ts",
@@ -1905,7 +1905,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 275
+      "loc": 277
     },
     {
       "file": "functions/src/world/step.ts",
@@ -1982,7 +1982,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 282
+      "loc": 318
     },
     {
       "file": "functions/tests/body-ccd.test.ts",
@@ -2108,7 +2108,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 182
+      "loc": 228
     },
     {
       "file": "functions/tests/box-queries.test.ts",
@@ -2832,6 +2832,13 @@
       "loc": 77
     },
     {
+      "file": "functions/tests/shaft-break.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 132
+    },
+    {
       "file": "functions/tests/shape-pair.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -3172,7 +3179,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 311
+      "loc": 363
     },
     {
       "file": "functions/tests/voxel-scenario.test.ts",

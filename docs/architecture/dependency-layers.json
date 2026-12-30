@@ -2333,6 +2333,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./box-filters",
+            "imports": [
+              "BoxShapeFilter"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./world/colliders",
             "imports": [
               "readMaterial"
@@ -7467,6 +7474,12 @@
             ]
           },
           {
+            "file": "./voxel-contact",
+            "imports": [
+              "hasVoxelLinks"
+            ]
+          },
+          {
             "file": "./surface-contact",
             "imports": [
               "contactFaces",
@@ -9812,11 +9825,13 @@
         ],
         "exports": [
           "parallelFrames",
+          "hasVoxelLinks",
           "latticeShift",
           "voxelFaces"
         ],
         "functions": [
           "parallelFrames",
+          "hasVoxelLinks",
           "latticeShift",
           "voxelFaces"
         ]
@@ -18926,6 +18941,12 @@
             ]
           },
           {
+            "file": "../collision/voxel-contact",
+            "imports": [
+              "hasVoxelLinks"
+            ]
+          },
+          {
             "file": "../collision/surface-contact",
             "imports": [
               "contactFaces",
@@ -20190,6 +20211,8 @@
         "members": [
           "functions/src/box-continuous.ts",
           "functions/src/box-filters.ts",
+          "functions/src/box-geometry.ts",
+          "functions/src/box-material.ts",
           "functions/src/box-patch.ts",
           "functions/src/box-queries.ts",
           "functions/src/box-recording.ts",

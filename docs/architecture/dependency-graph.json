@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 470,
+    "totalFiles": 471,
     "totalModules": 5,
-    "totalExports": 2073
+    "totalExports": 2074
   },
   "modules": {
     "src": {
@@ -1986,6 +1986,13 @@
             "typeOnly": true
           },
           {
+            "file": "functions/src/box-filters.ts",
+            "imports": [
+              "BoxShapeFilter"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "functions/src/world/colliders.ts",
             "imports": [
               "readMaterial"
@@ -3187,6 +3194,13 @@
             "imports": [
               "transport",
               "getContactRecycleDistance"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/voxel-contact.ts",
+            "imports": [
+              "hasVoxelLinks"
             ],
             "typeOnly": false
           },
@@ -5241,6 +5255,7 @@
         "exports": [
           "parallelFrames",
           "VoxelPoseAtImpact",
+          "hasVoxelLinks",
           "latticeShift",
           "voxelFaces"
         ]
@@ -17456,6 +17471,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/voxel-contact.ts",
+            "imports": [
+              "hasVoxelLinks"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/surface-contact.ts",
             "imports": [
               "contactFaces",
@@ -19388,6 +19410,7 @@
             "file": "functions/src/index.ts",
             "imports": [
               "step",
+              "checksum",
               "createWasmStepper",
               "decodeBoxSnapshot",
               "replayBoxCommands",
@@ -23026,6 +23049,39 @@
         ],
         "exports": []
       },
+      "functions/tests/shaft-break.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "applyTorque",
+              "checksum",
+              "createScenario",
+              "createWasmStepper",
+              "getAngularVelocity",
+              "getClutchState",
+              "getJoint",
+              "getJointReaction",
+              "getPlanetaryState",
+              "loadScenario",
+              "removeBody",
+              "removePlanetary",
+              "restoreScenario",
+              "setBodyEnabled",
+              "snapshotScenario",
+              "step"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/shape-pair.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -24819,17 +24875,20 @@
               "loadScenario",
               "overlap",
               "removeBody",
+              "restore",
               "restoreScenario",
               "runPhysicsJob",
               "separateVoxelStates",
               "serializeScenario",
               "setBodyEnabled",
+              "setBodyType",
               "setPosition",
               "setLinearVelocity",
               "setRotation",
               "setVoxel",
               "setVoxelGridSettings",
               "shapeCast",
+              "snapshot",
               "snapshotScenario",
               "step",
               "stepContinuous",
@@ -26230,29 +26289,29 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 470,
-    "totalSourceFiles": 470,
+    "totalTypeScriptFiles": 471,
+    "totalSourceFiles": 471,
     "totalModules": 5,
-    "totalLinesOfCode": 104523,
-    "totalExports": 2073,
+    "totalLinesOfCode": 104849,
+    "totalExports": 2074,
     "entryRoots": 2,
     "reachableFiles": 229,
     "dormantFiles": 5,
     "orphanedFiles": 5,
     "testOnlyFiles": 0,
     "runtimeCircularDeps": 130,
-    "typeOnlyCircularDeps": 68,
-    "totalTypeOnlyImports": 298,
+    "typeOnlyCircularDeps": 73,
+    "totalTypeOnlyImports": 299,
     "noImporterFileCount": 5,
     "unusedExportsCount": 17,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 2,
     "typeOnlyCyclicComponents": 14,
     "runtimeFilesInCycles": 19,
-    "typeOnlyFilesInCycles": 75,
+    "typeOnlyFilesInCycles": 77,
     "totalClasses": 16,
     "totalInterfaces": 436,
-    "totalFunctions": 873,
+    "totalFunctions": 874,
     "totalTypeGuards": 8,
     "totalEnums": 0,
     "totalConstants": 101,

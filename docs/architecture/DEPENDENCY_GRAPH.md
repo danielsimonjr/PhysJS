@@ -794,6 +794,7 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `./box-filters` | `BoxShapeFilter` | Import (type-only) |
 | `./world/colliders` | `readMaterial` | Import |
 | `./collision/vector` | `sub` | Import |
 | `./dynamics/solver` | `ContactMaterial` | Import (type-only) |
@@ -2007,6 +2008,7 @@ The codebase is organized into the following modules:
 | `../world/handles` | `requireSlot` | Import |
 | `../world/planar` | `isPlanar` | Import |
 | `./recycle` | `transport, getContactRecycleDistance` | Import |
+| `./voxel-contact` | `hasVoxelLinks` | Import |
 | `./surface-contact` | `contactFaces, acceptSurfaceContact` | Import |
 | `./skin` | `pairSkin, skinRoundoff` | Import |
 | `./broadphase` | `sweepAndPrune, treePairs` | Import |
@@ -2801,7 +2803,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Types: `VoxelPoseAtImpact`
-- Functions: `parallelFrames`, `latticeShift`, `voxelFaces`
+- Functions: `parallelFrames`, `hasVoxelLinks`, `latticeShift`, `voxelFaces`
 
 ---
 
@@ -5429,6 +5431,7 @@ The codebase is organized into the following modules:
 | `../collision/pose` | `bodyPose, colliderPose, pointToWorld, Pose` | Import |
 | `../collision/contacts` | `colliderProxy` | Import |
 | `../collision/vector` | `add, length, scale, sub, neg` | Import |
+| `../collision/voxel-contact` | `hasVoxelLinks` | Import |
 | `../collision/surface-contact` | `contactFaces, acceptSurfaceContact` | Import |
 | `../collision/skin` | `contactPadding, pairSkin` | Import |
 | `../collision/narrowphase` | `Proximity` | Import (type-only) |
@@ -5823,11 +5826,11 @@ The codebase is organized into the following modules:
 | `functions/src/collision/broadphase` | 8 files | 18 files |
 | `functions/src/continuum/soft-surface` | 19 files | 7 files |
 | `functions/src/dynamics/actions` | 10 files | 16 files |
+| `functions/src/collision/contacts` | 11 files | 14 files |
 | `functions/src/continuum/soft-body` | 12 files | 13 files |
-| `functions/src/collision/contacts` | 10 files | 14 files |
 | `functions/src/multibody/scene` | 19 files | 4 files |
+| `functions/src/world/continuous` | 18 files | 4 files |
 | `functions/src/multibody/model` | 7 files | 14 files |
-| `functions/src/world/continuous` | 17 files | 4 files |
 | `functions/src/world/mobility` | 7 files | 14 files |
 | `functions/src/box-snapshot` | 18 files | 2 files |
 | `functions/src/collision/shape-kernels` | 9 files | 11 files |
@@ -5852,7 +5855,7 @@ The codebase is organized into the following modules:
 **16 cyclic components detected** (strongly connected components of the import graph):
 
 - **Runtime components**: 2 (19 files; require attention)
-- **Type-only components**: 14 (75 files; a type-only import closes each cycle)
+- **Type-only components**: 14 (77 files; a type-only import closes each cycle)
 
 ### Runtime Cyclic Components
 
@@ -5870,7 +5873,7 @@ Each component needs a type-only import to close its cycle. Type imports are era
 - functions/src/box-contacts.ts -> functions/src/box-snapshot.ts -> functions/src/box-contacts.ts
   - Members (2): `functions/src/box-contacts.ts`, `functions/src/box-snapshot.ts`
 - functions/src/box-continuous.ts -> functions/src/box-filters.ts -> functions/src/box-recording.ts -> functions/src/box-continuous.ts
-  - Members (7): `functions/src/box-continuous.ts`, `functions/src/box-filters.ts`, `functions/src/box-patch.ts`, `functions/src/box-queries.ts`, `functions/src/box-recording.ts`, `functions/src/box-wind.ts`, `functions/src/box-world.ts`
+  - Members (9): `functions/src/box-continuous.ts`, `functions/src/box-filters.ts`, `functions/src/box-geometry.ts`, `functions/src/box-material.ts`, `functions/src/box-patch.ts`, `functions/src/box-queries.ts`, `functions/src/box-recording.ts`, `functions/src/box-wind.ts`, `functions/src/box-world.ts`
 - functions/src/collision/broadphase.ts -> functions/src/joints/joints.ts -> functions/src/dynamics/sleep.ts -> functions/src/world/events.ts -> functions/src/dynamics/solver.ts -> functions/src/world/mobility.ts -> functions/src/world/colliders.ts -> functions/src/collision/broadphase.ts
   - Members (18): `functions/src/collision/broadphase.ts`, `functions/src/collision/surface-contact.ts`, `functions/src/collision/voxel-contact.ts`, `functions/src/dynamics/contact-response.ts`, `functions/src/dynamics/partition.ts`, `functions/src/dynamics/sample.ts`, `functions/src/dynamics/sleep.ts`, `functions/src/dynamics/solver.ts`, `functions/src/joints/clutch.ts`, `functions/src/joints/joints.ts`, `functions/src/joints/planetary.ts`, `functions/src/joints/shafts.ts`, `functions/src/world/bodies.ts`, `functions/src/world/colliders.ts`, `functions/src/world/events.ts`, `functions/src/world/mass-frame.ts`, `functions/src/world/mobility.ts`, `functions/src/world/voxels.ts`
 - functions/src/collision/queries.ts -> functions/src/collision/rigid-sweep.ts -> functions/src/collision/queries.ts
@@ -6120,21 +6123,21 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 470 |
+| Total Source Files | 471 |
 | Subsystems | 12 |
-| Total Lines of Code | 104523 |
-| Total Exports | 2073 |
+| Total Lines of Code | 104849 |
+| Total Exports | 2074 |
 | Total Re-exports | 584 |
 | Total Classes | 16 |
 | Total Interfaces | 436 |
-| Total Functions | 873 |
+| Total Functions | 874 |
 | Total Type Guards | 8 |
 | Total Enums | 0 |
-| Type-only Imports | 298 |
+| Type-only Imports | 299 |
 | Runtime Cyclic Components | 2 |
 | Type-only Cyclic Components | 14 |
 | Files in Runtime Cycles | 19 |
-| Files in Type-only Cycles | 75 |
+| Files in Type-only Cycles | 77 |
 
 ---
 

@@ -1,4 +1,10 @@
 /** A compliant delivery line between the source valve and all cylinder valves. */
+import {
+  machineInlet,
+  hydraulicMachineResponse,
+  type HydraulicMachineMotion,
+  type HydraulicMachineReport,
+} from './hydraulic-machine';
 import { fields, scalar } from './continuum/common';
 import { flow, type Edge, type ChamberEquation, type HydraulicLinkReport } from './hydraulic-links';
 import type { HydraulicOptions, HydraulicReliefValve } from './hydraulics';
@@ -11,6 +17,10 @@ type ValveOptions = Pick<
 /** The inlet spool selects source, hold or return. Cylinder options specify
  * the common source and return pressures. */
 export interface HydraulicRailOptions extends Omit<ValveOptions, 'spoolIntegration'> {
+  /** Reservoir pressures in Pa. Required for a machine-only circuit.
+   * Otherwise inferred from the cylinders and checked for agreement. */
+  readonly supply?: number;
+  readonly tank?: number;
   /** Implicit (default) or exact endpoint lag. 'average' integrates the
    * valve area over the interval using exact first-order spool motion. */
   readonly spoolIntegration?: 'implicit' | 'exact' | 'average';
@@ -44,6 +54,10 @@ export interface HydraulicRailDrive extends HydraulicRail {
  * valve exposure, these values account for the open fraction of the step. */
 export interface HydraulicRailReport {
   next: HydraulicRailState;
+  /** Results in machine input order when rotary machines are attached. */
+  machines?: HydraulicMachineReport[];
+  /** Net machine flow into the rail in m³/s, separate from metered flow. */
+  machineFlow?: number;
   /** Net metered flow into the rail, pumpFlow minus drainFlow in m³/s. */
   flow: number;
   /** Signed metered volume rates from pump and toward tank in m³/s. */
@@ -124,14 +138,15 @@ export function reliefValve(tank: number, settings?: HydraulicReliefValve) {
 
 export function checkRail(
   cylinders: readonly { options: HydraulicOptions }[],
-  rail: HydraulicRail
+  rail: HydraulicRail,
+  machineCount = 0
 ) {
-  if (!cylinders.length) throw new RangeError('a hydraulic rail needs at least one cylinder');
-  const { supply, tank } = cylinders[0]!.options;
-  if (cylinders.some((c) => c.options.supply !== supply || c.options.tank !== tank))
-    throw new RangeError('all hydraulic rail cylinders must share supply and tank pressures');
+  if (!cylinders.length && !machineCount)
+    throw new RangeError('a hydraulic rail needs a cylinder or machine');
   const { options, state } = rail;
   fields('hydraulic rail options', options, [
+    'supply',
+    'tank',
     'volume',
     'bulk',
     'relief',
@@ -142,6 +157,15 @@ export function checkRail(
     'ratedPressure',
     'spoolIntegration',
   ]);
+  const { supply = cylinders[0]?.options.supply, tank = cylinders[0]?.options.tank } = options;
+  if (
+    supply === undefined ||
+    tank === undefined ||
+    scalar('rail supply', supply, 'finite') <= scalar('rail tank', tank, 'finite')
+  )
+    throw new RangeError('expected rail supply above tank');
+  if (cylinders.some((c) => c.options.supply !== supply || c.options.tank !== tank))
+    throw new RangeError('all hydraulic rail cylinders must share supply and tank pressures');
   fields('hydraulic rail state', state, ['pressure', 'spool']);
   if (Math.abs(scalar('rail spool', state.spool, 'finite')) > 1)
     throw new RangeError('rail spool out of range');
@@ -170,11 +194,12 @@ export function checkRail(
 
 export function checkRailDrive(
   cylinders: readonly { options: HydraulicOptions }[],
-  rail: HydraulicRailDrive
+  rail: HydraulicRailDrive,
+  machineCount = 0
 ) {
   fields('hydraulic rail drive', rail, ['options', 'state', 'command']);
   const command = Math.max(-1, Math.min(1, scalar('rail command', rail.command, 'finite')));
-  return { ...checkRail(cylinders, rail), command };
+  return { ...checkRail(cylinders, rail, machineCount), command };
 }
 
 // Mean positive opening for u(t) = target + (start-target) exp(-t/tau).
@@ -207,9 +232,10 @@ export function connectRail(
   dt: number,
   supplyPorts: number[],
   nodes: ChamberEquation[],
-  edges: Edge[]
+  edges: Edge[],
+  motions: readonly HydraulicMachineMotion[]
 ) {
-  const c = checkRailDrive(cylinders, rail);
+  const c = checkRailDrive(cylinders, rail, motions.length);
   const spool = stepSpool(c.endpoint, rail.state.spool, c.command, c.rate, dt);
   function meter(sign: number) {
     if (!c.average) return valvePort(c, Math.max(sign * spool, 0));
@@ -218,12 +244,16 @@ export function connectRail(
   }
   const valve = meter(1),
     returnPort = meter(-1);
+  // C(P-P0)/dt = sum(D*w-G*(P-tank)) + inlet - delivery - relief.
+  // Absorb G into the pressure diagonal before solving for all ports.
+  const { inflow, conductance } = machineInlet(motions, rail.state.pressure - c.tank);
   const index = nodes.length,
-    base = rail.state.pressure;
+    factor = dt / (c.compliance + dt * conductance),
+    base = rail.state.pressure + factor * inflow;
   nodes.push({
     isolated: base,
     base,
-    factor: dt / c.compliance,
+    factor,
     head: c.supply,
     valve,
     relief: c.relief,
@@ -243,6 +273,10 @@ export function connectRail(
     const reliefFlow = c.relief
       ? c.relief.conductance * Math.max(0, pressure - c.relief.threshold)
       : 0;
+    const machines = motions.map(({ options, speed }) =>
+      hydraulicMachineResponse(options, speed, pressure - c.tank)
+    );
+    const machineFlow = machines.reduce((total, m) => total + m.flow, 0);
     const rates = {
       flow: q,
       pumpFlow,
@@ -254,10 +288,15 @@ export function connectRail(
       valvePower: (c.supply - pressure) * pumpFlow + (pressure - c.tank) * drainFlow,
       reliefPower: (pressure - c.tank) * reliefFlow,
       spoolRate: (c.command - spool) * c.rate,
-      pressureRate: (q - demand - reliefFlow) / c.compliance,
+      pressureRate: (q + machineFlow - demand - reliefFlow) / c.compliance,
     };
     if (![pressure, spool, ...Object.values(rates)].every(Number.isFinite))
       throw new RangeError('nonfinite hydraulic rail response');
-    return { next: { pressure, spool }, demandFlows, ...rates };
+    return {
+      next: { pressure, spool },
+      demandFlows,
+      ...rates,
+      ...(machines.length > 0 && { machines, machineFlow }),
+    };
   };
 }

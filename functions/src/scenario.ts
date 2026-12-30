@@ -33,6 +33,7 @@ import {
   type HydraulicRail,
   type HydraulicRailState,
 } from './hydraulics';
+import { resolveMachines, bindMachine, type ScenarioHydraulicMachine } from './hydraulic-machine';
 import { checkRail } from './hydraulic-rail';
 import { linkEdges, resolveHydraulicLinks } from './hydraulic-links';
 import { skinNames, instantiateSoftBody, type ScenarioSoftBody } from './soft-scenario';
@@ -282,6 +283,8 @@ export interface Scenario {
   readonly hydraulicLinks?: readonly HydraulicLink<string>[];
   /** One shared pressure line feeding all named actuators. */
   readonly hydraulicRail?: HydraulicRail;
+  /** Positive-displacement machines between the rail and tank. */
+  readonly hydraulicMachines?: readonly ScenarioHydraulicMachine[];
   readonly shellTires?: readonly ScenarioShellTire[];
   readonly softBodies?: readonly ScenarioSoftBody[];
   readonly softSkins?: readonly ScenarioSoftSkin[];
@@ -337,6 +340,7 @@ const rootKeys = new Set([
   'hydraulics',
   'hydraulicLinks',
   'hydraulicRail',
+  'hydraulicMachines',
   'shellTires',
   'softBodies',
   'softSkins',
@@ -538,9 +542,14 @@ function build(scenario: Scenario): LoadedScenario {
   const planetaries = rows('planetaries', scenario.planetaries ?? []);
   const clutches = rows('clutches', scenario.clutches ?? []);
   const converters = rows('torqueConverters', scenario.torqueConverters ?? []);
+  const machines = rows(
+    'hydraulicMachines',
+    scenario.hydraulicMachines === undefined ? [] : scenario.hydraulicMachines
+  );
   const shafts = new Set(
     [...planetaries.values(), ...clutches.values(), ...converters.values()].flatMap((p) => p.ports)
   );
+  for (const spec of machines.values()) shafts.add(spec.shaft);
   for (const joint of specs.values()) {
     const { id, bodyA, bodyB, mimic: _m, initialAngle, ...descriptor } = joint;
     const winding =
@@ -603,10 +612,12 @@ function build(scenario: Scenario): LoadedScenario {
       hydraulics.size
     );
   const rail = scenario.hydraulicRail;
+  if (machines.size && !rail) throw new RangeError('hydraulic machines require a rail');
+  for (const m of resolveMachines(joints, scenario.hydraulicMachines)) bindMachine(world, m, false);
   if (rail !== undefined) {
     requireRecord('hydraulic rail', rail);
     rejectUnknownKeys('hydraulic rail', rail, new Set(['options', 'state']));
-    checkRail([...hydraulics.values()], rail);
+    checkRail([...hydraulics.values()], rail, machines.size);
   }
   const shellTires = new Map<string, ShellTire>();
   const tireKeys = new Set(['id', 'rim', 'options']);

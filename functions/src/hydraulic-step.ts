@@ -14,6 +14,13 @@ import {
   type HydraulicOptions,
   type HydraulicState,
 } from './hydraulics';
+import {
+  bindMachine,
+  resolveMachines,
+  hydraulicMachineResponse,
+  type HydraulicMachine,
+} from './hydraulic-machine';
+import { getJointCoordinate } from './joints/joints';
 import { checkRailDrive } from './hydraulic-rail';
 import { linkEdges, resolveHydraulicLinks } from './hydraulic-links';
 import type { LoadedScenario } from './scenario';
@@ -34,6 +41,10 @@ export interface HydraulicSolveOptions {
   readonly links?: readonly HydraulicLink[];
   /** Optional compliant common inlet shared by all drives. */
   readonly rail?: HydraulicRailDrive;
+  /** Reversible rotary machines sharing the rail, in report order. */
+  readonly machines?: readonly HydraulicMachine[];
+  /** Absolute tolerance on the largest shaft torque mismatch, N m. Default 1e-9. */
+  readonly torqueTolerance?: number;
   /** Absolute tolerance on the largest axial force mismatch, N. Default 1e-7. */
   readonly forceTolerance?: number;
   /** Newton updates allowed before the entire step is rejected. Default 16. */
@@ -42,10 +53,11 @@ export interface HydraulicSolveOptions {
   readonly advance?: typeof step;
 }
 
-/** Advance all cylinders and the rigid world together once. Neither a trial
+/** Advance cylinders, rotary machines and the rigid world together once. Neither a trial
  * nor a failed solve consumes a pending load, event, target or fluid state.
  * Retain results[i].next and, if present, rail.next for the next step.
- * Input states are immutable. */
+ * Input states are immutable. The optional machines array lists torque and
+ * terminal speed in input order. torqueResidual is measured in N m. */
 export function stepHydraulicWorld(
   world: World,
   drives: readonly HydraulicDrive[],
@@ -55,16 +67,29 @@ export function stepHydraulicWorld(
   scalar('hydraulic timestep', dt);
   fields('hydraulic solver', options, [
     'forceTolerance',
+    'torqueTolerance',
     'maxIterations',
     'advance',
     'links',
+    'machines',
     'rail',
   ]);
-  const { forceTolerance = 1e-7, maxIterations = 16, advance = step, links = [] } = options;
+  const {
+    machines = [],
+    torqueTolerance = 1e-9,
+    forceTolerance = 1e-7,
+    maxIterations = 16,
+    advance = step,
+    links = [],
+  } = options;
   scalar('hydraulic force tolerance', forceTolerance);
+  scalar('hydraulic torque tolerance', torqueTolerance);
   if (!Number.isSafeInteger(maxIterations) || maxIterations < 1 || typeof advance !== 'function')
     throw new RangeError('invalid hydraulic solver settings');
-  if (!Array.isArray(drives) || !drives.length)
+  if (!Array.isArray(machines)) throw new TypeError('expected hydraulic machines array');
+  if (machines.length && options.rail === undefined)
+    throw new RangeError('hydraulic machines require a rail');
+  if (!Array.isArray(drives) || (!drives.length && !machines.length))
     throw new RangeError('expected at least one hydraulic drive');
   // Reject malformed cross-connections before invoking a user stepper.
   if (options.links !== undefined) linkEdges(links, drives.length);
@@ -78,7 +103,9 @@ export function stepHydraulicWorld(
     const { force } = hydraulicResponse(options, state, { stroke, speed, command });
     return { ...drive, pointA, pointB, axis, force, stroke };
   });
-  if (options.rail !== undefined) checkRailDrive(bindings, options.rail);
+  const shafts = Array.from(machines, (m: HydraulicMachine) => bindMachine(world, m));
+  const connected =
+    options.rail === undefined ? undefined : checkRailDrive(bindings, options.rail, shafts.length);
   let evaluations = 0;
   // Freeze the line of action and the moment arms at the start of the step.
   // Applying each pair at its pins then preserves total force and moment.
@@ -91,6 +118,12 @@ export function stepHydraulicWorld(
       if (getBodyType(trial, bodyA) === 'dynamic') loads.atPoint(bodyA, neg(force), pointA);
       if (getBodyType(trial, bodyB) === 'dynamic') loads.atPoint(bodyB, force, pointB);
       return force.slice(0, world.dims);
+    });
+    const torques = shafts.map(({ axis, bodyA, bodyB }, i) => {
+      const torque = scale(axis, forces[bindings.length + i]!);
+      if (getBodyType(trial, bodyA) === 'dynamic') loads.add(bodyA, [0, 0, 0], neg(torque));
+      if (getBodyType(trial, bodyB) === 'dynamic') loads.add(bodyB, [0, 0, 0], torque);
+      return world.dims === 2 ? [torque[2]!] : torque;
     });
     loads.commit();
     ++evaluations;
@@ -125,7 +158,17 @@ export function stepHydraulicWorld(
       const speed = Math.abs(travel - terminalSpeed * dt) <= roundoff ? terminalSpeed : travel / dt;
       return { options, state, motion: { stroke, speed, command } };
     });
-    const network = stepHydraulicNetwork(cylinders, links, dt, options.rail);
+    // The delivered oil volume follows the actual rotation, including
+    // position-driven shafts whose terminal velocity is zero.
+    const endShafts = shafts.map(({ shaft }) => getJointCoordinate(trial, shaft));
+    const rotating = shafts.map(({ position, options }, i) => {
+      const end = endShafts[i]!;
+      const angle = end.position - position;
+      const roundoff = 32 * Number.EPSILON * (1 + Math.abs(position) + Math.abs(end.position));
+      const speed = Math.abs(angle - end.speed * dt) <= roundoff ? end.speed : angle / dt;
+      return { options, speed };
+    });
+    const network = stepHydraulicNetwork(cylinders, links, dt, options.rail, rotating);
     const results = network.results.map((result, i) => ({
       ...result,
       stroke: cylinders[i]!.motion.stroke,
@@ -135,8 +178,26 @@ export function stepHydraulicWorld(
     }));
     const residuals = results.map((result, i) => forces[i]! - result.force);
     const residual = residuals.reduce((max, r) => Math.max(max, Math.abs(r)), 0);
-    if (!Number.isFinite(residual)) throw new RangeError('nonfinite hydraulic force residual');
+    let torqueResidual = 0;
+    const responses = network.rail?.machines?.map((response, i) => {
+      const appliedTorque = forces[bindings.length + i]!;
+      const error = appliedTorque - response.torque;
+      residuals.push(error);
+      torqueResidual = Math.max(torqueResidual, Math.abs(error));
+      return {
+        ...response,
+        appliedTorque,
+        torqueOnB: torques[i]!,
+        terminalSpeed: endShafts[i]!.speed,
+      };
+    });
+    const merit = Math.max(residual / forceTolerance, torqueResidual / torqueTolerance);
+    if (!Number.isFinite(merit))
+      throw new RangeError('nonfinite hydraulic force or torque residual');
     return {
+      merit,
+      torqueResidual,
+      responses,
       trial,
       forces,
       results,
@@ -148,17 +209,29 @@ export function stepHydraulicWorld(
   }
   // A zero-load trial also accounts for gravity, queued loads, contacts and
   // prescribed targets. Try the initial pressure force if free motion overtravels.
-  let current = evaluate(bindings.map(() => 0)) ?? evaluate(bindings.map((b) => b.force));
+  let current =
+    evaluate(new Array<number>(bindings.length + shafts.length).fill(0)) ??
+    evaluate([
+      ...bindings.map((b) => b.force),
+      ...shafts.map(
+        ({ options: machine, shaft }) =>
+          hydraulicMachineResponse(
+            machine,
+            getJointCoordinate(world, shaft).speed,
+            options.rail!.state.pressure - connected!.tank
+          ).torque
+      ),
+    ]);
   if (!current) throw new RangeError('hydraulic chamber travel exceeded');
   let iterations = 0;
-  while (current.residual > forceTolerance) {
+  while (current.merit > 1) {
     if (iterations++ >= maxIterations) throw new RangeError('hydraulic iteration limit exceeded');
     const { forces, residuals } = current;
-    const jacobian = bindings.map(() => new Array<number>(bindings.length));
-    // Perturb one axial force per column. Each trial starts at the original
+    const jacobian = forces.map(() => new Array<number>(forces.length));
+    // Perturb one force or torque per column. Each trial starts at the original
     // world, including the original contact warm starts and joint limits.
     for (const [j, f] of forces.entries()) {
-      let h = 1e-5 * Math.max(1e3, Math.abs(f));
+      let h = 1e-5 * Math.max(j < bindings.length ? 1e3 : 1, Math.abs(f));
       const probe = forces.slice();
       probe[j] = f + h;
       let tested = evaluate(probe);
@@ -171,21 +244,28 @@ export function stepHydraulicWorld(
       for (const [i, r] of tested.residuals.entries()) jacobian[i]![j] = (r - residuals[i]!) / h;
     }
     const correction =
-      bindings.length === 1
+      forces.length === 1
         ? [residuals[0]! / jacobian[0]![0]!]
         : (lusolve(jacobian, residuals) as number[][]).map((row) => row[0]!);
     if (!correction.every(Number.isFinite)) throw new RangeError('singular hydraulic coupling');
     let accepted;
     for (let fraction = 1; fraction >= 2 ** -20; fraction *= 0.5) {
       const candidate = evaluate(forces.map((f, i) => f - fraction * correction[i]!));
-      if (candidate && candidate.residual < current.residual) {
+      if (candidate && candidate.merit < current.merit) {
         accepted = candidate;
         break;
       }
     }
-    if (!accepted) throw new RangeError('hydraulic step failed to reduce force residual');
+    if (!accepted) throw new RangeError('hydraulic step failed to reduce load residual');
     current = accepted;
   }
+  if (
+    current.responses?.some(
+      ({ speed, terminalSpeed }) =>
+        Math.max(Math.abs(speed), Math.abs(terminalSpeed)) * dt >= Math.PI
+    )
+  )
+    throw new RangeError('hydraulic shaft travel must stay below half a turn per step');
   // Publish only the converged trial. A consumed kinematic target may no
   // longer have an entry on that world.
   delete world.targets;
@@ -194,6 +274,10 @@ export function stepHydraulicWorld(
     iterations,
     evaluations,
     residual: current.residual,
+    ...(current.responses && {
+      machines: current.responses,
+      torqueResidual: current.torqueResidual,
+    }),
     results: current.results,
     links: current.links,
     ...(current.rail && { rail: current.rail }),
@@ -202,15 +286,18 @@ export function stepHydraulicWorld(
 
 export interface ScenarioHydraulicSolveOptions extends Omit<
   HydraulicSolveOptions,
-  'links' | 'rail'
+  'links' | 'rail' | 'machines'
 > {
   /** Signed inlet spool command. Required only when the scenario has a rail. */
   readonly railCommand?: number;
+  /** Per-step signed displacement overrides by machine ID, in [-1,1]. */
+  readonly machineSettings?: Readonly<Record<string, number>>;
 }
 
 /** Advance a loaded world's named cylinders together. Supply one signed
  * command per cylinder, including zero for valves commanded closed. For
- * scenes with a shared supply pass its command in options.railCommand. */
+ * scenes with a shared supply pass its command in options.railCommand.
+ * The optional machines map reports by machine ID. */
 export function stepScenarioHydraulics(
   scene: LoadedScenario,
   commands: Readonly<Record<string, number>>,
@@ -219,11 +306,15 @@ export function stepScenarioHydraulics(
 ) {
   fields('scenario hydraulic solver', options, [
     'forceTolerance',
+    'torqueTolerance',
     'maxIterations',
     'advance',
     'railCommand',
+    'machineSettings',
   ]);
-  const { railCommand, ...settings } = options;
+  const { railCommand, machineSettings, ...settings } = options;
+  const specsByMachine = scene.scenario.hydraulicMachines;
+  const machines = resolveMachines(scene.joints, specsByMachine, machineSettings);
   if ((scene.hydraulicRail !== undefined) !== (railCommand !== undefined))
     throw new RangeError('rail command must match the presence of a hydraulic rail');
   const named = [...scene.hydraulics];
@@ -244,9 +335,14 @@ export function stepScenarioHydraulics(
           specs,
           named.map(([id]) => id)
         );
-  const { results, ...report } = stepHydraulicWorld(scene.world, drives, dt, {
+  const {
+    results,
+    machines: rotary,
+    ...report
+  } = stepHydraulicWorld(scene.world, drives, dt, {
     ...settings,
     links,
+    machines,
     ...(scene.hydraulicRail && { rail: { ...scene.hydraulicRail, command: railCommand! } }),
   });
   if (report.rail) scene.hydraulicRail!.state = report.rail.next;
@@ -256,5 +352,9 @@ export function stepScenarioHydraulics(
     binding.state = output.next;
     outputs.set(id, output);
   }
-  return { ...report, results: outputs };
+  return {
+    ...report,
+    results: outputs,
+    ...(rotary && { machines: new Map(rotary.map((m, i) => [specsByMachine![i]!.id, m])) }),
+  };
 }

@@ -136,14 +136,16 @@ export interface ChamberEquation {
 
 export function solveLinks(
   nodes: ChamberEquation[],
-  edges: Edge[]
+  edges: Edge[],
+  hasRail = false
 ): {
   p: number[];
   inflows: number[];
   links: HydraulicLinkReport[];
 } {
   const initialPressures = nodes.map((n) => n.isolated);
-  if (!edges.length) return { p: initialPressures, inflows: nodes.map(() => 0), links: [] };
+  if (!edges.length && !hasRail)
+    return { p: initialPressures, inflows: nodes.map(() => 0), links: [] };
   // Write the backward Euler residuals as *volume rates*. An open edge adds
   // its differential conductance to both diagonals and the negative of that
   // conductance to both off-diagonals. Storage makes the system definite even
@@ -208,10 +210,13 @@ export function solveLinks(
     if (k >= 32) throw new RangeError('hydraulic link iteration limit exceeded');
     // Scale each row by the local pressure response before the dense solve.
     const d = current.jacobian.map((r, i) => r[i]!);
-    const correction = lusolve(
-      current.jacobian.map((r, i) => r.map((x) => x / d[i]!)),
-      current.residuals.map((r, i) => r / d[i]!)
-    ) as number[][];
+    const correction =
+      nodes.length === 1
+        ? [[current.residuals[0]! / d[0]!]]
+        : (lusolve(
+            current.jacobian.map((r, i) => r.map((x) => x / d[i]!)),
+            current.residuals.map((r, i) => r / d[i]!)
+          ) as number[][]);
     // Along the Newton direction the derivative of the convex pressure
     // potential increases monotonically. Limit the overshoot, especially
     // when several restrictions reverse across the square-root branch.

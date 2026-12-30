@@ -101,9 +101,9 @@ The command is clamped to [−1, 1]. Positive spool connects pump to rail, negat
 
 ### Volume and energy
 
-The rail report gives `pumpFlow` from pump to rail, `drainFlow` from rail to tank, `flow` equal to their difference, `demandFlows` toward each actuator in drive order, their sum `demand` and discharge `reliefFlow`, all in m³/s. Negative demand returns oil. All these rates use the same pressure and spool solution. Chamber `linkInflows` count only explicit cross-links. Check `C × (pEnd − pStart) / dt = flow − demand − reliefFlow`. The reported `pressureRate` uses this net inflow and `spoolRate` is the final spool derivative.
+The rail report gives `pumpFlow` from pump to rail, `drainFlow` from rail to tank, `flow` equal to their difference, `demandFlows` toward each actuator in drive order, their sum `demand` and discharge `reliefFlow`, all in m³/s. Negative demand returns oil. All these rates use the same pressure and spool solution. Chamber `linkInflows` count only explicit cross-links. Check `C × (pEnd − pStart) / dt = flow + machineFlow − demand − reliefFlow`. Use zero for `machineFlow` when no rotary machines are attached. The reported `pressureRate` uses this net inflow and `spoolRate` is the final spool derivative.
 
-Power uses tank pressure as the reference. `pumpPower` is signed input, `deliveryPower` is signed output to the cylinder valves and `valvePower` and `reliefPower` are losses in the inlet and rail relief. These losses exclude the actuator valves and cross-links. For tank-relative pressure P, storage is C P² / 2. Over one backward Euler step, input minus delivery and losses times dt equals the storage change plus C (ΔP)² / 2. This last term is numerical dissipation. The [tests](../../functions/tests/hydraulic-rail.test.ts) check this balance with reverse pump work and simultaneous charge and drain exposure.
+Power uses tank pressure as the reference. `pumpPower` is signed input from the fixed supply. Add the hydraulic power of each machine to this input. `deliveryPower` is signed output to the cylinder valves and `valvePower` and `reliefPower` are losses in the inlet and rail relief. These losses exclude the actuator valves and cross-links. For tank-relative pressure P, storage is C P² / 2. Over one backward Euler step, input minus delivery and losses times dt equals the storage change plus C (ΔP)² / 2. This last term is numerical dissipation. The [tests](../../functions/tests/hydraulic-rail.test.ts) check this balance with reverse pump work and simultaneous charge and drain exposure.
 
 ### Native pressure and motion controls
 
@@ -125,7 +125,58 @@ At matching implicit steps, PhysJS differed from Chrono by less than 0.0002 Pa a
 | Exact endpoint | < 2e−14 | 38.57 kPa | 65.3 µL | 994 N |
 | Average opening | < 2e−14 | 18.11 kPa | 8.05 µL | 1022 N |
 
-The averaged opening reduced the pressure and volume errors in this case. Peak cylinder force still requires timestep refinement. The model represents a single lumped volume with a fixed-pressure upstream source. It omits pump shaft torque, line wave propagation, vapor formation, flow saturation beyond the valve law and thermal feedback. Pressures use a common gauge and can cross the return pressure.
+The averaged opening reduced the pressure and volume errors in this case. Peak cylinder force still requires timestep refinement. The model represents a single lumped volume with a fixed-pressure upstream source. The separate shaft ports below add pump torque. The model omits line wave propagation, vapor formation, flow saturation beyond the valve law and thermal feedback. Pressures use a common gauge and can cross the return pressure.
+
+## Shaft-driven pumps and motors
+
+The [hydrostatic drive](../../examples/hydraulic-drive.yaml) connects two shafts through a compliant oil rail. The input rotor starts at 100 rad/s. The output starts at rest under load. The metered inlet stays shut, so all new oil comes from shaft motion. Changing displacement lets the input coast in neutral and then run as a motor.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { applyTorque, loadScenario, stepScenarioHydraulics } from '@danielsimonjr/physjs';
+
+const s = loadScenario(readFileSync('examples/hydraulic-drive.yaml', 'utf8'), 'yaml');
+for (let ms = 0; ms < 48; ms++) {
+  applyTorque(s.world, s.bodies.get('input')!, [ms < 24 ? 32 : 4]);
+  applyTorque(s.world, s.bodies.get('output')!, [ms < 32 ? -12 : 18]);
+  const pump = ms < 16 ? 1 : ms < 24 ? 0 : ms < 36 ? -0.5 : 0.75;
+  const motor = ms < 32 ? -1 : -0.5;
+  const out = stepScenarioHydraulics(s, {}, 0.001, {
+    railCommand: 0,
+    machineSettings: { pump, motor },
+  });
+  if (ms === 47) {
+    console.log(out.rail!.next.pressure / 1e6); // 5.56063 MPa
+    console.log(out.machines!.get('motor')!.speed); // 27.4153 rad/s
+  }
+}
+```
+
+Add a `hydraulicMachines` array of `{ id, shaft, options }` to a JSON or YAML scenario. Each shaft names a planar revolute or spatial hinge, with housing A and rotor B. Loading enables continuous angle tracking unless explicitly disabled, which invalidates that binding. The bodies supply inertia. A shaft can also participate in a [clutch or planetary transmission](TRANSMISSIONS.md). The solver applies opposite torques along the starting hinge axis. A moving housing receives the full reaction. A static or prescribed housing transfers it to the external support.
+
+| Machine option | Meaning |
+| --- | --- |
+| `displacement` | Positive volume per radian in m³/rad at full displacement. Divide m³/revolution by 2π. |
+| `setting` | Signed fraction of displacement from −1 to +1, default +1. `machineSettings` overrides individual IDs for one step. |
+| `leakage` | Nonnegative internal conductance G in m³/(s Pa), default zero. |
+| `damping` | Nonnegative relative shaft drag b in N m s/rad, default zero. |
+
+Let D be displacement times setting, P be rail pressure above tank and ω be rotor speed relative to the housing. Net flow into the rail is `Q = D ω − G P`. Rotor torque is `T = −D P − b ω`. At positive pressure and speed, positive D pumps and negative D drives the shaft. Leakage and drag persist in neutral. Signed `shaftPower = −T ω` equals `hydraulicPower = P Q` plus `leakagePower = G P²` and `dragPower = b ω²`, all in W.
+
+- For a single operating point call `hydraulicMachineResponse(options, speed, pressureDrop)`. For prescribed speeds call `stepHydraulicNetwork(cylinders, links, dt, rail, [{ options, speed }])`. Read `out.rail.machines` in argument order.
+- For coupled dynamics call `stepHydraulicWorld(world, drives, dt, { rail, machines: [{ shaft, options }] })` with a live joint handle created with `continuousAngle: true`. Read `out.machines` in argument order. The scenario call returns a map by machine ID. Each entry includes fluid quantities, scalar `appliedTorque`, world `torqueOnB` in N m and `terminalSpeed` in rad/s. The flow uses the measured angle change divided by dt. This accounts for position targets that end at rest.
+- Every circuit needs a rail. If it has no cylinders, pass empty cylinder and link arrays and specify both `supply` and `tank` in rail options. With cylinders, these pressures default to the common cylinder values and must agree if specified. The machines connect in parallel with the metered inlet. Leave both its initial spool and command at zero for an isolated drive.
+- Newton solves cylinder forces and machine torques together. The largest absolute difference between applied and fluid torque is `torqueResidual`, bounded by `torqueTolerance` (default 1e−9 N m). Each extra machine adds a trial rigid step per Newton iteration. Keep relative travel and terminal speed times dt below π radians per step. Shorten dt for rapid changes of axis or drive ratio. Removed joints and disabled bodies prevent a coupled step. Failed steps preserve the previous loads, motion and pressure. The checkpoint stores the shaft states and rail, with no separate rotor state.
+
+### Chrono shaft control
+
+The [153 measurements](../../functions/tests/fixtures/chrono-hydraulic-machine.csv) use an equivalent mechanical circuit integrated by Chrono 10.0.0. Its hydraulic actuators use a prescribed supply. Here `ChShaftsPlanetary` sums pump and motor displacements into a third shaft measuring total displaced volume in units U = 4e−6 m³/rad. Use ratios D₁/U, D₂/U and −1 with phase correction disabled. When a ratio changes, initialize the auxiliary shaft speed to the current weighted sum, keeping all positions and physical shaft speeds continuous.
+
+A `ChShaftsTorsionSpringDamper` spring from that shaft to a leakage shaft represents the oil. For C = 1.6e−12 m³/Pa its stiffness is U²/C. Initial spring twist is C × 5 MPa / U. Multiply the measured twist by U/C and add the 0.1 MPa tank pressure. The leakage shaft drives a damper of U²/G against the support, with G the sum of leak conductances. Auxiliary inertias are 1e−11 kg m². The support and sealed drain use 1e8 kg m² to approximate ground. Chrono advances the complete system with `ChSystemSMC`, sparse LU and implicit Euler. Shaft torque follows from the velocity increments and known external loads. The planetary reactions exclude the two shaft drag dampers.
+
+Case 0 holds settings at +1 and −1 with no drag or leakage. Case 1 adds the example losses. Case 2 applies the example settings above. All use the same applied loads for 48 ms. At 1, 4 and 16 kHz, both PhysJS steppers matched the corresponding controls within 0.00258 Pa, 3.55e−8 rad/s, 5.79e−8 N m and 4.26e−13 m³/s. The discrete energy check includes changes in shaft kinetic energy and compressed oil energy, leakage, drag and backward Euler dissipation. Its largest residual was 7.77e−11 J per step. The [tests](../../functions/tests/hydraulic-machine.test.ts) also cover a clutch brake, housing momentum, prescribed rotor motion, linked struts and relief.
+
+The same-step agreement measures the discrete equations. At 48 ms in case 2, rail pressure rose from 5.56063 MPa at 1 kHz to 5.59499 MPa at 4 kHz and 5.60370 MPa at 16 kHz. Refine dt when pressure peaks matter. The control is a mechanical analogue. It cannot validate measured pump efficiency, swashplate servo dynamics or cavitation. The model assumes instantaneous displacement commands, constant leakage and drag coefficients, a single compliant line and a fixed return reservoir.
 
 ## Cross-linked suspension
 

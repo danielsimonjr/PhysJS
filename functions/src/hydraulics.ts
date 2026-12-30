@@ -23,6 +23,15 @@ import {
   valveSettings,
   type HydraulicRailDrive,
 } from './hydraulic-rail';
+import type { HydraulicMachineMotion } from './hydraulic-machine';
+export {
+  hydraulicMachineResponse,
+  type HydraulicMachineMotion,
+  type HydraulicMachineOptions,
+  type HydraulicMachine,
+  type ScenarioHydraulicMachine,
+  type HydraulicMachineReport,
+} from './hydraulic-machine';
 import { readWorldVector } from './world/planar';
 import { readValue } from './world/validate';
 export type {
@@ -346,15 +355,22 @@ export interface HydraulicCircuit {
 /** Simultaneous backward Euler step on a network of hydraulic cylinders at
  * supplied piston kinematics. Cylinder and link flows use final pressures.
  * linkInflows is positive INTO each chamber, piston first. The optional rail
- * supplies every cylinder. Retain rail.next with each results[i].next. */
+ * supplies every cylinder. Pass prescribed machine motions as the fifth
+ * argument. With no cylinders the rail itself must specify supply and tank.
+ * Retain rail.next with each results[i].next. */
 export function stepHydraulicNetwork(
   cylinders: readonly HydraulicCircuit[],
   links: readonly HydraulicLink[],
   dt: number,
-  rail?: HydraulicRailDrive
+  rail?: HydraulicRailDrive,
+  machines: readonly HydraulicMachineMotion[] = []
 ) {
-  if (!Array.isArray(cylinders) || cylinders.length === 0)
+  if (!Array.isArray(machines)) throw new TypeError('expected hydraulic machine motions array');
+  if (machines.length && rail === undefined)
+    throw new RangeError('hydraulic machines require a rail');
+  if (!Array.isArray(cylinders) || (!cylinders.length && !machines.length))
     throw new RangeError('expected hydraulic cylinders');
+  scalar('hydraulic timestep', dt);
   const edges = linkEdges(links, cylinders.length);
   const ports = Array.from(cylinders, (c: HydraulicCircuit) => {
     fields('hydraulic cylinder', c, ['options', 'state', 'motion']);
@@ -370,9 +386,10 @@ export function stepHydraulicNetwork(
           dt,
           ports.map((port, i) => i * 2 + port.supplyPort),
           nodes,
-          edges
+          edges,
+          machines
         );
-  const { p, links: transfers, inflows } = solveLinks(nodes, edges);
+  const { p, links: transfers, inflows } = solveLinks(nodes, edges, rail !== undefined);
   // Internal rail edges are directional valve flows. Keep user connections
   // separate even when a chamber is fed from both sources in the same step.
   let supply;

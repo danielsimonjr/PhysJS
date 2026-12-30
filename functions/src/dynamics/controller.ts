@@ -10,6 +10,7 @@ import { readWorldVector } from '../world/planar';
 import {
   shapeCast,
   characterContacts,
+  characterContactPatches,
   raycast,
   type CastOptions,
   type ShapeHit,
@@ -20,7 +21,7 @@ import { applyImpulse, velocityAtPoint } from './actions';
 import { PendingLoads, requireEnabledChassis } from './pending-loads';
 import { bodyPose, directionToWorld, pointToWorld } from '../collision/pose';
 import { getKinematicMotion } from '../world/targets';
-import { getBodyType } from '../world/bodies';
+import { getBodyType, getMass } from '../world/bodies';
 import { requireSlot, activeCollider } from '../world/handles';
 import { worldInverseInertia } from './sample';
 
@@ -86,6 +87,17 @@ export function moveCharacter(
   position: NumericInput,
   displacement: NumericInput,
   options: CharacterOptions = {}
+): CharacterProposal {
+  return proposeCharacter(world, shape, position, displacement, options);
+}
+
+function proposeCharacter(
+  world: World,
+  shape: ShapeDescriptor,
+  position: NumericInput,
+  displacement: NumericInput,
+  options: CharacterOptions,
+  onHit?: (at: number[], normal: readonly number[], remaining: number[]) => void
 ): CharacterProposal {
   const start = readWorldVector(world, 'position', position);
   let delta = readWorldVector(world, 'displacement', displacement);
@@ -243,6 +255,7 @@ export function moveCharacter(
     }
     const { applied, remaining: rest } = record(hit, delta);
     p = add(p, applied);
+    onHit?.(trim(p), hit.normal, rest);
     const alignment = dot(up, hit.normal);
     if (alignment >= walkable) grounded = true;
     if (alignment > COLLISION_DEFAULTS.tolerance) supported = true;
@@ -303,6 +316,100 @@ export function moveCharacter(
     grounded = faces.some((s) => dot(s.normal, up) >= Math.max(walkable, 1e-3));
   }
   return { position: trim(p), translation: trim(sub(p, start)), grounded, supported, hits };
+}
+
+/** Parameters for a kinematic character that can push nearby dynamic obstacles. */
+export interface CharacterPushOptions extends CharacterOptions {
+  /** Mass used in the pairwise impulse, kg. */
+  readonly mass: number;
+  /** Duration of the attempted movement, seconds. */
+  readonly dt: number;
+  /** Extend the push search this many metres beyond the skin. Default 0.05. */
+  readonly pushPrediction?: number;
+}
+
+/** A single impulse applied to a dynamic obstacle, in world coordinates. */
+export interface CharacterPush {
+  readonly body: BodyHandle;
+  readonly collider: ShapeHit['collider'];
+  readonly point: readonly number[];
+  readonly impulse: readonly number[];
+}
+
+/**
+ * Propose a kinematic move and push dynamic neighbours with the untravelled normal motion.
+ * The character stays at its original pose. Obstacle velocities and wake events are committed
+ * only after all casts and all sequential impulse updates have succeeded.
+ */
+export function moveCharacterAndPush(
+  world: World,
+  shape: ShapeDescriptor,
+  position: NumericInput,
+  displacement: NumericInput,
+  options: CharacterPushOptions
+) {
+  const { mass, dt, pushPrediction = 0.05 } = options;
+  const margin = (options.skin ?? 0.001) + pushPrediction;
+  if (
+    !(mass > 0 && dt > 0 && pushPrediction >= 0) ||
+    ![mass, dt, margin, 1 / dt].every(Number.isFinite)
+  )
+    throw new RangeError('invalid character push parameters');
+  if (
+    options.trajectory !== undefined ||
+    options.endRotation !== undefined ||
+    options.tangents !== undefined
+  )
+    throw new TypeError('character pushes require a translation');
+  const filter = { ...options, excludeSensors: true };
+  const batches: { transfer: number[]; patches: ReturnType<typeof characterContactPatches> }[] = [];
+  const proposal = proposeCharacter(
+    world,
+    shape,
+    position,
+    displacement,
+    filter,
+    (at, normal, remaining) => {
+      const transfer = scale(normal, dot(normal, remaining) / dt);
+      if (!transfer.every(Number.isFinite)) throw new RangeError('non-finite character push');
+      const patches = characterContactPatches(world, shape, at, filter, margin).filter(
+        (p) => getBodyType(world, p.body) === 'dynamic'
+      );
+      if (patches.length) batches.push({ transfer, patches });
+    }
+  );
+  const pushes: CharacterPush[] = [];
+  if (batches.length) {
+    // Stage only the columns affected by impulses. The next witness sees the spin
+    // and translation produced by all earlier witnesses in the same proposal.
+    const fields = world.bodies.fields;
+    const staged = {
+      ...fields,
+      linearVelocity: fields.linearVelocity.slice(),
+      angularVelocity: fields.angularVelocity.slice(),
+      sleepTimer: fields.sleepTimer.slice(),
+      asleep: fields.asleep.slice(),
+    };
+    const trial: World = { ...world, events: [], bodies: { ...world.bodies, fields: staged } };
+    for (const { transfer, patches } of batches)
+      for (const { body, collider, normal, contacts } of patches) {
+        const bodyMass = getMass(trial, body);
+        if (!(bodyMass > 0)) continue;
+        const reduced = 1 / (1 / mass + 1 / bodyMass);
+        for (const { point } of contacts) {
+          const v = readWorldVector(trial, 'point velocity', velocityAtPoint(trial, body, point));
+          const speed = dot(sub(transfer, v), normal);
+          if (speed <= 0) continue;
+          const impulse = scale(normal, speed * reduced).slice(0, world.dims);
+          applyImpulse(trial, body, impulse, point);
+          pushes.push({ body, collider, point, impulse });
+        }
+      }
+    for (const key of ['linearVelocity', 'angularVelocity', 'asleep', 'sleepTimer'] as const)
+      fields[key].set(staged[key]);
+    for (const event of trial.events) world.events.push(event);
+  }
+  return { ...proposal, pushes };
 }
 
 /**

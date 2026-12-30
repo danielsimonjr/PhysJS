@@ -27,7 +27,7 @@ import { groupsMatch, aabbOverlap, colliderAabb, poseAabb } from './broadphase';
 import { colliderProxy } from './contacts';
 import { halfSpaceBounds, isHalfSpace, planeAt, sharedSpace, touchesPlane } from './half-space';
 import { kernelOf } from './shape-kernels';
-import { proximity } from './narrowphase';
+import { proximity, manifoldPoints } from './narrowphase';
 import { colliderPose, directionToLocal, directionToWorld, makePose } from './pose';
 import { pointProxy, shapeProxy, type Proxy } from './proxy';
 import { copyShape, requireWorldShape } from '../world/colliders';
@@ -307,6 +307,59 @@ export function characterContacts(
         gap: near.separation,
         point: near.pointB.slice(0, world.dims),
       });
+  }
+  return out.sort((a, b) => a.collider - b.collider);
+}
+
+/**
+ * Gather all contact witnesses on nearby obstacles for a translating convex mover.
+ * Normals point toward the obstacle. Each point is in the world's coordinates.
+ */
+export function characterContactPatches(
+  world: World,
+  shape: ShapeDescriptor,
+  position: NumericInput,
+  options: MoverOptions,
+  margin: number
+) {
+  if (!Number.isFinite(margin) || margin < 0) throw new RangeError('invalid character margin');
+  const { probe, box, pose } = placedShape(world, shape, position, options.rotation, margin);
+  if (probe.halfSpace) throw new RangeError('expected a finite character shape');
+  const out = [];
+  for (const { collider, c, target, near } of moverContacts(world, probe, box, options, margin)) {
+    const n = Array.from(near.normal);
+    if (world.dims === 2) n[2] = 0;
+    const normal = unit(n, COLLISION_DEFAULTS.tolerance);
+    if (!normal) continue;
+    const contacts = manifoldPoints(probe, target, near, margin).map(({ position, depth }) => ({
+      point: sub(position, scale(normal, depth / 2)).slice(0, world.dims),
+      gap: -depth,
+    }));
+    // A face is traversed in its local plane so changing the scene orientation
+    // does not change which corner first accelerates the obstacle.
+    if (contacts.length > 1 && (shape.type === 'rectangle' || shape.type === 'box')) {
+      const local = directionToLocal(pose, normal);
+      const k = local.reduce((best, x, j) => (Math.abs(x) > Math.abs(local[best]!) ? j : best), 0);
+      // In 2D follow the oriented edge. A spatial box uses the same corner
+      // enumeration for opposite faces in its YZ, XZ and YX coordinate planes.
+      const a = k === 1 ? 0 : 1,
+        b = k === 2 ? 0 : 2;
+      function rank(point: number[]) {
+        const d = directionToLocal(
+          pose,
+          sub(world.dims === 2 ? [...point, 0] : point, pose.position)
+        );
+        if (world.dims === 2) return d[a]! * (k === 0 ? 1 : -1) * Math.sign(local[k]!);
+        return Math.atan2(d[b]!, d[a]!);
+      }
+      contacts.sort((u, v) => {
+        const x = rank(u.point),
+          y = rank(v.point);
+        if (world.dims === 2) return x - y;
+        return (x < 0 ? x + 2 * Math.PI : x) - (y < 0 ? y + 2 * Math.PI : y);
+      });
+    }
+    out.push({ body: c.body, collider, normal, contacts });
   }
   return out.sort((a, b) => a.collider - b.collider);
 }

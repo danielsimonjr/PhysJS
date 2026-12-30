@@ -45,7 +45,7 @@ import type { PairHooks } from '../collision/interaction';
 import { colliderPose, directionToWorld } from '../collision/pose';
 import { locksAt, projectLockedVelocity, type AxisLocks } from '../world/mobility';
 import { partition, takesImpulse } from './partition';
-import { idlerBlock } from './joint-block';
+import { idlerBlock, pinBlock } from './joint-block';
 import { webBlock, type WebGeometry } from './web-block';
 import { requireSlot, disabledSlot } from '../world/handles';
 import { readColumn } from '../world/storage';
@@ -123,6 +123,8 @@ export interface Row {
   web?: WebGeometry;
   /** Common carrier of a contiguous guide, tensioner and wheel bearing. */
   idler?: BodyHandle;
+  /** First of the five rows of a pin. Largest hinge-axis component. */
+  trackPinAxis?: number;
   readonly target: number;
   /** Implicit spring regularization, inverse mass. */
   readonly softness?: number;
@@ -1457,6 +1459,8 @@ function conflict(a: SolverBody, b: SolverBody) {
 
 function independent(a: Row, b: Row) {
   return (
+    a.trackPinAxis === undefined &&
+    b.trackPinAxis === undefined &&
     a.idler === undefined &&
     b.idler === undefined &&
     !a.web &&
@@ -1535,11 +1539,15 @@ export function rigidSweeps({ joints, points }: SolverBatch, pair?: PairProjecto
     for (let i = 0; i < joints.length; i++) {
       const row = joints[i]!;
       const next = joints[i + 1];
-      if (row.web || row.idler !== undefined) {
+      if (row.web || row.idler !== undefined || row.trackPinAxis !== undefined) {
         const collection = (blocks ??= new Map());
         let block = collection.get(i);
         if (!block) {
-          block = (row.web ? webBlock : idlerBlock)(joints, i, applyInverseInertia);
+          block = (row.web ? webBlock : row.trackPinAxis !== undefined ? pinBlock : idlerBlock)(
+            joints,
+            i,
+            applyInverseInertia
+          );
           collection.set(i, block);
         }
         if (!block.solve?.(rowSpeed, applyImpulse)) {

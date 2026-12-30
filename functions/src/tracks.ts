@@ -756,3 +756,4 @@ export function applyTrackedVehicle(
 export * from './articulated-track';
 export * from './track-drive';
 export * from './track-differential';
+export * from './track-ground';

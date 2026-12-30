@@ -1,0 +1,153 @@
+/** Planar single-pin chain routes with independently positioned rollers. */
+import type { NumericInput } from '@danielsimonjr/physjs-core';
+import { fields, scalar } from './continuum/common';
+import { readValue } from './world/validate';
+import { MAX_BODIES } from './world/handles';
+import type { ArticulatedTrackOptions } from './articulated-track';
+
+/** Coordinates are [Y,Z] in metres from the sprocket centre in chassis axes. */
+export interface TrackRoute {
+  /** Ordered hinge centres following the bottom run in −Z. Omit the duplicate closing point. */
+  readonly pins: readonly NumericInput[];
+  /** Ignore contacts among the roller proxies. Shoe, terrain and obstacle collisions remain live. */
+  readonly filterWheels?: boolean;
+  /** Cylinder radius, assembly phase about chassis X (rad), mass and principal moments. */
+  readonly sprocket: {
+    readonly radius: number;
+    readonly phase?: number;
+    readonly mass: number;
+    readonly inertia: NumericInput;
+  };
+  readonly idler: {
+    readonly center: NumericInput;
+    readonly radius: number;
+    readonly mass: number;
+    readonly inertia: NumericInput;
+  };
+  /** Wheel stations ordered from the drive to the idler. Each uses track.wheelMass. */
+  readonly road: {
+    readonly centers: readonly NumericInput[];
+    readonly radius: number;
+    readonly inertia: NumericInput;
+  };
+  /** Principal moments of a shoe about its centre, in its local axes (kg m²). */
+  readonly shoeInertia: NumericInput;
+}
+
+export type RoutedTrackOptions = Omit<
+  ArticulatedTrackOptions,
+  'straightShoes' | 'roadWheels' | 'doublePin' | 'band' | 'bogie' | 'distanceIdler'
+> & { readonly route: TrackRoute };
+
+function moments(v: NumericInput) {
+  return readValue('track route inertia', v, { components: 3, rule: 'positive' });
+}
+function station(v: NumericInput): [number, number] {
+  const p = readValue('track station', v, { components: 2, rule: 'finite' });
+  return [p[0]!, p[1]!];
+}
+function roller(v: TrackRoute['sprocket'] | TrackRoute['idler']) {
+  return {
+    radius: scalar('roller radius', v.radius),
+    mass: scalar('roller mass', v.mass),
+    inertia: moments(v.inertia),
+  };
+}
+
+export function trackOptions(config: ArticulatedTrackOptions | RoutedTrackOptions) {
+  if (!('route' in config)) return { options: config, route: undefined };
+  const route = trackRoute(config);
+  const { route: _, ...common } = config;
+  // Explicit pin intervals replace both generated straight runs and end arcs.
+  const options: ArticulatedTrackOptions = {
+    ...common,
+    straightShoes: 0,
+    roadWheels: route.road.centers.length,
+  };
+  return { options, route };
+}
+
+export function trackRoute(o: RoutedTrackOptions) {
+  const route = o.route;
+  fields('track route', route, [
+    'pins',
+    'sprocket',
+    'idler',
+    'road',
+    'shoeInertia',
+    'filterWheels',
+  ]);
+  for (const key of ['straightShoes', 'roadWheels', 'doublePin', 'band', 'bogie', 'distanceIdler'])
+    if (key in o)
+      throw new RangeError('routed single-pin tracks specify their own wheel stations and pins');
+  fields('route sprocket', route.sprocket, ['radius', 'phase', 'mass', 'inertia']);
+  fields('route idler', route.idler, ['center', 'radius', 'mass', 'inertia']);
+  fields('route road wheels', route.road, ['centers', 'radius', 'inertia']);
+  if (o.idlerCarrier?.wheelInertia !== undefined)
+    throw new RangeError('specify idler wheel inertia in the route only');
+  if (route.filterWheels !== undefined && typeof route.filterWheels !== 'boolean')
+    throw new TypeError('expected boolean filterWheels');
+  const sprocket = {
+    ...roller(route.sprocket),
+    phase:
+      route.sprocket.phase === undefined
+        ? 0
+        : scalar('sprocket phase', route.sprocket.phase, 'finite'),
+  };
+  const idler = { ...roller(route.idler), center: station(route.idler.center) };
+  if (
+    !Array.isArray(route.road.centers) ||
+    !Array.isArray(route.pins) ||
+    route.pins.length < o.teeth + 2
+  )
+    throw new RangeError('expected a closed chain and road wheel stations');
+  if (route.road.centers.length + route.pins.length + 2 > MAX_BODIES)
+    throw new RangeError('too many track bodies');
+  const road = {
+    radius: scalar('road radius', route.road.radius),
+    centers: Array.from(route.road.centers, station),
+    inertia: moments(route.road.inertia),
+  };
+  const pins = Array.from(route.pins, station);
+  const pitch = scalar('pitch', o.pitch);
+  let area = 0;
+  for (let i = 0; i < pins.length; i++) {
+    const [y, z] = pins[i]!,
+      [v, w] = pins[(i + 1) % pins.length]!;
+    if (Math.abs(Math.hypot(y - v, z - w) - pitch) > 1e-7 * pitch)
+      throw new RangeError('every pin interval including closure must equal the pitch');
+    area += y * w - z * v;
+  }
+  if (!Number.isFinite(area) || area <= 0) throw new RangeError('expected bottom run along −Z');
+  const stations: [[number, number], number][] = [
+    [[0, 0], sprocket.radius],
+    ...road.centers.map((p): [[number, number], number] => [p, road.radius]),
+    [idler.center, idler.radius],
+  ];
+  for (let i = 0; i < stations.length; i++) {
+    const [[y, z], radius] = stations[i]!;
+    if (i && z <= stations[i - 1]![0][1])
+      throw new RangeError('roller stations must advance along +Z');
+    for (let j = 0; j < i; j++) {
+      const [[a, b], r] = stations[j]!;
+      if (!route.filterWheels && Math.hypot(y - a, z - b) <= r + radius)
+        throw new RangeError('assembled track rollers overlap');
+    }
+    // A nonzero winding number ensures each axle is enclosed by the chain.
+    let winding = 0;
+    for (let k = 0; k < pins.length; k++) {
+      const [a, b] = pins[k]!,
+        [c, d] = pins[(k + 1) % pins.length]!;
+      if (a > y !== c > y && b + ((d - b) * (y - a)) / (c - a) > z) winding += a > c ? 1 : -1;
+    }
+    if (winding !== 1) throw new RangeError('each roller must lie within the closed track route');
+  }
+  return {
+    sprocket,
+    idler,
+    road,
+    pins,
+    filterWheels: route.filterWheels,
+    shoeInertia: moments(route.shoeInertia),
+  };
+}

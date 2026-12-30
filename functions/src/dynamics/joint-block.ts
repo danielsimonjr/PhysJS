@@ -130,3 +130,47 @@ export function idlerBlock(rows: Row[], start: number, inverse: Inertia) {
     },
   };
 }
+
+/** A spatial revolute chain has five bilateral rows per pin. In a closed
+ * planar belt the final pin's two tilt locks and its lateral translation
+ * follow from every preceding pin. Retain the two independent closure
+ * coordinates in the best-conditioned world plane. */
+export function pinBlock(rows: Row[], start: number, inverse: Inertia) {
+  const width = 5;
+  let end = start;
+  while (
+    rows[end]?.trackPinAxis !== undefined &&
+    (end === start || rows[end - 1]!.b === rows[end]!.a)
+  )
+    end += width;
+  const closed = rows[start]!.a === rows[end - 1]!.b;
+  const seam = end - start - width;
+  const list = rows.slice(start, end);
+  if (closed) {
+    const drop = list[seam]!.trackPinAxis!;
+    list.splice(seam + 3, 2);
+    list.splice(seam + drop, 1);
+  }
+  if (list.some((r) => r.coupled || r.lower !== undefined || r.upper !== undefined || r.softness))
+    return { end };
+  const factor = jointFactor(list, inverse, (i) =>
+    closed && i >= seam ? 0 : Math.max(0, i - (i % width) - width)
+  );
+  if (!factor) return { end };
+  const x = new Float64Array(list.length);
+  return {
+    end,
+    solve(speed: (r: Row) => number, impulse: (r: Row, d: number) => void) {
+      for (let i = 0; i < list.length; i++) x[i] = list[i]!.target - speed(list[i]!);
+      factor(x);
+      if (!x.every(Number.isFinite)) return false;
+      for (let i = 0; i < list.length; i++) {
+        const r = list[i]!,
+          d = x[i]!;
+        r.impulse += d;
+        impulse(r, d);
+      }
+      return true;
+    },
+  };
+}

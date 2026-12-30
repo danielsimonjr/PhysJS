@@ -1466,6 +1466,10 @@ function jointRows(
         joint.angularSpring || joint.linearSpring ? rebuild : undefined
       );
     } else {
+      if (joint.trackPin && linear.length === 3 && angular.length === 2) {
+        const n = rotate(a.rotation, joint.localAxisA).map(Math.abs);
+        linear[0]!.trackPinAxis = n.indexOf(Math.max(...n));
+      }
       if (joint.trackIdler !== undefined) {
         const idler =
           joint.trackIdler === true

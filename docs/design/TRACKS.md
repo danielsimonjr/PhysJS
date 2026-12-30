@@ -434,6 +434,70 @@ At 40 sweeps the TypeScript fixed stand reached 5.84 × 10⁻⁵ rad/s peak shaf
 
 A separate PhysJS run kept both full belts on the example floor with the internal motor reaction enabled. It used one 1 ms step per command and 40 sweeps. Maximum pin gap was 8.26 µm. Peak slip power was 529.52 W and the maximum component difference between total momentum and accumulated gravity and terrain impulses was 4.55 × 10⁻¹³ N s. Both checkpoints, taken before stepping the third and eleventh commands, replayed to byte-identical snapshots across TypeScript and Wasm.
 
+### Routed belts and a free tracked vehicle
+
+The [single-pin M113 configuration](../../examples/articulated-track-routed.json) combines two **different closed paths** with independent torsion bars and shocks, translating idler carriers, a brake-steered differential and two driven sprockets. All shoe, roller, carrier and shaft bodies move with or relative to the free chassis. Once assembled, the route supplies no animation or velocity targets. Ground forces arise at the tread contacts. This JSON is a builder input like the other articulated examples.
+
+```ts
+const world = createWorld({ ...cfg.world, dims: 3 });
+const ground = addBody(world, { type: 'static', position: cfg.ground.position });
+addCollider(world, ground, {
+  shape: { type: 'halfSpace', normal: cfg.ground.normal },
+  density: 1,
+  friction: cfg.ground.friction,
+});
+const chassis = addBody(world, { ...cfg.chassis, type: 'dynamic' });
+const drive = createTrackDrive(world, chassis, cfg.drive);
+for (const phase of cfg.controls) {
+  for (let i = 0; i < phase.steps; i++) {
+    const m = stepTrackDrive(world, drive, phase.command, cfg.dt, { terrain: [ground] });
+    if (i + 1 === phase.steps) {
+      console.log(-m.speed, m.yawRate, m.left.load, m.right.load, m.right.slip);
+    }
+  }
+}
+```
+
+The example faces chassis **−Z**, so positive physical travel in the comparison uses negative input torque and `-m.speed`. Left is −X and up is +Y. A positive `steering` command applies the right brake. The default rectangular layout retains its original mounting and control conventions.
+
+#### Specifying the assembly
+
+- `createArticulatedTrack` accepts `RoutedTrackOptions`. Its `center` is the initial drive axle in chassis coordinates. `createTrackDrive` accepts `RoutedTrackDriveOptions` with `routes.left` and `routes.right`. The shared `track.center` locates the midpoint of the two drive axles. Enable `routes.mirrorMounts` to reflect road-arm, damper, idler-carrier and tensioner X offsets for the right belt. It leaves the per-side route data unchanged.
+- Supply `pins`, `idler.center` and `road.centers` as **[Y,Z]** pairs in metres relative to that side's sprocket. The lower strand travels toward −Z in the input ordering. The last pin connects to the first, so omit the repeated endpoint. Intervals, including closure, must equal `pitch` within one part in 10⁷. The number of intervals fixes the shoe count. Wheel stations advance along +Z from the sprocket toward the idler. Each axle must have winding number one inside the chain.
+- Supply positive roller radii (m), masses (kg) and local XYZ principal inertias (kg m²). Road wheels share `track.wheelMass` and `road.inertia`. The routed idler takes its own mass and inertia. A shoe uses `track.shoeMass` and `shoeInertia`. The cylinder radius of the sprocket is independent of the pitch circle set by pitch and tooth count. Optional `sprocket.phase` rotates the teeth about chassis +X in radians.
+- Omit `straightShoes` and `roadWheels`. Routes support single-pin chains with rigid or compliant pins, independent road axles or arms, and a guided or carrier-mounted idler. Bogies, linked pivot idlers, double pins and segmented bands use the generated layouts. With explicit routes, check the layout for self-intersection, shoe clearance and adequate suspension travel yourself. The builder rejects overlapping roller circles at assembly unless `filterWheels: true` disables roller-to-roller contacts within that belt. The example uses this setting for the staggered rear wheels. Shoe, terrain and obstacle collisions remain active.
+- Each group of consecutive rigid pins uses a banded mass solve within the normal contact iterations. For a closed planar chain, the preceding hinges already enforce the last pin's lateral coordinate and both tilt constraints. The seam retains the two independent closure coordinates in the plane best aligned to the current pin axis. This avoids a rank-deficient solve. The seam reaction omits the redundant components, so its lateral reaction is unsuitable for sizing a physical pin. Open strands keep every row. Degenerate blocks fall back to scalar iteration. Bending springs and bushings retain their own solvers. Check `getArticulatedTrackState(...).maxPinGap` over the intended run.
+
+#### Terrain and drawbar reactions
+
+`stepTrackDrive` accepts a list of distinct enabled terrain bodies outside the drive and advances **the entire world**. It queues the command and optional `drawbar` force on a trial world, solves, collects contact records and commits only on success. This costs a world copy. Provide `advance: createWasmStepper()` to use Wasm. A drawbar takes a chassis-local `point` in metres and a world `force` in N. A dynamic `attachment` receives the opposite force at the same world point. Omit it for an externally applied load. A world snapshot plus the original drive handles suffices for restart.
+
+For multiple vehicles or a custom world loop, call `applyTrackDrive` for each, step once with `postSolve` collecting the solved contacts, then call `measureTrackDrive(world, drive, terrain, contacts, dt)` for each drive. Do not step again for telemetry. Only shoe, connector and web contacts with the listed bodies contribute to each belt. This excludes roller and chassis collisions and separate external soil loads.
+
+- `impulse` is the signed world impulse on the belt in N s. Divide by `dt` for the mean `force`. The mean world `torque` about the final chassis centre includes contact couples. `load` sums positive normal impulses divided by `dt`. `points` counts loaded points across the step. The normal-impulse-weighted `center` is absent when unloaded.
+- `thrust` and `lateral` resolve the force in final chassis +Z and +X. `speed`, `lateralSpeed` and `yawRate` use +Z, +X and +Y. `slip` samples shoe velocity relative to its support at the solved points, removes the normal component and reports the weighted mean longitudinal and lateral velocities and mean tangential speed in m/s. These are end-of-step measurements, including for moving terrain. They do not integrate frictional work over substeps.
+
+#### Full M113 comparison
+
+The [short native trace](../../functions/tests/fixtures/chrono-track-vehicle.csv) uses a Chrono Vehicle 10.0.0 `M113_Vehicle_SinglePin` with brake differential steering and shaft brakes. The chassis is free. Both models start at rest under 9.81 m/s² gravity with the floor 55 mm below the lowest shoe centre. At 500 Hz, settle for 100 steps, apply 8000 N m at the native driveline input for 150 steps, add 90% right brake under power for 125 steps, then release the input and brake both sides fully for 125 steps. The native system uses Bullet collision and NSC with up to 60 PSOR iterations on a rigid box. PhysJS uses a half-space, 24 sweeps and a 2 mm contact margin. The comparison applies torque directly, with no upstream engine.
+
+The measured sprocket, wheel and idler stations use 2.159 m gauge. The initial 63 left and 64 right hinge coordinates come from the native shoe centres and local tangents at 154 mm pitch. Both moving systems total 11,342.86 kg. Chrono has 154 moving bodies. PhysJS takes 21 kg from the chassis for a separate pinion and carrier, giving 156. This changes the inertias. The ten PhysJS arms share the same shock settings. Its split cylindrical rims, round teeth and guide lugs, box treads, collision exclusions and explicit travel stops differ from the native hardware and contact algorithm.
+
+Each cell gives **PhysJS / Chrono**. Forward displacement and speed use the initial forward axis. Yaw is in radians, positive toward the left.
+
+| End of phase | Travel (m) | Speed (m/s) | Yaw (rad) | Vertical ground impulse (kN s) |
+| --- | ---: | ---: | ---: | ---: |
+| 0.20 s, settle | 0.0078 / 0.0145 | 0.0414 / 0.0241 | 0.0019 / 0.0009 | 20.85 / 19.79 |
+| 0.50 s, straight drive | 0.1938 / 0.1770 | 1.2262 / 0.9315 | 0.0026 / 0.0001 | 53.86 / 53.47 |
+| 0.75 s, right brake | 0.5777 / 0.3714 | 1.7887 / 0.5809 | -0.0074 / -0.0139 | 83.51 / 82.93 |
+| 1.00 s, both brakes | 0.8784 / 0.4328 | 0.5580 / -0.1430 | -0.0188 / -0.0088 | 113.58 / 113.00 |
+
+Across the 21 common positive sample times, peak absolute differences reached 0.4456 m in forward position, 1.2078 m/s in forward speed, 9.98 mrad in yaw and 2.95 kN s in cumulative vertical impulse.
+
+During the right-brake phase PhysJS integrated +7.11 kN s of forward impulse on the left belt and −1.61 kN s on the right. The corresponding native impulses were +2.01 and −6.84 kN s. Both turned right. **PhysJS continued accelerating while Chrono slowed.** During full braking the longitudinal impulses were −14.39 and −7.38 kN s respectively. These results show a substantial transient traction discrepancy. The turn radius and stopping distance need further validation.
+
+At the common samples the largest component of total linear momentum minus gravity and terrain impulses was below 6.5 × 10⁻¹⁰ N s in either system. Including a further PhysJS sample at 20 ms, the largest measured pin gap was 0.815 mm. Peak conical and differential speed residuals were 2.93 × 10⁻⁶ and 0.114 rad/s. The right idler reached its +80 mm limit. Peaks cover sampled observations only. The [regressions](../../functions/tests/track-route.test.ts) check assembly and the first free step plus smaller moving-ground, drawbar, closure and replay cases across TypeScript and Wasm. The one-second trace uses TypeScript and runs separately because of its cost.
+
 ### Spring-mounted road wheels and idler
 
 The default rigid axles use hinges. Set `roadSuspension` to mount each road wheel on its own spring, or `idlerTensioner` to let the front idler move along the track. These options are independent. Each mount uses a 3D wheel joint with fixed steering and free spin about local +X. Its implicit spring, travel stops and bearing reactions participate in the same solver sweeps as the pins and contacts. No intermediate carrier mass or separate suspension update is needed.

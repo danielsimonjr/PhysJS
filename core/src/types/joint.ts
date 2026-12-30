@@ -180,6 +180,8 @@ export interface JointRecord {
   >;
   /** Group a translating idler (true) or a linked pivot idler and road arm by carrier. */
   readonly trackIdler?: true | BodyHandle;
+  /** Member of a rigid single-pin route. */
+  readonly trackPin?: true;
   /** Linear motion of the tensioner rod, advanced only on completed solves. */
   readonly idlerRamp?: {
     readonly initial: number;

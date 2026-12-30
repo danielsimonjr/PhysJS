@@ -11,10 +11,14 @@ import {
 } from '@danielsimonjr/mathts-functions';
 import {
   JointAxesMask,
+  type Aabb,
+  type MaterialFieldName,
   type ColliderDescriptor,
   type NumericInput,
   type ShapeDescriptor,
 } from '@danielsimonjr/physjs-core';
+import { colliderAabb } from './collision/broadphase';
+import { readMaterial } from './world/colliders';
 import { meshParts, type UrdfMesh } from './urdf-mesh';
 import { frustumHull } from './collision/hull';
 import { add, cross, neg, scale, unit } from './collision/vector';
@@ -37,7 +41,14 @@ export interface UrdfNode {
   getAttribute?(name: string): string | null;
 }
 
+/** Coefficients use PhysJS units. Supplied friction and restitution use minimum mixing. */
+export type UrdfContactMaterial = Readonly<Partial<Record<MaterialFieldName, number>>>;
+
 export interface UrdfOptions {
+  /** Material for physical bodies with no explicit override. */
+  readonly defaultContactMaterial?: UrdfContactMaterial;
+  /** Overrides keyed by physical link name. Welded shapes take their owner's material. */
+  readonly bodyContactMaterials?: ReadonlyMap<string, UrdfContactMaterial>;
   /** Root is static by default. A floating base must supply an inertial element. */
   readonly fixedBase?: boolean;
   /** Initial pose of the authored root link in world axes, with a wxyz quaternion. */
@@ -268,6 +279,8 @@ export function importUrdf(
       'resolveMesh',
       'meshPlacement',
       'chronoMotors',
+      'defaultContactMaterial',
+      'bodyContactMaterials',
     ])
   );
   if (options.chronoMotors !== undefined && !Array.isArray(options.chronoMotors))
@@ -297,6 +310,17 @@ export function importUrdf(
     const id = attr(link, 'name');
     if (links.has(id)) throw new TypeError('duplicate link ' + id);
     links.set(id, link);
+  }
+  const fallback =
+    options.defaultContactMaterial === undefined
+      ? undefined
+      : readMaterial(options.defaultContactMaterial);
+  const overrides = new Map<string, UrdfContactMaterial>();
+  if (options.bodyContactMaterials !== undefined) {
+    for (const [id, material] of options.bodyContactMaterials) {
+      if (!links.has(id)) throw new RangeError('unknown URDF contact material link ' + id);
+      overrides.set(id, readMaterial(material));
+    }
   }
   const branches = new Map<string, Array<{ child: string; node: UrdfNode }>>();
   const parented = new Set<string>();
@@ -351,8 +375,22 @@ export function importUrdf(
       });
     }
     const frame = linkFrames.get(id)!;
+    const material = overrides.get(owner) ?? fallback;
     for (const c of children(link, 'collision')) {
-      for (const part of collision(c, frame, options, id)) geometry.get(owner)!.push(part);
+      for (const part of collision(c, frame, options, id)) {
+        geometry.get(owner)!.push(
+          material
+            ? {
+                ...part,
+                ...material,
+                combine: {
+                  ...(material.friction !== undefined && { friction: 'min' as const }),
+                  ...(material.restitution !== undefined && { restitution: 'min' as const }),
+                },
+              }
+            : part
+        );
+      }
     }
     for (const { child, node } of branches.get(id) ?? []) {
       const type = attr(node, 'type');
@@ -456,4 +494,26 @@ export function urdfLinkPose(robot: UrdfRobot, id: string): UrdfPose {
     { position: getPosition(robot.world, handle), rotation: getRotation(robot.world, handle) },
     frame
   );
+}
+
+/** Union of current collider bounds on the robot or one physical body.
+ * Welded names select their owner. Empty geometry has no bounds. */
+export function urdfCollisionBounds(robot: UrdfRobot, name?: string): Aabb | undefined {
+  const owner = name === undefined ? undefined : robot.linkOwners.get(name);
+  if (name !== undefined && owner === undefined) throw new RangeError('unknown URDF link ' + name);
+  const bodies =
+    owner === undefined ? new Set(robot.bodies.values()) : new Set([robot.bodies.get(owner)!]);
+  const min: [number, number, number] = [Infinity, Infinity, Infinity];
+  const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  let found = false;
+  for (const collider of robot.world.colliders.byHandle.values()) {
+    if (!bodies.has(collider.body)) continue;
+    const box = colliderAabb(robot.world, collider);
+    for (let k = 0; k < 3; k++) {
+      min[k] = Math.min(min[k]!, box.min[k]!);
+      max[k] = Math.max(max[k]!, box.max[k]!);
+    }
+    found = true;
+  }
+  return found ? { min, max } : undefined;
 }

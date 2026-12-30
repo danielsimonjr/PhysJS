@@ -1,5 +1,5 @@
 /** Named cluster definitions and the part of their live state outside the world. */
-import type { BodyHandle, NumericInput } from '@danielsimonjr/physjs-core';
+import type { BodyHandle, JointAxisControl, NumericInput } from '@danielsimonjr/physjs-core';
 import { fields } from './continuum/common';
 import type { SoftBody } from './continuum/soft-body';
 import type { DirectSkinOptions, SoftSkinOptions } from './continuum/soft-binding';
@@ -16,6 +16,8 @@ import {
 } from './continuum/soft-cluster';
 import {
   addSoftClusterJoint,
+  getSoftClusterJointControl,
+  restoreClusterControl,
   isSoftClusterJointLive,
   removeSoftClusterJoint,
   type SoftClusterJoint,
@@ -198,11 +200,12 @@ export function instantiateSoftClusterJoint(
   return joint;
 }
 
-// The world stores poses and velocities. The joint itself only needs a
-// removal flag. Retain the ordered binding to reject mismatched replays.
+// The world stores poses and velocities. Preserve removals and mutable
+// axis controls here, retaining the ordered binding to reject mismatched replays.
 interface JointHistory {
   readonly definition: string;
   readonly active: boolean;
+  readonly control?: JointAxisControl;
 }
 
 export function packSoftClusterJoints(scene: LoadedScenario) {
@@ -223,7 +226,14 @@ export function packSoftClusterJoints(scene: LoadedScenario) {
         : scene.bodies.get(spec.body)) !== joint.target
     )
       throw new RangeError('checkpoint cluster joint bindings changed');
-    states.set(id, { definition, active: isSoftClusterJointLive(joint) });
+    const active = isSoftClusterJointLive(joint);
+    const control = active && getSoftClusterJointControl(joint);
+    // An empty object explicitly releases authored controls. Keep earlier
+    // version 1 checkpoints free of new fields for uncontrolled joints.
+    const state = { definition, active };
+    if (control && (control.motor || control.limits || 'motor' in spec || 'limits' in spec))
+      states.set(id, { ...state, control });
+    else states.set(id, state);
   }
   return states;
 }
@@ -243,7 +253,15 @@ export function unpackSoftClusterJoints(scene: LoadedScenario, states?: Map<stri
       !isSoftClusterJointLive(joint)
     )
       throw new RangeError('invalid cluster joint binding');
-    fields('checkpoint cluster joint', state, ['definition', 'active']);
-    if (!state.active) removeSoftClusterJoint(joint);
+    fields('checkpoint cluster joint', state, ['definition', 'active', 'control']);
+    if (!state.active) {
+      if (state.control !== undefined) throw new RangeError('unexpected control on removed joint');
+      removeSoftClusterJoint(joint);
+    } else if (state.control !== undefined) {
+      if (!['revolute', 'hinge', 'prismatic'].includes(joint.options.type))
+        throw new RangeError('unexpected cluster joint control');
+      restoreClusterControl(joint, state.control);
+    } else if ('motor' in joint.options || 'limits' in joint.options)
+      throw new RangeError('missing cluster joint control');
   }
 }

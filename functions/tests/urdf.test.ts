@@ -27,6 +27,7 @@ import {
   step,
   importUrdf,
   urdfLinkPose,
+  urdfCollisionBounds,
   type UrdfNode,
 } from '../src/index';
 
@@ -511,5 +512,65 @@ describe('URDF drive conventions', () => {
     ] as const)
       expect(() => commandUrdfMotor(robot, name, bad)).toThrow();
     expect(getJoint(robot.world, handle)?.motor).toEqual({ speed: 1, maxEffort: 2 });
+  });
+});
+
+describe('URDF contact materials and collision bounds', () => {
+  it('uses the physical owner material on transferred collisions and encloses the whole box', () => {
+    const child = Array.from(trial('continuous').documentElement.childNodes)[1]!;
+    const robot = importUrdf(
+      doc(
+        el('link', { name: 'base' }, shape('box', { size: '2 4 1' })),
+        mount,
+        weld,
+        el(
+          'link',
+          { name: 'tool' },
+          ...Array.from(child.childNodes),
+          shape('sphere', { radius: '.2' })
+        ),
+        joint('continuous', 'adapter', 'tool', offset('1 0 0'), el('axis', { xyz: '0 0 1' }))
+      ),
+      {
+        rootPose: { position: [1, 2, 3], rotation: [1, 0, 0, 1] },
+        defaultContactMaterial: { friction: 0.33, restitution: 0.125 },
+        bodyContactMaterials: new Map([
+          ['base', { friction: 0.62, restitution: 0.25 }],
+          ['adapter', { friction: 0.95, restitution: 0.8 }],
+        ]),
+      }
+    );
+    const native = [
+      [0.62, 0.25],
+      [0.62, 0.25],
+      [0.33, 0.125],
+    ];
+    for (const scene of [
+      robot,
+      loadScenario(serializeScenario(robot.scenario, 'yaml'), 'yaml'),
+      restoreScenario(snapshotScenario(robot)),
+    ]) {
+      const parts = Array.from(scene.world.colliders.byHandle.values());
+      expect(parts.map((c) => [c.friction, c.restitution])).toEqual(native);
+      for (const c of parts) expect(c.combine).toEqual({ friction: 'min', restitution: 'min' });
+    }
+    const bounds = urdfCollisionBounds(robot)!;
+    close([...bounds.min], [-1.2, 1, 2.5]);
+    close([...bounds.max], [3, 3, 3.5]);
+    expect(urdfCollisionBounds(robot, 'base')).toEqual(urdfCollisionBounds(robot, 'adapter'));
+    close([...urdfCollisionBounds(robot, 'tool')!.max], [-0.8, 2.2, 3.2]);
+  });
+  it('updates bounds after motion, distinguishes empty links and rejects invalid overrides', () => {
+    const robot = importUrdf(doc(arm), { fixedBase: false });
+    step(robot.world, 0.1);
+    close([...urdfCollisionBounds(robot)!.min], [-0.25, -0.25, -0.25 - 0.0980665]);
+    expect(urdfCollisionBounds(importUrdf(doc(base)))).toBeUndefined();
+    expect(() => urdfCollisionBounds(robot, 'bad')).toThrow(/unknown/);
+    expect(() =>
+      importUrdf(doc(base), { bodyContactMaterials: new Map([['missing', { friction: 0.2 }]]) })
+    ).toThrow(/unknown/);
+    expect(() => importUrdf(doc(base), { defaultContactMaterial: { restitution: 1.1 } })).toThrow(
+      /restitution/
+    );
   });
 });

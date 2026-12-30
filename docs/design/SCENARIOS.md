@@ -242,3 +242,20 @@ const report = stepSoftBodies(resumed.world, [...resumed.softBodies.values()], 1
 ```
 
 Run `bun run build` and `node examples/cluster-suspension.mjs` for the complete [two-spring suspension](../../examples/cluster-suspension.yaml). The bar and off-center payload have a total mass of 3 kg. After 3 s the two springs support about 12.753 and 16.677 N, totaling 29.43 N. The hook carries 9.81 N. The example releases the payload, saves the scene and compares resumed WebAssembly reactions and checkpoint bytes with the continuing TypeScript simulation.
+
+### Powered cluster joints
+
+Use `motor` and `limits` on the joint itself. See [motors and limits](SOFT_CLUSTERS.md#motors-and-limits) for speed commands, position gains and cap units. A checkpoint persists the active settings even when controls were added or removed after loading. The initial document stays unchanged. Retrieve the current settings from `getSoftClusterJointControl` on the restored joint.
+
+```yaml
+softClusterJoints:
+  - id: slide
+    type: prismatic
+    cluster: rail
+    body: carriage
+    axis: [1, 0, 0]
+    limits: [-0.2, 0.2]
+    motor: { speed: 1, maxEffort: 100 }
+```
+
+Run `node examples/cluster-stage.mjs` after building to load the complete [slider and rotating disk](../../examples/cluster-stage.yaml). The carriage travels to 0.2 m and the disk reaches its angular stop at a relative twist of 0.5 rad. The stops balance the 100 N slider and 20 N m hinge commands. The example reverses the slider, disengages the hinge motor and stops, then checks replay through the opposite end of travel.

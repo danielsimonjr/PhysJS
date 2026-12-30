@@ -20,7 +20,15 @@ export class InvalidDeformation extends RangeError {}
 /** Failure of the nonlinear Newton iteration. */
 export class NewtonFailure extends RangeError {}
 
+/** Trial velocity in a backward Euler solve and its derivative with respect to displacement. */
+export interface TrialRate {
+  readonly velocity: Float64Array;
+  readonly inverseStep: number;
+}
+
 interface IncrementLaw<History> {
+  /** Opt in for strain-rate-dependent material forces during time integration. */
+  rateDependent?: boolean;
   initial: History;
   massPerDof?: boolean;
   /** Track free increments separately for small transient motion at large deflection. */
@@ -29,7 +37,8 @@ interface IncrementLaw<History> {
   prescribed?: Float64Array;
   evaluate(
     u: Float64Array,
-    history: History
+    history: History,
+    rate?: TrialRate
   ): {
     internal: Float64Array;
     /** A sparse law solves the reduced correction directly, adding the given inertia. */
@@ -122,7 +131,13 @@ export function solveNonlinear<History>(
       Array.from(u, (v, i) => massScale * (v - initial[i]!) - velocity[i]! / h)
     );
     const evaluate = (trial: Float64Array, increment?: Float64Array) => {
-      const response = law.evaluate(trial, history);
+      let rate: TrialRate | undefined;
+      if (h && law.rateDependent) {
+        const v = trial.map((x, i) => (x - initial[i]!) / h);
+        if (increment) for (const [k, i] of free.entries()) v[i] = increment[k]! / h;
+        rate = { velocity: finite(v), inverseStep: 1 / h };
+      }
+      const response = law.evaluate(trial, history, rate);
       let coupled: number[] | undefined;
       if (matrix) {
         const change = new Array<number>(u.length).fill(0);
@@ -240,7 +255,10 @@ export function solveNonlinear<History>(
   return { report, history };
 }
 
-interface SparseIncrementLaw<History> extends Omit<IncrementLaw<History>, 'evaluate'> {
+interface SparseIncrementLaw<History> extends Omit<
+  IncrementLaw<History>,
+  'evaluate' | 'rateDependent'
+> {
   evaluate(
     u: Float64Array,
     history: History,

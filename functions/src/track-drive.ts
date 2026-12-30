@@ -27,6 +27,13 @@ export interface TrackDriveOptions {
   readonly track: Omit<ArticulatedTrackOptions, 'continuousDrive'>;
   /** Additional carrier body at the centre, in kg and principal kg m². */
   readonly carrier: { readonly mass: number; readonly inertia: NumericInput };
+  /** Optional longitudinal drive shaft and ideal right-angle reduction.
+   * Ratio is carrier speed / pinion speed in (0,1), both relative to the chassis. */
+  readonly conical?: {
+    readonly ratio: number;
+    readonly mass: number;
+    readonly inertia: NumericInput;
+  };
   /** Maximum torque transferred between the two sprockets (N m). */
   readonly lockTorque: number;
   /** Maximum torque of each individual brake (N m). */
@@ -40,7 +47,14 @@ export interface TrackDriveOptions {
 export interface TrackDrive {
   readonly chassis: BodyHandle;
   readonly carrier: BodyHandle;
+  /** Transverse carrier hinge, including when driven through a reduction. */
   readonly input: JointHandle;
+  /** Pinion body, longitudinal input hinge and coupling ID, when fitted. */
+  readonly conical?: {
+    readonly body: BodyHandle;
+    readonly shaft: JointHandle;
+    readonly id: string;
+  };
   readonly left: ArticulatedTrack;
   readonly right: ArticulatedTrack;
   readonly differential: string;
@@ -50,12 +64,19 @@ export interface TrackDrive {
 }
 
 export interface TrackDriveInput {
-  /** Signed input torque about chassis +X, reacted on the chassis (N m). */
+  /** Signed input torque (N m) about chassis +Z on the pinion if fitted,
+   * otherwise +X on the carrier. Reacted on the chassis. */
   readonly torque: number;
   /** Fractions of capacity, each in [0,1]. Omitted packs release. */
   readonly lock?: number;
   readonly leftBrake?: number;
   readonly rightBrake?: number;
+  /** Common service brake in [0,1], additive with the individual brakes. */
+  readonly brake?: number;
+  /** Inner brake command in [-1,1]. Positive brakes the right track. */
+  readonly steering?: number;
+  /** Request full modulation of both brakes, subject to their available torque. */
+  readonly parkingBrake?: boolean;
 }
 
 export interface TrackSprocketState {
@@ -70,6 +91,17 @@ export interface TrackSprocketState {
 export interface TrackDriveState {
   /** Carrier, left and right in port order. */
   readonly differential: PlanetaryState;
+  /** Signed mesh reactions (N m) and speeds (rad/s), when fitted. */
+  readonly conical?: {
+    /** Pinion speed relative to the chassis about +Z. */
+    readonly speed: number;
+    /** Carrier speed minus ratio times pinion speed. */
+    readonly speedError: number;
+    readonly pinionTorque: number;
+    readonly carrierTorque: number;
+    /** Mesh reaction alone, in chassis axes. Excludes the opposing engine torque. */
+    readonly housingTorque: number[];
+  };
   readonly lock: ClutchState;
   readonly leftBrake: ClutchState;
   readonly rightBrake: ClutchState;
@@ -95,12 +127,13 @@ export function createTrackDrive(
     'gauge',
     'track',
     'carrier',
+    'conical',
     'lockTorque',
     'brakeTorque',
     'lockThermal',
     'brakeThermal',
   ]);
-  const { id, track, carrier, lockThermal, brakeThermal } = options;
+  const { id, track, carrier, conical, lockThermal, brakeThermal } = options;
   if (typeof id !== 'string' || !id.trim()) throw new TypeError('expected a nonempty drive id');
   requireRecord('drive track', track);
   if ('continuousDrive' in track) throw new TypeError('track drive manages continuousDrive');
@@ -113,6 +146,13 @@ export function createTrackDrive(
     components: 3,
     rule: 'positive',
   });
+  if (conical !== undefined) {
+    fields('conical reduction', conical, ['ratio', 'mass', 'inertia']);
+    if (scalar('conical ratio', conical.ratio) >= 1)
+      throw new RangeError('conical reduction ratio must be less than one');
+    scalar('pinion mass', conical.mass);
+    readValue('pinion inertia', conical.inertia, { components: 3, rule: 'positive' });
+  }
   const lockTorque = scalar('lock torque', options.lockTorque, 'nonNegative');
   const brakeTorque = scalar('brake torque', options.brakeTorque, 'nonNegative');
   const lock = id + '.lock',
@@ -126,30 +166,46 @@ export function createTrackDrive(
     });
   const pose = bodyPose(world, chassis);
   const position = pointToWorld(pose, center);
-  const saved = snapshot(world);
-  try {
-    const left = make(-1),
-      right = make(1);
+  const rotor = (config: TrackDriveOptions['carrier'], axis: number[]) => {
     const body = addBody(world, {
       type: 'dynamic',
-      mass,
-      inertia,
+      mass: config.mass,
+      inertia: config.inertia,
       position,
       rotation: [...pose.rotation],
       linearVelocity: velocityAtPoint(world, chassis, position),
       angularVelocity: getAngularVelocity(world, chassis),
     });
-    const input = addJoint(world, {
+    const shaft = addJoint(world, {
       type: 'hinge',
       bodyA: chassis,
       bodyB: body,
       anchorA: position,
-      axis: directionToWorld(pose, [1, 0, 0]),
+      axis: directionToWorld(pose, axis),
       continuousAngle: true,
     });
+    return { body, shaft };
+  };
+  const saved = snapshot(world);
+  try {
+    const left = make(-1),
+      right = make(1);
+    const { body, shaft: input } = rotor({ mass, inertia }, [1, 0, 0]);
     const l = left.sprocket.axle,
       r = right.sprocket.axle;
     addPlanetary(world, { id, ports: [input, l, r] });
+    let reduction: TrackDrive['conical'];
+    if (conical) {
+      reduction = { ...rotor(conical, [0, 0, 1]), id: id + '.conical' };
+      // Both hinge rates are relative to the same chassis. The zero-rate
+      // datum balances coefficients, the hinge Jacobians react on the case.
+      addPlanetary(world, {
+        id: reduction.id,
+        ports: [reduction.shaft, input, { fixed: true }],
+        ratios: [-conical.ratio, 1, conical.ratio - 1],
+        avoidPhaseDrift: false,
+      });
+    }
     addClutch(world, {
       id: lock,
       ports: [l, r],
@@ -172,6 +228,7 @@ export function createTrackDrive(
     return {
       chassis,
       carrier: body,
+      ...(reduction && { conical: reduction }),
       input,
       left,
       right,
@@ -189,11 +246,13 @@ export function createTrackDrive(
 function checkDrive(world: World, d: TrackDrive) {
   const a = d.left.sprocket,
     b = d.right.sprocket;
-  for (const [joint, body] of [
+  const axles: [JointHandle, BodyHandle][] = [
     [d.input, d.carrier],
     [a.axle, a.body],
     [b.axle, b.body],
-  ] as const) {
+  ];
+  if (d.conical) axles.push([d.conical.shaft, d.conical.body]);
+  for (const [joint, body] of axles) {
     const j = world.joints.byHandle.get(joint);
     if (
       j?.type !== 'hinge' ||
@@ -211,6 +270,7 @@ function checkDrive(world: World, d: TrackDrive) {
     if (!p || p.ports.length !== ports.length || ports.some((h, i) => h !== p.ports[i]))
       throw new RangeError('missing or mismatched track drive coupling');
   };
+  if (d.conical) check(planetaries?.get(d.conical.id), d.conical.shaft, d.input, false);
   check(planetaries?.get(d.differential), d.input, a.axle, b.axle);
   check(clutches?.get(d.lock), a.axle, b.axle);
   check(clutches?.get(d.leftBrake), a.axle, false);
@@ -219,24 +279,45 @@ function checkDrive(world: World, d: TrackDrive) {
 
 /** Queue torque for one world step and set held pack commands. Validate the whole command first. */
 export function applyTrackDrive(world: World, d: TrackDrive, input: TrackDriveInput): void {
-  fields('track drive input', input, ['torque', 'lock', 'leftBrake', 'rightBrake']);
+  fields('track drive input', input, [
+    'torque',
+    'lock',
+    'leftBrake',
+    'rightBrake',
+    'brake',
+    'steering',
+    'parkingBrake',
+  ]);
   const torque = scalar('input torque', input.torque, 'finite');
-  const packs = (['lock', 'leftBrake', 'rightBrake'] as const).map((key) => {
+  const steering = input.steering === undefined ? 0 : scalar('steering', input.steering, 'finite');
+  if (Math.abs(steering) > 1) throw new RangeError('steering must be in [-1,1]');
+  if (input.parkingBrake !== undefined && typeof input.parkingBrake !== 'boolean')
+    throw new TypeError('expected boolean parkingBrake');
+  const fraction = (key: 'lock' | 'leftBrake' | 'rightBrake' | 'brake') => {
     const amount = input[key] === undefined ? 0 : scalar(key, input[key], 'nonNegative');
     if (amount > 1) throw new RangeError(key + ' must be in [0,1]');
-    return { id: d[key], modulation: amount };
-  });
+    return amount;
+  };
+  const common = Math.max(fraction('brake'), input.parkingBrake ? 1 : 0);
+  const lock = fraction('lock');
+  const left = Math.min(1, common + fraction('leftBrake') + Math.max(0, -steering));
+  const right = Math.min(1, common + fraction('rightBrake') + Math.max(0, steering));
   checkDrive(world, d);
   requireEnabledChassis(world, d.chassis);
   for (const body of [d.carrier, d.left.sprocket.body, d.right.sprocket.body])
     if (!isBodyEnabled(world, body)) throw new RangeError('disabled track drive shaft');
-  const load = scale(directionToWorld(bodyPose(world, d.chassis), [1, 0, 0]), torque);
+  if (d.conical && !isBodyEnabled(world, d.conical.body))
+    throw new RangeError('disabled track drive shaft');
+  const axis = d.conical ? [0, 0, 1] : [1, 0, 0];
+  const load = scale(directionToWorld(bodyPose(world, d.chassis), axis), torque);
   const pending = new PendingLoads(world);
   if (torque !== 0) {
-    pending.add(d.carrier, [0, 0, 0], load);
+    pending.add(d.conical?.body ?? d.carrier, [0, 0, 0], load);
     if (getBodyType(world, d.chassis) === 'dynamic') pending.add(d.chassis, [0, 0, 0], neg(load));
   }
-  for (const { id, modulation } of packs) setClutch(world, id, { modulation });
+  setClutch(world, d.lock, { modulation: lock });
+  setClutch(world, d.leftBrake, { modulation: left });
+  setClutch(world, d.rightBrake, { modulation: right });
   pending.commit();
 }
 
@@ -244,6 +325,7 @@ export function applyTrackDrive(world: World, d: TrackDrive, input: TrackDriveIn
 export function getTrackDriveState(world: World, d: TrackDrive): TrackDriveState {
   checkDrive(world, d);
   const differential = getPlanetaryState(world, d.differential);
+  const gear = d.conical && getPlanetaryState(world, d.conical.id);
   const lock = getClutchState(world, d.lock),
     leftBrake = getClutchState(world, d.leftBrake),
     rightBrake = getClutchState(world, d.rightBrake);
@@ -258,6 +340,15 @@ export function getTrackDriveState(world: World, d: TrackDrive): TrackDriveState
   );
   return {
     differential,
+    ...(gear && {
+      conical: {
+        speed: gear.speeds[0]!,
+        speedError: gear.speed,
+        pinionTorque: gear.torques[0]!,
+        carrierTorque: gear.torques[1]!,
+        housingTorque: [-gear.torques[1]!, 0, -gear.torques[0]!],
+      },
+    }),
     lock,
     leftBrake,
     rightBrake,

@@ -1574,6 +1574,7 @@
               "addJoint",
               "getJoint",
               "getJointCoordinate",
+              "getJointAxisCoordinate",
               "getJointReaction",
               "getWheelState",
               "replaceJoint"
@@ -1626,6 +1627,7 @@
             "package": "@danielsimonjr/physjs-core",
             "directory": "core",
             "imports": [
+              "JointAxesMask",
               "BodyHandle",
               "ColliderDescriptor",
               "ColliderHandle",
@@ -1638,6 +1640,7 @@
         "exports": [
           "createArticulatedTrack",
           "getArticulatedTrackState",
+          "setTrackBogiePreload",
           "getTrackBogieState",
           "setTrackPreload",
           "getTrackSuspensionState",
@@ -1652,16 +1655,100 @@
           "ArticulatedTrack",
           "TrackPinState",
           "ArticulatedTrackState",
+          "TrackBogieState",
           "TrackSuspensionState",
           "ArticulatedTrackSoilReaction"
         ],
         "functions": [
           "createArticulatedTrack",
           "getArticulatedTrackState",
+          "setTrackBogiePreload",
           "getTrackBogieState",
           "setTrackPreload",
           "getTrackSuspensionState",
           "applyArticulatedTrackSoil"
+        ]
+      },
+      "functions/src/box-contact-events.ts": {
+        "description": "An enclosing rotated box can keep round objects paired for too long.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/broadphase",
+            "imports": [
+              "eligiblePair"
+            ]
+          },
+          {
+            "file": "./collision/contacts",
+            "imports": [
+              "colliderProxy"
+            ]
+          },
+          {
+            "file": "./collision/dynamic-tree",
+            "imports": [
+              "createDynamicTree"
+            ]
+          },
+          {
+            "file": "./dynamics/solver",
+            "imports": [
+              "pairKey"
+            ]
+          },
+          {
+            "file": "./world/handles",
+            "imports": [
+              "activeCollider"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "getBodyType"
+            ]
+          },
+          {
+            "file": "./box-proxies",
+            "imports": [
+              "boxPadding",
+              "containsBox"
+            ]
+          },
+          {
+            "file": "./box-material",
+            "imports": [
+              "BoxSurface"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "Aabb",
+              "ColliderHandle",
+              "ColliderRecord",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "compoundEventBounds",
+          "BoxContactEvents"
+        ],
+        "classes": [
+          "BoxContactEvents"
+        ],
+        "interfaces": [
+          "BoxContactState"
+        ],
+        "functions": [
+          "compoundEventBounds"
         ]
       },
       "functions/src/box-contacts.ts": {
@@ -1681,6 +1768,13 @@
             "imports": [
               "meshRestOffset"
             ]
+          },
+          {
+            "file": "./box-contact-events",
+            "imports": [
+              "BoxContactState"
+            ],
+            "typeOnly": true
           },
           {
             "file": "./box-mass",
@@ -1939,6 +2033,13 @@
               "pairKey",
               "StepHooks"
             ]
+          },
+          {
+            "file": "./box-contact-events",
+            "imports": [
+              "BoxContactEvents"
+            ],
+            "typeOnly": true
           },
           {
             "file": "./world/observations",
@@ -2759,6 +2860,8 @@
           }
         ],
         "exports": [
+          "boxPadding",
+          "containsBox",
           "proxyDiscovery"
         ],
         "interfaces": [
@@ -2766,6 +2869,8 @@
           "BoxProxyState"
         ],
         "functions": [
+          "boxPadding",
+          "containsBox",
           "proxyDiscovery"
         ]
       },
@@ -2962,6 +3067,13 @@
               "projected",
               "BoxShapeFilter",
               "BoxCustomFilter"
+            ]
+          },
+          {
+            "file": "./box-contact-events",
+            "imports": [
+              "BoxContactEvents",
+              "BoxContactState"
             ]
           },
           {
@@ -3174,6 +3286,7 @@
           "Payload",
           "boxMaterial",
           "checkBoxCorners",
+          "checkBoxContactSubscriptions",
           "replayBoxCommands"
         ],
         "reExported": [
@@ -3187,6 +3300,7 @@
         "functions": [
           "inspectBoxRecording",
           "checkBoxCorners",
+          "checkBoxContactSubscriptions",
           "replayBoxCommands"
         ]
       },
@@ -3294,6 +3408,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./box-contact-events",
+            "imports": [
+              "compoundEventBounds",
+              "BoxContactState"
+            ]
+          },
+          {
             "file": "./box-proxies",
             "imports": [
               "BoxProxy",
@@ -3380,6 +3501,7 @@
               "boxMaterial",
               "openBoxFile",
               "checkBoxCorners",
+              "checkBoxContactSubscriptions",
               "Payload",
               "replayBoxCommands",
               "BoxReplayOptions"
@@ -3438,6 +3560,7 @@
             "package": "@danielsimonjr/physjs-core",
             "directory": "core",
             "imports": [
+              "Aabb",
               "BodyHandle",
               "ChainHandle",
               "JointHandle",
@@ -4778,6 +4901,14 @@
             "reExport": true
           },
           {
+            "file": "./box-contact-events",
+            "imports": [
+              "BoxContactState"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "./box-events",
             "imports": [
               "BoxSubscriptions"
@@ -5311,6 +5442,7 @@
           "BoxQueryFilter",
           "BoxFilterShape",
           "BoxCustomFilter",
+          "BoxContactState",
           "BoxSubscriptions",
           "BoxWorldSettings",
           "box2DContactHooks",
@@ -5665,6 +5797,7 @@
           "BoxQueryFilter",
           "BoxFilterShape",
           "BoxCustomFilter",
+          "BoxContactState",
           "BoxSubscriptions",
           "BoxWorldSettings",
           "box2DContactHooks",
@@ -7564,6 +7697,140 @@
           "prepareTMeasy"
         ]
       },
+      "functions/src/track-drive.ts": {
+        "description": "Build two belts, a freely rotating input and three friction packs atomically.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./articulated-track",
+            "imports": [
+              "createArticulatedTrack",
+              "ArticulatedTrack",
+              "ArticulatedTrackOptions"
+            ]
+          },
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToWorld",
+              "pointToWorld"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "neg",
+              "scale"
+            ]
+          },
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./dynamics/actions",
+            "imports": [
+              "velocityAtPoint"
+            ]
+          },
+          {
+            "file": "./dynamics/pending-loads",
+            "imports": [
+              "PendingLoads",
+              "requireEnabledChassis"
+            ]
+          },
+          {
+            "file": "./joints/clutch",
+            "imports": [
+              "addClutch",
+              "getClutchState",
+              "setClutch",
+              "ClutchState"
+            ]
+          },
+          {
+            "file": "./joints/clutch-thermal",
+            "imports": [
+              "ClutchThermalOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./joints/joints",
+            "imports": [
+              "addJoint"
+            ]
+          },
+          {
+            "file": "./joints/planetary",
+            "imports": [
+              "addPlanetary",
+              "getPlanetaryState",
+              "PlanetaryState"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "addBody",
+              "getAngularVelocity",
+              "getBodyType",
+              "isBodyEnabled"
+            ]
+          },
+          {
+            "file": "./world/snapshot",
+            "imports": [
+              "snapshot",
+              "restore"
+            ]
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue",
+              "requireRecord"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "JointHandle",
+              "NumericInput",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "createTrackDrive",
+          "applyTrackDrive",
+          "getTrackDriveState"
+        ],
+        "interfaces": [
+          "TrackDriveOptions",
+          "TrackDrive",
+          "TrackDriveInput",
+          "TrackSprocketState",
+          "TrackDriveState"
+        ],
+        "functions": [
+          "createTrackDrive",
+          "applyTrackDrive",
+          "getTrackDriveState"
+        ]
+      },
       "functions/src/tracks.ts": {
         "description": "Validate the complete sequence of pending loads before committing any",
         "externalDependencies": [],
@@ -7649,6 +7916,13 @@
               "*"
             ],
             "reExport": true
+          },
+          {
+            "file": "./track-drive",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [
@@ -7669,7 +7943,8 @@
           "applyTrackedVehicle"
         ],
         "reExported": [
-          "* from ./articulated-track"
+          "* from ./articulated-track",
+          "* from ./track-drive"
         ],
         "interfaces": [
           "TrackedVehicleOptions",
@@ -8495,6 +8770,47 @@
           "columnBodies"
         ]
       },
+      "functions/src/vehicle-powertrain.ts": {
+        "description": "vehicle-powertrain module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "createMappedPowertrain",
+          "setPowertrainState",
+          "previewPowertrain",
+          "advancePowertrain"
+        ],
+        "interfaces": [
+          "AutomaticTransmissionOptions",
+          "MappedPowertrainOptions",
+          "PowertrainState",
+          "MappedPowertrain",
+          "PowertrainInput",
+          "PowertrainTelemetry"
+        ],
+        "functions": [
+          "createMappedPowertrain",
+          "setPowertrainState",
+          "previewPowertrain",
+          "advancePowertrain"
+        ]
+      },
       "functions/src/vehicle-steering.ts": {
         "description": "With suspension held at assembly, a rod and steering arm form a triangle",
         "externalDependencies": [
@@ -9221,6 +9537,18 @@
             ]
           },
           {
+            "file": "./vehicle-powertrain",
+            "imports": [
+              "createMappedPowertrain",
+              "previewPowertrain",
+              "setPowertrainState",
+              "AutomaticTransmissionOptions",
+              "MappedPowertrain",
+              "PowertrainState",
+              "PowertrainTelemetry"
+            ]
+          },
+          {
             "file": "./dynamics/pending-loads",
             "imports": [
               "PendingLoads",
@@ -9344,6 +9672,13 @@
               "VehicleStrut",
               "VehicleSuspensionOptions",
               "VehicleSuspensionState"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./vehicle-powertrain",
+            "imports": [
+              "*"
             ],
             "reExport": true
           },
@@ -9510,6 +9845,7 @@
           "VehicleStrut",
           "VehicleSuspensionOptions",
           "VehicleSuspensionState",
+          "* from ./vehicle-powertrain",
           "VehicleTelescope",
           "VehicleTelescopeOptions",
           "VehicleTelescopeState",
@@ -12398,7 +12734,7 @@
         ]
       },
       "functions/src/collision/shape-pair.ts": {
-        "description": "shape-pair module",
+        "description": "Sweep two fixed-orientation shapes with independent velocities. The sweep",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -12478,7 +12814,9 @@
           {
             "file": "./pose",
             "imports": [
-              "makePose"
+              "makePose",
+              "pointToLocal",
+              "directionToLocal"
             ]
           },
           {
@@ -12542,6 +12880,7 @@
             "imports": [
               "add",
               "length",
+              "neg",
               "scale",
               "sub",
               "Vec"
@@ -12580,6 +12919,7 @@
           "castRayOnShape",
           "projectPointOnShape",
           "shapeDistance",
+          "castShapePair",
           "sampleShapeMotion",
           "timeOfImpact"
         ],
@@ -12599,12 +12939,16 @@
           "ShapeDistanceOptions",
           "ImpactOptions",
           "ShapeImpact",
-          "ShapeRayHit"
+          "ShapeRayHit",
+          "TranslatingShape",
+          "PairCastOptions",
+          "PairCastHit"
         ],
         "functions": [
           "castRayOnShape",
           "projectPointOnShape",
           "shapeDistance",
+          "castShapePair",
           "sampleShapeMotion",
           "timeOfImpact"
         ]
@@ -13393,20 +13737,26 @@
           {
             "file": "./ancf-beam-material",
             "imports": [
-              "AncfBeamOrthotropy"
+              "AncfBeamLayerState",
+              "BeamConstitutive"
             ],
             "typeOnly": true
           },
           {
-            "file": "./ancf-shape",
+            "file": "./ancf-beam-kinematics",
             "imports": [
-              "shape"
+              "beamCoordinates",
+              "blend",
+              "checkBeam",
+              "cross",
+              "interpolation",
+              "unit",
+              "BeamGeometry"
             ]
           },
           {
             "file": "./shell-distance",
             "imports": [
-              "roots",
               "inner"
             ]
           },
@@ -13427,24 +13777,69 @@
         ],
         "workspaceDependencies": [],
         "exports": [
-          "beamCoordinates",
-          "checkBeam",
           "beamPoints",
           "beamMass",
           "beamPoint",
-          "beamElement"
+          "beamElement",
+          "beamSection"
         ],
         "interfaces": [
-          "BeamGeometry",
           "AncfBeamMember"
+        ],
+        "functions": [
+          "beamPoints",
+          "beamMass",
+          "beamPoint",
+          "beamElement",
+          "beamSection"
+        ]
+      },
+      "functions/src/continuum/ancf-beam-kinematics.ts": {
+        "description": "The determinant is affine in Y,Z and polynomial along each edge.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./ancf-shape",
+            "imports": [
+              "shape"
+            ]
+          },
+          {
+            "file": "./shell-distance",
+            "imports": [
+              "roots",
+              "inner"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "cross",
+          "unit",
+          "blend",
+          "beamCoordinates",
+          "checkBeam",
+          "interpolation"
+        ],
+        "interfaces": [
+          "BeamGeometry"
         ],
         "functions": [
           "beamCoordinates",
           "checkBeam",
-          "beamPoints",
-          "beamMass",
-          "beamPoint",
-          "beamElement"
+          "interpolation"
+        ],
+        "constants": [
+          "cross",
+          "unit",
+          "blend"
         ]
       },
       "functions/src/continuum/ancf-beam-material.ts": {
@@ -13481,17 +13876,20 @@
         ],
         "workspaceDependencies": [],
         "exports": [
-          "materialAxes",
-          "beamMaterial"
+          "layerAt",
+          "prepareLayers"
         ],
         "interfaces": [
           "AncfBeamOrthotropy",
           "AncfBeamElement",
-          "AncfOrthotropicBeamElement"
+          "AncfOrthotropicBeamElement",
+          "AncfLayeredBeamElement",
+          "BeamConstitutive",
+          "AncfBeamLayerState"
         ],
         "functions": [
-          "materialAxes",
-          "beamMaterial"
+          "layerAt",
+          "prepareLayers"
         ]
       },
       "functions/src/continuum/ancf-beam.ts": {
@@ -13515,7 +13913,8 @@
           {
             "file": "../world/validate",
             "imports": [
-              "readValue"
+              "readValue",
+              "requireRecord"
             ]
           },
           {
@@ -13583,24 +13982,29 @@
             ]
           },
           {
-            "file": "./ancf-beam-element",
+            "file": "./ancf-beam-kinematics",
             "imports": [
               "beamCoordinates",
-              "checkBeam",
+              "checkBeam"
+            ]
+          },
+          {
+            "file": "./ancf-beam-element",
+            "imports": [
               "beamPoints",
               "beamMass",
               "beamElement",
               "beamPoint",
+              "beamSection",
               "AncfBeamMember"
             ]
           },
           {
             "file": "./ancf-beam-material",
             "imports": [
-              "beamMaterial",
-              "materialAxes",
-              "AncfBeamElement",
-              "AncfOrthotropicBeamElement"
+              "layerAt",
+              "prepareLayers",
+              "AncfBeamDefinition"
             ]
           },
           {
@@ -13608,7 +14012,11 @@
             "imports": [
               "AncfBeamElement",
               "AncfOrthotropicBeamElement",
-              "AncfBeamOrthotropy"
+              "AncfBeamOrthotropy",
+              "AncfLayeredBeamElement",
+              "AncfBeamLayer",
+              "AncfBeamLayerState",
+              "AncfBeamDefinition"
             ],
             "reExport": true,
             "typeOnly": true
@@ -13627,12 +14035,18 @@
           "AncfBeamElement",
           "AncfOrthotropicBeamElement",
           "AncfBeamOrthotropy",
+          "AncfLayeredBeamElement",
+          "AncfBeamLayer",
+          "AncfBeamLayerState",
+          "AncfBeamDefinition",
           "AncfBeamMember",
           "createAncfBeam",
           "createSparseAncfBeam",
           "ancfBeamResponse",
           "sparseAncfBeamResponse",
+          "ancfBeamSection",
           "ancfBeamPoint",
+          "ancfBeamLayerPoint",
           "ancfBeamPointLoad",
           "ancfBeamMoment",
           "solveAncfBeam",
@@ -13646,11 +14060,17 @@
           "AncfBeamElement",
           "AncfOrthotropicBeamElement",
           "AncfBeamOrthotropy",
+          "AncfLayeredBeamElement",
+          "AncfBeamLayer",
+          "AncfBeamLayerState",
+          "AncfBeamDefinition",
           "AncfBeamMember"
         ],
         "interfaces": [
           "AncfBeamNode",
           "AncfBeamOptions",
+          "AncfQuadraticBeamNode",
+          "AncfQuadraticBeamOptions",
           "AncfBeam",
           "SparseAncfBeam"
         ],
@@ -13659,7 +14079,9 @@
           "createSparseAncfBeam",
           "ancfBeamResponse",
           "sparseAncfBeamResponse",
+          "ancfBeamSection",
           "ancfBeamPoint",
+          "ancfBeamLayerPoint",
           "ancfBeamPointLoad",
           "ancfBeamMoment",
           "solveAncfBeam",
@@ -15050,7 +15472,7 @@
               "createSparseAncfBeam",
               "AncfBeam",
               "SparseAncfBeam",
-              "AncfBeamOptions"
+              "AncfBeamInput"
             ]
           },
           {
@@ -21544,7 +21966,6 @@
           {
             "file": "./instance",
             "imports": [
-              "Fmi3Value",
               "Fmi3Values"
             ],
             "typeOnly": true
@@ -21582,7 +22003,10 @@
           "element",
           "field",
           "flag",
+          "valueCount",
+          "configureLayout",
           "parseFmi3Description",
+          "parseFmi3",
           "parseFmi3ModelExchangeDescription"
         ],
         "interfaces": [
@@ -21596,7 +22020,10 @@
           "element",
           "field",
           "flag",
+          "valueCount",
+          "configureLayout",
           "parseFmi3Description",
+          "parseFmi3",
           "parseFmi3ModelExchangeDescription"
         ]
       },
@@ -21616,9 +22043,9 @@
           {
             "file": "./description",
             "imports": [
+              "configureLayout",
               "Fmi3ExchangeDescription"
-            ],
-            "typeOnly": true
+            ]
           },
           {
             "file": "./instance",
@@ -21702,7 +22129,7 @@
         ]
       },
       "functions/src/fmi/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 26 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 28 symbols)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -21714,7 +22141,8 @@
               "Fmi3Status",
               "Fmi3Step",
               "Fmi3Values",
-              "Fmi3Value"
+              "Fmi3Value",
+              "Fmi3Array"
             ],
             "reExport": true,
             "typeOnly": true
@@ -21774,6 +22202,13 @@
               "stepFmi3World"
             ],
             "reExport": true
+          },
+          {
+            "file": "./schedule",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -21784,6 +22219,7 @@
           "Fmi3Step",
           "Fmi3Values",
           "Fmi3Value",
+          "Fmi3Array",
           "parseFmi3Description",
           "parseFmi3ModelExchangeDescription",
           "Fmi3ExchangeDescription",
@@ -21810,6 +22246,7 @@
           "Fmi3Step",
           "Fmi3Values",
           "Fmi3Value",
+          "Fmi3Array",
           "parseFmi3Description",
           "parseFmi3ModelExchangeDescription",
           "Fmi3ExchangeDescription",
@@ -21829,7 +22266,8 @@
           "Fmi2Component",
           "Fmi2Instance",
           "* from ./exchange",
-          "stepFmiWorld"
+          "stepFmiWorld",
+          "* from ./schedule"
         ]
       },
       "functions/src/fmi/instance.ts": {
@@ -21840,15 +22278,16 @@
           {
             "file": "./description",
             "imports": [
+              "valueCount",
               "Fmi3Variable"
-            ],
-            "typeOnly": true
+            ]
           }
         ],
         "workspaceDependencies": [],
         "exports": [
           "status",
           "readValue",
+          "readArrayValue",
           "setter"
         ],
         "interfaces": [
@@ -21859,7 +22298,65 @@
         "functions": [
           "status",
           "readValue",
+          "readArrayValue",
           "setter"
+        ]
+      },
+      "functions/src/fmi/schedule.ts": {
+        "description": "schedule module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./description",
+            "imports": [
+              "children",
+              "element",
+              "field",
+              "configureLayout",
+              "parseFmi3",
+              "FmiXmlNode",
+              "Fmi3Description"
+            ]
+          },
+          {
+            "file": "./instance",
+            "imports": [
+              "Fmi3Component",
+              "Fmi3Values",
+              "Fmi3Value",
+              "Fmi3Status",
+              "status",
+              "readValue",
+              "readArrayValue"
+            ]
+          },
+          {
+            "file": "./session",
+            "imports": [
+              "sessionAccess",
+              "Fmi3Checkpoint",
+              "Fmi3Experiment"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "parseFmi3ScheduledExecutionDescription",
+          "startFmi3ScheduledExecution"
+        ],
+        "interfaces": [
+          "Fmi3Clock",
+          "Fmi3ScheduleDescription",
+          "Fmi3Interval",
+          "Fmi3ScheduledExecution",
+          "Fmi3ScheduleSettings",
+          "Fmi3Trigger",
+          "Fmi3Activation"
+        ],
+        "functions": [
+          "parseFmi3ScheduledExecutionDescription",
+          "startFmi3ScheduledExecution"
         ]
       },
       "functions/src/fmi/session.ts": {
@@ -21870,15 +22367,16 @@
           {
             "file": "./description",
             "imports": [
+              "configureLayout",
               "Fmi3Description",
               "Fmi3Variable"
-            ],
-            "typeOnly": true
+            ]
           },
           {
             "file": "./instance",
             "imports": [
               "readValue",
+              "readArrayValue",
               "setter",
               "status",
               "Fmi3Instance",
@@ -21892,6 +22390,7 @@
         "workspaceDependencies": [],
         "exports": [
           "startFmi3",
+          "sessionAccess",
           "createSession"
         ],
         "interfaces": [
@@ -21900,6 +22399,7 @@
         ],
         "functions": [
           "startFmi3",
+          "sessionAccess",
           "createSession"
         ]
       }
@@ -26915,6 +27415,7 @@
             "imports": [
               "boxSubsteps",
               "currentFrame",
+              "isOrdered",
               "validateSpatial"
             ]
           },
@@ -27362,18 +27863,9 @@
     "typeOnly": [
       {
         "members": [
-          "functions/src/box-contacts.ts",
-          "functions/src/box-snapshot.ts"
-        ],
-        "cycle": [
-          "functions/src/box-contacts.ts",
-          "functions/src/box-snapshot.ts",
-          "functions/src/box-contacts.ts"
-        ]
-      },
-      {
-        "members": [
+          "functions/src/box-contact-events.ts",
           "functions/src/box-continuous.ts",
+          "functions/src/box-events.ts",
           "functions/src/box-filters.ts",
           "functions/src/box-geometry.ts",
           "functions/src/box-material.ts",
@@ -27386,10 +27878,22 @@
           "functions/src/box-world.ts"
         ],
         "cycle": [
-          "functions/src/box-continuous.ts",
+          "functions/src/box-contact-events.ts",
+          "functions/src/box-material.ts",
           "functions/src/box-filters.ts",
           "functions/src/box-recording.ts",
-          "functions/src/box-continuous.ts"
+          "functions/src/box-contact-events.ts"
+        ]
+      },
+      {
+        "members": [
+          "functions/src/box-contacts.ts",
+          "functions/src/box-snapshot.ts"
+        ],
+        "cycle": [
+          "functions/src/box-contacts.ts",
+          "functions/src/box-snapshot.ts",
+          "functions/src/box-contacts.ts"
         ]
       },
       {
@@ -27714,6 +28218,7 @@
         "functions/bun-test-preload.ts",
         "functions/src/acquisition.ts",
         "functions/src/articulated-track.ts",
+        "functions/src/box-contact-events.ts",
         "functions/src/box-contacts.ts",
         "functions/src/box-continuous.ts",
         "functions/src/box-events.ts",
@@ -27759,6 +28264,7 @@
         "functions/src/tire-four-point.ts",
         "functions/src/tires.ts",
         "functions/src/tmeasy.ts",
+        "functions/src/track-drive.ts",
         "functions/src/tracks.ts",
         "functions/src/urdf-coupled.ts",
         "functions/src/urdf-mesh.ts",
@@ -27768,6 +28274,7 @@
         "functions/src/vehicle-axle.ts",
         "functions/src/vehicle-cardan.ts",
         "functions/src/vehicle-column.ts",
+        "functions/src/vehicle-powertrain.ts",
         "functions/src/vehicle-steering.ts",
         "functions/src/vehicle-stops.ts",
         "functions/src/vehicle-suspension.ts",
@@ -27842,6 +28349,7 @@
         "functions/src/continuum/adaptive-spatial.ts",
         "functions/src/continuum/adaptive.ts",
         "functions/src/continuum/ancf-beam-element.ts",
+        "functions/src/continuum/ancf-beam-kinematics.ts",
         "functions/src/continuum/ancf-beam-material.ts",
         "functions/src/continuum/ancf-beam.ts",
         "functions/src/continuum/ancf-cable.ts",
@@ -27954,6 +28462,7 @@
         "functions/src/fmi/fmi2.ts",
         "functions/src/fmi/index.ts",
         "functions/src/fmi/instance.ts",
+        "functions/src/fmi/schedule.ts",
         "functions/src/fmi/session.ts"
       ]
     },

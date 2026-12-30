@@ -1,27 +1,27 @@
 {
-  "totalFiles": 678,
+  "totalFiles": 701,
   "byDisposition": {
-    "reachable": 300,
+    "reachable": 305,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 298,
+    "test": 311,
     "tool": 4,
     "config": 5,
     "bench": 0,
-    "example": 63
+    "example": 68
   },
   "byArea": {
-    "src": 308,
-    "tests": 298,
+    "src": 313,
+    "tests": 311,
     "config": 5,
-    "examples": 63,
+    "examples": 68,
     "tools": 4
   },
   "byPackage": {
-    "(root)": 80,
+    "(root)": 85,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 571
+    "@danielsimonjr/physjs": 589
   },
   "files": [
     {
@@ -204,7 +204,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 163
+      "loc": 166
     },
     {
       "file": "core/src/types/world.ts",
@@ -277,11 +277,25 @@
       "loc": 68
     },
     {
+      "file": "examples/ancf-layers.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 46
+    },
+    {
       "file": "examples/ancf-orthotropic.ts",
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
       "loc": 55
+    },
+    {
+      "file": "examples/ancf-quadratic.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 60
     },
     {
       "file": "examples/ancf-twist.ts",
@@ -317,6 +331,13 @@
       "area": "examples",
       "disposition": "example",
       "loc": 57
+    },
+    {
+      "file": "examples/box3d-wheel.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 63
     },
     {
       "file": "examples/chain.ts",
@@ -403,6 +424,20 @@
       "loc": 27
     },
     {
+      "file": "examples/fmi-arrays.mjs",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 51
+    },
+    {
+      "file": "examples/fmi-clocks.mjs",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 27
+    },
+    {
       "file": "examples/fmi-native-state.mjs",
       "package": "(root)",
       "area": "examples",
@@ -414,7 +449,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 73
+      "loc": 87
     },
     {
       "file": "examples/fmi2-native.mjs",
@@ -428,7 +463,7 @@
       "package": "(root)",
       "area": "examples",
       "disposition": "example",
-      "loc": 226
+      "loc": 299
     },
     {
       "file": "examples/fmi3.mjs",
@@ -701,14 +736,21 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 598
+      "loc": 820
+    },
+    {
+      "file": "functions/src/box-contact-events.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 191
     },
     {
       "file": "functions/src/box-contacts.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 294
+      "loc": 305
     },
     {
       "file": "functions/src/box-continuous.ts",
@@ -722,7 +764,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 174
+      "loc": 209
     },
     {
       "file": "functions/src/box-filters.ts",
@@ -785,14 +827,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1105
+      "loc": 1119
     },
     {
       "file": "functions/src/box-proxies.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 185
+      "loc": 194
     },
     {
       "file": "functions/src/box-queries.ts",
@@ -806,7 +848,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1295
+      "loc": 1331
     },
     {
       "file": "functions/src/box-safety.ts",
@@ -820,7 +862,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1142
+      "loc": 1206
     },
     {
       "file": "functions/src/box-wind.ts",
@@ -1114,7 +1156,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 340
+      "loc": 453
     },
     {
       "file": "functions/src/collision/shapes.ts",
@@ -1212,21 +1254,28 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 367
+      "loc": 388
+    },
+    {
+      "file": "functions/src/continuum/ancf-beam-kinematics.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 134
     },
     {
       "file": "functions/src/continuum/ancf-beam-material.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 142
+      "loc": 244
     },
     {
       "file": "functions/src/continuum/ancf-beam.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 445
+      "loc": 496
     },
     {
       "file": "functions/src/continuum/ancf-cable.ts",
@@ -1772,7 +1821,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 475
+      "loc": 476
     },
     {
       "file": "functions/src/dynamics/box-settings.ts",
@@ -1891,28 +1940,28 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1542
+      "loc": 1561
     },
     {
       "file": "functions/src/fmi/coupling.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 130
+      "loc": 163
     },
     {
       "file": "functions/src/fmi/description.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 170
+      "loc": 314
     },
     {
       "file": "functions/src/fmi/exchange.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 249
+      "loc": 251
     },
     {
       "file": "functions/src/fmi/fmi2.ts",
@@ -1926,21 +1975,28 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 29
+      "loc": 31
     },
     {
       "file": "functions/src/fmi/instance.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 149
+      "loc": 236
+    },
+    {
+      "file": "functions/src/fmi/schedule.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 496
     },
     {
       "file": "functions/src/fmi/session.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 231
+      "loc": 269
     },
     {
       "file": "functions/src/geomagnetic.ts",
@@ -1968,7 +2024,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 400
+      "loc": 401
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -2038,7 +2094,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1328
+      "loc": 1373
     },
     {
       "file": "functions/src/joints/settings.ts",
@@ -2363,11 +2419,18 @@
       "loc": 339
     },
     {
+      "file": "functions/src/track-drive.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 268
+    },
+    {
       "file": "functions/src/tracks.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 652
+      "loc": 653
     },
     {
       "file": "functions/src/urdf-coupled.ts",
@@ -2426,6 +2489,13 @@
       "loc": 357
     },
     {
+      "file": "functions/src/vehicle-powertrain.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 343
+    },
+    {
       "file": "functions/src/vehicle-steering.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
@@ -2472,7 +2542,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 982
+      "loc": 1081
     },
     {
       "file": "functions/src/wasm-bytes.ts",
@@ -2535,7 +2605,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1467
+      "loc": 1468
     },
     {
       "file": "functions/src/world/continuous.ts",
@@ -2619,7 +2689,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 456
+      "loc": 468
     },
     {
       "file": "functions/src/world/storage.ts",
@@ -2734,6 +2804,20 @@
       "loc": 368
     },
     {
+      "file": "functions/tests/ancf-layers-chrono.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 172
+    },
+    {
+      "file": "functions/tests/ancf-layers.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 254
+    },
+    {
       "file": "functions/tests/ancf-material-chrono.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -2752,7 +2836,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 218
+      "loc": 211
     },
     {
       "file": "functions/tests/ancf-orthotropic.test.ts",
@@ -2774,6 +2858,20 @@
       "area": "tests",
       "disposition": "test",
       "loc": 377
+    },
+    {
+      "file": "functions/tests/ancf-quadratic-chrono.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 162
+    },
+    {
+      "file": "functions/tests/ancf-quadratic.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 310
     },
     {
       "file": "functions/tests/angular-locks.test.ts",
@@ -2830,6 +2928,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 99
+    },
+    {
+      "file": "functions/tests/box-contact-events.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 170
     },
     {
       "file": "functions/tests/box-contacts.test.ts",
@@ -3049,6 +3154,13 @@
       "loc": 214
     },
     {
+      "file": "functions/tests/box3d-axles.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 234
+    },
+    {
       "file": "functions/tests/box3d-edges.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -3060,7 +3172,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 251
+      "loc": 246
     },
     {
       "file": "functions/tests/box3d-live.test.ts",
@@ -3322,6 +3434,13 @@
       "loc": 107
     },
     {
+      "file": "functions/tests/fixtures/box3d-axles.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 119
+    },
+    {
       "file": "functions/tests/fixtures/box3d-graph.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -3369,6 +3488,20 @@
       "area": "tests",
       "disposition": "test",
       "loc": 327
+    },
+    {
+      "file": "functions/tests/fmi-arrays.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 363
+    },
+    {
+      "file": "functions/tests/fmi-schedule.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 340
     },
     {
       "file": "functions/tests/fmi2.test.ts",
@@ -4421,6 +4554,20 @@
       "loc": 190
     },
     {
+      "file": "functions/tests/track-drive.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 252
+    },
+    {
+      "file": "functions/tests/track-sprung-bogie.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 271
+    },
+    {
       "file": "functions/tests/track-suspension.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -4505,6 +4652,13 @@
       "loc": 263
     },
     {
+      "file": "functions/tests/vehicle-powertrain.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 287
+    },
+    {
       "file": "functions/tests/vehicle-scenarios.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -4566,6 +4720,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 200
+    },
+    {
+      "file": "functions/tests/velocity-casts.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 155
     },
     {
       "file": "functions/tests/voxel-coupling.test.ts",
@@ -4719,7 +4880,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 718
+      "loc": 749
     },
     {
       "file": "tests/engine.test.ts",

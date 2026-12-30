@@ -584,11 +584,28 @@ On frame 3 both native solvers report near-zero final speeds after relaxation. P
 
 `jointSettings` maps each remaining native joint ID to its final `hertz`, `dampingRatio`, `forceThreshold` and `torqueThreshold`. The reader recovers these fields from the initial image and joint creation commands. Live edits preserve the joint and its dormant drives. Drawing scale and native user data have no effect.
 
-`jointEvents` contains at most one entry per joint per recorded step. Each entry includes `frame` (one-based), `jointId` (native), `joint` (PhysJS handle) and the measured force and torque magnitudes in N and N m. Meeting either threshold triggers a notification. A zero threshold reports even zero load on an awake solved joint. The joint remains connected. This is separate from PhysJS `breakForce` and `breakTorque` which remove a joint. PhysJS samples the reaction from each committed velocity solve. The native solver can also catch transient peaks during its internal iterations. Near a threshold the event sets can differ.
+`jointEvents` contains at most one entry per joint per recorded step. Each entry includes `frame` (one-based), `jointId` (native), `joint` (PhysJS handle) and the measured force and torque magnitudes in N and N m. Meeting either threshold triggers a notification. A zero threshold reports even zero load on an awake solved joint. The joint remains connected. This is separate from PhysJS `breakForce` and `breakTorque` which remove a joint. The native engines test loads during their biased sweep. The default iterative solve reports its converged load, which can miss transient peaks. Entries are ordered by frame and then native joint slot. The native event contains a joint identifier. PhysJS also provides the reaction at the first qualifying substep.
 
 The default 60 Hz and damping ratio 2 at creation preserve ordinary PhysJS stabilization. Other initial values or any explicit tuning command select [frequency-based joint recovery](MOTION.md#speed-and-contact-response). Motor budgets and travel limits still follow the PhysJS solver. Reaction reports include the recovery impulse before relaxation. Constrained stacks, changing axes and coupled motors can yield different final loads from a native simulation.
 
 The [Box2D](../../functions/tests/fixtures/joint-response.b2rec) and [Box3D](../../functions/tests/fixtures/joint-response.b3rec) captures start a radius 0.5 m ball at x = 2.1 m on a 2 m rigid tether. Gravity is zero. The embedded joint starts at 2 Hz with a damping ratio of 0.5. Over five 20 ms steps the commands switch to 1 Hz at ratio 2, then 0 Hz, then 20 Hz at ratio 1. A second ball on a weld receives 2 N m except on the zero-load third frame. Tether force thresholds are 1, 40, 0, 1 and 300 N. Weld torque thresholds are 1, 10, 0, 10 and 1 N m. The [native rows](../../functions/tests/fixtures/joint-response.json) give tether X position and speed, welded Z spin, then event counts for each joint. [Both PhysJS steppers](../../functions/tests/box-joints.test.ts) match all six event notifications in each capture, with position differences below 10⁻⁷ m and speed differences below 1.3 × 10⁻⁷ m/s.
+
+#### Single-sweep weld replay
+
+`replayBoxRecording(bytes, { weldSolver: 'box' })` and `replayBoxCommands` with the same option use the recorded base frequency even at the default settings. The option applies only to welds in the recording. The default `'iterative'` keeps the ordinary PhysJS solve.
+
+The pass groups independent welds before solving them. It assigns moving pairs to the first free dynamic colour and anchored pairs to the last available static colour. Each substep applies the previous relaxed impulses, solves once with positional bias, integrates motion and removes the bias in a second pass. The load report retains the first pass impulse. A trial step can read the saved impulse but only an accepted step can replace it. Editing the joint geometry or moving the mass frame clears its saved impulses.
+
+The [recording tests](../../functions/tests/box-weld-threshold.test.ts) use [384 native samples](../../functions/tests/fixtures/threshold.csv) from Box2D 3.2.0 and Box3D 0.1.0. Each scene has 16 independent chains of two welds with coincident anchors. Both dynamic bodies use unit density and radius 0.5 m. The first weld fixes the first body to ground. The second attaches its neighbour. Initial x speeds or z spin rates of up to 4 m/s or 4 rad/s drive opposing, common and transmitted loads. Each 10 ms frame uses one or four substeps. Force and torque thresholds are 80 N and 4 N m times the substep count. Each chain subscribes to one of those thresholds.
+
+| Engine | Substeps | Native events in three frames | Maximum x error (m) | Maximum angular error (rad) | Maximum linear speed error (m/s) | Maximum spin error (rad/s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Box2D | 1 | 52 | 4.36 × 10⁻⁹ | 2.13 × 10⁻⁵ | 2.02 × 10⁻⁷ | 1.52 × 10⁻⁴ |
+| Box2D | 4 | 26 | 6.40 × 10⁻¹⁰ | 2.22 × 10⁻⁷ | 3.74 × 10⁻⁸ | 5.69 × 10⁻⁶ |
+| Box3D | 1 | 42 | 7.35 × 10⁻⁹ | 5.34 × 10⁻⁶ | 2.27 × 10⁻⁷ | 3.93 × 10⁻⁵ |
+| Box3D | 4 | 24 | 1.26 × 10⁻⁹ | 5.47 × 10⁻⁸ | 4.48 × 10⁻⁸ | 1.45 × 10⁻⁶ |
+
+Both TypeScript and WebAssembly runs matched all 144 notifications and 240 absences. With the default iterative solve, 68 decisions differed. The single sweep here rebuilds colours from active welds only. Contacts and other joint types can change native colours and ordering. Off-centre welds use separate axis rows. The reference integrators also approximate angular motion differently. The replay cache starts cold on a new command stream, including when resuming from an intermediate state. These tests measure isolated weld chains.
 
 ### Distance joint recordings
 

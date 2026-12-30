@@ -94,6 +94,8 @@ export interface BoxContinuousImpact extends ContinuousImpact {
 export interface BoxReplayOptions {
   /** Indexed Box3D palette assignments captured separately by the host. */
   readonly materialEdits?: readonly BoxMaterialEdit[];
+  /** Opt into a single biased weld sweep and post-motion relaxation for both dimensions. */
+  readonly weldSolver?: 'iterative' | 'box';
   /** Corner ownership for Box2D chains created during replay. Existing bindings are unchanged. */
   readonly cornerPolicy?: ChainCornerPolicy;
   /** Box3D positive groups honor all overrides by default. Set 'proxy' to model native target pruning. */
@@ -852,6 +854,12 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   for (const callback of [options.frictionCallback, options.restitutionCallback])
     if (callback !== undefined && typeof callback !== 'function')
       throw new TypeError('expected a Box material callback');
+  if (
+    options.weldSolver !== undefined &&
+    options.weldSolver !== 'box' &&
+    options.weldSolver !== 'iterative'
+  )
+    throw new RangeError('invalid Box weld solver');
   checkBoxCorners(options.cornerPolicy);
   const shapeFilters = bindBoxFilters(world, shapeParts, options.shapeFilters);
   const surfaces = bindSurfaces(world, options.surfaces, shapeParts, shapeFilters);
@@ -929,7 +937,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       ...(masses.inertia.pending.size && { [cachedConstraintInertia]: masses.inertia.pending }),
       ...events.hooks(),
       ...(patches && { [mixContactPatches]: patches }),
-      ...joints.hooks(),
+      ...joints.hooks(options.weldSolver === 'box', destination === world),
       preSolve: boxMixer(
         destination,
         masses.frames,
@@ -1225,7 +1233,11 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     queries,
     settings: control.settings,
     jointSettings: joints.settings(),
-    jointEvents: joints.events,
+    // The native bit set is drained by joint slot, irrespective of which
+    // substep first exceeded a threshold. Upper 32 bits hold slot+1.
+    jointEvents: joints.events.sort(
+      (a, b) => a.frame - b.frame || Number((a.jointId >> 32n) - (b.jointId >> 32n))
+    ),
     subscriptions: events.bindings(),
     pairEvents: events.reports,
     subscriptionHistory,

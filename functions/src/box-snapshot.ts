@@ -1067,6 +1067,7 @@ export function replayBoxRecording(
     | 'preContinuous'
     | 'continuousResponse'
     | 'useContactDefaults'
+    | 'weldSolver'
     | 'cornerPolicy'
     | 'pairDiscovery'
     | 'materialEdits'

@@ -4,7 +4,7 @@ Use `spatial-shell` for an isotropic or laminated shell that can rotate through 
 
 Run `bun run build` and `bun examples/spatial-shell.ts` to load a two-ply strip, solve for the deflection under 10 Pa and then remove the pressure. The loaded tip rises about 0.310 m. At equilibrium the pressure contributes approximately (−0.620, 0, 1.875) N. The negative X force develops as the panel bends.
 
-Use [`sparse-spatial-shell`](SPARSE_SPATIAL.md) for larger meshes. It retains curved panels, laminates, pressure and damageable interfaces.
+Use [`sparse-spatial-shell`](SPARSE_SPATIAL.md) for larger meshes. It retains curved panels, laminates, pressure and damageable interfaces. Both solvers support [plastic bending and stretching](SHELL_PLASTICITY.md) in homogeneous panels and individual plies.
 
 ## Construction and use
 
@@ -51,7 +51,7 @@ Use the optional [cohesive interfaces](COHESIVE_SHELLS.md) to transfer loads bet
 
 ## Reading results
 
-`spatialShellResponse(s, displacement, rotation, r, t)` defaults to the current state and panel centers. Natural coordinates `r, t` range from −1 to 1. The call evaluates global stored energy, kinetic energy, cumulative cohesive dissipation, internal actions and the algorithmic tangent at the supplied configuration. Kinetic energy uses the model's current velocities. Each entry of `elements` reports the following material-axis quantities at the requested point.
+`spatialShellResponse(s, displacement, rotation, r, t)` defaults to the current state and panel centers. Natural coordinates `r, t` range from −1 to 1. Meshes with plastic plies support the center and the four Gauss stations. The call evaluates global stored energy, kinetic energy, cumulative plastic, cohesive and sliding dissipation, internal actions and the algorithmic tangent at the supplied configuration. Kinetic energy uses the model's current velocities. Each entry of `elements` reports the following material-axis quantities at the requested point.
 
 | Field | Components and units |
 | --- | --- |
@@ -61,7 +61,7 @@ Use the optional [cohesive interfaces](COHESIVE_SHELLS.md) to transfer loads bet
 | `membrane`, `moment`, `shear` | Force in N/m, bending moment in N m/m and transverse force in N/m |
 | `layers` | Top and bottom ply strains and material stresses in Pa, including effective transverse shear |
 
-These stresses are work-conjugate to the material strain measure. The section law is linear elastic. `spatialShellPressure(s)` returns the equivalent nodal forces for the requested pressure in the current pose. The returned `internal` and `tangent` include any cohesive interfaces and exclude external loads. The equilibrium solver includes pressure and its derivative.
+These stresses are work-conjugate to the material strain measure. The default section law is linear elastic. A [plastic section](SHELL_PLASTICITY.md) adds depth-resolved strains, stresses, hardening energy and dissipation. `spatialShellPressure(s)` returns the equivalent nodal forces for the requested pressure in the current pose. The returned `internal` and `tangent` include any cohesive interfaces and exclude external loads. The equilibrium solver includes pressure and its derivative.
 
 ## Formulation
 
@@ -158,6 +158,6 @@ These are comparisons of two discretizations. The coarse-mesh saddle deflections
 
 ## Scope
 
-This formulation uses bilinear quadrilaterals and a small-material-strain elastic section law. It cannot represent exact circular geometry on a single element. Use thickness small compared with the local curvature radius. At corners, the center and integration or query stations, the initial volume Jacobian must remain positive through the thickness. These checks sample the surface and cannot guarantee global injectivity. Refine until local shape changes and relative director rotations are modest. A collapsed or reversed corner or excessive drilling rotation raises a deformation error. The check does not detect global self-intersection. Thickness stretch, plasticity, automatic contact and remeshing are outside this model.
+This formulation uses bilinear quadrilaterals and small material strains. It cannot represent exact circular geometry on a single element. Use thickness small compared with the local curvature radius. At corners, the center and integration or query stations, the initial volume Jacobian must remain positive through the thickness. These checks sample the surface and cannot guarantee global injectivity. Refine until local shape changes and relative director rotations are modest. A collapsed or reversed corner or excessive drilling rotation raises a deformation error. The check does not detect global self-intersection. Thickness stretch, automatic contact and remeshing are outside this model.
 
 The dynamics use diagonal masses from the section mass per area and isotropic rotary inertia from its second mass moment. The approximation omits translation–rotation coupling from an off-center density distribution, anisotropic gyroscopic effects and consistent mass. Gravity acts at the midsurface. Damping is mass proportional. The dense solver supports 4 to 256 nodes. Both solvers support [adaptive dynamics](ADAPTIVE_SPATIAL.md) and prescribed increments. Arc-length continuation is unavailable.

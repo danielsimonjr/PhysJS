@@ -21,7 +21,7 @@ The strip tip moves 0.01555693 m in Z. This run accepted 54 trial intervals and 
 
 ## Pose and history
 
-The default for elastic models is second-order `sdirk2`. The first-order `backward-euler` method is also available. Shells with cohesive interfaces always use backward Euler, including during unloading. This preserves the chronological sequence of peak openings. Any attempt to select SDIRK2 for them raises an error.
+The default for elastic models is second-order `sdirk2`. The first-order `backward-euler` method is also available. Shells with cohesive interfaces or [plastic plies](SHELL_PLASTICITY.md) always use backward Euler, including during unloading. This preserves the chronological sequence of peak openings and plastic strains. Any attempt to select SDIRK2 for them raises an error.
 
 Translations and world velocities follow the [two-stage SDIRK equations](CONTINUUM.md#implicit-stages-and-error-control). Rotations use products of unit quaternions. With γ = 1 − 1/√2, stage angular velocities ω₁ and ω₂, and Exp taking a world rotation vector in radians, the orientations are
 
@@ -34,18 +34,19 @@ Each diagonal stage is an implicit spatial solve. For smooth angular velocity, t
 
 World loads, local torque components and pressure magnitudes remain constant over the call. Follower loads rotate during each stage. Support translations and rotation vectors interpolate from the last accepted targets to `prescribed` over the requested interval. Fully restrained rotations use the exponential of the interpolated vector. When the support rotation axis changes, the solver also checks its angular velocity using a first-order estimate because the reported velocity is an endpoint secant.
 
-The controller takes the largest scaled error over free motion and interface history. The angular distance between two unit quaternions a and b is 4 asin(min(‖a − b‖, ‖a + b‖) / 2). The relative scale uses their larger principal rotation angle from the reference orientation. The metric treats opposite quaternion signs as the same orientation and crosses half turns continuously.
+The controller takes the largest scaled error over free motion, plastic strains and interface history. The angular distance between two unit quaternions a and b is 4 asin(min(‖a − b‖, ‖a + b‖) / 2). The relative scale uses their larger principal rotation angle from the reference orientation. The metric treats opposite quaternion signs as the same orientation and crosses half turns continuously.
 
 | Additional option | Default | Absolute error floor |
 | --- | --- | --- |
 | `rotationTolerance` | `displacementTolerance` | Angular distance in rad |
 | `angularVelocityTolerance` | `velocityTolerance` | World angular velocity components in rad/s |
+| `strainTolerance` | 1e−8 | In-plane plastic strain components and accumulated multiplier per depth |
 | `separationTolerance` | 1e−8 | Peak effective separation per interface quadrature point in m |
 | `damageTolerance` | 1e−6 | Fraction of interface stiffness lost |
 
 A maximum opening may occur inside a step even when endpoint histories agree. The controller fits a quadratic to the instantaneous effective openings at the start, midpoint and end of the two-half-step path. An interior maximum above the sampled peak is checked against both separation and damage tolerances. It can trigger refinement. Only a converged sampled state may change the accepted damage. This estimate cannot detect every excursion between samples. Reduce `maxStep` around rapid contact or separation events.
 
-On failure the original pose, velocity, reactions, clock, accepted load and support arrays, pressure, torque and damage history are unchanged. The requested targets remain available for retry. Angular step restrictions and failed Newton or sparse solves count towards `solverFailures`. A turn can be rejected before a stage solve starts.
+On failure the original pose, velocity, reactions, clock, accepted load and support arrays, pressure, torque, plastic strains and damage history are unchanged. The requested targets remain available for retry. Angular step restrictions and failed Newton or sparse solves count towards `solverFailures`. A turn can be rejected before a stage solve starts.
 
 ## Independent checks
 

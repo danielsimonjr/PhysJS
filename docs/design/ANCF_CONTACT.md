@@ -64,7 +64,62 @@ Use `ancfCableResponse(cable, displacement, velocity, h)` or `sparseAncfCableRes
 
 The implicit tangent differentiates the moving closest point, contact normal, rate and Coulomb limit within each smooth branch. Sparse dynamic steps use LU and static solves use MINRES. `stepAdaptive` supports prescribed probes with backward Euler when `shearStiffness` is zero. Use fixed steps for one-step shear or two-way world coupling.
 
-At a closest-feature switch, the derivative can jump. Ambiguous interior projections with vanishing second derivative and excessive penetration are rejected. The default `maxPenetrationFraction` is 0.9 of the combined radii. A sweep checks linearly interpolated cubic control points and sphere center for hidden strikes between clear endpoints and excessive overlap during motion. It rejects unresolved steps without computing an impact time. Refine the step for contact onset, fast rotation or large deformation. This model omits cable self-contact and section twist.
+At a closest-feature switch, the derivative can jump. Ambiguous interior projections with vanishing second derivative and excessive penetration are rejected. The default `maxPenetrationFraction` is 0.9 of the combined radii. A sweep checks linearly interpolated cubic control points and sphere center for hidden strikes between clear endpoints and excessive overlap during motion. It rejects unresolved steps without computing an impact time. Refine the step for contact onset, fast rotation or large deformation. Pair contacts between flexible spans use the separate configuration below. Neither model has a twist coordinate.
+
+## Contact between strands or folds
+
+Put both strands in the same model, sharing a time step and one implicit solve. A **patch** is a list of zero-based cable element indices. Each entry in `selfContact.pairs` locates one crossing anywhere between two patches. They can belong to separate strands or nonadjacent portions of one folded cable. The following example allows the first patch to engage two separate regions simultaneously.
+
+```ts
+const selfContact = {
+  cableRadius: 0.025,
+  normalStiffness: 5000,
+  normalDamping: 20,
+  friction: 0.25,
+  shearDamping: 5,
+  pairs: [
+    { a: [0, 1], b: [4, 5] },
+    { a: [0, 1], b: [8, 9] },
+  ],
+};
+```
+
+Both sides of a pair must be nonempty, with no shared nodes. Repeating the same unordered element pair is rejected. Use one pair across a seam to keep the reaction single as the crossing slides onto a neighboring element. Separate regions that require distinct simultaneous contacts. Unlisted pairs cannot collide. Overlapping contacts defined on different element pairs can still duplicate a hit at a shared boundary.
+
+Version 1 JSON and YAML support this configuration with both dense and sparse cable models. Run `bun examples/ancf-crossing.ts 2 1` to [simulate two free cables](../../examples/ancf-crossing.ts). The lower cable initially rests along x. The upper cable approaches it along −z. Both change shape and exchange momentum.
+
+- `closestAncfCablePair(model, a, b)` returns centerline `distance` and, for each side, its element, parameter and position. The query works without contact settings.
+- Inspect `model.lastSelfContact` after a successful solve or `response.selfContact` in a response query. Each reported point has a `pair` index, a normal from A to B, overlap, force magnitude along the normal, slip and power terms. Each side reports its actual force and bending moment about the centerline. The combined generalized `load` includes both sides and all crossings. When using spherical probes too, sum `lastContact.load` and `lastSelfContact.load` for the total cable contact load.
+- The pressure and friction parameters, sparse solvers, adaptive restrictions and response conventions follow those of the spherical probes. Both sides use `cableRadius`. All configured pairs also participate in `stepCoupledAncfCable` when the same network is bound to rigid bodies. Failed trials leave the last accepted force reports intact.
+
+### Geometry and angular balance
+
+For each span pair, the difference Δ = r_B − r_A is a bicubic surface with sixteen Bézier controls. The solver first minimizes the four boundary curves using the quintic point-to-curve equation. Interior Newton iterations supply candidate minima. Recursive subdivision and separating planes of the control hulls bound the remaining search to a distance tolerance of 2 × 10⁻¹² times the largest difference control norm. A sweep interpolates the same sixteen controls from the preceding accepted configuration. It rejects a hidden strike between clear endpoints or excessive overlap. Search and sweep work can grow with the product of the two patch sizes. Subdivide long spans when the search budget is exhausted.
+
+A contact needs an isolated nearest pair. Parallel spans with a continuum of equal closest points have no unique point-load solution. Such an active contact, a singular friction frame or a degenerate interior projection can cause a solve to fail. The tangent is local to the selected elements, endpoint constraints and slip branch. It includes the variation of both closest material coordinates from the two stationarity conditions. It can jump at a switch. This formulation supplies neither distributed line pressure nor automatic all-pairs self-collision.
+
+To evaluate slip without introducing twist coordinates, fit a common angular velocity Ω to the two slopes. With unit tangents tᵢ, normal n, centerline separation d, relative material velocity v = v_B − v_A and P(x) = I − x xᵀ for a unit vector x, use
+
+```text
+λ = max(0, 1 − |t_A × t_B|² / 0.04)²
+G = P(t_A) + P(t_B) + λ P(n)
+G Ω = t_A × ṫ_A + t_B × ṫ_B + λ n × v / d
+relative point velocity = v − Ω × Δ .
+```
+
+The last term uses the rotating line of centers to constrain missing spin for nearly parallel slopes. The threshold is a model choice. Apply the pressure and Coulomb law above to obtain F. The transpose of the velocity map gives the work-conjugate loads
+
+```text
+G m = F × Δ
+force_B = F + λ m × n / d
+force_A = −force_B
+gᵢ = m × sᵢ / (sᵢ · sᵢ)
+load on group j of side i = Nⱼ forceᵢ + Nⱼ′ gᵢ .
+```
+
+Here sᵢ is the unnormalized material slope on side i. The moments sᵢ × gᵢ cancel the net moment of the force pair. The rotation fit removes any common rigid spin from slip. This preserves instantaneous contact power and keeps each couple perpendicular to its own slope. For nearly parallel directions the correction can reduce effective tangential resistance. The model ignores twist and has no retained tangential history.
+
+[Mechanical tests](../../functions/tests/ancf-pairs.test.ts) check curved and competing minima, simultaneous crossings on a folded strand, guided-beam compliance, virtual work, implicit tangents, momentum balance, mixed sphere coupling and rollback. With no external load, backward Euler balances linear impulses and angular impulses taken at the final configuration. Angular momentum about the origin also changes by the discrete transport term h Σ v₁ × p₀, with p₀ = M v₀ and the sum taken over both position and slope triples.
 
 ## Project Chrono 10.0.0 measurements
 
@@ -91,3 +146,21 @@ Start the sphere at (0.72, 0, 0.076) m with velocity (0, 0, −1) m/s over a str
 | 4 | 0.345601 / 0.499335 | 0.391418 / 0.492041 | 0.417553 / 0.488710 |
 
 Maximum absolute component differences across 72 samples were 12.267 N, 0.002670 m in sphere position, 0.218012 m/s and 0.008398 m in tip position. With one span and 1 ms steps, PhysJS first develops significant force at 2 ms (12.267 N) while Chrono first reports contact at 3 ms. PhysJS uses an implicit endpoint force with cubic position and slope loads. The native client uses linearized integration and straight contact segments. Refining time alone leaves a large difference for a single span. These comparisons measure discretization differences and do not establish equivalent trajectories. Default tests limit the transient check to the first three coarsest steps. Run all nine argument pairs of the example to inspect the full 525-step comparison.
+
+### Two flexible strands
+
+A second [independent Chrono capture](../../functions/tests/fixtures/chrono-cable-pairs.csv) uses the same stepper, section and contact material with two one-metre ANCF strands and no rigid bodies. The lower strand A has n elements along x or follows the arch above. The upper strand B has 2n elements at equal intervals on a straight line through the recorded center at the recorded xy angle. Both have 0.025 m collision radius. Chrono assigns 1 kg contact mass to each contactable, giving effective cₙ = 20 and cₜ = 5 with the same Gₙ and Gₜ. Sum `GetContactableForce` over each surface after every recorded step.
+
+With `ChContactSurfaceSegmentSet` on both strands, this Chrono 10.0.0 Bullet build reported zero hits across 84 observations. These include straight crossings on separate meshes (type 0), both strands sharing a mesh (type 3) and moving strands on separate meshes (type 2). This observation applies to this collision setup. For a positive control retain the segments on A and put the central node of B in a `ChContactSurfaceNodeCloud`. The [reference tests](../../functions/tests/ancf-pairs-chrono.test.ts) use this second setup to compare forces.
+
+- The 24 straight controls (type 4) use 10⁹ kg nodal masses. They include an oblique crossing, approach, unloading, capped slip and two step sizes. Against the instantaneous two-cubic law, the maximum difference in any of six force components was 8.20 × 10⁻⁶ N.
+- The ten curved controls (type 5) place the central node 0.04 m above the crest or r(0.37). With a single lower span, the native node-to-chord control misses both crossings. With 2, 4, 8 or 16 lower spans, native crest contact gives two hits totaling 100.000016 N. PhysJS gives one 50 N vertical load in each of the ten configurations.
+- In free motion (type 6), omit the additional masses. B starts parallel to y at (0.37, 0, 0.051) m moving at −1 m/s along z. Sample at the same eight times as the rigid strike. Use the nine combinations of n and steps per millisecond in the crossing example. PhysJS uses dense dynamics for n = 1 and sparse otherwise. The table gives maximum absolute component differences over the eight samples of each 0.25 ms run.
+
+| Lower / upper elements | Force (N) | Tip A position (mm) | Tip B position (mm) | Tip A speed component (m/s) | Tip B speed component (m/s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 / 2 | 31.0831 | 9.6540 | 0.2944 | 1.05933 | 0.06818 |
+| 2 / 4 | 14.2801 | 2.4954 | 0.0868 | 0.23891 | 0.00756 |
+| 4 / 8 | 9.3038 | 0.7160 | 0.0475 | 0.08417 | 0.01883 |
+
+The upper node tracks one material point. The cubic crossing can slide on both sides, and the nodal forces and slope couples differ from a chord-based load. The implicit force also activates earlier in the coarsest time step. Across all 72 moving observations, the largest lower-tip component difference was 10.025 mm at n = 1 and 1 ms. Refining the mesh reduced the measured differences in lower-tip displacement, with appreciable trajectory and force discrepancies remaining. These are comparisons of distinct contact discretizations. The short test covers the first three steps of the coarsest mesh.

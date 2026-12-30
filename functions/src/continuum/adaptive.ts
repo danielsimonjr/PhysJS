@@ -257,8 +257,13 @@ export function stepAdaptive(
   if (options.contactEnergyTolerance !== undefined)
     scalar('contactEnergyTolerance', options.contactEnergyTolerance);
   const cableContact =
-    (s.type === 'ancf-cable' || s.type === 'sparse-ancf-cable') && s.sphereContact;
-  if (cableContact && cableContact.shearStiffness)
+    (s.type === 'ancf-cable' || s.type === 'sparse-ancf-cable') &&
+    (s.sphereContact || s.selfContact) &&
+    s;
+  if (
+    cableContact &&
+    (cableContact.sphereContact?.shearStiffness || cableContact.selfContact?.shearStiffness)
+  )
     throw new RangeError('One-step cable shear requires fixed time steps');
   const shellPlastic = isSpatial(s) && 'plasticHistory' in s && s.plasticHistory.length > 0;
   const selfContact = isSpatial(s) && 'interfaces' in s && !!(s.selfContact || s.sphereContact);
@@ -465,11 +470,13 @@ export function stepAdaptive(
   if (finitePlastic(s) && finitePlastic(accepted)) s.history = accepted.history;
   if (
     (s.type === 'ancf-cable' || s.type === 'sparse-ancf-cable') &&
-    (accepted.type === 'ancf-cable' || accepted.type === 'sparse-ancf-cable') &&
-    accepted.sphereContact
+    (accepted.type === 'ancf-cable' || accepted.type === 'sparse-ancf-cable')
   ) {
-    s.sphereContact = accepted.sphereContact;
-    s.lastContact = accepted.lastContact!;
+    if (accepted.sphereContact) {
+      s.sphereContact = accepted.sphereContact;
+      s.lastContact = accepted.lastContact!;
+    }
+    if (accepted.lastSelfContact) s.lastSelfContact = accepted.lastSelfContact;
   }
   if (isSpatial(accepted)) spatial!.commit(accepted);
   s.time = end;

@@ -41,7 +41,7 @@ Static `steps` ramp loads from `previousLoad` to `load`. Successful equilibrium 
 
 The dense path allows 256 nodes and uses MathTS LU. The sparse path assembles only free coordinates in each Newton correction and checks the residual of MathTS MINRES with Jacobi scaling by default. Sparse response queries assemble the full CSR tangent. Refine both time and mesh, especially for large stiffness ratios or high curvature. Provide sufficient static supports. The solver can encounter singular tangents near buckling. Curvature is undefined where r′ vanishes. Subdivision of quadratic derivative bounds rejects unresolved or vanishing tangents anywhere in an evaluated element, including between quadrature points. It tests individual configurations only.
 
-Use [spherical contact probes](ANCF_CONTACT.md) for sliding loads, impact and two-way reactions with rigid bodies. This formulation omits transverse shear, torsion, section rotary inertia, permanent set, self-collision and follower loads. Gravity and point masses are supported.
+Use [spherical probes and pairs of cable patches](ANCF_CONTACT.md) for sliding loads, impact, two-way reactions with rigid bodies and self-contact between selected folds. This formulation omits transverse shear, torsion, section rotary inertia, permanent set, automatic self-contact discovery and follower loads. Gravity and point masses are supported.
 
 ## Choosing the elastic reference
 
@@ -75,7 +75,7 @@ The bending strain is curvature magnitude k. A rigid spin or a pure change in be
 
 `ancfCableResponse(model, displacement?, velocity?)` and its sparse equivalent combine the elastic gradient and material `dampingForce` in `internal`. Inputs default to the current state. `materialPower` is the nonnegative power loss in W. `tangent` holds the derivative at fixed velocity. `dampingMatrix` holds D when material damping is enabled. Neither matrix includes inertia or mass-proportional damping. The section query also gives `strainRate`, `curvatureRate`, `viscousAxialForce` and `viscousBendingMoment`.
 
-Implicit stages evaluate the rate at the trial velocity and add D/h to the position tangent for stage duration h. The resulting matrix is generally nonsymmetric. For a sparse dynamic step with any positive `alphaDamp` or a `sphereContact` configuration, use the sparse LU controls `linear.ordering` and `linear.maxRefinements`. Other sparse cable solves use MINRES. Both support residual tolerances. Static solves ignore the current velocity. A fixed setup offset remains active, including any contribution from the initial velocity.
+Implicit stages evaluate the rate at the trial velocity and add D/h to the position tangent for stage duration h. The resulting matrix is generally nonsymmetric. For a sparse dynamic step with any positive `alphaDamp` or a `sphereContact` or `selfContact` configuration, use the sparse LU controls `linear.ordering` and `linear.maxRefinements`. Other sparse cable solves use MINRES. Both support residual tolerances. Static solves ignore the current velocity. A fixed setup offset remains active, including any contribution from the initial velocity.
 
 ## Project Chrono 10.0.0 controls
 

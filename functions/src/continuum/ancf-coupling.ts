@@ -127,6 +127,7 @@ export function stepCoupledAncfCable(
         })),
       };
       cable.lastContact = s.lastContact!;
+      if (s.lastSelfContact) cable.lastSelfContact = s.lastSelfContact;
       cable.time = s.time;
     };
   });

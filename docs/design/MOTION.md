@@ -389,7 +389,7 @@ const relaxed = getJointReaction(world, weld);    // force X about 11.09 N
 ```
 
 - `box2DJointEvents` reads a snapshot of the last completed ordered step. It returns one record per qualifying joint in handle order with `step`, `joint`, `force` in N and `torque` in N·m. The two loads are magnitudes. A joint qualifies when either supplied threshold is met or exceeded. Thresholds must be finite and nonnegative. Omit the map to inspect all solved joints, including zero loads. An empty map selects none. Calling this function leaves the reports available. It is separate from `drainEvents` and does not detach a joint.
-- `getJointReaction` gives the final signed force and couple after the velocity correction. The ordinary `breakForce` and `breakTorque` checks still use this reaction. Box2D's revolute event torque excludes the independent angular spring. Reaction readback can include the spring contribution.
+- `getJointReaction` gives the final signed force and couple after the velocity correction. The ordinary `breakForce` and `breakTorque` checks still use this reaction. In ordered mode the hinge torque and prismatic force exclude the independent axial spring. Use `getJointReaction(world, joint, 'spring')` for that contribution. Wheel reactions include suspension force.
 - Pass the hooks on each step. The default contact response uses 30 Hz, damping ratio 10, a recovery speed cap of 3 m/s, two restitution passes and propagation off. Override these with `hertz`, `dampingRatio`, `maxSpeed`, `restitutionIterations` and `propagate`. Joint recovery defaults to 60 Hz and damping ratio 2. The step's `jointResponse` map can override them per joint.
 - Snapshots preserve the assignments, compression loads and relaxed joint impulses. Reapply the hooks after restoring. Skipping the hooks returns to ordinary PhysJS scheduling and clears the ordered reports. The recording importer keeps its own [joint event and weld policies](DIAGNOSTICS.md#common-joint-tuning-and-threshold-events).
 
@@ -397,9 +397,28 @@ const relaxed = getJointReaction(world, weld);    // force X about 11.09 N
 
 Each manifold or joint is one item in a 24-colour graph. Items in a regular colour cannot share a dynamic body. The solver reserves surviving assignments before inserting new items. Dynamic pairs take the first available colour from 0 through 19. A pair with a static or kinematic endpoint takes the last free colour from 22 down to 1. Overflow uses colour 23 and runs first. This follows the [Box2D 3.2.0 constraint graph](https://github.com/erincatto/box2d/blob/v3.2.0/src/constraint_graph.c). New joints precede new contacts, which use PhysJS detection order. Group assignments can differ when native allocation, sleeping or filtering changes insertion order.
 
-One ordered call performs one biased sweep, integrates motion and relaxes the constraints in the same order. It replaces the ordinary iteration count for that call. Each manifold relaxes its normal loads before rolling and sliding friction. Joint anchors use the integrated poses in the second sweep. Restitution limits the returned impulse to the coefficient times the available compression, including any additional compression during propagation. Warm starting reuses compatible relaxed impulses. Turning it off retains the graph order.
+By default one ordered call performs one biased sweep, integrates motion and relaxes the constraints in the same order. It replaces the ordinary iteration count for that call. Each manifold relaxes its normal loads before rolling and sliding friction. Joint anchors use the integrated poses in the second sweep. Restitution limits the returned impulse to the coefficient times the available compression, including any additional compression during propagation. Warm starting reuses compatible relaxed impulses. Turning it off retains the graph order.
 
-This mode targets discrete 2D rigid worlds with `fixed`, `distance` and `revolute` joints. `filter` joints and external `spring` loads can coexist. Other joint families, mimic and shaft couplings, cone friction and extra per-body sweeps or substeps are rejected. The tests cover velocity motors and rigid locks. Servo, stop and explicit spring settings retain PhysJS row construction. The graph uses scalar arithmetic and individual calls refresh collision geometry. A sequence of calls can therefore differ from one native step with several internal substeps. Sensor timing and continuous impact scheduling keep their existing PhysJS behavior.
+This mode supports discrete 2D rigid worlds with `fixed`, `distance`, `revolute`, `prismatic` and `wheel` joints. A prismatic joint first solves its spring, drive and stops along the guide, then couples the transverse constraint and angular lock in a two-axis solve. A wheel applies its angular motor before suspension, travel stops and transverse constraint. `filter` joints and external `spring` loads can coexist. Other joint families, mimic and shaft couplings, cone friction and extra per-body sweeps or substeps are rejected.
+
+### Multiple substeps per contact update
+
+Set `substeps` to a positive integer to keep the current contact graph through several integration passes. For example, with the world and subscriptions above, advance a single frame and inspect the first crossing for each joint.
+
+```ts
+const fourPasses = box2DContactHooks(world, { substeps: 4 });
+step(world, 0.01, fourPasses);
+for (const { joint, step, substep, force, torque } of box2DJointEvents(world, limits)) {
+  console.log(joint, step, substep, force, torque);
+}
+```
+
+- Detection, `filter`, `preSolve`, pair transitions and sleeping run once per frame. Force and torque act throughout the interval. Position targets interpolate to each boundary. Contact normals and moment arms stay fixed while the solver recomputes separation from the moving local witnesses. Angular integration uses a normalized increment and caps free spin at π / (4 × frame duration) rad/s before applying constraint impulses.
+- Every pass uses the previous relaxed impulses, even when `warmStart: false` prevents carry between frames. Restitution runs at the end with compression accumulated over the frame. Hit and force events combine all substep impulses. The force denominator is the outer duration. `world.time` and `world.steps` advance once.
+- `postSolve` receives each point per pass, including `substep.offset` and `substep.dt` in seconds, after the whole frame commits. `profile` receives one summary with point, row and job totals. The ordinary stepper, WASM steppers and worker pool use the same schedule.
+- When `substeps > 1`, `box2DJointEvents` includes a one-based `substep`. It returns the first qualifying load for each joint, sorted by handle. Omitting the subscription map selects the first solved load. A snapshot preserves the latest frame's samples, so different thresholds can be tested after restoring. This costs one sample per solved joint per pass. `getJointReaction` reads the final relaxed pass. Break limits are evaluated after each pass.
+
+Each new call to `step` refreshes the geometry. Several individual calls can give different results from one call with several substeps, especially near a new impact or a contact that disappears during motion. The fixed graph cannot discover a new pair outside the contact margin until the next call. Continuous impact detection and sensors retain PhysJS timing. Servo, stop prediction and explicit spring settings use PhysJS row construction. Rotation, moving guide mass, friction and limit transitions can diverge from native arithmetic.
 
 ### Box2D 3.2.0 impact measurements
 
@@ -416,3 +435,21 @@ All 160 occupied-colour masks and all 180 subscription decisions agreed, includi
 | Joint torque | 0.0004 N·m | 0.0004 N·m |
 
 The largest position difference occurs with the pivot 0.15 m above the line through two moving disk centres. These results measure short impacts. Large turns, long contact chains, multiple points per manifold and mixed loading can amplify differences in collision geometry and integration.
+
+### Box2D 3.2.0 four-substep measurements
+
+The [substep tests](../../functions/tests/box2d-substeps.test.ts) compare [260 native frames](../../functions/tests/fixtures/box2d-substeps.txt) from 26 scenes. Each outer step lasts 10 ms, split into four 2.5 ms passes. The first 16 scenes repeat the impacts above. Additional cases include rails driven at 0.75 m/s with a 35 N cap, 3 Hz wheel suspensions driven at 3 rad/s with a 2 N·m cap, and strikers separated by gaps of 2.5 to 17.5 mm.
+
+The public C API gives the joint ID once per qualifying frame. To infer timing, each trial repeats prior frames, then advances the final frame for one through four passes, retaining the first prefix that reports the joint. The shorter trials keep the same 2.5 ms pass duration. This assumes frame-dependent limits do not engage. All reaction and trajectory comparisons use full frames.
+
+All 260 occupied-colour masks and 300 threshold decisions agreed, including 100 notifications and their inferred first passes. A striker at 2 m/s crossed the 20 N threshold on pass one, two, three or four as the starting gap increased. Two linked disks 12.5 mm away triggered both joints on pass three. Giving the rear disk an extra 1 m/s triggered the moving joint on pass one while the grounded joint still triggered on pass three.
+
+| Upper bound on absolute component differences | Aligned prismatic stop | Other 25 scenes |
+| --- | ---: | ---: |
+| Position | 21 µm | 2 µm |
+| Linear velocity | 0.004 m/s | 0.00015 m/s |
+| Angular speed | 0.00035 rad/s | 0.00035 rad/s |
+| Joint force | 0.016 N | 0.016 N |
+| Joint torque | 0.00021 N·m | 0.00021 N·m |
+
+The first 16 scenes stayed below 0.001 N force error. The aligned rail reached its lower travel stop near frame seven and produced the largest velocity difference. The moving wheel produced the largest force difference. These bounds describe the sampled initial conditions.

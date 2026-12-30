@@ -1,26 +1,44 @@
 /** Live Box2D-style mixed constraint scheduling. The graph outlives a step
- * only as plain handle keys, colour numbers and the last relaxed impulses. */
+ * as handle keys, colour numbers, relaxed impulses and reaction samples. */
 import {
   BODY_TYPES,
   type JointRecord,
   type JointHandle,
   type World,
 } from '@danielsimonjr/physjs-core';
+import type { PlanarFrame } from '../world/box-frame';
 import { validateResponse, type ContactResponse } from './contact-response';
 import type { JointResponse, Row, SolverBatch, SolverBody, StepHooks } from './solver';
 
 const ordered = Symbol('ordered planar response');
-type Settings = ContactResponse & { readonly [ordered]?: true };
+const frame = Symbol('planar frame');
+type Settings = ContactResponse & { readonly [ordered]?: number; readonly [frame]?: PlanarFrame };
+export function planarSubsteps(response?: Settings) {
+  return response?.[ordered] ?? 1;
+}
+export function currentFrame(response?: Settings) {
+  return response?.[frame];
+}
+export function framedResponse(response: ContactResponse, active: PlanarFrame): Settings {
+  return {
+    ...response,
+    [frame]: active,
+    restitutionIterations: active.index + 1 === active.count ? response.restitutionIterations : 0,
+  };
+}
 export function isPlanar(response?: Settings) {
-  return response?.[ordered] === true;
+  return response?.[ordered] !== undefined;
 }
 
 /** Live contact tuning. Joint recovery defaults to 60 Hz and damping ratio 2.
  * Use the step's jointResponse map for individual overrides. */
-export type Box2DContactOptions = Partial<Omit<ContactResponse, 'frictionAfterMotion'>>;
+export type Box2DContactOptions = Partial<Omit<ContactResponse, 'frictionAfterMotion'>> & {
+  /** Positive integer solves per detection and reporting interval. Defaults to one. */
+  readonly substeps?: number;
+};
 
 /** Select one ordered compression sweep, integration, then ordered relaxation
- * for 2D contacts, fixed, revolute and distance joints. */
+ * for 2D contacts, fixed, revolute, distance, wheel and prismatic joints. */
 export function box2DContactHooks(world: World, options: Box2DContactOptions = {}): StepHooks {
   const response: Settings = {
     hertz: options.hertz ?? 30,
@@ -29,7 +47,7 @@ export function box2DContactHooks(world: World, options: Box2DContactOptions = {
     restitutionIterations: options.restitutionIterations ?? 2,
     propagate: options.propagate ?? false,
     frictionAfterMotion: true,
-    [ordered]: true,
+    [ordered]: options.substeps ?? 1,
   };
   validateResponse(response);
   validatePlanar(world, response);
@@ -38,6 +56,9 @@ export function box2DContactHooks(world: World, options: Box2DContactOptions = {
 
 export function validatePlanar(world: World, response: ContactResponse) {
   if (!isPlanar(response)) return;
+  const count = planarSubsteps(response);
+  if (!Number.isSafeInteger(count) || count < 1)
+    throw new RangeError('invalid Box2D substep count');
   if (
     world.dims !== 2 ||
     !response.frictionAfterMotion ||
@@ -54,7 +75,12 @@ export function validatePlanar(world: World, response: ContactResponse) {
   )
     throw new RangeError('Box2D contact ordering does not support shaft couplings');
   for (const j of world.joints.byHandle.values())
-    if (!['fixed', 'revolute', 'distance', 'filter', 'spring'].includes(j.type) || j.mimic)
+    if (
+      !['fixed', 'revolute', 'distance', 'prismatic', 'wheel', 'filter', 'spring'].includes(
+        j.type
+      ) ||
+      j.mimic
+    )
       throw new RangeError('unsupported joint for Box2D contact ordering: ' + j.type);
 }
 
@@ -67,6 +93,8 @@ export interface Box2DJointThreshold {
 /** Magnitudes sampled before removing the positional correction. */
 export interface Box2DJointEvent {
   readonly step: number;
+  /** First qualifying pass, one-based. Present for multi-substep frames. */
+  readonly substep?: number;
   readonly joint: JointHandle;
   readonly force: number;
   readonly torque: number;
@@ -90,15 +118,22 @@ export function box2DJointEvents(
   const state = world.solver.box2D;
   if (!state || state.step !== world.steps) return [];
   const events: Box2DJointEvent[] = [];
-  for (const [joint, { force, torque }] of state.joints) {
+  const matches = (joint: JointHandle, force: number, torque: number) => {
     const entry = thresholds?.get(joint);
-    if (
+    return (
       !thresholds ||
       force >= (entry?.forceThreshold ?? Infinity) ||
       torque >= (entry?.torqueThreshold ?? Infinity)
-    )
-      events.push({ step: state.step, joint, force, torque });
-  }
+    );
+  };
+  if (state.history) {
+    for (const [joint, loads] of state.history) {
+      const trigger = loads.find((load) => matches(joint, load.force, load.torque));
+      if (trigger) events.push({ step: state.step, joint, ...trigger });
+    }
+  } else
+    for (const [joint, { force, torque }] of state.joints)
+      if (matches(joint, force, torque)) events.push({ step: state.step, joint, force, torque });
   return events.sort((a, b) => a.joint - b.joint);
 }
 
@@ -144,7 +179,8 @@ export class PlanarGraph {
   constructor(
     private readonly world: World,
     private readonly dt: number,
-    tuning?: StepHooks['jointResponse']
+    tuning?: StepHooks['jointResponse'],
+    private readonly internal = false
   ) {
     const old = world.solver.box2D;
     this.previous = old?.step === world.steps ? old : undefined;
@@ -189,7 +225,7 @@ export class PlanarGraph {
     // occur between steps. Never warm start that reconnected joint.
     const previous = joint.reaction && this.previous?.joints.get(handle);
     const carry =
-      this.world.solver.options?.warmStart !== false && previous?.key === key
+      (this.internal || this.world.solver.options?.warmStart !== false) && previous?.key === key
         ? previous.impulses
         : undefined;
     for (const [i, row] of rows.entries()) {
@@ -287,12 +323,13 @@ export class PlanarGraph {
       let x = 0,
         y = 0,
         z = 0;
-      const hinge = this.world.joints.byHandle.get(joint.handle)?.type === 'revolute';
+      const kind = this.world.joints.byHandle.get(joint.handle)?.type;
       for (const row of rows) {
+        if (kind === 'prismatic' && row.component === 'spring') continue;
         x += row.linear[0]! * row.impulse;
         y += row.linear[1]! * row.impulse;
         // Box2D excludes the revolute spring from its reported axial torque.
-        const hingeSpring = hinge && row.component === 'spring';
+        const hingeSpring = kind === 'revolute' && row.component === 'spring';
         if (!hingeSpring && !row.linear[0] && !row.linear[1] && !row.linear[2])
           z += row.angularB[2]! * row.impulse;
       }

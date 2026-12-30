@@ -20,7 +20,8 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { groupsMatch } from '../collision/broadphase';
 import { partition } from '../dynamics/islands';
-import { validatePlanar } from '../dynamics/box-planar';
+import { PlanarFrame } from './box-frame';
+import { validatePlanar, planarSubsteps, currentFrame } from '../dynamics/box-planar';
 import { validateResponse } from '../dynamics/contact-response';
 import { planContacts } from '../collision/contacts';
 import { INTEGRATORS, positionModel } from '../dynamics/integrators';
@@ -102,15 +103,25 @@ export function stepWithPhases(
   initiators?: ReadonlySet<BodyHandle>,
   pair?: PairProjector
 ): void {
+  const multistep = !initiators && planarSubsteps(hooks?.contactResponse) > 1;
   const localRates = !initiators && hasIslandSubsteps(world);
   // Heating a second pack can overflow after solving the first. Publish
   // mechanical and thermal state together, before any reporting callbacks.
   const transactional =
     localRates ||
+    multistep ||
     (world.joints.clutches && [...world.joints.clutches.values()].some((c) => c.thermal));
   const trial = transactional ? structuredClone(world) : world;
   let report: () => void;
-  if (localRates) report = beginIslandStep(trial, dt, velocity, position, hooks, undefined, pair);
+  if (multistep) {
+    const plan = beginPlanarFrame(trial, dt, velocity, position, hooks!);
+    for (let i = 0; i < plan.count; i++) {
+      const pending = plan.begin(i);
+      solveRows(pending.batch, pair);
+      pending.finish()();
+    }
+    report = plan.finish();
+  } else if (localRates) report = beginIslandStep(trial, dt, velocity, position, hooks, undefined, pair);
   else {
     const pending = beginStep(trial, dt, velocity, position, hooks, initiators);
     solveRows(pending.batch, pair);
@@ -121,6 +132,33 @@ export function stepWithPhases(
     Object.assign(world, trial);
   }
   report();
+}
+
+/** Detect and filter once. The controller holds the initial anchors,
+ * forces, graph history and reports across all phases of this frame. */
+export function beginPlanarFrame(
+  trial: World,
+  dt: number,
+  velocity: typeof step = advanceVelocity,
+  position: typeof step = advancePosition,
+  hooks: StepHooks,
+  collision = localDetection(trial, dt, hooks)
+) {
+  const { detection } = collision;
+  const selected = selectContacts(trial, detection.manifolds, hooks);
+  const frame = new PlanarFrame(trial, dt, hooks, selected.solving);
+  updateTouching(trial, selected.manifolds);
+  return {
+    count: frame.count,
+    begin(i: number) {
+      return beginStep(trial, frame.h, velocity, position, frame.begin(i), undefined, {
+        ...collision,
+        selected,
+        start: i && hooks.profile ? performance.now() : collision.start,
+      });
+    },
+    finish: () => frame.finish(),
+  };
 }
 
 /** Solve on a private world and defer callbacks until the outer step commits. */
@@ -352,7 +390,9 @@ export function beginStep(
       move();
     }
     solve.finish();
-    queueContactReports(world, solve.batch.points, dt);
+    const frame = currentFrame(hooks?.contactResponse);
+    if (frame) frame.record(solve.batch.points);
+    else queueContactReports(world, solve.batch.points, dt);
     if (!relax) move();
     finishTargets(world);
     flattenBodies(world);

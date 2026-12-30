@@ -45,6 +45,7 @@ import {
   makeRow,
   applyImpulse,
   coupleAnchorRows,
+  couplePlanarGuide,
   coupledRow,
   pointRow,
   rowSpeed,
@@ -812,7 +813,17 @@ function jointRows(
         }
     }
     if (ordered && spring) {
-      const block = [...angular, ...linear];
+      const arrange = (spin: Row[], translation: Row[]) => {
+        if (joint.type !== 'prismatic' && joint.type !== 'wheel') return [...spin, ...translation];
+        // Of the two transverse rows only one lies in the XY plane.
+        const transverse = translation.slice(0, 2).find((r) => Math.abs(r.linear[2]!) < 0.5)!;
+        const travel = translation.slice(2);
+        if (joint.type === 'wheel') return [...spin, ...travel, transverse];
+        const rotation = spin[2]!;
+        couplePlanarGuide(transverse, rotation);
+        return [...travel, transverse, rotation];
+      };
+      const block = arrange(angular, linear);
       ordered.addJoint(handle, joint, block, spring.gain, (nextA, nextB) => {
         // Read the final wrench in the moved frame. In particular, a tether
         // force acts along the new separation of its two local anchors.
@@ -820,7 +831,7 @@ function jointRows(
         const nextAngular = ANGULAR_ROWS[modes.angular](joint, nextA, nextB, dt, 0);
         linear.splice(0, linear.length, ...nextLinear);
         angular.splice(0, angular.length, ...nextAngular);
-        return [...nextAngular, ...nextLinear];
+        return arrange(nextAngular, nextLinear);
       });
       rows.push(...block);
     } else if (weld && spring)
@@ -850,6 +861,12 @@ function jointRows(
               const part = (parts[row.component] ??= { force: [0, 0, 0], torque: [0, 0, 0] });
               part[key] = add(part[key], contribution);
             }
+            if (
+              ordered &&
+              row.component === 'spring' &&
+              (joint.type === 'prismatic' || joint.type === 'revolute')
+            )
+              return total;
             return add(total, contribution);
           },
           [0, 0, 0]

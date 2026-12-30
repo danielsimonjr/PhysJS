@@ -57,7 +57,7 @@ import {
   totalResistance,
   type RollingBlock,
 } from './rolling';
-import { isPlanar, PlanarGraph } from './box-planar';
+import { currentFrame, isPlanar, PlanarGraph } from './box-planar';
 import { NormalResponse, type ContactResponse } from './contact-response';
 
 /** One combine function per `CombineRule`. */
@@ -103,6 +103,8 @@ export interface Row {
   readonly mass: number;
   /** Another (already scaled) Jacobian pair sharing this row's impulse. */
   readonly coupled?: Row;
+  /** Symmetric inverse mass (xx, xy, yy) for adjacent rail and spin rows. */
+  planarBlock?: readonly [number, number, number];
   /** A plain ordinal survives island partitioning and worker cloning. */
   planar?: { order: number; gain?: number; normal?: true };
   /** First row of three consecutive Cartesian anchor constraints only. */
@@ -609,8 +611,11 @@ export function prepareConstraints(
 ) {
   const { iterations, baumgarte, slop, restitutionThreshold, warmStartRadius } =
     world.solver.options ?? SOLVER_DEFAULTS;
-  const warmStart = world.solver.options?.warmStart ?? true;
-  const planar = isPlanar(response) ? new PlanarGraph(world, dt, jointResponse) : undefined;
+  const frame = currentFrame(response);
+  const warmStart = !!frame || (world.solver.options?.warmStart ?? true);
+  const planar = isPlanar(response)
+    ? new PlanarGraph(world, dt, jointResponse, !!frame?.index)
+    : undefined;
   const relaxation = response && new NormalResponse(dt, response, world.dims);
   const bodies = new Map<number, SolverBody>();
   const bodyOf = (handle: BodyHandle) => {
@@ -701,8 +706,10 @@ export function prepareConstraints(
       warmStart && (rolling || spinning || coefficient || patch) ? [] : undefined;
     const rows = m.points.map((point, index): PointRows => {
       const source = patch?.sources[index] ?? m;
-      const penetration = patch ? point.depth + patch.restOffset : point.depth;
-      const depth = patch?.moving && Math.abs(penetration) < 1e-12 ? 0 : penetration;
+      const sample = frame?.anchors.get(point.position);
+      const travel = sample?.travel ?? 0;
+      const penetration = patch ? point.depth + patch.restOffset : point.depth - travel;
+      const depth = (patch?.moving || frame) && Math.abs(penetration) < 1e-12 ? 0 : penetration;
       const stiffness = world.solver.options?.contactStiffness;
       const damping = world.solver.options?.contactDamping ?? 0;
       const compliance =
@@ -723,7 +730,15 @@ export function prepareConstraints(
         }
         return Math.max(bounce, recovery);
       };
-      const unilateral = patchRow(a, b, normal, point.position, normalTarget, arms?.[index]);
+      const unilateral = patchRow(
+        a,
+        b,
+        normal,
+        point.position,
+        normalTarget,
+        sample?.arms ?? arms?.[index]
+      );
+      if (sample) approachSpeed = sample.approachSpeed;
       const compliant = relaxation
         ? relaxation.prepare(
             unilateral,
@@ -731,7 +746,8 @@ export function prepareConstraints(
             restitution,
             approachSpeed,
             restitutionThreshold,
-            fixed
+            fixed,
+            sample?.normal.impulse
           )
         : compliance > 0 && unilateral.mass > 0
           ? { ...unilateral, mass: 1 / (1 / unilateral.mass + compliance), softness: compliance }
@@ -741,8 +757,8 @@ export function prepareConstraints(
         const recycled = patch?.recycled?.[index];
         const current: CachedImpulse = {
           position: point.position,
-          localA: recycled?.localA ?? anchor(a, point.position),
-          localB: recycled?.localB ?? anchor(b, point.position),
+          localA: sample?.localA ?? recycled?.localA ?? anchor(a, point.position),
+          localB: sample?.localB ?? recycled?.localB ?? anchor(b, point.position),
           ...(patch &&
             patch.restOffset !== 0 && {
               meshAnchor: recycled?.meshAnchor ?? {
@@ -796,7 +812,7 @@ export function prepareConstraints(
             t1,
             center ?? point.position,
             () => (belt ? dot(belt, t1) : 0),
-            centralArms
+            sample?.arms ?? centralArms
           ),
           patchRow(
             a,
@@ -804,7 +820,7 @@ export function prepareConstraints(
             t2,
             center ?? point.position,
             () => (belt ? dot(belt, t2) : 0),
-            centralArms
+            sample?.arms ?? centralArms
           ),
         ],
         friction,
@@ -964,6 +980,10 @@ export function prepareConstraints(
               speed(index) {
                 const point = points[index]!;
                 if (!planar && !point.centralPatch) return;
+                if (frame) {
+                  const sample = frame.anchors.get(point.position)!;
+                  return (frame.travel(sample) - sample.travel) / dt;
+                }
                 // A finite turn changes the contact gap even when the first-order
                 // projection of a corner's angular velocity is zero.
                 const { a, b, linear } = point.normal;
@@ -1230,6 +1250,22 @@ function biasedDelta(delta: number, impulse: number, gain: number) {
   return gain === 0 ? 0 : delta - (delta + impulse) / (1 + gain);
 }
 
+/** The slider's transverse impulse and locking torque are a 2x2
+ * block at the moving anchor. Fall back to separate axes on singular rows. */
+export function couplePlanarGuide(transverse: Row, spin: Row) {
+  if (!transverse.mass || !spin.mass) return;
+  const k =
+    dot(transverse.angularA, applyInverseInertia(transverse.a, spin.angularA)) +
+    dot(transverse.angularB, applyInverseInertia(transverse.b, spin.angularB));
+  const det = 1 - k * k * transverse.mass * spin.mass;
+  if (k !== 0 && det > 1e-10)
+    transverse.planarBlock = [
+      transverse.mass / det,
+      (-k * transverse.mass * spin.mass) / det,
+      spin.mass / det,
+    ];
+}
+
 /** Evaluate two independent scalar projections. The host still scatters
  * through the normal inertia and mobility paths. */
 export type PairProjector = (left: Row, right: Row, normals: boolean) => void;
@@ -1243,6 +1279,8 @@ function independent(a: Row, b: Row) {
   return (
     !a.block &&
     !b.block &&
+    !a.planarBlock &&
+    !b.planarBlock &&
     !a.coupled &&
     !b.coupled &&
     !conflict(a.a, b.a) &&
@@ -1266,6 +1304,18 @@ function solvePlanarRows(rows: Row[], pair?: PairProjector) {
     ) {
       pair(row, next, !!row.planar?.normal);
       i++;
+    } else if (row.planarBlock) {
+      const [xx, xy, yy] = row.planarBlock;
+      const spin = rows[++i]!;
+      const x = row.target - rowSpeed(row),
+        y = spin.target - rowSpeed(spin);
+      const apply = (r: Row, d: number) => {
+        const delta = r.planar?.gain !== undefined ? biasedDelta(d, r.impulse, r.planar.gain) : d;
+        applyImpulse(r, delta);
+        r.impulse += delta;
+      };
+      apply(row, xx * x + xy * y);
+      apply(spin, xy * x + yy * y);
     } else if (row.block) {
       solveAnchor(row, rows[i + 1]!, rows[i + 2]!, row.block);
       i += 2;

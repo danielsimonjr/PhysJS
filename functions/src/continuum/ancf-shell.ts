@@ -296,7 +296,12 @@ function assemble(s: Model, u: Float64Array, add: SpatialAdd, rate?: TrialRate, 
   const internal = new Float64Array(s.rest.length);
   let strainEnergy = 0,
     materialPower = 0;
+  // A fully prescribed panel at rest contributes zero material force.
+  // Skip its quadrature only in the transient residual, never when a
+  // caller asks for the full stiffness or damping matrix.
+  const prescribed = !s.free.length && rate && rate.inverseStep > 0 && !D;
   for (const e of s.elements) {
+    if (prescribed && e.dofs.every((i) => u[i] === 0 && rate.velocity[i] === 0)) continue;
     const v =
       rate && e.layers.some((l) => l.alphaDamp > 0)
         ? shellCoordinates(rate.velocity, e.dofs)

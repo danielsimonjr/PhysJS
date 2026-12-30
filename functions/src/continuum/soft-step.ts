@@ -22,6 +22,8 @@ import { shapeMatches } from './soft-match';
 import { foldAngle } from './soft-fold';
 import type { SoftBody, SoftEdge } from './soft-body';
 import { cellSeams } from './soft-cell-split';
+import { fractureMinimum, tensilePartition, type SoftFractureOptions } from './soft-fracture';
+import { openCellSeam, validateMesh, type SoftCellSplit } from './soft-cell-split';
 import { softPieces, tearSoftEdges, type SoftTear } from './soft-cut';
 import { simplex, enclosed, softPair } from './soft-volume';
 
@@ -57,6 +59,8 @@ export type {
 
 /** Controls for a soft body time step. */
 export interface SoftStepOptions {
+  /** Open tensile seams on implicit bodies instead of deleting overstretched edges. */
+  readonly cellFracture?: SoftFractureOptions;
   /** Live joints to solve with the selected lattices. Independent of surface contacts. */
   readonly clusterJoints?: readonly SoftClusterJoint[];
   /** Couple live segments and triangles to rigid colliders and optionally each other. Off by default. */
@@ -68,6 +72,8 @@ export interface SoftStepOptions {
 
 /** Measurements returned by the soft body step. */
 export interface SoftStepReport {
+  /** Accepted seams, in input order, with the index of the initiating element. */
+  fractures?: (SoftCellSplit & { body: number; seed: number })[];
   /** Last finite-element solve per participating body, in caller order. */
   elastic?: SoftElasticReport[];
   /** Coupled cluster joint reactions in the same order as the step options. */
@@ -308,7 +314,8 @@ function finishMaterial(
   body: number,
   dt: number,
   report: SoftStepReport,
-  initial: Map<SoftEdge, InitialLoad>
+  initial: Map<SoftEdge, InitialLoad>,
+  fracture?: number
 ) {
   const x = s.particles.map((h) => Array.from(getPosition(s.world, h)));
   const m = s.material;
@@ -330,9 +337,20 @@ function finishMaterial(
     e.stress = m.tearSmoothing
       ? e.stress + (stress - e.stress) * -Math.expm1(-dt / m.tearSmoothing)
       : stress;
+    if (fracture !== undefined) continue;
     if (e.stress > 1) {
       torn.push(i);
     } else relaxEdge(e, m, dt, m.plasticModel === 'rapier' ? initial.get(e)!.length : current);
+  }
+  if (fracture !== undefined && m.tearStrain) {
+    // A band of simultaneously overloaded cells can separate both sides
+    // of the band. Recompute connectivity after every accepted opening.
+    const seeds = s.cells.flatMap((c, i) => (c.stress > 1 ? [i] : []));
+    seeds.sort((a, b) => s.cells[b]!.stress - s.cells[a]!.stress);
+    for (const seed of seeds) {
+      const split = openCellSeam(s, tensilePartition(s, seed, fracture));
+      if (split) (report.fractures ??= []).push({ body, seed, ...split });
+    }
   }
   if (torn.length) report.tears.push({ body, ...tearSoftEdges(s, torn) });
 }
@@ -364,7 +382,13 @@ function advanceSoft(
   options: SoftStepOptions,
   phases?: ReturnType<typeof createWasmPhases>
 ): SoftStepReport {
-  fields('soft step', options, ['iterations', 'hooks', 'surfaceContacts', 'clusterJoints']);
+  fields('soft step', options, [
+    'iterations',
+    'hooks',
+    'surfaceContacts',
+    'clusterJoints',
+    'cellFracture',
+  ]);
   const surface = surfaceOptions(bodies, options.surfaceContacts);
   scalar('dt', dt);
   if (
@@ -374,8 +398,13 @@ function advanceSoft(
     throw new RangeError('invalid soft iteration count');
   const owner = new Map<BodyHandle, { s: SoftBody; index: number }>();
   const adjacent = new Map<SoftBody, Set<string>>();
+  const fracture = options.cellFracture;
+  const minimum = fracture === undefined ? undefined : fractureMinimum(world.dims, fracture);
   for (const s of bodies) {
     if (s.world !== world) throw new RangeError('soft body belongs to another world');
+    if (fracture !== undefined && s.elasticity) {
+      validateMesh(s);
+    }
     const links = new Set<string>();
     if (s.selfContacts || surface?.selfBodies.has(s))
       for (const e of s.edges) if (e.active) links.add(softPair(e.a, e.b));
@@ -570,7 +599,9 @@ function advanceSoft(
       rigidOverlaps: rigidOverlaps.map((c) => c.report()),
       overlaps: overlaps.map((c) => c.report()),
     };
-  bodies.forEach((s, i) => finishMaterial(s, i, dt, report, initial));
+  bodies.forEach((s, i) =>
+    finishMaterial(s, i, dt, report, initial, s.elasticity ? minimum : undefined)
+  );
   notify();
   return report;
 }

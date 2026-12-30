@@ -114,7 +114,7 @@ The report includes the combined external `load`, contact potential `pressureEne
 
 The solver bounds the linear motion of all patch controls relative to the sphere from the prior accepted configuration. It rejects an unresolved crossing even when both endpoints are clear. `maxPenetrationFraction` limits depth relative to the combined radius and defaults to 0.9. Failed solves leave the committed state intact. Reduce the step or raise the stiffness if a deep or unresolved impact is rejected. The swept check is a safeguard against missed crossings. Forces use the accepted endpoint, with no direct time-of-impact impulse. Refine the time step to resolve the duration of an impact.
 
-These probes belong to the continuum system. They do not collide with one another or with rigid bodies in a separate `World`. This model omits shell self-contact, contact patches with distributed pressure, rolling resistance and persistent static friction.
+For two-way interaction with rigid bodies and sphere pairs, [bind massless probes to a 3D World](ANCF_SHELL_WORLD.md). To resolve a crossing between two clear endpoints, use [adaptive coupled stepping](ANCF_SHELL_WORLD.md#locate-an-impact-within-a-longer-interval). Unbound probes interact only with the shell. This model omits shell self-contact, contact patches with distributed pressure, rolling resistance and persistent static friction.
 
 ## Project Chrono 10.0.0 comparison
 

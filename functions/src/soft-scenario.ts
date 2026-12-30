@@ -23,7 +23,7 @@ import {
 } from './continuum/soft-mesh';
 import { cellSeams, restoreCellSeam } from './continuum/soft-cell-split';
 import { restoreRopeSeam, ropeSeams, type RopeSeam } from './continuum/soft-rope-split';
-import { packCellFlow, restoreCellFlow } from './continuum/soft-plastic';
+import { clearCellFlow, packCellFlow, restoreCellFlow } from './continuum/soft-plastic';
 import { setSoftElasticity, type SoftElasticity } from './continuum/soft-elastic';
 import { tearSoftEdges } from './continuum/soft-cut';
 import { getBodyType } from './world/bodies';
@@ -205,7 +205,7 @@ export function instantiateSoftBody(
 
 /** Save only mutable history. Handles, connectivity and rest geometry are
  * regenerated from the portable document. The world owns velocities and poses. */
-interface SoftHistory {
+export interface SoftHistory {
   readonly cellMaterials?: { stiffnessScale: number; tearResistance: number; stress: number }[];
   readonly cellFlow?: (number[][] | undefined)[];
   readonly elasticity?: SoftElasticity | false;
@@ -422,6 +422,7 @@ export function unpackSoftBodies(
       c.tearResistance = patch ? scalar('tearResistance', patch.tearResistance) : 1;
       c.stress = patch ? scalar('stress', patch.stress, 'nonNegative') : 0;
     }
+    clearCellFlow(s);
     if (data.cellFlow !== undefined) restoreCellFlow(s, data.cellFlow);
     if (data.elasticity !== undefined) setSoftElasticity(s, data.elasticity);
     if (data.shapeMatching !== undefined) setSoftShapeMatching(s, data.shapeMatching);

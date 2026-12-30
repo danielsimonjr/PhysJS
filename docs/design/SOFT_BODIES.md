@@ -445,3 +445,46 @@ For each connected piece the blade must cross every segment joining the centres 
 Each duplicated node starts with the position and velocity of its source. The rest area or volume of incident cells on each side determines the shares of the original mass and pending force. Each new boundary spring starts with its original material and rest length. Old particle handles remain valid. Use the returned `copies` and `springs` pairs to update application bindings. Rebuild separate skins and cluster selections as needed. Shape matching and enclosed-volume constraints now act per piece. One soft body still owns all components and their shared material settings. Checkpoints retain the sequence of cell selections and new handles.
 
 The [Rapier 0.21.0 controls](../../functions/tests/soft-cell-split.test.ts) include 624 trials across both dimensions, two blade directions, two deformations, optional explicit springs, three minimum-piece settings and 13 blade offsets. All 276 splits and 348 misses agreed. The minimum-piece setting did not change these native blade decisions. The tests match the masses and velocities of corresponding material vertices independently of local numbering. Native Rapier returns multiple soft bodies. The measurements cover two-cell meshes and do not validate partial cracks, remeshing or automatic fracture during contact.
+
+### Independent pieces after a cut
+
+Call `separateSoftPieces(sheet)` between steps to give each disconnected component an independent material and lifetime. Continue the blade example above with this code.
+
+```ts
+import { separateSoftPieces, stepSoftBodies } from '@danielsimonjr/physjs';
+
+const pieces = separateSoftPieces(sheet);
+if (pieces.length) {
+  const bodies = pieces.map(piece => piece.body);
+  stepSoftBodies(sheet.world, bodies, 1 / 120);
+  console.log(pieces[1]?.particleIndices);
+}
+```
+
+A connected body returns an empty array. Otherwise the first entry retains the original object. Entries follow descending total mass, breaking ties by the lowest previous particle index. Particle, edge and cell index arrays map local indices back to the corresponding entries before separation. The operation keeps the same world handles and attached joints, drops inactive constraints and restarts topology versioning for each piece. Rebind any external skin or cluster that used the old indices. Keep all live bodies in subsequent steps. Removing a piece with `removeSoftBody` retires only its particles.
+
+For a loaded scenario call `separateScenarioSoftBody(scene, 'panel', ['fragment'])` **instead** of `separateSoftPieces`. Supply one unique new soft body name per additional piece. Named skins and clusters prevent the transfer. Save the result with `snapshotScenario` to retain the new bindings and the history needed to reconstruct the topology. The original JSON or YAML describes the initial scene.
+
+In [24 Rapier trials](../../functions/tests/soft-pieces.test.ts), both implementations retained the same root for every triangle and tetrahedron pair. After changing just one particle's velocity on frame three, the maximum position and velocity differences through frame eight were 0.743 µm and 12.1 µm/s across the sampled frames. The tests disable contact and exercise two step sizes. Different meshes and tie cases can yield other piece orderings.
+
+### Tensile fracture in solid meshes
+
+Use `fractureSoftCell(body, seedIndex, { minPiece: 2 })` between steps to request a break at a stretched triangle or tetrahedron. To propagate breaks from the filtered cell stress automatically during a step, supply `cellFracture` to either soft stepper.
+
+```ts
+import { setSoftMaterial, stepSoftBodies } from '@danielsimonjr/physjs';
+
+setSoftMaterial(panel, { tearStrain: 0.1, tearSmoothing: 0.001 });
+const report = stepSoftBodies(panel.world, [panel], 0.001, {
+  cellFracture: { minPiece: 2 },
+});
+for (const seam of report.fractures ?? []) {
+  console.log(seam.body, seam.seed, seam.copies);
+}
+```
+
+Supply the option on each step. Each implicit body needs an intact simplex mesh without additional structural or bending links. The solver uses cell stress in place of edge deletion for these bodies. Spring-only bodies keep their previous failure rule. A force threshold alone does not trigger an implicit cell break. To load a band of cells selectively, adjust [the local tear resistance](#regional-materials-and-cell-stress). If several cells exceed a normalized stress of one, the solver tries them in descending order of load. A strip can separate on both sides in one step. Each operation recomputes connectivity and preserves cells, mass, momentum and plastic history. `report.tears` still reports destructive edge tears.
+
+The search uses the largest right singular vector of the seed's deformation gradient relative to its original rest geometry. It rejects compression and tied stretches. It tries seed vertices in order of distance from the plane through the seed centroid perpendicular to that direction. At each free vertex it groups adjacent cells by side and shared facets. To qualify, each group must reach at least `minPiece` cells without crossing a facet containing the chosen vertex. Defaults are three triangles or six tetrahedra. Pinned or attached seam nodes prevent the opening. The result has the same copy maps as a blade cut. Use [independent pieces](#independent-pieces-after-a-cut) to establish separate ownership.
+
+[Rapier 0.21.0 controls](../../functions/tests/soft-fracture.test.ts) cover elongated triangular and tetrahedral strips. Across 960 individual requests, the two engines agreed on all 332 breaks, their cell groups and the 628 intact cases. Checking local connectivity at the candidate vertex corrected 12 additional splits previously produced under 3D shear. For 120 automatic steps, both steppers matched all 56 fracture events and 64 intact strips, including the cases with three resulting pieces. These measurements cover cell membership, with no rigid contact. The plane rule cannot represent branching cracks or new faces within an element.

@@ -108,6 +108,14 @@ export {
   type ShaftDrivelineInput,
   type ShaftDrivelineResult,
 } from './vehicle-driveline';
+export type {
+  ShaftFlexOptions,
+  ShaftTwist,
+  ShaftFlexState,
+  ShaftFlexReaction,
+  ShaftFlexTelemetry,
+} from './vehicle-torsion';
+export type { HalfShaftOptions, AxleHalfShafts } from './vehicle-halfshaft';
 export * from './vehicle-powertrain';
 export type { VehicleSpinReaction, VehicleSpinTransport } from './vehicle-spin';
 export type {
@@ -286,14 +294,15 @@ export interface VehicleWheel {
   readonly roadSteeringTorque?: number;
   /** Estimated signed speed at the tyre in m/s relative to the world. */
   readonly speed: number;
-  /** Drive torque in N m. With shaftDrive this is the solved axle and cross-clutch reaction. */
+  /** Drive torque reaching the wheel in N m, after any flexible half-shaft. */
   readonly driveTorque: number;
   readonly contact: WheelContact | undefined;
   /** End-of-step spin rate and unwrapped angle, rad/s and rad. */
   readonly angularSpeed?: number;
   readonly angle?: number;
-  /** Signed resisting torques, N m. */
+  /** Service torque directly at the wheel in N m. Zero for an inboard brake. */
   readonly brakeTorque?: number;
+  /** Signed rolling resistance torque in N m. */
   readonly rollingTorque?: number;
   /** Absent while airborne and in the default ideal rolling model. */
   readonly tire?: TireForces;

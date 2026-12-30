@@ -1,0 +1,754 @@
+[
+  { "dim": 2, "n": 2, "dt": 0.0001, "cut": 1, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 2, "n": 2, "dt": 0.0001, "cut": 1, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 2,
+    "n": 2,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1],
+      [2, 3]
+    ]
+  },
+  { "dim": 2, "n": 2, "dt": 0.0001, "cut": 1, "tension": 0.16, "minPiece": null, "groups": null },
+  {
+    "dim": 2,
+    "n": 2,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1],
+      [2, 3]
+    ]
+  },
+  { "dim": 2, "n": 2, "dt": 0.0001, "cut": 1, "tension": 0.4, "minPiece": null, "groups": null },
+  { "dim": 2, "n": 2, "dt": 0.001, "cut": 1, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 2, "n": 2, "dt": 0.001, "cut": 1, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 2,
+    "n": 2,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1],
+      [2, 3]
+    ]
+  },
+  { "dim": 2, "n": 2, "dt": 0.001, "cut": 1, "tension": 0.16, "minPiece": null, "groups": null },
+  {
+    "dim": 2,
+    "n": 2,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1],
+      [2, 3]
+    ]
+  },
+  { "dim": 2, "n": 2, "dt": 0.001, "cut": 1, "tension": 0.4, "minPiece": null, "groups": null },
+  { "dim": 2, "n": 4, "dt": 0.0001, "cut": 1, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 2, "n": 4, "dt": 0.0001, "cut": 1, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 2,
+    "n": 4,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1],
+      [2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": null,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1],
+      [2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": null,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  { "dim": 2, "n": 4, "dt": 0.0001, "cut": 3, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 2, "n": 4, "dt": 0.0001, "cut": 3, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 2,
+    "n": 4,
+    "dt": 0.0001,
+    "cut": 3,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7]
+    ]
+  },
+  { "dim": 2, "n": 4, "dt": 0.0001, "cut": 3, "tension": 0.16, "minPiece": null, "groups": null },
+  {
+    "dim": 2,
+    "n": 4,
+    "dt": 0.0001,
+    "cut": 3,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7]
+    ]
+  },
+  { "dim": 2, "n": 4, "dt": 0.0001, "cut": 3, "tension": 0.4, "minPiece": null, "groups": null },
+  { "dim": 2, "n": 4, "dt": 0.001, "cut": 1, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 2, "n": 4, "dt": 0.001, "cut": 1, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 2,
+    "n": 4,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1],
+      [2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": null,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1],
+      [2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": null,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  { "dim": 2, "n": 4, "dt": 0.001, "cut": 3, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 2, "n": 4, "dt": 0.001, "cut": 3, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 2,
+    "n": 4,
+    "dt": 0.001,
+    "cut": 3,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7]
+    ]
+  },
+  { "dim": 2, "n": 4, "dt": 0.001, "cut": 3, "tension": 0.16, "minPiece": null, "groups": null },
+  {
+    "dim": 2,
+    "n": 4,
+    "dt": 0.001,
+    "cut": 3,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7]
+    ]
+  },
+  { "dim": 2, "n": 4, "dt": 0.001, "cut": 3, "tension": 0.4, "minPiece": null, "groups": null },
+  { "dim": 2, "n": 6, "dt": 0.0001, "cut": 1, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 2, "n": 6, "dt": 0.0001, "cut": 1, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 2,
+    "n": 6,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1],
+      [2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": null,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1],
+      [2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": null,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  { "dim": 2, "n": 6, "dt": 0.0001, "cut": 5, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 2, "n": 6, "dt": 0.0001, "cut": 5, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 2,
+    "n": 6,
+    "dt": 0.0001,
+    "cut": 5,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11]
+    ]
+  },
+  { "dim": 2, "n": 6, "dt": 0.0001, "cut": 5, "tension": 0.16, "minPiece": null, "groups": null },
+  {
+    "dim": 2,
+    "n": 6,
+    "dt": 0.0001,
+    "cut": 5,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11]
+    ]
+  },
+  { "dim": 2, "n": 6, "dt": 0.0001, "cut": 5, "tension": 0.4, "minPiece": null, "groups": null },
+  { "dim": 2, "n": 6, "dt": 0.001, "cut": 1, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 2, "n": 6, "dt": 0.001, "cut": 1, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 2,
+    "n": 6,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1],
+      [2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": null,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1],
+      [2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": null,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  { "dim": 2, "n": 6, "dt": 0.001, "cut": 5, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 2, "n": 6, "dt": 0.001, "cut": 5, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 2,
+    "n": 6,
+    "dt": 0.001,
+    "cut": 5,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11]
+    ]
+  },
+  { "dim": 2, "n": 6, "dt": 0.001, "cut": 5, "tension": 0.16, "minPiece": null, "groups": null },
+  {
+    "dim": 2,
+    "n": 6,
+    "dt": 0.001,
+    "cut": 5,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11]
+    ]
+  },
+  { "dim": 2, "n": 6, "dt": 0.001, "cut": 5, "tension": 0.4, "minPiece": null, "groups": null },
+  { "dim": 3, "n": 2, "dt": 0.0001, "cut": 1, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 3, "n": 2, "dt": 0.0001, "cut": 1, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 3,
+    "n": 2,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5]
+    ]
+  },
+  { "dim": 3, "n": 2, "dt": 0.0001, "cut": 1, "tension": 0.16, "minPiece": null, "groups": null },
+  {
+    "dim": 3,
+    "n": 2,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5]
+    ]
+  },
+  { "dim": 3, "n": 2, "dt": 0.0001, "cut": 1, "tension": 0.4, "minPiece": null, "groups": null },
+  { "dim": 3, "n": 2, "dt": 0.001, "cut": 1, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 3, "n": 2, "dt": 0.001, "cut": 1, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 3,
+    "n": 2,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5]
+    ]
+  },
+  { "dim": 3, "n": 2, "dt": 0.001, "cut": 1, "tension": 0.16, "minPiece": null, "groups": null },
+  {
+    "dim": 3,
+    "n": 2,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5]
+    ]
+  },
+  { "dim": 3, "n": 2, "dt": 0.001, "cut": 1, "tension": 0.4, "minPiece": null, "groups": null },
+  { "dim": 3, "n": 4, "dt": 0.0001, "cut": 1, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 3, "n": 4, "dt": 0.0001, "cut": 1, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 3,
+    "n": 4,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": null,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": null,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  { "dim": 3, "n": 4, "dt": 0.0001, "cut": 3, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 3, "n": 4, "dt": 0.0001, "cut": 3, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 3,
+    "n": 4,
+    "dt": 0.0001,
+    "cut": 3,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  { "dim": 3, "n": 4, "dt": 0.0001, "cut": 3, "tension": 0.16, "minPiece": null, "groups": null },
+  {
+    "dim": 3,
+    "n": 4,
+    "dt": 0.0001,
+    "cut": 3,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  { "dim": 3, "n": 4, "dt": 0.0001, "cut": 3, "tension": 0.4, "minPiece": null, "groups": null },
+  { "dim": 3, "n": 4, "dt": 0.001, "cut": 1, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 3, "n": 4, "dt": 0.001, "cut": 1, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 3,
+    "n": 4,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": null,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": null,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  { "dim": 3, "n": 4, "dt": 0.001, "cut": 3, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 3, "n": 4, "dt": 0.001, "cut": 3, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 3,
+    "n": 4,
+    "dt": 0.001,
+    "cut": 3,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  { "dim": 3, "n": 4, "dt": 0.001, "cut": 3, "tension": 0.16, "minPiece": null, "groups": null },
+  {
+    "dim": 3,
+    "n": 4,
+    "dt": 0.001,
+    "cut": 3,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  { "dim": 3, "n": 4, "dt": 0.001, "cut": 3, "tension": 0.4, "minPiece": null, "groups": null },
+  { "dim": 3, "n": 6, "dt": 0.0001, "cut": 1, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 3, "n": 6, "dt": 0.0001, "cut": 1, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 3,
+    "n": 6,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": null,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "dt": 0.0001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": null,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  { "dim": 3, "n": 6, "dt": 0.0001, "cut": 5, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 3, "n": 6, "dt": 0.0001, "cut": 5, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 3,
+    "n": 6,
+    "dt": 0.0001,
+    "cut": 5,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+      [15, 16, 17]
+    ]
+  },
+  { "dim": 3, "n": 6, "dt": 0.0001, "cut": 5, "tension": 0.16, "minPiece": null, "groups": null },
+  {
+    "dim": 3,
+    "n": 6,
+    "dt": 0.0001,
+    "cut": 5,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+      [15, 16, 17]
+    ]
+  },
+  { "dim": 3, "n": 6, "dt": 0.0001, "cut": 5, "tension": 0.4, "minPiece": null, "groups": null },
+  { "dim": 3, "n": 6, "dt": 0.001, "cut": 1, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 3, "n": 6, "dt": 0.001, "cut": 1, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 3,
+    "n": 6,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.16,
+    "minPiece": null,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "dt": 0.001,
+    "cut": 1,
+    "tension": 0.4,
+    "minPiece": null,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  { "dim": 3, "n": 6, "dt": 0.001, "cut": 5, "tension": 0.03, "minPiece": 1, "groups": null },
+  { "dim": 3, "n": 6, "dt": 0.001, "cut": 5, "tension": 0.03, "minPiece": null, "groups": null },
+  {
+    "dim": 3,
+    "n": 6,
+    "dt": 0.001,
+    "cut": 5,
+    "tension": 0.16,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+      [15, 16, 17]
+    ]
+  },
+  { "dim": 3, "n": 6, "dt": 0.001, "cut": 5, "tension": 0.16, "minPiece": null, "groups": null },
+  {
+    "dim": 3,
+    "n": 6,
+    "dt": 0.001,
+    "cut": 5,
+    "tension": 0.4,
+    "minPiece": 1,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+      [15, 16, 17]
+    ]
+  },
+  { "dim": 3, "n": 6, "dt": 0.001, "cut": 5, "tension": 0.4, "minPiece": null, "groups": null }
+]

@@ -8,6 +8,9 @@ import { step } from '../world/step';
 import { fields, scalar } from './common';
 import type { ShellBodyLoad, ShellCouplingOptions, ShellCouplingReport } from './shell-coupling';
 
+/** A force iteration or excessive angular increment may recover on a smaller step. */
+export class ProbeCouplingFailure extends RangeError {}
+
 /** Recreate the unconsumed rigid and structural states for every trial.
  * Commit the matching states only when all dynamic body loads agree. */
 export function coupleProbes(
@@ -16,7 +19,8 @@ export function coupleProbes(
   bindings: readonly { readonly body: BodyHandle }[],
   dt: number,
   options: Omit<ShellCouplingOptions, 'newton'>,
-  trial: (w: World, active: Set<BodyHandle>, byBody: Map<BodyHandle, ShellBodyLoad>) => () => void
+  trial: (w: World, active: Set<BodyHandle>, byBody: Map<BodyHandle, ShellBodyLoad>) => () => void,
+  advance: typeof step = step
 ): ShellCouplingReport {
   fields(kind + ' coupling', options, [
     'maxIterations',
@@ -59,7 +63,7 @@ export function coupleProbes(
         if (force.some(Boolean)) applyForce(w, body, force);
         if (torque.some(Boolean)) applyTorque(w, body, torque);
       }
-    step(w, dt);
+    advance(w, dt);
 
     const loads = zero();
     const commit = trial(w, active, new Map(loads.map((load) => [load.body, load])));
@@ -89,7 +93,7 @@ export function coupleProbes(
       return { iterations: iteration, forceResidual, torqueResidual, loads };
     }
   }
-  throw new RangeError(
+  throw new ProbeCouplingFailure(
     (kind === 'shell' ? 'Shell' : 'Cable') +
       ' coupling did not converge. Reduce the time step or use relaxation.'
   );

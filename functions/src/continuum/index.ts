@@ -6,6 +6,17 @@ import {
   type AncfShellOptions,
 } from './ancf-shell';
 export * from './ancf-shell';
+export {
+  createAncfShellCoupling,
+  stepCoupledAncfShell,
+  snapshotAncfShellCoupling,
+  restoreAncfShellCoupling,
+  type AncfShellBinding,
+  type AncfShellCoupling,
+  type AncfShellCouplingOptions,
+  type AncfShellCouplingReport,
+} from './ancf-shell-coupling';
+export * from './ancf-shell-impact';
 import {
   createTriangleShell,
   createSparseTriangleShell,
@@ -302,6 +313,8 @@ export {
   type SoftElasticReport,
 } from './soft-elastic';
 export * from './soft-cut';
+export { separateSoftPieces, type SoftPiece } from './soft-pieces';
+export { fractureSoftCell, type SoftFractureOptions } from './soft-fracture';
 export { splitSoftCells, type SoftCellSplit } from './soft-cell-split';
 export { splitSoftRope, type SoftRopeSplit } from './soft-rope-split';
 export * from './soft-step';

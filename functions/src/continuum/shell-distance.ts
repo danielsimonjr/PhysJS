@@ -190,17 +190,29 @@ export function closestTriangles(x: V[], projected?: PanelFoot[], face?: 0 | 1):
   return best;
 }
 
-// Check the segment connecting two accepted nodal configurations. For any
-// fixed material coordinates the relative motion is linear with speed bounded
-// by the greatest relative corner motion (or Bézier control motion for a cable). A separating plane through the
-// swept corner hull often certifies clearance even in grazing motion.
+/** A failed clearance proof requires a shorter step. */
+export class UnresolvedSweep extends InvalidDeformation {}
+
+/** Common deviation of all controls from their linear path, expressed
+ * in normalized time t in [0,1]. */
+export interface SweepArc {
+  /** Bound on |d²x/dt²| in metres over the entire interval. */
+  acceleration: number;
+  /** Correction to a chord midpoint at time t over an interval of width h. */
+  correction: (t: number, h: number) => V;
+}
+// Relative control motion is linear except for an optional rotating probe.
+// If the second derivative is bounded by A, the speed differs from the
+// chord velocity by at most A/2. The chord misses the arc by at most Ah²/8.
+// Both bounds pass to convex combinations of the surface control points.
 export function checkPanelSweep(
   start: V[],
   end: V[],
   thickness: number,
   maxPenetration: number,
   project: (points: V[]) => Pick<PanelFoot, 'distance' | 'delta'> = closestPanel,
-  surface: 'shell' | 'cable' = 'shell'
+  surface: 'shell' | 'cable' = 'shell',
+  arc?: SweepArc
 ) {
   const a = project(start),
     b = project(end);
@@ -209,26 +221,41 @@ export function checkPanelSweep(
     Math.min(a.distance, b.distance) >= thickness * (1 - 1e-12)
       ? Math.max(limit, thickness * (1 - 1e-7))
       : limit;
-  const speed = Math.max(...start.map((x, i) => length(add(x, end[i]!, -1))));
+  const speed =
+    Math.max(...start.map((x, i) => length(add(x, end[i]!, -1)))) + (arc?.acceleration ?? 0) / 2;
   let budget = 1024;
-  function check(x: V[], y: V[], p: typeof a, q: typeof b, travel: number, depth: number) {
+  function check(
+    x: V[],
+    y: V[],
+    p: typeof a,
+    q: typeof b,
+    travel: number,
+    depth: number,
+    t: number,
+    width: number
+  ) {
     if (Math.min(p.distance, q.distance) < cutoff)
-      throw new InvalidDeformation(
+      throw new UnresolvedSweep(
         'Unresolved swept ' + surface + ' contact. Reduce the step or increase stiffness.'
       );
     if (p.distance + q.distance - travel >= 2 * cutoff) return;
+    const safe = cutoff + ((arc?.acceleration ?? 0) * width * width) / 8;
     for (const { delta, distance } of [p, q])
       if (
-        x.every((v) => inner(v, delta) >= distance * cutoff) &&
-        y.every((v) => inner(v, delta) >= distance * cutoff)
+        x.every((v) => inner(v, delta) >= distance * safe) &&
+        y.every((v) => inner(v, delta) >= distance * safe)
       )
         return;
     if (--budget < 0 || depth >= 40)
-      throw new InvalidDeformation('Indeterminate ' + surface + ' contact sweep. Reduce the step.');
+      throw new UnresolvedSweep('Indeterminate ' + surface + ' contact sweep. Reduce the step.');
     const mid = x.map((v, i) => v.map((z, k) => 0.5 * (z + y[i]![k]!)));
+    if (arc) {
+      const d = arc.correction(t, width);
+      for (const v of mid) for (const k of xyz) v[k]! += d[k]!;
+    }
     const h = project(mid);
-    check(x, mid, p, h, travel / 2, depth + 1);
-    check(mid, y, h, q, travel / 2, depth + 1);
+    check(x, mid, p, h, travel / 2, depth + 1, t - width / 4, width / 2);
+    check(mid, y, h, q, travel / 2, depth + 1, t + width / 4, width / 2);
   }
-  check(start, end, a, b, speed, 0);
+  check(start, end, a, b, speed, 0, 0.5, 1);
 }

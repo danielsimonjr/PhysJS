@@ -8,6 +8,8 @@ import {
   type Scenario,
 } from './scenario';
 import { scenarioReducedState } from './multibody/scenario';
+import { packSeparations, restoreSeparations } from './soft-separation';
+export { separateScenarioSoftBody } from './soft-separation';
 import { skinNames, packSoftBodies, unpackSoftBodies } from './soft-scenario';
 import {
   packSoftClusters,
@@ -63,6 +65,7 @@ interface Checkpoint {
   chains?: LoadedScenario['chains'];
   voxelGrids?: LoadedScenario['voxelGrids'];
   softBodies?: ReturnType<typeof packSoftBodies>;
+  separations?: NonNullable<ReturnType<typeof packSeparations>>;
   softClusters?: ReturnType<typeof packSoftClusters>;
   softClusterJoints?: ReturnType<typeof packSoftClusterJoints>;
   soils?: Map<string, Grid>;
@@ -392,9 +395,7 @@ function hydraulicStates(scene: LoadedScenario, saved?: Map<string, HydraulicSta
 export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
   checkBindings(scene, scene.chains);
   checkVoxelGrids(scene, scene.voxelGrids);
-  const specs = scene.scenario.softBodies ?? [];
-  if (scene.softBodies.size !== specs.length || specs.some((s) => !scene.softBodies.has(s.id)))
-    throw new RangeError('checkpoint soft bindings changed');
+  const separations = packSeparations(scene);
   const skins = scene.scenario.softSkins ?? [];
   if (
     scene.softSkins.size !== skins.length ||
@@ -435,6 +436,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
     }),
     ...(scene.chains.size && { chains: scene.chains }),
     ...(scene.voxelGrids.size && { voxelGrids: scene.voxelGrids }),
+    ...(separations && { separations }),
     ...(scene.softBodies.size && { softBodies: packSoftBodies(scene.world, scene.softBodies) }),
     ...(softClusters.size && { softClusters }),
     ...(softClusterJoints.size && { softClusterJoints }),
@@ -485,6 +487,7 @@ export function restoreScenario(data: ArrayBuffer | Uint8Array): LoadedScenario 
   if (!!saved.fluid !== !!scene.fluid) throw new RangeError('checkpoint fluid state mismatch');
   fluidState(scene, saved.fluid);
   checkVoxelGrids(scene, saved.voxelGrids);
+  if (saved.separations !== undefined) restoreSeparations(scene, saved.separations);
   unpackSoftBodies(scene.world, scene.softBodies, saved.softBodies);
   unpackSoftClusters(scene, saved.softClusters);
   unpackSoftClusterJoints(scene, saved.softClusterJoints);

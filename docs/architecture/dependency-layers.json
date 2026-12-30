@@ -4595,6 +4595,125 @@
           "createBoxQueryIndex"
         ]
       },
+      "functions/src/box-sensor-geometry.ts": {
+        "description": "Rebuild the distance proxy in the authored local frame, including an",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionMultiply"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./box-filters",
+            "imports": [
+              "BoxShapeFilter"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./box-mass",
+            "imports": [
+              "getBoxBodyPose",
+              "BoxBodyFrame"
+            ]
+          },
+          {
+            "file": "./box-material",
+            "imports": [
+              "BoxSurface"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./collision/broadphase",
+            "imports": [
+              "aabbOverlap",
+              "contactAabb"
+            ]
+          },
+          {
+            "file": "./collision/contacts",
+            "imports": [
+              "colliderProxy"
+            ]
+          },
+          {
+            "file": "./collision/narrowphase",
+            "imports": [
+              "proximity"
+            ]
+          },
+          {
+            "file": "./collision/planar",
+            "imports": [
+              "planarCores"
+            ]
+          },
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "colliderPose",
+              "composeColliderPose",
+              "directionToLocal",
+              "directionToWorld",
+              "makePose",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./collision/proxy",
+            "imports": [
+              "shapeProxy",
+              "Proxy"
+            ]
+          },
+          {
+            "file": "./collision/sweep-target",
+            "imports": [
+              "BOX_LINEAR_SLOP"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "AXES",
+              "add",
+              "cross",
+              "dot",
+              "neg",
+              "scale",
+              "sub",
+              "Vec"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "ColliderHandle",
+              "ColliderRecord",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "boxSensorOverlap"
+        ],
+        "interfaces": [
+          "SensorGeometry"
+        ],
+        "functions": [
+          "boxSensorOverlap"
+        ]
+      },
       "functions/src/box-sensors.ts": {
         "description": "box-sensors module",
         "externalDependencies": [],
@@ -4606,6 +4725,13 @@
               "BoxShapeSlots"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./box-sensor-geometry",
+            "imports": [
+              "boxSensorOverlap",
+              "SensorGeometry"
+            ]
           },
           {
             "file": "./box-discovery",
@@ -8760,6 +8886,20 @@
             ]
           },
           {
+            "file": "./soft-separation",
+            "imports": [
+              "packSeparations",
+              "restoreSeparations"
+            ]
+          },
+          {
+            "file": "./soft-separation",
+            "imports": [
+              "separateScenarioSoftBody"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./soft-scenario",
             "imports": [
               "skinNames",
@@ -8859,8 +8999,12 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "separateScenarioSoftBody",
           "snapshotScenario",
           "restoreScenario"
+        ],
+        "reExported": [
+          "separateScenarioSoftBody"
         ],
         "functions": [
           "snapshotScenario",
@@ -9631,6 +9775,7 @@
           {
             "file": "./continuum/soft-plastic",
             "imports": [
+              "clearCellFlow",
               "packCellFlow",
               "restoreCellFlow"
             ]
@@ -9700,7 +9845,8 @@
           "unpackSoftBodies"
         ],
         "interfaces": [
-          "ScenarioSoftBody"
+          "ScenarioSoftBody",
+          "SoftHistory"
         ],
         "functions": [
           "instantiateSoftBody",
@@ -9709,6 +9855,52 @@
         ],
         "constants": [
           "skinNames"
+        ]
+      },
+      "functions/src/soft-separation.ts": {
+        "description": "Capture connectivity before local renumbering. The current checkpoint",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./scenario",
+            "imports": [
+              "LoadedScenario"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-scenario",
+            "imports": [
+              "packSoftBodies",
+              "unpackSoftBodies",
+              "SoftHistory"
+            ]
+          },
+          {
+            "file": "./continuum/soft-cut",
+            "imports": [
+              "softPieces"
+            ]
+          },
+          {
+            "file": "./continuum/soft-pieces",
+            "imports": [
+              "separateSoftPieces",
+              "SoftPiece"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "separateScenarioSoftBody",
+          "packSeparations",
+          "restoreSeparations"
+        ],
+        "functions": [
+          "separateScenarioSoftBody",
+          "packSeparations",
+          "restoreSeparations"
         ]
       },
       "functions/src/soil-flow.ts": {
@@ -11729,15 +11921,30 @@
             ]
           },
           {
-            "file": "./multibody/step",
+            "file": "./vehicle-torsion",
             "imports": [
-              "stepMultibody"
+              "advanceShafts",
+              "addFlex",
+              "initialTwist",
+              "ShaftFlexOptions",
+              "ShaftFlexState",
+              "ShaftFlexTelemetry",
+              "TorsionalLink"
             ]
           },
           {
             "file": "./world/validate",
             "imports": [
               "readValue"
+            ]
+          },
+          {
+            "file": "./vehicle-halfshaft",
+            "imports": [
+              "appendHalfShafts",
+              "corners",
+              "transverseShafts",
+              "AxleHalfShafts"
             ]
           }
         ],
@@ -11764,6 +11971,7 @@
           "DifferentialLocks",
           "ConicalGearState",
           "ShaftDrivelineTelemetry",
+          "ShaftNetwork",
           "ShaftDrivelineStand",
           "ShaftDrivelineInput",
           "ShaftDrivelineResult"
@@ -11777,6 +11985,61 @@
         ],
         "constants": [
           "wheelIds"
+        ]
+      },
+      "functions/src/vehicle-halfshaft.ts": {
+        "description": "vehicle-halfshaft module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./vehicle-driveline",
+            "imports": [
+              "ShaftDrivelineOptions",
+              "ShaftNetwork"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-torsion",
+            "imports": [
+              "initialTwist",
+              "ShaftFlexState",
+              "TorsionalLink"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "NumericInput"
+            ]
+          }
+        ],
+        "exports": [
+          "corners",
+          "transverseShafts",
+          "appendHalfShafts"
+        ],
+        "interfaces": [
+          "HalfShaftOptions",
+          "AxleHalfShafts"
+        ],
+        "functions": [
+          "transverseShafts",
+          "appendHalfShafts"
+        ],
+        "constants": [
+          "corners"
         ]
       },
       "functions/src/vehicle-leaf.ts": {
@@ -12295,8 +12558,14 @@
           {
             "file": "./multibody/step",
             "imports": [
-              "stepMultibody",
               "trialState"
+            ]
+          },
+          {
+            "file": "./vehicle-torsion",
+            "imports": [
+              "advanceShafts",
+              "TorsionalLink"
             ]
           },
           {
@@ -13102,6 +13371,63 @@
           "threeLinkAxleState"
         ]
       },
+      "functions/src/vehicle-torsion.ts": {
+        "description": "vehicle-torsion module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./multibody/dynamics",
+            "imports": [
+              "forwardKinematics",
+              "jointValues"
+            ]
+          },
+          {
+            "file": "./multibody/model",
+            "imports": [
+              "Multibody"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./multibody/step",
+            "imports": [
+              "commitStep",
+              "prepareGroupMotion",
+              "stepMultibody",
+              "trialState",
+              "SceneRows"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "initialTwist",
+          "addFlex",
+          "advanceShafts"
+        ],
+        "interfaces": [
+          "ShaftFlexOptions",
+          "ShaftTwist",
+          "ShaftFlexState",
+          "ShaftFlexReaction",
+          "ShaftFlexTelemetry",
+          "TorsionalLink"
+        ],
+        "functions": [
+          "initialTwist",
+          "addFlex",
+          "advanceShafts"
+        ]
+      },
       "functions/src/vehicle-trailing.ts": {
         "description": "vehicle-trailing module",
         "externalDependencies": [],
@@ -13685,6 +14011,27 @@
             "reExport": true
           },
           {
+            "file": "./vehicle-torsion",
+            "imports": [
+              "ShaftFlexOptions",
+              "ShaftTwist",
+              "ShaftFlexState",
+              "ShaftFlexReaction",
+              "ShaftFlexTelemetry"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-halfshaft",
+            "imports": [
+              "HalfShaftOptions",
+              "AxleHalfShafts"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "./vehicle-powertrain",
             "imports": [
               "*"
@@ -13887,6 +14234,13 @@
           "ShaftDrivelineStand",
           "ShaftDrivelineInput",
           "ShaftDrivelineResult",
+          "ShaftFlexOptions",
+          "ShaftTwist",
+          "ShaftFlexState",
+          "ShaftFlexReaction",
+          "ShaftFlexTelemetry",
+          "HalfShaftOptions",
+          "AxleHalfShafts",
           "VehicleSpinReaction",
           "VehicleSpinTransport",
           "VehicleShaftDrive",
@@ -13969,6 +14323,13 @@
           "ShaftDrivelineStand",
           "ShaftDrivelineInput",
           "ShaftDrivelineResult",
+          "ShaftFlexOptions",
+          "ShaftTwist",
+          "ShaftFlexState",
+          "ShaftFlexReaction",
+          "ShaftFlexTelemetry",
+          "HalfShaftOptions",
+          "AxleHalfShafts",
           "* from ./vehicle-powertrain",
           "VehicleSpinReaction",
           "VehicleSpinTransport",
@@ -19169,7 +19530,8 @@
             "file": "./shell-distance",
             "imports": [
               "inner",
-              "checkPanelSweep"
+              "checkPanelSweep",
+              "SweepArc"
             ]
           },
           {
@@ -19253,6 +19615,156 @@
           "closestAncfShell",
           "shellContact",
           "shellContactAssembly"
+        ]
+      },
+      "functions/src/continuum/ancf-shell-coupling.ts": {
+        "description": "The mass center moves on a segment. Its offset rotates on a circular",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionMultiply"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/pose",
+            "imports": [
+              "pointToLocal",
+              "pointToWorld"
+            ]
+          },
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "sub",
+              "scale",
+              "cross",
+              "length"
+            ]
+          },
+          {
+            "file": "../multibody/spherical",
+            "imports": [
+              "rotationVector"
+            ]
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getAngularVelocity",
+              "getBodyType",
+              "getLinearVelocity",
+              "getPosition",
+              "isBodyEnabled"
+            ]
+          },
+          {
+            "file": "../world/mass-frame",
+            "imports": [
+              "originPose"
+            ]
+          },
+          {
+            "file": "../world/step",
+            "imports": [
+              "step"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "../world/snapshot",
+            "imports": [
+              "decodeEnvelope",
+              "encodeEnvelope",
+              "snapshot",
+              "restore"
+            ]
+          },
+          {
+            "file": "./ancf-shell-element",
+            "imports": [
+              "shellJacobian",
+              "shellCoordinates"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./ancf-shell",
+            "imports": [
+              "stepAncfShell",
+              "stepSparseAncfShell",
+              "AncfShell",
+              "SparseAncfShell"
+            ]
+          },
+          {
+            "file": "./ancf-shell-contact",
+            "imports": [
+              "shellContact",
+              "AncfShellContactPoint"
+            ]
+          },
+          {
+            "file": "./probe-coupling",
+            "imports": [
+              "coupleProbes",
+              "ProbeCouplingFailure"
+            ]
+          },
+          {
+            "file": "./shell-coupling",
+            "imports": [
+              "ShellCouplingOptions",
+              "ShellCouplingReport"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "createAncfShellCoupling",
+          "forkAncfShell",
+          "commitAncfShell",
+          "initialAncfContacts",
+          "stepCoupledAncfShell",
+          "snapshotAncfShellCoupling",
+          "restoreAncfShellCoupling"
+        ],
+        "interfaces": [
+          "AncfShellBinding",
+          "AncfShellCoupling",
+          "AncfShellCouplingOptions",
+          "AncfShellCouplingReport"
+        ],
+        "functions": [
+          "createAncfShellCoupling",
+          "forkAncfShell",
+          "commitAncfShell",
+          "initialAncfContacts",
+          "stepCoupledAncfShell",
+          "snapshotAncfShellCoupling",
+          "restoreAncfShellCoupling"
         ]
       },
       "functions/src/continuum/ancf-shell-element.ts": {
@@ -19343,6 +19855,119 @@
         ],
         "constants": [
           "surfaceQuadrature"
+        ]
+      },
+      "functions/src/continuum/ancf-shell-impact.ts": {
+        "description": "Only accepted trials advance the reference for subsequent substeps.",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionSlerp"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/pose",
+            "imports": [
+              "bodyPose"
+            ]
+          },
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "scale",
+              "sub",
+              "cross",
+              "length"
+            ]
+          },
+          {
+            "file": "../world/snapshot",
+            "imports": [
+              "snapshot",
+              "restore"
+            ]
+          },
+          {
+            "file": "./ancf-shell-coupling",
+            "imports": [
+              "commitAncfShell",
+              "forkAncfShell",
+              "initialAncfContacts",
+              "stepCoupledAncfShell",
+              "AncfShellCoupling",
+              "AncfShellCouplingOptions",
+              "AncfShellCouplingReport"
+            ]
+          },
+          {
+            "file": "./ancf-shell-contact",
+            "imports": [
+              "AncfShellContactPoint"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "scalar"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation",
+              "NewtonFailure"
+            ]
+          },
+          {
+            "file": "./probe-coupling",
+            "imports": [
+              "ProbeCouplingFailure"
+            ]
+          },
+          {
+            "file": "./shell-distance",
+            "imports": [
+              "UnresolvedSweep"
+            ]
+          },
+          {
+            "file": "./sparse-solver",
+            "imports": [
+              "SparseSolveError"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle"
+            ]
+          }
+        ],
+        "exports": [
+          "AncfShellImpactError",
+          "stepAdaptiveCoupledAncfShell"
+        ],
+        "classes": [
+          "AncfShellImpactError"
+        ],
+        "interfaces": [
+          "AncfShellImpactOptions",
+          "AncfShellImpactEvent",
+          "AncfShellPatchImpulse",
+          "AncfShellBodyImpulse",
+          "AncfShellImpactReport"
+        ],
+        "functions": [
+          "stepAdaptiveCoupledAncfShell"
         ]
       },
       "functions/src/continuum/ancf-shell-patches.ts": {
@@ -21202,7 +21827,7 @@
         ]
       },
       "functions/src/continuum/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 100 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 113 symbols)",
         "externalDependencies": [
           {
             "package": "yaml",
@@ -21226,6 +21851,27 @@
           },
           {
             "file": "./ancf-shell",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./ancf-shell-coupling",
+            "imports": [
+              "createAncfShellCoupling",
+              "stepCoupledAncfShell",
+              "snapshotAncfShellCoupling",
+              "restoreAncfShellCoupling",
+              "AncfShellBinding",
+              "AncfShellCoupling",
+              "AncfShellCouplingOptions",
+              "AncfShellCouplingReport"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./ancf-shell-impact",
             "imports": [
               "*"
             ],
@@ -21598,6 +22244,22 @@
             "reExport": true
           },
           {
+            "file": "./soft-pieces",
+            "imports": [
+              "separateSoftPieces",
+              "SoftPiece"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./soft-fracture",
+            "imports": [
+              "fractureSoftCell",
+              "SoftFractureOptions"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./soft-cell-split",
             "imports": [
               "splitSoftCells",
@@ -21732,6 +22394,14 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "createAncfShellCoupling",
+          "stepCoupledAncfShell",
+          "snapshotAncfShellCoupling",
+          "restoreAncfShellCoupling",
+          "AncfShellBinding",
+          "AncfShellCoupling",
+          "AncfShellCouplingOptions",
+          "AncfShellCouplingReport",
           "SpatialLinearOptions",
           "SpatialLinearReport",
           "SparseSpatialSolverOptions",
@@ -21769,6 +22439,10 @@
           "softCellResponse",
           "SoftElasticity",
           "SoftElasticReport",
+          "separateSoftPieces",
+          "SoftPiece",
+          "fractureSoftCell",
+          "SoftFractureOptions",
           "splitSoftCells",
           "SoftCellSplit",
           "splitSoftRope",
@@ -21815,6 +22489,15 @@
         ],
         "reExported": [
           "* from ./ancf-shell",
+          "createAncfShellCoupling",
+          "stepCoupledAncfShell",
+          "snapshotAncfShellCoupling",
+          "restoreAncfShellCoupling",
+          "AncfShellBinding",
+          "AncfShellCoupling",
+          "AncfShellCouplingOptions",
+          "AncfShellCouplingReport",
+          "* from ./ancf-shell-impact",
           "* from ./triangle-shell",
           "* from ./ancf-beam",
           "* from ./ancf-cable",
@@ -21868,6 +22551,10 @@
           "SoftElasticity",
           "SoftElasticReport",
           "* from ./soft-cut",
+          "separateSoftPieces",
+          "SoftPiece",
+          "fractureSoftCell",
+          "SoftFractureOptions",
           "splitSoftCells",
           "SoftCellSplit",
           "splitSoftRope",
@@ -22583,7 +23270,11 @@
           }
         ],
         "exports": [
+          "ProbeCouplingFailure",
           "coupleProbes"
+        ],
+        "classes": [
+          "ProbeCouplingFailure"
         ],
         "functions": [
           "coupleProbes"
@@ -22980,10 +23671,15 @@
           "roots",
           "closestPanel",
           "closestTriangles",
+          "UnresolvedSweep",
           "checkPanelSweep"
         ],
+        "classes": [
+          "UnresolvedSweep"
+        ],
         "interfaces": [
-          "PanelFoot"
+          "PanelFoot",
+          "SweepArc"
         ],
         "functions": [
           "inner",
@@ -23891,14 +24587,18 @@
         ],
         "exports": [
           "cellSeams",
+          "validateMesh",
           "splitSoftCells",
+          "openCellSeam",
           "restoreCellSeam"
         ],
         "interfaces": [
           "SoftCellSplit"
         ],
         "functions": [
+          "validateMesh",
           "splitSoftCells",
+          "openCellSeam",
           "restoreCellSeam"
         ],
         "constants": [
@@ -24788,6 +25488,75 @@
           "foldAngle"
         ]
       },
+      "functions/src/continuum/soft-fracture.ts": {
+        "description": "The right singular vector is a direction in the reference configuration.",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "svd"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "dot",
+              "sub"
+            ]
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getBodyType",
+              "getPosition"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields"
+            ]
+          },
+          {
+            "file": "./soft-body",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-cell-split",
+            "imports": [
+              "openCellSeam",
+              "validateMesh",
+              "SoftCellSplit"
+            ]
+          },
+          {
+            "file": "./soft-volume",
+            "imports": [
+              "simplex"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "fractureMinimum",
+          "tensilePartition",
+          "fractureSoftCell"
+        ],
+        "interfaces": [
+          "SoftFractureOptions"
+        ],
+        "functions": [
+          "fractureMinimum",
+          "tensilePartition",
+          "fractureSoftCell"
+        ]
+      },
       "functions/src/continuum/soft-match-set.ts": {
         "description": "Keep only participating clusters alive. Creation order, independent of",
         "externalDependencies": [],
@@ -25148,6 +25917,62 @@
         ],
         "functions": [
           "prepareParticleCopy"
+        ]
+      },
+      "functions/src/continuum/soft-pieces.ts": {
+        "description": "soft-pieces module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./soft-body",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-cut",
+            "imports": [
+              "softPieces"
+            ]
+          },
+          {
+            "file": "./soft-plastic",
+            "imports": [
+              "packCellFlow",
+              "restoreCellFlow"
+            ]
+          },
+          {
+            "file": "./soft-cell-split",
+            "imports": [
+              "cellSeams"
+            ]
+          },
+          {
+            "file": "./soft-rope-split",
+            "imports": [
+              "ropeSeams"
+            ]
+          },
+          {
+            "file": "./soft-volume",
+            "imports": [
+              "enclosed",
+              "isClosed"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "separateSoftPieces"
+        ],
+        "interfaces": [
+          "SoftPiece"
+        ],
+        "functions": [
+          "separateSoftPieces"
         ]
       },
       "functions/src/continuum/soft-plastic.ts": {
@@ -25767,6 +26592,22 @@
             "file": "./soft-cell-split",
             "imports": [
               "cellSeams"
+            ]
+          },
+          {
+            "file": "./soft-fracture",
+            "imports": [
+              "fractureMinimum",
+              "tensilePartition",
+              "SoftFractureOptions"
+            ]
+          },
+          {
+            "file": "./soft-cell-split",
+            "imports": [
+              "openCellSeam",
+              "validateMesh",
+              "SoftCellSplit"
             ]
           },
           {
@@ -37976,6 +38817,7 @@
           "functions/src/box-recording.ts",
           "functions/src/box-safety.ts",
           "functions/src/box-scene.ts",
+          "functions/src/box-sensor-geometry.ts",
           "functions/src/box-sensors.ts",
           "functions/src/box-snapshot.ts",
           "functions/src/box-toi.ts",
@@ -38211,6 +39053,7 @@
           "functions/src/continuum/soft-damping.ts",
           "functions/src/continuum/soft-deformable.ts",
           "functions/src/continuum/soft-elastic.ts",
+          "functions/src/continuum/soft-fracture.ts",
           "functions/src/continuum/soft-match-set.ts",
           "functions/src/continuum/soft-match.ts",
           "functions/src/continuum/soft-overlap.ts",
@@ -38255,6 +39098,7 @@
           "functions/src/vehicle-cardan.ts",
           "functions/src/vehicle-column.ts",
           "functions/src/vehicle-driveline.ts",
+          "functions/src/vehicle-halfshaft.ts",
           "functions/src/vehicle-leaf.ts",
           "functions/src/vehicle-macpherson.ts",
           "functions/src/vehicle-oil.ts",
@@ -38265,6 +39109,7 @@
           "functions/src/vehicle-suspension.ts",
           "functions/src/vehicle-telescope.ts",
           "functions/src/vehicle-three-link.ts",
+          "functions/src/vehicle-torsion.ts",
           "functions/src/vehicle-tread.ts",
           "functions/src/vehicle.ts"
         ],
@@ -38443,6 +39288,7 @@
         "functions/src/box-recording.ts",
         "functions/src/box-safety.ts",
         "functions/src/box-scene.ts",
+        "functions/src/box-sensor-geometry.ts",
         "functions/src/box-sensors.ts",
         "functions/src/box-snapshot.ts",
         "functions/src/box-toi.ts",
@@ -38475,6 +39321,7 @@
         "functions/src/shell-tire.ts",
         "functions/src/soft-cluster-scenario.ts",
         "functions/src/soft-scenario.ts",
+        "functions/src/soft-separation.ts",
         "functions/src/soil-flow.ts",
         "functions/src/soil-geometry.ts",
         "functions/src/soil-layers.ts",
@@ -38499,6 +39346,7 @@
         "functions/src/vehicle-cardan.ts",
         "functions/src/vehicle-column.ts",
         "functions/src/vehicle-driveline.ts",
+        "functions/src/vehicle-halfshaft.ts",
         "functions/src/vehicle-leaf.ts",
         "functions/src/vehicle-macpherson.ts",
         "functions/src/vehicle-oil.ts",
@@ -38511,6 +39359,7 @@
         "functions/src/vehicle-suspension.ts",
         "functions/src/vehicle-telescope.ts",
         "functions/src/vehicle-three-link.ts",
+        "functions/src/vehicle-torsion.ts",
         "functions/src/vehicle-trailing.ts",
         "functions/src/vehicle-tread.ts",
         "functions/src/vehicle-wishbone.ts",
@@ -38595,7 +39444,9 @@
         "functions/src/continuum/ancf-self.ts",
         "functions/src/continuum/ancf-shape.ts",
         "functions/src/continuum/ancf-shell-contact.ts",
+        "functions/src/continuum/ancf-shell-coupling.ts",
         "functions/src/continuum/ancf-shell-element.ts",
+        "functions/src/continuum/ancf-shell-impact.ts",
         "functions/src/continuum/ancf-shell-patches.ts",
         "functions/src/continuum/ancf-shell-projection.ts",
         "functions/src/continuum/ancf-shell-surface.ts",
@@ -38664,12 +39515,14 @@
         "functions/src/continuum/soft-deformable.ts",
         "functions/src/continuum/soft-elastic.ts",
         "functions/src/continuum/soft-fold.ts",
+        "functions/src/continuum/soft-fracture.ts",
         "functions/src/continuum/soft-match-set.ts",
         "functions/src/continuum/soft-match.ts",
         "functions/src/continuum/soft-mesh.ts",
         "functions/src/continuum/soft-neo.ts",
         "functions/src/continuum/soft-overlap.ts",
         "functions/src/continuum/soft-particle-copy.ts",
+        "functions/src/continuum/soft-pieces.ts",
         "functions/src/continuum/soft-plastic.ts",
         "functions/src/continuum/soft-recovery.ts",
         "functions/src/continuum/soft-rigid-overlap.ts",

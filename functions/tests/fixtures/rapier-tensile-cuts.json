@@ -1,0 +1,4142 @@
+[
+  { "dim": 2, "n": 2, "mode": 0, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 2, "n": 2, "mode": 0, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 2, "n": 2, "mode": 0, "minPiece": null, "cell": 2, "groups": null },
+  { "dim": 2, "n": 2, "mode": 0, "minPiece": null, "cell": 3, "groups": null },
+  {
+    "dim": 2,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 0,
+    "groups": [
+      [0, 1],
+      [2, 3]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 1,
+    "groups": [
+      [0, 1],
+      [2, 3]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 2,
+    "groups": [
+      [0, 1],
+      [2, 3]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 3,
+    "groups": [
+      [0, 1],
+      [2, 3]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 0,
+    "groups": [
+      [0, 1],
+      [2, 3]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 1,
+    "groups": [
+      [0, 1],
+      [2, 3]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 2,
+    "groups": [
+      [0, 1],
+      [2, 3]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 3,
+    "groups": [
+      [0, 1],
+      [2, 3]
+    ]
+  },
+  { "dim": 2, "n": 2, "mode": 0, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 2, "n": 2, "mode": 0, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 2, "n": 2, "mode": 0, "minPiece": 4, "cell": 2, "groups": null },
+  { "dim": 2, "n": 2, "mode": 0, "minPiece": 4, "cell": 3, "groups": null },
+  { "dim": 2, "n": 2, "mode": 2, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 2, "n": 2, "mode": 2, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 2, "n": 2, "mode": 2, "minPiece": null, "cell": 2, "groups": null },
+  { "dim": 2, "n": 2, "mode": 2, "minPiece": null, "cell": 3, "groups": null },
+  { "dim": 2, "n": 2, "mode": 2, "minPiece": 1, "cell": 0, "groups": [[0], [1, 2, 3]] },
+  { "dim": 2, "n": 2, "mode": 2, "minPiece": 1, "cell": 1, "groups": [[0], [1, 2, 3]] },
+  { "dim": 2, "n": 2, "mode": 2, "minPiece": 1, "cell": 2, "groups": [[0, 1, 2], [3]] },
+  { "dim": 2, "n": 2, "mode": 2, "minPiece": 1, "cell": 3, "groups": [[0, 1, 2], [3]] },
+  { "dim": 2, "n": 2, "mode": 2, "minPiece": 2, "cell": 0, "groups": null },
+  { "dim": 2, "n": 2, "mode": 2, "minPiece": 2, "cell": 1, "groups": null },
+  { "dim": 2, "n": 2, "mode": 2, "minPiece": 2, "cell": 2, "groups": null },
+  { "dim": 2, "n": 2, "mode": 2, "minPiece": 2, "cell": 3, "groups": null },
+  { "dim": 2, "n": 2, "mode": 2, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 2, "n": 2, "mode": 2, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 2, "n": 2, "mode": 2, "minPiece": 4, "cell": 2, "groups": null },
+  { "dim": 2, "n": 2, "mode": 2, "minPiece": 4, "cell": 3, "groups": null },
+  { "dim": 2, "n": 2, "mode": 3, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 2, "n": 2, "mode": 3, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 2, "n": 2, "mode": 3, "minPiece": null, "cell": 2, "groups": null },
+  { "dim": 2, "n": 2, "mode": 3, "minPiece": null, "cell": 3, "groups": null },
+  { "dim": 2, "n": 2, "mode": 3, "minPiece": 1, "cell": 0, "groups": null },
+  { "dim": 2, "n": 2, "mode": 3, "minPiece": 1, "cell": 1, "groups": null },
+  { "dim": 2, "n": 2, "mode": 3, "minPiece": 1, "cell": 2, "groups": null },
+  { "dim": 2, "n": 2, "mode": 3, "minPiece": 1, "cell": 3, "groups": null },
+  { "dim": 2, "n": 2, "mode": 3, "minPiece": 2, "cell": 0, "groups": null },
+  { "dim": 2, "n": 2, "mode": 3, "minPiece": 2, "cell": 1, "groups": null },
+  { "dim": 2, "n": 2, "mode": 3, "minPiece": 2, "cell": 2, "groups": null },
+  { "dim": 2, "n": 2, "mode": 3, "minPiece": 2, "cell": 3, "groups": null },
+  { "dim": 2, "n": 2, "mode": 3, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 2, "n": 2, "mode": 3, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 2, "n": 2, "mode": 3, "minPiece": 4, "cell": 2, "groups": null },
+  { "dim": 2, "n": 2, "mode": 3, "minPiece": 4, "cell": 3, "groups": null },
+  { "dim": 2, "n": 2, "mode": 6, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 2, "n": 2, "mode": 6, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 2, "n": 2, "mode": 6, "minPiece": null, "cell": 2, "groups": null },
+  { "dim": 2, "n": 2, "mode": 6, "minPiece": null, "cell": 3, "groups": null },
+  { "dim": 2, "n": 2, "mode": 6, "minPiece": 1, "cell": 0, "groups": null },
+  { "dim": 2, "n": 2, "mode": 6, "minPiece": 1, "cell": 1, "groups": null },
+  { "dim": 2, "n": 2, "mode": 6, "minPiece": 1, "cell": 2, "groups": null },
+  { "dim": 2, "n": 2, "mode": 6, "minPiece": 1, "cell": 3, "groups": null },
+  { "dim": 2, "n": 2, "mode": 6, "minPiece": 2, "cell": 0, "groups": null },
+  { "dim": 2, "n": 2, "mode": 6, "minPiece": 2, "cell": 1, "groups": null },
+  { "dim": 2, "n": 2, "mode": 6, "minPiece": 2, "cell": 2, "groups": null },
+  { "dim": 2, "n": 2, "mode": 6, "minPiece": 2, "cell": 3, "groups": null },
+  { "dim": 2, "n": 2, "mode": 6, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 2, "n": 2, "mode": 6, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 2, "n": 2, "mode": 6, "minPiece": 4, "cell": 2, "groups": null },
+  { "dim": 2, "n": 2, "mode": 6, "minPiece": 4, "cell": 3, "groups": null },
+  { "dim": 2, "n": 4, "mode": 0, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 2, "n": 4, "mode": 0, "minPiece": null, "cell": 1, "groups": null },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 2,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  { "dim": 2, "n": 4, "mode": 0, "minPiece": null, "cell": 6, "groups": null },
+  { "dim": 2, "n": 4, "mode": 0, "minPiece": null, "cell": 7, "groups": null },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 0,
+    "groups": [
+      [0, 1],
+      [2, 3, 4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 1,
+    "groups": [
+      [0, 1],
+      [2, 3, 4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 2,
+    "groups": [
+      [0, 1],
+      [2, 3, 4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 0,
+    "groups": [
+      [0, 1],
+      [2, 3, 4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 1,
+    "groups": [
+      [0, 1],
+      [2, 3, 4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 2,
+    "groups": [
+      [0, 1],
+      [2, 3, 4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7]
+    ]
+  },
+  { "dim": 2, "n": 4, "mode": 0, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 2, "n": 4, "mode": 0, "minPiece": 4, "cell": 1, "groups": null },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 2,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7]
+    ]
+  },
+  { "dim": 2, "n": 4, "mode": 0, "minPiece": 4, "cell": 6, "groups": null },
+  { "dim": 2, "n": 4, "mode": 0, "minPiece": 4, "cell": 7, "groups": null },
+  { "dim": 2, "n": 4, "mode": 2, "minPiece": null, "cell": 0, "groups": null },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 2,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3, 4],
+      [5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4],
+      [5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4],
+      [5, 6, 7]
+    ]
+  },
+  { "dim": 2, "n": 4, "mode": 2, "minPiece": null, "cell": 7, "groups": null },
+  { "dim": 2, "n": 4, "mode": 2, "minPiece": 1, "cell": 0, "groups": [[0], [1, 2, 3, 4, 5, 6, 7]] },
+  { "dim": 2, "n": 4, "mode": 2, "minPiece": 1, "cell": 1, "groups": [[0], [1, 2, 3, 4, 5, 6, 7]] },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 2,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3, 4],
+      [5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4],
+      [5, 6, 7]
+    ]
+  },
+  { "dim": 2, "n": 4, "mode": 2, "minPiece": 1, "cell": 6, "groups": [[0, 1, 2, 3, 4, 5, 6], [7]] },
+  { "dim": 2, "n": 4, "mode": 2, "minPiece": 1, "cell": 7, "groups": [[0, 1, 2, 3, 4, 5, 6], [7]] },
+  { "dim": 2, "n": 4, "mode": 2, "minPiece": 2, "cell": 0, "groups": null },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 2,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3, 4],
+      [5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4],
+      [5, 6, 7]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4],
+      [5, 6, 7]
+    ]
+  },
+  { "dim": 2, "n": 4, "mode": 2, "minPiece": 2, "cell": 7, "groups": null },
+  { "dim": 2, "n": 4, "mode": 2, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 2, "n": 4, "mode": 2, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 2, "n": 4, "mode": 2, "minPiece": 4, "cell": 2, "groups": null },
+  { "dim": 2, "n": 4, "mode": 2, "minPiece": 4, "cell": 3, "groups": null },
+  { "dim": 2, "n": 4, "mode": 2, "minPiece": 4, "cell": 4, "groups": null },
+  { "dim": 2, "n": 4, "mode": 2, "minPiece": 4, "cell": 5, "groups": null },
+  { "dim": 2, "n": 4, "mode": 2, "minPiece": 4, "cell": 6, "groups": null },
+  { "dim": 2, "n": 4, "mode": 2, "minPiece": 4, "cell": 7, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": null, "cell": 2, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": null, "cell": 3, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": null, "cell": 4, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": null, "cell": 5, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": null, "cell": 6, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": null, "cell": 7, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 1, "cell": 0, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 1, "cell": 1, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 1, "cell": 2, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 1, "cell": 3, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 1, "cell": 4, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 1, "cell": 5, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 1, "cell": 6, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 1, "cell": 7, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 2, "cell": 0, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 2, "cell": 1, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 2, "cell": 2, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 2, "cell": 3, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 2, "cell": 4, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 2, "cell": 5, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 2, "cell": 6, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 2, "cell": 7, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 4, "cell": 2, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 4, "cell": 3, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 4, "cell": 4, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 4, "cell": 5, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 4, "cell": 6, "groups": null },
+  { "dim": 2, "n": 4, "mode": 3, "minPiece": 4, "cell": 7, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": null, "cell": 2, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": null, "cell": 3, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": null, "cell": 4, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": null, "cell": 5, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": null, "cell": 6, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": null, "cell": 7, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 1, "cell": 0, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 1, "cell": 1, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 1, "cell": 2, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 1, "cell": 3, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 1, "cell": 4, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 1, "cell": 5, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 1, "cell": 6, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 1, "cell": 7, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 2, "cell": 0, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 2, "cell": 1, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 2, "cell": 2, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 2, "cell": 3, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 2, "cell": 4, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 2, "cell": 5, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 2, "cell": 6, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 2, "cell": 7, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 4, "cell": 2, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 4, "cell": 3, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 4, "cell": 4, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 4, "cell": 5, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 4, "cell": 6, "groups": null },
+  { "dim": 2, "n": 4, "mode": 6, "minPiece": 4, "cell": 7, "groups": null },
+  { "dim": 2, "n": 6, "mode": 0, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 2, "n": 6, "mode": 0, "minPiece": null, "cell": 1, "groups": null },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 2,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7],
+      [8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7],
+      [8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7],
+      [8, 9, 10, 11]
+    ]
+  },
+  { "dim": 2, "n": 6, "mode": 0, "minPiece": null, "cell": 10, "groups": null },
+  { "dim": 2, "n": 6, "mode": 0, "minPiece": null, "cell": 11, "groups": null },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 0,
+    "groups": [
+      [0, 1],
+      [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 1,
+    "groups": [
+      [0, 1],
+      [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 2,
+    "groups": [
+      [0, 1],
+      [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7],
+      [8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7],
+      [8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 10,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 11,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 0,
+    "groups": [
+      [0, 1],
+      [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 1,
+    "groups": [
+      [0, 1],
+      [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 2,
+    "groups": [
+      [0, 1],
+      [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7],
+      [8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7],
+      [8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 10,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 11,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11]
+    ]
+  },
+  { "dim": 2, "n": 6, "mode": 0, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 2, "n": 6, "mode": 0, "minPiece": 4, "cell": 1, "groups": null },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 2,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7],
+      [8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7],
+      [8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7],
+      [8, 9, 10, 11]
+    ]
+  },
+  { "dim": 2, "n": 6, "mode": 0, "minPiece": 4, "cell": 10, "groups": null },
+  { "dim": 2, "n": 6, "mode": 0, "minPiece": 4, "cell": 11, "groups": null },
+  { "dim": 2, "n": 6, "mode": 2, "minPiece": null, "cell": 0, "groups": null },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 2,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3, 4],
+      [5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4],
+      [5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 10,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  { "dim": 2, "n": 6, "mode": 2, "minPiece": null, "cell": 11, "groups": null },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 0,
+    "groups": [[0], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 1,
+    "groups": [[0], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 2,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3, 4],
+      [5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4],
+      [5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 10,
+    "groups": [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [11]]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 11,
+    "groups": [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [11]]
+  },
+  { "dim": 2, "n": 6, "mode": 2, "minPiece": 2, "cell": 0, "groups": null },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 2,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3, 4],
+      [5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4],
+      [5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 10,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  { "dim": 2, "n": 6, "mode": 2, "minPiece": 2, "cell": 11, "groups": null },
+  { "dim": 2, "n": 6, "mode": 2, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 2, "n": 6, "mode": 2, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 2, "n": 6, "mode": 2, "minPiece": 4, "cell": 2, "groups": null },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3, 4],
+      [5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3, 4],
+      [5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4],
+      [5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 2,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  { "dim": 2, "n": 6, "mode": 2, "minPiece": 4, "cell": 9, "groups": null },
+  { "dim": 2, "n": 6, "mode": 2, "minPiece": 4, "cell": 10, "groups": null },
+  { "dim": 2, "n": 6, "mode": 2, "minPiece": 4, "cell": 11, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": null, "cell": 2, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": null, "cell": 3, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": null, "cell": 4, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": null, "cell": 5, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": null, "cell": 6, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": null, "cell": 7, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": null, "cell": 8, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": null, "cell": 9, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": null, "cell": 10, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": null, "cell": 11, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 1, "cell": 0, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 1, "cell": 1, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 1, "cell": 2, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 1, "cell": 3, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 1, "cell": 4, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 1, "cell": 5, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 1, "cell": 6, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 1, "cell": 7, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 1, "cell": 8, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 1, "cell": 9, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 1, "cell": 10, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 1, "cell": 11, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 2, "cell": 0, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 2, "cell": 1, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 2, "cell": 2, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 2, "cell": 3, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 2, "cell": 4, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 2, "cell": 5, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 2, "cell": 6, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 2, "cell": 7, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 2, "cell": 8, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 2, "cell": 9, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 2, "cell": 10, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 2, "cell": 11, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 4, "cell": 2, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 4, "cell": 3, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 4, "cell": 4, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 4, "cell": 5, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 4, "cell": 6, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 4, "cell": 7, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 4, "cell": 8, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 4, "cell": 9, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 4, "cell": 10, "groups": null },
+  { "dim": 2, "n": 6, "mode": 3, "minPiece": 4, "cell": 11, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": null, "cell": 2, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": null, "cell": 3, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": null, "cell": 4, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": null, "cell": 5, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": null, "cell": 6, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": null, "cell": 7, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": null, "cell": 8, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": null, "cell": 9, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": null, "cell": 10, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": null, "cell": 11, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 1, "cell": 0, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 1, "cell": 1, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 1, "cell": 2, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 1, "cell": 3, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 1, "cell": 4, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 1, "cell": 5, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 1, "cell": 6, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 1, "cell": 7, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 1, "cell": 8, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 1, "cell": 9, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 1, "cell": 10, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 1, "cell": 11, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 2, "cell": 0, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 2, "cell": 1, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 2, "cell": 2, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 2, "cell": 3, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 2, "cell": 4, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 2, "cell": 5, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 2, "cell": 6, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 2, "cell": 7, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 2, "cell": 8, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 2, "cell": 9, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 2, "cell": 10, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 2, "cell": 11, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 4, "cell": 2, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 4, "cell": 3, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 4, "cell": 4, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 4, "cell": 5, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 4, "cell": 6, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 4, "cell": 7, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 4, "cell": 8, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 4, "cell": 9, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 4, "cell": 10, "groups": null },
+  { "dim": 2, "n": 6, "mode": 6, "minPiece": 4, "cell": 11, "groups": null },
+  { "dim": 3, "n": 2, "mode": 0, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 3, "n": 2, "mode": 0, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 3, "n": 2, "mode": 0, "minPiece": null, "cell": 2, "groups": null },
+  { "dim": 3, "n": 2, "mode": 0, "minPiece": null, "cell": 3, "groups": null },
+  { "dim": 3, "n": 2, "mode": 0, "minPiece": null, "cell": 4, "groups": null },
+  { "dim": 3, "n": 2, "mode": 0, "minPiece": null, "cell": 5, "groups": null },
+  {
+    "dim": 3,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 0,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 2,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 0,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 2,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 2,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5]
+    ]
+  },
+  { "dim": 3, "n": 2, "mode": 0, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 3, "n": 2, "mode": 0, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 3, "n": 2, "mode": 0, "minPiece": 4, "cell": 2, "groups": null },
+  { "dim": 3, "n": 2, "mode": 0, "minPiece": 4, "cell": 3, "groups": null },
+  { "dim": 3, "n": 2, "mode": 0, "minPiece": 4, "cell": 4, "groups": null },
+  { "dim": 3, "n": 2, "mode": 0, "minPiece": 4, "cell": 5, "groups": null },
+  { "dim": 3, "n": 2, "mode": 2, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 3, "n": 2, "mode": 2, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 3, "n": 2, "mode": 2, "minPiece": null, "cell": 2, "groups": null },
+  { "dim": 3, "n": 2, "mode": 2, "minPiece": null, "cell": 3, "groups": null },
+  { "dim": 3, "n": 2, "mode": 2, "minPiece": null, "cell": 4, "groups": null },
+  { "dim": 3, "n": 2, "mode": 2, "minPiece": null, "cell": 5, "groups": null },
+  { "dim": 3, "n": 2, "mode": 2, "minPiece": 1, "cell": 0, "groups": [[0], [1, 2, 3, 4, 5]] },
+  { "dim": 3, "n": 2, "mode": 2, "minPiece": 1, "cell": 1, "groups": [[0], [1, 2, 3, 4, 5]] },
+  { "dim": 3, "n": 2, "mode": 2, "minPiece": 1, "cell": 2, "groups": [[0], [1, 2, 3, 4, 5]] },
+  {
+    "dim": 3,
+    "n": 2,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 2,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 2,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5]
+    ]
+  },
+  { "dim": 3, "n": 2, "mode": 2, "minPiece": 2, "cell": 0, "groups": null },
+  { "dim": 3, "n": 2, "mode": 2, "minPiece": 2, "cell": 1, "groups": null },
+  { "dim": 3, "n": 2, "mode": 2, "minPiece": 2, "cell": 2, "groups": null },
+  {
+    "dim": 3,
+    "n": 2,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 2,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 2,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5]
+    ]
+  },
+  { "dim": 3, "n": 2, "mode": 2, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 3, "n": 2, "mode": 2, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 3, "n": 2, "mode": 2, "minPiece": 4, "cell": 2, "groups": null },
+  { "dim": 3, "n": 2, "mode": 2, "minPiece": 4, "cell": 3, "groups": null },
+  { "dim": 3, "n": 2, "mode": 2, "minPiece": 4, "cell": 4, "groups": null },
+  { "dim": 3, "n": 2, "mode": 2, "minPiece": 4, "cell": 5, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": null, "cell": 2, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": null, "cell": 3, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": null, "cell": 4, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": null, "cell": 5, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": 1, "cell": 0, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": 1, "cell": 1, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": 1, "cell": 2, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": 1, "cell": 3, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": 1, "cell": 4, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": 1, "cell": 5, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": 2, "cell": 0, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": 2, "cell": 1, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": 2, "cell": 2, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": 2, "cell": 3, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": 2, "cell": 4, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": 2, "cell": 5, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": 4, "cell": 2, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": 4, "cell": 3, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": 4, "cell": 4, "groups": null },
+  { "dim": 3, "n": 2, "mode": 3, "minPiece": 4, "cell": 5, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": null, "cell": 2, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": null, "cell": 3, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": null, "cell": 4, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": null, "cell": 5, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": 1, "cell": 0, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": 1, "cell": 1, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": 1, "cell": 2, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": 1, "cell": 3, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": 1, "cell": 4, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": 1, "cell": 5, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": 2, "cell": 0, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": 2, "cell": 1, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": 2, "cell": 2, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": 2, "cell": 3, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": 2, "cell": 4, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": 2, "cell": 5, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": 4, "cell": 2, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": 4, "cell": 3, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": 4, "cell": 4, "groups": null },
+  { "dim": 3, "n": 2, "mode": 6, "minPiece": 4, "cell": 5, "groups": null },
+  { "dim": 3, "n": 4, "mode": 0, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 3, "n": 4, "mode": 0, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 3, "n": 4, "mode": 0, "minPiece": null, "cell": 2, "groups": null },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  { "dim": 3, "n": 4, "mode": 0, "minPiece": null, "cell": 9, "groups": null },
+  { "dim": 3, "n": 4, "mode": 0, "minPiece": null, "cell": 10, "groups": null },
+  { "dim": 3, "n": 4, "mode": 0, "minPiece": null, "cell": 11, "groups": null },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 0,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 2,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 10,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 11,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 0,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 2,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 10,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 11,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11]
+    ]
+  },
+  { "dim": 3, "n": 4, "mode": 0, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 3, "n": 4, "mode": 0, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 3, "n": 4, "mode": 0, "minPiece": 4, "cell": 2, "groups": null },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11]
+    ]
+  },
+  { "dim": 3, "n": 4, "mode": 0, "minPiece": 4, "cell": 9, "groups": null },
+  { "dim": 3, "n": 4, "mode": 0, "minPiece": 4, "cell": 10, "groups": null },
+  { "dim": 3, "n": 4, "mode": 0, "minPiece": 4, "cell": 11, "groups": null },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": null, "cell": 2, "groups": null },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": null, "cell": 3, "groups": null },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": null, "cell": 4, "groups": null },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": null, "cell": 5, "groups": null },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": null, "cell": 6, "groups": null },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": null, "cell": 7, "groups": null },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": null, "cell": 8, "groups": null },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": null, "cell": 9, "groups": null },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": null, "cell": 10, "groups": null },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": null, "cell": 11, "groups": null },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 0,
+    "groups": [[0], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 1,
+    "groups": [[0], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 2,
+    "groups": [[0], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 10,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 11,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11]
+    ]
+  },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": 2, "cell": 0, "groups": null },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": 2, "cell": 1, "groups": null },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": 2, "cell": 2, "groups": null },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 10,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 11,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11]
+    ]
+  },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": 4, "cell": 2, "groups": null },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 4,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11]
+    ]
+  },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": 4, "cell": 10, "groups": null },
+  { "dim": 3, "n": 4, "mode": 2, "minPiece": 4, "cell": 11, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": null, "cell": 2, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": null, "cell": 3, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": null, "cell": 4, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": null, "cell": 5, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": null, "cell": 6, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": null, "cell": 7, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": null, "cell": 8, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": null, "cell": 9, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": null, "cell": 10, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": null, "cell": 11, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 1, "cell": 0, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 1, "cell": 1, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 1, "cell": 2, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 1, "cell": 3, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 1, "cell": 4, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 1, "cell": 5, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 1, "cell": 6, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 1, "cell": 7, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 1, "cell": 8, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 1, "cell": 9, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 1, "cell": 10, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 1, "cell": 11, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 2, "cell": 0, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 2, "cell": 1, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 2, "cell": 2, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 2, "cell": 3, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 2, "cell": 4, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 2, "cell": 5, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 2, "cell": 6, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 2, "cell": 7, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 2, "cell": 8, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 2, "cell": 9, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 2, "cell": 10, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 2, "cell": 11, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 4, "cell": 2, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 4, "cell": 3, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 4, "cell": 4, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 4, "cell": 5, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 4, "cell": 6, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 4, "cell": 7, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 4, "cell": 8, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 4, "cell": 9, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 4, "cell": 10, "groups": null },
+  { "dim": 3, "n": 4, "mode": 3, "minPiece": 4, "cell": 11, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": null, "cell": 2, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": null, "cell": 3, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": null, "cell": 4, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": null, "cell": 5, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": null, "cell": 6, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": null, "cell": 7, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": null, "cell": 8, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": null, "cell": 9, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": null, "cell": 10, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": null, "cell": 11, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 1, "cell": 0, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 1, "cell": 1, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 1, "cell": 2, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 1, "cell": 3, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 1, "cell": 4, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 1, "cell": 5, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 1, "cell": 6, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 1, "cell": 7, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 1, "cell": 8, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 1, "cell": 9, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 1, "cell": 10, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 1, "cell": 11, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 2, "cell": 0, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 2, "cell": 1, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 2, "cell": 2, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 2, "cell": 3, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 2, "cell": 4, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 2, "cell": 5, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 2, "cell": 6, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 2, "cell": 7, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 2, "cell": 8, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 2, "cell": 9, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 2, "cell": 10, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 2, "cell": 11, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 4, "cell": 2, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 4, "cell": 3, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 4, "cell": 4, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 4, "cell": 5, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 4, "cell": 6, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 4, "cell": 7, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 4, "cell": 8, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 4, "cell": 9, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 4, "cell": 10, "groups": null },
+  { "dim": 3, "n": 4, "mode": 6, "minPiece": 4, "cell": 11, "groups": null },
+  { "dim": 3, "n": 6, "mode": 0, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 3, "n": 6, "mode": 0, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 3, "n": 6, "mode": 0, "minPiece": null, "cell": 2, "groups": null },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 10,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 11,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      [12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 12,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      [12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 13,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      [12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": null,
+    "cell": 14,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      [12, 13, 14, 15, 16, 17]
+    ]
+  },
+  { "dim": 3, "n": 6, "mode": 0, "minPiece": null, "cell": 15, "groups": null },
+  { "dim": 3, "n": 6, "mode": 0, "minPiece": null, "cell": 16, "groups": null },
+  { "dim": 3, "n": 6, "mode": 0, "minPiece": null, "cell": 17, "groups": null },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 0,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 2,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 10,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 11,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      [12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 12,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      [12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 13,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      [12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 14,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+      [15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 15,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+      [15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 16,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+      [15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 1,
+    "cell": 17,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+      [15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 0,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 1,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 2,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 10,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 11,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      [12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 12,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      [12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 13,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      [12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 14,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+      [15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 15,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+      [15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 16,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+      [15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 2,
+    "cell": 17,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+      [15, 16, 17]
+    ]
+  },
+  { "dim": 3, "n": 6, "mode": 0, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 3, "n": 6, "mode": 0, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 3, "n": 6, "mode": 0, "minPiece": 4, "cell": 2, "groups": null },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 10,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      [9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 11,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      [12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 12,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      [12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 13,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      [12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 0,
+    "minPiece": 4,
+    "cell": 14,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      [12, 13, 14, 15, 16, 17]
+    ]
+  },
+  { "dim": 3, "n": 6, "mode": 0, "minPiece": 4, "cell": 15, "groups": null },
+  { "dim": 3, "n": 6, "mode": 0, "minPiece": 4, "cell": 16, "groups": null },
+  { "dim": 3, "n": 6, "mode": 0, "minPiece": 4, "cell": 17, "groups": null },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": null, "cell": 2, "groups": null },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": null, "cell": 3, "groups": null },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": null, "cell": 4, "groups": null },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": null, "cell": 5, "groups": null },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 10,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 11,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": null,
+    "cell": 12,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": null, "cell": 13, "groups": null },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": null, "cell": 14, "groups": null },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": null, "cell": 15, "groups": null },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": null, "cell": 16, "groups": null },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": null, "cell": 17, "groups": null },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 0,
+    "groups": [[0], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 1,
+    "groups": [[0], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 2,
+    "groups": [[0], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 10,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 11,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 12,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      [13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 13,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      [13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 14,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      [13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 15,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      [16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 16,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      [16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 1,
+    "cell": 17,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      [16, 17]
+    ]
+  },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": 2, "cell": 0, "groups": null },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": 2, "cell": 1, "groups": null },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": 2, "cell": 2, "groups": null },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 10,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 11,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 12,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      [13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 13,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      [13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 14,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      [13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 15,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      [16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 16,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      [16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 2,
+    "cell": 17,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      [16, 17]
+    ]
+  },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": 4, "cell": 2, "groups": null },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 3,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 4,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 5,
+    "groups": [
+      [0, 1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 6,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 7,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 8,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6],
+      [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 9,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 10,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 11,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      [10, 11, 12, 13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 12,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      [13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 13,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      [13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 14,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      [13, 14, 15, 16, 17]
+    ]
+  },
+  {
+    "dim": 3,
+    "n": 6,
+    "mode": 2,
+    "minPiece": 4,
+    "cell": 15,
+    "groups": [
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      [13, 14, 15, 16, 17]
+    ]
+  },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": 4, "cell": 16, "groups": null },
+  { "dim": 3, "n": 6, "mode": 2, "minPiece": 4, "cell": 17, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": null, "cell": 2, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": null, "cell": 3, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": null, "cell": 4, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": null, "cell": 5, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": null, "cell": 6, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": null, "cell": 7, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": null, "cell": 8, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": null, "cell": 9, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": null, "cell": 10, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": null, "cell": 11, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": null, "cell": 12, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": null, "cell": 13, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": null, "cell": 14, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": null, "cell": 15, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": null, "cell": 16, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": null, "cell": 17, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 1, "cell": 0, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 1, "cell": 1, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 1, "cell": 2, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 1, "cell": 3, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 1, "cell": 4, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 1, "cell": 5, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 1, "cell": 6, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 1, "cell": 7, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 1, "cell": 8, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 1, "cell": 9, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 1, "cell": 10, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 1, "cell": 11, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 1, "cell": 12, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 1, "cell": 13, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 1, "cell": 14, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 1, "cell": 15, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 1, "cell": 16, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 1, "cell": 17, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 2, "cell": 0, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 2, "cell": 1, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 2, "cell": 2, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 2, "cell": 3, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 2, "cell": 4, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 2, "cell": 5, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 2, "cell": 6, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 2, "cell": 7, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 2, "cell": 8, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 2, "cell": 9, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 2, "cell": 10, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 2, "cell": 11, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 2, "cell": 12, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 2, "cell": 13, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 2, "cell": 14, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 2, "cell": 15, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 2, "cell": 16, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 2, "cell": 17, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 4, "cell": 2, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 4, "cell": 3, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 4, "cell": 4, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 4, "cell": 5, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 4, "cell": 6, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 4, "cell": 7, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 4, "cell": 8, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 4, "cell": 9, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 4, "cell": 10, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 4, "cell": 11, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 4, "cell": 12, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 4, "cell": 13, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 4, "cell": 14, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 4, "cell": 15, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 4, "cell": 16, "groups": null },
+  { "dim": 3, "n": 6, "mode": 3, "minPiece": 4, "cell": 17, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": null, "cell": 0, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": null, "cell": 1, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": null, "cell": 2, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": null, "cell": 3, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": null, "cell": 4, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": null, "cell": 5, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": null, "cell": 6, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": null, "cell": 7, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": null, "cell": 8, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": null, "cell": 9, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": null, "cell": 10, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": null, "cell": 11, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": null, "cell": 12, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": null, "cell": 13, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": null, "cell": 14, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": null, "cell": 15, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": null, "cell": 16, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": null, "cell": 17, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 1, "cell": 0, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 1, "cell": 1, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 1, "cell": 2, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 1, "cell": 3, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 1, "cell": 4, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 1, "cell": 5, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 1, "cell": 6, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 1, "cell": 7, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 1, "cell": 8, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 1, "cell": 9, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 1, "cell": 10, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 1, "cell": 11, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 1, "cell": 12, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 1, "cell": 13, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 1, "cell": 14, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 1, "cell": 15, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 1, "cell": 16, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 1, "cell": 17, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 2, "cell": 0, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 2, "cell": 1, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 2, "cell": 2, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 2, "cell": 3, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 2, "cell": 4, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 2, "cell": 5, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 2, "cell": 6, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 2, "cell": 7, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 2, "cell": 8, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 2, "cell": 9, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 2, "cell": 10, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 2, "cell": 11, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 2, "cell": 12, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 2, "cell": 13, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 2, "cell": 14, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 2, "cell": 15, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 2, "cell": 16, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 2, "cell": 17, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 4, "cell": 0, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 4, "cell": 1, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 4, "cell": 2, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 4, "cell": 3, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 4, "cell": 4, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 4, "cell": 5, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 4, "cell": 6, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 4, "cell": 7, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 4, "cell": 8, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 4, "cell": 9, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 4, "cell": 10, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 4, "cell": 11, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 4, "cell": 12, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 4, "cell": 13, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 4, "cell": 14, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 4, "cell": 15, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 4, "cell": 16, "groups": null },
+  { "dim": 3, "n": 6, "mode": 6, "minPiece": 4, "cell": 17, "groups": null }
+]

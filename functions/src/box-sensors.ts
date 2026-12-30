@@ -2,6 +2,7 @@
  * meaningful in a removal event even if the shape slots have been reused. */
 import type { BodyHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
 import type { BoxShapeSlots } from './box-chain-slots';
+import { boxSensorOverlap, type SensorGeometry } from './box-sensor-geometry';
 import type { SpatialDiscovery } from './box-discovery';
 import type { boxContactFilter } from './box-filters';
 import { BOX_LINEAR_SLOP } from './collision/sweep-target';
@@ -122,6 +123,7 @@ export class OrderedSensors {
     private world: World,
     private parts: Parts,
     visitors: Overlaps,
+    private geometry: SensorGeometry,
     initial?: BoxSensorState
   ) {
     for (const [id, handles] of parts) this.attach(id, handles);
@@ -236,6 +238,8 @@ export class OrderedSensors {
   private overlaps(a: ColliderHandle, b: ColliderHandle) {
     const ca = this.world.colliders.byHandle.get(a)!;
     const cb = this.world.colliders.byHandle.get(b)!;
+    if (this.ids.has(a) && this.ids.has(b))
+      return boxSensorOverlap(this.world, this.geometry, a, ca, cb);
     const tolerance = this.world.dims === 2 ? 10 * 2 ** -23 : 0.1 * BOX_LINEAR_SLOP;
     // Triangle queries first prune cells using the unexpanded visitor bounds.
     const margin = ca.shape.type === 'triangle' ? 0 : tolerance;

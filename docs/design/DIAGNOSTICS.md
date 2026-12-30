@@ -989,6 +989,23 @@ The [directional tests](../../functions/tests/box-directional-sensors.test.ts) u
 
 All 416 decisions matched in order. The default mirrored mode differed on 70 of the 156 visitor lists in these asymmetric controls. Directional mode matched every list. Box2D required separate command and filter runs. These measurements use one worker and circular or spherical geometry. Callback interleaving with multiple workers, near-boundary rounding, triangle traversal and geometry without native bindings can differ.
 
+#### Non-round sensor geometry
+
+With both `sensorTiming: 'box'` and `sensorCallbacks: 'box'`, the frame-end test follows the querying sensor's local geometry. The ordinary overlap cache, mirrored visitor mode and physical contacts continue to use full collider geometry. Save the surface, shape filter and mass bindings alongside the directed visitor checkpoint when restarting.
+
+- **Box2D 3.2.0** subtracts the native body origins before rounding the relative transform to single precision. Replay reconstructs the two closest points with separate rounded weights. In the [rotated capsule control](../../functions/tests/fixtures/sensor-geometry-0-b2.csv) the local translation along Y is 0.2500011623 m on frame five. After subtracting both radii, the two witnesses give a gap of exactly ten single-precision machine epsilons, about 1.192093 µm. The overlap ends because the cutoff is strict.
+- **Box3D 0.1.0** tests an unexpanded visitor box against a mesh or height-field triangle in the surface frame before applying the 0.5 mm distance cutoff. Convex compound children first need an overlap with their local tree box. In [frame one](../../functions/tests/fixtures/sensor-geometry-0-b3.csv), a gap of 0.25 mm keeps a visitor on a standalone hull and excludes it on an identical compound child. The controls also visit a tilted mesh, a diagonal edge, a height-field hole and a rotated mesh inside the compound.
+- **Large visiting hulls** use the first 64 recorded points, matching the Box3D query buffer. The querying sensor keeps its entire hull. On frame six an 80-vertex prism reports a small sphere while the sphere omits the prism. A host application that needs symmetric, full-hull visits can use the default `sensorCallbacks: 'pairs'`.
+
+The [tests](../../functions/tests/box-sensor-geometry.test.ts) compare creation streams with recordings that start from [planar](../../functions/tests/fixtures/sensor-geometry-1-b2.csv) and [spatial](../../functions/tests/fixtures/sensor-geometry-1-b3.csv) populated worlds. Each stream has twelve 10 ms frames. Both steppers matched the visitor IDs, entry and exit ordering and replay after a checkpoint.
+
+| Native version | Visitor lists | Entries | Exits | List mismatches before and after local tests |
+| --- | ---: | ---: | ---: | ---: |
+| Box2D 3.2.0 | 125 | 35 | 30 | 2 → 0 |
+| Box3D 0.1.0 | 175 | 37 | 37 | 34 → 0 |
+
+The controls use release builds. Box3D's debug build rejects compound sensors at creation. These comparisons cover convex visitors, with one worker and no continuous sweeps. PhysJS checks individual triangle handles and can report more child detail than the one native parent ID. Very small gaps, degenerate support ties, large coordinates and dynamic tree ordering can still change results.
+
 #### Chain and compound sensor bindings
 
 A Box2D chain creation command stores one chain ID. Later material, subscription and filter commands can name individual edges by shape ID. `replayBoxRecording` reconstructs these IDs, including the 16-bit generation and world index, for open chains and loops. Each segment appears in `shapeParts`, filter callbacks and the frame histories. Destroying a chain releases its segments in authored order. Destroying its owner releases all attached shapes newest first. The last released slot is reused first.
@@ -1376,3 +1393,9 @@ Across eight recordings the [tests](../../functions/tests/box-joint-checkpoint.t
 The decoder handles creating and removing distance joints, changing their length, and enabling and retuning springs, travel limits and motors. It converts the two recorded local anchors to world anchors at creation. The native spring switch selects variable-length behavior. While disabled, the motor and limit settings are retained for later activation.
 
 The [planar](../../functions/tests/fixtures/tether.b2rec) and [spatial](../../functions/tests/fixtures/tether.b3rec) captures fix the first anchor at x = 1 m and start a radius 0.5 m ball at x = 3 m. Gravity is zero. The first frame holds a rigid length of 2 m. In frame two, the recorded limits (3, 1) are reordered to [1, 3] m by both native engines and PhysJS. A zero-hertz spring with bounds of −40 and 30 N permits changing the length with a −0.5 m/s drive capped at 100 N. Frame three switches the rest length to 1.975 m and reverses the drive to 0.25 m/s. Frame four removes the joint. Using 50 ms frames and two substeps, both native engines measured x positions of 3, 2.974999905, 2.987499952, 3 and 3.012500048 m. [Both PhysJS steppers](../../functions/tests/box-recording.test.ts) matched to 0.1 μm. This experiment checks switching and velocity control without spring oscillation.
+
+### Checkpoint encoding and pose costs
+
+The format 1 writer encodes ASCII keys directly into the output buffer. Non-ASCII keys use UTF-8. The checksum covers only the written range. Poses with the canonical identity rotation use the same values as the normal MathTS quaternion path, including the sign of zero. Each result has independent arrays.
+
+An eight-recording comparison on the revision in PR 194 covered 224 frames per backend and 3,913,794 bytes. All frame bytes and end checksums matched after both optimizations. The median CPU time for replay on both backends together fell from 1,635.3 to 1,237.4 ms in eight paired rounds with Bun 1.4.2 on a shared Linux runner. On a later tree that included the sensor changes, six paired rounds showed an 11.4% reduction. These timings include warm-up effects and collection costs. They apply to these captures only.

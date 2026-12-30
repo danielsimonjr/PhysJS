@@ -1,0 +1,176 @@
+{
+  "version": 1,
+  "world": {
+    "dims": 3,
+    "gravity": [0, -9.81, 0],
+    "solver": {
+      "iterations": 32
+    }
+  },
+  "assets": [
+    {
+      "id": "road",
+      "body": {
+        "type": "static"
+      },
+      "colliders": [
+        {
+          "density": 1,
+          "friction": 0.75,
+          "shape": {
+            "type": "halfSpace",
+            "normal": [0, 1, 0]
+          }
+        }
+      ]
+    },
+    {
+      "id": "body",
+      "body": {
+        "type": "dynamic",
+        "mass": 1200,
+        "inertia": [800, 1500, 600],
+        "linearVelocity": [0, 0, 8]
+      }
+    }
+  ],
+  "instances": [
+    {
+      "id": "road",
+      "asset": "road",
+      "position": [0, 0, 0]
+    },
+    {
+      "id": "car",
+      "asset": "body",
+      "position": [0, 0.606, 0]
+    }
+  ],
+  "controllers": [
+    {
+      "id": "controller",
+      "type": "wheeled",
+      "chassis": "car",
+      "options": {
+        "wheelbase": 2.6,
+        "track": 1.6,
+        "anchorY": 0,
+        "radius": 0.32,
+        "restLength": 0.4,
+        "stiffness": 46000,
+        "damping": 2600,
+        "friction": 0.8,
+        "cornering": 6000,
+        "maxSteer": 0.5,
+        "maxBrakeTorque": 1600,
+        "frontBrake": 0.5,
+        "frontDrive": 0.5,
+        "torqueCurve": [
+          [800, 220],
+          [5000, 220]
+        ],
+        "gears": [1],
+        "reverseRatio": 3,
+        "finalDrive": 4,
+        "efficiency": 1,
+        "wheelInertia": 1.2,
+        "drivetrainInertia": 0,
+        "tire": {
+          "model": "tmeasy",
+          "nominalLoad": 4000,
+          "maxLoad": 10000,
+          "referenceFriction": 0.8,
+          "radialStiffness": 200000,
+          "rollingResistance": 0.015,
+          "longitudinal": {
+            "stiffness": [80000, 140000],
+            "peakSlip": [0.12, 0.14],
+            "peakForce": [4000, 7500],
+            "slidingSlip": [0.6, 0.65],
+            "slidingForce": [3000, 5400]
+          },
+          "lateral": {
+            "stiffness": [60000, 110000],
+            "peakSlip": [0.16, 0.2],
+            "peakForce": [3600, 6800],
+            "slidingSlip": [0.75, 0.8],
+            "slidingForce": [2950, 5100]
+          },
+          "trail": {
+            "fraction": [0.18, 0.135],
+            "zeroSlip": [0.14, 0.19],
+            "endSlip": [0.8, 0.9]
+          },
+          "width": 0.2,
+          "radialQuadratic": 800000.0
+        },
+        "frictionRule": "min",
+        "tireContact": "envelope",
+        "suspension": {
+          "unsprungMass": 40,
+          "inertia": [2, 1.5, 1.2],
+          "initialLength": 0.302,
+          "limits": [0.16, 0.4],
+          "tireDamping": 900,
+          "wishbone": {
+            "height": 0.32,
+            "upper": {
+              "span": 0.34,
+              "rise": 0.06,
+              "mass": 4,
+              "inertia": [0.02, 0.08, 0.08]
+            },
+            "lower": {
+              "span": 0.44,
+              "rise": -0.02,
+              "mass": 4,
+              "inertia": [0.02, 0.08, 0.08]
+            },
+            "bushing": {
+              "stiffness": [180000, 150000, 210000],
+              "damping": [600, 500, 700]
+            }
+          },
+          "shock": {
+            "offset": [-0.15, 0.36, 0],
+            "pickup": 0.85,
+            "restLength": 0.472
+          },
+          "antiRoll": {
+            "front": {
+              "lever": 0.22,
+              "drop": 0.17,
+              "mass": 2,
+              "inertia": [0.025, 0.025, 0.006],
+              "stiffness": 950,
+              "damping": 24,
+              "pickup": 0.7
+            },
+            "rear": {
+              "lever": 0.22,
+              "drop": 0.17,
+              "mass": 2,
+              "inertia": [0.025, 0.025, 0.006],
+              "stiffness": 640,
+              "damping": 24,
+              "pickup": 0.7
+            }
+          },
+          "steering": {
+            "span": 0.8,
+            "mount": [0, -0.15],
+            "arm": [-0.085, 0, -0.15],
+            "kingpin": [-0.03, 0.025],
+            "toe": 0.005,
+            "mass": 8,
+            "inertia": [0.1, 0.45, 0.45],
+            "stiffness": 36000,
+            "damping": 2300,
+            "maxForce": 5000,
+            "pinionRadius": 0.02
+          }
+        }
+      }
+    }
+  ]
+}

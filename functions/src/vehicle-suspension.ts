@@ -38,6 +38,19 @@ import {
   type VehicleShockOptions,
   type VehicleShockState,
 } from './vehicle-axle';
+import {
+  checkSteering,
+  checkedSteering,
+  commandRack,
+  knucklePose,
+  mountSteering,
+  rackTravel,
+  steeringState,
+  type VehicleSteeringOptions,
+  type VehicleSteeringRack,
+  type VehicleSteeringState,
+  type VehicleTieRod,
+} from './vehicle-steering';
 import type { Vehicle, VehicleOptions } from './vehicle';
 import {
   addBody,
@@ -70,6 +83,8 @@ export interface VehicleSuspensionOptions {
   readonly shock?: VehicleShockOptions;
   /** Independent settings for the front and rear torsion bars. */
   readonly antiRoll?: VehicleAxles<VehicleAntiRollOptions>;
+  /** Front rack and tie rods, replacing prescribed steering on physical uprights. */
+  readonly steering?: VehicleSteeringOptions;
 }
 
 /** Live rigid-body and joint handles, owned by the world. */
@@ -80,6 +95,8 @@ export interface VehicleStrut {
   /** Optional axial spring-damper joint, separate from the travel guide. */
   readonly shock?: JointHandle;
   readonly antiRoll?: VehicleAntiRollArm;
+  /** Front upright connection to a physical steering rack. */
+  readonly tieRod?: VehicleTieRod;
 }
 
 /** Geometry now and reaction on the carrier from the last rigid solve. */
@@ -113,6 +130,7 @@ export function checkedSuspension(input: VehicleSuspensionOptions, restLength: n
     'wishbone',
     'shock',
     'antiRoll',
+    'steering',
   ]);
   const inertia = Object.freeze(
     readValue('carrier inertia', input.inertia, { components: 3, rule: 'positive' })
@@ -142,15 +160,20 @@ export function checkedSuspension(input: VehicleSuspensionOptions, restLength: n
     limits,
     ...(input.wishbone !== undefined && { wishbone: checkedWishbone(input.wishbone) }),
     ...checkedAxles(input),
+    ...(input.steering !== undefined && { steering: checkedSteering(input.steering) }),
   });
 }
+
+const cylinderMask =
+  JointAxesMask.LinY | JointAxesMask.LinZ | JointAxesMask.AngY | JointAxesMask.AngZ;
 
 export function mountStruts(
   world: World,
   chassis: BodyHandle,
   o: VehicleOptions,
   s: ReturnType<typeof checkedSuspension>
-): readonly VehicleStrut[] {
+): { struts: readonly VehicleStrut[]; rack?: VehicleSteeringRack } {
+  const travel = s.steering ? rackTravel(s.steering, o) : 0;
   const pose = bodyPose(world, chassis);
   const axis = directionToWorld(pose, [0, -1, 0]);
   const angularVelocity = getAngularVelocity(world, chassis);
@@ -161,29 +184,34 @@ export function mountStruts(
       const x = ((i % 2 === 0 ? -1 : 1) * o.track) / 2,
         z = ((i < 2 ? 1 : -1) * o.wheelbase) / 2;
       const localHub = [x, o.anchorY - s.initialLength, z];
+      const knuckle =
+        i < 2 && s.steering ? knucklePose(pose, localHub, s.steering, Math.sign(x)) : undefined;
       const position = pointToWorld(pose, localHub);
       const body = addBody(world, {
         type: 'dynamic',
         mass: s.unsprungMass,
         inertia: s.inertia,
         position,
-        rotation: pose.rotation,
+        rotation: knuckle?.rotation ?? pose.rotation,
         enabled,
         linearVelocity: velocityAtPoint(world, chassis, position),
         angularVelocity,
       });
-      if (s.wishbone) {
-        // The two outer balls locate the upright. Remove its remaining
-        // steering freedom. The vertical stops remain even with an offset shock.
+      if (s.wishbone || knuckle) {
+        // Two balls locate a wishbone upright. Otherwise use a cylindrical
+        // guide on the kingpin. A tie rod determines yaw wherever fitted.
+        const pivot = knuckle?.pivot ?? localHub;
+        const guide = s.wishbone ? localHub : pivot;
+        const lockedAxes = s.wishbone ? (knuckle ? 0 : JointAxesMask.AngX) : cylinderMask;
         const joint = addJoint(world, {
           type: 'generic',
           bodyA: chassis,
           bodyB: body,
           axis,
           secondaryAxis: directionToWorld(pose, [0, 0, 1]),
-          anchorA: pointToWorld(pose, [x, o.anchorY, z]),
-          anchorB: position,
-          lockedAxes: JointAxesMask.AngX,
+          anchorA: pointToWorld(pose, [guide[0]!, o.anchorY, guide[2]!]),
+          anchorB: pointToWorld(pose, guide),
+          lockedAxes,
           axisControls: {
             LinX: {
               limits: s.limits,
@@ -198,7 +226,8 @@ export function mountStruts(
             },
           },
         });
-        const wishbone = mountWishbone(world, chassis, body, pose, localHub, s.wishbone);
+        if (!s.wishbone) return Object.freeze({ body, joint });
+        const wishbone = mountWishbone(world, chassis, body, pose, pivot, s.wishbone);
         return Object.freeze({ body, joint, wishbone });
       }
       // A force-based position drive is an implicit spring-damper. Lock the
@@ -221,7 +250,10 @@ export function mountStruts(
       return Object.freeze({ body, joint });
     });
     mountAxles(world, chassis, pose, o, s, struts);
-    return Object.freeze(struts);
+    const rack = s.steering
+      ? mountSteering(world, chassis, pose, o, s.steering, s.initialLength, struts, travel)
+      : undefined;
+    return { struts: Object.freeze(struts), ...(rack && { rack }) };
   } catch (error) {
     restore(world, saved);
     throw error;
@@ -231,18 +263,24 @@ export function mountStruts(
 /** Reject removed, reused or detached carriers before a load or checkpoint. */
 export function checkStruts(world: World, vehicle: Vehicle, active = false) {
   if (!vehicle.struts) return;
+  checkSteering(world, vehicle, active);
   checkAxles(world, vehicle.chassis, vehicle.options.suspension!, vehicle.struts, active);
-  for (const { body, joint, wishbone } of vehicle.struts) {
+  for (const { body, joint, wishbone, tieRod } of vehicle.struts) {
     const record = getJoint(world, joint);
-    const drive = wishbone ? record?.axisControls?.LinX?.motor : record?.servo;
+    const drive = wishbone || tieRod ? record?.axisControls?.LinX?.motor : record?.servo;
     if (
-      record?.type !== (wishbone ? 'generic' : 'prismatic') ||
+      record?.type !== (wishbone || tieRod ? 'generic' : 'prismatic') ||
       record.bodyA !== vehicle.chassis ||
       record.bodyB !== body ||
       (vehicle.options.suspension?.shock ? drive || record.motor : drive?.target === undefined) ||
       getBodyType(world, body) !== 'dynamic'
     )
       throw new RangeError('vehicle strut is missing or detached');
+    if (
+      tieRod &&
+      (record.axisControls?.AngX || record.lockedAxes !== (wishbone ? 0 : cylinderMask))
+    )
+      throw new RangeError('steering kingpin is locked or has conflicting controls');
     if (wishbone)
       checkWishbone(
         world,
@@ -260,7 +298,9 @@ export function checkStruts(world: World, vehicle: Vehicle, active = false) {
 export function strutTarget(world: World, strut: VehicleStrut, restLength: number) {
   if (strut.shock !== undefined) return restLength;
   const record = getJoint(world, strut.joint)!;
-  return strut.wishbone ? record.axisControls!.LinX!.motor!.target! : record.servo!.target;
+  return strut.wishbone || strut.tieRod
+    ? record.axisControls!.LinX!.motor!.target!
+    : record.servo!.target;
 }
 
 /** Read four suspension states in the same order as applyVehicle(). */
@@ -274,9 +314,10 @@ export function getVehicleSuspensionState(
   return vehicle.struts.map((strut) => {
     const { body, joint, wishbone } = strut;
     const linkage = wishbone ? wishboneState(world, pose, body, wishbone) : undefined;
-    const { position, speed } = wishbone
-      ? getJointAxisCoordinate(world, joint, 'LinX')
-      : getJointCoordinate(world, joint);
+    const { position, speed } =
+      wishbone || strut.tieRod
+        ? getJointAxisCoordinate(world, joint, 'LinX')
+        : getJointCoordinate(world, joint);
     const record = getJoint(world, joint)!;
     const axis = directionToWorld(pose, record.localAxisA);
     const { force } = getJointReaction(world, joint);
@@ -284,6 +325,7 @@ export function getVehicleSuspensionState(
     const damper = strut.shock !== undefined ? shockState(world, strut.shock, speed) : undefined;
     const shockAxis = damper && unit(sub(damper.pickup, damper.mount));
     let total = linkage ? add(force, add(linkage.upper.ballForce, linkage.lower.ballForce)) : force;
+    if (strut.tieRod) total = add(total, getJointReaction(world, strut.tieRod.joint).force);
     if (damper && getJoint(world, strut.shock!)!.bodyB === body) total = add(total, damper.force);
     const link = strut.antiRoll?.link;
     if (link !== undefined && getJoint(world, link)!.bodyB === body)
@@ -340,6 +382,7 @@ export function suspensionBodies({ body, wishbone, antiRoll }: VehicleStrut) {
 export function setVehicleEnabled(world: World, vehicle: Vehicle, enabled: boolean) {
   checkStruts(world, vehicle);
   setBodyEnabled(world, vehicle.chassis, enabled);
+  if (vehicle.rack) setBodyEnabled(world, vehicle.rack.body, enabled);
   for (const strut of vehicle.struts ?? [])
     for (const body of suspensionBodies(strut)) setBodyEnabled(world, body, enabled);
 }
@@ -348,6 +391,23 @@ export function setVehicleEnabled(world: World, vehicle: Vehicle, enabled: boole
 export function detachVehicleSuspension(world: World, vehicle: Vehicle) {
   if (!vehicle.struts) throw new RangeError('vehicle has no unsprung carriers');
   checkStruts(world, vehicle);
+  if (vehicle.rack) removeBody(world, vehicle.rack.body);
   for (const strut of vehicle.struts)
     for (const body of suspensionBodies(strut)) removeBody(world, body);
+}
+
+/** Read physical wheel headings, tie-rod reactions and equivalent pinion torque. */
+export function getVehicleSteeringState(world: World, vehicle: Vehicle): VehicleSteeringState {
+  if (!vehicle.rack) throw new RangeError('vehicle has no steering rack');
+  checkStruts(world, vehicle);
+  return steeringState(world, vehicle);
+}
+
+/** Set the physical rack target without evaluating tyres. Positive steers towards +X. */
+export function setVehicleSteering(world: World, vehicle: Vehicle, input: number): void {
+  if (!vehicle.rack) throw new RangeError('vehicle has no steering rack');
+  if (Math.abs(scalar('steering', input, 'finite')) > 1)
+    throw new RangeError('Steering outside [-1,1]');
+  checkStruts(world, vehicle);
+  commandRack(world, vehicle.rack, input);
 }

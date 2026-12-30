@@ -128,7 +128,14 @@ function initialize(
   options: FinitePlasticOptions,
   create: typeof createPlastic | typeof createSparsePlastic
 ) {
-  fields('finite-plastic', options, ['nodes', 'elements', 'gravity', 'damping', 'forceVolume']);
+  fields('finite-plastic', options, [
+    'nodes',
+    'elements',
+    'gravity',
+    'damping',
+    'massModel',
+    'forceVolume',
+  ]);
   const { forceVolume, ...mesh } = options;
   if (forceVolume !== undefined && forceVolume !== 'reference' && forceVolume !== 'current')
     throw new RangeError('Expected reference or current forceVolume');

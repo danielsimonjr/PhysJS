@@ -157,7 +157,7 @@ function initialize(
   options: PlasticOptions,
   create: typeof createStructure | typeof createSparseStructure
 ): Omit<Plastic, 'type'> {
-  fields('plastic', options, ['nodes', 'elements', 'gravity', 'damping']);
+  fields('plastic', options, ['nodes', 'elements', 'gravity', 'damping', 'massModel']);
   if (!Array.isArray(options.elements)) throw new TypeError('Expected plastic elements');
   const materials: ResolvedPlasticMaterial[] = [];
   const elements = options.elements.map(

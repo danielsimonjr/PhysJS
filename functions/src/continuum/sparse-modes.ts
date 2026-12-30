@@ -11,7 +11,7 @@ export interface SparseModeOptions {
   readonly maxIterations?: number;
   /** Relative to squared angular frequency. Defaults to 1e-7. */
   readonly relativeTolerance?: number;
-  /** Mass-scaled residual in 1/s². Defaults to 128 times machine epsilon times the matrix infinity norm. */
+  /** Residual scaled by the inverse square root of the mass diagonal, in 1/s². Defaults to 128 times machine epsilon times the matrix infinity norm. */
   readonly absoluteTolerance?: number;
   /** Incomplete Cholesky with zero fill, diagonal scaling or no preconditioning. */
   readonly preconditioner?: 'ic0' | 'jacobi' | 'none';
@@ -29,7 +29,7 @@ export interface SparseModeReport {
   readonly maxSubspace: number;
   /** Shift in 1/s² applied only to the preconditioner. */
   readonly shift: number;
-  /** Mass-scaled residual norms and their bounds, ordered by frequency. */
+  /** Residual norms scaled by the mass diagonal, with bounds in frequency order. */
   readonly residuals: readonly number[];
   readonly tolerances: readonly number[];
 }
@@ -61,17 +61,36 @@ function add(x: Vec, y: Vec, scale: number): void {
   for (let i = 0; i < x.length; i++) x[i]! += scale * y[i]!;
 }
 
+// In diagonal-scaled coordinates B = D⁻¹ᐟ² M D⁻¹ᐟ². Lumped inertia
+// gives the identity, while a consistent matrix requires B-orthogonality.
+// Cache B q only for accepted basis vectors, which remain immutable.
+function massMetric(s: SparseStructure, inverseMass: Vec) {
+  if (!s.massMatrix) return;
+  const { data, indices, indptr } = reduced(s, 0, 1);
+  for (let i = 0; i < inverseMass.length; i++)
+    for (let p = indptr[i]!; p < indptr[i + 1]!; p++)
+      data[p]! *= inverseMass[i]! * inverseMass[indices[p]!]!;
+  const matrix = { data, indices, indptr };
+  return { apply: (x: Vec) => multiply(matrix, x), basis: new WeakMap<Vec, Vec>() };
+}
+type Metric = ReturnType<typeof massMetric>;
+
 // Twice-applied modified Gram–Schmidt also drops redundant search directions.
-function append(basis: Vec[], x: Vec): boolean {
+function append(basis: Vec[], x: Vec, metric: Metric): boolean {
   if (basis.length === x.length) return false;
-  const start = dot(x, x);
+  const start = dot(x, metric ? metric.apply(x) : x);
   for (let pass = 0; pass < 2; pass++) {
-    for (const q of basis) add(x, q, -dot(q, x));
+    for (const q of basis) add(x, q, -dot(metric ? metric.basis.get(q)! : q, x));
   }
-  const square = dot(x, x);
+  const bx = metric?.apply(x);
+  const square = dot(x, bx ?? x);
   if (!Number.isFinite(square) || square <= 1e-20 * start) return false;
   const inverse = 1 / Math.sqrt(square);
-  for (let i = 0; i < x.length; i++) x[i]! *= inverse;
+  for (let i = 0; i < x.length; i++) {
+    x[i]! *= inverse;
+    if (bx) bx[i]! *= inverse;
+  }
+  if (bx) metric!.basis.set(x, bx);
   basis.push(x);
   return true;
 }
@@ -100,7 +119,7 @@ function operator(s: SparseStructure, inverseMass: Vec): Operator {
   return { data, indices, indptr, diagonal, scale: norm };
 }
 
-function multiply(a: Operator, x: Vec): Vec {
+function multiply(a: Pick<Operator, 'data' | 'indices' | 'indptr'>, x: Vec): Vec {
   const result = new Float64Array(x.length);
   for (let i = 0; i < x.length; i++) {
     let value = 0;
@@ -174,7 +193,7 @@ function prepare(a: Operator, method: SparseModeOptions['preconditioner']) {
 
 // A seeded independent block can resolve repeated eigenvalues that a single
 // starting vector would represent by only one linear combination.
-function initial(n: number, size: number): Vec[] {
+function initial(n: number, size: number, metric: Metric): Vec[] {
   const basis: Vec[] = [];
   let seed = 0x35838dd5;
   for (let j = 0; j < size; j++) {
@@ -183,7 +202,7 @@ function initial(n: number, size: number): Vec[] {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       x[i] = seed / 4294967296 - 0.5;
     }
-    if (!append(basis, x)) throw new RangeError('Rank deficient initial modal block');
+    if (!append(basis, x, metric)) throw new RangeError('Rank deficient initial modal block');
   }
   return basis;
 }
@@ -231,7 +250,8 @@ export function sparseStructureModes(
   scalar('relativeTolerance', relativeTolerance, 'nonNegative');
   const inverseMass = Float64Array.from(
     s.free,
-    (i) => 1 / Math.sqrt(scalar('nodal mass', s.mass[Math.floor(i / 3)]!))
+    (i) =>
+      1 / Math.sqrt(scalar('nodal mass', s.massMatrix?.get(i, i) ?? s.mass[Math.floor(i / 3)]!))
   );
   const a = operator(s, inverseMass);
   const { absoluteTolerance = 128 * Number.EPSILON * a.scale } = options;
@@ -239,7 +259,8 @@ export function sparseStructureModes(
   if (relativeTolerance >= 1 || (absoluteTolerance === 0 && relativeTolerance === 0))
     throw new RangeError('Invalid modal tolerances');
   const { shift, apply } = prepare(a, preconditioner);
-  let basis = initial(n, blockSize);
+  const metric = massMetric(s, inverseMass);
+  let basis = initial(n, blockSize, metric);
   let maxSubspace = 0;
   for (let iterations = 0; ; iterations++) {
     maxSubspace = Math.max(maxSubspace, basis.length);
@@ -269,7 +290,7 @@ export function sparseStructureModes(
         add(x, basis[k]!, vectors[k]![j]!);
         if (k >= blockSize) add(p, basis[k]!, vectors[k]![j]!);
       }
-      if (!append(ritz, x)) throw new SparseModeError(report('breakdown'));
+      if (!append(ritz, x, metric)) throw new SparseModeError(report('breakdown'));
       // Recompute each Rayleigh quotient and residual from the sparse operator.
       const residual = multiply(a, x);
       const rayleigh = dot(x, residual);
@@ -277,7 +298,7 @@ export function sparseStructureModes(
       if (rayleigh < -roundoff) throw new SparseModeError(report('negative-eigenvalue'));
       const scaled = rayleigh <= roundoff ? 0 : rayleigh;
       const lambda = scaled * a.scale;
-      add(residual, x, -scaled);
+      add(residual, metric ? metric.basis.get(x)! : x, -scaled);
       const error = a.scale * Math.sqrt(dot(residual, residual));
       if (!Number.isFinite(error)) throw new SparseModeError(report('breakdown'));
       const tolerance = Math.max(absoluteTolerance, relativeTolerance * lambda);
@@ -312,8 +333,8 @@ export function sparseStructureModes(
     }
     if (iterations === maxIterations) throw new SparseModeError(report('iteration-limit'));
     basis = ritz;
-    for (const v of corrections) append(basis, v);
-    for (const v of directions) append(basis, v);
+    for (const v of corrections) append(basis, v, metric);
+    for (const v of directions) append(basis, v, metric);
     if (basis.length === blockSize) throw new SparseModeError(report('breakdown'));
   }
 }

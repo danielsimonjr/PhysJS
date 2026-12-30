@@ -1,5 +1,6 @@
 /** Sparse Newton corrections for nonsymmetric force laws. */
 import { fields } from './common';
+import { addReduced } from './sparse-solver';
 import { solveNonlinear } from './nonlinear';
 import { sparseSystem, type SpatialAdd, type SpatialLinearReport } from './spatial-linear';
 import type { SparseSolidSolverOptions } from './solid';
@@ -53,8 +54,10 @@ export function solveSparseLU<History>(
         return {
           internal,
           history: elements,
-          tangent(inertia, rhs) {
-            for (const [i, v] of inertia.entries()) matrix.add(i, i, v);
+          tangent(inertia, rhs, massScale) {
+            if (model.massMatrix)
+              addReduced(model.massMatrix, massScale, index, (i, j, v) => matrix.add(i, j, v));
+            else for (const [i, v] of inertia.entries()) matrix.add(i, i, v);
             return matrix.solve(rhs);
           },
         };

@@ -6,7 +6,13 @@ import type {
   SparseSolidSolveResult,
   SparseSolidSolverOptions,
 } from './solid';
-import { Triplets, solveTangent, sparseControls, type SparseSolveReport } from './sparse-solver';
+import {
+  addReduced,
+  Triplets,
+  solveTangent,
+  sparseControls,
+  type SparseSolveReport,
+} from './sparse-solver';
 import type { Structure } from './structure';
 
 /** Deformation outside the admissible range of the model. */
@@ -27,7 +33,8 @@ interface IncrementLaw<History> {
   ): {
     internal: Float64Array;
     /** A sparse law solves the reduced correction directly, adding the given inertia. */
-    tangent: number[][] | ((inertia: readonly number[], rhs: number[]) => number[]);
+    tangent:
+      number[][] | ((inertia: readonly number[], rhs: number[], massScale: number) => number[]);
     /** For conservative laws, a second line search criterion based on total potential. */
     strainEnergy?: number;
     history: History;
@@ -68,17 +75,19 @@ export function solveNonlinear<History>(
   if (relativeTolerance >= 1) throw new RangeError('Expected relativeTolerance < 1');
   const h = dt === undefined ? 0 : scalar('time increment', dt / steps);
   const { free, load, mass, damping } = s;
+  const matrix = h ? s.massMatrix : undefined;
+  const massScale = matrix ? (1 / h + damping) / h : 0;
   let u: Float64Array = s.displacement.slice();
   const velocity = new Float64Array(u.length);
   let history = law.initial;
   const { previousLoad, prescribed } = law;
   const fixed: number[] = [];
-  if (prescribed) {
-    finite(prescribed);
+  if (prescribed || matrix) {
+    if (prescribed) finite(prescribed);
     const isFixed = new Uint8Array(u.length).fill(1);
     for (const i of free) {
       isFixed[i] = 0;
-      if (prescribed[i] !== 0)
+      if (prescribed && prescribed[i] !== 0)
         throw new RangeError('Prescribed displacement requires a fixed axis');
     }
     for (let i = 0; i < u.length; i++) if (isFixed[i]) fixed.push(i);
@@ -90,7 +99,7 @@ export function solveNonlinear<History>(
   const report = { iterations: 0, backtracks: 0, residual: 0 };
   const reaction = new Float64Array(u.length);
   const massAt = (i: number) => mass[law.massPerDof ? i : Math.floor(i / 3)]!;
-  const inertia = free.map((i) => (h ? (massAt(i) * (1 / h + damping)) / h : 0));
+  const inertia = free.map((i) => (h && !matrix ? (massAt(i) * (1 / h + damping)) / h : 0));
   for (let step = 1; step <= steps; step++) {
     const initial = u;
     const fraction = step / steps;
@@ -104,14 +113,29 @@ export function solveNonlinear<History>(
     // Backward Euler eliminates v_next = (u_next − u_previous)/h.
     // Subtracting nearly equal deflections before multiplication by M/h²
     // can prevent convergence even when the Newton correction is accurate.
-    let delta = h && law.incrementalDynamics ? new Float64Array(free.length) : undefined;
+    let delta =
+      h && (law.incrementalDynamics || matrix) ? new Float64Array(free.length) : undefined;
+    // Constrained displacements contribute to the free residual through M_fc.
+    // Separate this fixed term so that the incremental potential has the
+    // correct derivative for both stationary and moving supports.
+    const base = matrix?.matvec(
+      Array.from(u, (v, i) => massScale * (v - initial[i]!) - velocity[i]! / h)
+    );
     const evaluate = (trial: Float64Array, increment?: Float64Array) => {
       const response = law.evaluate(trial, history);
+      let coupled: number[] | undefined;
+      if (matrix) {
+        const change = new Array<number>(u.length).fill(0);
+        for (const [k, i] of free.entries()) change[i] = massScale * increment![k]!;
+        coupled = matrix.matvec(change).map((v, i) => v + base![i]!);
+      }
       const residual = free.map((i, k) => {
-        const dynamic = h
-          ? inertia[k]! * (increment ? increment[k]! : trial[i]! - initial[i]!) -
-            (massAt(i) * velocity[i]!) / h
-          : 0;
+        const dynamic = coupled
+          ? coupled[i]!
+          : h
+            ? inertia[k]! * (increment ? increment[k]! : trial[i]! - initial[i]!) -
+              (massAt(i) * velocity[i]!) / h
+            : 0;
         return response.internal[i]! - applied[i]! + dynamic;
       });
       const norm = scalar('residual norm', residualNorm(residual), 'nonNegative');
@@ -120,10 +144,11 @@ export function solveNonlinear<History>(
         for (const [k, i] of free.entries()) {
           const du = increment ? increment[k]! : trial[i]! - initial[i]!;
           potential -= applied[i]! * du;
-          if (h) potential += du * (0.5 * inertia[k]! * du - (massAt(i) * velocity[i]!) / h);
+          if (coupled) potential += 0.5 * du * (coupled[i]! + base![i]!);
+          else if (h) potential += du * (0.5 * inertia[k]! * du - (massAt(i) * velocity[i]!) / h);
         }
       }
-      return { response, residual, norm, potential };
+      return { response, residual, norm, potential, coupled };
     };
     let state = evaluate(u, delta);
     const tolerance = absoluteTolerance + relativeTolerance * state.norm;
@@ -133,10 +158,14 @@ export function solveNonlinear<History>(
       const rhs = state.residual.map((r) => -r);
       let direction: number[];
       try {
-        if (typeof tangent === 'function') direction = tangent(inertia, rhs);
+        if (typeof tangent === 'function') direction = tangent(inertia, rhs, massScale);
         else {
           const k = free.map((i, a) =>
-            free.map((j) => tangent[i]![j]! + (i === j ? inertia[a]! : 0))
+            free.map(
+              (j) =>
+                tangent[i]![j]! +
+                (matrix ? massScale * matrix.get(i, j) : i === j ? inertia[a]! : 0)
+            )
           );
           direction = (lusolve(k, rhs) as number[][]).map((row) => row[0]!);
         }
@@ -189,7 +218,9 @@ export function solveNonlinear<History>(
         velocity[i] = (delta ? delta[k]! : u[i]! - initial[i]!) / h;
       for (const i of fixed) {
         const next = (u[i]! - initial[i]!) / h;
-        reaction[i] = massAt(i) * ((next - velocity[i]!) / h + damping * next);
+        reaction[i] = state.coupled
+          ? state.coupled[i]!
+          : massAt(i) * ((next - velocity[i]!) / h + damping * next);
         velocity[i] = next;
       }
     }
@@ -250,8 +281,10 @@ export function solveSparseNonlinear<History>(
         });
         return {
           ...response,
-          tangent(inertia, rhs) {
-            for (const [i, v] of inertia.entries()) entries.add(i, i, v);
+          tangent(inertia, rhs, massScale) {
+            if (s.massMatrix)
+              addReduced(s.massMatrix, massScale, index, (i, j, v) => entries.add(i, j, v));
+            else for (const [i, v] of inertia.entries()) entries.add(i, i, v);
             const result = solveTangent(entries.finish(), rhs, controls);
             reports.push(result.report);
             return result.x;

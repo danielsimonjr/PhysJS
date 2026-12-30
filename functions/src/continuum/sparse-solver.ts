@@ -72,21 +72,33 @@ export class SparseSolveError extends RangeError {
   }
 }
 
-// Extract the free equations and add the diagonal inertia without forming M or K densely.
+/** Add only free rows and columns of a scaled CSR matrix. */
+export function addReduced(
+  matrix: CsrMatrix,
+  factor: number,
+  index: Int32Array,
+  add: (i: number, j: number, value: number) => void
+) {
+  if (!factor) return;
+  for (const { row, col, value } of matrix.entries()) {
+    const i = index[row]!,
+      j = index[col]!;
+    if (i >= 0 && j >= 0) add(i, j, factor * value);
+  }
+}
+
 /** Combine stiffness and inertia on the free coordinates. */
 export function reduced(s: SparseStructure, spring: number, inertia: number): CsrMatrix {
-  const { free, stiffness, mass } = s;
+  const { free, stiffness, mass, massMatrix } = s;
   const index = new Int32Array(stiffness.rows).fill(-1);
   const entries = new Triplets(free.length);
   for (const [i, dof] of free.entries()) {
     index[dof] = i;
-    if (inertia) entries.add(i, i, inertia * mass[Math.floor(dof / 3)]!);
+    if (inertia && !massMatrix) entries.add(i, i, inertia * mass[Math.floor(dof / 3)]!);
   }
-  for (const { row, col, value } of stiffness.entries()) {
-    const i = index[row]!,
-      j = index[col]!;
-    if (i >= 0 && j >= 0) entries.add(i, j, spring * value);
-  }
+  const add = (i: number, j: number, value: number) => entries.add(i, j, value);
+  if (massMatrix) addReduced(massMatrix, inertia, index, add);
+  addReduced(stiffness, spring, index, add);
   return entries.finish();
 }
 

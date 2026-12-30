@@ -24,6 +24,7 @@ import { readValue } from '../world/validate';
 import { length, sub } from '../collision/vector';
 import { fields, scalar } from './common';
 import { matchSpring } from './soft-match-set';
+import { clearCellFlow } from './soft-plastic';
 import { elasticity, type SoftElasticity } from './soft-elastic';
 import { foldAngle } from './soft-fold';
 import type { SoftMesh, SoftEdgeOverride, SoftSpring } from './soft-mesh';
@@ -585,5 +586,6 @@ export function softEdgePlasticStrain(s: SoftBody, i: number) {
 
 /** Restore the original rest geometry of the constraints. */
 export function resetSoftPlasticity(s: SoftBody) {
+  clearCellFlow(s);
   for (const e of s.edges) e.restLength = e.originalLength;
 }

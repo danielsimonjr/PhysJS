@@ -379,3 +379,25 @@ Choose one stiffness damping convention. Use `stiffnessDamping` to supply β in 
 For additional damping set `deformationDamping` to a decay rate in reciprocal seconds. The solver projects each connected component onto its allowed rigid velocities and scales the remaining velocity by exp(−rate × dt). A free component retains translation and spin. A stationary pivot admits rotation about the pivot. Two distinct stationary pins in 3D admit spin about their line. The projection uses the mass inner product. Repeated solver sweeps replace the last impulse so the decay applies once per step.
 
 The [reference tests](../../functions/tests/soft-damping.test.ts) compare both laws across 540 Rapier 0.21.0 runs with damping ratios up to 0.5 and deformation rates up to 50 per second. Peak position differences were 6.71 µm in 2D and 53.91 µm in 3D over twelve steps. Peak velocity differences were 0.147 and 0.357 mm/s respectively. These tests isolate damping without gravity or contact. The WASM steppers share the TypeScript element solve.
+
+### Permanent cell deformation
+
+Set `plasticYield`, `plasticCreep` and `plasticMax` in `elasticity` to let each triangle or tetrahedron change its relaxed shape. The same names on the edge material control edge lengths independently. Yield and creep default to zero. Either zero disables further flow. The cap defaults to one.
+
+```ts
+setSoftElasticity(body, {
+  model: 'neo-hookean',
+  youngModulus: 1200,
+  poissonRatio: 0.25,
+  plasticYield: 0.03,
+  plasticCreep: 30,
+  plasticMax: 0.15,
+})
+const relaxed = softCellPlasticDeformation(body, 0)
+```
+
+The returned matrix is a copy of the plastic deformation gradient Fp. It maps the authored cell into its relaxed frame. The elastic gradient Fe satisfies F = Fe Fp. The forces and first Piola stress use this relaxed reference. Calling `resetSoftPlasticity(body)` restores the initial rest frames and spring lengths while keeping current particle positions and velocities.
+
+At the start of a step the solver removes rotation from Fe and measures stretch relative to identity. A uniform dilation alone produces no flow. If the Frobenius norm s of the deviatoric stretch exceeds the yield threshold, the fraction of full stretch applied to Fp is min(1, dt × creep × (1 − yield / s)). The update preserves volume by normalizing the determinant to one. If the norm of Fp − I exceeds the cap, the solver scales that difference and normalizes again. The final correction can change this norm slightly. Singular and inverted cells keep their previous history. Iterating the implicit solve applies the update once. Checkpoints retain individual cell frames, including when only part of a mesh yields.
+
+[Tests](../../functions/tests/soft-cell-flow.test.ts) compare 540 Rapier 0.21.0 FEM runs over twelve steps. They cover both elastic laws, two dimensions, three timesteps, one or two cells, three plastic materials and five load cases. Peak position differences were 13.0 µm in 2D and 55.2 µm in 3D. Peak velocity differences were 0.690 and 0.363 mm/s. Another 48 sparse axial cycles cover reversal, unloading and reset. Peak velocity difference was 4.42 µm/s. These measurements exclude collisions, damping, tearing and the constraint-based cell solver.

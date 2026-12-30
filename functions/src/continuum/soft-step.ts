@@ -471,6 +471,7 @@ function advanceSoft(
   const rigid = rigidSweeps(coupled);
   const iterations = base + extra;
   const rows: Row[] = [];
+  const plasticUpdates: (() => void)[] = [];
   const elastic: SoftElasticReport[] = [];
   const matches: (() => void)[] = [];
   const initial = new Map<SoftEdge, InitialLoad>();
@@ -488,6 +489,7 @@ function advanceSoft(
     const block = elasticSweep(s, nodes, dt, index);
     if (block) {
       elastic.push(block.report);
+      for (const change of block.updates) plasticUpdates.push(change);
       matches.push(block.sweep);
     }
     for (const match of shapeMatches(s, nodes, dt)) matches.push(match);
@@ -522,6 +524,7 @@ function advanceSoft(
       row.edge.retainedImpulse = row.impulse;
     }
   const notify = pending.finish();
+  for (const apply of plasticUpdates) apply();
   for (const c of attachments) c.commit();
   const report: SoftStepReport = {
     iterations,

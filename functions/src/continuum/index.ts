@@ -294,6 +294,7 @@ export function serializeContinuum(
 
 export * from './soft-mesh';
 export * from './soft-body';
+export { softCellPlasticDeformation } from './soft-plastic';
 export {
   setSoftElasticity,
   softCellResponse,

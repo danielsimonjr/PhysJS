@@ -2,7 +2,7 @@ import { choFactor, choSolve, pcg, quaternionRotate } from '@danielsimonjr/matht
 import { getPosition } from '../world/bodies';
 import { dot, sub } from '../collision/vector';
 import type { SoftBody, SoftCell } from './soft-body';
-import { simplex } from './soft-volume';
+import { cellGradient, trialFlow } from './soft-plastic';
 import { deformationFilter } from './soft-damping';
 import { neoCell } from './soft-neo';
 import { fit } from './soft-cluster-frame';
@@ -23,6 +23,12 @@ export interface SoftElasticity {
   readonly elasticDampingRatio?: number;
   /** Exponential decay of the nonrigid velocity in reciprocal seconds. */
   readonly deformationDamping?: number;
+  /** Deviatoric stretch threshold for isochoric flow. Zero disables flow. */
+  readonly plasticYield?: number;
+  /** Fractional relaxation per second. */
+  readonly plasticCreep?: number;
+  /** Cap on the Frobenius norm of the accumulated plastic increment before volume correction. */
+  readonly plasticMax?: number;
   /** Use a sparse preconditioned conjugate gradient solve above this number of free coordinates. */
   readonly maxDenseDofs?: number;
   /** Maximum sparse iterations per sweep. */
@@ -40,6 +46,9 @@ export function elasticity(value: SoftElasticity | false, cellCount: number) {
     'stiffnessDamping',
     'elasticDampingRatio',
     'deformationDamping',
+    'plasticYield',
+    'plasticCreep',
+    'plasticMax',
     'maxDenseDofs',
     'maxIterations',
     'tolerance',
@@ -52,6 +61,9 @@ export function elasticity(value: SoftElasticity | false, cellCount: number) {
     stiffnessDamping = 0,
     elasticDampingRatio = 0,
     deformationDamping = 0,
+    plasticYield = 0,
+    plasticCreep = 0,
+    plasticMax = 1,
     maxDenseDofs = 600,
     maxIterations = 20,
     tolerance = 1e-5,
@@ -65,6 +77,9 @@ export function elasticity(value: SoftElasticity | false, cellCount: number) {
   if (elasticDampingRatio && stiffnessDamping)
     throw new RangeError('choose one cell damping convention');
   scalar('deformationDamping', deformationDamping, 'nonNegative');
+  scalar('plasticYield', plasticYield, 'nonNegative');
+  scalar('plasticCreep', plasticCreep, 'nonNegative');
+  scalar('plasticMax', plasticMax, 'nonNegative');
   scalar('tolerance', tolerance);
   if (
     poissonRatio <= -1 ||
@@ -87,6 +102,9 @@ export function elasticity(value: SoftElasticity | false, cellCount: number) {
     stiffnessDamping,
     elasticDampingRatio,
     deformationDamping,
+    plasticYield,
+    plasticCreep,
+    plasticMax,
     maxDenseDofs,
     maxIterations,
     tolerance,
@@ -122,10 +140,10 @@ function element(s: SoftBody, c: SoftCell, x: number[][], options: SoftElasticit
     lambda = (2 * mu * nu) / (1 - 2 * nu);
   const axes = Array.from({ length: d }, (_, i) => i);
   const V = c.restVolume;
-  const G = simplex(c.nodes.map((i) => s.rest[i]!)).gradient.map((a) => a.map((v) => v / V));
+  const G = cellGradient(s, c).map((a) => a.map((v) => v / V));
   const u = x.map((v) => sub(v, x[0]!));
   const F = axes.map((a) => axes.map((b) => u.reduce((sum, p, k) => sum + p[a]! * G[k]![b]!, 0)));
-  if (options.model === 'neo-hookean') return neoCell(F, G, V, mu, lambda);
+  if (options.model === 'neo-hookean') return { F, ...neoCell(F, G, V, mu, lambda) };
   const rotation = fit(F, d === 2)?.rotation;
   // Freeze the polar frame within each time step. Rotated shape gradients
   // give the isotropic material tangent without differentiating the spin.
@@ -153,7 +171,7 @@ function element(s: SoftBody, c: SoftCell, x: number[][], options: SoftElasticit
       : axes.map((b) => Number(a === b))
   );
   const firstPiola = stress.map((row) => R.map((column) => dot(row, column)));
-  return { strain, stress, energy, forces, stiffness, firstPiola };
+  return { F, strain, stress, energy, forces, stiffness, firstPiola };
 }
 
 /** Elastic nodal forces, energy and first Piola stress. For the stable law, stress is Kirchhoff and strain is half the left Cauchy-Green increment. */
@@ -177,7 +195,7 @@ function damping(c: SoftCell, s: SoftBody, nodes: Node[], m: Required<SoftElasti
   const { youngModulus: E, poissonRatio: nu } = m;
   const mu = E / (2 * (1 + nu)),
     lambda = (2 * mu * nu) / (1 - 2 * nu);
-  const { gradient } = simplex(c.nodes.map((i) => s.rest[i]!));
+  const gradient = cellGradient(s, c);
   const axes = gradient[0]!.map(
     (_, a) =>
       gradient.reduce((sum, g, j) => sum + g[a]! ** 2 * nodes[c.nodes[j]!]!.inverse, 0) /
@@ -218,6 +236,7 @@ export function elasticSweep(s: SoftBody, nodes: Node[], dt: number, body: numbe
   const masses = free.map((i) => 1 / nodes[i]!.inverse);
   for (const [j, m] of masses.entries())
     for (let a = 0; a < d; a++) matrix.add(j * d + a, j * d + a, m);
+  const updates: (() => void)[] = [];
   let energy = 0;
   for (const c of s.cells) {
     if (!c.active) continue;
@@ -228,6 +247,10 @@ export function elasticSweep(s: SoftBody, nodes: Node[], dt: number, body: numbe
       c.nodes.map((i) => nodes[i]!.position),
       material
     );
+    if (material.plasticYield && material.plasticCreep && material.plasticMax) {
+      const change = trialFlow(c, state.F, dt, material);
+      if (change) updates.push(change);
+    }
     energy += state.energy;
     for (const [i, id] of c.nodes.entries()) {
       if (map[id]! < 0) continue;
@@ -299,5 +322,5 @@ export function elasticSweep(s: SoftBody, nodes: Node[], dt: number, body: numbe
         previous[k] = output ? output[k]! - v[k]! : x[k]!;
       }
   };
-  return { sweep, report };
+  return { sweep, report, updates };
 }

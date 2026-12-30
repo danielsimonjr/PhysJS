@@ -10,6 +10,7 @@ import {
   type TireEnvelopeContact,
   type TireTreadSample,
 } from './tire-envelope';
+import { pac89RollingLimit } from './pac89';
 import { prepareTread, radialForce, type TreadModel } from './tmeasy';
 import type { TireForces } from './tires';
 import type { VehicleOptions } from './vehicle';
@@ -144,7 +145,10 @@ export function solveTread({
     bristles.set(law.advance(input, dt), 2 * index);
     const share = load * weight;
     const rolling =
-      -(model.rollingResistance ?? 0) * share * o.radius * Math.tanh(initial) * law.startup;
+      model.model === 'pac89'
+        ? -pac89RollingLimit(model, share, law.effectiveRadius, input.longitudinalSpeed) *
+          Math.sign(initial)
+        : -(model.rollingResistance ?? 0) * share * o.radius * Math.tanh(initial) * law.startup;
     const f = add(
       scale(normal, share),
       add(scale(e.forward, tire.longitudinalForce), scale(e.lateral, tire.lateralForce))

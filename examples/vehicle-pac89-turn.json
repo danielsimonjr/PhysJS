@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "world": {
+    "dims": 3,
+    "gravity": [0, -10, 0]
+  },
+  "assets": [
+    {
+      "id": "pavement",
+      "body": {
+        "type": "static"
+      },
+      "colliders": [
+        {
+          "shape": {
+            "type": "box",
+            "halfExtents": [2, 0.5, 100]
+          },
+          "offset": [-2, 0, 0],
+          "density": 1,
+          "friction": 0.5
+        },
+        {
+          "shape": {
+            "type": "box",
+            "halfExtents": [2, 0.5, 100]
+          },
+          "offset": [2, 0, 0],
+          "density": 1,
+          "friction": 0.75
+        }
+      ]
+    },
+    {
+      "id": "car",
+      "body": {
+        "type": "dynamic",
+        "mass": 1200,
+        "inertia": [1100, 1100, 1100]
+      }
+    }
+  ],
+  "instances": [
+    {
+      "id": "lane",
+      "asset": "pavement",
+      "position": [0, -0.5, 0]
+    },
+    {
+      "id": "car",
+      "asset": "car",
+      "position": [0, 0.62, 0],
+      "linearVelocity": [0, 0, 6.4]
+    }
+  ],
+  "controllers": [
+    {
+      "id": "road",
+      "type": "wheeled",
+      "chassis": "car",
+      "options": {
+        "wheelbase": 2.6,
+        "track": 1.6,
+        "anchorY": 0,
+        "radius": 0.32,
+        "restLength": 0.4,
+        "stiffness": 30000,
+        "damping": 3000,
+        "friction": 0.8,
+        "cornering": 6000,
+        "maxSteer": 0.5,
+        "maxBrakeTorque": 3600,
+        "frontBrake": 0.6,
+        "frontDrive": 0,
+        "torqueCurve": [
+          [0, 170],
+          [6207.042780583918, 170]
+        ],
+        "gears": [4, 2.5, 1.5],
+        "reverseRatio": 3.5,
+        "finalDrive": 2,
+        "efficiency": 1,
+        "wheelInertia": 1.2,
+        "drivetrainInertia": 0.28,
+        "tire": {
+          "model": "pac89",
+          "width": 0.2,
+          "referenceFriction": 0.8,
+          "radialStiffness": 200000,
+          "lateralStiffness": 160000,
+          "rollingResistance": 0.015,
+          "longitudinal": [1.68, -13, 1030, 3, 272, 0.045, 0.002, 0.03, 0.39, 0.01, -0.03],
+          "lateral": [
+            1.31, -18, 1120, 1280, 4.3, 0.015, 0.018, 0.34, 0.095, 0.004, -0.012, 1.8, -0.14, 0.42
+          ],
+          "aligning": [
+            2.3, -0.16, 29, 0.24, -11.5, 0.16, 0.01, 0.004, 0.018, -0.74, 0.014, 0.02, 0.006,
+            -0.018, 0.001, 0.06, -0.01, 0.03
+          ]
+        },
+        "frictionRule": "min",
+        "tireIntegration": "explicit",
+        "shaftDrive": {
+          "initialSpeed": 220,
+          "turbineInertia": 0.16,
+          "outputInertia": 0.888,
+          "lossCurve": [
+            [0, 0],
+            [650, -130]
+          ],
+          "converter": {
+            "capacityFactor": [
+              [0, 18],
+              [0.5, 22],
+              [1, 30]
+            ],
+            "torqueRatio": [
+              [0, 2],
+              [0.5, 1.4],
+              [0.9, 1],
+              [1, 1]
+            ]
+          },
+          "gearbox": {
+            "selector": "auto",
+            "shiftBands": [
+              [0, 168],
+              [86, 195],
+              [105, 380]
+            ],
+            "torqueLimit": 280,
+            "synchronizerTorque": 185,
+            "syncTolerance": 0.02,
+            "releaseTime": 0.021,
+            "neutralTime": 0.0125,
+            "engageTime": 0.04,
+            "minimumHold": 0.15
+          },
+          "lockupTorque": 250
+        },
+        "spinTransport": true
+      }
+    }
+  ]
+}

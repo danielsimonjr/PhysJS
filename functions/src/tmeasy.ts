@@ -1,5 +1,7 @@
 /** Load-dependent combined-slip curve with a low-speed elastic tread state. */
 import { fields, scalar } from './continuum/common';
+import { checkedPac89, preparePac89, type Pac89Model } from './pac89';
+import { prepareBristles, sineStep } from './tread-state';
 import { readValue } from './world/validate';
 import type { TireForces, TireInput, TireModel } from './tires';
 
@@ -58,9 +60,9 @@ export interface TMsimpleModel extends TreadParameters {
   readonly lateral: TMsimpleCurve;
 }
 
-export type TreadModel = TMeasyModel | TMsimpleModel;
+export type TreadModel = TMeasyModel | TMsimpleModel | Pac89Model;
 export function hasTread(tire?: TireModel): tire is TreadModel {
-  return tire?.model === 'tmeasy' || tire?.model === 'tmsimple';
+  return tire?.model === 'tmeasy' || tire?.model === 'tmsimple' || tire?.model === 'pac89';
 }
 
 // Slip coordinates are affine in normalized load. Force per unit load is
@@ -76,7 +78,8 @@ function perLoad([a, b]: Pair, q: number) {
 export function checkedTread(m: TMsimpleModel): TMsimpleModel;
 export function checkedTread(m: TreadModel): TreadModel;
 export function checkedTread(m: TreadModel): TreadModel {
-  if (!hasTread(m)) throw new RangeError('expected a TMeasy or TMsimple tire');
+  if (!hasTread(m)) throw new RangeError('expected a TMeasy, TMsimple or PAC89 tire');
+  if (m.model === 'pac89') return checkedPac89(m);
   fields(m.model + ' tire', m, [
     'model',
     'nominalLoad',
@@ -269,6 +272,12 @@ export function tmsimpleNormalForce(model: TMsimpleModel, radius: number, deflec
   return normalForce(model, radius, deflection);
 }
 
+/** Evaluate the static PAC89 vertical force at a given deflection in metres. */
+export function pac89NormalForce(model: Pac89Model, radius: number, deflection: number) {
+  if (model.model !== 'pac89') throw new RangeError('expected a PAC89 tire');
+  return normalForce(model, radius, deflection);
+}
+
 function normalForce(model: TreadModel, radius: number, deflection: number) {
   const m = checkedTread(model);
   scalar('radius', radius);
@@ -292,14 +301,9 @@ function compression(m: TreadModel, radius: number, load: number) {
   return (lo + hi) / 2;
 }
 
-/** Integrated raised cosine with zero slope at either endpoint. */
-function sineStep(t: number) {
-  return t <= 0 ? 0 : t >= 1 ? 1 : t - Math.sin(2 * Math.PI * t) / (2 * Math.PI);
-}
-
 // Interpolate the two measured load points before resolving the force
 // in the slip direction. TMsimple has no prescribed slip coordinates.
-function handling(m: TreadModel, q: number, scale: number) {
+function handling(m: TMeasyModel | TMsimpleModel, q: number, scale: number) {
   if (m.model === 'tmsimple') {
     const axis = (curve: TMsimpleCurve) => ({
       peak: q * perLoad(curve.peakForce, q),
@@ -344,20 +348,21 @@ function handling(m: TreadModel, q: number, scale: number) {
 /** Cache the load-dependent terms through the wheel's implicit speed search. */
 export function prepareTread(m: TreadModel, input: TireInput, bristles: Pair = [0, 0]) {
   const { radius, normalLoad, friction } = input;
+  // The native terrain coefficient is a float in [0.1,1]. Preserve a
+  // deliberate frictionless PhysJS surface as a separate zero-grip case.
+  const road = friction === 0 ? 0 : Math.fround(Math.max(0.1, Math.min(1, friction)));
+  const depth = input.deflection ?? compression(m, radius, normalLoad);
+  if (m.model === 'pac89') return preparePac89(m, input, bristles, depth, road);
   const load = Math.min(normalLoad, m.maxLoad);
   const startup = m.startup
     ? sineStep(((input.time ?? 0) - m.startup.begin) / (m.startup.end - m.startup.begin))
     : 1;
-  // The native terrain coefficient is a float in [0.1,1]. Preserve a
-  // deliberate frictionless PhysJS surface as a separate zero-grip case.
-  const road = friction === 0 ? 0 : Math.fround(Math.max(0.1, Math.min(1, friction)));
   const q = load / m.nominalLoad,
     scale = road / m.referenceFriction;
   const capacity = load * scale;
   const curve = handling(m, q, scale);
   const bound = scalar('tire capacity', Math.max(curve.peak, capacity), 'nonNegative');
   const trail = m.model === 'tmeasy' ? m.trail : undefined;
-  const depth = input.deflection ?? compression(m, radius, normalLoad);
   const camber = input.camber ?? 0;
   // The rim stop adds normal load, but contributes no tread roll stiffness.
   const overturningMoment =
@@ -366,16 +371,15 @@ export function prepareTread(m: TreadModel, input: TireInput, bristles: Pair = [
       : 0;
   const effectiveRadius = radius - depth / 3;
   const patchLength = 2 * Math.sqrt(radius * depth);
-  const k = m.bristleStiffness ?? 1e5,
-    d = m.bristleDamping ?? 5e3;
-  const rate = (z: number, v: number) => v - (k * z * Math.abs(v)) / capacity;
+  const slipSpeed = m.slipSpeed ?? 0.01;
+  const tread = prepareBristles(m, bristles, capacity, effectiveRadius, 'trapezoidal');
   function evaluate({
     longitudinalSpeed: u,
     lateralSpeed: v,
     angularSpeed: w,
   }: TireInput): TireForces {
     const rolling = effectiveRadius * w,
-      denominator = Math.abs(rolling) + (m.slipSpeed ?? 0.01);
+      denominator = Math.abs(rolling) + slipSpeed;
     const sx = (rolling - u) / denominator,
       sy = -v / denominator;
     const s = Math.hypot(sx, sy);
@@ -385,13 +389,7 @@ export function prepareTread(m: TreadModel, input: TireInput, bristles: Pair = [
     if (capacity > 0) {
       // Chrono's transition from Dahl friction uses signed forward speed.
       const blend = sineStep((u - 1) / 2);
-      if (blend < 1) {
-        const bx = -k * bristles[0] - d * rate(bristles[0], u - rolling);
-        const by = -k * bristles[1] - d * rate(bristles[1], v);
-        const weight = ((1 - blend) * capacity) / Math.max(capacity, Math.hypot(bx, by));
-        fx = weight * bx;
-        fy = weight * by;
-      }
+      if (blend < 1) [fx, fy] = tread.force(u - rolling, v, blend);
       if (blend > 0 && s > 0) {
         const a = sx / s,
           b = sy / s;
@@ -420,13 +418,5 @@ export function prepareTread(m: TreadModel, input: TireInput, bristles: Pair = [
       utilization: bound ? Math.min(1, Math.hypot(fx, fy) / bound) : 0,
     };
   }
-  function advance(
-    { longitudinalSpeed: u, lateralSpeed: v, angularSpeed: w }: TireInput,
-    dt: number
-  ): Pair {
-    const move = (z: number, v: number) =>
-      capacity > 0 ? z + (dt * rate(z, v)) / (1 + (0.5 * dt * k * Math.abs(v)) / capacity) : 0;
-    return [move(bristles[0], u - effectiveRadius * w), move(bristles[1], v)];
-  }
-  return { evaluate, advance, effectiveRadius, bound: startup * bound, startup };
+  return { evaluate, advance: tread.advance, effectiveRadius, bound: startup * bound, startup };
 }

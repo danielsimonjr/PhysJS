@@ -76,7 +76,7 @@ for (let i = 0; i < 1150; i++) {
 }
 ```
 
-Supply `tire.model: 'tmeasy'` or `'tmsimple'`, `tireIntegration: 'explicit'`, positive `wheelInertia` and `drivetrainInertia`, and `efficiency: 1`. The crank carries `drivetrainInertia` directly. Angles are unwrapped radians. Speeds below use rad/s, except the vehicle's full-throttle `torqueCurve` and the reported `rpm`. The curve must begin at zero rpm with nonnegative torques, and holds the last value above its final speed. Use a final zero or a governor cutoff to stop combustion at high speed.
+Supply `tire.model: 'tmeasy'`, `'tmsimple'` or `'pac89'`, `tireIntegration: 'explicit'`, positive `wheelInertia` and `drivetrainInertia`, and `efficiency: 1`. The crank carries `drivetrainInertia` directly. Angles are unwrapped radians. Speeds below use rad/s, except the vehicle's full-throttle `torqueCurve` and the reported `rpm`. The curve must begin at zero rpm with nonnegative torques, and holds the last value above its final speed. Use a final zero or a governor cutoff to stop combustion at high speed.
 
 | Setting in `shaftDrive` | Meaning |
 | --- | --- |
@@ -170,7 +170,7 @@ Two external Chrono 10.0.0 controls check different parts of the model. See [veh
 
 ### Fiala and Pacejka
 
-For Fiala and Pacejka, the tyre frame uses forward speed `u`, rightward speed `v`, rolling radius `R`, and spin `ω` in rad/s. Speeds are measured relative to the road at the contact, including tangential conveyor motion. With `d = max(abs(u), slipSpeed)`, longitudinal slip is `(Rω − u) / d` and slip angle is `atan2(v, d)`. The two tangential forces share a single friction circle, so cornering reduces available braking and acceleration. The aligning moment follows the same reduction.
+For `'fiala'` and `'pacejka'`, the tyre frame uses forward speed `u`, rightward speed `v`, rolling radius `R`, and spin `ω` in rad/s. Speeds are measured relative to the road at the contact, including tangential conveyor motion. With `d = max(abs(u), slipSpeed)`, longitudinal slip is `(Rω − u) / d` and slip angle is `atan2(v, d)`. The two tangential forces share a single friction circle, so cornering reduces available braking and acceleration. The aligning moment follows the same reduction.
 
 - `model: 'fiala'` uses a linear longitudinal branch up to half the grip limit, followed by a saturating branch. The lateral brush law uses the fraction of the contact patch still adhering to the road. Optional `width` in metres sets the aligning moment. `slidingFraction` in [0, 1] reduces grip as combined slip increases to one. The defaults are zero width and constant grip.
 - `model: 'pacejka'` uses the simplified Magic Formula `D sin(C atan(Bs − E(Bs − atan(Bs))))` for each pure-slip curve. Its peak `D` equals friction times normal load and `B` is chosen to match the specified initial stiffness. `longitudinalShape` and `lateralShape` set C in (0, 2] and default to 1.65 and 1.3. `longitudinalCurvature` and `lateralCurvature` set E ≤ 1 and default to 0.97 and 0.9. Optional `trail` sets the small-slip pneumatic trail in metres. Trail tapers to zero near lateral saturation.
@@ -190,11 +190,68 @@ const force = evaluateTire(
 console.log(force.longitudinalForce);
 ```
 
+### PAC89 force and moment tables
+
+For measured Pacejka 1989 coefficients use `tire.model: 'pac89'`. The existing `'pacejka'` option keeps its two shape factors and common grip circle. PAC89 has three independent load-dependent curves for longitudinal force, lateral force and self-aligning torque. Each curve includes shifts and curvature. This matches the pure-slip formulation in Chrono 10 `ChPac89Tire`. At speed, applying the three fits simultaneously can produce a resultant above friction times normal load. PAC89 has no additional combined-slip reduction at speed.
+
+[vehicle-pac89.json](../../examples/vehicle-pac89.json) drives a level car on two different road surfaces. [vehicle-pac89-turn.json](../../examples/vehicle-pac89-turn.json) adds a free chassis and wheel spin transport. Both use a named `road` vehicle and explicit shaft drive. Their illustrative coefficients exercise every fit term. Use data from the tyre being modelled for predictions.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { pac89NormalForce, stepPac89Tire } from '@danielsimonjr/physjs';
+
+const doc = JSON.parse(readFileSync('examples/vehicle-pac89.json', 'utf8'));
+const { tire, radius } = doc.controllers[0].options;
+const deflection = 0.02;
+const input = {
+  radius, deflection, normalLoad: pac89NormalForce(tire, radius, deflection),
+  friction: 0.8, longitudinalSpeed: 10, lateralSpeed: 0.4,
+  angularSpeed: 35, camber: 0.03,
+};
+const first = stepPac89Tire(tire, input, [0, 0], 0.001);
+const second = stepPac89Tire(tire, input, first.next, 0.001);
+console.log(second.lateralForce, second.aligningMoment, second.rollingTorque);
+```
+
+Pass the following arrays in index order, including any zero values. They follow the PAC89 convention of kN for vertical load, percent longitudinal slip and degrees of side slip and camber. The public inputs, state and results remain in SI.
+
+| Field | Size | Terms in order |
+| --- | --- | --- |
+| `longitudinal` | 11 | B0 shape, B1–2 peak, B3–5 initial slope, B6–8 curvature, B9–10 horizontal shift |
+| `lateral` | 14 | A0 shape, A1–2 peak, A3–5 initial slope and camber dependence, A6–7 curvature, A8–10 horizontal shift, A11–13 vertical shift |
+| `aligning` | 18 | C0 shape, C1–2 peak, C3–6 initial slope, C7–10 curvature, C11–13 horizontal shift, C14–17 vertical shift |
+
+Supply positive `width` in m, `radialStiffness` and `lateralStiffness` in N/m and `referenceFriction` for the fitted surface. A4 must be positive and the shape factors nonzero. Optional `radialQuadratic` and `bottoming` follow the vertical law below. The full deflection h reduces the rolling radius to r = R − h. At zero fitted peak the oscillatory contribution is zero and any vertical shift remains. Keep loads inside the calibration range. PAC89 extrapolates the fitted load polynomials without a maximum-load cutoff.
+
+- Longitudinal slip is (rω − u)/|u|, limited to ±1 and set to zero at zero forward speed. Reported side slip is atan(v/|rω|), limited to ±(π/2 − 0.001) and set to zero at zero rolling speed. After horizontal shifts, lateral and aligning curves limit their arguments to ±89.5°. PAC89 reports the fitted camber after clipping to `camberLimit` in radians, default π/60. The contact geometry still uses the actual axle tilt.
+- Each fitted amplitude scales by the road coefficient divided by `referenceFriction`. Vertical shifts are outside that multiplier. Positive coefficients use the native single-precision range [0.1, 1]. Zero grip suppresses all tangential force, aligning and overturning moments and clears the tread. `utilization` uses the larger of the low-speed capacity and the hypotenuse of the two directional force bounds including offsets.
+- Let δ equal the reported lateral force divided by `lateralStiffness`. The forward overturning couple is normal load × δ. The aligning moment about the road normal includes longitudinal force × δ and the signed C-table torque. `rollingResistance` defaults to zero. The rolling couple opposes wheel spin with magnitude coefficient × normal load × r. A sine step in absolute hub speed ramps this from zero at 0.125 m/s to full at 0.5 m/s.
+- The signed forward speed blends Dahl friction into the fitted forces between 1 and 3 m/s. Reverse uses Dahl friction. The C-table torque continues at low speeds. Each tread displacement advances by backward Euler. `bristleStiffness` and `bristleDamping` default to 100,000 N/m and 5,000 N s/m. `next` uses the same road-frame signs as PhysJS slip velocities, including for the lateral state. `evaluateTire` starts relaxed. For a time series, use `stepPac89Tire` or a wheeled controller with its own saved tread state.
+- Use `tireIntegration: 'explicit'` to sample entering speeds like Chrono. With the default implicit wheel solve, the controller uses trial hub speed for the resistance ramp and permits rolling resistance to hold the wheel at rest. Physical carriers, camber, disc contact and mixed terrain use the same PAC89 parameters. Neither TMeasy's optional startup nor PAC2002 weighting functions apply here.
+
+#### Independent PAC89 measurements
+
+All three controls use Chrono 10.0.0 and the same 43 coefficients as the examples. The repository keeps short samples for regression.
+
+- [Prescribed wheel](../../functions/tests/fixtures/chrono-pac89.csv) covers 250 samples at 2–12 kN and road coefficients 0.05–1.25, a 52-step low-speed sequence including standstill and reversal, and 38 cambered and high-slip points. At 1 ms, peak differences were 1.62 × 10⁻¹¹ N force, 4.66 × 10⁻¹³ N m moment and 3.47 × 10⁻¹⁸ m tread displacement. The force-law check uses the native single-point disc's measured depth and projected velocities. Chrono's internal side slip and lateral bristle use the opposite sign from the reported PhysJS values.
+- [Straight drive](../../functions/tests/fixtures/chrono-vehicle-pac89.csv) uses the supported 1,200 kg split-friction rig above. It reaches 8.414234 m at 7.403439 m/s after 1,150 steps of 1 ms. Every gear and phase agreed. Peak differences were 3.47 × 10⁻⁹ N traction, 7.15 × 10⁻¹⁰ N m axle torque and 3.29 × 10⁻¹³ m travel.
+- [Free chassis](../../functions/tests/fixtures/chrono-vehicle-pac89-turn.csv) follows the 0.9 s steering schedule from the loaded-turn control. A separate host computes Ackermann steering, spring and damper loads, then prescribes each native tyre's camber, depth and tangential speed through its spindle. It checks the recovered inputs and applies all six native wrench components to the free Chrono body. Native shafts, clutch packs, converter and differential set wheel speeds. With spin transport disabled, peak position difference at 1 kHz was 1.95 × 10⁻¹³ m. With transport enabled, the host uses the continuous steering derivative and PhysJS uses the predicted change of axis. Peak vector differences at the first frame and every 10 ms were as follows.
+
+| Quantity | 1 ms | 0.5 ms |
+| --- | ---: | ---: |
+| Position | 6.70 µm | 3.35 µm |
+| Angular velocity | 4.44 × 10⁻⁵ rad/s | 2.23 × 10⁻⁵ rad/s |
+| Spin transport torque | 0.914 N m | 0.457 N m |
+| Four wheel normal loads | 0.346 N | 0.173 N |
+| Wheel speeds | 0.00171 rad/s | 0.000858 rad/s |
+
+Continuous TypeScript and Wasm rigid steps with checkpoint restores reproduced the same samples. Both run the tyre and shaft controller in JavaScript. These controls use a massless ray suspension and a host shift schedule. They do not validate a complete native vehicle assembly, tyre data import, unsprung wheel dynamics or PAC2002.
+
 ### TMeasy with load-dependent slip and tread memory
 
 Use [vehicle-tmeasy.json](../../examples/vehicle-tmeasy.json) with `createVehicle` or as the `options` of a named wheeled controller in a JSON or YAML scenario. The example is an illustrative calibration. With the default massless ray, the suspension supplies the normal force. `radialStiffness` estimates tyre deflection from that load to determine rolling radius and contact length. It adds no second vertical force. The wheel solve uses the loaded radius for longitudinal slip and axle reaction torque.
 
-The vehicle-level `tireIntegration` option selects TMeasy or TMsimple sampling. The default `'implicit'` uses end-step slip and rolling moment. Choose `'explicit'` to sample slip, tread motion and the rolling moment at the entering hub and wheel speeds, as in a Chrono force-element tyre exchange. The controller advances the tread once, balances axle, contact, brake and rolling torques to update wheel speed, then advances wheel angle at the new speed. The rigid solver receives the sampled forces and moments. Explicit exchange can make stiff tyres or low-inertia wheels oscillate at coarse timesteps. Start at 1 ms or less, repeat at half the step, and check wheel speed and energy as well as position.
+The vehicle-level `tireIntegration` option selects TMeasy, TMsimple or PAC89 sampling. The default `'implicit'` uses end-step slip and rolling moment. Choose `'explicit'` to sample slip, tread motion and the rolling moment at the entering hub and wheel speeds, as in a Chrono force-element tyre exchange. The controller advances the tread once, balances axle, contact, brake and rolling torques to update wheel speed, then advances wheel angle at the new speed. The rigid solver receives the sampled forces and moments. Explicit exchange can make stiff tyres or low-inertia wheels oscillate at coarse timesteps. Start at 1 ms or less, repeat at half the step, and check wheel speed and energy as well as position.
 
 | Parameter | Meaning |
 | --- | --- |
@@ -295,9 +352,9 @@ for (let i = 0; i < 60; i++) {
 }
 ```
 
-Both configured camber and envelope contact require TMeasy or TMsimple `width`. Providing that width activates a tilted-axle contact frame even with a ray. The forward direction is the normalized cross product of the spin axis and the contact normal. The normal crossed with forward gives lateral. Measured `wheel.tire.camber` is the signed angle γ of the spin axis above the contact plane, including chassis roll and road bank. For tread width w, radial stiffness d₁, quadratic coefficient d₂ and deflection h, the overturning moment about forward is −γ w² (d₁ + 2 d₂ h) / 12 in N m. This is the TMeasy overturning law. Camber also changes how velocity projects into the contact frame. There is no additional camber thrust term.
+Both configured camber and envelope contact require TMeasy, TMsimple or PAC89 `width`. Providing that width activates a tilted-axle contact frame even with a ray. The forward direction is the normalized cross product of the spin axis and the contact normal. The normal crossed with forward gives lateral. For TMeasy and TMsimple, measured `wheel.tire.camber` is the signed angle γ of the spin axis above the contact plane, including chassis roll and road bank. For tread width w, radial stiffness d₁, quadratic coefficient d₂ and deflection h, the overturning moment about forward is −γ w² (d₁ + 2 d₂ h) / 12 in N m. These two models project velocity into the tilted contact frame without a separate camber thrust term. PAC89 uses its own clipped camber, lateral thrust and overturning law above.
 
-For a prescribed tyre, supply `camber` and optionally `deflection` in `evaluateTire`, `stepTMeasyTire` or `stepTMsimpleTire`. Use `tmeasyNormalForce(tire, radius, deflection)` or its TMsimple counterpart `tmsimpleNormalForce` for the static force in N. At compression h in [0, R], this force is d₁ h + d₂ h², plus `bottoming.stiffness` × max(0, h − R + `bottoming.radius`) when enabled. The stop increases vertical force without increasing tread roll stiffness. Supplying a separate `normalLoad` permits damping or other externally calculated loads. When deflection is omitted, PhysJS inverts this static law up to h = R.
+For a prescribed tyre, supply `camber` and optionally `deflection` in `evaluateTire`, `stepTMeasyTire`, `stepTMsimpleTire` or `stepPac89Tire`. Use `tmeasyNormalForce(tire, radius, deflection)`, `tmsimpleNormalForce` or `pac89NormalForce` for the static force in N. At compression h in [0, R], this force is d₁ h + d₂ h², plus `bottoming.stiffness` × max(0, h − R + `bottoming.radius`) when enabled. The stop increases vertical force without increasing tread roll stiffness. Supplying a separate `normalLoad` permits damping or other externally calculated loads. When deflection is omitted, PhysJS inverts this static law up to h = R.
 
 #### Sampling the road
 
@@ -323,7 +380,7 @@ Use this approximation for upward-facing terrain. A longitudinal profile can mis
 
 ### Four-point disc contact
 
-Use `tireContact: 'fourPoint'` with a TMeasy or TMsimple tyre and positive `width` to select the Chrono 10 four-point contact model. It produces one patch and one tread history per wheel. Both explicit and implicit tyre integration work with either massless suspension or physical carriers. Leave `treadStrips` unset. The [four-point example](../../examples/vehicle-four-point.json) drives across a 35 mm high, 110 mm long cleat. The chassis has a fixed heading of +0.23 rad and all four axles have +0.11 rad camber.
+Use `tireContact: 'fourPoint'` with a TMeasy, TMsimple or PAC89 tyre and positive `width` to select the Chrono 10 four-point contact model. It produces one patch and one tread history per wheel. Both explicit and implicit tyre integration work with either massless suspension or physical carriers. Leave `treadStrips` unset. The [four-point example](../../examples/vehicle-four-point.json) drives across a 35 mm high, 110 mm long cleat. The chassis has a fixed heading of +0.23 rad and all four axles have +0.11 rad camber.
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -387,11 +444,11 @@ for (let i = 1; i <= 180; i++) {
 }
 ```
 
-Set `tireContact: 'envelope'`, `tireIntegration: 'explicit'` and an integer `treadStrips` from 1 through 64. Use a TMeasy or TMsimple tyre with a positive `width`. Omit `treadStrips` to keep the existing single-profile telemetry and either integration method. The strip model samples entering speeds, so check convergence from 1 ms or smaller for light wheels or stiff tyres.
+Set `tireContact: 'envelope'`, `tireIntegration: 'explicit'` and an integer `treadStrips` from 1 through 64. Use a TMeasy, TMsimple or PAC89 tyre with a positive `width`. Omit `treadStrips` to keep the existing single-profile telemetry and either integration method. The strip model samples entering speeds, so check convergence from 1 ms or smaller for light wheels or stiff tyres.
 
 For N strips across width W, strip j starts at offset W × ((j + ½)/N − ½) along the wheel's positive spin axis. Increasing indices follow the same axis on both sides of the vehicle. Steering and camber rotate this axis. Each strip samples its own 101-point longitudinal profile. To query a prescribed hub without applying loads, use `sampleTireTread(world, { center, axle, radius, width, strips: 5 }, filter)`. It returns contacts in index order with `index`, `offset` and `envelope`, omitting unsupported strips. The same terrain and filter rules apply as for `sampleTireEnvelope`.
 
-The strips share one spindle. With physical carriers, each sees the velocity at its offset centre. With massless suspension, one vertical lift balances the spring against the sum of static radial reactions. Each local depth supplies a full-width equivalent load to the full tyre calibration. Each resulting force and couple contributes 1/N, including the viscous reaction. The local camber couple uses width W/N. Offset normal forces contribute the remaining roll moment. Each strip tracks its own tread deformation, road velocity, conveyor motion, friction and release. Uneven longitudinal grip can therefore steer a physical rack. The controller sums traction times each local effective radius and the rolling torques, then applies drive and braking once to the common wheel inertia. Dynamic supports receive opposite forces and couples at their actual points.
+The strips share one spindle. With physical carriers, each sees the velocity at its offset centre. With massless suspension, one vertical lift balances the spring against the sum of static radial reactions. Each local depth supplies a full-width equivalent load to the full tyre calibration. Each resulting force and couple contributes 1/N, including the viscous reaction. For TMeasy and TMsimple the local camber couple uses width W/N. PAC89 weights the full-width lateral offset couple by 1/N. Offset normal forces contribute the remaining roll moment. Each strip tracks its own tread deformation, road velocity, conveyor motion, friction and release. Uneven longitudinal grip can therefore steer a physical rack. The controller sums traction times each local effective radius and the rolling torques, then applies drive and braking once to the common wheel inertia. Dynamic supports receive opposite forces and couples at their actual points.
 
 - `wheel.tread.strips` contains the loaded strips after damping, with their geometry, mixed friction, `normalLoad`, world `force`, free `couple`, `rollingTorque` and local `tire`. Their reported forces and moments already include the width fraction. An airborne wheel has an empty strip list.
 - `wheel.tread.moment` is the total road moment in world N m about `tread.center`, including force levers. `axleTorque` is the scalar torque from traction and rolling resistance used in the wheel-speed update. `meanDepth` averages deflection across all strips with zero for unloaded strips.
@@ -403,7 +460,7 @@ The strips approximate independent columns. They share no lateral carcass deform
 
 [vehicle-suspension.json](../../examples/vehicle-suspension.json) drives over matching 60 mm cleats. It uses four 40 kg carriers and a 1200 kg sprung chassis, for a total of 1360 kg. The example locks chassis rotation and side motion to isolate heave. Remove those locks to let the struts transfer pitch and roll loads.
 
-Add `suspension` to a TMeasy or TMsimple vehicle for ray, four-point or envelope contact. Without this option the suspension remains massless. By default, `createVehicle` adds four ordinary dynamic bodies and four prismatic joints to the world. Each carrier moves independently along chassis −Y. Its initial velocity includes the motion of the chassis about its centre. Supply the sprung mass and inertia on the chassis, excluding the carriers.
+Add `suspension` to a TMeasy, TMsimple or PAC89 vehicle for ray, four-point or envelope contact. Without this option the suspension remains massless. By default, `createVehicle` adds four ordinary dynamic bodies and four prismatic joints to the world. Each carrier moves independently along chassis −Y. Its initial velocity includes the motion of the chassis about its centre. Supply the sprung mass and inertia on the chassis, excluding the carriers.
 
 | Field in `suspension` | Meaning |
 | --- | --- |
@@ -615,7 +672,7 @@ At 100 ms, the rack has moved −15.86 mm along chassis X. The left and right wh
 
 #### Geometry and actuator
 
-Add `suspension.steering` to a physical TMeasy or TMsimple suspension. Use the assembled pose at `initialLength` as the reference for every point. Coordinates are in chassis axes, with the outboard component mirrored between left and right. All lengths are in metres.
+Add `suspension.steering` to a physical TMeasy, TMsimple or PAC89 suspension. Use the assembled pose at `initialLength` as the reference for every point. Coordinates are in chassis axes, with the outboard component mirrored between left and right. All lengths are in metres.
 
 | Field | Meaning |
 | --- | --- |
@@ -1045,6 +1102,6 @@ restore(world, checkpoint.world);
 setVehicleState(vehicle, checkpoint.wheels);
 ```
 
-For TMeasy and TMsimple, `getVehicleState` includes `bristles`, an eight-element array by default with each wheel’s longitudinal and lateral displacements. With N tread strips, store 8N numbers in wheel order, then strip index order, with the longitudinal component first in each pair. Include that array when calling `setVehicleState`. Named controllers retain it in `snapshotScenario` and `restoreScenario`. A new JSON or YAML scenario starts with relaxed tread. Disc contact is recomputed from body poses on every call. The world snapshot contains the absolute startup time, carrier poses and velocities, guide settings and joint reactions. Save both the world and wheel state for an exact restart.
+For TMeasy, TMsimple and PAC89, `getVehicleState` includes `bristles`, an eight-element array by default with each wheel’s longitudinal and lateral displacements. With N tread strips, store 8N numbers in wheel order, then strip index order, with the longitudinal component first in each pair. Include that array when calling `setVehicleState`. Named controllers retain it in `snapshotScenario` and `restoreScenario`. A new JSON or YAML scenario starts with relaxed tread. Disc contact is recomputed from body poses on every call. The world snapshot contains the absolute startup time, carrier poses and velocities, guide settings and joint reactions. Save both the world and wheel state for an exact restart.
 
 The default drive synchronizes gears instantly. Choose [physical shaft drive](#physical-shaft-drive) for clutch transients and cross-axle friction. The tyre models above omit deformable carcasses and manufacturer-specific tyre parameter files. For a deformable carcass, mount a [pressurized shell tire](SHELL_TIRES.md) on a rigid spindle and use its reactions as the wheel loads. The example coefficients illustrate the models and require calibration for a real vehicle.

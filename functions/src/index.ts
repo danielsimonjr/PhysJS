@@ -361,6 +361,7 @@ export * from './tracks';
 export * from './hydraulics';
 export * from './hydraulic-step';
 export {
+  pac89NormalForce,
   tmeasyNormalForce,
   tmsimpleNormalForce,
   type TMeasyCurve,
@@ -368,6 +369,7 @@ export {
   type TMsimpleCurve,
   type TMsimpleModel,
 } from './tmeasy';
+export type { Pac89Model } from './pac89';
 export { estimateTMsimpleTire, type TMsimpleEstimateOptions } from './tmsimple';
 export {
   sampleTireFourPoint,
@@ -385,6 +387,7 @@ export {
 } from './tire-envelope';
 export {
   evaluateTire,
+  stepPac89Tire,
   stepTMeasyTire,
   stepTMsimpleTire,
   type TireModel,

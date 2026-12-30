@@ -37,6 +37,7 @@ import {
   type VehicleSpinTransport,
 } from './vehicle-spin';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
+import { pac89RollingLimit } from './pac89';
 import { checkTireRadius, hasTread, prepareTread, radialForce } from './tmeasy';
 import { fourPointContact, type TireFourPointContact } from './tire-four-point';
 import { mixedTread, solveTread, type VehicleTreadState } from './vehicle-tread';
@@ -159,15 +160,15 @@ export interface VehicleOptions {
   readonly soilShear?: SoilContactShear;
   /** Split tire support between exposed pavement and soil. Requires suspension and tread strips. */
   readonly mixedTerrain?: boolean;
-  /** TMeasy or TMsimple terrain sampling. Four-point and envelope methods use a +Y-up terrain. Default ray. */
+  /** TMeasy, TMsimple or PAC89 terrain sampling. Four-point and envelope methods use a +Y-up terrain. Default ray. */
   readonly tireContact?: 'ray' | 'envelope' | 'fourPoint';
   /** Equal-width lateral tread elements (1–64). Requires envelope contact and explicit integration. */
   readonly treadStrips?: number;
-  /** TMeasy or TMsimple slip and rolling moment sampled at entering speeds or solved implicitly (default). */
+  /** TMeasy, TMsimple or PAC89 slip and rolling moment sampled at entering speeds or solved implicitly (default). */
   readonly tireIntegration?: 'explicit' | 'implicit';
   /** Optional physical wheel carriers. Without these, suspension is massless. */
   readonly suspension?: VehicleSuspensionOptions;
-  /** Per-wheel spindle tilt in radians, positive toward local +Y. Requires TMeasy or TMsimple width. */
+  /** Per-wheel spindle tilt in radians, positive toward local +Y. Requires TMeasy, TMsimple or PAC89 width. */
   readonly camber?: readonly number[];
   /** Optional tire/road friction mixing for the inertial model. */
   readonly frictionRule?: CombineRule;
@@ -177,7 +178,7 @@ export interface VehicleOptions {
   readonly drivetrainInertia?: number;
   /** Optional two-map engine, automatic shift schedule and physical flywheel. Requires wheel inertia. */
   readonly automatic?: AutomaticTransmissionOptions;
-  /** Physical engine, converter, shifts and differentials. Requires explicit TMeasy or TMsimple. */
+  /** Physical engine, converter, shifts and differentials. Requires explicit TMeasy, TMsimple or PAC89. */
   readonly shaftDrive?: VehicleShaftDriveOptions;
   /** Apply the vector reaction due to steering, carrier and chassis rotation. */
   readonly spinTransport?: boolean;
@@ -295,7 +296,7 @@ export interface VehicleState {
   readonly spinAxes?: readonly number[];
   readonly wheelSpeeds: readonly number[];
   readonly wheelAngles: readonly number[];
-  /** TMeasy and TMsimple. One longitudinal/lateral displacement pair (m) per wheel and strip, wheel first. */
+  /** TMeasy, TMsimple and PAC89. One longitudinal/lateral displacement pair (m) per wheel and strip, wheel first. */
   readonly bristles?: readonly number[];
 }
 
@@ -428,7 +429,9 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
       !hasTread(options.tire) ||
       options.automatic !== undefined)
   )
-    throw new RangeError('shaftDrive requires explicit TMeasy or TMsimple and excludes automatic');
+    throw new RangeError(
+      'shaftDrive requires explicit TMeasy, TMsimple or PAC89 and excludes automatic'
+    );
   if (options.automatic !== undefined && !options.tire)
     throw new RangeError('automatic transmission requires an inertial tire model');
   if (!Array.isArray(options.gears) || !options.gears.length)
@@ -463,14 +466,14 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     (!hasTread(options.tire) || options.tire.width === undefined)
   )
     throw new RangeError(
-      'camber, wishbone, four-point and envelope contact require TMeasy or TMsimple tire width'
+      'camber, wishbone, four-point and envelope contact require TMeasy, TMsimple or PAC89 tire width'
     );
   if (
     options.tireIntegration !== undefined &&
     (!hasTread(options.tire) ||
       (options.tireIntegration !== 'explicit' && options.tireIntegration !== 'implicit'))
   )
-    throw new RangeError('expected explicit or implicit TMeasy or TMsimple integration');
+    throw new RangeError('expected explicit or implicit TMeasy, TMsimple or PAC89 integration');
   if (options.mixedTerrain !== undefined && typeof options.mixedTerrain !== 'boolean')
     throw new TypeError('mixedTerrain must be boolean');
   if (options.mixedTerrain && (!options.suspension || options.treadStrips === undefined))
@@ -483,7 +486,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
   if (options.tireContact === 'envelope' || options.tireContact === 'fourPoint')
     scalar('squared radius', options.radius ** 2);
   if (options.suspension !== undefined && !hasTread(options.tire))
-    throw new RangeError('unsprung suspension requires a TMeasy or TMsimple tire');
+    throw new RangeError('unsprung suspension requires a TMeasy, TMsimple or PAC89 tire');
   if (
     options.soilShear !== undefined &&
     (!options.suspension || !hasTread(options.tire) || options.tire.width === undefined)
@@ -605,7 +608,7 @@ function wheelSpin(
   smooth = false,
   explicit = false
 ) {
-  const sampled = explicit ? -rolling * Math.tanh(initial) : 0;
+  const sampled = explicit ? -rolling * (smooth ? Math.tanh(initial) : Math.sign(initial)) : 0;
   const freeTorque = (initial * inertia) / dt + drive + sampled;
   const brakeTorque = -Math.sign(freeTorque) * Math.min(Math.abs(freeTorque), brake);
   const remaining = freeTorque + brakeTorque;
@@ -833,7 +836,7 @@ function inertialWheels(
         rollingTorque = 0,
         bristles = new Float64Array(stride),
       } = road ?? {};
-      // One brake, drive and inertia serve the whole tread. Both tire laws use
+      // One brake, drive and inertia serve the whole tread. All tread laws use
       // effective rolling radius. Soil contributes its full hub moment.
       const soilTorque = ground ? dot(ground.torque, axle) : 0;
       const totalTorque = (tread?.axleTorque ?? 0) + soilTorque;
@@ -923,16 +926,17 @@ function inertialWheels(
     let tire: TireForces | undefined;
     let rolling = 0,
       radius = o.radius;
+    let rollingAtForce: ((force: number) => number) | undefined;
     let bristles: readonly [number, number] = [0, 0];
     const spin = (force: number) =>
       wheelSpin(
         initial,
         driveTorque - radius * force,
         service,
-        rolling,
+        rollingAtForce ? rollingAtForce(force) : rolling,
         dt,
         inertia,
-        hasTread(model),
+        hasTread(model) && model.model !== 'pac89',
         explicit
       );
     if (hit && tangent) {
@@ -977,7 +981,7 @@ function inertialWheels(
           angularSpeed: initial,
           ...(frame && { camber: frame.camber }),
           ...(depth !== undefined && { deflection: depth }),
-          ...(hasTread(model) && model.startup && { time: world.time }),
+          ...(hasTread(model) && model.model !== 'pac89' && model.startup && { time: world.time }),
         };
         // Guide constraints couple carrier and sprung mass transversely.
         const supported =
@@ -990,7 +994,19 @@ function inertialWheels(
           : undefined;
         if (tm) {
           radius = tm.effectiveRadius;
-          rolling *= tm.startup;
+          if (model.model === 'pac89') {
+            // Hub velocity determines the PAC89 rolling limit. During the
+            // implicit search evaluate its ramp at each trial hub speed.
+            rolling = pac89RollingLimit(model, normalLoad, radius, input.longitudinalSpeed);
+            if (!explicit)
+              rollingAtForce = (force) =>
+                pac89RollingLimit(
+                  model,
+                  normalLoad,
+                  radius,
+                  input.longitudinalSpeed + response * force
+                );
+          } else rolling *= tm.startup;
         }
         tire = explicit && tm ? tm.evaluate(input) : solveTire(model, input, response, spin, tm);
         // The inner force search only reads the old tread state. Advance it
@@ -1015,7 +1031,12 @@ function inertialWheels(
       }
     }
     const { angularSpeed, brakeTorque, rollingTorque } = vehicle.shaftDrive
-      ? { angularSpeed: initial, brakeTorque: 0, rollingTorque: -rolling * Math.tanh(initial) }
+      ? {
+          angularSpeed: initial,
+          brakeTorque: 0,
+          rollingTorque:
+            -rolling * (model.model === 'pac89' ? Math.sign(initial) : Math.tanh(initial)),
+        }
       : spin(tire?.longitudinalForce ?? 0);
     const angle = state.wheelAngles[i]! + dt * angularSpeed;
     // The tire force already acts at the patch. Remove the part of its

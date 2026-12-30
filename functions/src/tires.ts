@@ -8,6 +8,7 @@ import {
   type TMsimpleModel,
   type TreadModel,
 } from './tmeasy';
+import { pac89RollingLimit, type Pac89Model } from './pac89';
 import { readValue } from './world/validate';
 import { fields, scalar } from './continuum/common';
 
@@ -57,9 +58,9 @@ export interface TireInput {
   readonly lateralSpeed: number;
   /** Positive when rolling forward, rad/s. */
   readonly angularSpeed: number;
-  /** TMeasy or TMsimple axle tilt relative to the contact plane (rad). Requires tread width. */
+  /** TMeasy, TMsimple or PAC89 axle tilt relative to the contact plane (rad). Requires tread width. */
   readonly camber?: number;
-  /** TMeasy or TMsimple geometric compression in metres. Otherwise inferred from load. */
+  /** TMeasy, TMsimple or PAC89 geometric compression in metres. Otherwise inferred from load. */
   readonly deflection?: number;
   /** Absolute time for the optional tread startup ramp, seconds. Defaults to zero. */
   readonly time?: number;
@@ -77,11 +78,11 @@ export interface TireForces {
   readonly aligningMoment: number;
   /** Fraction of the available tangential force used, [0,1]. */
   readonly utilization: number;
-  /** Loaded rolling radius, m, for TMeasy or TMsimple. */
+  /** Loaded rolling radius, m, for TMeasy, TMsimple or PAC89. */
   readonly effectiveRadius?: number;
   /** Geometric or estimated radial compression (m). */
   readonly deflection?: number;
-  /** Axle tilt above the road (rad), with TMeasy or TMsimple tread width. */
+  /** Axle tilt above the road (rad), with TMeasy, TMsimple or PAC89 tread width. */
   readonly camber?: number;
   /** Couple about the forward contact axis (N m). */
   readonly overturningMoment?: number;
@@ -120,7 +121,7 @@ export function checkedTire(tire: TireModel): TireModel {
       if (tire[key] !== undefined && scalar(key, tire[key], 'finite') > 1)
         throw new RangeError(key + ' must not exceed 1');
     }
-  } else throw new RangeError('tire model must be fiala, pacejka, tmeasy or tmsimple');
+  } else throw new RangeError('tire model must be fiala, pacejka, tmeasy, tmsimple or pac89');
   scalar('longitudinalStiffness', tire.longitudinalStiffness);
   scalar('lateralStiffness', tire.lateralStiffness);
   if (tire.rollingResistance !== undefined)
@@ -208,17 +209,18 @@ function validateInput(input: TireInput, model: TireModel) {
   scalar('radius', input.radius);
   if (hasTread(model)) checkTireRadius(model, input.radius);
   if (input.time !== undefined) {
-    if (!hasTread(model)) throw new RangeError('time requires TMeasy or TMsimple');
+    if (!hasTread(model) || model.model === 'pac89')
+      throw new RangeError('time requires TMeasy or TMsimple');
     scalar('time', input.time, 'nonNegative');
   }
   if (input.camber !== undefined) {
     if (!hasTread(model) || !model.width)
-      throw new RangeError('camber requires TMeasy or TMsimple tire width');
+      throw new RangeError('camber requires TMeasy, TMsimple or PAC89 tire width');
     if (Math.abs(scalar('camber', input.camber, 'finite')) >= Math.PI / 2)
       throw new RangeError('camber outside upright range');
   }
   if (input.deflection !== undefined) {
-    if (!hasTread(model)) throw new RangeError('deflection requires TMeasy or TMsimple');
+    if (!hasTread(model)) throw new RangeError('deflection requires TMeasy, TMsimple or PAC89');
     if (scalar('deflection', input.deflection, 'nonNegative') > input.radius)
       throw new RangeError('deflection exceeds radius');
   }
@@ -259,6 +261,17 @@ export function stepTMsimpleTire(
   if (tire.model !== 'tmsimple') throw new RangeError('expected a TMsimple tire');
   return stepTread(tire, input, bristles, dt);
 }
+/** One PAC89 step. Carry next as longitudinal and lateral road-frame
+ * displacements in metres, including during reverse and standstill. */
+export function stepPac89Tire(
+  tire: Pac89Model,
+  input: TireInput,
+  bristles: readonly number[],
+  dt: number
+) {
+  if (tire.model !== 'pac89') throw new RangeError('expected a PAC89 tire');
+  return stepTread(tire, input, bristles, dt);
+}
 function stepTread(tire: TreadModel, input: TireInput, bristles: readonly number[], dt: number) {
   const model = checkedTread(tire);
   validateInput(input, model);
@@ -271,11 +284,14 @@ function stepTread(tire: TreadModel, input: TireInput, bristles: readonly number
   const result = law.evaluate(input);
   const next = law.advance(input, dt);
   const rollingTorque =
-    -(model.rollingResistance ?? 0) *
-    input.radius *
-    input.normalLoad *
-    Math.tanh(input.angularSpeed) *
-    law.startup;
+    model.model === 'pac89'
+      ? -pac89RollingLimit(model, input.normalLoad, law.effectiveRadius, input.longitudinalSpeed) *
+        Math.sign(input.angularSpeed)
+      : -(model.rollingResistance ?? 0) *
+        input.radius *
+        input.normalLoad *
+        Math.tanh(input.angularSpeed) *
+        law.startup;
   if (![...Object.values(result), ...next, rollingTorque].every(Number.isFinite))
     throw new RangeError('tire force overflow');
   return { ...result, rollingTorque, next };

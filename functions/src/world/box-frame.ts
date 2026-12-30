@@ -10,7 +10,7 @@ import type {
 import { bodyPose, directionToLocal, pointToWorld } from '../collision/pose';
 import { add, dot, sub, type Vec } from '../collision/vector';
 import { framedResponse, boxSubsteps, isOrdered, pendingTorque } from '../dynamics/box-settings';
-import type { PlanarDriveData } from '../dynamics/box-planar';
+import type { BoxDriveData } from '../dynamics/box-planar';
 import { currentBoxInertia } from '../box-inertia';
 import { updateSleep } from '../dynamics/sleep';
 import {
@@ -72,7 +72,7 @@ export class BoxFrame {
   private readonly history: NonNullable<Graph['history']> = new Map();
   private readonly results: SolvedContact[] = [];
   private summary?: StepProfile;
-  readonly drives = new Map<JointHandle, PlanarDriveData>();
+  readonly drives = new Map<JointHandle, BoxDriveData>();
   readonly anchors = new Map<Vec, Anchor>();
   constructor(
     private readonly world: World,

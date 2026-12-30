@@ -27,6 +27,14 @@ import {
   type AxisImpulses,
   type AxisResponse,
 } from './box-axis-impulse';
+import {
+  checkedDrive,
+  drivePass,
+  driveReaction,
+  driveSize,
+  editDrive,
+  type DriveResponse,
+} from './box-drive-impulse';
 import { weldPass, type WeldResponse } from './joints/weld-pass';
 import { box2DJointEvents, box3DJointEvents } from './dynamics/box-planar';
 import { isSleeping } from './dynamics/sleep';
@@ -548,6 +556,7 @@ interface Binding extends Controls {
   reported?: number;
   weldImpulses?: number[];
   axisImpulses?: AxisImpulses;
+  driveImpulses?: readonly number[];
   weldFrame?: number;
   handle: JointHandle;
   firstEdit: number;
@@ -647,6 +656,7 @@ export class BoxJoints {
           collideConnected: b.collideConnected,
           settings: b.control,
           ...(b.tuned && { tuned: true as const }),
+          ...(b.driveImpulses && { driveImpulses: b.driveImpulses }),
           ...(b.axisImpulses && { axisImpulses: b.axisImpulses }),
           ...(b.weldImpulses && { weldImpulses: b.weldImpulses }),
           unitRotations: true,
@@ -659,7 +669,7 @@ export class BoxJoints {
     return state;
   }
   hooks(boxWelds: boolean, commit: boolean, frame: number, mixed = false) {
-    const jointResponse = new Map<JointHandle, WeldResponse & AxisResponse>();
+    const jointResponse = new Map<JointHandle, WeldResponse & AxisResponse & DriveResponse>();
     for (const b of this.definitions.values()) {
       // A checkpoint can change solvers. The iterative path does not emit
       // a relaxed weld cache, so an older impulse expires on its first step.
@@ -667,9 +677,10 @@ export class BoxJoints {
         delete b.saved;
         delete b.weldImpulses;
       }
-      if (!mixed && commit && b.axisImpulses) {
+      if (!mixed && commit && (b.axisImpulses || b.driveImpulses)) {
         delete b.saved;
         delete b.axisImpulses;
+        delete b.driveImpulses;
       }
       const joint = this.world.joints.byHandle.get(b.handle);
       if (mixed && joint && hasAxis(joint)) {
@@ -682,6 +693,20 @@ export class BoxJoints {
               remember: (cache: AxisImpulses) => {
                 delete b.saved;
                 b.axisImpulses = cache;
+              },
+            }),
+          },
+        });
+      } else if (mixed && joint && driveSize(joint)) {
+        jointResponse.set(b.handle, {
+          ...b.control,
+          [drivePass]: {
+            frameA: localFrame(this.frames.get(b.bodyA), b.a).q,
+            previous: () => b.driveImpulses,
+            ...(commit && {
+              remember: (cache: readonly number[]) => {
+                delete b.saved;
+                b.driveImpulses = cache;
               },
             }),
           },
@@ -769,6 +794,7 @@ export class BoxJoints {
         delete j.saved;
         delete j.weldImpulses;
         delete j.axisImpulses;
+        delete j.driveImpulses;
         replaceJoint(this.world, j.handle, record(this.world, j, this.frames));
         changed.add(j.handle);
       }
@@ -831,6 +857,17 @@ export class BoxJoints {
       };
       r.finish();
       let joint = record(this.world, binding, this.frames);
+      if (state.driveImpulses !== undefined) {
+        const impulses = checkedDrive(this.world.dims, joint, state.driveImpulses);
+        binding.driveImpulses = impulses;
+        if (initial && inverseSubstep > 0) {
+          const frameA = localFrame(this.frames.get(bodyA), a).q;
+          joint = {
+            ...joint,
+            reaction: driveReaction(this.world, joint, frameA, impulses, inverseSubstep),
+          };
+        }
+      }
       if (state.axisImpulses !== undefined) {
         const impulses = checkedAxis(this.world.dims, joint, state.axisImpulses);
         binding.axisImpulses = impulses;
@@ -948,6 +985,7 @@ export class BoxJoints {
     if (common === 1 || common === 2) {
       delete j.weldImpulses;
       delete j.axisImpulses;
+      delete j.driveImpulses;
     }
     if (common === 4) {
       replaceJoint(this.world, j.handle, getJoint(this.world, j.handle)!);
@@ -961,8 +999,16 @@ export class BoxJoints {
       if (!edit) throw new RangeError('unsupported or mismatched joint command');
       const cache = j.axisImpulses;
       const joint = getJoint(this.world, j.handle)!;
-      const switches = cache && j.save(joint).switches;
+      const switches = (cache || j.driveImpulses) && j.save(joint).switches;
       edit(r);
+      if (j.driveImpulses && switches)
+        j.driveImpulses = editDrive(
+          joint,
+          j.driveImpulses,
+          switches,
+          j.save(joint).switches,
+          op - j.firstEdit
+        );
       if (cache && switches) {
         // Native flag setters invalidate just the switched channel. A
         // distance length edit also resets its two unilateral stops.

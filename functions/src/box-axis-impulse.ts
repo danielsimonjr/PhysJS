@@ -10,10 +10,10 @@ import { rotate, rotationError } from './joints/coordinates';
 
 export type AxisImpulses = NonNullable<BoxJointState['axisImpulses']>;
 export const axisPass = Symbol('Box axis impulses');
-export interface AxisPass {
+export interface AxisPass<T = AxisImpulses> {
   readonly frameA: readonly number[];
-  readonly previous: () => AxisImpulses | undefined;
-  readonly remember?: (cache: AxisImpulses) => void;
+  readonly previous: () => T | undefined;
+  readonly remember?: (cache: T) => void;
 }
 export interface AxisResponse extends JointResponse {
   readonly [axisPass]?: AxisPass;
@@ -39,6 +39,37 @@ export function checkedAxis(dims: number, joint: JointRecord, cache: AxisImpulse
   )
     throw new RangeError('invalid Box axis impulse');
   return { ...cache, guide: [...cache.guide] };
+}
+
+type Orientation = { readonly rotation: readonly number[] };
+/** Quaternion derivatives give the actual world torque corresponding to
+ * the two stored bearing impulses. */
+export function bearingTorque(
+  joint: JointRecord,
+  a: Orientation,
+  b: Orientation,
+  q: readonly number[],
+  x: number,
+  y: number
+) {
+  const t = rotate(q, [x, y, 0]);
+  const e = rotationError(joint, a, b);
+  return scale(add(scale(t, e[0]!), cross(e.slice(1), t)), 0.5);
+}
+
+/** The ordered solver canonicalizes quaternion signs and uses its own
+ * transverse basis. Project *before* the half-angle derivative. */
+export function bearingBasis(
+  joint: JointRecord,
+  a: Orientation,
+  b: Orientation,
+  frameA: readonly number[]
+) {
+  const basis = tangents(joint.axle?.a ?? joint.localAxisA);
+  const sign = rotationError(joint, a, b)[0]! < 0 ? -1 : 1;
+  const x = rotate(frameA, [1, 0, 0]),
+    y = rotate(frameA, [0, 1, 0]);
+  return basis.map((t) => [sign * dot(t, x), sign * dot(t, y)] as const);
 }
 
 /** At load time expose the physical wrench at B's anchor, with the same
@@ -74,10 +105,7 @@ export function axisReaction(
     force = [g[0]!, g[1]!, g[2] ?? 0];
     torque = scale(axis, axial);
     if (world.dims === 3) {
-      // The two swing rows are quaternion derivatives, not unit axes.
-      const t = rotate(q, [g[3]!, g[4]!, 0]);
-      const e = rotationError(joint, a, b);
-      torque = add(torque, scale(add(scale(t, e[0]!), cross(e.slice(1), t)), 0.5));
+      torque = add(torque, bearingTorque(joint, a, b, q, g[3]!, g[4]!));
     }
   }
   const load = (p: number[]) => {
@@ -112,8 +140,7 @@ function projection(
   const rail = joint.type === 'prismatic';
   const spatial = joint.type === 'hinge';
   const q = rail ? quaternionMultiply([...a.rotation], [...frameA]) : frameA;
-  const basis = spatial ? tangents(joint.localAxisA) : undefined;
-  const sign = spatial && rotationError(joint, a, b)[0]! < 0 ? -1 : 1;
+  const basis = spatial ? bearingBasis(joint, a, b, frameA) : undefined;
   let swing = 0;
   return (row: JointRow): number | number[] => {
     if (row.component === 'spring') return 0;
@@ -130,10 +157,7 @@ function projection(
         return [dot(row.linear, rotate(q, [0, 1, 0])), dot(row.linear, rotate(q, [0, 0, 1]))];
       return [0, 0, ...row.angularB];
     }
-    if (row.bearingAxis && basis) {
-      const t = basis[swing++]!;
-      return [0, 0, 0, sign * dot(t, rotate(q, [1, 0, 0])), sign * dot(t, rotate(q, [0, 1, 0]))];
-    }
+    if (row.bearingAxis && basis) return [0, 0, 0, ...basis[swing++]!];
     return [...row.linear];
   };
 }

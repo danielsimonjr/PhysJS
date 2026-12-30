@@ -13,6 +13,13 @@ import {
   type AxisPass,
   type AxisResponse,
 } from '../box-axis-impulse';
+import {
+  drivePass,
+  rememberDrive,
+  seedDrive,
+  type DrivePass,
+  type DriveResponse,
+} from '../box-drive-impulse';
 import { weldPass, weldComponent, type WeldResponse } from '../joints/weld-pass';
 import type { BoxFrame } from '../world/box-frame';
 import { validateResponse, type ContactResponse } from './contact-response';
@@ -183,11 +190,14 @@ type JointBlock = {
   readonly handle: JointHandle;
   readonly key: string;
   readonly rebuild: (a: SolverBody, b: SolverBody) => Row[];
+  readonly drive?: DrivePass;
   readonly axis?: AxisPass;
   readonly weld?: NonNullable<WeldResponse[typeof weldPass]>;
 };
 /** Geometry held fixed through the substeps of a single ordered frame. */
-export type PlanarDriveData = {
+export type BoxDriveData = {
+  swingAxis?: number[];
+  twistAxis?: number[];
   motorMass?: NonNullable<Row['planarBlock']>;
   pogoAxis?: number[];
   pogoMass?: number;
@@ -238,7 +248,7 @@ export class OrderedGraph {
     }
   }
 
-  driveData(handle: JointHandle): PlanarDriveData {
+  driveData(handle: JointHandle): BoxDriveData {
     if (!this.frame) return {};
     const data = this.frame.drives.get(handle) ?? {};
     this.frame.drives.set(handle, data);
@@ -294,10 +304,19 @@ export class OrderedGraph {
     const warm = !!this.frame?.index || this.world.solver.options?.warmStart !== false;
     // Native snapshots retain a six-component world-axis weld wrench,
     // while the graph keeps the compact row order of the active axes.
-    const tuning: (WeldResponse & AxisResponse) | undefined = this.tuning?.get(handle);
+    const tuning: (WeldResponse & AxisResponse & DriveResponse) | undefined =
+      this.tuning?.get(handle);
     const weld = joint.type === 'fixed' ? tuning?.[weldPass] : undefined;
     const axis = tuning?.[axisPass];
-    const restored = warm && joint.reaction && axis ? seedAxis(axis, joint, rows) : undefined;
+    const drive = tuning?.[drivePass];
+    const restored =
+      warm && joint.reaction
+        ? axis
+          ? seedAxis(axis, joint, rows)
+          : drive
+            ? seedDrive(drive, joint, rows)
+            : undefined
+        : undefined;
     const carry = warm && previous?.key === key ? previous.impulses : undefined;
     for (const [i, row] of rows.entries()) {
       // Motors and explicit springs already have their own bounds or softness.
@@ -337,7 +356,7 @@ export class OrderedGraph {
           ? impulse
           : Math.max(row.lower ?? -Infinity, Math.min(row.upper ?? Infinity, impulse));
     }
-    if (this.world.dims === 3 && carry)
+    if (this.world.dims === 3 && carry && !restored)
       for (const [i, r] of rows.entries()) {
         const limit = r.blockDrive?.limit ?? r.planarDrive?.limit;
         if (limit === undefined || !Number.isFinite(limit)) continue;
@@ -348,7 +367,14 @@ export class OrderedGraph {
     this.groups.push({
       key: 'j' + handle,
       rows,
-      joint: { handle, key, rebuild, ...(axis && { axis }), ...(weld && { weld }) },
+      joint: {
+        handle,
+        key,
+        rebuild,
+        ...(drive && { drive }),
+        ...(axis && { axis }),
+        ...(weld && { weld }),
+      },
       start: 0,
       color: -1,
     });
@@ -489,6 +515,7 @@ export class OrderedGraph {
       for (const [i, r] of next.entries()) r.impulse = rows[i]?.impulse ?? 0;
       solve(next);
       for (const [i, r] of rows.entries()) r.impulse = next[i]?.impulse ?? 0;
+      if (joint.drive && record) rememberDrive(joint.drive, record, next);
       if (joint.axis && record) rememberAxis(this.world.dims, joint.axis, record, next);
       if (joint.weld?.remember) {
         const impulse = [0, 0, 0, 0, 0, 0];

@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 739,
+    "totalFiles": 754,
     "totalModules": 5,
-    "totalExports": 3106
+    "totalExports": 3159
   },
   "modules": {
     "src": {
@@ -989,6 +989,7 @@
           {
             "file": "core/src/types/collision.ts",
             "imports": [
+              "Aabb",
               "ContactManifold"
             ],
             "typeOnly": true
@@ -1481,6 +1482,20 @@
             "typeOnly": true
           },
           {
+            "file": "functions/src/dynamics/box-topology.ts",
+            "imports": [
+              "bodyPairKey"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/half-space.ts",
+            "imports": [
+              "isHalfSpace"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/broadphase.ts",
             "imports": [
               "eligiblePair"
@@ -1541,7 +1556,8 @@
         "exports": [
           "BoxContactState",
           "compoundEventBounds",
-          "BoxContactEvents"
+          "BoxContactEvents",
+          "orderedContacts"
         ]
       },
       "functions/src/box-contacts.ts": {
@@ -2138,6 +2154,13 @@
             "typeOnly": true
           },
           {
+            "file": "functions/src/dynamics/box-topology.ts",
+            "imports": [
+              "overflow"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/pose.ts",
             "imports": [
               "bodyPose",
@@ -2491,6 +2514,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/box-contact-events.ts",
+            "imports": [
+              "orderedContacts"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/box-mesh-edges.ts",
             "imports": [
               "activeFaces"
@@ -2548,6 +2578,7 @@
             "file": "functions/src/dynamics/solver.ts",
             "imports": [
               "pairKey",
+              "allocatedContacts",
               "conveyor",
               "deferRollingResistance",
               "retainedContactPatch",
@@ -2796,6 +2827,7 @@
           {
             "file": "functions/src/dynamics/solver.ts",
             "imports": [
+              "allocatedContacts",
               "normalizedRotation",
               "cachedConstraintInertia",
               "mixContactPatches"
@@ -2855,6 +2887,7 @@
           {
             "file": "functions/src/box-contact-events.ts",
             "imports": [
+              "orderedContacts",
               "BoxContactEvents",
               "BoxContactState"
             ],
@@ -2971,7 +3004,7 @@
               "getRotation",
               "isBodyEnabled",
               "removeBody",
-              "setBodyEnabled",
+              "changeBodyEnabled",
               "setAngularVelocity",
               "setLinearVelocity",
               "setPosition",
@@ -3185,6 +3218,13 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/src/dynamics/box-topology.ts",
+            "imports": [
+              "overflow"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/box-contact-events.ts",
             "imports": [
@@ -3692,6 +3732,7 @@
           "colliderAabb",
           "contactAabb",
           "sweepAndPrune",
+          "RetainedPairs",
           "eligiblePair",
           "resetBroadphaseTree",
           "treePairs"
@@ -4010,7 +4051,8 @@
             "file": "functions/src/collision/broadphase.ts",
             "imports": [
               "sweepAndPrune",
-              "treePairs"
+              "treePairs",
+              "RetainedPairs"
             ],
             "typeOnly": false
           },
@@ -5298,6 +5340,7 @@
           "overlap",
           "MoverOptions",
           "MoverPlane",
+          "characterContacts",
           "collideMover",
           "pointQuery",
           "queryAabb",
@@ -13961,13 +14004,28 @@
           {
             "file": "functions/src/dynamics/solver.ts",
             "imports": [
+              "allocatedContacts",
               "JointResponse",
               "Row",
               "SolverBatch",
               "SolverBody",
               "StepHooks"
             ],
-            "typeOnly": true
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/box-topology.ts",
+            "imports": [
+              "overflow"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/box-contact-events.ts",
+            "imports": [
+              "orderedContacts"
+            ],
+            "typeOnly": false
           },
           {
             "file": "functions/src/dynamics/box-settings.ts",
@@ -14079,6 +14137,45 @@
           "spatialGyro"
         ]
       },
+      "functions/src/dynamics/box-topology.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BODY_TYPES"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/handles.ts",
+            "imports": [
+              "requireSlot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BodyHandle",
+              "ColliderHandle",
+              "JointHandle",
+              "JointRecord",
+              "World"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "overflow",
+          "bodyPairKey",
+          "dropBoxProxies",
+          "removeBoxConnection",
+          "editBoxConnection",
+          "reconnectBoxJoints"
+        ]
+      },
       "functions/src/dynamics/contact-response.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -14139,6 +14236,7 @@
             "file": "functions/src/collision/queries.ts",
             "imports": [
               "shapeCast",
+              "characterContacts",
               "raycast",
               "CastOptions",
               "ShapeHit",
@@ -14181,6 +14279,13 @@
               "bodyPose",
               "directionToWorld",
               "pointToWorld"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/targets.ts",
+            "imports": [
+              "getKinematicMotion"
             ],
             "typeOnly": false
           },
@@ -14744,6 +14849,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "functions/src/collision/broadphase.ts",
+            "imports": [
+              "RetainedPairs"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "core/src/index.ts",
             "imports": [
               "BODY_FIELDS",
@@ -14894,6 +15006,7 @@
           "SolvedContact",
           "StepProfile",
           "JointResponse",
+          "allocatedContacts",
           "normalizedRotation",
           "cachedConstraintInertia",
           "mixContactPatches",
@@ -14963,6 +15076,22 @@
               "World"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "functions/src/dynamics/actions.ts",
+            "imports": [
+              "applyForceAtPoint"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/fmi/frames.ts",
+            "imports": [
+              "chronoFmiFrameValues",
+              "fmiBodyFrame",
+              "FmiMarker"
+            ],
+            "typeOnly": false
           },
           {
             "file": "functions/src/dynamics/loads.ts",
@@ -15035,6 +15164,7 @@
           "element",
           "field",
           "flag",
+          "outputOrder",
           "valueCount",
           "configureLayout",
           "parseFmi3Description",
@@ -15099,6 +15229,7 @@
             "file": "functions/src/fmi/description.ts",
             "imports": [
               "children",
+              "outputOrder",
               "element",
               "field",
               "flag",
@@ -15112,7 +15243,8 @@
             "imports": [
               "status",
               "Fmi3Component",
-              "Fmi3Status"
+              "Fmi3Status",
+              "FmiDerivative"
             ],
             "typeOnly": false
           },
@@ -15135,6 +15267,84 @@
           "startFmi2"
         ]
       },
+      "functions/src/fmi/frames.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BodyHandle",
+              "NumericInput",
+              "World"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "pointToWorld"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/actions.ts",
+            "imports": [
+              "velocityAtPoint"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/bodies.ts",
+            "imports": [
+              "getAngularVelocity",
+              "getBodyType"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/mass-frame.ts",
+            "imports": [
+              "originPose"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/planar.ts",
+            "imports": [
+              "readWorldRotation",
+              "readWorldVector"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/targets.ts",
+            "imports": [
+              "getKinematicMotion"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/fmi/session.ts",
+            "imports": [
+              "Fmi3Session"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "FmiMarker",
+          "FmiMovingFrame",
+          "chronoFmiVector",
+          "chronoFmiQuaternion",
+          "fmiBodyFrame",
+          "chronoFmiFrameValues",
+          "readChronoFmiFrame",
+          "readChronoFmiMovingFrame"
+        ]
+      },
       "functions/src/fmi/index.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -15143,6 +15353,7 @@
             "file": "functions/src/fmi/instance.ts",
             "imports": [
               "Fmi3Component",
+              "FmiDerivative",
               "Fmi3Instance",
               "Fmi3Status",
               "Fmi3Step",
@@ -15251,10 +15462,25 @@
               "Fmi3IntermediateUpdate"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/fmi/frames.ts",
+            "imports": [
+              "FmiMarker",
+              "FmiMovingFrame",
+              "chronoFmiFrameValues",
+              "chronoFmiQuaternion",
+              "chronoFmiVector",
+              "fmiBodyFrame",
+              "readChronoFmiFrame",
+              "readChronoFmiMovingFrame"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
           "Fmi3Component",
+          "FmiDerivative",
           "Fmi3Instance",
           "Fmi3Status",
           "Fmi3Step",
@@ -15312,6 +15538,7 @@
           "Fmi3Status",
           "Fmi3Step",
           "Fmi3Instance",
+          "FmiDerivative",
           "Fmi3Component",
           "Fmi3Value",
           "Fmi3Array",
@@ -15410,10 +15637,42 @@
           "Fmi3ScheduledSession"
         ]
       },
+      "functions/src/fmi/sensitivities.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/fmi/description.ts",
+            "imports": [
+              "valueCount",
+              "Fmi3Description",
+              "Fmi3Variable"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/fmi/instance.ts",
+            "imports": [
+              "Fmi3Component"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "sensitivities"
+        ]
+      },
       "functions/src/fmi/session.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/src/fmi/sensitivities.ts",
+            "imports": [
+              "sensitivities"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/fmi/cosimulation.ts",
             "imports": [
@@ -15518,6 +15777,42 @@
           "readGeomagneticField"
         ]
       },
+      "functions/src/hydraulic-hose.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "NumericInput"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields",
+              "scalar"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/validate.ts",
+            "imports": [
+              "readValue"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "HydraulicHoseOptions",
+          "HydraulicHoseState",
+          "HydraulicHoseReport",
+          "hydraulicHoseProperties",
+          "prepareHose",
+          "reduceHose"
+        ]
+      },
       "functions/src/hydraulic-links.ts": {
         "externalDependencies": [
           "@danielsimonjr/mathts-functions"
@@ -15546,10 +15841,86 @@
           "solveLinks"
         ]
       },
+      "functions/src/hydraulic-machine.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "JointHandle",
+              "World"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "bodyPose",
+              "directionToWorld"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields",
+              "scalar"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/shafts.ts",
+            "imports": [
+              "rotaryPort"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/bodies.ts",
+            "imports": [
+              "isBodyEnabled"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "HydraulicMachineOptions",
+          "HydraulicMachineMotion",
+          "HydraulicMachine",
+          "ScenarioHydraulicMachine",
+          "HydraulicMachineReport",
+          "hydraulicMachineResponse",
+          "machineInlet",
+          "bindMachine",
+          "resolveMachines"
+        ]
+      },
       "functions/src/hydraulic-rail.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/src/hydraulic-machine.ts",
+            "imports": [
+              "machineInlet",
+              "hydraulicMachineResponse",
+              "HydraulicMachineMotion",
+              "HydraulicMachineReport"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/hydraulic-hose.ts",
+            "imports": [
+              "prepareHose",
+              "reduceHose",
+              "HydraulicHoseOptions",
+              "HydraulicHoseState",
+              "HydraulicHoseReport"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/continuum/common.ts",
             "imports": [
@@ -15643,6 +16014,23 @@
               "HydraulicAttachment",
               "HydraulicOptions",
               "HydraulicState"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/hydraulic-machine.ts",
+            "imports": [
+              "bindMachine",
+              "resolveMachines",
+              "hydraulicMachineResponse",
+              "HydraulicMachine"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/joints.ts",
+            "imports": [
+              "getJointCoordinate"
             ],
             "typeOnly": false
           },
@@ -15780,6 +16168,35 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/hydraulic-hose.ts",
+            "imports": [
+              "hydraulicHoseProperties",
+              "HydraulicHoseOptions",
+              "HydraulicHoseState",
+              "HydraulicHoseReport"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/hydraulic-machine.ts",
+            "imports": [
+              "HydraulicMachineMotion"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/hydraulic-machine.ts",
+            "imports": [
+              "hydraulicMachineResponse",
+              "HydraulicMachineMotion",
+              "HydraulicMachineOptions",
+              "HydraulicMachine",
+              "ScenarioHydraulicMachine",
+              "HydraulicMachineReport"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/world/planar.ts",
             "imports": [
               "readWorldVector"
@@ -15814,6 +16231,16 @@
           }
         ],
         "exports": [
+          "hydraulicHoseProperties",
+          "HydraulicHoseOptions",
+          "HydraulicHoseState",
+          "HydraulicHoseReport",
+          "hydraulicMachineResponse",
+          "HydraulicMachineMotion",
+          "HydraulicMachineOptions",
+          "HydraulicMachine",
+          "ScenarioHydraulicMachine",
+          "HydraulicMachineReport",
           "HydraulicRail",
           "HydraulicRailOptions",
           "HydraulicRailState",
@@ -16001,6 +16428,7 @@
               "SurfaceProjection",
               "SurfaceRayHit",
               "SurfaceRayOptions",
+              "characterContacts",
               "collideMover",
               "overlap",
               "pointQuery",
@@ -16164,6 +16592,7 @@
               "getJointCoordinate",
               "getJointAxisCoordinate",
               "getUniversalJointState",
+              "setJointCollideConnected",
               "setJointLockedAxes",
               "setJointAxisMotor",
               "setJointAxisLimits",
@@ -17395,8 +17824,15 @@
             "imports": [
               "HydraulicAttachment",
               "HydraulicCircuit",
+              "HydraulicHoseOptions",
+              "HydraulicHoseReport",
+              "HydraulicHoseState",
               "HydraulicLink",
               "HydraulicLinkReport",
+              "HydraulicMachine",
+              "HydraulicMachineMotion",
+              "HydraulicMachineOptions",
+              "HydraulicMachineReport",
               "HydraulicMotion",
               "HydraulicOptions",
               "HydraulicRail",
@@ -17406,8 +17842,11 @@
               "HydraulicRailState",
               "HydraulicReliefValve",
               "HydraulicState",
+              "ScenarioHydraulicMachine",
               "applyHydraulicActuator",
               "getHydraulicMotion",
+              "hydraulicHoseProperties",
+              "hydraulicMachineResponse",
               "hydraulicResponse",
               "stepHydraulicActuator",
               "stepHydraulicNetwork"
@@ -17718,14 +18157,23 @@
               "Fmi3Value",
               "Fmi3Values",
               "Fmi3Variable",
+              "FmiDerivative",
               "FmiEventUpdate",
               "FmiExchangeSettings",
+              "FmiMarker",
+              "FmiMovingFrame",
               "FmiXmlNode",
+              "chronoFmiFrameValues",
+              "chronoFmiQuaternion",
+              "chronoFmiVector",
               "fmi3IntermediateReferences",
+              "fmiBodyFrame",
               "parseFmi2Description",
               "parseFmi3Description",
               "parseFmi3ModelExchangeDescription",
               "parseFmi3ScheduledExecutionDescription",
+              "readChronoFmiFrame",
+              "readChronoFmiMovingFrame",
               "startFmi2",
               "startFmi2ModelExchange",
               "startFmi3",
@@ -17902,6 +18350,7 @@
           "getJointCoordinate",
           "getJointAxisCoordinate",
           "getUniversalJointState",
+          "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
           "setJointAxisLimits",
@@ -18508,6 +18957,14 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/dynamics/box-topology.ts",
+            "imports": [
+              "editBoxConnection",
+              "removeBoxConnection"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/world/storage.ts",
             "imports": [
               "readColumn"
@@ -18626,6 +19083,7 @@
           "getJoint",
           "updateHingeAngles",
           "replaceJoint",
+          "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
           "setJointAxisLimits",
@@ -21410,6 +21868,14 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/hydraulic-machine.ts",
+            "imports": [
+              "resolveMachines",
+              "bindMachine"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/hydraulic-rail.ts",
             "imports": [
               "checkRail"
@@ -21501,6 +21967,15 @@
               "HydraulicLink",
               "HydraulicRail",
               "HydraulicRailState"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/hydraulic-machine.ts",
+            "imports": [
+              "resolveMachines",
+              "bindMachine",
+              "ScenarioHydraulicMachine"
             ],
             "typeOnly": false
           },
@@ -25015,6 +25490,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/dynamics/box-topology.ts",
+            "imports": [
+              "reconnectBoxJoints"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/world/mobility.ts",
             "imports": [
               "constrainVelocity"
@@ -25101,6 +25583,7 @@
           "addBody",
           "isBodyEnabled",
           "setBodyEnabled",
+          "changeBodyEnabled",
           "removeBody",
           "hasBody",
           "bodyCount",
@@ -25509,6 +25992,13 @@
             "file": "functions/src/collision/proxy.ts",
             "imports": [
               "shapeProxy"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/box-topology.ts",
+            "imports": [
+              "dropBoxProxies"
             ],
             "typeOnly": false
           },
@@ -26625,6 +27115,7 @@
             "file": "functions/src/dynamics/solver.ts",
             "imports": [
               "prepareConstraints",
+              "allocatedContacts",
               "normalizedRotation",
               "cachedConstraintInertia",
               "mixContactPatches",
@@ -27950,6 +28441,41 @@
         ],
         "exports": []
       },
+      "functions/tests/beam-axes.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createFrame",
+              "frameEnergy",
+              "solveFrame",
+              "frameSection",
+              "createSpatialBeam",
+              "createSparseSpatialBeam",
+              "spatialBeamInertia",
+              "spatialBeamResponse",
+              "spatialBeamRotation",
+              "solveSpatialBeam",
+              "solveSparseSpatialBeam",
+              "stepSpatialBeam",
+              "stepSparseSpatialBeam",
+              "stepAdaptive",
+              "serializeContinuum",
+              "loadContinuum",
+              "BeamElement",
+              "BeamSectionProperties"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/beam-mass.test.ts": {
         "externalDependencies": [
           "@danielsimonjr/mathts-functions",
@@ -28788,6 +29314,41 @@
         ],
         "exports": []
       },
+      "functions/tests/box-overflow.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "box2DJointEvents",
+              "box3DJointEvents",
+              "checksum",
+              "createWasmStepper",
+              "decodeBoxSnapshot",
+              "getJointReaction",
+              "getLinearVelocity",
+              "getPosition",
+              "replayBoxCommands",
+              "seekFrame",
+              "step"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/box-frame.ts",
+            "imports": [
+              "commandsAfterFrame"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/box-patch-retention.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -28987,6 +29548,55 @@
             "file": "functions/src/box-continuous.ts",
             "imports": [
               "deferredSweeps"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/box-removal.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "box2DContactHooks",
+              "box3DContactHooks",
+              "checksum",
+              "createWasmStepper",
+              "decodeBoxSnapshot",
+              "drainEvents",
+              "findContacts",
+              "getJoint",
+              "getJointReaction",
+              "getLinearVelocity",
+              "getPosition",
+              "isBodyEnabled",
+              "loadScenario",
+              "removeJoint",
+              "replayBoxCommands",
+              "replayBoxRecording",
+              "restoreScenario",
+              "seekFrame",
+              "serializeScenario",
+              "setJointCollideConnected",
+              "setLinearVelocity",
+              "setPosition",
+              "snapshotScenario",
+              "step",
+              "World"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/box-frame.ts",
+            "imports": [
+              "commandsAfterFrame"
             ],
             "typeOnly": false
           }
@@ -29217,6 +29827,64 @@
               "replayBoxRecording",
               "seekFrame",
               "step"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/box-topology.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addJoint",
+              "box2DContactHooks",
+              "box3DContactHooks",
+              "checksum",
+              "createWasmStepper",
+              "createWorld",
+              "decodeBoxSnapshot",
+              "drainEvents",
+              "findContacts",
+              "getJoint",
+              "getJointReaction",
+              "getLinearVelocity",
+              "getPosition",
+              "removeJoint",
+              "replayBoxCommands",
+              "replayBoxRecording",
+              "restore",
+              "seekFrame",
+              "setBodyEnabled",
+              "setColliderEnabled",
+              "setJointCollideConnected",
+              "setLinearVelocity",
+              "setPosition",
+              "snapshot",
+              "step"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/box-frame.ts",
+            "imports": [
+              "commandsAfterFrame"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/fixtures/box3d-substeps.ts",
+            "imports": [
+              "makeSpatial"
             ],
             "typeOnly": false
           }
@@ -29842,6 +30510,31 @@
               "snapshot",
               "step",
               "stepContinuous"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/character-platforms.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "createWorld",
+              "checksum",
+              "createWasmStepper",
+              "moveCharacter",
+              "step",
+              "setKinematicOriginTarget"
             ],
             "typeOnly": false
           }
@@ -31277,6 +31970,28 @@
         ],
         "exports": []
       },
+      "functions/tests/fmi-derivatives.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "parseFmi2Description",
+              "parseFmi3Description",
+              "startFmi2",
+              "startFmi3",
+              "Fmi3Instance",
+              "FmiDerivative",
+              "FmiXmlNode"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/fmi-events.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -31298,6 +32013,41 @@
               "Fmi3Instance",
               "Fmi3Step",
               "FmiXmlNode"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/fmi-frames.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "chronoFmiFrameValues",
+              "chronoFmiVector",
+              "chronoFmiQuaternion",
+              "createWasmStepper",
+              "createWorld",
+              "fmiBodyFrame",
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "readChronoFmiFrame",
+              "readChronoFmiMovingFrame",
+              "setKinematicOriginTarget",
+              "startFmi3",
+              "step",
+              "stepFmiWorld",
+              "Fmi3Instance",
+              "Fmi3Description"
             ],
             "typeOnly": false
           }
@@ -31695,6 +32445,36 @@
         ],
         "exports": []
       },
+      "functions/tests/hydraulic-hose.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "applyTorque",
+              "createWasmStepper",
+              "hydraulicHoseProperties",
+              "loadScenario",
+              "restoreScenario",
+              "serializeScenario",
+              "snapshotScenario",
+              "stepHydraulicNetwork",
+              "stepScenarioHydraulics",
+              "HydraulicCircuit",
+              "HydraulicRailState",
+              "HydraulicMachineMotion",
+              "HydraulicHoseOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/hydraulic-links.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -31729,6 +32509,47 @@
               "trackBogieHydraulicAttachment",
               "HydraulicCircuit",
               "HydraulicLink"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/hydraulic-machine.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addClutch",
+              "getClutchState",
+              "setClutch",
+              "addJoint",
+              "applyTorque",
+              "checksum",
+              "createWorld",
+              "createWasmStepper",
+              "getAngularVelocity",
+              "getJointCoordinate",
+              "hydraulicMachineResponse",
+              "loadScenario",
+              "removeJoint",
+              "restoreScenario",
+              "serializeScenario",
+              "setBodyEnabled",
+              "setKinematicTarget",
+              "snapshotScenario",
+              "stepHydraulicNetwork",
+              "stepHydraulicWorld",
+              "stepScenarioHydraulics",
+              "HydraulicMachine",
+              "HydraulicRailDrive"
             ],
             "typeOnly": false
           }
@@ -38410,6 +39231,16 @@
           {
             "file": "functions/src/index.ts",
             "imports": [
+              "CharacterOptions",
+              "Fmi3Session",
+              "HydraulicHoseOptions",
+              "HydraulicMachineOptions",
+              "hydraulicHoseProperties",
+              "hydraulicMachineResponse",
+              "chronoFmiFrameValues",
+              "readChronoFmiMovingFrame",
+              "fmiBodyFrame",
+              "setJointCollideConnected",
               "Fmi3IntermediateUpdate",
               "fmi3IntermediateReferences",
               "getNextBodyOriginPose",
@@ -38682,7 +39513,10 @@
           "monitorParts",
           "eventController",
           "configureSampler",
-          "platformStep"
+          "platformStep",
+          "measureAttachment",
+          "connectDrive",
+          "platformController"
         ]
       },
       "tests/engine.test.ts": {
@@ -39037,6 +39871,26 @@
               "ancfBeamPoint",
               "ancfBeamMoment",
               "sparseAncfBeamResponse"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "examples/beam-axes.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createFrame",
+              "frameSection",
+              "loadContinuum",
+              "serializeContinuum",
+              "solveFrame",
+              "spatialBeamInertia",
+              "stepSparseSpatialBeam"
             ],
             "typeOnly": false
           }
@@ -40488,40 +41342,40 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 739,
-    "totalSourceFiles": 739,
+    "totalTypeScriptFiles": 754,
+    "totalSourceFiles": 754,
     "totalModules": 5,
-    "totalLinesOfCode": 173276,
-    "totalExports": 3106,
+    "totalLinesOfCode": 177387,
+    "totalExports": 3159,
     "entryRoots": 2,
-    "reachableFiles": 317,
+    "reachableFiles": 322,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
-    "runtimeCircularDeps": 295,
-    "typeOnlyCircularDeps": 4617,
-    "totalTypeOnlyImports": 460,
+    "runtimeCircularDeps": 533,
+    "typeOnlyCircularDeps": 1935,
+    "totalTypeOnlyImports": 467,
     "noImporterFileCount": 6,
     "unusedExportsCount": 17,
-    "circularDepsTruncated": false,
+    "circularDepsTruncated": true,
     "runtimeCyclicComponents": 2,
-    "typeOnlyCyclicComponents": 21,
-    "runtimeFilesInCycles": 26,
-    "typeOnlyFilesInCycles": 138,
+    "typeOnlyCyclicComponents": 20,
+    "runtimeFilesInCycles": 29,
+    "typeOnlyFilesInCycles": 151,
     "totalClasses": 20,
-    "totalInterfaces": 685,
-    "totalFunctions": 1349,
+    "totalInterfaces": 696,
+    "totalFunctions": 1375,
     "totalTypeGuards": 11,
     "totalEnums": 0,
-    "totalConstants": 125,
-    "totalReExports": 834
+    "totalConstants": 128,
+    "totalReExports": 847
   },
   "reachability": {
     "roots": [
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 317,
+    "reachableCount": 322,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",
@@ -40533,5 +41387,7 @@
     ],
     "testOnly": []
   },
-  "warnings": []
+  "warnings": [
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 2174 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+  ]
 }

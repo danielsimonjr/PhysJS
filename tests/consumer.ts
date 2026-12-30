@@ -1,6 +1,16 @@
 // Compile the public entry points in a consumer without workspace path aliases,
 // ambient Node or Bun types, or skipped declaration checks.
 import {
+  type CharacterOptions,
+  type Fmi3Session,
+  type HydraulicHoseOptions,
+  type HydraulicMachineOptions,
+  hydraulicHoseProperties,
+  hydraulicMachineResponse,
+  chronoFmiFrameValues,
+  readChronoFmiMovingFrame,
+  fmiBodyFrame,
+  setJointCollideConnected,
   type Fmi3IntermediateUpdate,
   fmi3IntermediateReferences,
   getNextBodyOriginPose,
@@ -807,3 +817,27 @@ export function platformStep(world: World, body: BodyHandle, command: KinematicO
   const { pointVelocity } = getKinematicMotion(world, body, pose.position);
   return { pose, pointVelocity };
 }
+
+export function measureAttachment(world: World, body: BodyHandle, session: Fmi3Session) {
+  const frame = fmiBodyFrame(world, body);
+  const inputs = chronoFmiFrameValues('marker', frame);
+  const outputs = readChronoFmiMovingFrame(session, 'response');
+  const rates = session.outputDerivatives([['height', 1]]);
+  const { data } = session.jacobian(['load'], ['height', 'speed']);
+  return { inputs, outputs, rates, data };
+}
+export function connectDrive(
+  world: World,
+  joint: JointHandle,
+  pump: HydraulicMachineOptions,
+  hose: HydraulicHoseOptions
+) {
+  setJointCollideConnected(world, joint, false);
+  return { pump: hydraulicMachineResponse(pump, 2, 1e5), hose: hydraulicHoseProperties(hose) };
+}
+
+export const platformController: CharacterOptions = {
+  platformDt: 1 / 60,
+  groundPrediction: 0.05,
+  maxRecovery: 0.25,
+};

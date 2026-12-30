@@ -1261,6 +1261,7 @@
           {
             "file": "./collision",
             "imports": [
+              "Aabb",
               "ContactManifold"
             ],
             "typeOnly": true
@@ -1784,6 +1785,18 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./dynamics/box-topology",
+            "imports": [
+              "bodyPairKey"
+            ]
+          },
+          {
+            "file": "./collision/half-space",
+            "imports": [
+              "isHalfSpace"
+            ]
+          },
+          {
             "file": "./collision/broadphase",
             "imports": [
               "eligiblePair"
@@ -1848,7 +1861,8 @@
         ],
         "exports": [
           "compoundEventBounds",
-          "BoxContactEvents"
+          "BoxContactEvents",
+          "orderedContacts"
         ],
         "classes": [
           "BoxContactEvents"
@@ -1857,7 +1871,8 @@
           "BoxContactState"
         ],
         "functions": [
-          "compoundEventBounds"
+          "compoundEventBounds",
+          "orderedContacts"
         ]
       },
       "functions/src/box-contacts.ts": {
@@ -2522,6 +2537,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./dynamics/box-topology",
+            "imports": [
+              "overflow"
+            ]
+          },
+          {
             "file": "./collision/pose",
             "imports": [
               "bodyPose",
@@ -2910,6 +2931,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./box-contact-events",
+            "imports": [
+              "orderedContacts"
+            ]
+          },
+          {
             "file": "./box-mesh-edges",
             "imports": [
               "activeFaces"
@@ -2961,6 +2988,7 @@
             "file": "./dynamics/solver",
             "imports": [
               "pairKey",
+              "allocatedContacts",
               "conveyor",
               "deferRollingResistance",
               "retainedContactPatch",
@@ -3252,6 +3280,7 @@
           {
             "file": "./dynamics/solver",
             "imports": [
+              "allocatedContacts",
               "normalizedRotation",
               "cachedConstraintInertia",
               "mixContactPatches"
@@ -3298,6 +3327,7 @@
           {
             "file": "./box-contact-events",
             "imports": [
+              "orderedContacts",
               "BoxContactEvents",
               "BoxContactState"
             ]
@@ -3390,7 +3420,7 @@
               "getRotation",
               "isBodyEnabled",
               "removeBody",
-              "setBodyEnabled",
+              "changeBodyEnabled",
               "setAngularVelocity",
               "setLinearVelocity",
               "setPosition",
@@ -3637,6 +3667,12 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./dynamics/box-topology",
+            "imports": [
+              "overflow"
+            ]
+          },
           {
             "file": "./box-contact-events",
             "imports": [
@@ -4241,6 +4277,50 @@
           "readGeomagneticField"
         ]
       },
+      "functions/src/hydraulic-hose.ts": {
+        "description": "hydraulic-hose module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "NumericInput"
+            ]
+          }
+        ],
+        "exports": [
+          "hydraulicHoseProperties",
+          "prepareHose",
+          "reduceHose"
+        ],
+        "interfaces": [
+          "HydraulicHoseOptions",
+          "HydraulicHoseState",
+          "HydraulicHoseReport"
+        ],
+        "functions": [
+          "hydraulicHoseProperties",
+          "prepareHose",
+          "reduceHose"
+        ]
+      },
       "functions/src/hydraulic-links.ts": {
         "description": "hydraulic-links module",
         "externalDependencies": [
@@ -4284,11 +4364,92 @@
           "solveLinks"
         ]
       },
+      "functions/src/hydraulic-machine.ts": {
+        "description": "hydraulic-machine module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToWorld"
+            ]
+          },
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./joints/shafts",
+            "imports": [
+              "rotaryPort"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "isBodyEnabled"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "JointHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "hydraulicMachineResponse",
+          "machineInlet",
+          "bindMachine",
+          "resolveMachines"
+        ],
+        "interfaces": [
+          "HydraulicMachineOptions",
+          "HydraulicMachineMotion",
+          "HydraulicMachine",
+          "ScenarioHydraulicMachine",
+          "HydraulicMachineReport"
+        ],
+        "functions": [
+          "hydraulicMachineResponse",
+          "machineInlet",
+          "bindMachine",
+          "resolveMachines"
+        ]
+      },
       "functions/src/hydraulic-rail.ts": {
         "description": "Mean positive opening for u(t) = target + (start-target) exp(-t/tau).",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./hydraulic-machine",
+            "imports": [
+              "machineInlet",
+              "hydraulicMachineResponse",
+              "HydraulicMachineMotion",
+              "HydraulicMachineReport"
+            ]
+          },
+          {
+            "file": "./hydraulic-hose",
+            "imports": [
+              "prepareHose",
+              "reduceHose",
+              "HydraulicHoseOptions",
+              "HydraulicHoseState",
+              "HydraulicHoseReport"
+            ]
+          },
           {
             "file": "./continuum/common",
             "imports": [
@@ -4388,6 +4549,21 @@
               "HydraulicAttachment",
               "HydraulicOptions",
               "HydraulicState"
+            ]
+          },
+          {
+            "file": "./hydraulic-machine",
+            "imports": [
+              "bindMachine",
+              "resolveMachines",
+              "hydraulicMachineResponse",
+              "HydraulicMachine"
+            ]
+          },
+          {
+            "file": "./joints/joints",
+            "imports": [
+              "getJointCoordinate"
             ]
           },
           {
@@ -4519,6 +4695,35 @@
             ]
           },
           {
+            "file": "./hydraulic-hose",
+            "imports": [
+              "hydraulicHoseProperties",
+              "HydraulicHoseOptions",
+              "HydraulicHoseState",
+              "HydraulicHoseReport"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./hydraulic-machine",
+            "imports": [
+              "HydraulicMachineMotion"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./hydraulic-machine",
+            "imports": [
+              "hydraulicMachineResponse",
+              "HydraulicMachineMotion",
+              "HydraulicMachineOptions",
+              "HydraulicMachine",
+              "ScenarioHydraulicMachine",
+              "HydraulicMachineReport"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./world/planar",
             "imports": [
               "readWorldVector"
@@ -4564,6 +4769,16 @@
           }
         ],
         "exports": [
+          "hydraulicHoseProperties",
+          "HydraulicHoseOptions",
+          "HydraulicHoseState",
+          "HydraulicHoseReport",
+          "hydraulicMachineResponse",
+          "HydraulicMachineMotion",
+          "HydraulicMachineOptions",
+          "HydraulicMachine",
+          "ScenarioHydraulicMachine",
+          "HydraulicMachineReport",
           "HydraulicRail",
           "HydraulicRailOptions",
           "HydraulicRailState",
@@ -4578,6 +4793,16 @@
           "applyHydraulicActuator"
         ],
         "reExported": [
+          "hydraulicHoseProperties",
+          "HydraulicHoseOptions",
+          "HydraulicHoseState",
+          "HydraulicHoseReport",
+          "hydraulicMachineResponse",
+          "HydraulicMachineMotion",
+          "HydraulicMachineOptions",
+          "HydraulicMachine",
+          "ScenarioHydraulicMachine",
+          "HydraulicMachineReport",
           "HydraulicRail",
           "HydraulicRailOptions",
           "HydraulicRailState",
@@ -4784,6 +5009,7 @@
               "getJointCoordinate",
               "getJointAxisCoordinate",
               "getUniversalJointState",
+              "setJointCollideConnected",
               "setJointLockedAxes",
               "setJointAxisMotor",
               "setJointAxisLimits",
@@ -5734,6 +5960,7 @@
           "getJointCoordinate",
           "getJointAxisCoordinate",
           "getUniversalJointState",
+          "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
           "setJointAxisLimits",
@@ -6070,6 +6297,7 @@
           "getJointCoordinate",
           "getJointAxisCoordinate",
           "getUniversalJointState",
+          "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
           "setJointAxisLimits",
@@ -6752,6 +6980,13 @@
             ]
           },
           {
+            "file": "./hydraulic-machine",
+            "imports": [
+              "resolveMachines",
+              "bindMachine"
+            ]
+          },
+          {
             "file": "./hydraulic-rail",
             "imports": [
               "checkRail"
@@ -6831,6 +7066,14 @@
               "HydraulicLink",
               "HydraulicRail",
               "HydraulicRailState"
+            ]
+          },
+          {
+            "file": "./hydraulic-machine",
+            "imports": [
+              "resolveMachines",
+              "bindMachine",
+              "ScenarioHydraulicMachine"
             ]
           },
           {
@@ -10666,6 +10909,9 @@
           "resetBroadphaseTree",
           "treePairs"
         ],
+        "interfaces": [
+          "RetainedPairs"
+        ],
         "functions": [
           "groupsMatch",
           "poseAabb",
@@ -11002,7 +11248,8 @@
             "file": "./broadphase",
             "imports": [
               "sweepAndPrune",
-              "treePairs"
+              "treePairs",
+              "RetainedPairs"
             ]
           },
           {
@@ -12482,6 +12729,7 @@
           "raycast",
           "raycastAll",
           "overlap",
+          "characterContacts",
           "collideMover",
           "pointQuery",
           "queryAabb",
@@ -12512,6 +12760,7 @@
           "raycast",
           "raycastAll",
           "overlap",
+          "characterContacts",
           "collideMover",
           "pointQuery",
           "queryAabb",
@@ -21748,13 +21997,25 @@
           {
             "file": "./solver",
             "imports": [
+              "allocatedContacts",
               "JointResponse",
               "Row",
               "SolverBatch",
               "SolverBody",
               "StepHooks"
-            ],
-            "typeOnly": true
+            ]
+          },
+          {
+            "file": "./box-topology",
+            "imports": [
+              "overflow"
+            ]
+          },
+          {
+            "file": "../box-contact-events",
+            "imports": [
+              "orderedContacts"
+            ]
           },
           {
             "file": "./box-settings",
@@ -21914,6 +22175,57 @@
           "spatialGyro"
         ]
       },
+      "functions/src/dynamics/box-topology.ts": {
+        "description": "box-topology module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/handles",
+            "imports": [
+              "requireSlot"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BODY_TYPES"
+            ]
+          },
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "ColliderHandle",
+              "JointHandle",
+              "JointRecord",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "overflow",
+          "bodyPairKey",
+          "dropBoxProxies",
+          "removeBoxConnection",
+          "editBoxConnection",
+          "reconnectBoxJoints"
+        ],
+        "functions": [
+          "bodyPairKey",
+          "dropBoxProxies",
+          "removeBoxConnection",
+          "editBoxConnection",
+          "reconnectBoxJoints"
+        ],
+        "constants": [
+          "overflow"
+        ]
+      },
       "functions/src/dynamics/contact-response.ts": {
         "description": "contact-response module",
         "externalDependencies": [],
@@ -21964,6 +22276,7 @@
             "file": "../collision/queries",
             "imports": [
               "shapeCast",
+              "characterContacts",
               "raycast",
               "CastOptions",
               "ShapeHit",
@@ -22002,6 +22315,12 @@
               "bodyPose",
               "directionToWorld",
               "pointToWorld"
+            ]
+          },
+          {
+            "file": "../world/targets",
+            "imports": [
+              "getKinematicMotion"
             ]
           },
           {
@@ -22702,6 +23021,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "../collision/broadphase",
+            "imports": [
+              "RetainedPairs"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "../collision/vector",
             "imports": [
               "AXES",
@@ -22836,6 +23162,7 @@
           "pairKey",
           "deferRollingResistance",
           "retainedContactPatch",
+          "allocatedContacts",
           "normalizedRotation",
           "cachedConstraintInertia",
           "mixContactPatches",
@@ -22881,6 +23208,7 @@
           "pairKey",
           "deferRollingResistance",
           "retainedContactPatch",
+          "allocatedContacts",
           "normalizedRotation",
           "cachedConstraintInertia",
           "mixContactPatches"
@@ -22939,6 +23267,20 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "../dynamics/actions",
+            "imports": [
+              "applyForceAtPoint"
+            ]
+          },
+          {
+            "file": "./frames",
+            "imports": [
+              "chronoFmiFrameValues",
+              "fmiBodyFrame",
+              "FmiMarker"
+            ]
+          },
           {
             "file": "../dynamics/loads",
             "imports": [
@@ -23017,6 +23359,7 @@
           "element",
           "field",
           "flag",
+          "outputOrder",
           "valueCount",
           "configureLayout",
           "parseFmi3Description",
@@ -23034,6 +23377,7 @@
           "element",
           "field",
           "flag",
+          "outputOrder",
           "valueCount",
           "configureLayout",
           "parseFmi3Description",
@@ -23102,6 +23446,7 @@
             "file": "./description",
             "imports": [
               "children",
+              "outputOrder",
               "element",
               "field",
               "flag",
@@ -23114,7 +23459,8 @@
             "imports": [
               "status",
               "Fmi3Component",
-              "Fmi3Status"
+              "Fmi3Status",
+              "FmiDerivative"
             ]
           },
           {
@@ -23142,8 +23488,100 @@
           "startFmi2"
         ]
       },
+      "functions/src/fmi/frames.ts": {
+        "description": "frames module",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionConjugate",
+              "quaternionMultiply",
+              "quaternionNormalize"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/pose",
+            "imports": [
+              "pointToWorld"
+            ]
+          },
+          {
+            "file": "../dynamics/actions",
+            "imports": [
+              "velocityAtPoint"
+            ]
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getAngularVelocity",
+              "getBodyType"
+            ]
+          },
+          {
+            "file": "../world/mass-frame",
+            "imports": [
+              "originPose"
+            ]
+          },
+          {
+            "file": "../world/planar",
+            "imports": [
+              "readWorldRotation",
+              "readWorldVector"
+            ]
+          },
+          {
+            "file": "../world/targets",
+            "imports": [
+              "getKinematicMotion"
+            ]
+          },
+          {
+            "file": "./session",
+            "imports": [
+              "Fmi3Session"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "NumericInput",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "chronoFmiVector",
+          "chronoFmiQuaternion",
+          "fmiBodyFrame",
+          "chronoFmiFrameValues",
+          "readChronoFmiFrame",
+          "readChronoFmiMovingFrame"
+        ],
+        "interfaces": [
+          "FmiMarker",
+          "FmiMovingFrame"
+        ],
+        "functions": [
+          "chronoFmiVector",
+          "chronoFmiQuaternion",
+          "fmiBodyFrame",
+          "chronoFmiFrameValues",
+          "readChronoFmiFrame",
+          "readChronoFmiMovingFrame"
+        ]
+      },
       "functions/src/fmi/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 35 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 37 symbols)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -23151,6 +23589,7 @@
             "file": "./instance",
             "imports": [
               "Fmi3Component",
+              "FmiDerivative",
               "Fmi3Instance",
               "Fmi3Status",
               "Fmi3Step",
@@ -23243,11 +23682,19 @@
               "Fmi3IntermediateUpdate"
             ],
             "reExport": true
+          },
+          {
+            "file": "./frames",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
         "exports": [
           "Fmi3Component",
+          "FmiDerivative",
           "Fmi3Instance",
           "Fmi3Status",
           "Fmi3Step",
@@ -23282,6 +23729,7 @@
         ],
         "reExported": [
           "Fmi3Component",
+          "FmiDerivative",
           "Fmi3Instance",
           "Fmi3Status",
           "Fmi3Step",
@@ -23315,7 +23763,8 @@
           "Fmi3IntermediatePoint",
           "Fmi3IntermediateSample",
           "Fmi3IntermediateResponse",
-          "Fmi3IntermediateUpdate"
+          "Fmi3IntermediateUpdate",
+          "* from ./frames"
         ]
       },
       "functions/src/fmi/instance.ts": {
@@ -23455,11 +23904,46 @@
           "startFmi3ScheduledExecution"
         ]
       },
+      "functions/src/fmi/sensitivities.ts": {
+        "description": "sensitivities module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./description",
+            "imports": [
+              "valueCount",
+              "Fmi3Description",
+              "Fmi3Variable"
+            ]
+          },
+          {
+            "file": "./instance",
+            "imports": [
+              "Fmi3Component"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "sensitivities"
+        ],
+        "functions": [
+          "sensitivities"
+        ]
+      },
       "functions/src/fmi/session.ts": {
         "description": "session module",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./sensitivities",
+            "imports": [
+              "sensitivities"
+            ]
+          },
           {
             "file": "./cosimulation",
             "imports": [
@@ -23826,6 +24310,13 @@
             ]
           },
           {
+            "file": "../dynamics/box-topology",
+            "imports": [
+              "editBoxConnection",
+              "removeBoxConnection"
+            ]
+          },
+          {
             "file": "../world/storage",
             "imports": [
               "readColumn"
@@ -23950,6 +24441,7 @@
           "getJoint",
           "updateHingeAngles",
           "replaceJoint",
+          "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
           "setJointAxisLimits",
@@ -23983,6 +24475,7 @@
           "getJoint",
           "updateHingeAngles",
           "replaceJoint",
+          "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
           "setJointAxisLimits",
@@ -26826,6 +27319,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "../dynamics/box-topology",
+            "imports": [
+              "reconnectBoxJoints"
+            ]
+          },
+          {
             "file": "./mobility",
             "imports": [
               "constrainVelocity"
@@ -26922,6 +27421,7 @@
           "addBody",
           "isBodyEnabled",
           "setBodyEnabled",
+          "changeBodyEnabled",
           "removeBody",
           "hasBody",
           "bodyCount",
@@ -26945,6 +27445,7 @@
           "addBody",
           "isBodyEnabled",
           "setBodyEnabled",
+          "changeBodyEnabled",
           "removeBody",
           "hasBody",
           "bodyCount",
@@ -27365,6 +27866,12 @@
             "file": "../collision/proxy",
             "imports": [
               "shapeProxy"
+            ]
+          },
+          {
+            "file": "../dynamics/box-topology",
+            "imports": [
+              "dropBoxProxies"
             ]
           },
           {
@@ -28592,6 +29099,7 @@
             "file": "../dynamics/solver",
             "imports": [
               "prepareConstraints",
+              "allocatedContacts",
               "normalizedRotation",
               "cachedConstraintInertia",
               "mixContactPatches",
@@ -28982,8 +29490,11 @@
       {
         "members": [
           "functions/src/box-axis-impulse.ts",
+          "functions/src/box-contact-events.ts",
           "functions/src/box-drive-impulse.ts",
+          "functions/src/box-proxies.ts",
           "functions/src/collision/broadphase.ts",
+          "functions/src/collision/contacts.ts",
           "functions/src/collision/surface-contact.ts",
           "functions/src/collision/voxel-contact.ts",
           "functions/src/dynamics/box-planar.ts",
@@ -29029,8 +29540,24 @@
       {
         "members": [
           "functions/src/box-axis-impulse.ts",
+          "functions/src/box-contact-events.ts",
+          "functions/src/box-continuous.ts",
           "functions/src/box-drive-impulse.ts",
+          "functions/src/box-events.ts",
+          "functions/src/box-filters.ts",
+          "functions/src/box-geometry.ts",
           "functions/src/box-inertia.ts",
+          "functions/src/box-joints.ts",
+          "functions/src/box-mass.ts",
+          "functions/src/box-material.ts",
+          "functions/src/box-mesh-edges.ts",
+          "functions/src/box-patch.ts",
+          "functions/src/box-proxies.ts",
+          "functions/src/box-queries.ts",
+          "functions/src/box-recording.ts",
+          "functions/src/box-safety.ts",
+          "functions/src/box-wind.ts",
+          "functions/src/box-world.ts",
           "functions/src/collision/broadphase.ts",
           "functions/src/collision/contact-simplex.ts",
           "functions/src/collision/contacts.ts",
@@ -29038,11 +29565,16 @@
           "functions/src/collision/queries.ts",
           "functions/src/collision/rigid-sweep.ts",
           "functions/src/collision/surface-contact.ts",
+          "functions/src/collision/terrain.ts",
           "functions/src/collision/voxel-contact.ts",
+          "functions/src/diagnostics.ts",
           "functions/src/dynamics/actions.ts",
           "functions/src/dynamics/box-planar.ts",
           "functions/src/dynamics/box-settings.ts",
+          "functions/src/dynamics/box-spatial.ts",
           "functions/src/dynamics/contact-response.ts",
+          "functions/src/dynamics/integrators.ts",
+          "functions/src/dynamics/islands.ts",
           "functions/src/dynamics/loads.ts",
           "functions/src/dynamics/partition.ts",
           "functions/src/dynamics/persistent-loads.ts",
@@ -29058,12 +29590,17 @@
           "functions/src/joints/torque-converter.ts",
           "functions/src/joints/weld-pass.ts",
           "functions/src/world/bodies.ts",
+          "functions/src/world/body-solver.ts",
           "functions/src/world/box-frame.ts",
+          "functions/src/world/chains.ts",
           "functions/src/world/colliders.ts",
+          "functions/src/world/continuous.ts",
           "functions/src/world/events.ts",
           "functions/src/world/island-step.ts",
           "functions/src/world/mass-frame.ts",
           "functions/src/world/mobility.ts",
+          "functions/src/world/observations.ts",
+          "functions/src/world/step.ts",
           "functions/src/world/targets.ts",
           "functions/src/world/voxels.ts"
         ],
@@ -29072,30 +29609,6 @@
           "functions/src/dynamics/solver.ts",
           "functions/src/dynamics/box-planar.ts",
           "functions/src/box-axis-impulse.ts"
-        ]
-      },
-      {
-        "members": [
-          "functions/src/box-contact-events.ts",
-          "functions/src/box-continuous.ts",
-          "functions/src/box-events.ts",
-          "functions/src/box-filters.ts",
-          "functions/src/box-geometry.ts",
-          "functions/src/box-material.ts",
-          "functions/src/box-mesh-edges.ts",
-          "functions/src/box-patch.ts",
-          "functions/src/box-proxies.ts",
-          "functions/src/box-queries.ts",
-          "functions/src/box-recording.ts",
-          "functions/src/box-wind.ts",
-          "functions/src/box-world.ts"
-        ],
-        "cycle": [
-          "functions/src/box-contact-events.ts",
-          "functions/src/box-material.ts",
-          "functions/src/box-filters.ts",
-          "functions/src/box-recording.ts",
-          "functions/src/box-contact-events.ts"
         ]
       },
       {
@@ -29442,7 +29955,9 @@
         "functions/src/box-world.ts",
         "functions/src/diagnostics.ts",
         "functions/src/geomagnetic.ts",
+        "functions/src/hydraulic-hose.ts",
         "functions/src/hydraulic-links.ts",
+        "functions/src/hydraulic-machine.ts",
         "functions/src/hydraulic-rail.ts",
         "functions/src/hydraulic-step.ts",
         "functions/src/hydraulics.ts",
@@ -29644,6 +30159,7 @@
         "functions/src/dynamics/box-planar.ts",
         "functions/src/dynamics/box-settings.ts",
         "functions/src/dynamics/box-spatial.ts",
+        "functions/src/dynamics/box-topology.ts",
         "functions/src/dynamics/contact-response.ts",
         "functions/src/dynamics/controller.ts",
         "functions/src/dynamics/friction-cone.ts",
@@ -29669,10 +30185,12 @@
         "functions/src/fmi/description.ts",
         "functions/src/fmi/exchange.ts",
         "functions/src/fmi/fmi2.ts",
+        "functions/src/fmi/frames.ts",
         "functions/src/fmi/index.ts",
         "functions/src/fmi/instance.ts",
         "functions/src/fmi/intermediate.ts",
         "functions/src/fmi/schedule.ts",
+        "functions/src/fmi/sensitivities.ts",
         "functions/src/fmi/session.ts"
       ]
     },

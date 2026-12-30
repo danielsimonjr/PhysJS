@@ -57,7 +57,8 @@ export interface VehicleShaftDriveState {
   readonly running: boolean;
   readonly opening: number;
   readonly selector: ShaftGearSelector;
-  /** Current gear, requested gear, phase index, seconds, capacity, shift count and slip work. */
+  /** Gear, target, phase index, seconds, nominal capacity, shift count and slip work.
+   * With thermal packs, applied capacity then three energies per gear in pack order. */
   readonly gearbox: readonly number[];
 }
 
@@ -112,6 +113,7 @@ export function createVehicleShaftDrive(
     'selector',
     'torqueLimit',
     'synchronizerTorque',
+    'thermal',
     'syncTolerance',
     'releaseTime',
     'neutralTime',

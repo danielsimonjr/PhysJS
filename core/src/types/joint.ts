@@ -397,7 +397,13 @@ export interface ShaftGearboxRecord<Port = JointHandle> {
   readonly engageTime: number;
   readonly minimumHold: number;
   selector: 'auto' | number;
-  /** Gear, requested gear, phase, phase time, capacity, change count and slip work. */
+  /** Shared plate calibration. Each gear keeps its own thermal history. */
+  readonly thermal?: Omit<NonNullable<ClutchRecord<Port>['thermal']>, 'state'> & {
+    readonly initialEnergy: number;
+  };
+  /** Gear, requested gear, phase, phase time, nominal capacity, change count and slip work.
+   * Thermal gearboxes append the applied capacity, then [stored, generated, rejected]
+   * energy in joules per forward gear and finally reverse when present. */
   readonly state: Float64Array;
   readonly impulse: Float64Array;
   readonly force: Float64Array;

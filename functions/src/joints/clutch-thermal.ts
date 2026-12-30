@@ -1,5 +1,5 @@
 /** Lumped contacted plates, Newton cooling and energy-based lining wear. */
-import type { ClutchRecord, World } from '@danielsimonjr/physjs-core';
+import type { ClutchRecord, ShaftGearboxRecord, World } from '@danielsimonjr/physjs-core';
 import { fields, scalar } from '../continuum/common';
 import { getBodyType } from '../world/bodies';
 import { activeClutch, shaftJoints } from './shafts';
@@ -116,14 +116,21 @@ export function capacityFactor(p: Pack) {
 }
 
 export function thermalState(c: ClutchRecord<unknown>, disabled: boolean): ClutchThermalState {
-  const p = c.thermal!;
+  return packState(c.thermal!, c.limits, disabled ? 0 : c.modulation);
+}
+
+export function packState(
+  p: Pack,
+  limits: readonly [number, number],
+  modulation: number
+): ClutchThermalState {
   const factor = capacityFactor(p);
-  const scale = disabled ? 0 : factor * c.modulation;
+  const scale = factor * modulation;
   return {
     temperature: packTemperature(p),
     wear: wear(p),
     capacityFactor: factor,
-    availableLimits: scale ? [c.limits[0] * scale, c.limits[1] * scale] : [0, 0],
+    availableLimits: scale ? [limits[0] * scale, limits[1] * scale] : [0, 0],
     generatedHeat: p.state[1]!,
     rejectedHeat: p.state[2]!,
     storedEnergy: p.state[0]!,
@@ -172,9 +179,23 @@ export function heatedByRows(world: World, c: ClutchRecord) {
   );
 }
 
+export function packCount(box: Pick<ShaftGearboxRecord, 'gears' | 'reverseRatio'>) {
+  return box.gears.length + Number(box.reverseRatio !== undefined);
+}
+export function gearboxPack(box: ShaftGearboxRecord<unknown>, index: number, history = box.state) {
+  const start = 8 + 3 * index;
+  return { ...box.thermal!, state: history.subarray(start, start + 3) };
+}
+
 /** Detached bearings may run in separate islands. Cool once over the
  * outer interval, independently of how many rates the world schedules. */
 export function coolDetachedClutches(world: World, dt: number) {
   for (const c of world.joints.clutches?.values() ?? [])
     if (c.thermal && !heatedByRows(world, c)) exchangeHeat(c.thermal, dt);
+  // A disabled gearbox freezes its shift clock. Plates still exchange heat
+  // with the reservoir while every bearing is disconnected.
+  for (const b of world.joints.shaftGearboxes?.values() ?? []) {
+    if (b.thermal && !shaftJoints(world, b).length)
+      for (let i = 0; i < packCount(b); ++i) exchangeHeat(gearboxPack(b, i), dt);
+  }
 }

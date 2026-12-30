@@ -7,7 +7,8 @@
  */
 
 import { takesImpulse } from '../dynamics/partition';
-import { planetaryJoints } from './planetary';
+import { activeClutch, shaftJoints, shaftDevices } from './shafts';
+import { clutchBounds } from './clutch';
 import { transmissionGeometry } from './transmission';
 import { angularAxes, axisGeometry, linearAxes } from './axes';
 import {
@@ -49,7 +50,7 @@ import {
   type SolverBody,
 } from '../dynamics/solver';
 
-type Component = 'motor' | 'spring' | 'steering' | 'mimic' | 'planetary';
+type Component = 'motor' | 'spring' | 'steering' | 'mimic' | 'planetary' | 'clutch';
 type Row = SolverRow & { readonly component?: Component };
 
 const MODES = new Map<string, JointTypeRecord>(JOINT_TYPES.map((row) => [row.name, row]));
@@ -543,13 +544,15 @@ function reaction(
   joint: JointRecord,
   force: number[],
   torque: number[],
-  components: Partial<Record<Component, { force: number[]; torque: number[] }>> = {}
+  components: Partial<Record<Component, { force: number[]; torque: number[] }>> = {},
+  broken?: JointHandle[]
 ) {
   if (
     (joint.breakForce !== undefined && length(force) > joint.breakForce) ||
     (joint.breakTorque !== undefined && length(torque) > joint.breakTorque)
   ) {
-    removeJoint(world, handle);
+    if (broken) broken.push(handle);
+    else removeJoint(world, handle);
     return;
   }
   if (joint.type === 'spring') components.spring = { force, torque };
@@ -590,22 +593,24 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
   const relaxed: { row: Row; mass: number }[] = [];
   const rows: Row[] = [];
   const finish: (() => void)[] = [];
+  const broken: JointHandle[] = [];
   const correction = deferCorrection
     ? 0
     : (world.solver.options?.jointBaumgarte ?? SOLVER_DEFAULTS.jointBaumgarte);
   const reactions = new Map<
     JointHandle,
-    { coupling: Row; part: Row; kind: 'mimic' | 'planetary' }[]
+    { coupling: Row; part: Row; kind: 'mimic' | 'planetary' | 'clutch'; device?: string }[]
   >();
   const couplings: Row[] = [];
   const recordPart = (
     handle: JointHandle,
     coupling: Row,
     part: Row,
-    kind: 'mimic' | 'planetary' = 'mimic'
+    kind: 'mimic' | 'planetary' | 'clutch' = 'mimic',
+    device?: string
   ) => {
     const list = reactions.get(handle) ?? [];
-    list.push({ coupling, part, kind });
+    list.push({ coupling, part, kind, ...(device !== undefined && { device }) });
     reactions.set(handle, list);
   };
   for (const [handle, joint] of world.joints.byHandle) {
@@ -637,7 +642,7 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
     recordPart(joint.mimic.joint, coupling, s.row);
   }
   for (const p of world.joints.planetaries?.values() ?? []) {
-    const ports = planetaryJoints(world, p);
+    const ports = shaftJoints(world, p);
     if (!ports.length) continue;
     const parts = ports.map(({ joint, index }) =>
       coordinateAxis(joint, bodyOf, p.coefficients[index]!)
@@ -653,13 +658,33 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
     );
     if (row.mass) {
       couplings.push(row);
-      ports.forEach(({ handle }, i) => recordPart(handle, row, parts[i]!.row, 'planetary'));
+      ports.forEach(({ handle }, i) => recordPart(handle, row, parts[i]!.row, 'planetary', p.id));
     }
     finish.push(() => {
       for (const [i, r] of p.coefficients.entries()) {
         p.impulse[i] = r * row.impulse;
         p.force[i] = p.impulse[i]! / dt;
       }
+    });
+  }
+  for (const c of world.joints.clutches?.values() ?? []) {
+    if (!activeClutch(c)) continue;
+    const ports = shaftJoints(world, c);
+    if (!ports.length) continue;
+    const parts = ports.map(
+      ({ joint, index }) => coordinateAxis(joint, bodyOf, index === 0 ? 1 : -1).row
+    );
+    const base = parts[1] ? coupledRow(parts[0]!, parts[1], 0) : parts[0]!;
+    const row = { ...base, ...clutchBounds(c, dt) };
+    if (row.mass) {
+      couplings.push(row);
+      ports.forEach(({ handle }, i) => recordPart(handle, row, parts[i]!, 'clutch', c.id));
+    }
+    finish.push(() => {
+      c.impulse[0] = row.impulse;
+      c.impulse[1] = -row.impulse;
+      c.force[0] = row.impulse / dt;
+      c.force[1] = -row.impulse / dt;
     });
   }
   for (const [handle, joint] of world.joints.byHandle) {
@@ -704,7 +729,17 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
     }
     rows.push(...linear, ...angular);
     finish.push(() => {
-      const parts: Partial<Record<Component, { force: number[]; torque: number[] }>> = {};
+      const parts: Partial<
+        Record<
+          Component,
+          {
+            force: number[];
+            torque: number[];
+            packs?: Map<string, number[]>;
+            gears?: Map<string, number[]>;
+          }
+        >
+      > = {};
       const sum = (group: Row[], key: 'force' | 'torque') =>
         group.reduce(
           (total, row) => {
@@ -744,7 +779,7 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
       // Keep their reaction channels separate while summing the total wrench.
       let totalForce = force,
         totalTorque = torque;
-      for (const { coupling, part: axis, kind } of reactions.get(handle) ?? []) {
+      for (const { coupling, part: axis, kind, device } of reactions.get(handle) ?? []) {
         const key = joint.type === 'prismatic' ? 'force' : 'torque';
         const part = (parts[kind] ??= { force: [0, 0, 0], torque: [0, 0, 0] });
         const contribution = scale(
@@ -752,10 +787,14 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
           coupling.impulse / dt
         );
         part[key] = add(part[key], contribution);
+        if (device !== undefined) {
+          const key = kind === 'clutch' ? 'packs' : 'gears';
+          (part[key] ??= new Map()).set(device, contribution);
+        }
         if (key === 'force') totalForce = add(totalForce, contribution);
         else totalTorque = add(totalTorque, contribution);
       }
-      reaction(world, handle, state, totalForce, totalTorque, parts);
+      reaction(world, handle, state, totalForce, totalTorque, parts, broken);
     });
   }
   rows.push(...couplings);
@@ -769,7 +808,10 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
       },
     }),
     finish: () => {
+      // Compute every break threshold from the same solved loads. Only then
+      // detach devices so a later bearing cannot restore a released torque.
       for (const record of finish) record();
+      for (const handle of broken) removeJoint(world, handle);
     },
   };
 };
@@ -867,9 +909,9 @@ export const jointLinks = (world: World) => {
             if (a !== b) pairs.push({ bodyA: a, bodyB: b });
       return pairs;
     });
-  for (const p of world.joints.planetaries?.values() ?? []) {
+  for (const p of shaftDevices(world)) {
     const bodies = [
-      ...new Set(planetaryJoints(world, p).flatMap(({ joint }) => [joint.bodyA, joint.bodyB])),
+      ...new Set(shaftJoints(world, p).flatMap(({ joint }) => [joint.bodyA, joint.bodyB])),
     ];
     for (const [i, bodyA] of bodies.entries())
       for (const bodyB of bodies.slice(i + 1)) links.push({ bodyA, bodyB });

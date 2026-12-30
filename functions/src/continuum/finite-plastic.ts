@@ -1,4 +1,4 @@
-/** Total Lagrangian tetrahedra with multiplicative, isotropic Hencky J2 plasticity. */
+/** Total Lagrangian tetrahedra with multiplicative, Hencky J2 or associated Drucker–Prager plasticity. */
 import {
   type CsrMatrix,
   eigSym3,
@@ -7,13 +7,14 @@ import {
   mat3Multiply,
   mat3Transpose,
 } from '@danielsimonjr/mathts-functions';
-import { finite, scalar } from './common';
+import { fields, finite, scalar } from './common';
 import { InvalidDeformation, solveNonlinear, solveSparseNonlinear } from './nonlinear';
 import {
   createPlastic,
   createSparsePlastic,
   type Plastic,
   type PlasticMaterial,
+  type ResolvedPlasticMaterial,
   type PlasticOptions,
 } from './plastic';
 import type {
@@ -22,11 +23,36 @@ import type {
   SparseSolidSolveResult,
   SparseSolidSolverOptions,
 } from './solid';
-import { Triplets } from './sparse-solver';
+import { Triplets, type SparseSolveReport } from './sparse-solver';
+import {
+  sparseSystem,
+  type SparseSpatialSolverOptions,
+  type SpatialLinearReport,
+} from './spatial-linear';
+import { plasticDilation, returnDruckerPrager, type DruckerPragerResponse } from './drucker-prager';
 import type { StructuralElement, TetraElement } from './structure';
+
+/**
+ * Weight P ∇N by reference volume (default) or current volume. The latter
+ * reproduces Chrono's ANCF Hencky brick forces and is nonconservative.
+ */
+export type FinitePlasticForceVolume = 'reference' | 'current';
+
+/** Controls for sparse Newton corrections. Reference volume uses MINRES
+ * settings. Current volume uses sparse LU ordering and refinement settings. */
+export type SparseFinitePlasticSolverOptions = SparseSolidSolverOptions &
+  SparseSpatialSolverOptions;
+
+export interface SparseFinitePlasticSolveResult extends SparseSolidSolveResult {
+  /** Current-volume LU reports include the combined number of stored factor
+   * entries. Iterations count solve pairs including any iterative refinement. */
+  readonly linear: readonly (SparseSolveReport & { readonly factorNonzeros?: number })[];
+}
 
 /** Inputs for a tetrahedral model with finite plastic deformation. */
 export interface FinitePlasticOptions extends Omit<PlasticOptions, 'elements'> {
+  /** Selects the internal force integral only. Defaults to 'reference'. */
+  readonly forceVolume?: FinitePlasticForceVolume;
   readonly elements: readonly (TetraElement & PlasticMaterial)[];
 }
 
@@ -41,6 +67,8 @@ type Tetra = Extract<StructuralElement, { type: 'tetra' }>;
 /** Solid with finite plastic deformation and element history. */
 export interface FinitePlastic extends Omit<Plastic, 'history' | 'type' | 'elements'> {
   readonly type: 'finite-plastic';
+  /** The current-volume convention changes internal forces and their tangent only. */
+  readonly forceVolume?: FinitePlasticForceVolume;
   readonly elements: readonly Tetra[];
   history: readonly FinitePlasticHistory[];
 }
@@ -60,20 +88,24 @@ export interface FinitePlasticElementResponse extends FinitePlasticHistory {
   kirchhoff: number[][];
   piola: number[][];
   stress: number[][];
-  /** Yield radius and equivalent stress in Kirchhoff units. */
+  /** Current calibrated yield stress and equivalent stress in Kirchhoff units. */
   yieldStress: number;
   vonMises: number;
   cauchyVonMises: number;
   /** Equivalent plastic strain added in this trial. */
   increment: number;
+  druckerPrager?: DruckerPragerResponse;
 }
 /** Energy and assembled response of a finite plasticity model. */
 export interface FinitePlasticResponse {
-  /** Recoverable energy, stored hardening and cumulative dissipation in J. */
+  /** Reference-volume energies in J. Their sum is an incremental potential
+   * only when forceVolume is 'reference' or omitted. */
   elastic: number;
   hardening: number;
   dissipated: number;
+  /** Nodal internal forces using the model's selected volume. */
   internal: Float64Array;
+  /** Derivative of internal forces. Generally nonsymmetric under current-volume weighting. */
   tangent: number[][];
   elements: FinitePlasticElementResponse[];
 }
@@ -91,7 +123,11 @@ function initialize(
   options: FinitePlasticOptions,
   create: typeof createPlastic | typeof createSparsePlastic
 ) {
-  const { type: _, history: _small, elements, ...rest } = create(options);
+  fields('finite-plastic', options, ['nodes', 'elements', 'gravity', 'damping', 'forceVolume']);
+  const { forceVolume, ...mesh } = options;
+  if (forceVolume !== undefined && forceVolume !== 'reference' && forceVolume !== 'current')
+    throw new RangeError('Expected reference or current forceVolume');
+  const { type: _, history: _small, elements, ...rest } = create(mesh);
   if (!elements.every((e): e is Tetra => e.type === 'tetra'))
     throw new RangeError('Finite plasticity requires tetrahedra');
   const history = elements.map(() => ({
@@ -102,7 +138,7 @@ function initialize(
     ],
     equivalentPlasticStrain: 0,
   }));
-  return { ...rest, elements, history };
+  return { ...rest, elements, history, ...(forceVolume !== undefined && { forceVolume }) };
 }
 /** Initialize the solid and the plastic history of its elements. */
 export function createFinitePlastic(options: FinitePlasticOptions): FinitePlastic {
@@ -149,12 +185,12 @@ function spectral(basis: Float64Array, values: ArrayLike<number>) {
   return out;
 }
 
-// Sylvester's criterion with det(Cp^-1) = 1 from plastic incompressibility.
-function admissible(c: Float64Array) {
-  return c[0]! > 0 && c[0]! * c[4]! > c[1]! ** 2 && Math.abs(determinant(c) - 1) < 1e-7;
+// Sylvester's criterion and det(Cp^-1) = exp(-2 log Jp).
+function admissible(c: Float64Array, target: number) {
+  return c[0]! > 0 && c[0]! * c[4]! > c[1]! ** 2 && Math.abs(determinant(c) / target - 1) < 1e-7;
 }
 
-function metric(history: FinitePlasticHistory) {
+function metric(history: FinitePlasticHistory, dilation: number) {
   const m = history.inversePlasticMetric;
   if (
     !Array.isArray(m) ||
@@ -163,8 +199,12 @@ function metric(history: FinitePlasticHistory) {
   )
     throw new RangeError('Invalid inverse plastic metric');
   const c = Float64Array.from(m.flat());
-  if (c[1] !== c[3] || c[2] !== c[6] || c[5] !== c[7] || !admissible(c))
-    throw new RangeError('Expected a positive definite isochoric inverse plastic metric');
+  if (c[1] !== c[3] || c[2] !== c[6] || c[5] !== c[7] || !admissible(c, Math.exp(-2 * dilation)))
+    throw new RangeError(
+      dilation
+        ? 'Expected positive definite inverse plastic metric with consistent dilation'
+        : 'Expected a positive definite isochoric inverse plastic metric'
+    );
   return c;
 }
 
@@ -177,7 +217,7 @@ function logSlope(a: number, b: number) {
 
 function response(
   e: Tetra,
-  material: Required<PlasticMaterial>,
+  material: ResolvedPlasticMaterial,
   prior: FinitePlasticHistory,
   u: Float64Array
 ) {
@@ -185,7 +225,8 @@ function response(
   const bulk = lambda + (2 * mu) / 3;
   const { yieldStress: initial, hardening: h } = material;
   const old = scalar('equivalentPlasticStrain', prior.equivalentPlasticStrain, 'nonNegative');
-  const previous = metric(prior);
+  const priorDilation = material.druckerPrager ? plasticDilation(material.druckerPrager, old) : 0;
+  const previous = metric(prior, priorDilation);
   const f = matrix();
   for (const i of axes)
     for (const j of axes) {
@@ -207,7 +248,7 @@ function response(
   eigSym3(beta, q, b);
   if (!beta.every((x) => Number.isFinite(x) && x > 0))
     throw new InvalidDeformation('Invalid elastic stretch');
-  const logJ = Math.log(jacobian);
+  const trialVolume = Math.log(jacobian) - priorDilation;
   const logs = beta.map((x) => 0.5 * Math.log(x));
   const mean = (logs[0]! + logs[1]! + logs[2]!) / 3;
   const trial = logs.map((x) => 2 * mu * (x - mean));
@@ -215,13 +256,28 @@ function response(
   const radius = initial + h * old;
   // Ignore roundoff when re-evaluating an accepted point on the yield surface.
   const excess = equivalent - radius;
+  const cone =
+    material.druckerPrager &&
+    returnDruckerPrager(
+      material.druckerPrager,
+      initial,
+      h,
+      old,
+      mu,
+      bulk,
+      equivalent,
+      bulk * trialVolume
+    );
   const increment =
-    excess > 128 * Number.EPSILON * Math.max(mu, equivalent, radius) ? excess / (3 * mu + h) : 0;
+    cone?.increment ??
+    (excess > 128 * Number.EPSILON * Math.max(mu, equivalent, radius) ? excess / (3 * mu + h) : 0);
   const equivalentPlasticStrain = old + increment;
   const yieldStress = initial + h * equivalentPlasticStrain;
-  const factor = increment ? yieldStress / equivalent : 1;
-  const tau = trial.map((s) => bulk * logJ + factor * s);
-  const elastic = trial.map((s) => logJ / 3 + (factor * s) / (2 * mu));
+  const factor = cone?.factor ?? (increment ? yieldStress / equivalent : 1);
+  const meanStress = cone?.diagnostic.meanStress ?? bulk * trialVolume;
+  const elasticVolume = cone ? meanStress / bulk : trialVolume;
+  const tau = trial.map((s) => meanStress + factor * s);
+  const elastic = trial.map((s) => elasticVolume / 3 + (factor * s) / (2 * mu));
   const kirchhoff = spectral(q, tau);
   const piola = product(kirchhoff, transpose(inverse));
   // An elastic step retains the exact old metric. For plastic loading the
@@ -233,11 +289,13 @@ function response(
       inverseAxes,
       elastic.map((x) => Math.exp(2 * x))
     );
-    const scale = Math.cbrt(determinant(next));
+    // Roundoff correction retains the plastic volume change under associated flow.
+    const target = cone ? Math.exp(-2 * cone.diagnostic.plasticVolumetricStrain) : 1;
+    const scale = Math.cbrt(determinant(next) / target);
     if (!(Number.isFinite(scale) && scale > 0))
       throw new InvalidDeformation('Invalid plastic stretch');
     for (let i = 0; i < 9; i++) next[i]! /= scale;
-    if (!admissible(next)) throw new InvalidDeformation('Ill-conditioned plastic metric');
+    if (!admissible(next, target)) throw new InvalidDeformation('Ill-conditioned plastic metric');
   }
   const result: FinitePlasticElementResponse = {
     type: 'tetra',
@@ -253,6 +311,7 @@ function response(
     increment,
     equivalentPlasticStrain,
     inversePlasticMetric: rows(next),
+    ...(cone && { druckerPrager: cone.diagnostic }),
   };
   const energy = 0.5 * e.volume * tau.reduce((sum, t, i) => sum + t * elastic[i]!, 0);
   return {
@@ -264,7 +323,8 @@ function response(
     tau,
     trial,
     beta,
-    bulk,
+    bulk: cone?.tangentBulk ?? bulk,
+    cone,
     mu,
     factor,
     equivalent,
@@ -277,16 +337,22 @@ function assembleElement(
   e: Tetra,
   state: ReturnType<typeof response>,
   internal: Float64Array,
-  add: Add
+  add: Add,
+  current: boolean
 ) {
   const { q, piola, tau, beta, bulk, mu, trial, factor, equivalent, increment, h, inverseAxes } =
     state;
-  const { nodes, gradients, volume } = e;
+  const { nodes, gradients } = e;
+  const volume = current ? e.volume * state.result.jacobian : e.volume;
   const qt = transpose(q),
     pullback = transpose(inverseAxes);
   const gradientsLocal = gradients.map((g) => apply(pullback, g));
-  const correction = increment ? 3 * mu * (h / (3 * mu + h) - factor) : 0;
-  const normal = trial.map((x) => (increment ? x / equivalent : 0));
+  const correction =
+    state.cone?.projection ?? (increment ? 3 * mu * (h / (3 * mu + h) - factor) : 0);
+  const mixed = state.cone?.mixed ?? 0;
+  const normal = trial.map((x) =>
+    increment && state.cone?.diagnostic.branch !== 'apex' ? x / equivalent : 0
+  );
   const shear = matrix();
   for (const i of axes)
     for (const j of axes)
@@ -306,7 +372,8 @@ function assembleElement(
         dt[4 * i] =
           (bulk +
             2 * mu * factor * (Number(i === j) - 1 / 3) +
-            correction * normal[i]! * normal[j]!) *
+            correction * normal[i]! * normal[j]! +
+            mixed * (normal[i]! + normal[j]!)) *
           y[j]!;
         if (i !== j) dt[i + 3 * j] = dt[j + 3 * i] = shear[i + 3 * j]! * beta[i]! * y[i]!;
       }
@@ -318,7 +385,12 @@ function assembleElement(
       for (const j of axes) {
         const change = apply(columns[j]!, x);
         // delta P = (delta tau - tau L^T) F^-T includes geometric stiffness.
-        for (const i of axes) block[i + 3 * j] = change[i]! - tau[i]! * y[i]! * x[j]!;
+        // For J P, add J tr(L) P. In these axes tr(L) = y[j].
+        // This term is generally nonsymmetric even for J = 1.
+        for (const i of axes) {
+          const dp = change[i]! - tau[i]! * y[i]! * x[j]!;
+          block[i + 3 * j] = current ? dp + tau[i]! * x[i]! * y[j]! : dp;
+        }
       }
       const world = product(product(q, block), qt);
       for (const i of axes)
@@ -338,7 +410,7 @@ function assemble(s: Model, u: Float64Array, history: History, add: Add) {
   const elements = s.elements.map((e, k) => {
     const material = s.materials[k]!;
     const state = response(e, material, history[k]!, u);
-    assembleElement(e, state, internal, add);
+    assembleElement(e, state, internal, add, s.forceVolume === 'current');
     const alpha = state.result.equivalentPlasticStrain;
     elastic += state.energy;
     hardening += 0.5 * e.volume * material.hardening * alpha ** 2;
@@ -389,14 +461,13 @@ function commit(s: Model, history: History) {
 function law(s: Model) {
   return { initial: s.history, previousLoad: s.previousLoad, prescribed: s.prescribed };
 }
-// With the previous history fixed the returned force is the gradient of
-// this incremental potential. Its constant dissipated offset cancels in
-// the Newton line search.
-function evaluation(r: Omit<FinitePlasticResponse, 'tangent'>) {
+// Current-volume weighting does not have a scalar incremental potential.
+// Omit the energy criterion so Newton must reduce the equilibrium residual.
+function evaluation(s: Model, r: Omit<FinitePlasticResponse, 'tangent'>) {
   return {
     internal: r.internal,
     history: r.elements,
-    strainEnergy: r.elastic + r.hardening + r.dissipated,
+    ...(s.forceVolume !== 'current' && { strainEnergy: r.elastic + r.hardening + r.dissipated }),
   };
 }
 function solve(s: FinitePlastic, options: SolidSolverOptions, dt?: number): SolidSolveResult {
@@ -406,7 +477,7 @@ function solve(s: FinitePlastic, options: SolidSolverOptions, dt?: number): Soli
       ...law(s),
       evaluate(u, prior) {
         const r = dense(s, u, prior);
-        return { ...evaluation(r), tangent: r.tangent };
+        return { ...evaluation(s, r), tangent: r.tangent };
       },
     },
     options,
@@ -415,17 +486,64 @@ function solve(s: FinitePlastic, options: SolidSolverOptions, dt?: number): Soli
   commit(s, history);
   return report;
 }
+// The extra volume derivative rules out MINRES. Assemble the full nonsymmetric
+// free tangent directly into the same sparse LU solver as follower loads.
+function solveSparseCurrent(
+  s: SparseFinitePlastic,
+  options: SparseFinitePlasticSolverOptions,
+  dt?: number
+): SparseFinitePlasticSolveResult {
+  fields('sparse solver', options, [
+    'steps',
+    'maxIterations',
+    'relativeTolerance',
+    'absoluteTolerance',
+    'linear',
+  ]);
+  const { linear = {}, ...newton } = options;
+  const reports: SpatialLinearReport[] = [];
+  const system = sparseSystem(linear, reports);
+  const index = new Int32Array(s.displacement.length).fill(-1);
+  for (const [k, i] of s.free.entries()) index[i] = k;
+  const { report, history } = solveNonlinear<History>(
+    s,
+    {
+      ...law(s),
+      evaluate(u, prior) {
+        const matrix = system(s.free.length);
+        const r = assemble(s, u, prior, (row, col, v) => {
+          const i = index[row]!,
+            j = index[col]!;
+          if (i >= 0 && j >= 0) matrix.add(i, j, v);
+        });
+        return {
+          ...evaluation(s, r),
+          tangent(inertia, rhs) {
+            for (const [i, v] of inertia.entries()) matrix.add(i, i, v);
+            return matrix.solve(rhs);
+          },
+        };
+      },
+    },
+    newton,
+    dt
+  );
+  commit(s, history);
+  return { ...report, linear: reports };
+}
+
 function solveSparse(
   s: SparseFinitePlastic,
-  options: SparseSolidSolverOptions,
+  options: SparseFinitePlasticSolverOptions,
   dt?: number
-): SparseSolidSolveResult {
+): SparseFinitePlasticSolveResult {
+  if (s.forceVolume === 'current') return solveSparseCurrent(s, options, dt);
   const { report, history } = solveSparseNonlinear<History>(
     s,
     {
       ...law(s),
       evaluate(u, prior, add) {
-        return evaluation(assemble(s, u, prior, add));
+        return evaluation(s, assemble(s, u, prior, add));
       },
     },
     options,
@@ -442,7 +560,7 @@ export function solveFinitePlastic(s: FinitePlastic, options: SolidSolverOptions
 /** Solve for equilibrium with a sparse plastic tangent matrix. */
 export function solveSparseFinitePlastic(
   s: SparseFinitePlastic,
-  options: SparseSolidSolverOptions = {}
+  options: SparseFinitePlasticSolverOptions = {}
 ) {
   return solveSparse(s, options);
 }
@@ -456,7 +574,7 @@ export function stepFinitePlastic(s: FinitePlastic, dt: number, options: SolidSo
 export function stepSparseFinitePlastic(
   s: SparseFinitePlastic,
   dt: number,
-  options: SparseSolidSolverOptions = {}
+  options: SparseFinitePlasticSolverOptions = {}
 ) {
   scalar('dt', dt);
   scalar('time', s.time + dt);

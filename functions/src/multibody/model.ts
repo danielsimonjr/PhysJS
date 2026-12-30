@@ -2,11 +2,19 @@ import {
   JOINT_TYPES,
   type JointTypeName,
   type PlanetaryRecord,
+  type ClutchRecord,
   type NumericInput,
 } from '@danielsimonjr/physjs-core';
 import { unit } from '../collision/vector';
 import { fields, gravity, scalar, vector } from '../continuum/common';
 import { readValue } from '../world/validate';
+import {
+  compileClutch,
+  adjustClutch,
+  clutchState,
+  type ClutchDescriptor,
+  type ClutchSettings,
+} from '../joints/clutch';
 import { compilePlanetary, type PlanetaryDescriptor } from '../joints/planetary';
 import { mimicGraph, type JointMimic } from '../joints/mimic';
 import { swingTwist } from './spherical';
@@ -114,6 +122,7 @@ export interface MultibodyDescriptor {
   readonly loops?: readonly MultibodyLoop[];
   /** Three rotary link IDs, with at most one grounded port. */
   readonly planetaries?: readonly PlanetaryDescriptor[];
+  readonly clutches?: readonly ClutchDescriptor[];
 }
 
 /** Node in the multibody topology. */
@@ -159,6 +168,7 @@ export interface MultibodyMimic {
 export interface Multibody {
   readonly mimics?: readonly MultibodyMimic[];
   readonly planetaries?: readonly PlanetaryRecord<number>[];
+  readonly clutches?: readonly ClutchRecord<number>[];
   readonly links: readonly MultibodyNode[];
   readonly loops?: readonly MultibodyClosure[];
   readonly gravity: number[];
@@ -310,7 +320,14 @@ export function compileClosure(
 
 /** Compile a parent-before-child tree and copy all inputs. */
 export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
-  fields('multibody', descriptor, ['links', 'gravity', 'floatingBase', 'loops', 'planetaries']);
+  fields('multibody', descriptor, [
+    'links',
+    'gravity',
+    'floatingBase',
+    'loops',
+    'planetaries',
+    'clutches',
+  ]);
   const root = descriptor.floatingBase;
   if (!Array.isArray(descriptor.links) || (!descriptor.links.length && root === undefined))
     throw new TypeError('expected a links array and at least one body');
@@ -491,19 +508,31 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
       force: new Float64Array(1),
     });
   }
+  function resolveShaft(id: string) {
+    const port = indices.get(id);
+    const link = port === undefined ? undefined : links[port];
+    if (port === undefined || !link?.rotary || link.spherical || link.floating)
+      throw new RangeError('shaft requires rotary link ports');
+    return { port, position: position[link.qIndex]! };
+  }
+  const clutches: ClutchRecord<number>[] = [];
+  if (descriptor.clutches !== undefined) {
+    if (!Array.isArray(descriptor.clutches)) throw new TypeError('expected an array of clutches');
+    const known = new Set<string>();
+    for (const spec of descriptor.clutches as readonly ClutchDescriptor[]) {
+      const c = compileClutch(spec, resolveShaft);
+      if (known.has(c.id)) throw new RangeError('duplicate clutch id');
+      known.add(c.id);
+      clutches.push(c);
+    }
+  }
   const planetaries: PlanetaryRecord<number>[] = [];
   if (descriptor.planetaries !== undefined) {
     if (!Array.isArray(descriptor.planetaries))
       throw new TypeError('expected an array of planetaries');
     const known = new Set<string>();
     for (const spec of descriptor.planetaries as readonly PlanetaryDescriptor[]) {
-      const p = compilePlanetary(spec, (id) => {
-        const port = indices.get(id);
-        const link = port === undefined ? undefined : links[port];
-        if (port === undefined || !link?.rotary || link.spherical || link.floating)
-          throw new RangeError('planetary requires rotary link ports');
-        return { port, position: position[link.qIndex]! };
-      });
+      const p = compilePlanetary(spec, resolveShaft);
       if (known.has(p.id)) throw new RangeError('duplicate planetary id');
       known.add(p.id);
       planetaries.push(p);
@@ -515,6 +544,7 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
     ...(loops.length > 0 && { loops }),
     ...(mimics.length > 0 && { mimics }),
     ...(planetaries.length > 0 && { planetaries }),
+    ...(clutches.length > 0 && { clutches }),
     gravity: gravity(descriptor.gravity),
     position: Float64Array.from(position),
     velocity: Float64Array.from(velocity),
@@ -542,4 +572,23 @@ export function setMultibodySphericalDrive(
   const joint = m.links.find((link) => link.id === id)?.spherical;
   if (!joint) throw new RangeError('expected a spherical joint');
   joint.drive = drive === undefined ? undefined : sphereDrive(drive);
+}
+
+function findClutch(m: Multibody, id: string) {
+  const c = m.clutches?.find((c) => c.id === id);
+  if (!c) throw new RangeError('unknown clutch ' + id);
+  return c;
+}
+
+/** Change clutch capacity for subsequent steps without changing shaft angles or rates. */
+export function setMultibodyClutch(m: Multibody, id: string, settings: ClutchSettings): void {
+  adjustClutch(findClutch(m, id), settings);
+}
+
+/** Read port motion and reactions over the most recent accepted step. */
+export function multibodyClutchState(m: Multibody, id: string) {
+  return clutchState(findClutch(m, id), (port) => {
+    const link = m.links[port]!;
+    return { position: m.position[link.qIndex]!, speed: m.velocity[link.dof]! };
+  });
 }

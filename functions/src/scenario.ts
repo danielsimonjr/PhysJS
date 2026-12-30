@@ -39,6 +39,7 @@ import {
   type ScenarioSoftClusterJoint,
 } from './soft-cluster-scenario';
 import { bindMimics, mimicGraph, type JointMimic } from './joints/mimic';
+import { addClutch, type ClutchDescriptor } from './joints/clutch';
 import { addPlanetary, type PlanetaryDescriptor } from './joints/planetary';
 import { addJoint } from './joints/joints';
 import {
@@ -227,6 +228,7 @@ export interface Scenario {
   readonly joints?: readonly ScenarioJoint[];
   /** Ports refer to named rotary joints. */
   readonly planetaries?: readonly PlanetaryDescriptor[];
+  readonly clutches?: readonly ClutchDescriptor[];
   readonly controllers?: readonly ScenarioController[];
   readonly hydraulics?: readonly ScenarioHydraulic[];
   readonly softBodies?: readonly ScenarioSoftBody[];
@@ -264,6 +266,7 @@ const rootKeys = new Set([
   'voxelLinks',
   'joints',
   'planetaries',
+  'clutches',
   'controllers',
   'hydraulics',
   'softBodies',
@@ -440,7 +443,8 @@ function build(scenario: Scenario): LoadedScenario {
   const specs = rows('joints', scenario.joints ?? []);
   const graph = mimicGraph(specs);
   const planetaries = rows('planetaries', scenario.planetaries ?? []);
-  const shafts = new Set([...planetaries.values()].flatMap((p) => p.ports));
+  const clutches = rows('clutches', scenario.clutches ?? []);
+  const shafts = new Set([...planetaries.values(), ...clutches.values()].flatMap((p) => p.ports));
   for (const joint of specs.values()) {
     const { id, bodyA, bodyB, mimic: _m, initialAngle, ...descriptor } = joint;
     const winding =
@@ -464,6 +468,15 @@ function build(scenario: Scenario): LoadedScenario {
       ...spec,
       ports: spec.ports.map((name) =>
         typeof name === 'object' ? name : resolve(joints, name, 'planetary joint')
+      ),
+    });
+  }
+  for (const spec of clutches.values()) {
+    if (!Array.isArray(spec.ports)) throw new TypeError('expected clutch ports array');
+    addClutch(world, {
+      ...spec,
+      ports: spec.ports.map((name) =>
+        typeof name === 'object' ? name : resolve(joints, name, 'clutch joint')
       ),
     });
   }

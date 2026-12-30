@@ -141,7 +141,7 @@ export interface VoxelBlock {
   readonly min: readonly number[];
   readonly max: readonly number[];
   readonly hidden: readonly (readonly [number, number, readonly number[], readonly number[]])[];
-  /** Faces covered only while a separate chunk remains aligned and active. */
+  /** Cached faces at the rest shift. An empty list marks a linked box that may meet another chunk after motion. */
   readonly adjacent?: readonly {
     readonly body: BodyHandle;
     readonly collider: ColliderHandle;
@@ -152,6 +152,11 @@ export interface VoxelBlock {
 
 /** A stored collider and its mass properties from MathTS `massProperties`. */
 export interface ColliderRecord extends InteractionSettings {
+  /** Original placement, retained across automatic changes of principal axes. */
+  readonly authoredPose?: {
+    readonly position: readonly number[];
+    readonly rotation: readonly number[];
+  };
   /** Treat adjacent compatible parts on this body as a union during contact. */
   readonly fixInternalEdges?: boolean;
   /** Omitted for the default full-volume model. */

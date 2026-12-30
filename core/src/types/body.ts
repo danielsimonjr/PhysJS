@@ -14,6 +14,9 @@ export type BodyHandle = number & { readonly __physjsBrand: 'BodyHandle' };
 export interface BodyDescriptor {
   /** Participate in stepping, collision detection and live queries. Default true. */
   enabled?: boolean;
+  /** Fit a centre and principal axes automatically when collider masses change.
+   * Collider transforms then remain relative to the original authored frame. */
+  massFrame?: 'principal' | 'automatic';
   /** Simulation model of the body. */
   type: BodyTypeName;
   /** World position of the centre of mass, metres. */

@@ -187,6 +187,15 @@ export {
   type PlanetaryDescriptor,
   type PlanetaryState,
 } from './joints/planetary';
+export {
+  addClutch,
+  removeClutch,
+  setClutch,
+  getClutchState,
+  type ClutchDescriptor,
+  type ClutchSettings,
+  type ClutchState,
+} from './joints/clutch';
 export { createWorld } from './world/create-world';
 export { drainEvents } from './world/events';
 export * from './world/observations';
@@ -213,6 +222,12 @@ export type {
   StepHooks,
   StepProfile,
 } from './dynamics/solver';
+export {
+  getBodyMassFrame,
+  getBodyOriginPose,
+  getColliderPlacement,
+  setBodyOriginPose,
+} from './world/mass-frame';
 export { principalCompound, type PrincipalCompound } from './world/colliders';
 export {
   getAxisLocks,

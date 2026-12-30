@@ -14,6 +14,7 @@ import { readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
 import { requireSlot } from '../world/handles';
 import { isPlanar } from '../world/planar';
 import { transport, getContactRecycleDistance } from './recycle';
+import { hasVoxelLinks } from './voxel-contact';
 import { contactFaces, acceptSurfaceContact } from './surface-contact';
 import { pairSkin, skinRoundoff } from './skin';
 import { sweepAndPrune, treePairs } from './broadphase';
@@ -174,8 +175,8 @@ export function planContacts(
     // member of the pair. Never recycle a manifold on those boxes.
     !byHandle.get(a)!.fixInternalEdges &&
     !byHandle.get(b)!.fixInternalEdges &&
-    !byHandle.get(a)!.voxel?.adjacent &&
-    !byHandle.get(b)!.voxel?.adjacent &&
+    !hasVoxelLinks(world, byHandle.get(a)!) &&
+    !hasVoxelLinks(world, byHandle.get(b)!) &&
     (!excluded || (!excluded.has(byHandle.get(a)!.body) && !excluded.has(byHandle.get(b)!.body)));
   const inputs = new Map<ColliderHandle, ContactShape>();
   function input(handle: ColliderHandle) {
@@ -194,7 +195,7 @@ export function planContacts(
     return shape;
   }
   function forPair(shape: ContactShape, other: ContactShape): ContactShape {
-    if (!shape.record.voxel?.adjacent) return shape;
+    if (!hasVoxelLinks(world, shape.record)) return shape;
     return { ...shape, record: contactFaces(world, shape.record, other.record.body) };
   }
   for (let index = 0; index < candidates.length; index++) {

@@ -19,6 +19,7 @@ import { groupsMatch, aabbOverlap } from '../collision/broadphase';
 import { bodyPose, colliderPose, pointToWorld, type Pose } from '../collision/pose';
 import { colliderProxy } from '../collision/contacts';
 import { add, length, scale, sub, neg } from '../collision/vector';
+import { hasVoxelLinks } from '../collision/voxel-contact';
 import { contactFaces, acceptSurfaceContact } from '../collision/surface-contact';
 import { contactPadding, pairSkin } from '../collision/skin';
 import type { Proximity } from '../collision/narrowphase';
@@ -138,7 +139,8 @@ export function firstImpact(
   // A linked owner may move independently, including a whole revolution
   // in a single trial. Infer its body pose from an axis-aligned voxel block
   // at the actual TOI, including motion about an articulated pivot.
-  let linked: Map<BodyHandle, { motion: Motion; offset: ColliderRecord['offset'] }> | undefined;
+  let linked:
+    Map<BodyHandle, { motion: Motion; offset: readonly number[] | undefined }> | undefined;
   const poseAt =
     (fraction: number) =>
     (body: BodyHandle): Pose | undefined => {
@@ -163,8 +165,11 @@ export function firstImpact(
           rotationStep(trial, slot, start, end, seconds),
           start.position
         );
-      if (c.voxel?.adjacent && !linked?.has(c.body))
-        (linked ??= new Map()).set(c.body, { motion, offset: c.offset });
+      if (hasVoxelLinks(world, c) && !linked?.has(c.body))
+        (linked ??= new Map()).set(c.body, {
+          motion,
+          offset: c.authoredPose?.position ?? c.offset,
+        });
       return {
         c,
         handle,
@@ -219,7 +224,7 @@ export function firstImpact(
           : sweep(a.c.shape, a.motion.pose, delta, colliderProxy(world, b.c), skin, fraction);
       if (!hit) continue;
       const atImpact =
-        a.c.voxel?.adjacent || b.c.voxel?.adjacent ? poseAt(hit.fraction) : undefined;
+        hasVoxelLinks(world, a.c) || hasVoxelLinks(world, b.c) ? poseAt(hit.fraction) : undefined;
       if (
         !acceptSurfaceContact(
           contactFaces(world, a.c, b.c.body, atImpact),

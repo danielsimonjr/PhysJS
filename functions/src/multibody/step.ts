@@ -18,6 +18,8 @@ import { checkedRotation, type Multibody } from './model';
 import { advanceOrientation, projectOrientation, sphericalError, swingTwist } from './spherical';
 import { cross, dot, unit } from '../collision/vector';
 import { tangents } from '../dynamics/solver';
+import { activeClutch } from '../joints/shafts';
+import { clutchBounds } from '../joints/clutch';
 import { loopProjection, pseudoSolve, type ProjectionRow } from './loops';
 
 // An impact slice applies impulses before sustained forces can change the
@@ -107,6 +109,26 @@ function constraints(m: Multibody, h: number, accelerated: boolean) {
       stop(dof, target(limits[0]!), target(limits[1]!));
     }
   }
+  // The two shafts share one bounded impulse. No phase target is retained
+  // through slipping, disengagement or subsequent re-engagement.
+  for (const c of m.clutches ?? []) {
+    if (!activeClutch(c)) continue;
+    const direction = new Array<number>(m.velocity.length).fill(0);
+    for (const [index, port] of c.ports.entries()) {
+      if (port !== false) direction[m.links[port]!.dof] = index === 0 ? 1 : -1;
+    }
+    rows.push({
+      dof: 0,
+      direction,
+      target: 0,
+      compliance: 0,
+      ...clutchBounds(c, h),
+      record(amount) {
+        c.impulse[0]! += amount;
+        c.impulse[1]! -= amount;
+      },
+    });
+  }
   if (rows.some((r) => !Number.isFinite(r.target) || !Number.isFinite(r.compliance)))
     throw new RangeError('invalid joint constraint');
   return { rows, cones };
@@ -153,7 +175,7 @@ export function solveBox(
       }
       for (const [k, i] of free.entries())
         x[i] = blocker < 0 ? y[k]! : x[i]! + fraction * (y[k]! - x[i]!);
-      if (allowRedundant && blocker < 0 && free.length > 1) {
+      if (allowRedundant && blocker < 0) {
         // Different stops may bound the same motion after projecting the
         // bilateral constraints. With incompatible free targets the SVD
         // residual lies in the null space. Moving along it lowers the dual
@@ -310,7 +332,12 @@ export function prepareGroupMotion(
         : rows;
     const system = cones.length ? matrix.map((row) => row.slice()) : matrix;
     const solve = () => {
-      const impulse = solveBox(bounds, system, rhs, !!closure || !!extra?.controls.length);
+      const impulse = solveBox(
+        bounds,
+        system,
+        rhs,
+        !!closure || !!extra?.controls.length || !!m.clutches?.some(activeClutch)
+      );
       const constrained = velocity.slice();
       for (const [i, column] of responses.entries()) {
         for (let k = 0; k < velocity.length; k++) constrained[k]! += column[k]! * impulse[i]!;
@@ -386,7 +413,9 @@ export function prepareGroupMotion(
     return (
       rows.every((r, i) => {
         const change = b.impulse[i]! - a.impulse[i]!;
-        if (r.compliance) return Math.abs(change) < 1e-10;
+        // A sticking clutch can still slip once its finite capacity is reached.
+        if (r.compliance || (Number.isFinite(r.lower) && Number.isFinite(r.upper)))
+          return Math.abs(change) < 1e-10;
         if (r.lower === 0) return change >= -1e-10;
         if (r.upper === 0) return change <= 1e-10;
         return true;
@@ -485,31 +514,26 @@ export function stepMultibody(
   commitStep(m, trial, dt);
 }
 
+function trialReaction<T extends { impulse: Float64Array; force: Float64Array }>(item: T): T {
+  return {
+    ...item,
+    impulse: new Float64Array(item.impulse.length),
+    force: new Float64Array(item.force.length),
+  };
+}
+
+function reactions(m: Multibody) {
+  return [...(m.loops ?? []), ...(m.mimics ?? []), ...(m.planetaries ?? []), ...(m.clutches ?? [])];
+}
+
 /** Create a trial state before committing a step. */
 export function trialState(m: Multibody): Multibody {
   return {
     ...m,
-    ...(m.planetaries && {
-      planetaries: m.planetaries.map((loop) => ({
-        ...loop,
-        impulse: new Float64Array(3),
-        force: new Float64Array(3),
-      })),
-    }),
-    ...(m.mimics && {
-      mimics: m.mimics.map((loop) => ({
-        ...loop,
-        impulse: new Float64Array(1),
-        force: new Float64Array(1),
-      })),
-    }),
-    ...(m.loops && {
-      loops: m.loops.map((loop) => ({
-        ...loop,
-        impulse: new Float64Array(3),
-        force: new Float64Array(3),
-      })),
-    }),
+    ...(m.planetaries && { planetaries: m.planetaries.map(trialReaction) }),
+    ...(m.clutches && { clutches: m.clutches.map(trialReaction) }),
+    ...(m.mimics && { mimics: m.mimics.map(trialReaction) }),
+    ...(m.loops && { loops: m.loops.map(trialReaction) }),
     position: m.position.slice(),
     velocity: m.velocity.slice(),
     motorEffort: new Float64Array(m.velocity.length),
@@ -527,28 +551,12 @@ export function prepareCommit(m: Multibody, trial: Multibody, dt: number) {
   const time = scalar('time', m.time + dt, 'finite');
   const motor = finite(trial.motorEffort.map((x) => x / dt));
   finite(trial.limitImpulse);
-  for (const loop of [
-    ...(trial.loops ?? []),
-    ...(trial.mimics ?? []),
-    ...(trial.planetaries ?? []),
-  ])
-    loop.force.set(finite(loop.impulse.map((x) => x / dt)));
+  const accepted = reactions(trial);
+  for (const loop of accepted) loop.force.set(finite(loop.impulse.map((x) => x / dt)));
   return () => {
-    if (m.planetaries && trial.planetaries)
-      for (const [i, loop] of m.planetaries.entries()) {
-        loop.impulse.set(trial.planetaries[i]!.impulse);
-        loop.force.set(trial.planetaries[i]!.force);
-      }
-    if (m.mimics && trial.mimics)
-      for (const [i, loop] of m.mimics.entries()) {
-        loop.impulse.set(trial.mimics[i]!.impulse);
-        loop.force.set(trial.mimics[i]!.force);
-      }
-    if (m.loops && trial.loops) {
-      for (const [i, loop] of m.loops.entries()) {
-        loop.impulse.set(trial.loops[i]!.impulse);
-        loop.force.set(trial.loops[i]!.force);
-      }
+    for (const [i, loop] of reactions(m).entries()) {
+      loop.impulse.set(accepted[i]!.impulse);
+      loop.force.set(accepted[i]!.force);
     }
     m.motorEffort.set(motor);
     m.limitImpulse.set(trial.limitImpulse);

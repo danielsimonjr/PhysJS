@@ -28,6 +28,7 @@ import { updateSleep, wakeTouched } from '../dynamics/sleep';
 import {
   prepareConstraints,
   cachedConstraintInertia,
+  mixContactPatches,
   solveRows,
   type StepHooks,
   type SolvedContact,
@@ -219,6 +220,7 @@ function selectContacts(world: World, contacts: ContactManifold[], hooks?: StepH
     }
     return true;
   });
+  hooks?.[mixContactPatches]?.(world, solving, overrides);
   return { manifolds, solving, overrides };
 }
 

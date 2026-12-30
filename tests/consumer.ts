@@ -4,8 +4,21 @@ import {
   addBody,
   addCollider,
   setColliderMass,
+  getBodyMassFrame,
+  getBodyOriginPose,
+  getColliderPlacement,
+  setBodyOriginPose,
   type ColliderMassProperties,
   addJoint,
+  addClutch,
+  setClutch,
+  getClutchState,
+  type ClutchDescriptor,
+  type ClutchState,
+  type DruckerPragerOptions,
+  type DruckerPragerResponse,
+  type PlasticMaterial,
+  sparsePlasticResponse,
   addPlanetary,
   getPlanetaryState,
   type PlanetaryDescriptor,
@@ -244,4 +257,37 @@ export function releaseFrame(yaml: string) {
   const nonzeros = sparsePlanarBeamResponse(beam).tangent.nnz;
   beam.load.fill(0);
   return { nonzeros, linear: report.linear, release: stepAdaptive(beam, 0.002).accepted };
+}
+
+export function relocateLoad() {
+  const w = createWorld({ dims: 2 });
+  const b = addBody(w, { type: 'dynamic', massFrame: 'automatic' });
+  const c = addCollider(w, b, {
+    shape: { type: 'circle', radius: 0.25 },
+    offset: [1, 2],
+    density: 1,
+  });
+  const pose = getBodyOriginPose(w, b);
+  setBodyOriginPose(w, b, [3, 4], pose.rotation);
+  return { frame: getBodyMassFrame(w, b), part: getColliderPlacement(w, c) };
+}
+
+export function fitBrake(world: World, shaft: JointHandle, modulation: number): ClutchState {
+  const brake: ClutchDescriptor<JointHandle> = {
+    id: 'brake',
+    ports: [shaft, { fixed: true }],
+    torqueLimit: [-12, 8],
+  };
+  addClutch(world, brake);
+  setClutch(world, brake.id, { modulation });
+  return getClutchState(world, brake.id);
+}
+
+export function inspectYield(yaml: string, law: DruckerPragerOptions) {
+  const model = loadContinuum(yaml, 'yaml');
+  if (model.type !== 'sparse-plastic') throw Error('Expected a sparse plastic solid');
+  const material: PlasticMaterial = { yieldStress: 100, druckerPrager: law };
+  const result: DruckerPragerResponse | undefined =
+    sparsePlasticResponse(model).elements[0]?.druckerPrager;
+  return { material, result };
 }

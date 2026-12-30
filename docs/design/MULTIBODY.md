@@ -659,6 +659,32 @@ console.log(multibodyPlanetaryState(model, 'axle').torques); // [−7.2, 3.6, 3.
 
 The solver projects the constant three-port Jacobian alongside bilateral loops and mimic constraints. The projected mobility applies to forward dynamics, impulses, drives, stops and scene contacts. For phase tracking, the reduced solver corrects weighted angle error over one ordinary substep and includes the phase residual in inverse kinematics. The impulse and mean torque arrays cover the last accepted step, including subdivisions. Positions and velocities retain the tree coordinates. As with loops, the mass matrix and inverse dynamics describe the open tree. The three ports must belong to the same mechanism. Use revolute or hinge links, with at most one stationary `{ fixed: true }` port.
 
+## Shaft clutches
+
+Use `clutches` to synchronize two rotary links under a [finite torque limit](TRANSMISSIONS.md#shaft-clutches-and-brakes). The ports refer to hinge or revolute link IDs within one mechanism. A single stationary `{ fixed: true }` port turns the device into a brake. You can share both output shafts of a planetary differential.
+
+```ts
+import {
+  createMultibody, multibodyClutchState, setMultibodyClutch, stepMultibody,
+} from '@danielsimonjr/physjs';
+
+const shafts = createMultibody({
+  gravity: [0, 0, 0],
+  links: [
+    { id: 'input', type: 'revolute', mass: 1, inertia: [1, 1, 1], speed: 2 },
+    { id: 'output', type: 'revolute', mass: 1, inertia: [3, 3, 3] },
+  ],
+  clutches: [{ id: 'pack', ports: ['input', 'output'], torqueLimit: [-4, 12] }],
+});
+stepMultibody(shafts, 0.1, undefined, 10);
+console.log(multibodyClutchState(shafts, 'pack').impulses); // [−0.4, 0.4] N m s
+setMultibodyClutch(shafts, 'pack', { modulation: 0 });
+```
+
+The bounded row uses the difference of the two relative speeds. The solver considers it alongside stops, drives, loop constraints and contact impulses in every trial. A clutch can hold against a loaded stop and slip when its capacity runs out. The readback sums accepted impulses over all subdivisions, including continuous scene steps, and divides by the outer duration for mean torques. A failed trial leaves the previous reactions intact.
+
+The clutch has no positional residual for inverse kinematics. Static mass and continuous dynamics queries omit this finite-step law. An instantaneous `applyMultibodyImpulse` has zero duration, so the clutch transfers no torque impulse until the next integration step. An impact solved inside a finite step can transfer at most the modulated capacity times that slice's duration. For example, two shafts of inertia 1 and 3 kg m² start at −2 rad/s. An elastic contact at a 1 m lever reverses the first shaft in 0.01 s. A pack rated for 1 N m passes only 0.01 N m s to the second shaft, giving a contact impulse of 4.01 N s. A pack capable of 1200 N m can reverse both shafts together with 16 N s. The [tests](../../functions/tests/clutch.test.ts) check both regimes and compare five [measured Chrono trajectories](TRANSMISSIONS.md#independent-clutch-measurements).
+
 ## Scalar mimic constraints
 
 A scalar link can follow the coordinate of another link on the same mechanism. Use the source **link ID** in `mimic.joint`. For [URDF imports](URDF.md#mimic-joints), PhysJS translates each source joint name to its child link ID automatically.

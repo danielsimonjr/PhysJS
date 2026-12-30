@@ -248,7 +248,12 @@ export interface JointRecord {
   readonly reaction?: JointReaction & {
     readonly motor?: JointReaction;
     readonly mimic?: JointReaction;
-    readonly planetary?: JointReaction;
+    /** Per-gear world torques keep other gear trains readable after a release. */
+    readonly planetary?: JointReaction & {
+      readonly gears?: ReadonlyMap<string, readonly number[]>;
+    };
+    /** Per-pack world torques keep other packs readable after a release. */
+    readonly clutch?: JointReaction & { readonly packs?: ReadonlyMap<string, readonly number[]> };
     readonly spring?: JointReaction;
     readonly steering?: JointReaction;
   };
@@ -268,10 +273,21 @@ export interface PlanetaryRecord<Port = JointHandle> {
   readonly force: Float64Array;
 }
 
+/** Velocity-only torque limiter. A false port denotes a stationary shaft. */
+export interface ClutchRecord<Port = JointHandle> {
+  readonly id: string;
+  readonly ports: readonly (Port | false)[];
+  limits: readonly [number, number];
+  modulation: number;
+  readonly impulse: Float64Array;
+  readonly force: Float64Array;
+}
+
 /** Joints of a world, keyed by handle. */
 export interface JointStore {
   /** Named three-port constraints on existing shaft joints. */
   planetaries?: Map<string, PlanetaryRecord>;
+  clutches?: Map<string, ClutchRecord>;
   /** Next handle to hand out. */
   next: number;
   /** Live joints. */

@@ -3,6 +3,14 @@ import { dot, sub } from '../collision/vector';
 import { fields, finite, scalar, vector } from './common';
 import { solveNonlinear, solveSparseNonlinear } from './nonlinear';
 import { Triplets } from './sparse-solver';
+import {
+  plasticDilation,
+  readDruckerPrager,
+  returnDruckerPrager,
+  type DruckerPragerOptions,
+  type DruckerPragerResponse,
+} from './drucker-prager';
+export type { DruckerPragerOptions, DruckerPragerResponse } from './drucker-prager';
 import type {
   SolidSolveResult,
   SolidSolverOptions,
@@ -22,11 +30,15 @@ import {
 
 /** Constitutive parameters for plastic deformation. */
 export interface PlasticMaterial {
-  /** Initial uniaxial yield stress in Pa. */
+  /** Initial yield stress in Pa, uniaxial for J2 or calibrated for Drucker–Prager. */
   readonly yieldStress: number;
   /** Increase of yield stress per unit equivalent plastic strain in Pa. Default zero. */
   readonly hardening?: number;
+  /** Associated pressure-dependent yield for tetrahedra. Omit for J2. */
+  readonly druckerPrager?: DruckerPragerOptions;
 }
+
+export type ResolvedPlasticMaterial = PlasticMaterial & { readonly hardening: number };
 
 /** Mesh node for a plasticity model. */
 export interface PlasticNode extends StructureNode {
@@ -48,7 +60,7 @@ export type PlasticHistory =
 /** Dense structural model with plastic history. */
 export interface Plastic extends Omit<Structure, 'type' | 'stiffness'> {
   readonly type: 'plastic';
-  readonly materials: readonly Required<PlasticMaterial>[];
+  readonly materials: readonly ResolvedPlasticMaterial[];
   /** Target displacements at fixed coordinates for the next solve. */
   readonly prescribed: Float64Array;
   /** Last accepted loads, used as the start of the next static ramp. */
@@ -69,6 +81,7 @@ export type PlasticElementResponse = PlasticHistory & {
   vonMises: number;
   /** Increase of equivalent plastic strain during this trial. */
   increment: number;
+  druckerPrager?: DruckerPragerResponse;
 } & (
     | { type: 'truss'; strain: number; elasticStrain: number; stress: number; force: number }
     | { type: 'tetra'; strain: number[][]; elasticStrain: number[][]; stress: number[][] }
@@ -106,14 +119,19 @@ function initialize(
 ): Omit<Plastic, 'type'> {
   fields('plastic', options, ['nodes', 'elements', 'gravity', 'damping']);
   if (!Array.isArray(options.elements)) throw new TypeError('Expected plastic elements');
-  const materials: Required<PlasticMaterial>[] = [];
-  const elements = options.elements.map(({ yieldStress, hardening = 0, ...element }) => {
-    materials.push({
-      yieldStress: scalar('yieldStress', yieldStress),
-      hardening: scalar('hardening', hardening, 'nonNegative'),
-    });
-    return element;
-  });
+  const materials: ResolvedPlasticMaterial[] = [];
+  const elements = options.elements.map(
+    ({ yieldStress, hardening = 0, druckerPrager, ...element }) => {
+      if (druckerPrager !== undefined && element.type !== 'tetra')
+        throw new RangeError('Drucker-Prager requires tetrahedra');
+      materials.push({
+        yieldStress: scalar('yieldStress', yieldStress),
+        hardening: scalar('hardening', hardening, 'nonNegative'),
+        ...(druckerPrager !== undefined && { druckerPrager: readDruckerPrager(druckerPrager) }),
+      });
+      return element;
+    }
+  );
   if (!Array.isArray(options.nodes)) throw new TypeError('Expected plastic nodes');
   const nodes = options.nodes.map(({ prescribed: _target, ...node }) => node);
   const { stiffness: _elastic, type: _type, ...state } = create({ ...options, nodes, elements });
@@ -155,7 +173,7 @@ function plasticIncrement(trial: number, radius: number, denominator: number): n
 function trussResponse(
   e: Extract<StructuralElement, { type: 'truss' }>,
   old: Extract<PlasticHistory, { type: 'truss' }>,
-  material: Required<PlasticMaterial>,
+  material: ResolvedPlasticMaterial,
   u: number[][],
   out: Assembly
 ): void {
@@ -207,12 +225,27 @@ function trussResponse(
 function tetraResponse(
   e: Extract<StructuralElement, { type: 'tetra' }>,
   old: Extract<PlasticHistory, { type: 'tetra' }>,
-  material: Required<PlasticMaterial>,
+  material: ResolvedPlasticMaterial,
   u: number[][],
   out: Assembly
 ): void {
   const { nodes, volume, gradients, mu, lambda } = e;
   const { yieldStress: initial, hardening: h } = material;
+  if (material.druckerPrager) {
+    const alpha = scalar('equivalentPlasticStrain', old.equivalentPlasticStrain, 'nonNegative');
+    const dilation = plasticDilation(material.druckerPrager, alpha);
+    const p = old.plasticStrain;
+    if (
+      !Array.isArray(p) ||
+      p.length !== 3 ||
+      p.some((row) => !Array.isArray(row) || row.length !== 3 || !row.every(Number.isFinite)) ||
+      p[0]![1] !== p[1]![0] ||
+      p[0]![2] !== p[2]![0] ||
+      p[1]![2] !== p[2]![1] ||
+      Math.abs(p[0]![0]! + p[1]![1]! + p[2]![2]! - dilation) > 1e-9 * Math.max(1, alpha, dilation)
+    )
+      throw new RangeError('Expected symmetric plastic strain with consistent dilation');
+  }
   const strain = tensor((i, j) =>
     u.reduce((sum, ua, a) => {
       const g = gradients[a]!;
@@ -226,21 +259,43 @@ function tetraResponse(
   const flat = deviator.flat();
   const q = Math.sqrt(1.5 * dot(flat, flat));
   const radius = initial + h * old.equivalentPlasticStrain;
-  const increment = plasticIncrement(q, radius, 3 * mu + h);
+  const cone =
+    material.druckerPrager &&
+    returnDruckerPrager(
+      material.druckerPrager,
+      initial,
+      h,
+      old.equivalentPlasticStrain,
+      mu,
+      bulk,
+      q,
+      bulk * trace
+    );
+  const increment = cone?.increment ?? plasticIncrement(q, radius, 3 * mu + h);
   const equivalentPlasticStrain = old.equivalentPlasticStrain + increment;
   const yieldStress = initial + h * equivalentPlasticStrain;
-  // Radial return leaves the pressure unchanged. Direction here is s_trial/q_trial.
-  const direction = tensor((i, j) => (increment ? deviator[i]![j]! / q : 0));
-  const factor = increment ? yieldStress / q : 1;
+  const apex = cone?.diagnostic.branch === 'apex';
+  const direction = tensor((i, j) => (increment && !apex ? deviator[i]![j]! / q : 0));
+  const factor = cone?.factor ?? (increment ? yieldStress / q : 1);
+  const multiplier = cone?.multiplier ?? increment;
+  const dilation = cone?.dilation ?? 0;
   const plasticStrain = tensor(
-    (i, j) => old.plasticStrain[i]![j]! + 1.5 * increment * direction[i]![j]!
+    (i, j) =>
+      old.plasticStrain[i]![j]! +
+      (apex ? deviator[i]![j]! / (2 * mu) : 1.5 * multiplier * direction[i]![j]!) +
+      (i === j ? dilation / 3 : 0)
   );
   const elasticStrain = tensor((i, j) => strain[i]![j]! - plasticStrain[i]![j]!);
-  const stress = tensor((i, j) => factor * deviator[i]![j]! + (i === j ? bulk * trace : 0));
+  const mean = cone?.diagnostic.meanStress ?? bulk * trace;
+  const stress = tensor((i, j) => factor * deviator[i]![j]! + (i === j ? mean : 0));
 
-  // Differentiate the radial return, including rotation of the deviatoric direction.
+  // Differentiate pressure and deviator together on the cone. The two
+  // mixed terms coincide under associated flow, preserving symmetry.
   const shear = mu * factor;
-  const correction = increment ? 3 * mu * ((3 * mu) / (3 * mu + h)) * (radius / q) : 0;
+  const tangentBulk = cone?.tangentBulk ?? bulk;
+  const mixed = cone?.mixed ?? 0;
+  const projection =
+    cone?.projection ?? (increment ? -3 * mu * ((3 * mu) / (3 * mu + h)) * (radius / q) : 0);
   const projections = gradients.map((g) => direction.map((row) => dot(row, g)));
   for (const [a, node] of nodes.entries()) {
     const x = gradients[a]!;
@@ -255,9 +310,10 @@ function tetraResponse(
             row,
             3 * other + j,
             volume *
-              ((bulk - (2 * shear) / 3) * x[i]! * y[j]! +
-                shear * (x[j]! * y[i]! + (i === j ? xy : 0)) -
-                correction * projections[a]![i]! * projections[b]![j]!)
+              ((tangentBulk - (2 * shear) / 3) * x[i]! * y[j]! +
+                shear * (x[j]! * y[i]! + (i === j ? xy : 0)) +
+                projection * projections[a]![i]! * projections[b]![j]! +
+                mixed * (x[i]! * projections[b]![j]! + projections[a]![i]! * y[j]!))
           );
       }
     }
@@ -273,6 +329,7 @@ function tetraResponse(
     equivalentPlasticStrain,
     yieldStress,
     vonMises: factor * q,
+    ...(cone && { druckerPrager: cone.diagnostic }),
   });
 }
 

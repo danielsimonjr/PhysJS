@@ -258,7 +258,16 @@ function spatial(
           return material(int(ref + 4 * (index + 1)));
         },
       });
-      for (const part of parts) result.push(part);
+      // A native contact belongs to one compound child, including when two
+      // meshes reference the same geometry and palette.
+      const compoundChild = Object.freeze({
+        ordinal: childOrdinal++,
+        rotation: Object.freeze([...rotation]),
+      });
+      for (const part of parts) {
+        part.surface = Object.freeze({ ...part.surface!, compoundChild });
+        result.push(part);
+      }
     }
     children(104, 32, (o) =>
       result.push({
@@ -266,6 +275,7 @@ function spatial(
         ...material(int(o + 28)),
       })
     );
+    let childOrdinal = result.length; // Capsule children precede hulls and meshes.
     children(112, 36, (o) => addInstance(o, 0));
     children(124, 60, (o) => addInstance(o, 1));
     children(136, 20, (o) =>

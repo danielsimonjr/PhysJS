@@ -63,7 +63,7 @@ In a [named scenario](SCENARIOS.md) use joint IDs for `ports`. For a live world,
 - `getPlanetaryState(world, id)` returns port `positions`, `speeds`, signed angular `impulses` and `torques` in port order. Its `phase`, `error` and `speed` use the original weighted equation. Use `getJointReaction(world, joint, 'planetary')` for a bearing's net planetary reaction in world axes. Rigid reactions describe the latest solver substep.
 - Disabling a participating body suspends the constraint and clears its reactions. Removing a bearing removes the constraint. Use `removePlanetary(world, id)` to release the shafts while retaining their bearings. A scenario checkpoint preserves phase, winding and reactions.
 
-This model describes an ideal gear train with no additional inertia. Assign inertia to the shafts. It omits limited-slip friction, clutches, tooth geometry, backlash and losses. In a rigid world, competing drives, contacts or extreme inertia ratios may require extra sweeps. The vehicle wheel controller retains its existing torque distribution.
+This model describes an ideal gear train with no additional inertia. Assign inertia to the shafts. It omits tooth geometry, backlash and internal losses. For limited slip, connect a [clutch](#shaft-clutches-and-brakes) between the two output shafts. In a rigid world, competing drives, contacts or extreme inertia ratios may require extra sweeps. The vehicle wheel controller retains its existing torque distribution.
 
 ### Independent planetary measurements
 
@@ -76,6 +76,55 @@ This model describes an ideal gear train with no additional inertia. Assign iner
 | Initial spin | Differential starting at [0, 2, 0] rad/s with no applied load | First step gives [0.6, 1.4, −0.2] rad/s and [288, −144, −144] N m |
 
 Maximum absolute differences in the [regression tests](../../functions/tests/planetary.test.ts) over these 12 samples were 3.22e−15 rad, 2.09e−14 rad/s and 2.22e−12 N m on both rigid steppers. The reduced solver differed by at most 3.11e−15 rad, 2.31e−14 rad/s and 2.79e−12 N m. These measurements cover isolated coaxial shaft dynamics. The tests separately exercise a six-body worker solve and an offset wheel impact.
+
+## Shaft clutches and brakes
+
+The [limited-slip differential example](../../examples/clutch.yaml) adds a clutch between the two outputs. With the pack released, a 12 N m carrier input accelerates the lighter shaft faster. As the pack engages, it transfers torque from the faster shaft to the slower one. Once they synchronize it supplies just the torque required to keep their speeds equal.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { applyTorque, getClutchState, loadScenario, setClutch, step } from '@danielsimonjr/physjs';
+
+const { world, bodies } = loadScenario(readFileSync('examples/clutch.yaml', 'utf8'), 'yaml');
+for (let k = 1; k <= 150; k++) {
+  if (k === 31) setClutch(world, 'pack', { modulation: 0.5 });
+  if (k === 61) setClutch(world, 'pack', { modulation: 1 });
+  applyTorque(world, bodies.get('carrier')!, [12]);
+  step(world, 1 / 240);
+}
+const pack = getClutchState(world, 'pack');
+console.log(pack.speeds, pack.torques); // approximately [1.25, 1.25] rad/s and [−2, 2] N m
+```
+
+Name two distinct rotary joints in `ports` in a JSON or YAML scenario. For live setup use `addClutch(world, { id, ports, torqueLimit, modulation })` with existing continuous-angle revolute or hinge handles. A scenario enables winding automatically. [Reduced mechanisms](MULTIBODY.md#shaft-clutches) take link IDs. Each port measures rotation relative to its own support, so orient both axes for the same positive rotation. Replace either port by `{ fixed: true }` to brake the other and read the stationary support torque.
+
+- `torqueLimit` accepts a finite nonnegative magnitude or a signed pair [minimum, maximum] in N m containing zero. It bounds the torque on **port 1**. Port 2 receives the opposite torque. With [0, 10] port 1 can overrun port 2 freely. When port 2 leads, it can drive port 1 with up to 10 N m.
+- `modulation` defaults to 1. Finite values clamp to [0, 1]. The solver bounds the **total** impulse over a slice of duration h by h × modulation × each torque limit. The impulse opposes relative speed until the ports synchronize or the bound is reached. A locked clutch can carry a nonzero load. It has no stored phase target or spring energy. Releasing and re-engaging after relative rotation preserves the new angular offset.
+- `getClutchState(world, id)` reports `positions`, `speeds`, `impulses`, `torques` in port order, unscaled `limits`, and `modulation`. Both `slipAngle` and `slipSpeed` subtract port 2 from port 1, including any initial angle offset. Keep rigid travel under π rad per substep for accurate turn counting. `status` describes the current motion. At zero capacity it is `released`. With capacity it is `locked` within 10⁻¹⁰ rad/s, `overrunning` in a free direction or `slipping` under load. Disabling a participating body suspends the pack and reports `disabled`.
+- Rigid reactions describe the latest solver substep. `getJointReaction(world, handle, 'clutch')` gives the net clutch couple at a bearing in world axes. The separate `'planetary'` channel gives the differential load. A full scenario checkpoint preserves settings, winding and reactions. A change to `torqueLimit` or `modulation` clears the old clutch reaction and wakes both branches. A released clutch does not join solver islands. `removeClutch(world, id)` frees the shafts. Removing either bearing also removes its clutch.
+
+This is an ideal dry clutch with equal static and sliding torque limits in each direction. It omits speed-dependent friction, plate inertia, wear, heat, and engagement hydraulics. Assign inertia to the shafts themselves. The clutch controls physical joints independently of the raycast vehicle controller. Rigid constraints converge iteratively. Increase `solver.iterations` for interacting stops, high inertia ratios or several packs on one train. Redundant locked couplings can have nonunique individual reactions.
+
+### Independent clutch measurements
+
+The [40 samples](../../functions/tests/fixtures/chrono-clutch.json) use Chrono 10.0.0 `ChSystemNSC`, `ChShaftsClutch` and `ChSolverPSOR` with 300 maximum iterations, tolerance 10⁻¹³ and relaxation 1. `DoStepDynamics(1 / 240)` advances 150 steps. Read angles, speeds, both signed reactions, slippage, slippage rate and any carrier reaction at steps 1, 30, 45, 60, 90, 110, 120 and 150. The shafts have inertias 1 and 3 kg m² and start at rest at angle zero unless specified. Loads act on port 1 unless specified. Modulation starts at 1 unless specified.
+
+| Case | Inputs | Measured response |
+| --- | --- | --- |
+| Release | Limit 9 N m. Initial angles [0.4, −0.1] rad and speeds [2, −1] rad/s. Half capacity through step 30. Release and apply 6 N m for steps 91–110. Re-engage at 111. Apply 3 N m after 120 | Slip rises from zero at 90 to 0.5 rad/s at 110, vanishes at 120 and stays zero with −2.25 N m at 150 |
+| Asymmetric | Limits [−4, 12] N m. Apply 12 N m for 30 steps, −24 for 30, then zero | Reaction reverses from −4 N m at step 30 to 12 at 45 |
+| One-way | Limits [0, 10] N m. Apply 8 N m for 30 steps, −12 for 30, then 4 | Overruns at step 30, locks with 9 N m at 60 and overruns again at 90 |
+| Brake | Ground port 2. Limit 8 N m. Start at 2 rad/s, apply −4 N m after step 60 | Stops at step 60 and holds with 4 N m |
+| Differential | Add `ChShaftsPlanetary` with [−2, 1, 1], 2 kg m² carrier and 12 N m carrier torque. Limit 4 N m. Modulation 0 through 30, 0.5 through 60, then 1 | Slip is 0.30 rad/s at steps 30 and 60, then zero at 90. The reaction settles from −4 N m to −2 N m |
+
+The [tests](../../functions/tests/clutch.test.ts) use 32 rigid solver iterations. Peak absolute differences from the native shaft captures were as follows.
+
+| Solver | Angle (rad) | Speed (rad/s) | Clutch torque (N m) | Carrier reaction (N m) |
+| --- | ---: | ---: | ---: | ---: |
+| TypeScript and WASM | 2.39e−15 | 6.22e−15 | 1.32e−12 | 5.84e−12 |
+| Reduced | 2.34e−15 | 5.11e−15 | 1.08e−12 | 4.06e−12 |
+
+These measurements cover isolated shaft trajectories. Separate analytical tests cover contact, stops and momentum exchange with moving supports.
 
 ## Tension-only compliance
 

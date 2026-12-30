@@ -30,6 +30,8 @@ export interface WorldOptions {
 
 /** Struct-of-arrays body storage. Index `i` of every column is one body slot. */
 export interface BodyStore {
+  /** Solver frame in authored coordinates for bodies with automatic mass frames. */
+  massFrames?: Map<BodyHandle, { position: number[]; rotation: number[] }>;
   /** Paused bodies retain their slots and component state. */
   disabled?: Map<BodyHandle, true>;
   /** Slots allocated in every column. */

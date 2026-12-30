@@ -100,7 +100,7 @@ class Reader {
   }
   raw(n: number) {
     this.need(n);
-    const out = this.bytes.slice(this.at, this.at + n);
+    const out = this.bytes.subarray(this.at, this.at + n);
     this.at += n;
     return out;
   }
@@ -198,8 +198,10 @@ function read(r: Reader): unknown {
     default: {
       const Typed = TYPED[tag];
       const n = r.u32();
-      const data = r.raw(n * Typed.BYTES_PER_ELEMENT);
-      return new Typed(data.buffer, data.byteOffset, n);
+      // Buffer.slice aliases its source and packets can start at any byte.
+      // Copy into an aligned, independently owned buffer before reinterpreting.
+      const data = new Uint8Array(r.raw(n * Typed.BYTES_PER_ELEMENT));
+      return new Typed(data.buffer);
     }
   }
 }

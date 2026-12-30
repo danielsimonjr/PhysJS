@@ -118,6 +118,40 @@ const handles = addColliders(world, body, colliders);
 
 When attaching directly, the mass-weighted offsets must sum to zero and the combined off-diagonal inertia terms must vanish within relative tolerance 1e-12. Invalid edits throw before changing the world. Static and kinematic bodies do not require this balance.
 
+### Automatic mass frames
+
+Use `massFrame: 'automatic'` when the parts of a dynamic body may move, appear, disappear or change density. The [example platform](../../examples/automatic-mass.yaml) starts with three spheres and unequal loads. The default `'principal'` mode keeps the balance checks above.
+
+```ts
+import {
+  addBody, addCollider, createWorld, getBodyMassFrame, getBodyOriginPose,
+  getPosition, setColliderMass
+} from '@danielsimonjr/physjs';
+
+const w = createWorld({ dims: 2 });
+const body = addBody(w, { type: 'dynamic', massFrame: 'automatic', position: [10, 0] });
+const part = { shape: { type: 'circle' as const, radius: 0.5 }, density: 1 };
+addCollider(w, body, { ...part, offset: [-2, 0], massOverride: 1 });
+const right = addCollider(w, body, { ...part, offset: [2, 0], massOverride: 3 });
+getBodyOriginPose(w, body).position; // [10, 0]
+getBodyMassFrame(w, body).position;  // [1, 0] relative to the original frame
+getPosition(w, body);               // [11, 0] in the world
+setColliderMass(w, right, 1);
+getPosition(w, body);               // [10, 0]
+```
+
+- The body descriptor specifies the original pose. Collider offsets and rotations, chain vertices and grid origins stay in that frame. Use `getColliderPlacement` for those collider coordinates. A collider's stored record and `getPosition`, `getRotation`, `worldPoint` and `localPoint` use the current solver frame. Use `setBodyOriginPose(world, body, position, rotation)` to move the original frame directly.
+- Adding, editing or removing contributing solids updates the centre and principal axes. The solver keeps world linear and angular velocities, including while the body spins. Momentum can change when material is added or removed. The accumulated torque is transported to the new centre so a previously applied point force keeps its moment about any fixed point.
+- The refit transforms both ends of affected joints, including local anchors, axes, relative rest orientations and spherical targets. Unedited geometry stays fixed in space. Custom attachment data held by an application must be converted into the new solver frame before reuse. When binding reduced mechanisms or controllers that write solver poses directly, account for the mass frame explicitly.
+- The frame and original collider placements are part of a world snapshot. JSON and YAML scenarios retain the initial configuration. A checkpoint retains live changes. Removing the last contributing solid restores the original frame and infinite mass. Switching back to dynamic recomputes the frame from the current solids.
+- A refit scans the body's parts and reconstructs each tensor about the new centre. Batch changes with `setColliderShapes` to avoid repeated solves. Closely spaced eigenvalues can produce different equivalent principal directions. Balance still depends on finite representable masses, transforms and moments.
+
+#### Measured edits in Rapier
+
+The [native samples](../../functions/tests/fixtures/rapier-recenter.json) use Rapier 2D and 3D 0.21.0 with zero gravity. Use position (1, 2, 3) m, rotation π/2 about +z, velocity (3, 4, 5) m/s and spin 2 rad/s about +z. Drop z for planar vectors. Add radius 0.5 m balls at (−2, 0, 0), (2, 0, 0) and (0, 1, 1) with masses 1, 3 and 2 kg. Set the second mass to 2 kg, move the third ball to (1, −1, 0.5), set the first density to 2 and remove the second. Call `recomputeMassPropertiesFromColliders` after each edit. Apply an impulse (1, 2, 3) N s at (2, 2.5, 4) m and take 24 steps of 1/240 s.
+
+The [comparison](../../functions/tests/automatic-mass.test.ts) runs TypeScript, scalar WASM and automatic WASM. Through the seven edits, original positions differed by less than 10⁻¹² m and world mass centres by less than 0.12 µm per component. After the impulse the largest angular velocity difference was 5.49 × 10⁻⁶ rad/s. The largest principal-moment difference was 0.000812 kg m² for the two remaining spatial balls. At 100 ms, origin components differed by less than 5.8 µm in 2D and 20 µm in 3D with `angular-momentum`. The default semi-implicit Euler model omits gyroscopic transport and differed by about 1.6 mm in 3D.
+
 ## Editing live geometry
 
 Call `setColliderShape(world, handle, shape)` between steps to replace one collider's shape while preserving its handle, owner and local pose. Density, material, surface velocity, masks, sensor state and enabled flag carry over. The setter copies input geometry. Read the new record with `getCollider` after the edit.
@@ -175,7 +209,15 @@ Duplicate cells contribute volume once. An empty grid can receive cells later. `
 
 `combineVoxelStates(world, a, b, shift)` links two disjoint grids on one body or on separate bodies with parallel, equally oriented local axes. Match their cell sizes, sensor and enabled flags, contact skins and collision and solver masks. Their world origins must differ by whole cells measured along those axes. The optional shift is the origin of B relative to A in cell units. PhysJS checks a supplied shift against those origins. A link is bidirectional. Editing either chunk updates the other's covered faces automatically. Use `separateVoxelStates` to break a link. Removing a grid with `removeVoxelGrid` also exposes its neighbors' boundary faces. Removing the owner body removes all its grids and releases their neighbors.
 
-Each owner keeps its own mass, inertia, collider handles and motion. A link records the relative alignment and has no mechanical effect on the two bodies. They can still collide with each other. A gap, relative rotation or disabled neighbor exposes the shared patches to other objects. Returning the bodies to the saved relative pose covers those patches again. While the chunks are apart, edits still use the saved lattice. To join at a different offset, separate and recombine the grids.
+Each owner keeps its own mass, inertia, collider handles and motion. A link records the relative alignment and has no mechanical effect on the two bodies. They can still collide with each other. A gap, relative rotation or disabled neighbor exposes the shared patches to other objects. When two linked owners align at another whole-cell offset, the solver finds the new shared faces at the sampled poses. Fractional shifts, edge touches and corner touches leave those faces exposed.
+
+#### Moving lattice offsets
+
+While owners move, edits still use the saved lattice to check overlap. Call `realignVoxelStates(world, a, b)` to make the current shift the reference for later edits. The two grids must already be linked on separate bodies. The call verifies the orientation, integer shift and occupied cells before publishing either side. If any check fails, both grids retain their original links.
+
+At the reference offset, contact and sliding queries use cached patches. A different offset requires checking the packed boxes of the linked grid for each candidate face. Coverage uses positive shared area in 3D or positive shared length in 2D. A body with an automatic mass frame keeps its lattice in the original frame. A query index keeps the old coverage until refreshed. Older snapshots of linked grids that began apart still resolve their shared faces after motion. Restoring them preserves the original snapshot checksum.
+
+The [reference runs](../../functions/tests/fixtures/rapier-voxel-shifts.json) use Rapier 2D and 3D 0.21.0 with two separate fixed voxel colliders, gravity 10 m/s² down and unit cells covering x from −3 to 3 m, y from −1 to 0 m and z from −0.5 to 0.5 m in 3D. Put the left origin at x = −1 or −3 m, the right at x = 0 and combine with shift (1, 0) or (3, 0), appending zero in 3D. A frictionless cube with half extent 0.25 m and locked rotation starts at (−0.75, 0.25) m moving right at 2 m/s. The [PhysJS tests](../../functions/tests/voxel-shifts.test.ts) first link the left grid two cells farther away and then move it into place. At every fifth step through step 45 at 60 Hz, all 36 x positions agreed within 1 µm and heights within 40 µm. The reference checks the final alignment. Separate tests cover rebinding, rollback, casts with omitted neighbors and moving owner sweeps.
 
 Sliding casts respect exclusions when deciding which neighboring boxes cover the face. For continuous collision detection, PhysJS samples both owners at the candidate time of impact. A neighboring chunk that moves away and returns in a single step can expose a corner even when its end pose matches its start. The check follows the sweep's motion model and assumes each rigid pivot translates linearly over the trial interval. Subdivide paths that accelerate or change spin axis within that interval.
 
@@ -196,7 +238,7 @@ The [Rapier 0.21.0 casts](../../functions/tests/fixtures/rapier-voxel-corner.jso
 
 ### Mass and scenario authoring
 
-Density defaults to 1. The mass and inertia of occupied boxes add exactly as for ordinary compound solids. A dynamic body's origin must remain the centre of mass and its axes must remain principal. A batch can change symmetric parts together to preserve that frame. A change that violates those conditions fails atomically. For arbitrary asymmetric edits with fixed dynamics, set `contributesMass: false` and specify the body's mass and inertia.
+Density defaults to 1. The mass and inertia of occupied boxes add exactly as for ordinary compound solids. In the default mass mode a dynamic body's origin must remain the centre of mass and its axes must remain principal. [Automatic mass frames](#automatic-mass-frames) preserve the original lattice when occupied volume changes. A batch can change symmetric parts together to preserve that frame. A change that violates those conditions fails atomically. For arbitrary asymmetric edits with fixed dynamics, set `contributesMass: false` and specify the body's mass and inertia.
 
 Use `voxels(data, voxelSize, options)` to generate plain collider descriptors for `principalCompound` or an asset's `colliders` array in JSON or YAML. This exports the packed geometry. For live occupancy, shared-face filtering and further edits, use [named voxel grids](SCENARIOS.md#named-voxel-grids) or attach a grid with `addVoxelGrid` after loading the scenario and save a checkpoint.
 

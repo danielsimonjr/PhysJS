@@ -53,10 +53,11 @@ import { roundMass } from '../collision/round';
 import { roundedCoreMass, roundedMass } from '../collision/rounded-mass';
 import { validateShape } from '../collision/shapes';
 import { firstVertexMass, planarTriangle, fixedTensor, readMassOverride } from './collider-mass';
+import { authoredPlacement, inMassFrame, stageMassFrame } from './mass-frame';
 import { refreshDerived, writeMassProperties } from './bodies';
 import { requireSlot } from './handles';
 import { readParam, readValue, rejectUnknownKeys, requireRecord } from './validate';
-import { readWorldRotation, readWorldVector } from './planar';
+import { PLANAR_VIEWS, readWorldRotation, readWorldVector } from './planar';
 import { wakeBody } from '../dynamics/sleep';
 import { length, add, sub } from '../collision/vector';
 
@@ -351,13 +352,102 @@ function buildRecord(
   };
 }
 
+function placedRecord(
+  world: World,
+  body: BodyHandle,
+  descriptor: ColliderDescriptor,
+  previous?: ColliderRecord
+) {
+  const frame = world.bodies.massFrames?.get(body);
+  if (!frame) return buildRecord(world, descriptor, previous);
+  requireRecord('collider descriptor', descriptor);
+  const authoredPose = authoredPlacement(world, descriptor, previous);
+  return {
+    ...buildRecord(world, { ...descriptor, ...inMassFrame(world, frame, authoredPose) }, previous),
+    authoredPose,
+  };
+}
+
+/** Stage the new centre, all collider transforms, and constraints before any
+ * mass or geometry mutation. Retain original placements even after many edits. */
+function recenter(
+  world: World,
+  body: BodyHandle,
+  added: ColliderRecord[],
+  removed: ReadonlySet<ColliderHandle>,
+  replacements?: Map<ColliderHandle, ColliderRecord>
+) {
+  const parts: ColliderRecord[] = [];
+  const sinks: ((record: ColliderRecord) => void)[] = [];
+  for (const [h, c] of world.colliders.byHandle) {
+    if (c.body !== body || removed.has(h)) continue;
+    const target = replacements?.has(h) ? replacements : world.colliders.byHandle;
+    parts.push(target.get(h)!);
+    sinks.push((record) => {
+      target.set(h, record);
+    });
+  }
+  for (const [i, c] of added.entries())
+    if (c.body === body) {
+      parts.push(c);
+      sinks.push((record) => {
+        added[i] = record;
+      });
+    }
+  const input = parts.map((c): ColliderDescriptor => {
+    const pose = c.authoredPose!;
+    return {
+      shape: c.shape,
+      density: c.density,
+      ...(c.massOverride !== undefined && { massOverride: c.massOverride }),
+      ...(c.massModel && { massModel: c.massModel }),
+      ...(c.contributesMass === false && { contributesMass: false }),
+      offset: pose.position.slice(0, world.dims),
+      rotation: world.dims === 2 ? PLANAR_VIEWS.angle.project(pose.rotation) : pose.rotation,
+    };
+  });
+  const fit = input.some((d) => d.contributesMass !== false)
+    ? principalCompound(world, input)
+    : {
+        position: [0, 0, 0],
+        rotation: world.dims === 2 ? [0] : [1, 0, 0, 0],
+        colliders: input,
+      };
+  const frame = stageMassFrame(world, body, {
+    position: [fit.position[0]!, fit.position[1]!, fit.position[2] ?? 0],
+    rotation: world.dims === 2 ? [1, 0, 0, 0] : fit.rotation,
+  });
+  const records = fit.colliders.map((d, i): ColliderRecord => {
+    // Recompute the tensor directly in its new axes. Material and interaction
+    // settings, chain turns and packed voxel ownership survive unchanged.
+    const next = buildRecord(world, d);
+    const { crossInertia: _oldCross, centroidOffset: _oldCentroid, ...part } = parts[i]!;
+    return {
+      ...part,
+      inertia: next.inertia,
+      offset: next.offset!,
+      rotation: next.rotation!,
+      ...(next.crossInertia && { crossInertia: next.crossInertia }),
+      ...(next.centroidOffset && { centroidOffset: next.centroidOffset }),
+    };
+  });
+  return {
+    records,
+    commit: () => {
+      frame();
+      records.forEach((c, i) => sinks[i]!(c));
+      invalidateGeometry(world, (h) => world.colliders.byHandle.get(h)?.body === body);
+    },
+  };
+}
+
 /** Validate the sum before changing the world, including when removing one part. */
 function aggregate(
   world: World,
   body: BodyHandle,
-  added: readonly ColliderRecord[],
+  added: ColliderRecord[],
   removed: ReadonlySet<ColliderHandle>,
-  replacements?: ReadonlyMap<ColliderHandle, ColliderRecord>
+  replacements?: Map<ColliderHandle, ColliderRecord>
 ): () => void {
   const slot = requireSlot(world.bodies, body);
   if (!BODY_TYPES[world.bodies.typeIndex[slot]!]!.dynamic) return () => {};
@@ -378,9 +468,15 @@ function aggregate(
       cross[k]! += c.crossInertia?.[k] ?? 0;
     }
   }
-  for (const [h, c] of world.colliders.byHandle)
-    if (!removed.has(h)) include(replacements?.get(h) ?? c);
-  for (const c of added) include(c);
+  const refit = world.bodies.massFrames?.has(body)
+    ? recenter(world, body, added, removed, replacements)
+    : undefined;
+  if (refit) refit.records.forEach(include);
+  else {
+    for (const [h, c] of world.colliders.byHandle)
+      if (!removed.has(h)) include(replacements?.get(h) ?? c);
+    for (const c of added) include(c);
+  }
   if (
     !Number.isFinite(mass) ||
     !Number.isFinite(magnitude) ||
@@ -396,6 +492,7 @@ function aggregate(
       'compound axes must be principal inertia axes; use contributesMass: false for explicit inertia'
     );
   return () => {
+    refit?.commit();
     if (mass === 0)
       writeMassProperties(world, slot, BODY_FIELDS.mass.initial[0]!, BODY_FIELDS.inertia.initial);
     else writeMassProperties(world, slot, mass, inertia);
@@ -489,7 +586,7 @@ export function addColliders(
   const checkSleepers = world.bodies.fields.asleep.includes(1);
   const additions = new Map<ColliderHandle, ColliderRecord>();
   const records = Array.from(descriptors, (d, i) => {
-    const record = { body, ...buildRecord(world, d) };
+    const record = { body, ...placedRecord(world, body, d) };
     requireHalfSpaceOwner(world, body, record.shape);
     if (checkSleepers && physical(record))
       additions.set((world.colliders.next + i) as ColliderHandle, record);
@@ -743,7 +840,10 @@ export function readMaterial(material: Partial<Record<MaterialFieldName, number>
 export function setDensity(world: World, handle: ColliderHandle, density: number): void {
   const old = editable(world, handle);
   readValue('density', density, { components: 1, scalar: true, rule: 'positive' });
-  if (old.massOverride !== undefined) {
+  if (
+    old.massOverride !== undefined ||
+    (world.bodies.massFrames?.has(old.body) && old.contributesMass !== false)
+  ) {
     return changeMass(world, { handle, shape: old.shape, density }, old);
   }
   const ratio = density / old.density;
@@ -782,6 +882,7 @@ export function setColliderMass(
 }
 
 function changeMass(world: World, edit: ColliderShapeEdit, old: ColliderRecord) {
+  if (world.bodies.massFrames?.has(old.body)) return setColliderShapes(world, [edit]);
   const next = editedRecord(world, edit, old);
   if (old.contributesMass !== false) aggregate(world, old.body, [next], new Set([edit.handle]))();
   wakeDependents(world, edit.handle, old);
@@ -873,8 +974,9 @@ function editedRecord(
       : masslessCore || SURFACES.has(edit.shape?.type)
         ? false
         : previous.contributesMass;
-  const next = buildRecord(
+  const next = placedRecord(
     world,
+    previous.body,
     {
       ...geometry,
       ...(geometry.fixInternalEdges === undefined &&
@@ -1115,7 +1217,12 @@ export function commitChainSegments(
       source = byHandle.get(prior);
     }
     const h = prior ?? (next++ as ColliderHandle);
-    const record = buildRecord(world, source ? { ...part, density: source.density } : part, source);
+    const record = placedRecord(
+      world,
+      body,
+      source ? { ...part, density: source.density } : part,
+      source
+    );
     if (prior === undefined || !sameSegment(source!, record))
       records.set(h, { ...record, body, parentChain: owner });
     return h;
@@ -1159,7 +1266,7 @@ export function commitVoxelBoxes(
   }
   for (const [h, { body, descriptor, voxel }] of parts) {
     const old = byHandle.get(h);
-    const fresh = { ...buildRecord(world, descriptor), body, voxel };
+    const fresh = { ...placedRecord(world, body, descriptor), body, voxel };
     records.set(h, fresh);
     stale.add(h);
     if ((old && old.contributesMass !== false) || fresh.contributesMass !== false) {
@@ -1177,14 +1284,16 @@ export function commitVoxelBoxes(
       (b) => BODY_TYPES[world.bodies.typeIndex[requireSlot(world.bodies, b)]!]!.dynamic
     )
   );
-  const mass = [...dynamic].map((body) => aggregate(world, body, [...records.values()], stale));
+  const staged = [...records.values()];
+  const mass = [...dynamic].map((body) => aggregate(world, body, staged, stale));
   const wake = editWakeList(world, records);
   for (const commit of mass) commit();
   for (const h of removed) {
     wakeDependents(world, h, live(world, h));
     byHandle.delete(h);
   }
-  for (const [h, record] of records) byHandle.set(h, record);
+  let index = 0;
+  for (const h of records.keys()) byHandle.set(h, staged[index++]!);
   world.colliders.next = next;
   for (const who of wake) wakeBody(world, who);
   invalidateGeometry(

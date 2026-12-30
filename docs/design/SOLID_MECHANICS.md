@@ -81,6 +81,10 @@ The following counts come from one Bun run with the default settings. Each spars
 
 The dense and sparse solutions on the first two meshes agreed within 7 × 10⁻¹⁷ m. The largest sparse mesh had a final free residual of 6.90 × 10⁻¹³ N or less. The tests allow 10⁻¹⁰ m displacement error on that mesh to accommodate floating-point variation.
 
+## Pressure-dependent plasticity
+
+For confinement-dependent strength and permanent dilation, set `druckerPrager` on individual tetrahedra. The [Drucker–Prager guide](DRUCKER_PRAGER.md) covers calibration, small and finite strains, sparse assembly, loading examples and measured Chrono 10 force differences. The following J2 models remain the default.
+
 ## Small-strain J2 plasticity
 
 The [two-bar example](../../examples/plastic.yaml) pulls two bars in series to 110 N. Both stretch elastically. Only the first yields, leaving a permanent 1 mm extension when unloaded.
@@ -183,7 +187,7 @@ Each four-node tetrahedron takes `young`, `poisson`, `density`, positive initial
 | Implicit dynamics | `stepFinitePlastic(s, dt, options)` | `stepSparseFinitePlastic(s, dt, options)` |
 | Evaluate without committing | `finitePlasticResponse(s, u)` | `sparseFinitePlasticResponse(s, u)` |
 
-The static solver ramps from the previous accepted load to `s.load` over `options.steps` increments. The dynamic solver uses backward Euler with constant external forces, lumped mass and optional mass-proportional damping. Both interpolate support motion over the call and return the [Newton report](#finite-strain-solids). The sparse path assembles the free tangent directly and reports [MINRES convergence](#sparse-finite-strain-solids). Each Newton trial starts from the previous converged history. Failed calls leave the accepted state, reactions and time unchanged.
+The static solver ramps from the previous accepted load to `s.load` over `options.steps` increments. The dynamic solver uses backward Euler with constant external forces, lumped mass and optional mass-proportional damping. Both interpolate support motion over the call and return the [Newton report](#finite-strain-solids). The default sparse path assembles the free tangent directly and reports [MINRES convergence](#sparse-finite-strain-solids). Each Newton trial starts from the previous converged history. Failed calls leave the accepted state, reactions and time unchanged.
 
 For adaptive backward Euler use [`stepAdaptive`](CONTINUUM.md) on either model. Its error estimate compares free motion, equivalent plastic strain and the six independent components of the inverse plastic metric relative to the identity. This also controls errors in a fully prescribed shear test. Split the interval at load reversals.
 
@@ -198,9 +202,33 @@ The deformation gradient factors as F = Fₑ Fₚ. Each element stores the symme
 
 The optional trial displacement `u` defaults to the accepted `s.displacement`. The response reports `deformation` F, `jacobian` J, `elasticStrain` e′, `kirchhoff` τ, `piola` P = τ F⁻ᵀ and `stress` σ = τ/J. Public tensors are arrays of rows. `vonMises` and `yieldStress` use Kirchhoff stress. `cauchyVonMises` uses σ. History fields are `inversePlasticMetric` and `equivalentPlasticStrain`. `increment` gives Δα.
 
-The internal nodal forces integrate P over reference volume. The full dense or CSR tangent differentiates the logarithm in principal axes, including the repeated-eigenvalue limit, the radial return and the geometric contribution from F⁻ᵀ. Exactly on the yield surface a zero increment selects the elastic unloading tangent. The `elastic`, `hardening` and `dissipated` totals in joules integrate ½ τ ∶ e′, Hα²/2 and σ₀α over the original mesh. Holding the previous history fixed, their sum gives the incremental potential used in the line search.
+By default the internal nodal forces integrate P over reference volume. The full dense or CSR tangent differentiates the logarithm in principal axes, including the repeated-eigenvalue limit, the radial return and the geometric contribution from F⁻ᵀ. Exactly on the yield surface a zero increment selects the elastic unloading tangent. The `elastic`, `hardening` and `dissipated` totals in joules integrate ½ τ ∶ e′, Hα²/2 and σ₀α over the original mesh. Holding the previous history fixed, their sum gives the incremental potential used in the default line search.
 
-Use displacement control near force maxima. Large compression, extreme distortion or perfect plastic flow can make the tangent singular or indefinite. Inversion and J ≤ 10⁻¹² are invalid. Linear tetrahedra may lock under nearly incompressible response. This law assumes rate-independent isotropic hardening and omits pressure dependence, damage, plastic spin evolution and kinematic hardening. Dense storage caps the mesh at 512 nodes.
+Use displacement control near force maxima. Large compression, extreme distortion or perfect plastic flow can make the tangent singular or indefinite. Inversion and J ≤ 10⁻¹² are invalid. Linear tetrahedra may lock under nearly incompressible response. The J2 law assumes rate-independent isotropic hardening and omits pressure dependence, damage, plastic spin evolution and kinematic hardening. Dense storage caps the mesh at 512 nodes.
+
+### Current-volume force convention
+
+For comparisons with Chrono 10's Hencky ANCF brick, set `forceVolume: 'current'` in `FinitePlasticOptions` or under `options` in a version 1 JSON or YAML scenario. This choice applies to every J2 or [Drucker–Prager](DRUCKER_PRAGER.md) tetrahedron in the finite-strain model, including static, backward Euler and adaptive steps. **Use the default `'reference'` for energy-consistent work.** The current-volume option can produce nonzero work on a closed elastic cycle.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { loadContinuum, solveSparseFinitePlastic } from '@danielsimonjr/physjs';
+
+const data = JSON.parse(readFileSync('examples/finite-drucker-prager.json', 'utf8'));
+data.options.forceVolume = 'current';
+const s = loadContinuum(JSON.stringify(data));
+if (s.type !== 'sparse-finite-plastic') throw Error('Expected sparse finite plasticity');
+// The same 50 Pa Kirchhoff stress requires J times the reference tip load.
+s.load[3] = 50 * Math.exp(0.075 - 0.15) / 6;
+solveSparseFinitePlastic(s, { steps: 8, linear: { ordering: 'COLAMD' } });
+console.log(1 + s.displacement[3]!); // 1.161834243 m
+```
+
+The current-volume integral uses fₐ = V₀ J P ∇Nₐ, with the original shape gradients and each element's own J. For L = δF F⁻¹ the derivative is δfₐ = V₀ J (δP + tr(L) P) ∇Nₐ. The extra term generally makes the tangent nonsymmetric, even at J = 1. The stress tensors, history update, lumped mass and material energy totals keep their original definitions. At a given displacement and history only the force and its derivative change. Solving under the same applied load can therefore change the equilibrium and subsequent history.
+
+Current-volume Newton iterations require a reduction in the force residual. The dense path uses LU. The sparse path assembles the free equations directly and uses pivoted LU. Its `linear` options include `ordering` (`NATURAL`, `COLAMD` or `MMD_AT_PLUS_A`), `maxRefinements` (default 2), `absoluteTolerance` and `relativeTolerance`. The linear report includes `factorNonzeros` and counts triangular solve pairs in `iterations`. MINRES controls `preconditioner` and `maxIterations` within `linear` apply only to the reference convention. The outer Newton `maxIterations` applies to either.
+
+The [force tests](../../functions/tests/finite-plastic-volume.test.ts) check all entries of the tangent by central differences, solve for the analytical static and transient loads, and measure cyclic work. On a unit-axis tetrahedron with μ = 400 Pa, use elastic F = diag(a, b, 1) and follow the rectangle (1, 1) → (1.2, 1) → (1.2, 1.05) → (1, 1.05) → (1, 1). The curl of the current-volume axial loads is 2μ V₀ (log b − log a). Integrating around this loop gives −0.092447858 J of internal work, while the reference convention gives zero. The energy fields remain reference-volume diagnostics in both cases. This work difference occurs without yielding.
 
 ### Analytical and Chrono checks
 
@@ -212,7 +240,9 @@ An isolated Linux C++ run of [Project Chrono 10.0.0](https://github.com/projectc
 - For each F, set the eight corner positions to F X and call `ComputeInternalForces` once. For each positive coordinate face sum the negative internal forces at its four corners. The unit reference face area makes each vector numerically comparable to the corresponding column of P. The tests include the measured values.
 - The axial path uses F = diag(exp(h), exp(−h/2), exp(−h/2)) at h = 0, 0.02, 0.2, 0.17, 0.05, −0.1 and 0. The second path uses simple xy shear of 0.05, 0.4 and 0.35, then F = [[1, 0.2, 0], [0.1, 1, 0], [0, 0, 1.1]], then zx shear of 0.3 and finally the identity. Shear xy means F₁₂ changes from zero to the specified value.
 
-Across the 24 states with J = 1, the largest absolute difference was 8.96 × 10⁻¹³ Pa for the single tetrahedron and 9.28 × 10⁻¹³ N for the cube reactions, rounded up. At the two states with J = 1.078 the native brick uses the current volume determinant in its Hencky force integral. Measured loads follow J P, giving a 7.8% difference relative to PhysJS. For H = 100 Pa the z reaction on the positive z face was 85.952303 N in Chrono and 79.733119 N in PhysJS. PhysJS retains reference-volume integration for consistency with the energy derivative. Both histories again agree on the next constant-volume step.
+Across the 24 states with J = 1, the largest absolute difference was 8.96 × 10⁻¹³ Pa for the single tetrahedron and 9.28 × 10⁻¹³ N for the cube reactions, rounded up. At the two states with J = 1.078 the native brick uses the current volume determinant in its Hencky force integral. Measured loads follow J P, giving a 7.8% difference relative to the PhysJS default. For H = 100 Pa the z reaction on the positive z face was 85.952303 N in Chrono and 79.733119 N with the PhysJS default. Both histories again agree on the next constant-volume step.
+
+With `forceVolume: 'current'` the sparse cube reproduced all 234 directly measured J2 force components across the 26 states within 9 × 10⁻¹³ N. The [Drucker–Prager replay](DRUCKER_PRAGER.md#project-chrono-1000-measurements) covers another 90 states. These comparisons use fully prescribed boundary paths and test element forces, with no claim about matching the dynamic integrators.
 
 ## Planar beams with finite rotation
 

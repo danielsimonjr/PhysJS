@@ -1,0 +1,24 @@
+version: 1
+type: sparse-plastic
+options:
+  nodes:
+    - position: [0, 0, 0]
+      fixed: [true, true, true]
+    - position: [1, 0, 0]
+      fixed: [false, true, true]
+      load: [18.333333333333332, 0, 0]
+    - position: [0, 1, 0]
+      fixed: [true, false, true]
+    - position: [0, 0, 1]
+      fixed: [true, true, false]
+  elements:
+    - type: tetra
+      nodes: [0, 1, 2, 3]
+      young: 100000
+      poisson: 0.25
+      density: 2
+      yieldStress: 100
+      hardening: 10000
+      druckerPrager:
+        frictionAngle: 0.5404195002705842
+        calibration: tension

@@ -33,21 +33,47 @@ export interface Pose {
   readonly matrix: readonly (readonly number[])[];
 }
 
-/** A pose from a position and a quaternion, which is normalized. */
-export function makePose(position: Vec, rotation: Vec): Pose {
+function normalizedPose(position: number[], rotation: Vec): Pose {
   const q = quaternionNormalize(rotation);
   return {
-    position: Array.from(position),
+    position,
     rotation: q,
     inverse: quaternionConjugate(q),
     matrix: quaternionToRotationMatrix(q),
   };
 }
 
+// Compute the exact MathTS identity once. Signed zeros in the source
+// quaternion matter to its conjugate, so only shortcut the canonical input.
+const identity = normalizedPose([0, 0, 0], BODY_FIELDS.rotation.initial);
+
+function fromColumns(position: number[], rotation: Vec): Pose {
+  if (
+    rotation.length === 4 &&
+    rotation[0] === 1 &&
+    Object.is(rotation[1], 0) &&
+    Object.is(rotation[2], 0) &&
+    Object.is(rotation[3], 0)
+  ) {
+    return {
+      position,
+      rotation: identity.rotation.slice(),
+      inverse: identity.inverse.slice(),
+      matrix: identity.matrix.map((row) => row.slice()),
+    };
+  }
+  return normalizedPose(position, rotation);
+}
+
+/** A pose from a position and a quaternion, which is normalized. */
+export function makePose(position: Vec, rotation: Vec): Pose {
+  return fromColumns(Array.from(position), rotation);
+}
+
 /** The pose of a live body. */
 export function bodyPose(world: World, body: BodyHandle): Pose {
   const slot = requireSlot(world.bodies, body);
-  return makePose(
+  return fromColumns(
     readColumn(world.bodies, 'position', slot, new Array<number>(BODY_FIELDS.position.components)),
     readColumn(world.bodies, 'rotation', slot, new Array<number>(BODY_FIELDS.rotation.components))
   );

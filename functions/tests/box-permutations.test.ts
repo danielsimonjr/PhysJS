@@ -117,6 +117,7 @@ for (const dims of [2, 3] as const)
             ...full.massHistory.get(cut)!,
             bodies: full.bodies,
             shapeParts: full.shapeParts,
+            ...(dims === 2 && { shapeSlots: full.shapeSlotHistory.get(cut)! }),
             subscriptions: full.subscriptionHistory.get(cut)!,
             shapeFilters: full.filterHistory.get(cut)!,
             surfaces: full.surfaceHistory.get(cut)!,

@@ -68,3 +68,12 @@ export {
   type MultibodySceneJoint,
   type MultibodySceneJointDescriptor,
 } from './scene-joints';
+
+export type { MultibodyShaftDevices } from './model';
+export {
+  createMultibodyShaftNetwork,
+  multibodyShaftNetworkState,
+  setMultibodyShaftClutch,
+  type MultibodyShaftNetwork,
+  type MultibodyShaftNetworkState,
+} from './scene-shafts';

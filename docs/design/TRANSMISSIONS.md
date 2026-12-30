@@ -94,11 +94,11 @@ Use the same `mesh` settings with a free carrier or a [reduced mechanism](MULTIB
 - `stiffness` k is positive in N m/rad. Optional `damping` c is nonnegative in N m s/rad and defaults to zero. With no clearance, the output torque is −k x − c ẋ. Ordinary steps evaluate both terms at the end of the step using backward Euler. A large step introduces additional numerical damping even when c is zero.
 - `backlash` b is the nonnegative clearance **on each side** in radians. Set `mesh: { backlash: 0.025 }` for hard, inelastic stops with 0.05 rad of total free travel. Hard stops require positive clearance and no damping. The ordinary step bounds travel over the current interval. For accurate contact timing, subdivide the motion or use acceleration-aware reduced scene stepping.
 - Combine positive stiffness and backlash to give each flank a spring with its own compressive impulse bound. The signed deflection z is zero inside the gap and x − sign(x) b outside. On take-up, the solver charges damping only for the distance traveled beyond the contacting flank. When unloading, the torque clips to zero before it would pull on a separating tooth. The solver can engage the opposite flank on reversal. Use short steps to resolve multiple impacts and reversals.
-- Optional positive `pitchRadius` in metres gives the signed tangential force on the mating tooth, −T₃ / radius, using the applied output torque. Changing this radius only affects the force conversion.
+- Optional positive `pitchRadius` in metres gives the signed tangential force on the mating tooth, −T₃ / radius, using the applied output tooth torque. Changing this radius only affects the force conversion.
 
 `getPlanetaryState(world, id).mesh` and `multibodyPlanetaryState(model, id).mesh` report `displacement`, `speed`, `deflection`, `elasticEnergy` (½ k z² in J), `dampingPower` (W) and optional `tangentialForce` (N). Energy and power describe the current angle and speed. Power is c ẋ² for a bilateral spring. It vanishes in free travel and accounts for the clipped unloading torque on a unilateral flank. The instantaneous power excludes hard impact loss and numerical dissipation. For partial-step engagement, subdivisions or a disabled bearing it can differ from the mean applied power. Read the signed impulse and torque arrays for the actual step reaction.
 
-This model represents one equivalent torsional mesh. Damping dissipates energy during relative tooth motion. It omits speed-dependent drag in synchronized motion, detailed tooth geometry, bearing losses, wear and heat transfer.
+This model represents one equivalent torsional mesh. Damping dissipates energy during relative tooth motion. Use [bearing drag](#bearing-drag-and-multiple-meshes) to model speed-dependent losses during synchronized motion.
 
 ### Independent tooth measurements
 
@@ -119,6 +119,36 @@ For these compliant rows Chrono's `GetReaction1()` and `GetReaction2()` expose c
 | Reduced | 4.45e−15 | 1.51e−14 | 1.41e−12 | 1.12e−11 |
 
 Chrono's gear class lacks a backlash option. The [clearance check](../../functions/tests/fixtures/chrono-tooth-gap.csv) uses an equivalent `ChLinkLockPrismatic` between 4 and 3 kg masses in a gravity-free `ChSystemNSC`, with Z limits ±0.025 m. At unit radius the input coordinate is −0.5 times the input angle, so the reflected mass is 1 / (−0.5)² = 4 kg. Use PSOR with at most 300 iterations, relaxation 1 and tolerance 10⁻¹³. From zero displacement, set the input speed to 1 m/s before step 1 and −10/7 m/s before step 21. At 240 Hz the output receives +12/7 and −24/7 N s on steps 7 and 27. Across 40 steps the largest differences over all three PhysJS solvers were below 9e−16 m, 1.6e−14 m/s and 4.6e−14 N s in these equivalent coordinates. The check covers impacts aligned with step boundaries. Separate analytical tests cover partial-step engagement and damping in a free differential.
+
+### Bearing drag and multiple meshes
+
+The [shaft network example](../../examples/shaft-network.yaml) binds three devices to five rotary joints. Reuse the same named descriptors [across independent reduced mechanisms](MULTIBODY.md#shaft-networks-across-mechanisms) or include them in one model. To drive the rigid example, apply +24 N m to `input` and −3 N m to `wheelR` before every 1/240 s step. This reproduces the first 0.1 s of the loaded example.
+
+Add `bearingDamping: [0.35, 0.15]` directly on a planetary. The two nonnegative viscous coefficients bᵢ have units of N m s/rad. Each wheel receives −bᵢ (ωᵢ − ωcarrier) and the carrier receives the opposite torque. Grounding a port holds its speed at zero and retains the reaction. Bearing drag persists in the tooth gap and during synchronous gearing, and vanishes in common rotation. If two devices share a shaft, their drag contributions add. Count each physical bearing once. Omit the field for lossless bearings.
+
+The ordinary step evaluates drag at the solved end speed. Smooth acceleration-aware reduced slices use mean speeds. The optional state `bearings` contains signed `impulses`, `torques` and instantaneous loss `power` equal to Σ bᵢ (ωᵢ − ωcarrier)². The main reaction arrays include both tooth and bearing loads. Subtract the bearing arrays for the tooth component. The mesh's `tangentialForce` already uses only the tooth contribution. Disabling any participating rigid body suspends the entire device and clears its bearing reactions. The model omits Coulomb drag, load-dependent tooth friction, wear, thermal coupling and detailed tooth geometry.
+
+#### Independent five-shaft measurements
+
+The [native capture](../../functions/tests/fixtures/chrono-shaft-network.csv) uses Chrono 10.0.0, `ChSystemSMC`, sparse LU and implicit Euler. The shafts A, B, C, L and R have inertias 0.18, 0.12, 0.20, 0.14 and 0.26 kg m² and start at rest. In each run a `ChShaftsPlanetary` imposes −2ωC + ωL + ωR = 0.
+
+- Mode 0 uses two compliant `ChShaftsGear` devices, A→B with ratio −0.5, stiffness 560 N m/rad and damping 2.5 N m s/rad, then B→C with ratio 0.75, stiffness 850 and damping 3 in the same units.
+- Mode 1 adds the six viscous bearings in the example via `ChShaftsTorsionSpringDamper` with zero stiffness. The first four act against a 10⁸ kg m² support approximating ground. The last two act between each output and C.
+- Mode 2 retains those bearings and replaces the first gear with a **custom** `ChShaftsLoad` on a reversed input coordinate. Its ratio is −1, with a 560 N m/rad spring outside ±0.015 rad and no tooth damping. Chrono integrates the custom force. This is a composed backlash control.
+
+Input torque changes from +24 to −42 N m at 0.10 s and to +12 at 0.25 s. L receives +8 N m from 0.15 to 0.30 s. R switches from −3 to +4 N m at 0.20 s. Runs last 0.4 s at 240, 480, 960 and 1,920 Hz. The 228 samples include every 25 ms, step one and the first steps after both input reversals. Net device torque is inertia times the speed increment divided by the step minus applied torque. The final three columns are native differential reactions before bearing drag.
+
+Maximum absolute differences over all rates and both rigid steppers and the five-tree shared step, with 40 rigid solver iterations, were bounded as follows.
+
+| Mode | Angle (rad) | Speed (rad/s) | Net device torque (N m) | Differential reaction (N m) |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 1.2e−14 | 4.1e−13 | 1.8e−10 | 1.8e−10 |
+| 1 | 5.5e−10 | 2.8e−9 | 2.2e−8 | 2.1e−8 |
+| 2 | 1.4e−9 | 7.3e−9 | 2.2e−8 | 2.3e−8 |
+
+Agreement at equal steps does not quantify time discretization error. In mode 2, comparing the shared solver against its own 1,920 Hz trajectory at the common 25 ms samples, peak speed differences fell from 1.43 to 0.785 to 0.295 rad/s at 240, 480 and 960 Hz. Peak net torque differences were 16.1, 8.61 and 6.44 N m. Resolve reversals with smaller steps when impact loads matter.
+
+The [regressions](../../functions/tests/shaft-network.test.ts) replay the 240 Hz samples, check a wheel impact and independently account for work on each step. For these controls, end-speed input work equals the gain in kinetic and tooth energy, bearing and mesh heat, and the numerical dissipation of implicit Euler. The latter is ½ Σ I (Δω)² plus Σ k [z₁ Δx − ½ (z₁² − z₀²)] for tooth displacement x and signed compression z. This expression also covers crossing a free gap. The largest absolute work residual in the twelve five-tree trajectories was below 1.6 × 10⁻¹³ J per step.
 
 ## Shaft clutches and brakes
 

@@ -657,11 +657,59 @@ stepMultibody(model, 1 / 240, [12, 0, 0]);
 console.log(multibodyPlanetaryState(model, 'axle').torques); // [−7.2, 3.6, 3.6] N m
 ```
 
-For an ideal planetary the solver projects the constant three-port Jacobian alongside bilateral loops and mimic constraints. The projected mobility applies to forward dynamics, impulses, drives, stops and scene contacts. For phase tracking, the reduced solver corrects weighted angle error over one ordinary substep and includes the phase residual in inverse kinematics. The impulse and mean torque arrays cover the last accepted step, including subdivisions. Positions and velocities retain the tree coordinates. As with loops, the mass matrix and inverse dynamics describe the open tree. The three ports must belong to the same mechanism. Use revolute or hinge links, with at most one stationary `{ fixed: true }` port.
+For an ideal planetary the solver projects the constant three-port Jacobian alongside bilateral loops and mimic constraints. The projected mobility applies to forward dynamics, impulses, drives, stops and scene contacts. For phase tracking, the reduced solver corrects weighted angle error over one ordinary substep and includes the phase residual in inverse kinematics. The impulse and mean torque arrays cover the last accepted step, including subdivisions. Positions and velocities retain the tree coordinates. As with loops, the mass matrix and inverse dynamics describe the open tree. Local descriptors bind all three ports to the same mechanism. Use a [shaft network](#shaft-networks-across-mechanisms) to span mechanisms. Use revolute or hinge links, with at most one stationary `{ fixed: true }` port.
 
 Add `mesh: { stiffness: 240, damping: 8, backlash: 0.025 }` to the planetary descriptor for a [compliant gear with free travel](TRANSMISSIONS.md#tooth-compliance-damping-and-backlash). The tooth load uses the same constrained mobility as contacts, stops, drives and clutches. `multibodyPlanetaryState(model, id).mesh` reports relative tooth motion, stored energy and instantaneous dissipation. `multibodyEnergy(model).elastic` sums stored energy across all compliant gears. Smooth acceleration-aware slices use mean velocity for the implicit damper and spring displacement.
 
-For hard flanks use `mesh: { backlash: 0.025 }`. Inverse kinematics enforces only the hard clearance bounds. It allows arbitrary compliant deflection. With `continuous: { acceleration: true }`, the scene checks both hard flanks for quadratic crossings. For example a stationary carrier, ratio −0.5, wheel inertias 1 and 3 kg m² and speeds −2 and 0 rad/s close the gap after 25 ms. The impact transmits 12/7 N m s to the output and removes 6/7 J. Direct `forwardDynamics`, `inverseDynamics` and `applyMultibodyImpulse` calls omit these finite-step tooth laws. Step the mechanism to resolve them.
+For hard flanks use `mesh: { backlash: 0.025 }`. Inverse kinematics enforces only the hard clearance bounds. It allows arbitrary compliant deflection. With `continuous: { acceleration: true }`, the scene checks both hard flanks for quadratic crossings. For example a stationary carrier, ratio −0.5, wheel inertias 1 and 3 kg m² and speeds −2 and 0 rad/s close the gap after 25 ms. The impact transmits 12/7 N m s to the output and removes 6/7 J. Direct `forwardDynamics`, `inverseDynamics` and `applyMultibodyImpulse` calls omit these finite-step tooth and bearing laws. Step the mechanism to resolve them.
+
+## Shaft networks across mechanisms
+
+A [two-stage gearbox](../../examples/shaft-network.yaml) drives an open differential. Its two meshes share an intermediate shaft. The differential and the second stage share the carrier. You can use the same named `planetaries`, `clutches` and `torqueConverters` with either a rigid scenario or a set of independently assembled reduced mechanisms.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  createWorld,
+  createMultibody,
+  createMultibodyScene,
+  createMultibodyShaftNetwork,
+  loadScenario,
+  multibodyShaftNetworkState,
+  stepMultibodyScenes,
+} from '@danielsimonjr/physjs';
+
+const { scenario } = loadScenario(readFileSync('examples/shaft-network.yaml', 'utf8'), 'yaml');
+const gravity = [0, 0, 0];
+const world = createWorld({ dims: 3, gravity });
+const rotors = { a: 0.18, b: 0.12, c: 0.2, l: 0.14, r: 0.26 };
+const ports = Object.fromEntries(
+  Object.entries(rotors).map(([name, j]) => {
+    const model = createMultibody({
+      gravity,
+      links: [{ id: 'axle', type: 'revolute', mass: 1, inertia: [j, j, j] }],
+    });
+    return [name, { scene: createMultibodyScene(world, model, new Map()), link: 'axle' }];
+  })
+);
+const shaftNetwork = createMultibodyShaftNetwork(ports, {
+  planetaries: scenario.planetaries!,
+  clutches: [{ id: 'pack', ports: ['l', 'r'], torqueLimit: 10, modulation: 0 }],
+});
+const loads = [24, 0, 0, 0, -3];
+const entries = Object.values(ports).map(({ scene }, i) => ({ ...scene, efforts: [loads[i]!] }));
+stepMultibodyScenes(entries, 1 / 240, { shaftNetwork });
+const state = multibodyShaftNetworkState(shaftNetwork);
+console.log(state.torques.get('b'), state.bearingPower, state.elasticEnergy);
+```
+
+Each name binds one scalar hinge or revolute link relative to its own parent. Use that name on every device that shares the shaft. A link may have only one name in the network. Several ports may use the same mechanism. Pass **each mechanism once**, in any order, to the shared step, including every bound mechanism. All must share a world. A `{ fixed: true }` port represents a stationary reference. Its reaction is available on the device. Use consistent mounting signs. No geometric alignment checks are made for scalar shafts.
+
+Reusing the network preserves its assembly phase and any clutch thermal history. Call `setMultibodyShaftClutch(shaftNetwork, 'pack', { modulation: 0.5 })` between steps to change the clutch. All named mechanisms form one contact block. Local and network devices participate in the same projection as contacts, joint stops and optional scene joints. A failed trial discards all reactions and thermal updates. With CCD, impulse arrays accumulate over accepted slices and torque arrays report the means over the full call.
+
+The `planetaries`, `clutches` and `torqueConverters` maps return individual states keyed by device ID. `torques` and `impulses` sum only the network loads on each named shaft in N m and N m s. Local devices and user efforts are separate. Add the network's `elasticEnergy` once to the energies of the individual trees. `bearingPower` and `meshDampingPower` are instantaneous positive losses in W and exclude converter, clutch, impact and integration losses. See [bearing drag and measured accuracy](TRANSMISSIONS.md#bearing-drag-and-multiple-meshes).
+
+The network belongs to `stepMultibodyScenes`. Individual tree queries, IK, direct impulse calls and independent stepping omit its constraints. The network handle and live model bindings are runtime objects. JSON and YAML describe the devices, and [scenario checkpoints](SCENARIOS.md) restore a rigid implementation. They do not serialize live reduced trees. Recreating the network from current angles resets its phase and history. Avoid redundant ideal gear cycles that make reaction torques indeterminate. Supply physical inertia on every link.
 
 ## Shaft clutches
 

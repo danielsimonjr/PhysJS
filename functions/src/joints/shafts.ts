@@ -87,6 +87,10 @@ export function resetBodyShafts(world: World, body: BodyHandle) {
       continue;
     p.impulse.fill(0);
     p.force.fill(0);
+    if ('bearings' in p && p.bearings) {
+      p.bearings.impulse.fill(0);
+      p.bearings.force.fill(0);
+    }
     wakeShafts(world, p);
   }
 }

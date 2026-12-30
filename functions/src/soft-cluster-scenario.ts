@@ -55,6 +55,8 @@ export interface ScenarioSoftCluster {
   /** Name in softBodies. */
   readonly body: string;
   readonly particles: NumericInput;
+  /** Select a cell's corotated axes when the selection exactly matches one simplex. */
+  readonly frame?: 'fit' | 'cell';
   /** Optional group pin override, applied in declaration order. */
   readonly pinned?: boolean;
   readonly material?: SoftClusterMaterial;
@@ -224,7 +226,7 @@ export function planClusterTransfer(
       for (const { old, binding, spring, pieces } of assignments) {
         removeSoftCluster(old);
         for (const { source, id, owner, particles } of pieces) {
-          const cluster = addSoftCluster(scene.softBodies.get(owner)!, particles);
+          const cluster = addSoftCluster(scene.softBodies.get(owner)!, particles, old.frame);
           if (spring) setSoftClusterShapeMatching(cluster, spring);
           const definition = source === id ? binding.definition : JSON.stringify(id);
           bindings.set(cluster, { id, owner, definition, indices: new Map() });
@@ -249,13 +251,14 @@ export function instantiateSoftCluster(
     'id',
     'body',
     'particles',
+    'frame',
     'shapeMatching',
     'meshes',
     'pinned',
     'material',
     'target',
   ]);
-  const cluster = addSoftCluster(body, spec.particles);
+  const cluster = addSoftCluster(body, spec.particles, spec.frame);
   const indices = new Map<string, number>();
   for (const { id, binding, ...options } of meshes.values()) {
     requireRecord('cluster mesh binding', binding);

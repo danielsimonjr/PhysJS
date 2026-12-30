@@ -19,12 +19,12 @@ export interface SelectionPiece {
 
 // Use the current post-tear mass on both sides of a cut. An original
 // particle and its copies account for the entire pre-tear particle.
-function frame({ body }: SoftCluster, particles: number[]) {
+function frame({ body, frame: mode }: SoftCluster, particles: number[]) {
   const mass = particles.reduce((sum, i) => sum + body.masses[i]!, 0);
   const origin = Array.from({ length: body.world.dims }, (_, k) =>
     particles.reduce((sum, i) => sum + body.rest[i]![k]! * (body.masses[i]! / mass), 0)
   );
-  return selectionFrame({ body, particles, mass, origin });
+  return selectionFrame({ body, particles, mass, origin, ...(mode && { frame: mode }) });
 }
 
 const triple = (a: readonly number[]) => [a[0]!, a[1]!, a[2] ?? 0];

@@ -22,6 +22,8 @@ import type { SoftSurfaceLocation } from './soft-surface';
 /** Selection of particles from one soft body. */
 export interface SoftCluster {
   readonly body: SoftBody;
+  /** Use the corotated cell frame for exact simplex selections. Defaults to a mass-weighted fit. */
+  readonly frame?: 'fit' | 'cell';
   /** Unique particle indices on the parent lattice, in selection order. */
   readonly particles: readonly number[];
   /** Rest center of mass, including pins. Origin of mesh coordinates. */
@@ -83,7 +85,12 @@ function mean(
 }
 
 /** A cluster adds no mass. Shape matching is optional. Different clusters can share particles. */
-export function addSoftCluster(body: SoftBody, selection: NumericInput): SoftCluster {
+export function addSoftCluster(
+  body: SoftBody,
+  selection: NumericInput,
+  frame: 'fit' | 'cell' = 'fit'
+): SoftCluster {
+  if (frame !== 'fit' && frame !== 'cell') throw new RangeError('unknown soft cluster frame');
   const ids = readValue('cluster particles', selection, {
     components: selection.length,
     rule: 'finite',
@@ -102,7 +109,13 @@ export function addSoftCluster(body: SoftBody, selection: NumericInput): SoftClu
   const particles = Object.freeze([...new Set(ids)]);
   const mass = particles.reduce((sum, i) => sum + body.masses[i]!, 0);
   const origin = Object.freeze(mean(body, particles, mass, (i) => body.rest[i]!));
-  const cluster = Object.freeze({ body, particles, mass, origin });
+  const cluster = Object.freeze({
+    body,
+    particles,
+    mass,
+    origin,
+    ...(frame === 'cell' && { frame }),
+  });
   storage.set(cluster, []);
   registerCluster(cluster);
   return cluster;

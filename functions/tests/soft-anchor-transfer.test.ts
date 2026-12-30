@@ -249,120 +249,124 @@ const solids = JSON.parse(
     local: number[];
   }[];
 }[];
-for (const [name, advance] of [
-  ['TS', stepSoftBodies],
-  ['Wasm', wasm],
-] as const)
-  it(
-    'checks Rapier spatial endpoint assignment and world anchors across strained solids on ' + name,
-    () => {
-      let count = 0,
-        moved = 0,
-        worldError = 0,
-        localError = 0;
-      for (const { seed, stretch, reverse, joints } of solids) {
-        const positions = [
-          [0, 0, 0],
-          [1, 0, 0],
-          [0, 1, 0],
-          [0, 0, 1],
-          [0, 0, -1],
-        ];
-        const scene = createScenario({
-          version: 1,
-          world: { dims: 3, gravity: [0, 0, 0] },
-          assets: [{ id: 'base', body: { type: 'static' }, colliders: [] }],
-          instances: [{ id: 'pin', asset: 'base', position: [0, 0, 4] }],
-          softBodies: [
-            {
-              id: 'part',
-              particleRadius: 0,
-              particleMass: 1,
-              mesh: {
-                type: 'mesh',
-                positions,
-                cells: [
-                  [0, 1, 2, 3],
-                  [0, 2, 1, 4],
-                ],
+for (const mode of ['fit', 'cell'] as const)
+  for (const [name, advance] of [
+    ['TS', stepSoftBodies],
+    ['Wasm', wasm],
+  ] as const)
+    it(
+      'checks Rapier spatial endpoint assignment and world anchors across strained solids on ' +
+        name +
+        ' using ' +
+        mode,
+      () => {
+        let count = 0,
+          moved = 0,
+          worldError = 0,
+          localError = 0;
+        for (const { seed, stretch, reverse, joints } of solids) {
+          const positions = [
+            [0, 0, 0],
+            [1, 0, 0],
+            [0, 1, 0],
+            [0, 0, 1],
+            [0, 0, -1],
+          ];
+          const scene = createScenario({
+            version: 1,
+            world: { dims: 3, gravity: [0, 0, 0] },
+            assets: [{ id: 'base', body: { type: 'static' }, colliders: [] }],
+            instances: [{ id: 'pin', asset: 'base', position: [0, 0, 4] }],
+            softBodies: [
+              {
+                id: 'part',
+                particleRadius: 0,
+                particleMass: 1,
+                mesh: {
+                  type: 'mesh',
+                  positions,
+                  cells: [
+                    [0, 1, 2, 3],
+                    [0, 2, 1, 4],
+                  ],
+                },
+                elasticity: { youngModulus: 1200, poissonRatio: 0.25 },
+                material: { edgeHertz: 0, volumeHertz: 0, bendHertz: 0 },
               },
-              elasticity: { youngModulus: 1200, poissonRatio: 0.25 },
-              material: { edgeHertz: 0, volumeHertz: 0, bendHertz: 0 },
-            },
-            {
-              id: 'pad',
-              particleRadius: 0,
-              pinned: [0, 1, 2, 3],
-              mesh: {
-                type: 'mesh',
-                positions: [
-                  [-1, -1, 4],
-                  [1, 0, 4],
-                  [0, 1, 3],
-                  [0, 0, 5],
-                ],
-                cells: [[0, 1, 2, 3]],
+              {
+                id: 'pad',
+                particleRadius: 0,
+                pinned: [0, 1, 2, 3],
+                mesh: {
+                  type: 'mesh',
+                  positions: [
+                    [-1, -1, 4],
+                    [1, 0, 4],
+                    [0, 1, 3],
+                    [0, 0, 5],
+                  ],
+                  cells: [[0, 1, 2, 3]],
+                },
               },
-            },
-          ],
-          softClusters: [
-            { id: 'part', body: 'part', particles: [0, 1, 2, 3, 4] },
-            { id: 'fixture', body: 'pad', particles: [0, 1, 2, 3] },
-          ],
-          softClusterJoints: joints.map(({ anchor }, i) => ({
-            id: 'j' + i,
-            type: 'rope',
-            maxLength: 100,
-            ...(reverse
-              ? { cluster: 'fixture', targetCluster: 'part', anchorB: anchor }
-              : { cluster: 'part', body: 'pin', anchorA: anchor }),
-          })),
-        });
-        const body = scene.softBodies.get('part')!;
-        for (const [i, h] of body.particles.entries()) {
-          const [x, y, z] = positions[i]!;
-          setPosition(scene.world, h, [x!, y!, z! * stretch]);
+            ],
+            softClusters: [
+              { id: 'part', body: 'part', particles: [0, 1, 2, 3, 4], frame: mode },
+              { id: 'fixture', body: 'pad', particles: [0, 1, 2, 3] },
+            ],
+            softClusterJoints: joints.map(({ anchor }, i) => ({
+              id: 'j' + i,
+              type: 'rope',
+              maxLength: 100,
+              ...(reverse
+                ? { cluster: 'fixture', targetCluster: 'part', anchorB: anchor }
+                : { cluster: 'part', body: 'pin', anchorA: anchor }),
+            })),
+          });
+          const body = scene.softBodies.get('part')!;
+          for (const [i, h] of body.particles.entries()) {
+            const [x, y, z] = positions[i]!;
+            setPosition(scene.world, h, [x!, y!, z! * stretch]);
+          }
+          stepScenarioSoftBodies(scene, 0.0001, { advance, iterations: 1 });
+          setPendingSoftTears(body, { cells: [seed], minPiece: 1 });
+          const report = stepScenarioSoftBodies(scene, 0.0001, {
+            advance,
+            iterations: 1,
+            splitClusters: true,
+          });
+          const pieces = report.divisions[0]!.pieces;
+          expect(pieces).toHaveLength(2);
+          for (const [i, expected] of joints.entries()) {
+            const joint = scene.softClusterJoints.get('j' + i)!;
+            const cluster = reverse ? joint.target : joint.cluster;
+            if (typeof cluster === 'number') throw new Error('wrong endpoint');
+            const owner = pieces.findIndex((p) => p.body === cluster.body);
+            const changed = cluster !== scene.softClusters.get('part');
+            expect(owner).toBe(expected.owner);
+            expect(changed).toBe(expected.change);
+            if (changed) moved++;
+            const frame = softClusterFrame(cluster);
+            const offset = Array.from((reverse ? joint.options.anchorB : joint.options.anchorA)!);
+            const actual = quaternionRotate(frame.rotation!, offset);
+            const native = quaternionRotate(expected.rotation, expected.local);
+            localError = Math.max(
+              localError,
+              Math.hypot(...offset.map((v, k) => v - expected.local[k]!))
+            );
+            worldError = Math.max(
+              worldError,
+              Math.hypot(
+                ...actual.map((v, k) => v + frame.position[k]! - native[k]! - expected.center[k]!)
+              )
+            );
+            count++;
+          }
         }
-        stepScenarioSoftBodies(scene, 0.0001, { advance, iterations: 1 });
-        setPendingSoftTears(body, { cells: [seed], minPiece: 1 });
-        const report = stepScenarioSoftBodies(scene, 0.0001, {
-          advance,
-          iterations: 1,
-          splitClusters: true,
-        });
-        const pieces = report.divisions[0]!.pieces;
-        expect(pieces).toHaveLength(2);
-        for (const [i, expected] of joints.entries()) {
-          const joint = scene.softClusterJoints.get('j' + i)!;
-          const cluster = reverse ? joint.target : joint.cluster;
-          if (typeof cluster === 'number') throw new Error('wrong endpoint');
-          const owner = pieces.findIndex((p) => p.body === cluster.body);
-          const changed = cluster !== scene.softClusters.get('part');
-          expect(owner).toBe(expected.owner);
-          expect(changed).toBe(expected.change);
-          if (changed) moved++;
-          const frame = softClusterFrame(cluster);
-          const offset = Array.from((reverse ? joint.options.anchorB : joint.options.anchorA)!);
-          const actual = quaternionRotate(frame.rotation!, offset);
-          const native = quaternionRotate(expected.rotation, expected.local);
-          localError = Math.max(
-            localError,
-            Math.hypot(...offset.map((v, k) => v - expected.local[k]!))
-          );
-          worldError = Math.max(
-            worldError,
-            Math.hypot(
-              ...actual.map((v, k) => v + frame.position[k]! - native[k]! - expected.center[k]!)
-            )
-          );
-          count++;
-        }
+        // Rapier retains the original proxy rotation under this stretch. The
+        // best-fitting frame of a single tetrahedron rotates relative to that proxy.
+        expect(localError).toBeLessThan(mode === 'cell' ? 1.6e-6 : 0.135);
+        expect(count).toBe(108);
+        expect(moved).toBe(48);
+        expect(worldError).toBeLessThan(4e-8);
       }
-      // Rapier retains the original proxy rotation under this stretch. The
-      // best-fitting frame of a single tetrahedron rotates relative to that proxy.
-      expect(localError).toBeLessThan(0.135);
-      expect(count).toBe(108);
-      expect(moved).toBe(48);
-      expect(worldError).toBeLessThan(4e-8);
-    }
-  );
+    );

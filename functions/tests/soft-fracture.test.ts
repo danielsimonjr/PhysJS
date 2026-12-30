@@ -67,8 +67,7 @@ it('compares tensile cleavage with Rapier 2D and 3D under extension, shear and c
     minPiece: number | null;
     groups: number[][] | null;
   }[];
-  let extra = 0,
-    hits = 0;
+  let hits = 0;
   for (const { dim, n, mode, cell, minPiece, groups } of rows) {
     const b = strip(dim, n, mode);
     const event = fractureSoftCell(b, cell, minPiece ? { minPiece } : {});
@@ -82,17 +81,10 @@ it('compares tensile cleavage with Rapier 2D and 3D under extension, shear and c
     expect(
       pieces.reduce((total, p) => total + p.body.masses.reduce((sum, m) => sum + m, 0), 0)
     ).toBeCloseTo(1.5 * dim * (n + 1), 10);
-    if (groups) {
-      expect(actual).toEqual(groups);
-      hits++;
-    } else {
-      // Track the remaining divergence in minimum-size fallback under 3D shear.
-      expect([dim, mode]).toEqual([3, 2]);
-      extra++;
-    }
+    expect(actual).toEqual(groups!);
+    hits++;
   }
   expect(hits).toBe(332);
-  expect(extra).toBeLessThanOrEqual(12);
   expect(rows).toHaveLength(960);
 }, 30000);
 

@@ -1,10 +1,9 @@
 import { svd } from '@danielsimonjr/mathts-functions';
-import { dot, sub, unit } from '../collision/vector';
-import { getPosition } from '../world/bodies';
+import { dot, sub } from '../collision/vector';
+import { getBodyType, getPosition } from '../world/bodies';
 import { fields } from './common';
 import type { SoftBody } from './soft-body';
 import { openCellSeam, validateMesh, type SoftCellSplit } from './soft-cell-split';
-import { softPieces } from './soft-cut';
 import { simplex } from './soft-volume';
 
 export interface SoftFractureOptions {
@@ -38,72 +37,92 @@ function direction(s: SoftBody, seed: number) {
   return V.map((row) => row[0]!);
 }
 
-// Reject a plane that would leave multiple disconnected islands on either
-// side. Connectivity is through material vertices, as in softPieces.
-function connected(s: SoftBody, cells: number[]) {
-  const parent = new Map<number, number>();
-  function root(i: number) {
-    let p = i;
-    while (parent.has(p)) p = parent.get(p)!;
-    if (p !== i) parent.set(i, p);
-    return p;
-  }
-  const vertices = new Set<number>();
-  for (const i of cells) {
-    const nodes = s.cells[i]!.nodes;
-    const target = root(nodes[0]!);
+// Build the dual graph once for this topology. A bond records its complete
+// shared facet, so a crack can block only the bonds touching its pivot.
+interface Bond {
+  to: number;
+  face: number[];
+}
+function dual(s: SoftBody) {
+  const adjacency: Bond[][] = s.cells.map(() => []);
+  const faces = new Map<string, number[]>();
+  s.cells.forEach(({ nodes }, i) => {
     for (const node of nodes) {
-      vertices.add(node);
-      const r = root(node);
-      if (r !== target) parent.set(r, target);
+      const face = nodes.filter((j) => j !== node).sort((a, b) => a - b);
+      const key = face.join(',');
+      const adjacent = faces.get(key) ?? [];
+      for (const other of adjacent) {
+        adjacency[i]!.push({ to: other, face });
+        adjacency[other]!.push({ to: i, face });
+      }
+      adjacent.push(i);
+      faces.set(key, adjacent);
     }
+  });
+  return adjacency;
+}
+
+function reach(
+  graph: Bond[][],
+  start: number[],
+  canVisit: (bond: Bond, from: number) => boolean,
+  limit = Infinity
+) {
+  const reached = new Set(start);
+  for (const from of reached) {
+    if (reached.size >= limit) break;
+    for (const bond of graph[from]!)
+      if (!reached.has(bond.to) && canVisit(bond, from)) reached.add(bond.to);
   }
-  return new Set([...vertices].map(root)).size === 1;
+  return reached;
 }
 
 export function tensilePartition(s: SoftBody, seed: number, min: number) {
-  const seedCell = s.cells[seed]!;
-  const part = new Set(softPieces(s).find((g) => g.includes(seedCell.nodes[0]!)));
-  const indices = s.cells.flatMap((c, i) => (part.has(c.nodes[0]!) ? [i] : []));
-  if (indices.length < 2 * min) return [];
+  if (s.cells.length < 2 * min) return [];
   const axis = direction(s, seed);
   if (!axis) return [];
-  const center = (i: number) =>
-    Array.from({ length: s.world.dims }, (_, k) => {
-      const nodes = s.cells[i]!.nodes;
-      return nodes.reduce((sum, j) => sum + s.rest[j]![k]!, 0) / nodes.length;
-    });
-  const origin = center(seed);
-  const candidates: { normal: number[]; point: number[]; alignment: number; distance: number }[] =
-    [];
-  const faces = new Set<string>();
-  for (const i of indices) {
-    const { nodes } = s.cells[i]!;
-    if (!nodes.some((j) => seedCell.nodes.includes(j))) continue;
-    const g = simplex(nodes.map((j) => s.rest[j]!)).gradient;
-    for (let k = 0; k < nodes.length; k++) {
-      const face = nodes.filter((_, j) => j !== k);
-      if (!face.some((j) => seedCell.nodes.includes(j))) continue;
-      const key = face.sort((a, b) => a - b).join(',');
-      if (!faces.has(key)) {
-        faces.add(key);
-        continue;
+  const graph = dual(s);
+  const vertices = s.cells[seed]!.nodes;
+  const project = (v: number) => dot(axis, sub(s.rest[v]!, s.rest[vertices[0]!]!));
+  const centroid = vertices.reduce((sum, v) => sum + project(v), 0) / vertices.length;
+  const distance = (v: number) => Math.abs(project(v) - centroid);
+  const pivots = [...vertices].sort((a, b) => distance(a) - distance(b) || a - b);
+  for (const pivot of pivots) {
+    if (s.attachments.has(pivot) || getBodyType(s.world, s.particles[pivot]!) !== 'dynamic')
+      continue;
+    const side = new Map<number, boolean>();
+    s.cells.forEach(({ nodes }, i) => {
+      if (nodes.includes(pivot)) {
+        const delta = nodes.reduce((sum, v) => sum + dot(axis, sub(s.rest[v]!, s.rest[pivot]!)), 0);
+        side.set(i, delta > 0);
       }
-      const normal = unit(g[k]!)!;
-      const alignment = Math.abs(dot(normal, axis));
-      // Restrict cleavage to faces close to normal to the pulling axis.
-      if (alignment < 0.75) continue;
-      const point = s.rest[face[0]!]!;
-      const distance = Math.abs(dot(normal, sub(origin, point)));
-      candidates.push({ normal, point, alignment, distance });
+    });
+    if (new Set(side.values()).size < 2) continue;
+
+    // Measure the material backing each connected sector independently.
+    // Traversing the splitting vertex here would count the other side.
+    const sectors: number[][] = [];
+    const assigned = new Set<number>();
+    for (const i of side.keys()) {
+      if (assigned.has(i)) continue;
+      const sector = reach(graph, [i], (b) => side.get(b.to) === side.get(i));
+      for (const j of sector) assigned.add(j);
+      sectors.push([...sector]);
     }
-  }
-  candidates.sort((a, b) => b.alignment - a.alignment || a.distance - b.distance);
-  for (const { normal, point } of candidates) {
-    const a: number[] = [],
-      b: number[] = [];
-    for (const i of indices) (dot(normal, sub(center(i), point)) < 0 ? a : b).push(i);
-    if (a.length >= min && b.length >= min && connected(s, a) && connected(s, b)) return a;
+    if (
+      sectors.length !== 2 ||
+      sectors.some((group) => reach(graph, group, (b) => !b.face.includes(pivot), min).size < min)
+    )
+      continue;
+
+    // Only a cut through the entire section can be transferred as two
+    // independent pieces. A path around the crack tip is still material.
+    const component = reach(
+      graph,
+      sectors[0]!,
+      ({ face, to }, from) => !face.includes(pivot) || side.get(to) === side.get(from)
+    );
+    if (!component.has(sectors[1]![0]!)) return [...component].sort((a, b) => a - b);
   }
   return [];
 }

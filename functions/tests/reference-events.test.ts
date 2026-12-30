@@ -15,7 +15,7 @@ import {
   snapshot,
   step,
 } from '../src/index';
-import { Worker } from 'node:worker_threads';
+import { withIslandWorkers } from './fixtures/island-pool';
 
 // Native event queue captures. See the contact reports section in COLLIDERS.md.
 const targets = [
@@ -137,10 +137,7 @@ it('reports a single peak impact and the summed force over each four-point patch
       loads.push(p.normalForce);
     },
   });
-  const workers = [1, 2].map(
-    () => new Worker(new URL('./fixtures/island-worker.ts', import.meta.url))
-  );
-  try {
+  await withIslandWorkers(async (workers) => {
     const result = await createParallelStepper(workers, { minPairs: 2 })(world, 0.01);
     expect(result.collisionJobs).toBe(2);
     expect(result.jobs).toBe(2);
@@ -158,7 +155,5 @@ it('reports a single peak impact and the summed force over each four-point patch
       );
       expect(report.maxForceMagnitude).toBeCloseTo(Math.max(...patch), 10);
     });
-  } finally {
-    await Promise.all(workers.map((w) => w.terminate()));
-  }
+  });
 }, 30000);

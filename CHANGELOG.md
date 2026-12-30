@@ -11,7 +11,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- The architecture guides trace a world step, events, snapshots and package boundaries. Run `bun run tools:deps` to refresh the reports.
+- The architecture guides trace a world step, events, snapshots and package boundaries. The API comments distinguish checkpoints from raw snapshots. Run `bun run tools:deps` to refresh the reports.
 
 - The PhysJS website includes the README quick start and a searchable API reference for both packages. Run `bun run docs:site` to build both pages.
 

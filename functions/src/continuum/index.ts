@@ -281,6 +281,7 @@ export function serializeContinuum(
 export * from './soft-mesh';
 export * from './soft-body';
 export * from './soft-cut';
+export { splitSoftRope, type SoftRopeSplit } from './soft-rope-split';
 export * from './soft-step';
 export {
   bindSoftSkin,

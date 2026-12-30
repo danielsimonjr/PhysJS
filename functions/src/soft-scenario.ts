@@ -21,6 +21,7 @@ import {
   softRope,
   type SoftMesh,
 } from './continuum/soft-mesh';
+import { restoreRopeSeam, ropeSeams, type RopeSeam } from './continuum/soft-rope-split';
 import { tearSoftEdges } from './continuum/soft-cut';
 import { getBodyType } from './world/bodies';
 import { getJoint } from './joints/joints';
@@ -202,6 +203,7 @@ export function instantiateSoftBody(
 /** Save only mutable history. Handles, connectivity and rest geometry are
  * regenerated from the portable document. The world owns velocities and poses. */
 interface SoftHistory {
+  readonly seams?: readonly RopeSeam[];
   readonly particles: SoftBody['particles'];
   readonly colliders: SoftBody['colliders'];
   readonly material: SoftBody['material'];
@@ -250,7 +252,9 @@ export function packSoftBodies(world: World, bodies: SoftBindings): Map<string, 
   const states = new Map<string, SoftHistory>();
   for (const [id, s] of bodies) {
     verifyBindings(world, s);
+    const seams = ropeSeams.get(s);
     states.set(id, {
+      ...(seams && { seams }),
       particles: s.particles,
       colliders: s.colliders,
       material: s.material,
@@ -283,6 +287,7 @@ export function unpackSoftBodies(
   if (states === undefined && !bodies.size) return;
   if (!(states instanceof Map) || states.size !== bodies.size)
     throw new RangeError('invalid soft body count');
+  const occupied = new Set([...bodies.values()].flatMap((b) => b.particles));
   for (const [id, s] of bodies) {
     const data = states.get(id);
     if (
@@ -295,12 +300,21 @@ export function unpackSoftBodies(
       !(data.attachments instanceof Map)
     )
       throw new RangeError('invalid soft checkpoint');
+    const seams = data.seams === undefined ? [] : data.seams;
+    if (
+      !Array.isArray(seams) ||
+      seams.length > data.version ||
+      seams.length > s.particles.length ||
+      !Array.isArray(data.particles) ||
+      !Array.isArray(data.colliders)
+    )
+      throw new RangeError('invalid soft checkpoint seams');
     for (const name of ['particles', 'colliders'] as const) {
       const expected = s[name],
         actual = data[name];
       if (
         !Array.isArray(actual) ||
-        expected.length !== actual.length ||
+        expected.length + (expected.length ? seams.length : 0) !== actual.length ||
         expected.some((h, i) => h !== actual[i])
       )
         throw new RangeError('checkpoint soft binding mismatch');
@@ -332,12 +346,33 @@ export function unpackSoftBodies(
       s.edges[i]!.retainedImpulse = edge.retainedImpulse ?? edge.impulse;
       if (!edge.active) removed.push(i);
     }
+    const replayed = new Set<number>();
+    let prior = 0;
+    for (const seam of seams) {
+      const n = s.particles.length,
+        body = data.particles[n]!;
+      if (occupied.has(body)) throw new RangeError('duplicate rope copy');
+      occupied.add(body);
+      const before = seam.priorCuts;
+      if (
+        !Array.isArray(before) ||
+        before.length > removed.length ||
+        (before.length && tearSoftEdges(s, before).edges.length !== before.length)
+      )
+        throw new RangeError('invalid cuts before rope seam');
+      prior += before.length;
+      for (const i of before) replayed.add(i);
+      for (const i of restoreRopeSeam(s, seam, body, data.colliders[n]).removedEdges)
+        replayed.add(i);
+    }
+    const cuts = removed.filter((i) => !replayed.has(i));
     // Cuts are monotone. Rebuild cells, exposed faces and the reference volume
     // from the union of tears while checking required bending link removals.
     if (
-      data.version > 0 !== !!removed.length ||
-      data.version > removed.length ||
-      (removed.length && tearSoftEdges(s, removed).edges.length !== removed.length)
+      data.version - seams.length > 0 !== !!(prior + cuts.length) ||
+      data.version > seams.length + prior + cuts.length ||
+      cuts.length + replayed.size !== removed.length ||
+      (cuts.length && tearSoftEdges(s, cuts).edges.length !== cuts.length)
     )
       throw new RangeError('invalid soft body topology');
     s.topologyVersion = data.version;

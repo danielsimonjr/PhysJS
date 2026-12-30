@@ -5,6 +5,7 @@ import { matchingSelections } from './soft-match-set';
 import type { SoftBody } from './soft-body';
 import type { SoftSpring } from './soft-mesh';
 import { softPieces } from './soft-cut';
+import { ropeSeams } from './soft-rope-split';
 
 interface Node {
   position: number[];
@@ -120,7 +121,7 @@ export function shapeMatches(s: SoftBody, nodes: Node[], dt: number) {
   const blocks: (() => void)[] = [];
   if (!s.shapeMatching && !selections.length) return blocks;
   const pieces =
-    s.topologyVersion && s.edges.some((e) => !e.active && !e.bend)
+    s.topologyVersion && (ropeSeams.has(s) || s.edges.some((e) => !e.active && !e.bend))
       ? softPieces(s)
       : [s.particles.map((_, i) => i)];
   const append = (ids: number[], spring: SoftSpring) => {

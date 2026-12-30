@@ -107,6 +107,7 @@ export { colliderAabb } from './collision/broadphase';
 export { findContacts } from './collision/contacts';
 export type { ContactOptions } from './collision/contacts';
 export * from './collision/queries';
+export * from './collision/shape-pair';
 export {
   solvePlanes,
   clipVector,

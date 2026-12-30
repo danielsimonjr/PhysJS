@@ -1,6 +1,6 @@
 /** A fully parameterized ANCF beam uses eight vector coordinates.
  * The centerline is cubic and each transverse director is linear. */
-import type { AncfBeamOrthotropy } from './ancf-beam-material';
+import type { AncfBeamLayerState, BeamConstitutive } from './ancf-beam-material';
 import { shape } from './ancf-shape';
 import { roots, inner } from './shell-distance';
 import { InvalidDeformation, type TrialRate } from './nonlinear';
@@ -27,7 +27,6 @@ const blend = (vectors: V[], weights: V) =>
   });
 
 export interface BeamGeometry {
-  readonly materialAxes?: V[];
   readonly integration: 'selective' | 'full';
   readonly materialFrame: 'section' | 'chrono-10';
   readonly length: number;
@@ -41,24 +40,18 @@ interface Station {
   readonly jacobian: number;
 }
 interface GaussPoint extends Station {
+  readonly layer: AncfBeamLayerState;
   readonly weight: number;
   readonly poisson: boolean;
 }
 
-export interface AncfBeamMember extends BeamGeometry {
+/** Constitutive aliases refer to the layer at the section center. */
+export interface AncfBeamMember extends BeamGeometry, BeamConstitutive {
   readonly nodes: readonly number[];
   readonly dofs: readonly number[];
   readonly initial: V[];
   readonly points: GaussPoint[];
-  readonly orthotropic?: AncfBeamOrthotropy & { readonly normalStiffness: V[] };
-  /** E1, C12, G23, corrected G12 and corrected G13 in the orthotropic case. */
-  readonly young: number;
-  readonly lambda: number;
-  readonly shear: number;
-  readonly shearY: number;
-  readonly shearZ: number;
-  readonly density: number;
-  readonly alphaDamp: number;
+  readonly layers: readonly AncfBeamLayerState[];
 }
 
 /** Subtract the translational origin before forming derivatives. */
@@ -114,7 +107,14 @@ function reference(e: BeamGeometry, q: V[], t: number, y: number, z: number) {
   if (!(jacobian > 0)) throw new InvalidDeformation('Invalid ANCF beam reference');
   return { N, derivatives, J, adj, jacobian };
 }
-function station(e: BeamGeometry, q: V[], t: number, y: number, z: number): Station {
+function station(
+  e: BeamGeometry,
+  q: V[],
+  t: number,
+  y: number,
+  z: number,
+  layer: AncfBeamLayerState
+): Station {
   const { N, derivatives, J, adj, jacobian } = reference(e, q, t, y, z);
   const x = unit(J[0]!),
     zAxis = unit(adj[2]!);
@@ -128,7 +128,7 @@ function station(e: BeamGeometry, q: V[], t: number, y: number, z: number): Stat
           [0, 0, 1],
         ]
       : [x, cross(zAxis, x), zAxis];
-  const basis = e.materialAxes ? e.materialAxes.map((axis) => blend(frame, axis)) : frame;
+  const basis = layer.materialAxes ? layer.materialAxes.map((axis) => blend(frame, axis)) : frame;
   const gradients = slots.map((i) => {
     const g = blend(
       adj,
@@ -139,12 +139,17 @@ function station(e: BeamGeometry, q: V[], t: number, y: number, z: number): Stat
   return { N, gradients, basis, jacobian };
 }
 
+const side = [
+  [-Math.sqrt(0.6), 5 / 9],
+  [0, 8 / 9],
+  [Math.sqrt(0.6), 5 / 9],
+] as const;
 const face = [-1 / Math.sqrt(3), 1 / Math.sqrt(3)];
 /** Full integration or a selective rule with three axial points and two
  * per transverse direction plus a centerline Poisson correction. */
-export function beamPoints(e: BeamGeometry, q: V[]) {
+export function beamPoints(e: BeamGeometry, q: V[], layer: AncfBeamLayerState) {
   const points: GaussPoint[] = [];
-  const volume = e.length * e.width * e.height;
+  const volume = e.length * e.width * layer.thickness;
   if (e.integration === 'full') {
     // For a straight affine reference the quartic energy has degree at
     // most eight along x and four in each transverse coordinate.
@@ -155,16 +160,23 @@ export function beamPoints(e: BeamGeometry, q: V[]) {
       [0.5384693101056831, 0.47862867049936647],
       [0.906179845938664, 0.23692688505618908],
     ] as const;
-    const side = [
-      [-Math.sqrt(0.6), 5 / 9],
-      [0, 8 / 9],
-      [Math.sqrt(0.6), 5 / 9],
-    ] as const;
     for (const [xi, wx] of axial)
       for (const [eta, wy] of side)
         for (const [zeta, wz] of side) {
-          const p = station(e, q, (1 + xi) / 2, (eta * e.width) / 2, (zeta * e.height) / 2);
-          points.push({ ...p, poisson: false, weight: (volume * p.jacobian * wx * wy * wz) / 8 });
+          const p = station(
+            e,
+            q,
+            (1 + xi) / 2,
+            (eta * e.width) / 2,
+            layer.offset + (zeta * layer.thickness) / 2,
+            layer
+          );
+          points.push({
+            ...p,
+            layer,
+            poisson: false,
+            weight: (volume * p.jacobian * wx * wy * wz) / 8,
+          });
         }
     return points;
   }
@@ -175,8 +187,15 @@ export function beamPoints(e: BeamGeometry, q: V[]) {
       const rule = poisson ? [0] : face;
       for (const eta of rule)
         for (const zeta of rule) {
-          const p = station(e, q, t, (eta * e.width) / 2, (zeta * e.height) / 2);
-          points.push({ ...p, poisson, weight: (p.jacobian * weight) / (poisson ? 1 : 4) });
+          const p = station(
+            e,
+            q,
+            t,
+            (eta * e.width) / 2,
+            layer.offset + (zeta * layer.thickness) / 2,
+            layer
+          );
+          points.push({ ...p, layer, poisson, weight: (p.jacobian * weight) / (poisson ? 1 : 4) });
         }
     }
   }
@@ -187,22 +206,30 @@ export function beamPoints(e: BeamGeometry, q: V[]) {
 export function beamMass(e: AncfBeamMember) {
   const mass = slots.map(() => Array<number>(8).fill(0));
   const gravity = Array<number>(8).fill(0);
-  const scale = (e.density * e.length * e.width * e.height) / 8;
-  for (const [x, w] of [
-    [0.9324695142031521, 0.17132449237917036],
-    [0.6612093864662645, 0.3607615730481386],
-    [0.2386191860831969, 0.46791393457269104],
-  ] as const) {
-    for (const t of [(1 - x) / 2, (1 + x) / 2])
-      for (const y of face)
-        for (const z of face) {
-          const { N, jacobian } = reference(e, e.initial, t, (y * e.width) / 2, (z * e.height) / 2);
-          for (const i of slots) {
-            const m = scale * w * jacobian * N[i]!;
-            gravity[i]! += m;
-            for (const j of slots) mass[i]![j]! += m * N[j]!;
+  for (const layer of e.layers) {
+    const scale = (layer.density * e.length * e.width * layer.thickness) / 8;
+    for (const [x, w] of [
+      [0.9324695142031521, 0.17132449237917036],
+      [0.6612093864662645, 0.3607615730481386],
+      [0.2386191860831969, 0.46791393457269104],
+    ] as const) {
+      for (const t of [(1 - x) / 2, (1 + x) / 2])
+        for (const y of face)
+          for (const z of face) {
+            const { N, jacobian } = reference(
+              e,
+              e.initial,
+              t,
+              (y * e.width) / 2,
+              layer.offset + (z * layer.thickness) / 2
+            );
+            for (const i of slots) {
+              const m = scale * w * jacobian * N[i]!;
+              gravity[i]! += m;
+              for (const j of slots) mass[i]![j]! += m * N[j]!;
+            }
           }
-        }
+    }
   }
   return { mass, gravity, total: gravity[0]! + gravity[4]! };
 }
@@ -233,7 +260,7 @@ function fields(p: Station, u: V[], v?: V[]) {
   for (const [i, j] of shear) rate.push(V ? inner(F[i]!, V[j]!) + inner(F[j]!, V[i]!) : 0);
   return { F, V, strain, rate };
 }
-function stress(e: AncfBeamMember, strain: V, poisson: boolean, full = e.integration === 'full') {
+function stress(e: BeamConstitutive, strain: V, poisson: boolean, full: boolean) {
   const m = e.orthotropic;
   const normal = [
     e.young * strain[0]!,
@@ -283,11 +310,19 @@ function B(p: Station, F: V[]) {
   return rows;
 }
 
-export function beamPoint(e: AncfBeamMember, t: number, y: number, z: number, u: V[], v: V[]) {
-  const p = station(e, e.initial, t, y, z);
+export function beamPoint(
+  e: AncfBeamMember,
+  t: number,
+  y: number,
+  z: number,
+  u: V[],
+  v: V[],
+  layer: AncfBeamLayerState
+) {
+  const p = station(e, e.initial, t, y, z, layer);
   const { F, strain, rate } = fields(p, u, v);
-  const total = strain.map((x, i) => x + e.alphaDamp * rate[i]!);
-  const S = stress(e, total, false, true);
+  const total = strain.map((x, i) => x + layer.alphaDamp * rate[i]!);
+  const S = stress(layer, total, false, true);
   const second = tensor(S);
   const deformation = xyz.map((k) => F.map((r) => r[k]!));
   const jacobian = inner(F[0]!, cross(F[1]!, F[2]!));
@@ -302,6 +337,8 @@ export function beamPoint(e: AncfBeamMember, t: number, y: number, z: number, u:
       3 * (S[3]! ** 2 + S[4]! ** 2 + S[5]! ** 2)
   );
   return {
+    layer: layer.index,
+    z,
     weights: p.N,
     basis: p.basis,
     deformation,
@@ -326,17 +363,21 @@ export function beamElement(
 ) {
   const q = e.initial.map((r, i) => r.map((x, k) => x + u[i]![k]!));
   checkBeam(e, q);
-  const v = rate && e.alphaDamp ? beamCoordinates(rate.velocity, e.dofs) : undefined;
-  const beta = v ? e.alphaDamp : 0;
+  const v =
+    rate && e.layers.some((layer) => layer.alphaDamp > 0)
+      ? beamCoordinates(rate.velocity, e.dofs)
+      : undefined;
+  const full = e.integration === 'full';
   const inverse = rate?.inverseStep ?? 0;
   let energy = 0,
     power = 0;
   const K = new Float64Array(576),
-    R = D && beta ? new Float64Array(576) : undefined;
+    R = D && v ? new Float64Array(576) : undefined;
   for (const p of e.points) {
-    const { F, V, strain, rate: epsDot } = fields(p, u, v);
-    const elastic = stress(e, strain, p.poisson);
-    const viscous = stress(e, epsDot, p.poisson).map((x) => beta * x);
+    const beta = v ? p.layer.alphaDamp : 0;
+    const { F, V, strain, rate: epsDot } = fields(p, u, beta ? v : undefined);
+    const elastic = stress(p.layer, strain, p.poisson, full);
+    const viscous = stress(p.layer, epsDot, p.poisson, full).map((x) => beta * x);
     const total = elastic.map((x, i) => x + viscous[i]!);
     energy += 0.5 * p.weight * work(elastic, strain);
     power += p.weight * work(viscous, epsDot);
@@ -345,8 +386,8 @@ export function beamElement(
     const b = B(p, F),
       bv = V ? B(p, V) : undefined;
     for (let j = 0; j < 24; j++) {
-      const mat = stress(e, b[j]!, p.poisson);
-      const d = bv ? stress(e, bv[j]!, p.poisson) : null;
+      const mat = stress(p.layer, b[j]!, p.poisson, full);
+      const d = bv ? stress(p.layer, bv[j]!, p.poisson, full) : null;
       const column = d ? components.map((k) => mat[k]! * (1 + beta * inverse) + beta * d[k]!) : mat;
       const id = e.dofs[j]!;
       internal[id]! += p.weight * work(b[j]!, total);
@@ -364,4 +405,44 @@ export function beamElement(
       if (R) D!(row, col, R[i * 24 + j]!);
     }
   return { energy, power };
+}
+
+/** Integrate the full current traction over the positive-X face. The
+ * transverse directors and hence the current area vector are constant
+ * across a section, even when the initial member is curved or twisted. */
+export function beamSection(e: AncfBeamMember, t: number, u: V[], v: V[]) {
+  const director = (slot: number) =>
+    xyz.map(
+      (k) =>
+        (1 - t) * (e.initial[slot]![k]! + u[slot]![k]!) +
+        t * (e.initial[slot + 4]![k]! + u[slot + 4]![k]!)
+    );
+  const Y = director(2),
+    Z = director(3);
+  const area = cross(Y, Z);
+  const totalForce = [0, 0, 0],
+    totalMoment = [0, 0, 0];
+  const layers = e.layers.map((layer) => {
+    const force = [0, 0, 0],
+      moment = [0, 0, 0];
+    for (const [eta, wy] of side)
+      for (const [zeta, wz] of side) {
+        const y = (eta * e.width) / 2,
+          z = layer.offset + (zeta * layer.thickness) / 2;
+        const { cauchy } = beamPoint(e, t, y, z, u, v, layer);
+        const dA = (e.width * layer.thickness * wy * wz) / 4;
+        const df = cauchy.map((s) => inner(s, area) * dA);
+        const dm = cross(blend([Y, Z], [y, z]), df);
+        for (const k of xyz) {
+          force[k]! += df[k]!;
+          moment[k]! += dm[k]!;
+        }
+      }
+    for (const k of xyz) {
+      totalForce[k]! += force[k]!;
+      totalMoment[k]! += moment[k]!;
+    }
+    return { layer: layer.index, force, moment };
+  });
+  return { force: totalForce, moment: totalMoment, layers };
 }

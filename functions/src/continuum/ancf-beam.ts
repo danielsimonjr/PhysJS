@@ -2,7 +2,7 @@
  * translational and director inertia. */
 import type { CsrMatrix } from '@danielsimonjr/mathts-functions';
 import { cross } from '../collision/vector';
-import { readValue } from '../world/validate';
+import { readValue, requireRecord } from '../world/validate';
 import { fields, finite, scalar, vector } from './common';
 import { solveNonlinear, type TrialRate } from './nonlinear';
 import { Triplets } from './sparse-solver';
@@ -24,18 +24,18 @@ import {
   beamMass,
   beamElement,
   beamPoint,
+  beamSection,
   type AncfBeamMember,
 } from './ancf-beam-element';
-import {
-  beamMaterial,
-  materialAxes,
-  type AncfBeamElement,
-  type AncfOrthotropicBeamElement,
-} from './ancf-beam-material';
+import { layerAt, prepareLayers, type AncfBeamDefinition } from './ancf-beam-material';
 export type {
   AncfBeamElement,
   AncfOrthotropicBeamElement,
   AncfBeamOrthotropy,
+  AncfLayeredBeamElement,
+  AncfBeamLayer,
+  AncfBeamLayerState,
+  AncfBeamDefinition,
 } from './ancf-beam-material';
 export type { AncfBeamMember } from './ancf-beam-element';
 
@@ -55,7 +55,7 @@ export interface AncfBeamNode {
 }
 export interface AncfBeamOptions {
   readonly nodes: readonly AncfBeamNode[];
-  readonly elements: readonly (AncfBeamElement | AncfOrthotropicBeamElement)[];
+  readonly elements: readonly AncfBeamDefinition[];
   readonly gravity?: readonly number[];
   readonly damping?: number;
 }
@@ -135,22 +135,8 @@ function initialize(options: AncfBeamOptions, sparse: boolean) {
     }
   }
   for (const input of elements as AncfBeamOptions['elements']) {
-    fields('ANCF beam element', input, [
-      'nodes',
-      'length',
-      'width',
-      'height',
-      'young',
-      'poisson',
-      'density',
-      'shearFactorY',
-      'shearFactorZ',
-      'materialFrame',
-      'materialRotation',
-      'orthotropic',
-      'integration',
-      'alphaDamp',
-    ]);
+    requireRecord('ANCF beam element', input);
+    const { height, layers } = prepareLayers(input);
     const ids = input.nodes;
     if (
       !Array.isArray(ids) ||
@@ -169,27 +155,33 @@ function initialize(options: AncfBeamOptions, sparse: boolean) {
     const geometry = {
       materialFrame,
       integration,
-      ...(input.materialRotation === undefined
-        ? {}
-        : { materialAxes: materialAxes(input.materialRotation) }),
       length: scalar(
         'length',
         input.length === undefined ? Math.hypot(...initial[4]!) : input.length
       ),
       width: scalar('width', input.width),
-      height: scalar('height', input.height),
+      height,
     };
     checkBeam(geometry, initial);
-    const { alphaDamp = 0 } = input;
+    // Preserve the existing pointwise fields at the mid-plane. All
+    // integration and through-thickness queries use the actual ply data.
+    const mid = layerAt(layers, 0);
     const e: AncfBeamMember = {
       ...geometry,
       nodes: ids.slice(),
       dofs,
       initial,
-      points: beamPoints(geometry, initial),
-      ...beamMaterial(input),
-      density: scalar('density', input.density),
-      alphaDamp: scalar('alphaDamp', alphaDamp, 'nonNegative'),
+      layers,
+      points: layers.flatMap((m) => beamPoints(geometry, initial, m)),
+      young: mid.young,
+      lambda: mid.lambda,
+      shear: mid.shear,
+      shearY: mid.shearY,
+      shearZ: mid.shearZ,
+      alphaDamp: mid.alphaDamp,
+      density: mid.density,
+      ...(mid.materialAxes ? { materialAxes: mid.materialAxes } : {}),
+      ...(mid.orthotropic ? { orthotropic: mid.orthotropic } : {}),
     };
     const inertia = beamMass(e);
     totalMass += scalar('element mass', inertia.total);
@@ -284,18 +276,10 @@ export function sparseAncfBeamResponse(
   };
 }
 
-/** Position and material tensors at fraction t in [0,1] and normalized
- * transverse coordinates eta and zeta in [-1,1]. Stress is second Piola
- * in material axes. Cauchy stress uses current world axes. */
-export function ancfBeamPoint(s: Model, element: number, t: number, eta = 0, zeta = 0) {
+function queryState(s: Model, element: number, t: number) {
   if (!Number.isSafeInteger(element) || !s.elements[element])
     throw new RangeError('Invalid ANCF beam element');
-  if (
-    scalar('t', t, 'nonNegative') > 1 ||
-    Math.abs(scalar('eta', eta, 'finite')) > 1 ||
-    Math.abs(scalar('zeta', zeta, 'finite')) > 1
-  )
-    throw new RangeError('Point outside ANCF beam element');
+  if (scalar('t', t, 'nonNegative') > 1) throw new RangeError('Point outside ANCF beam element');
   const e = s.elements[element]!;
   const u = beamCoordinates(finite(s.displacement), e.dofs),
     v = beamCoordinates(finite(s.velocity), e.dofs);
@@ -303,7 +287,52 @@ export function ancfBeamPoint(s: Model, element: number, t: number, eta = 0, zet
     e,
     e.initial.map((p, i) => p.map((x, k) => x + u[i]![k]!))
   );
-  const p = beamPoint(e, t, (eta * e.width) / 2, (zeta * e.height) / 2, u, v);
+  return { e, u, v };
+}
+
+/** World section force and moment on a positive-X cut about the current
+ * centerline. Integrates full point stresses in each layer. */
+export function ancfBeamSection(s: Model, element: number, t: number) {
+  const { e, u, v } = queryState(s, element, t);
+  return beamSection(e, t, u, v);
+}
+
+/** Position and material tensors at fraction t in [0,1] and normalized
+ * transverse coordinates eta and zeta in [-1,1]. Stress is second Piola
+ * in material axes. Cauchy stress uses current world axes. */
+export function ancfBeamPoint(s: Model, element: number, t: number, eta = 0, zeta = 0) {
+  return pointAt(s, element, t, eta, zeta);
+}
+
+/** Query a layer by zero-based index from the negative Z face. The
+ * local zeta ranges from -1 at its lower face to 1 at its upper face. */
+export function ancfBeamLayerPoint(
+  s: Model,
+  element: number,
+  layer: number,
+  t: number,
+  eta = 0,
+  zeta = 0
+) {
+  if (!Number.isSafeInteger(layer) || layer < 0) throw new RangeError('Invalid ANCF beam layer');
+  return pointAt(s, element, t, eta, zeta, layer);
+}
+
+function pointAt(s: Model, element: number, t: number, eta: number, zeta: number, index?: number) {
+  if (Math.abs(scalar('eta', eta, 'finite')) > 1 || Math.abs(scalar('zeta', zeta, 'finite')) > 1)
+    throw new RangeError('Point outside ANCF beam element');
+  const { e, u, v } = queryState(s, element, t);
+  let z = (zeta * e.height) / 2;
+  const layer = index === undefined ? layerAt(e.layers, z) : e.layers[index];
+  if (!layer) throw new RangeError('Invalid ANCF beam layer');
+  if (index !== undefined)
+    z =
+      zeta === -1
+        ? layer.bottom
+        : zeta === 1
+          ? layer.top
+          : layer.offset + (zeta * layer.thickness) / 2;
+  const p = beamPoint(e, t, (eta * e.width) / 2, z, u, v, layer);
   const position = xyz.map((k) =>
     p.weights.reduce((sum, w, i) => {
       const j = e.dofs[3 * i + k]!;

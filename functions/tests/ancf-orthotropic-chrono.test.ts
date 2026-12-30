@@ -64,14 +64,7 @@ const materials = [
     shear23: 290000,
   },
 ];
-function options(
-  n: number,
-  alphaDamp: number,
-  index: number,
-  k1 = 0.83,
-  k2 = 0.76,
-  arc = false
-): AncfBeamOptions {
+function options(n: number, alphaDamp: number, index: number, k1 = 0.83, k2 = 0.76, arc = false) {
   return {
     nodes: Array.from({ length: n + 1 }, (_, i) => {
       const t = i / n,
@@ -98,7 +91,7 @@ function options(
       shearFactorY: k2,
       shearFactorZ: k1,
     })),
-  };
+  } satisfies AncfBeamOptions;
 }
 it('matches orthotropic Chrono 3243 strain, stress, restoring forces and consistent inertia under finite twist and shear', () => {
   const table = read('local');

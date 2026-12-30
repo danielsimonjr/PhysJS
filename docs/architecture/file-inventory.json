@@ -1,27 +1,27 @@
 {
-  "totalFiles": 795,
+  "totalFiles": 833,
   "byDisposition": {
-    "reachable": 338,
+    "reachable": 356,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 358,
+    "test": 375,
     "tool": 4,
     "config": 5,
     "bench": 0,
-    "example": 82
+    "example": 85
   },
   "byArea": {
-    "src": 346,
-    "tests": 358,
+    "src": 364,
+    "tests": 375,
     "config": 5,
-    "examples": 82,
+    "examples": 85,
     "tools": 4
   },
   "byPackage": {
-    "(root)": 99,
+    "(root)": 102,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 669
+    "@danielsimonjr/physjs": 704
   },
   "files": [
     {
@@ -183,7 +183,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 418
+      "loc": 434
     },
     {
       "file": "core/src/types/numeric.ts",
@@ -424,6 +424,13 @@
       "loc": 68
     },
     {
+      "file": "examples/coupled-cosserat.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 76
+    },
+    {
       "file": "examples/curved-shell.ts",
       "package": "(root)",
       "area": "examples",
@@ -450,6 +457,13 @@
       "area": "examples",
       "disposition": "example",
       "loc": 35
+    },
+    {
+      "file": "examples/fiber-beam.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 59
     },
     {
       "file": "examples/finite-plastic.ts",
@@ -767,6 +781,13 @@
       "loc": 38
     },
     {
+      "file": "examples/spline-inertia.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 52
+    },
+    {
       "file": "examples/tapered-beam.ts",
       "package": "(root)",
       "area": "examples",
@@ -837,11 +858,25 @@
       "loc": 846
     },
     {
+      "file": "functions/src/box-awake.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 68
+    },
+    {
       "file": "functions/src/box-axis-impulse.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
       "loc": 196
+    },
+    {
+      "file": "functions/src/box-chain-slots.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 114
     },
     {
       "file": "functions/src/box-contact-events.ts",
@@ -862,14 +897,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 324
+      "loc": 337
     },
     {
       "file": "functions/src/box-discovery.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 387
+      "loc": 419
     },
     {
       "file": "functions/src/box-drive-impulse.ts",
@@ -883,7 +918,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 215
+      "loc": 246
     },
     {
       "file": "functions/src/box-filters.ts",
@@ -907,6 +942,13 @@
       "loc": 116
     },
     {
+      "file": "functions/src/box-islands.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 607
+    },
+    {
       "file": "functions/src/box-joint-image.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
@@ -918,14 +960,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1041
+      "loc": 1058
     },
     {
       "file": "functions/src/box-mass.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 511
+      "loc": 520
     },
     {
       "file": "functions/src/box-material.ts",
@@ -960,7 +1002,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 298
+      "loc": 312
     },
     {
       "file": "functions/src/box-queries.ts",
@@ -974,28 +1016,28 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1577
+      "loc": 1685
     },
     {
       "file": "functions/src/box-safety.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 109
+      "loc": 116
     },
     {
       "file": "functions/src/box-sensors.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 191
+      "loc": 245
     },
     {
       "file": "functions/src/box-snapshot.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1377
+      "loc": 1531
     },
     {
       "file": "functions/src/box-wind.ts",
@@ -1031,6 +1073,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 115
+    },
+    {
+      "file": "functions/src/collision/character-box.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 78
     },
     {
       "file": "functions/src/collision/compound-faces.ts",
@@ -1205,7 +1254,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 621
+      "loc": 640
     },
     {
       "file": "functions/src/collision/query-index.ts",
@@ -1373,7 +1422,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 390
+      "loc": 395
     },
     {
       "file": "functions/src/continuum/adaptive.ts",
@@ -1502,11 +1551,25 @@
       "loc": 208
     },
     {
+      "file": "functions/src/continuum/cosserat-fiber.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 402
+    },
+    {
+      "file": "functions/src/continuum/cosserat-matrix.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 228
+    },
+    {
       "file": "functions/src/continuum/cosserat.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 209
+      "loc": 310
     },
     {
       "file": "functions/src/continuum/coupling.ts",
@@ -1654,6 +1717,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 389
+    },
+    {
+      "file": "functions/src/continuum/section-differential.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 39
     },
     {
       "file": "functions/src/continuum/shell-capsule.ts",
@@ -1912,7 +1982,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 593
+      "loc": 698
     },
     {
       "file": "functions/src/continuum/spatial-element.ts",
@@ -1947,28 +2017,35 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 605
+      "loc": 620
     },
     {
       "file": "functions/src/continuum/spline-element.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 310
+      "loc": 309
     },
     {
       "file": "functions/src/continuum/spline-geometry.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 274
+      "loc": 285
+    },
+    {
+      "file": "functions/src/continuum/spline-inertia.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 424
     },
     {
       "file": "functions/src/continuum/spline-rotation.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 123
+      "loc": 125
     },
     {
       "file": "functions/src/continuum/structure.ts",
@@ -2059,7 +2136,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 563
+      "loc": 575
     },
     {
       "file": "functions/src/dynamics/friction-cone.ts",
@@ -2122,7 +2199,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 369
+      "loc": 371
     },
     {
       "file": "functions/src/dynamics/response.ts",
@@ -2311,7 +2388,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 436
+      "loc": 451
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -2339,7 +2416,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 180
+      "loc": 211
     },
     {
       "file": "functions/src/joints/clutch.ts",
@@ -2360,7 +2437,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 884
+      "loc": 891
     },
     {
       "file": "functions/src/joints/mimic.ts",
@@ -2381,7 +2458,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1519
+      "loc": 1520
     },
     {
       "file": "functions/src/joints/settings.ts",
@@ -2402,7 +2479,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 366
+      "loc": 453
     },
     {
       "file": "functions/src/joints/shafts.ts",
@@ -2416,7 +2493,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 240
+      "loc": 366
     },
     {
       "file": "functions/src/joints/transmission.ts",
@@ -2451,7 +2528,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 350
+      "loc": 357
     },
     {
       "file": "functions/src/multibody/contact.ts",
@@ -2465,7 +2542,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 304
+      "loc": 305
     },
     {
       "file": "functions/src/multibody/dynamics.ts",
@@ -2549,7 +2626,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 576
+      "loc": 580
     },
     {
       "file": "functions/src/multibody/spherical.ts",
@@ -2563,7 +2640,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 803
+      "loc": 815
     },
     {
       "file": "functions/src/multibody/warm-start.ts",
@@ -2598,21 +2675,63 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 246
+      "loc": 266
+    },
+    {
+      "file": "functions/src/ros2/chrono.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 154
+    },
+    {
+      "file": "functions/src/ros2/encoding.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 47
+    },
+    {
+      "file": "functions/src/ros2/lifecycle.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 50
     },
     {
       "file": "functions/src/ros2/mcap.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 189
+      "loc": 216
     },
     {
       "file": "functions/src/ros2/messages.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 302
+      "loc": 275
+    },
+    {
+      "file": "functions/src/ros2/rover-drive.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 138
+    },
+    {
+      "file": "functions/src/ros2/rover.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 172
+    },
+    {
+      "file": "functions/src/ros2/services.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 169
     },
     {
       "file": "functions/src/ros2/velocity.ts",
@@ -2738,14 +2857,21 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 259
+      "loc": 282
     },
     {
       "file": "functions/src/tmeasy.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 339
+      "loc": 432
+    },
+    {
+      "file": "functions/src/tmsimple.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 101
     },
     {
       "file": "functions/src/track-drive.ts",
@@ -2818,11 +2944,32 @@
       "loc": 357
     },
     {
+      "file": "functions/src/vehicle-oil.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 105
+    },
+    {
       "file": "functions/src/vehicle-powertrain.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
       "loc": 343
+    },
+    {
+      "file": "functions/src/vehicle-shafts.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 369
+    },
+    {
+      "file": "functions/src/vehicle-spin.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 94
     },
     {
       "file": "functions/src/vehicle-steering.ts",
@@ -2871,7 +3018,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1197
+      "loc": 1410
     },
     {
       "file": "functions/src/wasm-bytes.ts",
@@ -3018,7 +3165,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 482
+      "loc": 484
     },
     {
       "file": "functions/src/world/storage.ts",
@@ -3301,6 +3448,13 @@
       "loc": 208
     },
     {
+      "file": "functions/tests/box-ccd-bodies.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 241
+    },
+    {
       "file": "functions/tests/box-contact-events.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -3378,6 +3532,20 @@
       "loc": 218
     },
     {
+      "file": "functions/tests/box-island-splits.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 167
+    },
+    {
+      "file": "functions/tests/box-islands.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 173
+    },
+    {
       "file": "functions/tests/box-joint-checkpoint.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -3431,7 +3599,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 50
+      "loc": 54
     },
     {
       "file": "functions/tests/box-ordered-replay.test.ts",
@@ -3509,6 +3677,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 155
+    },
+    {
+      "file": "functions/tests/box-sensor-parts.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 212
     },
     {
       "file": "functions/tests/box-sensor-sweep.test.ts",
@@ -3658,6 +3833,20 @@
       "loc": 218
     },
     {
+      "file": "functions/tests/character-clip.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 112
+    },
+    {
+      "file": "functions/tests/character-footprint.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 75
+    },
+    {
       "file": "functions/tests/character-platforms.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -3798,6 +3987,13 @@
       "loc": 268
     },
     {
+      "file": "functions/tests/converter-oil.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 332
+    },
+    {
       "file": "functions/tests/corotational-chrono.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -3817,6 +4013,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 427
+    },
+    {
+      "file": "functions/tests/coupled-cosserat.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 440
     },
     {
       "file": "functions/tests/cubic-sweep.test.ts",
@@ -3880,6 +4083,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 316
+    },
+    {
+      "file": "functions/tests/fiber-beam.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 562
     },
     {
       "file": "functions/tests/finite-plastic-volume.test.ts",
@@ -4533,6 +4743,13 @@
       "loc": 133
     },
     {
+      "file": "functions/tests/ray-vehicle-locks.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 160
+    },
+    {
       "file": "functions/tests/ray-vehicle.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -4628,7 +4845,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 237
+      "loc": 424
+    },
+    {
+      "file": "functions/tests/ros2-chrono.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 118
     },
     {
       "file": "functions/tests/ros2-drive.test.ts",
@@ -4636,6 +4860,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 82
+    },
+    {
+      "file": "functions/tests/ros2-rover.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 178
     },
     {
       "file": "functions/tests/ros2-sensors.test.ts",
@@ -5093,6 +5324,13 @@
       "loc": 316
     },
     {
+      "file": "functions/tests/spline-inertia.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 508
+    },
+    {
       "file": "functions/tests/step.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -5126,6 +5364,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 162
+    },
+    {
+      "file": "functions/tests/thermal-gearbox.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 274
     },
     {
       "file": "functions/tests/timoshenko-chrono.test.ts",
@@ -5168,6 +5413,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 376
+    },
+    {
+      "file": "functions/tests/tmsimple.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 319
     },
     {
       "file": "functions/tests/torque-converter.test.ts",
@@ -5303,11 +5555,25 @@
       "loc": 169
     },
     {
+      "file": "functions/tests/vehicle-shafts.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 299
+    },
+    {
       "file": "functions/tests/vehicle-soil.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
       "loc": 302
+    },
+    {
+      "file": "functions/tests/vehicle-spin.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 276
     },
     {
       "file": "functions/tests/vehicle-steering-chrono.test.ts",
@@ -5538,7 +5804,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 897
+      "loc": 941
     },
     {
       "file": "tests/engine.test.ts",
@@ -5592,6 +5858,6 @@
   ],
   "skippedLinks": [],
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 14 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 1593 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

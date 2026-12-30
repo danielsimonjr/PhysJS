@@ -214,6 +214,7 @@ Provide `shaftGearboxes` in a named scenario, in a multibody model or in a share
 | `selector` | `'auto'`, a forward gear number, 0 for neutral or −1 for reverse. Initially engaged in the selected gear or first for auto. Defaults to auto with shift bands and first otherwise. |
 | `shiftBands` | Required for automatic operation. One nonnegative [downshift, upshift] pair per forward gear in rad/s of input speed relative to the case. |
 | `torqueLimit`, `synchronizerTorque` | Positive input-referred capacities in N m. The synchronizer capacity cannot exceed the fully applied limit. |
+| `thermal` | Optional [friction pack settings](#gearbox-heat-fade-and-wear) shared by all gears. Each pack keeps its own heat and wear. |
 | `syncTolerance` | Speed mismatch allowed for handoff in rad/s, default 10⁻⁶. A small floating-point tolerance applies near zero. |
 | `releaseTime`, `neutralTime`, `engageTime` | Nonnegative opening, open and closing durations in seconds. Default zero. |
 | `minimumHold` | Minimum time in seconds after full engagement before an automatic selection. Default zero. |
@@ -235,7 +236,7 @@ Each substep selects at most one ratio. Linear ramps use the exact mean capacity
 
 For reduction g, the friction row measures slip s = (ωᵢₙ − ωcase) − g (ωₒᵤₜ − ωcase). Its impulse λ is bounded by the current capacity times the step duration. It applies λ × [1, −g, g − 1] to the three ports. These impulses sum to zero including the case. The friction row uses the same constrained response as other loads and stops. In a free assembly with independent inertias the inverse effective inertia is 1/Iᵢₙ + g²/Iₒᵤₜ + (g − 1)²/Icase. A grounded port contributes zero inverse inertia.
 
-Read the sampled `gear`, pending `target`, signed `ratio`, `phase`, `phaseTime`, `selector`, `capacity`, `shiftCount`, `slipSpeed` and `slipWork` alongside port positions, speeds, torques and impulses. Gear 0 and slip 0 denote an open transmission. The counter counts changes of target, including neutral requests. The work estimate accumulates max(0, −λ (s₀ + s₁) / 2) in joules. It equals the kinetic energy lost in an isolated synchronization. Under applied loads or a change of slip direction within one step it is a trapezoidal estimate. There is no pack heating or wear feedback. A rigid reaction covers the last solver substep. A reduced reaction covers the complete accepted step. On a shared bearing `getJointReaction(world, handle, 'shaftGearbox')` isolates gearbox loads. As with a shaft engine, a rigid step uses a private world copy. Checkpoints preserve pending selections, phase time, slip work and reactions, including a partially completed shift.
+Read the sampled `gear`, pending `target`, signed `ratio`, `phase`, `phaseTime`, `selector`, `capacity`, `shiftCount`, `slipSpeed` and `slipWork` alongside port positions, speeds, torques and impulses. Gear 0 and slip 0 denote an open transmission. The counter counts changes of target, including neutral requests. The work estimate accumulates max(0, −λ (s₀ + s₁) / 2) in joules. It equals the kinetic energy lost in an isolated synchronization. Under applied loads or a change of slip direction within one step it is a trapezoidal estimate. With `thermal` this work heats the selected pack. A rigid reaction covers the last solver substep. A reduced reaction covers the complete accepted step. On a shared bearing `getJointReaction(world, handle, 'shaftGearbox')` isolates gearbox loads. As with a shaft engine, a rigid step uses a private world copy. Checkpoints preserve pending selections, phase time, slip work and reactions, including a partially completed shift.
 
 ### Independent gearbox measurements
 
@@ -249,3 +250,38 @@ The native input inertia is 0.22 kg m². Four 0.04 kg m² idlers rotate at [3.5,
 | Engine launch, two upshifts and two loaded downshifts | 720 | 1.68 × 10⁻¹² rad/s | 7.96 × 10⁻¹¹ N m | 1.04 × 10⁻¹⁰ J |
 
 These bounds cover every frame in separate TypeScript, Wasm and reduced runs. The selected gear, target and phase agreed throughout. The native manual and automatic runs accumulated 3568.12 and 343.38 J by the same work estimate. Separate analytical checks cover angular momentum, kinetic energy, direct drive, reversed torque and a free case. This lumped model omits tooth impacts, overlapping power shifts, hydraulic actuation and production shift calibration. The wheel controller's `automatic` settings remain independent.
+
+### Gearbox heat, fade and wear
+
+The [thermal gearbox example](../../examples/thermal-gearbox.yaml) uses the same engine and ratios as the automatic example. Load it in the loop above and check `next.packs` to find which gear absorbed the most energy. To enable this in an existing `shaftGearboxes` entry or a vehicle's `shaftDrive.gearbox`, supply the same [thermal settings as a shaft clutch](TRANSMISSIONS.md#clutch-heat-fade-and-wear).
+
+```yaml
+thermal:
+  heatCapacity: 30
+  ambientTemperature: 22
+  initialTemperature: 26
+  cooling: 8
+  fade: { start: 31, end: 85, minimumFactor: 0.28 }
+  wearEnergy: 22000
+  initialWear: 0.02
+```
+
+One pack serves both synchronization and engagement for each gear. The settings apply to every pack. Each starts at 26 °C and 2% wear in this example. During release the old gear absorbs slip work. During synchronization and engagement the new gear absorbs it. Neutral leaves every pack open. Each pack exchanges heat with a fixed 22 °C reservoir, including when disconnected or another gear is selected. A disabled rigid bearing pauses the shift clock and reports zero available torque while its packs cool.
+
+For each accepted slice, the solver multiplies the mean pressure command in N m by the entering fade factor and the remaining lining fraction. It applies that limit to the input impulse. The computed slip work heats the active pack at uniform power over the slice. An exact exponential update integrates cooling, and cumulative generated heat divided by `wearEnergy` adds to initial wear up to 100%. Cooling restores only the temperature-dependent part of capacity. A shift can stall indefinitely if the target pack cannot overcome the load. Smaller steps resolve rapid slip changes and wear-out more closely.
+
+- `nominalCapacity` and `capacity` are the pressure command and applied limit for the last slice. A reduced model can report reactions averaged across several slices.
+- `packs` lists forward gears in order, followed by reverse if present. Each entry identifies its `gear`, `temperature` in °C, `wear` and `capacityFactor`. The signed `availableLimits` for full engagement and nonnegative `availableSynchronizerTorque` in N m use the updated temperature and wear. They describe what the pack could transmit next if selected.
+- The sum of `generatedHeat` over all packs equals `slipWork`. Each pack's `storedEnergy` relative to ambient equals its initial energy plus `generatedHeat` minus `rejectedHeat`, all in joules. A pack initially below ambient draws heat from the reservoir and can report negative rejected heat.
+- Checkpoints retain every pack across rigid, reduced, shared-shaft and vehicle solves. Omit `thermal` to keep the original constant-capacity gearbox and history layout. The standalone pack has no exchange between gears. A [vehicle oil circuit](VEHICLE.md#oil-circulation-between-converter-and-gear-packs) can connect them to the converter reservoir. The model omits separate cones and dog teeth and friction material calibration.
+
+#### Loaded shift measurements with pack feedback
+
+The [thermal samples](../../functions/tests/fixtures/chrono-thermal-gearbox.csv) and [tests](../../functions/tests/thermal-gearbox.test.ts) repeat both native idler experiments above. Chrono 10 supplies the shaft dynamics, gear constraints and individual clutch reactions. A separate host model computes each pack's slip work from its measured idler and input speeds and `ChShaftsClutch` torque. It advances temperature and rejected heat with 16 fourth-order Runge–Kutta steps per 1/120 s frame. Its fade and wear factor modulates that clutch on the next frame. The thermal law is an independent control, outside Chrono.
+
+| Trajectory | Slip work | Peak speed error | Peak port torque error | Peak temperature error |
+| --- | ---: | ---: | ---: | ---: |
+| Manual with reversal, 320 steps | 4724.93 J | 6.23 × 10⁻¹² rad/s | 5.30 × 10⁻¹¹ N m | 5.55 × 10⁻¹² °C |
+| Automatic under load, 720 steps | 348.76 J | 2.26 × 10⁻¹² rad/s | 7.35 × 10⁻¹¹ N m | 4.09 × 10⁻¹³ °C |
+
+The bounds cover every frame of TypeScript, Wasm and reduced-coordinate replays. Gear, target and phase decisions agreed throughout. In the manual run without feedback, reverse was fully engaged by step 162. With feedback the reverse pack reached 140.93 °C and 20.68% wear by step 228. Its synchronizer limit fell from 88.2 to 20.02 N m. It was still slipping when the driver requested neutral. Reverse absorbed 4109.22 J and third gear absorbed none.

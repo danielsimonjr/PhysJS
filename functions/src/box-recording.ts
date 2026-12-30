@@ -6,7 +6,10 @@ import {
   type BoxSensorState,
   type BoxSensorEvent,
 } from './box-sensors';
+import { PlanarShapePool, type BoxShapeSlots } from './box-chain-slots';
 import { SpatialDiscovery } from './box-discovery';
+import { AwakeOrder } from './box-awake';
+import { BoxIslands, type BoxBodyEvent, type BoxSleepEvent } from './box-islands';
 import { proxyDiscovery, type BoxProxyState } from './box-proxies';
 export type { BoxProxy, BoxProxyState } from './box-proxies';
 import { boxPatchMixer } from './box-patch';
@@ -92,7 +95,14 @@ import {
   type BoxSurface,
   type BoxMixCallback,
 } from './box-material';
-import { BoxMass, chainTranslation, massPose, localGeometry, type BoxBodyFrame } from './box-mass';
+import {
+  BoxMass,
+  chainTranslation,
+  massPose,
+  moveSleepingBody,
+  localGeometry,
+  type BoxBodyFrame,
+} from './box-mass';
 import { BoxJoints } from './box-joints';
 import { requireSlot } from './world/handles';
 import { getAxisLocks, setAxisLocks, setDamping, setGravity, sleepBody } from './world/mobility';
@@ -169,6 +179,8 @@ export interface BoxReplayOptions {
   readonly weldSolver?: 'iterative' | 'box';
   /** Corner ownership for Box2D chains created during replay. Existing bindings are unchanged. */
   readonly cornerPolicy?: ChainCornerPolicy;
+  /** Shape allocation and chain bindings for Box2D segment IDs. */
+  readonly shapeSlots?: BoxShapeSlots;
   /** Box3D positive groups honor all overrides by default. Set 'proxy' to model native target pruning. */
   readonly pairDiscovery?: 'groups' | 'proxy';
   /** Optional Box3D broadphase state supplied by a decoded image or a retained frame. */
@@ -180,6 +192,9 @@ export interface BoxReplayOptions {
   /** 'box' traverses each body's native shape list and target proxy trees.
    * Requires deferred CCD. Implied by sensorTiming 'box'. */
   readonly sweepOrder?: 'legacy' | 'box';
+  /** Opt into frame-wide Box island sleep, wake and body move reports.
+   * Requires deferred CCD and implies sweepOrder 'box'. */
+  readonly sleepOrder?: 'legacy' | 'box';
   /** Retained sweep ordering for physical-only checkpoints. When using
    * sensorTiming 'box' pass sensorState instead, which includes this data. */
   readonly sweepState?: BoxSweepState;
@@ -365,7 +380,8 @@ function newBody(
   r: Payload,
   bodies: Map<bigint, BodyHandle>,
   safety: Map<BodyHandle, number>,
-  fastRotation: Set<BodyHandle>
+  fastRotation: Set<BodyHandle>,
+  islands?: BoxIslands
 ) {
   const type = r.bodyType();
   const position = r.vec(),
@@ -411,9 +427,17 @@ function newBody(
       sleepLinearSpeed: sleepThreshold,
       sleepAngularSpeed: sleepThreshold,
     });
-  if (enabled && !awake && canSleep) sleepBody(world, handle);
+  if (type !== 'dynamic' && islands)
+    islands.registerPassive(
+      handle,
+      canSleep,
+      sleepThreshold,
+      type !== 'static' && enabled && !awake && canSleep
+    );
+  else if (enabled && !awake && canSleep) sleepBody(world, handle);
   if (!recycle) setBodyContactRecycling(world, handle, false);
   bodies.set(id, handle);
+  islands?.observe(handle, id);
   if (allowFastRotation) fastRotation.add(handle);
   if (factor !== undefined) safety.set(handle, factor);
   return handle;
@@ -448,14 +472,21 @@ export function checkSensorTiming(mode: BoxReplayOptions['sensorTiming']) {
 }
 
 export function checkSweepOrder(
-  options: Pick<BoxReplayOptions, 'sweepOrder' | 'sensorTiming' | 'continuousResponse'>
+  options: Pick<
+    BoxReplayOptions,
+    'sweepOrder' | 'sensorTiming' | 'continuousResponse' | 'sleepOrder'
+  >
 ) {
-  const { sweepOrder, sensorTiming, continuousResponse } = options;
+  const { sweepOrder, sensorTiming, continuousResponse, sleepOrder } = options;
+  if (sleepOrder !== undefined && sleepOrder !== 'box' && sleepOrder !== 'legacy')
+    throw new RangeError('invalid Box sleep order');
+  if (sleepOrder === 'box' && sweepOrder === 'legacy')
+    throw new RangeError('Box sleep order requires Box sweep order');
   if (sweepOrder !== undefined && sweepOrder !== 'legacy' && sweepOrder !== 'box')
     throw new RangeError('invalid Box sweep order');
   if (sensorTiming === 'box' && sweepOrder === 'legacy')
     throw new RangeError('Box sensor timing requires Box sweep order');
-  const enabled = sweepOrder === 'box' || sensorTiming === 'box';
+  const enabled = sweepOrder === 'box' || sensorTiming === 'box' || sleepOrder === 'box';
   if (enabled && continuousResponse === 'immediate')
     throw new RangeError('Box sweep order requires deferred CCD');
   return enabled;
@@ -537,6 +568,7 @@ function newChain(
     surfaces.set(h, materials[materials.length === 1 ? 0 : i]!.surface);
   }
   events.edit(handles, { sensor });
+  return handles;
 }
 
 function newShape(
@@ -785,7 +817,8 @@ function frame(
   hints?: SweepPass,
   boxTurn = false,
   mixed = false,
-  sweepTree?: SpatialDiscovery
+  sweepTree?: SpatialDiscovery,
+  islands?: BoxIslands
 ) {
   if (dt <= 0 || count < 1 || count > 1024)
     throw new RangeError('invalid frame time or substep count');
@@ -808,6 +841,7 @@ function frame(
   // reports one set of transitions. Run CCD only after that step.
   if (mixed) {
     advance(world, dt);
+    if (clip) islands?.captureMotion();
     return clip?.() ?? [];
   }
   const bullets =
@@ -836,6 +870,7 @@ function frame(
       );
     else advance(world, dt / count);
   }
+  if (clip) islands?.captureMotion();
   return clip?.() ?? [];
 }
 
@@ -882,7 +917,9 @@ function bodyCommand(
   op: number,
   r: Payload,
   hitSpeedThreshold: number,
-  mixed: boolean
+  mixed: boolean,
+  orderedSweeps: boolean,
+  islands?: BoxIslands
 ) {
   const planar = world.dims === 2;
   const slot = requireSlot(world.bodies, body);
@@ -915,29 +952,44 @@ function bodyCommand(
   }
   if (op === (planar ? 0x39 : 0x37))
     return setBodySolverOptions(world, body, { ccdEnabled: r.flag() });
-  if (op === (planar ? 0x34 : 0x32))
-    return setBodySolverOptions(world, body, { canSleep: r.flag() });
+  if (op === (planar ? 0x34 : 0x32)) {
+    const canSleep = r.flag();
+    if (islands) return islands.configure(body, canSleep);
+    return setBodySolverOptions(world, body, { canSleep });
+  }
   if (op === (planar ? 0x35 : 0x33)) {
     const value = r.number();
+    if (islands) return islands.configure(body, undefined, value);
     return setBodySolverOptions(world, body, { sleepLinearSpeed: value, sleepAngularSpeed: value });
   }
   if (op === (planar ? 0x3a : 0x38)) return setBodyContactRecycling(world, body, r.flag());
   if (op === 0x20) {
     const pose = massPose(masses.frames.get(body), r.vec(), r.rotation());
     masses.inertia.pending.delete(body);
+    if (orderedSweeps && isSleeping(world, body)) return moveSleepingBody(world, slot, pose);
+    const timer = fields.sleepTimer[slot]!;
     setPosition(world, body, pose.position);
-    return setRotation(world, body, pose.rotation);
+    setRotation(world, body, pose.rotation);
+    if (islands) fields.sleepTimer[slot] = timer;
+    return;
   }
   if (op === 0x21) {
     const velocity = r.vec();
-    if (enabled) setLinearVelocity(world, body, velocity);
+    if (enabled && !(orderedSweeps && isSleeping(world, body) && !velocity.some(Boolean)))
+      setLinearVelocity(world, body, velocity);
     return;
   }
-  if (op === 0x22) return masses.type(body, r.bodyType());
+  if (op === 0x22) {
+    const type = r.bodyType();
+    if (type !== getBodyType(world, body) && islands)
+      return islands.retype(body, () => masses.type(body, type));
+    return masses.type(body, type);
+  }
   if (op === 0x23) return r.skipName();
   if (op === 0x24) {
     const velocity = r.angular();
-    if (enabled) setAngularVelocity(world, body, velocity);
+    if (enabled && !(orderedSweeps && isSleeping(world, body) && !velocity.some(Boolean)))
+      setAngularVelocity(world, body, velocity);
     return;
   }
   if (op === 0x25) return targetTransform(world, body, r, masses);
@@ -977,6 +1029,7 @@ function bodyCommand(
   if (code === 0x31) {
     const awake = r.flag();
     if (!enabled) return;
+    if (islands) return islands.setAwake(body, awake);
     return awake ? wakeBody(world, body) : sleepBody(world, body);
   }
   throw new RangeError('unsupported body command');
@@ -989,7 +1042,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const file = open(source);
   if (file.dims !== initial.dims) throw new RangeError('wrong Box recording dimension');
   const world = structuredClone(initial);
-  const bodies = new Map(options.bodies);
+  const sweepState = options.sensorState ?? options.sweepState;
+  const bodies = new Map(options.bodies ?? sweepState?.bodies);
   const masses = new BoxMass(
     world,
     options.bodyFrames,
@@ -1001,7 +1055,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const joints = new BoxJoints(world, masses.frames);
   masses.onReframe = (body) => joints.refresh(body);
   if (options.jointState) joints.restore(options.jointState, false);
-  const chains = new Map(options.chains);
+  const slots = sweepState?.shapeSlots ?? options.shapeSlots;
+  const chains = new Map(options.chains ?? slots?.chains);
   if (new Set(chains.values()).size !== chains.size)
     throw new RangeError('duplicate chain binding');
   for (const [key, handle] of chains)
@@ -1034,7 +1089,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   let afterFrame = 0;
   const shapeParts = new Map<bigint, ColliderHandle[]>();
   const bound = new Set<ColliderHandle>();
-  for (const [key, handles] of options.shapeParts ?? []) {
+  const initialParts =
+    options.shapeParts ?? (slots && [...slots.live].map(([key, h]) => [key, [h]] as const));
+  for (const [key, handles] of initialParts ?? []) {
     if (!key || !handles.length) throw new RangeError('invalid shape binding');
     const body = world.colliders.byHandle.get(handles[0]!)?.body;
     for (const h of handles) {
@@ -1044,6 +1101,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     }
     shapeParts.set(key, [...handles]);
   }
+  const pool = slots && new PlanarShapePool(world, slots, shapeParts, chains);
   for (const callback of [options.frictionCallback, options.restitutionCallback])
     if (callback !== undefined && typeof callback !== 'function')
       throw new TypeError('expected a Box material callback');
@@ -1074,11 +1132,15 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     throw new RangeError('sweep state requires Box sweep order without Box sensor timing');
   const frameSensors = ordered || options.sensorTiming === 'frame-end';
   checkBoxContactSubscriptions(options.contactSubscriptions);
-  const sweepState = options.sensorState ?? options.sweepState;
+  const awake = orderedSweeps ? new AwakeOrder(world, bodies, sweepState) : undefined;
+  const islands =
+    options.sleepOrder === 'box'
+      ? new BoxIslands(world, bodies, awake!, masses.frames, sweepState?.sleep)
+      : undefined;
   const tree = sweepState && sweepDiscovery(world, shapeParts, sweepState);
   const discovery =
     orderedSweeps || (mixed && world.dims === 3)
-      ? new SpatialDiscovery(world, shapeParts, tree, sweepState?.bodyShapes)
+      ? new SpatialDiscovery(world, shapeParts, tree, sweepState?.bodyShapes, awake)
       : undefined;
   const contacts =
     options.contactSubscriptions === 'creation'
@@ -1097,7 +1159,11 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     ? new OrderedSensors(world, shapeParts, events.visitors(), options.sensorState)
     : undefined;
   if (orderedSensors && options.sensorState && !options.sensorVisitors)
-    events.restoreVisitors(orderedSensors.bindings((a, b) => events.wantsSensor(a, b)));
+    events.restoreVisitors(
+      options.sensorState.childVisitors !== undefined
+        ? orderedSensors.restoreChildren(options.sensorState.childVisitors)
+        : orderedSensors.bindings((a, b) => events.wantsSensor(a, b))
+    );
   if (
     options.continuousResponse !== undefined &&
     options.continuousResponse !== 'deferred' &&
@@ -1126,7 +1192,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       return accept;
     });
   const fastRotation = new Set<BodyHandle>();
-  for (const id of options.fastRotation ?? []) {
+  for (const id of options.fastRotation ?? sweepState?.fastRotation ?? []) {
     const handle = bodies.get(id);
     if (handle === undefined) throw new RangeError('invalid fast rotation binding');
     fastRotation.add(handle);
@@ -1134,11 +1200,22 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   let frameDuration = 0,
     passes = 1;
   const safety = new Map<BodyHandle, number>();
-  for (const [id, factor] of options.safetyFactors ?? []) {
-    const body = bodies.get(id);
-    if (world.dims !== 2 || body === undefined || !Number.isFinite(factor) || factor < 0)
-      throw new RangeError('invalid safety factor binding');
-    safety.set(body, factor);
+  for (const source of [sweepState?.safetyFactors, options.safetyFactors])
+    for (const [id, factor] of source ?? []) {
+      const body = bodies.get(id);
+      if (world.dims !== 2 || body === undefined || !Number.isFinite(factor) || factor < 0)
+        throw new RangeError('invalid safety factor binding');
+      safety.set(body, factor);
+    }
+  function motionSettings() {
+    const rotated = new Set<bigint>();
+    const factors = new Map<bigint, number>();
+    for (const [id, body] of bodies) {
+      if (fastRotation.has(body)) rotated.add(id);
+      const factor = safety.get(body);
+      if (factor !== undefined) factors.set(id, factor);
+    }
+    return { fastRotation: rotated, safetyFactors: factors };
   }
   const control = new BoxWorldControl(
     world,
@@ -1192,17 +1269,28 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const sensorHistory = new Map([[0, events.visitors()]]);
   const sensorStateHistory = new Map<number, BoxSensorState>();
   const sweepStateHistory = new Map<number, BoxSweepState>();
+  const shapeSlotHistory = new Map<number, BoxShapeSlots>();
   function recordSweeps(index: number) {
+    const shapeSlots = pool?.checkpoint();
+    if (shapeSlots) {
+      shapeSlotHistory.set(index, shapeSlots);
+      shapeSlotHistory.delete(index - history.capacity);
+    }
     if (!orderedSweeps) return;
     const state: BoxSweepState = {
       dims: world.dims,
       discovery: structuredClone(discovery!.state),
       bodyShapes: discovery!.bodyShapes(),
+      ...(shapeSlots && { shapeSlots }),
+      bodies: new Map(bodies),
+      ...motionSettings(),
+      ...(islands && { sleep: islands.checkpoint() }),
+      awakeBodies: [...awake!.order],
     };
     sweepStateHistory.set(index, state);
     sweepStateHistory.delete(index - history.capacity);
     if (orderedSensors) {
-      sensorStateHistory.set(index, orderedSensors.checkpoint(state));
+      sensorStateHistory.set(index, orderedSensors.checkpoint(state, sensorHistory.get(index)!));
       sensorStateHistory.delete(index - history.capacity);
     }
   }
@@ -1213,7 +1301,12 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   if (proxies) proxyHistory.set(0, proxies.checkpoint());
   const filterHistory = new Map([[0, new Map(shapeFilters)]]);
   const surfaceHistory = new Map([[0, new Map(surfaces)]]);
-  const initialMass = masses.checkpoint();
+  // Restarts spreading the initial snapshot and a later mass checkpoint
+  // must take their native shape allocation from that same later frame.
+  function massCheckpoint() {
+    return { ...masses.checkpoint(), ...(pool && { shapeSlots: pool.checkpoint() }) };
+  }
+  const initialMass = massCheckpoint();
   const massHistory = new Map([[0, initialMass]]);
   const bodyFrameHistory = new Map([[0, initialMass.bodyFrames]]);
   if (new Set(bodies.values()).size !== bodies.size) throw new RangeError('duplicate body binding');
@@ -1234,6 +1327,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     const current = world.solver.options ?? { ...SOLVER_DEFAULTS, warmStart: true, sleeping: true };
     Object.assign(world.solver, { options: { ...current, ...patch } });
     if (patch.warmStart === false) world.solver.cache.clear();
+    if (patch.sleeping === false && islands) islands.wakeAll();
     if (patch.sleeping === false)
       for (let slot = 0; slot < world.bodies.size; slot++)
         if (world.bodies.alive[slot] && world.bodies.fields.asleep[slot]) wakeSlot(world, slot);
@@ -1289,9 +1383,13 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           }
         } else if (op === 0x06) setGravity(world, r.vec());
         else if (op === 0x09) setContactRecycleDistance(world, r.number());
-        else if (op === 0x10) masses.sync(newBody(world, r, bodies, safety, fastRotation));
-        else if (joints.creates(op)) joints.create(op, r, bodies);
+        else if (op === 0x10) {
+          const body = newBody(world, r, bodies, safety, fastRotation, islands);
+          masses.sync(body);
+          awake?.update(body);
+        } else if (joints.creates(op)) joints.create(op, r, bodies, islands);
         else if (op === 0x80) {
+          islands?.begin();
           proxies?.refresh();
           discovery?.prepare();
           if (afterFrame) hints?.nextFrame();
@@ -1312,9 +1410,11 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             hints,
             boxTurn,
             mixed,
-            orderedSweeps ? discovery : undefined
+            orderedSweeps ? discovery : undefined,
+            islands
           );
-          if (frameSensors) events.sampleSensors(afterFrame + 1, crossings);
+          islands?.finish(frameDuration);
+          if (frameSensors) events.sampleSensors(afterFrame + 1, crossings, ordered);
           discovery?.finish();
           masses.inertia.finishFrame();
           const { index } = recordFrame(world, history);
@@ -1342,7 +1442,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           filterHistory.delete(index - history.capacity);
           surfaceHistory.set(index, new Map(surfaces));
           surfaceHistory.delete(index - history.capacity);
-          const state = masses.checkpoint();
+          const state = massCheckpoint();
           massHistory.set(index, state);
           massHistory.delete(index - history.capacity);
           bodyFrameHistory.set(index, state.bodyFrames);
@@ -1351,7 +1451,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           commandsSinceStep = 0;
         } else if (op === 0xf1) hashes.push(r.id());
         else control.command(op, r);
-      } else if (op >= 0x90 && op <= 0xe7) joints.command(op, r);
+      } else if (op >= 0x90 && op <= 0xe7) joints.command(op, r, islands);
       else if (op === (world.dims === 2 ? 0x45 : 0x46) || (op >= 0x50 && op < 0x70)) {
         const id = r.id(),
           handles = shapeParts.get(id);
@@ -1366,6 +1466,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             shapeFilters.delete(h);
             surfaces.delete(h);
           }
+          pool?.drop(id);
           shapeParts.delete(id);
           control.scales.delete(id);
         } else {
@@ -1391,18 +1492,18 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         if (chain === undefined) throw new RangeError('unbound native chain ' + id);
         if (op === 0x71) {
           for (const h of getChainSegments(world, chain)) {
-            // Only segments already present in the image have native shape IDs.
             const key = shapeFilters.get(h)?.shapeId;
-            if (discovery && key !== undefined) {
+            if (key !== undefined) {
+              pool?.drop(key);
               orderedSensors?.detach(key);
-              discovery.detach(shapeParts.get(key)!);
+              discovery?.detach(shapeParts.get(key)!);
             }
             shapeFilters.delete(h);
             surfaces.delete(h);
           }
           removeChain(world, chain);
           chains.delete(id);
-          // An initial chain also has native bindings for its individual segments.
+          // Retire the child shape bindings together with their parent.
           for (const [key, handles] of shapeParts)
             if (!world.colliders.byHandle.has(handles[0]!)) {
               shapeParts.delete(key);
@@ -1429,6 +1530,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
                 if (world.colliders.byHandle.get(handles[0]!)!.body === body)
                   orderedSensors.detach(shapeId);
           }
+          pool?.destroyBody(body);
+          islands?.remove(body);
+          awake?.remove(body);
           discovery?.body(body, 'destroy');
           removeBody(world, body);
           for (const h of shapeFilters.keys())
@@ -1439,6 +1543,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           masses.inertia.pending.delete(body);
           masses.prune();
           fastRotation.delete(body);
+          safety.delete(body);
           bodies.delete(id);
           joints.prune();
           for (const [key, h] of chains) if (!hasChain(world, h)) chains.delete(key);
@@ -1472,10 +1577,11 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             events,
             hitSpeedThreshold
           );
+          pool?.take(handles[0]!, shapeId);
           discovery?.attach(handles, invokeContacts);
           orderedSensors?.attach(shapeId, handles);
         } else if (world.dims === 2 && op === 0x70) {
-          newChain(
+          const handles = newChain(
             masses,
             shapeFilters,
             surfaces,
@@ -1486,6 +1592,15 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             events,
             options.cornerPolicy
           );
+          if (pool)
+            for (const handle of handles) {
+              const key = pool.take(handle);
+              const part = [handle];
+              shapeParts.set(key, part);
+              shapeFilters.set(handle, { ...shapeFilters.get(handle)!, shapeId: key });
+              discovery?.attach(part, false);
+              orderedSensors?.attach(key, part);
+            }
         } else {
           const disable = world.dims === 2 ? 0x36 : 0x34;
           const previous =
@@ -1493,7 +1608,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             (op === 0x22 || op === disable || op === disable + 1)
               ? [isBodyEnabled(world, body), getBodyType(world, body)]
               : undefined;
-          bodyCommand(masses, world, body, op, r, hitSpeedThreshold, mixed);
+          bodyCommand(masses, world, body, op, r, hitSpeedThreshold, mixed, orderedSweeps, islands);
+          islands?.observe(body, id);
+          awake?.update(body);
           if (op === 0x20) discovery?.body(body, 'shift');
           if (
             previous &&
@@ -1528,6 +1645,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     bodies,
     shapes,
     shapeParts,
+    shapeSlotHistory,
     shapeFilters,
     filterHistory,
     proxyHistory,
@@ -1562,15 +1680,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     sensorHistory,
     sensorStateHistory,
     sweepStateHistory,
+    bodyEvents: islands?.reports ?? ([] as BoxBodyEvent[]),
+    sleepEvents: islands?.changes ?? ([] as BoxSleepEvent[]),
     sensorEvents: orderedSensors?.events ?? ([] as BoxSensorEvent[]),
-    fastRotation: new Set(
-      [...bodies].filter(([, body]) => fastRotation.has(body)).map(([id]) => id)
-    ),
-    safetyFactors: new Map(
-      [...bodies].flatMap(([id, body]) =>
-        safety.has(body) ? [[id, safety.get(body)!] as const] : []
-      )
-    ),
+    ...motionSettings(),
     explosionScales: control.scales,
     continuous,
   };

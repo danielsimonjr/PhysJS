@@ -25,8 +25,12 @@ for (const dims of [2, 3] as const) {
       () => {
         const bytes = readFileSync(new URL(filename, directory));
         const { frames } = inspectBoxRecording(bytes);
-        const ts = replayBoxRecording(bytes, { capacity: frames + 1 });
-        const simd = replayBoxRecording(bytes, { capacity: frames + 1, advance: wasm });
+        // This native snapshot starts with sleeping kinematics in a
+        // non-awake solver set, which requires island restoration.
+        const mode = filename.startsWith('island-sleep-4.') ? { sleepOrder: 'box' as const } : {};
+        const options = { ...mode, capacity: frames + 1 };
+        const ts = replayBoxRecording(bytes, options);
+        const simd = replayBoxRecording(bytes, { ...options, advance: wasm });
         expect(ts.history.frames.length).toBe(frames + 1);
         expect(simd.history.frames.length).toBe(frames + 1);
         expect(checksum(simd.world)).toBe(checksum(ts.world));

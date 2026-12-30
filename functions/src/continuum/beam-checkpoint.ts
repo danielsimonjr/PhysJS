@@ -79,7 +79,7 @@ function validate(s: Model, c: SpatialBeamCheckpoint, expected: string) {
     Float64Array
   >;
   validateSpatial(s, data.displacement, data.rotation);
-  validateCosseratHistory(data.plasticHistory);
+  validateCosseratHistory(data.plasticHistory, s.elements);
   const free = new Set(s.free);
   for (const i of free) {
     const start = i - (i % 6) + 3;

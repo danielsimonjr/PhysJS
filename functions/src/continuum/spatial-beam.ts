@@ -1,3 +1,27 @@
+export {
+  cosseratFiberSectionResponse,
+  cosseratFiberProperties,
+  type CosseratFiberMaterial,
+  type CosseratFiberSection,
+  type CosseratFiberResponse,
+  type CosseratFiber,
+  type CosseratFiberLaw,
+} from './cosserat-fiber';
+import { spanLaw } from './cosserat-matrix';
+import {
+  lineInertia,
+  nodalInertias,
+  lumpSpline,
+  beamKinetic,
+  beamInertiaLaw,
+  type LumpedInertia,
+} from './spline-inertia';
+export {
+  spatialBeamMass,
+  type SpatialBeamMass,
+  type DistributedInertia,
+  type LumpedInertia,
+} from './spline-inertia';
 import { splineSpans, splineMass, splineShape, weighted } from './spline-geometry';
 import { prepareSpline, splineElement, splineSection } from './spline-element';
 import type { SplineWorkspace } from './spline-rotation';
@@ -10,6 +34,7 @@ export {
 } from './spline-element';
 import {
   cosseratLaw,
+  cosseratWidth,
   validateCosseratHistory,
   type CosseratBeam,
   type CosseratResponse,
@@ -18,6 +43,7 @@ import { restoreSpatialBeam, type SpatialBeamCheckpoint } from './beam-checkpoin
 export {
   cosseratSectionResponse,
   type CosseratBeam,
+  type CosseratMatrix,
   type CosseratHistory,
   type CosseratPlasticity,
   type CosseratResponse,
@@ -90,8 +116,11 @@ export interface SpatialBeamOptions {
 export interface SpatialBeam extends SpatialState {
   readonly type: 'spatial-beam';
   readonly elements: readonly SpatialMember[];
-  /** Signed then accumulated strain and curvature, twelve numbers per plastic station. */
+  /** Signed then accumulated history per plastic station. Six pairs or one pair per fiber. */
   readonly plasticHistory: Float64Array;
+  /** Independent nodal masses outside the distributed inertia integrals.
+   * Present only when at least one span has consistent mass. */
+  readonly lumpedRemainder?: LumpedInertia[];
 }
 
 /** Computed response of a spatial beam. */
@@ -142,6 +171,8 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
     throw new RangeError('Expected spatial beam elements');
   const members: SpatialMember[] = [];
   let historySize = 0;
+  const deferred: Array<() => void> = [];
+  let lumpedRemainder: LumpedInertia[] | undefined;
   let rotaryProducts: Float64Array | undefined;
   const state = spatialState(options, (points, mass) => {
     let first: Float64Array | undefined;
@@ -153,14 +184,25 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
       const section = spans
         ? { ...beam, nodes: [beam.nodes[0]!, beam.nodes[beam.nodes.length - 1]!] }
         : beam;
-      const { ids, edge, length, basis, transverse, profile } = beamGeometry(section, points);
+      const {
+        ids,
+        edge,
+        length,
+        basis,
+        transverse: shearData,
+        profile,
+      } = beamGeometry(section, points);
+      let transverse = shearData;
       const { young, shear, area, iy, iz, torsion, density } = beam;
-      const stiffness = [young * area, shear * torsion, young * iy, young * iz].map((v) =>
+      let stiffness = [young * area, shear * torsion, young * iy, young * iz].map((v) =>
         scalar('section stiffness', v / length)
       );
       let cosserat;
       if (input !== undefined) {
-        if (!transverse) throw new RangeError('Cosserat members require shearRigidity');
+        if (!transverse && input?.rigidityMatrix === undefined && input?.fiberSection === undefined)
+          throw new RangeError(
+            'Cosserat members require shearRigidity, a rigidityMatrix or a fiberSection'
+          );
         if (
           beam.endSection !== undefined ||
           beam.elasticCenter !== undefined ||
@@ -169,23 +211,37 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
           beam.shearCoupling !== undefined ||
           beam.elasticAngle !== undefined
         )
-          throw new RangeError('Cosserat members require a uniform diagonal elastic section');
+          throw new RangeError(
+            'Use a Cosserat rigidityMatrix for elastic section coupling or taper'
+          );
         cosserat = cosseratLaw(
-          [young * area, ...transverse.rigidity, shear * torsion, young * iy, young * iz],
+          transverse
+            ? [young * area, ...transverse.rigidity, shear * torsion, young * iy, young * iz]
+            : undefined,
           input,
           historySize
         );
+        const matrixData = (C: number[][], L: number) => ({
+          stiffness: [0, 3, 4, 5].map((i) => scalar('matrix stiffness', C[i]![i]! / L)),
+          transverse: beamShear({ ...beam, shearRigidity: [C[1]![1]!, C[2]![2]!] }, L)!,
+        });
         if (spans) {
-          if (profile)
-            throw new RangeError(
-              'Spline beams require centered diagonal inertia from the section geometry'
-            );
+          const line = lineInertia(basis, density, area, iy, iz, profile);
+          if (line.offset.some(Boolean)) first ??= new Float64Array(nodes.length * 3);
           rotaryProducts ??= new Float64Array(nodes.length * 3);
-          for (const { span, nodes: controls, length: L, shares } of spans) {
+          for (const { span, nodes: controls, length: L, shares, massPoints } of spans) {
             span.reference = prepareSpline(span, basis);
-            const law = cosserat.plasticity
-              ? { ...cosserat, plasticity: { ...cosserat.plasticity, offset: historySize } }
-              : cosserat;
+            const local = spanLaw(
+              cosserat,
+              span.interval,
+              spans[0]!.span.interval[0]!,
+              spans[spans.length - 1]!.span.interval[1]!
+            );
+            const law = local.plasticity
+              ? { ...local, plasticity: { ...local.plasticity, offset: historySize } }
+              : local.fiber?.yielding
+                ? { ...local, fiber: { ...local.fiber, offset: historySize } }
+                : local;
             const start = splineShape(span, 0).basis,
               end = splineShape(span, 1).basis;
             const chord = weighted(
@@ -197,17 +253,45 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
               axes: basis,
               chord,
               length: L,
-              stiffness: stiffness.map((x) => scalar('span stiffness', x * (length / L))),
-              transverse: beamShear(beam, L)!,
+              ...(law.rigidityMatrix
+                ? matrixData(law.rigidityMatrix, L)
+                : {
+                    stiffness: stiffness.map((x) => scalar('span stiffness', x * (length / L))),
+                    transverse: beamShear(beam, L)!,
+                  }),
               spline: span,
               cosserat: law,
             });
-            splineMass(controls, span, shares, basis, density, area, iy, iz, mass, rotaryProducts);
-            if (law.plasticity) historySize += 12 * span.stations.length;
+            if (massPoints) {
+              span.consistent = { ...line, stations: massPoints };
+              deferred.push(() =>
+                lumpSpline(controls, span, line, shares, mass, rotaryProducts!, first)
+              );
+            } else if (profile) {
+              lumpSpline(controls, span, line, shares, mass, rotaryProducts, first);
+            } else
+              splineMass(
+                controls,
+                span,
+                shares,
+                basis,
+                density,
+                area,
+                iy,
+                iz,
+                mass,
+                rotaryProducts
+              );
+            historySize += 2 * cosseratWidth(law) * span.stations.length;
           }
           continue;
         }
-        if (cosserat.plasticity) historySize += 12;
+        historySize += 2 * cosseratWidth(cosserat);
+        if (cosserat.rigidityMatrix) {
+          const data = matrixData(cosserat.rigidityMatrix, length);
+          stiffness = data.stiffness;
+          transverse = data.transverse;
+        }
       }
       members.push({
         ...(cosserat && { cosserat }),
@@ -270,11 +354,19 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
         for (let k = 0; k < 6; k++)
           mass[6 * i + k]! += 0.5 * density * length * (k < 3 ? area : iy + iz);
     }
+    // Save all independent node contributions before assembling equivalent
+    // row sums for reporting. The implicit solve never adds those sums twice.
+    if (deferred.length) {
+      first ??= new Float64Array(nodes.length * 3);
+      lumpedRemainder = nodalInertias(mass, rotaryProducts, first);
+      for (const assemble of deferred) assemble();
+    }
     return first;
   });
   const model = {
     ...state,
     elements: members,
+    ...(lumpedRemainder && { lumpedRemainder }),
     plasticHistory: new Float64Array(historySize),
     ...(rotaryProducts && { rotaryProducts: finite(rotaryProducts) }),
   };
@@ -316,8 +408,11 @@ export interface SpatialBeamInertia {
   readonly kinetic: number;
 }
 
-/** Evaluate the world 6 × 6 inertia, momentum and kinetic energy at one node. */
+/** Evaluate the world 6 × 6 inertia, momentum and kinetic energy at one node.
+ * Use spatialBeamMass for beams with a distributed inertia. */
 export function spatialBeamInertia(s: Model, node: number): SpatialBeamInertia {
+  if (s.lumpedRemainder)
+    throw new RangeError('Use spatialBeamMass to evaluate coupled control inertias');
   if (!Number.isSafeInteger(node) || node < 0 || node >= s.mass.length / 6)
     throw new RangeError('Invalid spatial beam node');
   const q = Array.from(s.rotation.subarray(4 * node, 4 * node + 4));
@@ -364,12 +459,15 @@ function transfer(
   history: Float64Array,
   integrate?: (point: CosseratResponse, weight: number) => void
 ) {
-  const law = e.cosserat?.plasticity;
+  const law = e.cosserat;
   if (!law) return;
+  const width = cosseratWidth(law);
+  if (!width) return;
+  const start = law.fiber?.offset ?? law.plasticity!.offset;
   function update(point: CosseratResponse, j: number, w: number) {
-    const offset = law!.offset + 12 * j;
+    const offset = start + 2 * width * j;
     history.set(point.plasticStrain, offset);
-    history.set(point.accumulated, offset + 6);
+    history.set(point.accumulated, offset + width);
     integrate?.(point, w);
   }
   if (r.stations) for (const [j, p] of r.stations.entries()) update(p.cosserat, j, p.weight);
@@ -381,11 +479,12 @@ function assemble(
   displacement: Float64Array,
   rotation: Float64Array,
   add: SpatialAdd,
-  work: SplineWorkspace = new Map()
+  work: SplineWorkspace = new Map(),
+  includeKinetic = true
 ) {
   validateSpatial(s, displacement, rotation);
   const internal = new Float64Array(s.mass.length);
-  validateCosseratHistory(s.plasticHistory);
+  validateCosseratHistory(s.plasticHistory, s.elements);
   const plasticHistory = s.plasticHistory.slice();
   let elastic = 0,
     hardening = 0,
@@ -410,7 +509,11 @@ function assemble(
     elements.push(local.result);
     elastic += local.elastic;
   }
-  const kinetic = spatialKinetic(s, rotation);
+  const kinetic = !includeKinetic
+    ? 0
+    : s.lumpedRemainder
+      ? beamKinetic(s, rotation)
+      : spatialKinetic(s, rotation);
   finite(internal);
   if (![elastic, kinetic, hardening, dissipated, dissipation].every(Number.isFinite))
     throw new RangeError('Non-finite spatial beam response');
@@ -457,16 +560,18 @@ function law(s: Model): SpatialLaw<SpatialMemberResult> {
       predict(u: Float64Array, q: Float64Array) {
         // Emulate the extra plastic excursion observed in implicit Chrono
         // trajectories without admitting arbitrary Newton iterates into history.
-        validateCosseratHistory(work.plasticHistory);
+        validateCosseratHistory(work.plasticHistory, work.elements);
         for (const e of predicted) {
           const point = trial(e, u, q, work.plasticHistory, scratch);
           transfer(e, point.result, work.plasticHistory);
         }
       },
     }),
-    residualOnly: s.elements.some((e) => e.cosserat?.momentRule === 'average'),
+    ...(s.lumpedRemainder && { inertia: beamInertiaLaw(s, scratch) }),
+    residualOnly:
+      !!s.lumpedRemainder || s.elements.some((e) => e.cosserat?.momentRule === 'average'),
     evaluate: (u, q, add) => {
-      const response = assemble(work, u, q, add, scratch);
+      const response = assemble(work, u, q, add, scratch, false);
       return {
         ...response,
         elastic: response.elastic + response.hardening,
@@ -507,7 +612,7 @@ export function solveSpatialBeam(
   return solveSpatial(s, options, law(s));
 }
 
-/** Backward Euler with lumped node inertia and full spatial increments. */
+/** Backward Euler with nodal or distributed inertia and full spatial increments. */
 export function stepSpatialBeam(
   s: SpatialBeam,
   dt: number,
@@ -550,7 +655,7 @@ export function spatialBeamSection(
   const e = s.elements[element];
   if (!Number.isSafeInteger(element) || !e) throw new RangeError('Invalid spatial beam element');
   validateSpatial(s, s.displacement, s.rotation);
-  validateCosseratHistory(s.plasticHistory);
+  validateCosseratHistory(s.plasticHistory, s.elements);
   if (e.spline) return splineSection(e, s.displacement, s.rotation, s.plasticHistory, t);
   const { result, extension } = spatialElement(e, s.displacement, s.rotation, s.plasticHistory);
   const k = 3 * e.nodes[0]!;

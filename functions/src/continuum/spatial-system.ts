@@ -260,7 +260,7 @@ function retract(p: Pose, delta: Float64Array, alpha: number): Pose {
 
 // Left inverse Jacobian of the logarithm. This maps the instantaneous
 // Newton rotation to a change in the total step rotation vector.
-function rotationJacobian(r: number[]) {
+export function rotationJacobian(r: number[]) {
   const angle = Math.hypot(...r);
   if (angle >= Math.PI - 1e-8) throw new InvalidDeformation('Reduce the angular time increment');
   const c =
@@ -281,6 +281,14 @@ function rotationJacobian(r: number[]) {
 export interface SpatialLaw<Result> {
   /** A nonconservative contact law has no energy descent criterion. */
   residualOnly?: boolean;
+  /** Replace nodal inertia and gravity by projected distributed momenta.
+   * The previous state is fixed for the duration of a Newton solve. */
+  inertia?(
+    base: Float64Array,
+    velocity: Float64Array,
+    h: number,
+    gravity: number[]
+  ): (q: Float64Array, motion: Float64Array, residual: Float64Array, add: SpatialAdd) => void;
   evaluate(
     u: Float64Array,
     q: Float64Array,
@@ -355,7 +363,7 @@ export function solveSpatial<Result>(
   }
   const tensor = h && s.rotaryProducts;
   const inertia = s.mass.map((m, i) =>
-    h && !(tensor && i % 6 >= 3) ? (m * (1 / h + s.damping)) / h : 0
+    h && !law.inertia && !(tensor && i % 6 >= 3) ? (m * (1 / h + s.damping)) / h : 0
   );
   finite(inertia);
   let reaction: Float64Array = new Float64Array(n);
@@ -367,14 +375,20 @@ export function solveSpatial<Result>(
     const t = step / steps,
       base = pose;
     const applied = s.load.map((f, i) =>
-      h ? f + (s.mass[i]! * velocity[i]!) / h : f * t + (1 - t) * s.previousLoad[i]!
+      h
+        ? law.inertia
+          ? f
+          : f + (s.mass[i]! * velocity[i]!) / h
+        : f * t + (1 - t) * s.previousLoad[i]!
     );
     const e = s.eccentric;
-    const gravity = e
+    const g = e
       ? Array.from(e.gravity, (v, k) => (h ? v : t * v + (1 - t) * e.previousGravity[k]!))
       : undefined;
+    const distributed = law.inertia?.(base.q, velocity, h, g ?? [0, 0, 0]);
+    const gravity = distributed ? undefined : g;
     const previousRate: number[][] = [];
-    if (h && tensor)
+    if (h && tensor && !distributed)
       for (let i = 0; i < n; i += 6) {
         const omega = Array.from(velocity.subarray(i + 3, i + 6));
         const q = orientation(base.q, i / 6);
@@ -446,7 +460,7 @@ export function solveSpatial<Result>(
               : relativeRotation(trial, base, i / 6)
           );
           const jacobian = rotationJacobian(r);
-          if (tensor)
+          if (tensor && !distributed)
             addRotaryInertia(
               s,
               i,
@@ -483,6 +497,7 @@ export function solveSpatial<Result>(
           const d = firstMoment(s, i / 6, orientation(trial.q, i / 6));
           addMassCoupling(d, i, gravity, internal, add);
         }
+      distributed?.(trial.q, motion, internal, add);
       for (let i = 0; i < n; i++) {
         internal[i]! += inertia[i]! * motion[i]! - external[i]!;
         potential += 0.5 * inertia[i]! * motion[i]! ** 2;

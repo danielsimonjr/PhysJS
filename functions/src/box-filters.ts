@@ -22,7 +22,7 @@ export interface BoxQueryFilter {
 export interface BoxShapeFilter extends BoxQueryFilter {
   readonly groupIndex: number;
   readonly enableCustomFiltering: boolean;
-  /** Unavailable for segments of chains created in the command stream. */
+  /** Unavailable for hand-authored bindings without native shape slots. */
   readonly shapeId?: bigint;
   /** Part of a single Box3D compound. Its triangle children use a different CCD core. */
   readonly compound?: boolean;

@@ -10,14 +10,14 @@ import {
   type TireEnvelopeContact,
   type TireTreadSample,
 } from './tire-envelope';
-import { prepareTMeasy, radialForce, type TMeasyModel } from './tmeasy';
+import { prepareTread, radialForce, type TreadModel } from './tmeasy';
 import type { TireForces } from './tires';
 import type { VehicleOptions } from './vehicle';
 
 /** Wrench from one loaded strip. All forces and moments include its width fraction. */
 export interface VehicleTreadStrip extends TireTreadSample {
   readonly normalLoad: number;
-  /** Mixed tyre and road coefficient before TMeasy clamping. */
+  /** Mixed tyre and road coefficient before road clamping. */
   readonly friction: number;
   /** World force (N) and free couple (N m) applied over the strip's supports. */
   readonly force: readonly number[];
@@ -41,7 +41,7 @@ export interface VehicleTreadState {
 interface TreadInput {
   world: World;
   options: VehicleOptions;
-  model: TMeasyModel;
+  model: TreadModel;
   body: BodyHandle;
   center: Vec;
   axle: Vec;
@@ -132,7 +132,7 @@ export function solveTread({
       deflection: e.depth,
       time: world.time,
     };
-    const law = prepareTMeasy(local, input, [memory[2 * index]!, memory[2 * index + 1]!]);
+    const law = prepareTread(local, input, [memory[2 * index]!, memory[2 * index + 1]!]);
     const full = law.evaluate(input);
     const tire = {
       ...full,

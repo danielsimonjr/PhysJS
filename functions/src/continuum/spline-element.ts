@@ -1,6 +1,7 @@
+import { resultantJets, sectionEnergy } from './section-differential';
 import { quaternionMultiply, quaternionConjugate } from '@danielsimonjr/mathts-functions';
 import { rotationVector } from '../multibody/spherical';
-import { cosseratTrial, type CosseratResponse } from './cosserat';
+import { cosseratTrial, cosseratWidth, type CosseratResponse } from './cosserat';
 import {
   regular,
   splineShape,
@@ -99,8 +100,8 @@ function distributed(
   strain: Vector,
   section: CosseratResponse
 ) {
-  const { combine, scale, variable, cross, unary } = D;
-  const loads = strain.map((v, i) => unary(v, section.stress[i]!, section.tangent[i]!, 0));
+  const { combine, scale, variable, cross } = D;
+  const loads = resultantJets(D, strain, section);
   const world = (i: number) =>
     combine(
       combine(scale(axes[0]!, loads[i]!), scale(axes[1]!, loads[i + 1]!)),
@@ -144,7 +145,7 @@ export function splineElement(
     D.reset(mark);
     const data = sample(shape);
     measure(data, s.reference[j]!);
-    const section = cosseratTrial(law, D.values(data.strain), history, j);
+    const section = cosseratTrial(law, D.values(data.strain), history, j, shape.t);
     const w = shape.weight;
     elastic += w * section.elastic;
     length += w * Math.hypot(...D.values(data.dr));
@@ -167,9 +168,7 @@ export function splineElement(
         for (let k = 0; k < n; k++) tangent[i]![k]! += w * v[k + 1]!;
       }
     } else {
-      let potential = D.variable(0);
-      for (const [i, v] of data.strain.entries())
-        potential = D.linear(potential, D.unary(v, 0, section.stress[i]!, section.tangent[i]!));
+      const potential = sectionEnergy(D, data.strain, section, 1);
       const a = D.actionsFromEnergy(potential, w);
       for (let i = 0; i < n; i++) {
         endActions[i]! += a.endActions[i]!;
@@ -211,7 +210,7 @@ export function splineSection(
   const s = member.spline!,
     law = member.cosserat!;
   const j = s.stations.findIndex((p) => Math.abs(p.t - t) < 1e-13);
-  if (j < 0 && law.plasticity)
+  if (j < 0 && cosseratWidth(law))
     throw new RangeError('Query plastic spline sections at a Gauss station');
   const shape = s.stations[j] ?? splineShape(s, t);
   const { rotations, points, changes } = controls(member, u, q);
@@ -221,7 +220,7 @@ export function splineSection(
   const data = sample(shape);
   measure(data, rest.strain);
   const axes = data.axes.map(D.values);
-  const cosserat = cosseratTrial(law, D.values(data.strain), history, Math.max(0, j));
+  const cosserat = cosseratTrial(law, D.values(data.strain), history, Math.max(0, j), shape.t);
   const d = weighted(shape.basis, changes);
   const a = rotationVector(
     quaternionMultiply(D.values(data.q), quaternionConjugate(rest.rotation))

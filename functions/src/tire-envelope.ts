@@ -5,7 +5,7 @@ import { queryAabb, type QueryFilter } from './collision/queries';
 import { kernelOf } from './collision/shape-kernels';
 import { add, cross, dot, scale, sub, unit, type Vec } from './collision/vector';
 import { fields, scalar, vector } from './continuum/common';
-import { radialForce, type TMeasyModel } from './tmeasy';
+import { radialForce, type TreadModel } from './tmeasy';
 
 /** Prescribed disc in a world with +Y up. */
 export interface TireEnvelopeOptions {
@@ -131,7 +131,7 @@ export function terrain(
   };
 }
 
-export type Suspension = { travel: number; stiffness: number; tire: TMeasyModel };
+export type Suspension = { travel: number; stiffness: number; tire: TreadModel };
 
 /** A force balance can try many common lift values without recasting any rays. */
 function captureProfile(

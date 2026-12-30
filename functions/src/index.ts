@@ -360,7 +360,15 @@ export * from './soil';
 export * from './tracks';
 export * from './hydraulics';
 export * from './hydraulic-step';
-export { tmeasyNormalForce, type TMeasyCurve, type TMeasyModel } from './tmeasy';
+export {
+  tmeasyNormalForce,
+  tmsimpleNormalForce,
+  type TMeasyCurve,
+  type TMeasyModel,
+  type TMsimpleCurve,
+  type TMsimpleModel,
+} from './tmeasy';
+export { estimateTMsimpleTire, type TMsimpleEstimateOptions } from './tmsimple';
 export {
   sampleTireFourPoint,
   type TireFourPointContact,
@@ -378,6 +386,7 @@ export {
 export {
   evaluateTire,
   stepTMeasyTire,
+  stepTMsimpleTire,
   type TireModel,
   type TireInput,
   type TireForces,
@@ -409,6 +418,8 @@ export {
 } from './box-filters';
 export type { BoxContactState } from './box-contact-events';
 export type { BoxSubscriptions } from './box-events';
+export type { BoxIslandState, BoxBodyEvent, BoxSleepEvent } from './box-islands';
+export type { BoxShapeSlots } from './box-chain-slots';
 export type { BoxSensorEvent, BoxSensorState, BoxSweepState } from './box-sensors';
 export type { BoxWorldSettings } from './box-world';
 export {
@@ -429,8 +440,12 @@ export { getBoxBodyPose, type BoxBodyFrame } from './box-mass';
 export type { BoxJointState, BoxJointSettings } from './box-joint-image';
 export { decodeBoxSnapshot, replayBoxRecording } from './box-snapshot';
 export * from './ros2/messages';
+export * from './ros2/chrono';
+export * from './ros2/rover';
+export * from './ros2/rover-drive';
 export * from './ros2/mcap';
 export * from './ros2/bridge';
+export * from './ros2/lifecycle';
 export * from './ros2/velocity';
 export * from './pid';
 export * from './fmi';

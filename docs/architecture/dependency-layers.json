@@ -1697,6 +1697,50 @@
           "applyArticulatedTrackSoil"
         ]
       },
+      "functions/src/box-awake.ts": {
+        "description": "box-awake module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./box-sensors",
+            "imports": [
+              "BoxSweepState"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./dynamics/sleep",
+            "imports": [
+              "isSleeping"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "getBodyType",
+              "hasBody",
+              "isBodyEnabled"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "AwakeOrder"
+        ],
+        "classes": [
+          "AwakeOrder"
+        ]
+      },
       "functions/src/box-axis-impulse.ts": {
         "description": "box-axis-impulse module",
         "externalDependencies": [
@@ -1785,6 +1829,37 @@
         ],
         "constants": [
           "axisPass"
+        ]
+      },
+      "functions/src/box-chain-slots.ts": {
+        "description": "box-chain-slots module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "ChainHandle",
+              "ColliderHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "initialShapeSlots",
+          "PlanarShapePool"
+        ],
+        "classes": [
+          "PlanarShapePool"
+        ],
+        "interfaces": [
+          "BoxShapeSlots"
+        ],
+        "functions": [
+          "initialShapeSlots"
         ]
       },
       "functions/src/box-contact-events.ts": {
@@ -2208,6 +2283,13 @@
             "typeOnly": true
           },
           {
+            "file": "./box-awake",
+            "imports": [
+              "AwakeOrder"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./world/bodies",
             "imports": [
               "getBodyType",
@@ -2346,6 +2428,31 @@
               "BoxContactEvents"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./collision/contacts",
+            "imports": [
+              "colliderProxy"
+            ]
+          },
+          {
+            "file": "./collision/narrowphase",
+            "imports": [
+              "proximity"
+            ]
+          },
+          {
+            "file": "./collision/broadphase",
+            "imports": [
+              "aabbOverlap",
+              "contactAabb"
+            ]
+          },
+          {
+            "file": "./world/handles",
+            "imports": [
+              "activeCollider"
+            ]
           },
           {
             "file": "./world/observations",
@@ -2584,6 +2691,132 @@
           "hasPendingInertia"
         ]
       },
+      "functions/src/box-islands.ts": {
+        "description": "The spatial speed bound uses the sum of absolute contributions to",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionMultiply"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./box-awake",
+            "imports": [
+              "AwakeOrder"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./box-mass",
+            "imports": [
+              "getBoxBodyPose",
+              "BoxBodyFrame"
+            ]
+          },
+          {
+            "file": "./box-safety",
+            "imports": [
+              "boxExtents"
+            ]
+          },
+          {
+            "file": "./collision/contacts",
+            "imports": [
+              "colliderProxy"
+            ]
+          },
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToWorld",
+              "directionToLocal",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "length",
+              "sub",
+              "dot",
+              "neg"
+            ]
+          },
+          {
+            "file": "./dynamics/sleep",
+            "imports": [
+              "isSleeping",
+              "wakeBody"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "getBodyType",
+              "getLinearVelocity",
+              "getAngularVelocity",
+              "isBodyEnabled"
+            ]
+          },
+          {
+            "file": "./world/body-solver",
+            "imports": [
+              "getBodySolverOptions"
+            ]
+          },
+          {
+            "file": "./world/mobility",
+            "imports": [
+              "sleepBody"
+            ]
+          },
+          {
+            "file": "./world/events",
+            "imports": [
+              "emit"
+            ]
+          },
+          {
+            "file": "./world/handles",
+            "imports": [
+              "requireSlot"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "World"
+            ]
+          },
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "SOLVER_DEFAULTS"
+            ]
+          }
+        ],
+        "exports": [
+          "BoxIslands"
+        ],
+        "classes": [
+          "BoxIslands"
+        ],
+        "interfaces": [
+          "BoxIslandState",
+          "BoxBodyEvent",
+          "BoxSleepEvent"
+        ]
+      },
       "functions/src/box-joint-image.ts": {
         "description": "Indexed by the native joint type. Local frames precede these fields. Offsets",
         "externalDependencies": [],
@@ -2651,12 +2884,20 @@
             ]
           },
           {
+            "file": "./box-islands",
+            "imports": [
+              "BoxIslands"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./joints/joints",
             "imports": [
               "buildJointRecord",
               "getJoint",
               "removeJoint",
-              "replaceJoint"
+              "replaceJoint",
+              "unlinkJoint"
             ]
           },
           {
@@ -2825,6 +3066,12 @@
             ]
           },
           {
+            "file": "./world/storage",
+            "imports": [
+              "writeColumn"
+            ]
+          },
+          {
             "file": "./world/mobility",
             "imports": [
               "setBodyType",
@@ -2856,6 +3103,7 @@
         "exports": [
           "nativeMass",
           "massPose",
+          "moveSleepingBody",
           "getBoxBodyPose",
           "localFrame",
           "localGeometry",
@@ -2872,6 +3120,7 @@
         "functions": [
           "nativeMass",
           "massPose",
+          "moveSleepingBody",
           "getBoxBodyPose",
           "localFrame",
           "localGeometry",
@@ -3383,9 +3632,30 @@
             ]
           },
           {
+            "file": "./box-chain-slots",
+            "imports": [
+              "PlanarShapePool",
+              "BoxShapeSlots"
+            ]
+          },
+          {
             "file": "./box-discovery",
             "imports": [
               "SpatialDiscovery"
+            ]
+          },
+          {
+            "file": "./box-awake",
+            "imports": [
+              "AwakeOrder"
+            ]
+          },
+          {
+            "file": "./box-islands",
+            "imports": [
+              "BoxIslands",
+              "BoxBodyEvent",
+              "BoxSleepEvent"
             ]
           },
           {
@@ -3615,6 +3885,7 @@
               "BoxMass",
               "chainTranslation",
               "massPose",
+              "moveSleepingBody",
               "localGeometry",
               "BoxBodyFrame"
             ]
@@ -3808,6 +4079,39 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./box-chain-slots",
+            "imports": [
+              "BoxShapeSlots"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./collision/contacts",
+            "imports": [
+              "colliderProxy"
+            ]
+          },
+          {
+            "file": "./collision/narrowphase",
+            "imports": [
+              "proximity"
+            ]
+          },
+          {
+            "file": "./collision/broadphase",
+            "imports": [
+              "aabbOverlap",
+              "contactAabb"
+            ]
+          },
+          {
+            "file": "./box-islands",
+            "imports": [
+              "BoxIslandState"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./box-proxy-tree",
             "imports": [
               "Discovery"
@@ -3854,6 +4158,19 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./box-chain-slots",
+            "imports": [
+              "initialShapeSlots"
+            ]
+          },
+          {
+            "file": "./box-islands",
+            "imports": [
+              "BoxIslandState"
+            ],
+            "typeOnly": true
+          },
           {
             "file": "./box-sensors",
             "imports": [
@@ -5702,8 +6019,19 @@
             "file": "./tmeasy",
             "imports": [
               "tmeasyNormalForce",
+              "tmsimpleNormalForce",
               "TMeasyCurve",
-              "TMeasyModel"
+              "TMeasyModel",
+              "TMsimpleCurve",
+              "TMsimpleModel"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./tmsimple",
+            "imports": [
+              "estimateTMsimpleTire",
+              "TMsimpleEstimateOptions"
             ],
             "reExport": true
           },
@@ -5734,6 +6062,7 @@
             "imports": [
               "evaluateTire",
               "stepTMeasyTire",
+              "stepTMsimpleTire",
               "TireModel",
               "TireInput",
               "TireForces"
@@ -5804,6 +6133,24 @@
             "file": "./box-events",
             "imports": [
               "BoxSubscriptions"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./box-islands",
+            "imports": [
+              "BoxIslandState",
+              "BoxBodyEvent",
+              "BoxSleepEvent"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./box-chain-slots",
+            "imports": [
+              "BoxShapeSlots"
             ],
             "reExport": true,
             "typeOnly": true
@@ -5905,6 +6252,27 @@
             "reExport": true
           },
           {
+            "file": "./ros2/chrono",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./ros2/rover",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./ros2/rover-drive",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./ros2/mcap",
             "imports": [
               "*"
@@ -5913,6 +6281,13 @@
           },
           {
             "file": "./ros2/bridge",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./ros2/lifecycle",
             "imports": [
               "*"
             ],
@@ -6336,8 +6711,13 @@
           "IslandJob",
           "IslandResult",
           "tmeasyNormalForce",
+          "tmsimpleNormalForce",
           "TMeasyCurve",
           "TMeasyModel",
+          "TMsimpleCurve",
+          "TMsimpleModel",
+          "estimateTMsimpleTire",
+          "TMsimpleEstimateOptions",
           "sampleTireFourPoint",
           "TireFourPointContact",
           "TireFourPointOptions",
@@ -6350,6 +6730,7 @@
           "TireEnvelopeOptions",
           "evaluateTire",
           "stepTMeasyTire",
+          "stepTMsimpleTire",
           "TireModel",
           "TireInput",
           "TireForces",
@@ -6375,6 +6756,10 @@
           "BoxCustomFilter",
           "BoxContactState",
           "BoxSubscriptions",
+          "BoxIslandState",
+          "BoxBodyEvent",
+          "BoxSleepEvent",
+          "BoxShapeSlots",
           "BoxSensorEvent",
           "BoxSensorState",
           "BoxSweepState",
@@ -6721,8 +7106,13 @@
           "* from ./hydraulics",
           "* from ./hydraulic-step",
           "tmeasyNormalForce",
+          "tmsimpleNormalForce",
           "TMeasyCurve",
           "TMeasyModel",
+          "TMsimpleCurve",
+          "TMsimpleModel",
+          "estimateTMsimpleTire",
+          "TMsimpleEstimateOptions",
           "sampleTireFourPoint",
           "TireFourPointContact",
           "TireFourPointOptions",
@@ -6735,6 +7125,7 @@
           "TireEnvelopeOptions",
           "evaluateTire",
           "stepTMeasyTire",
+          "stepTMsimpleTire",
           "TireModel",
           "TireInput",
           "TireForces",
@@ -6761,6 +7152,10 @@
           "BoxCustomFilter",
           "BoxContactState",
           "BoxSubscriptions",
+          "BoxIslandState",
+          "BoxBodyEvent",
+          "BoxSleepEvent",
+          "BoxShapeSlots",
           "BoxSensorEvent",
           "BoxSensorState",
           "BoxSweepState",
@@ -6785,8 +7180,12 @@
           "decodeBoxSnapshot",
           "replayBoxRecording",
           "* from ./ros2/messages",
+          "* from ./ros2/chrono",
+          "* from ./ros2/rover",
+          "* from ./ros2/rover-drive",
           "* from ./ros2/mcap",
           "* from ./ros2/bridge",
+          "* from ./ros2/lifecycle",
           "* from ./ros2/velocity",
           "* from ./pid",
           "* from ./fmi"
@@ -8604,7 +9003,7 @@
             "file": "./tmeasy",
             "imports": [
               "radialForce",
-              "TMeasyModel"
+              "TreadModel"
             ]
           }
         ],
@@ -8731,9 +9130,12 @@
             "file": "./tmeasy",
             "imports": [
               "checkTireRadius",
-              "checkedTMeasy",
-              "prepareTMeasy",
-              "TMeasyModel"
+              "checkedTread",
+              "hasTread",
+              "prepareTread",
+              "TMeasyModel",
+              "TMsimpleModel",
+              "TreadModel"
             ]
           },
           {
@@ -8755,7 +9157,8 @@
           "checkedTire",
           "patchForces",
           "evaluateTire",
-          "stepTMeasyTire"
+          "stepTMeasyTire",
+          "stepTMsimpleTire"
         ],
         "interfaces": [
           "TireInput",
@@ -8765,7 +9168,8 @@
           "checkedTire",
           "patchForces",
           "evaluateTire",
-          "stepTMeasyTire"
+          "stepTMeasyTire",
+          "stepTMsimpleTire"
         ]
       },
       "functions/src/tmeasy.ts": {
@@ -8790,29 +9194,68 @@
             "file": "./tires",
             "imports": [
               "TireForces",
-              "TireInput"
+              "TireInput",
+              "TireModel"
             ],
             "typeOnly": true
           }
         ],
         "workspaceDependencies": [],
         "exports": [
-          "checkedTMeasy",
+          "hasTread",
+          "checkedTread",
           "checkTireRadius",
           "radialForce",
           "tmeasyNormalForce",
-          "prepareTMeasy"
+          "tmsimpleNormalForce",
+          "prepareTread"
         ],
         "interfaces": [
+          "TMsimpleCurve",
           "TMeasyCurve",
-          "TMeasyModel"
+          "TMeasyModel",
+          "TMsimpleModel"
         ],
         "functions": [
-          "checkedTMeasy",
+          "hasTread",
+          "checkedTread",
           "checkTireRadius",
           "radialForce",
           "tmeasyNormalForce",
-          "prepareTMeasy"
+          "tmsimpleNormalForce",
+          "prepareTread"
+        ]
+      },
+      "functions/src/tmsimple.ts": {
+        "description": "Per-unit-load slopes, peak and sliding forces at one and two times",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./tmeasy",
+            "imports": [
+              "checkedTread",
+              "checkTireRadius",
+              "TMsimpleCurve"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "estimateTMsimpleTire"
+        ],
+        "interfaces": [
+          "TMsimpleEstimateOptions"
+        ],
+        "functions": [
+          "estimateTMsimpleTire"
         ]
       },
       "functions/src/track-drive.ts": {
@@ -9888,6 +10331,58 @@
           "columnBodies"
         ]
       },
+      "functions/src/vehicle-oil.ts": {
+        "description": "End and interval-mean temperature increments for a scalar decay mode",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./joints/clutch-thermal",
+            "imports": [
+              "gearboxPack",
+              "packCount"
+            ]
+          },
+          {
+            "file": "./joints/shaft-gearbox",
+            "imports": [
+              "checkGearboxHistory"
+            ]
+          },
+          {
+            "file": "./joints/torque-converter",
+            "imports": [
+              "checkOilHistory"
+            ]
+          },
+          {
+            "file": "./multibody/model",
+            "imports": [
+              "Multibody"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "circulationRate",
+          "circulateOil"
+        ],
+        "interfaces": [
+          "OilCirculation"
+        ],
+        "functions": [
+          "circulationRate",
+          "circulateOil"
+        ]
+      },
       "functions/src/vehicle-powertrain.ts": {
         "description": "vehicle-powertrain module",
         "externalDependencies": [],
@@ -9927,6 +10422,200 @@
           "setPowertrainState",
           "previewPowertrain",
           "advancePowertrain"
+        ]
+      },
+      "functions/src/vehicle-shafts.ts": {
+        "description": "vehicle-shafts module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./joints/clutch",
+            "imports": [
+              "ClutchDescriptor",
+              "ClutchState"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./joints/planetary",
+            "imports": [
+              "PlanetaryDescriptor",
+              "PlanetaryState"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./joints/shaft-engine",
+            "imports": [
+              "ShaftEngineGovernor",
+              "ShaftEngineState"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./joints/shaft-gearbox",
+            "imports": [
+              "checkGearboxHistory",
+              "ShaftGearboxDescriptor",
+              "ShaftGearboxState",
+              "ShaftGearSelector"
+            ]
+          },
+          {
+            "file": "./joints/torque-converter",
+            "imports": [
+              "checkOilHistory",
+              "TorqueConverterMap",
+              "TorqueConverterState"
+            ]
+          },
+          {
+            "file": "./vehicle-oil",
+            "imports": [
+              "circulateOil",
+              "circulationRate",
+              "OilCirculation"
+            ]
+          },
+          {
+            "file": "./multibody/loops",
+            "imports": [
+              "multibodyPlanetaryState"
+            ]
+          },
+          {
+            "file": "./multibody/model",
+            "imports": [
+              "createMultibody",
+              "multibodyClutchState",
+              "multibodyShaftEngineState",
+              "multibodyShaftGearboxState",
+              "multibodyTorqueConverterState",
+              "setMultibodyClutch",
+              "setMultibodyShaftEngine",
+              "setMultibodyShaftGearbox",
+              "Multibody"
+            ]
+          },
+          {
+            "file": "./multibody/step",
+            "imports": [
+              "stepMultibody",
+              "trialState"
+            ]
+          },
+          {
+            "file": "./vehicle",
+            "imports": [
+              "VehicleInput",
+              "VehicleOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "NumericInput"
+            ]
+          }
+        ],
+        "exports": [
+          "createVehicleShaftDrive",
+          "vehicleShaftState",
+          "setVehicleShaftState",
+          "previewVehicleShaftDrive"
+        ],
+        "interfaces": [
+          "VehicleShaftDriveOptions",
+          "VehicleShaftDriveState",
+          "VehicleShaftTelemetry",
+          "VehicleShaftDrive"
+        ],
+        "functions": [
+          "createVehicleShaftDrive",
+          "vehicleShaftState",
+          "setVehicleShaftState",
+          "previewVehicleShaftDrive"
+        ]
+      },
+      "functions/src/vehicle-spin.ts": {
+        "description": "vehicle-spin module",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionExp",
+              "quaternionRotate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "directionToWorld",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "scale",
+              "sub",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./vehicle",
+            "imports": [
+              "VehicleOptions"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "steeredAxis",
+          "initialSpinAxes",
+          "checkedSpinAxes",
+          "spinReaction",
+          "spinTransport"
+        ],
+        "interfaces": [
+          "VehicleSpinReaction",
+          "VehicleSpinTransport"
+        ],
+        "functions": [
+          "steeredAxis",
+          "initialSpinAxes",
+          "checkedSpinAxes",
+          "spinReaction",
+          "spinTransport"
         ]
       },
       "functions/src/vehicle-steering.ts": {
@@ -10484,9 +11173,9 @@
           {
             "file": "./tmeasy",
             "imports": [
-              "prepareTMeasy",
+              "prepareTread",
               "radialForce",
-              "TMeasyModel"
+              "TreadModel"
             ]
           },
           {
@@ -10677,6 +11366,30 @@
             ]
           },
           {
+            "file": "./vehicle-shafts",
+            "imports": [
+              "createVehicleShaftDrive",
+              "previewVehicleShaftDrive",
+              "vehicleShaftState",
+              "setVehicleShaftState",
+              "VehicleShaftDrive",
+              "VehicleShaftDriveOptions",
+              "VehicleShaftDriveState",
+              "VehicleShaftTelemetry"
+            ]
+          },
+          {
+            "file": "./vehicle-spin",
+            "imports": [
+              "checkedSpinAxes",
+              "initialSpinAxes",
+              "steeredAxis",
+              "spinReaction",
+              "spinTransport",
+              "VehicleSpinTransport"
+            ]
+          },
+          {
             "file": "./dynamics/pending-loads",
             "imports": [
               "PendingLoads",
@@ -10687,7 +11400,8 @@
             "file": "./tmeasy",
             "imports": [
               "checkTireRadius",
-              "prepareTMeasy",
+              "hasTread",
+              "prepareTread",
               "radialForce"
             ]
           },
@@ -10828,6 +11542,26 @@
             "reExport": true
           },
           {
+            "file": "./vehicle-spin",
+            "imports": [
+              "VehicleSpinReaction",
+              "VehicleSpinTransport"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-shafts",
+            "imports": [
+              "VehicleShaftDrive",
+              "VehicleShaftDriveOptions",
+              "VehicleShaftDriveState",
+              "VehicleShaftTelemetry"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "./vehicle-telescope",
             "imports": [
               "VehicleTelescope",
@@ -10941,6 +11675,12 @@
           "VehicleStrut",
           "VehicleSuspensionOptions",
           "VehicleSuspensionState",
+          "VehicleSpinReaction",
+          "VehicleSpinTransport",
+          "VehicleShaftDrive",
+          "VehicleShaftDriveOptions",
+          "VehicleShaftDriveState",
+          "VehicleShaftTelemetry",
           "VehicleTelescope",
           "VehicleTelescopeOptions",
           "VehicleTelescopeState",
@@ -10991,6 +11731,12 @@
           "VehicleSuspensionOptions",
           "VehicleSuspensionState",
           "* from ./vehicle-powertrain",
+          "VehicleSpinReaction",
+          "VehicleSpinTransport",
+          "VehicleShaftDrive",
+          "VehicleShaftDriveOptions",
+          "VehicleShaftDriveState",
+          "VehicleShaftTelemetry",
           "VehicleTelescope",
           "VehicleTelescopeOptions",
           "VehicleTelescopeState",
@@ -11371,6 +12117,49 @@
           "chainSettings",
           "acceptChainRay",
           "acceptChainContact"
+        ]
+      },
+      "functions/src/collision/character-box.ts": {
+        "description": "Ordered character contacts for parallel box faces. Unlike the reduced rigid",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./pose",
+            "imports": [
+              "directionToLocal",
+              "pointToLocal",
+              "pointToWorld",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "neg",
+              "scale",
+              "sub",
+              "Vec"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "NumericInput"
+            ]
+          }
+        ],
+        "exports": [
+          "parallelBoxPatch"
+        ],
+        "functions": [
+          "parallelBoxPatch"
         ]
       },
       "functions/src/collision/compound-faces.ts": {
@@ -13001,6 +13790,12 @@
             "imports": [
               "moverSlop",
               "CollisionPlane"
+            ]
+          },
+          {
+            "file": "./character-box",
+            "imports": [
+              "parallelBoxPatch"
             ]
           },
           {
@@ -14722,6 +15517,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./spline-inertia",
+            "imports": [
+              "stageBeamMomenta"
+            ]
+          },
+          {
             "file": "../multibody/spherical",
             "imports": [
               "advanceOrientation",
@@ -16233,11 +17034,139 @@
           "cornerLaw"
         ]
       },
+      "functions/src/continuum/cosserat-fiber.ts": {
+        "description": "Cyclic permutations of (a,b,b), with weights as fractions of triangle area.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./cosserat-matrix",
+            "imports": [
+              "principal",
+              "rigidityMatrix"
+            ]
+          },
+          {
+            "file": "./cosserat",
+            "imports": [
+              "CosseratHistory",
+              "CosseratResponse"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./frame",
+            "imports": [
+              "BeamSectionProperties"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "fiberLaw",
+          "cosseratFiberProperties",
+          "validateFiberHistory",
+          "fiberTrial",
+          "cosseratFiberSectionResponse"
+        ],
+        "interfaces": [
+          "CosseratFiberMaterial",
+          "CosseratFiberSection",
+          "CosseratFiber",
+          "CosseratFiberResponse",
+          "CosseratFiberLaw"
+        ],
+        "functions": [
+          "fiberLaw",
+          "cosseratFiberProperties",
+          "validateFiberHistory",
+          "fiberTrial",
+          "cosseratFiberSectionResponse"
+        ]
+      },
+      "functions/src/continuum/cosserat-matrix.ts": {
+        "description": "Equilibrate forces and moments independently before factoring the",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./cosserat",
+            "imports": [
+              "CosseratLaw",
+              "CosseratResponse"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "principal",
+          "rigidityMatrix",
+          "spanLaw",
+          "matrixTrial"
+        ],
+        "functions": [
+          "principal",
+          "rigidityMatrix",
+          "spanLaw",
+          "matrixTrial"
+        ]
+      },
       "functions/src/continuum/cosserat.ts": {
         "description": "cosserat module",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./cosserat-fiber",
+            "imports": [
+              "fiberLaw",
+              "fiberTrial",
+              "validateFiberHistory",
+              "CosseratFiber",
+              "CosseratFiberSection",
+              "CosseratFiberLaw"
+            ]
+          },
+          {
+            "file": "./cosserat-matrix",
+            "imports": [
+              "matrixTrial",
+              "rigidityMatrix"
+            ]
+          },
           {
             "file": "./spline-geometry",
             "imports": [
@@ -16267,6 +17196,7 @@
         "workspaceDependencies": [],
         "exports": [
           "cosseratLaw",
+          "cosseratWidth",
           "validateCosseratHistory",
           "cosseratTrial",
           "cosseratSectionResponse"
@@ -16280,6 +17210,7 @@
         ],
         "functions": [
           "cosseratLaw",
+          "cosseratWidth",
           "validateCosseratHistory",
           "cosseratTrial",
           "cosseratSectionResponse"
@@ -18240,6 +19171,37 @@
         ],
         "constants": [
           "edges"
+        ]
+      },
+      "functions/src/continuum/section-differential.ts": {
+        "description": "First variation of resultants used in the independent moment transfer.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./beam-differential",
+            "imports": [
+              "beamDifferential",
+              "Vector"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./cosserat",
+            "imports": [
+              "CosseratResponse"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "resultantJets",
+          "sectionEnergy"
+        ],
+        "functions": [
+          "resultantJets",
+          "sectionEnergy"
         ]
       },
       "functions/src/continuum/shell-capsule.ts": {
@@ -21314,6 +22276,46 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./cosserat-fiber",
+            "imports": [
+              "cosseratFiberSectionResponse",
+              "cosseratFiberProperties",
+              "CosseratFiberMaterial",
+              "CosseratFiberSection",
+              "CosseratFiberResponse",
+              "CosseratFiber",
+              "CosseratFiberLaw"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./cosserat-matrix",
+            "imports": [
+              "spanLaw"
+            ]
+          },
+          {
+            "file": "./spline-inertia",
+            "imports": [
+              "lineInertia",
+              "nodalInertias",
+              "lumpSpline",
+              "beamKinetic",
+              "beamInertiaLaw",
+              "LumpedInertia"
+            ]
+          },
+          {
+            "file": "./spline-inertia",
+            "imports": [
+              "spatialBeamMass",
+              "SpatialBeamMass",
+              "DistributedInertia",
+              "LumpedInertia"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./spline-geometry",
             "imports": [
               "splineSpans",
@@ -21361,6 +22363,7 @@
             "file": "./cosserat",
             "imports": [
               "cosseratLaw",
+              "cosseratWidth",
               "validateCosseratHistory",
               "CosseratBeam",
               "CosseratResponse"
@@ -21378,6 +22381,7 @@
             "imports": [
               "cosseratSectionResponse",
               "CosseratBeam",
+              "CosseratMatrix",
               "CosseratHistory",
               "CosseratPlasticity",
               "CosseratResponse"
@@ -21504,6 +22508,17 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "cosseratFiberSectionResponse",
+          "cosseratFiberProperties",
+          "CosseratFiberMaterial",
+          "CosseratFiberSection",
+          "CosseratFiberResponse",
+          "CosseratFiber",
+          "CosseratFiberLaw",
+          "spatialBeamMass",
+          "SpatialBeamMass",
+          "DistributedInertia",
+          "LumpedInertia",
           "BeamSpline",
           "SplineSpan",
           "SplineShape",
@@ -21513,6 +22528,7 @@
           "SplineStation",
           "cosseratSectionResponse",
           "CosseratBeam",
+          "CosseratMatrix",
           "CosseratHistory",
           "CosseratPlasticity",
           "CosseratResponse",
@@ -21534,6 +22550,17 @@
           "spatialBeamSection"
         ],
         "reExported": [
+          "cosseratFiberSectionResponse",
+          "cosseratFiberProperties",
+          "CosseratFiberMaterial",
+          "CosseratFiberSection",
+          "CosseratFiberResponse",
+          "CosseratFiber",
+          "CosseratFiberLaw",
+          "spatialBeamMass",
+          "SpatialBeamMass",
+          "DistributedInertia",
+          "LumpedInertia",
           "BeamSpline",
           "SplineSpan",
           "SplineShape",
@@ -21543,6 +22570,7 @@
           "SplineStation",
           "cosseratSectionResponse",
           "CosseratBeam",
+          "CosseratMatrix",
           "CosseratHistory",
           "CosseratPlasticity",
           "CosseratResponse",
@@ -21587,6 +22615,13 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./section-differential",
+            "imports": [
+              "resultantJets",
+              "sectionEnergy"
+            ]
+          },
           {
             "file": "./spline-geometry",
             "imports": [
@@ -22165,6 +23200,7 @@
           "spatialState",
           "spatialRotation",
           "validateSpatial",
+          "rotationJacobian",
           "solveSpatial",
           "solveSparseSpatial"
         ],
@@ -22177,6 +23213,7 @@
           "spatialState",
           "spatialRotation",
           "validateSpatial",
+          "rotationJacobian",
           "solveSpatial",
           "solveSparseSpatial"
         ]
@@ -22195,6 +23232,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./section-differential",
+            "imports": [
+              "resultantJets",
+              "sectionEnergy"
+            ]
+          },
+          {
             "file": "../multibody/spherical",
             "imports": [
               "rotationVector"
@@ -22204,6 +23248,7 @@
             "file": "./cosserat",
             "imports": [
               "cosseratTrial",
+              "cosseratWidth",
               "CosseratResponse"
             ]
           },
@@ -22301,6 +23346,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./spline-inertia",
+            "imports": [
+              "DistributedInertia"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "../world/validate",
             "imports": [
               "readValue"
@@ -22346,6 +23398,120 @@
           "splineShape",
           "splineSpans",
           "splineMass"
+        ]
+      },
+      "functions/src/continuum/spline-inertia.ts": {
+        "description": "Transport a symmetric Cartesian tensor through a rotation given by",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionMultiply",
+              "quaternionRotate",
+              "CsrMatrix"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./spatial-system",
+            "imports": [
+              "rotationJacobian",
+              "validateSpatial",
+              "SpatialLaw"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "denseTangent",
+              "sparseTangent",
+              "SpatialAdd"
+            ]
+          },
+          {
+            "file": "./tapered-beam",
+            "imports": [
+              "profileLump",
+              "BeamProfile"
+            ]
+          },
+          {
+            "file": "./spline-rotation",
+            "imports": [
+              "differential",
+              "splineFrame",
+              "SplineWorkspace",
+              "Differential"
+            ]
+          },
+          {
+            "file": "./spline-geometry",
+            "imports": [
+              "SplineShape",
+              "SplineSpan"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./spatial-beam",
+            "imports": [
+              "SparseSpatialBeam",
+              "SpatialBeam"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./beam-differential",
+            "imports": [
+              "Vector"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./ancf-beam-kinematics",
+            "imports": [
+              "cross"
+            ]
+          },
+          {
+            "file": "./shell-distance",
+            "imports": [
+              "inner"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "finite",
+              "vector"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "lineInertia",
+          "lumpSpline",
+          "nodalInertias",
+          "beamKinetic",
+          "spatialBeamMass",
+          "stageBeamMomenta",
+          "beamInertiaLaw"
+        ],
+        "interfaces": [
+          "DistributedInertia",
+          "LumpedInertia",
+          "SpatialBeamMass"
+        ],
+        "functions": [
+          "lineInertia",
+          "lumpSpline",
+          "nodalInertias",
+          "beamKinetic",
+          "spatialBeamMass",
+          "stageBeamMomenta",
+          "beamInertiaLaw"
         ]
       },
       "functions/src/continuum/spline-rotation.ts": {
@@ -25410,6 +26576,7 @@
             "directory": "core",
             "imports": [
               "ClutchRecord",
+              "ShaftGearboxRecord",
               "World"
             ]
           }
@@ -25418,9 +26585,12 @@
           "compileThermal",
           "capacityFactor",
           "thermalState",
+          "packState",
           "clutchSlip",
           "exchangeHeat",
           "heatedByRows",
+          "packCount",
+          "gearboxPack",
           "coolDetachedClutches"
         ],
         "interfaces": [
@@ -25431,9 +26601,12 @@
           "compileThermal",
           "capacityFactor",
           "thermalState",
+          "packState",
           "clutchSlip",
           "exchangeHeat",
           "heatedByRows",
+          "packCount",
+          "gearboxPack",
           "coolDetachedClutches"
         ]
       },
@@ -25747,6 +26920,7 @@
         "exports": [
           "addJoint",
           "buildJointRecord",
+          "unlinkJoint",
           "removeJoint",
           "getJoint",
           "updateHingeAngles",
@@ -25781,6 +26955,7 @@
         "functions": [
           "addJoint",
           "buildJointRecord",
+          "unlinkJoint",
           "removeJoint",
           "getJoint",
           "updateHingeAngles",
@@ -26294,7 +27469,7 @@
         ]
       },
       "functions/src/joints/shaft-gearbox.ts": {
-        "description": "Average a linear pressure ramp over the sample, including time held",
+        "description": "History is a single vector so every trial, checkpoint and rollback retains",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -26310,6 +27485,18 @@
             "file": "../world/validate",
             "imports": [
               "readValue"
+            ]
+          },
+          {
+            "file": "./clutch-thermal",
+            "imports": [
+              "capacityFactor",
+              "compileThermal",
+              "exchangeHeat",
+              "packState",
+              "gearboxPack",
+              "packCount",
+              "ClutchThermalOptions"
             ]
           },
           {
@@ -26445,6 +27632,7 @@
             "file": "../continuum/common",
             "imports": [
               "fields",
+              "finite",
               "scalar",
               "vector"
             ]
@@ -26453,6 +27641,13 @@
             "file": "../world/validate",
             "imports": [
               "readValue"
+            ]
+          },
+          {
+            "file": "./clutch-thermal",
+            "imports": [
+              "compileThermal",
+              "ClutchThermalOptions"
             ]
           },
           {
@@ -26484,6 +27679,7 @@
           }
         ],
         "exports": [
+          "checkOilHistory",
           "evaluateTorqueConverter",
           "compileTorqueConverter",
           "converterLoad",
@@ -26499,6 +27695,7 @@
           "TorqueConverterState"
         ],
         "functions": [
+          "checkOilHistory",
           "evaluateTorqueConverter",
           "compileTorqueConverter",
           "converterLoad",
@@ -26737,6 +27934,12 @@
               "fields",
               "scalar",
               "finite"
+            ]
+          },
+          {
+            "file": "../joints/torque-converter",
+            "imports": [
+              "checkOilHistory"
             ]
           },
           {
@@ -29056,6 +30259,23 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./services",
+            "imports": [
+              "cdr",
+              "uint32",
+              "createServiceClient",
+              "Ros2Service"
+            ]
+          },
+          {
+            "file": "./services",
+            "imports": [
+              "Ros2Service"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "./mcap",
             "imports": [
               "ros2Definition",
@@ -29073,8 +30293,12 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "Ros2Service",
           "ROS2_BRIDGE_PROTOCOLS",
           "createRos2Bridge"
+        ],
+        "reExported": [
+          "Ros2Service"
         ],
         "interfaces": [
           "Ros2Socket",
@@ -29087,6 +30311,169 @@
         ],
         "constants": [
           "ROS2_BRIDGE_PROTOCOLS"
+        ]
+      },
+      "functions/src/ros2/chrono.ts": {
+        "description": "Chrono 10 ChROSBodyHandler conventions. Pose and linear quantities use world axes.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../hydraulics",
+            "imports": [
+              "HydraulicMotion",
+              "HydraulicState"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "../vehicle",
+            "imports": [
+              "VehicleInput"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "../collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToLocal"
+            ]
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getLinearVelocity",
+              "getAngularVelocity"
+            ]
+          },
+          {
+            "file": "./encoding",
+            "imports": [
+              "encode",
+              "stamped",
+              "vector",
+              "writePose"
+            ]
+          },
+          {
+            "file": "./writer",
+            "imports": [
+              "Writer"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./services",
+            "imports": [
+              "cdr"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "ros2BodyState",
+          "ros2ActuatorState",
+          "ros2CraneState",
+          "ros2DriverInputs",
+          "readRos2DriverInputs",
+          "ros2VehicleInput"
+        ],
+        "interfaces": [
+          "Ros2BodyAcceleration",
+          "Ros2DriverInputs"
+        ],
+        "functions": [
+          "ros2BodyState",
+          "ros2ActuatorState",
+          "ros2CraneState",
+          "ros2DriverInputs",
+          "readRos2DriverInputs",
+          "ros2VehicleInput"
+        ]
+      },
+      "functions/src/ros2/encoding.ts": {
+        "description": "encoding module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/pose",
+            "imports": [
+              "Pose"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./messages",
+            "imports": [
+              "Ros2Message",
+              "Ros2Type"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./writer",
+            "imports": [
+              "Writer"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "encode",
+          "frame",
+          "stamped",
+          "vector",
+          "writePose"
+        ],
+        "functions": [
+          "encode",
+          "frame",
+          "stamped",
+          "vector",
+          "writePose"
+        ]
+      },
+      "functions/src/ros2/lifecycle.ts": {
+        "description": "lifecycle module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./writer",
+            "imports": [
+              "Writer"
+            ]
+          },
+          {
+            "file": "./services",
+            "imports": [
+              "cdr"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "ros2GetState",
+          "ros2ChangeState",
+          "readRos2State",
+          "readRos2ChangeState"
+        ],
+        "functions": [
+          "ros2GetState",
+          "ros2ChangeState",
+          "readRos2State",
+          "readRos2ChangeState"
         ]
       },
       "functions/src/ros2/mcap.ts": {
@@ -29172,6 +30559,17 @@
             "file": "./writer",
             "imports": [
               "Writer"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./encoding",
+            "imports": [
+              "encode",
+              "frame",
+              "stamped",
+              "vector",
+              "writePose"
             ]
           }
         ],
@@ -29217,6 +30615,174 @@
           "ros2JointState",
           "ros2Twist",
           "readRos2Twist"
+        ]
+      },
+      "functions/src/ros2/rover-drive.ts": {
+        "description": "rover-drive module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../dynamics/pending-loads",
+            "imports": [
+              "PendingLoads"
+            ]
+          },
+          {
+            "file": "../joints/joints",
+            "imports": [
+              "getJointCoordinate",
+              "getJoint"
+            ]
+          },
+          {
+            "file": "../urdf",
+            "imports": [
+              "UrdfRobot"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "../urdf-motor",
+            "imports": [
+              "prepareUrdfMotor",
+              "UrdfMotorCommand"
+            ]
+          },
+          {
+            "file": "./rover",
+            "imports": [
+              "readRos2RassorDriver",
+              "readRos2ViperControl"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "ros2ViperState",
+          "ros2ViperTorques",
+          "applyRos2RassorDriver",
+          "applyRos2ViperDriver"
+        ],
+        "interfaces": [
+          "Ros2RassorJoints",
+          "Ros2ViperJoints",
+          "Ros2ViperState"
+        ],
+        "functions": [
+          "ros2ViperState",
+          "ros2ViperTorques",
+          "applyRos2RassorDriver",
+          "applyRos2ViperDriver"
+        ]
+      },
+      "functions/src/ros2/rover.ts": {
+        "description": "rover module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./encoding",
+            "imports": [
+              "encode",
+              "vector",
+              "writePose"
+            ]
+          },
+          {
+            "file": "./services",
+            "imports": [
+              "cdr"
+            ]
+          },
+          {
+            "file": "./writer",
+            "imports": [
+              "Writer"
+            ]
+          },
+          {
+            "file": "../collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToLocal"
+            ]
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getLinearVelocity",
+              "getAngularVelocity"
+            ]
+          },
+          {
+            "file": "./chrono",
+            "imports": [
+              "Ros2BodyAcceleration"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "ros2ViperDriver",
+          "ros2ViperControl",
+          "ros2RassorDriver",
+          "ros2RoverState",
+          "readRos2ViperDriver",
+          "readRos2ViperControl",
+          "readRos2RassorDriver"
+        ],
+        "interfaces": [
+          "Ros2ViperDriver",
+          "Ros2ViperControl",
+          "Ros2RoverSpeed",
+          "Ros2RassorDriver"
+        ],
+        "functions": [
+          "ros2ViperDriver",
+          "ros2ViperControl",
+          "ros2RassorDriver",
+          "ros2RoverState",
+          "readRos2ViperDriver",
+          "readRos2ViperControl",
+          "readRos2RassorDriver"
+        ]
+      },
+      "functions/src/ros2/services.ts": {
+        "description": "services module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./mcap",
+            "imports": [
+              "validateRos2Topic"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "uint32",
+          "cdr",
+          "createServiceClient"
+        ],
+        "interfaces": [
+          "Ros2Service"
+        ],
+        "functions": [
+          "uint32",
+          "cdr",
+          "createServiceClient"
         ]
       },
       "functions/src/ros2/velocity.ts": {
@@ -31537,6 +33103,7 @@
     "typeOnly": [
       {
         "members": [
+          "functions/src/box-awake.ts",
           "functions/src/box-axis-impulse.ts",
           "functions/src/box-contact-events.ts",
           "functions/src/box-contacts.ts",
@@ -31547,6 +33114,7 @@
           "functions/src/box-filters.ts",
           "functions/src/box-geometry.ts",
           "functions/src/box-inertia.ts",
+          "functions/src/box-islands.ts",
           "functions/src/box-joints.ts",
           "functions/src/box-mass.ts",
           "functions/src/box-material.ts",
@@ -31609,10 +33177,10 @@
           "functions/src/world/voxels.ts"
         ],
         "cycle": [
-          "functions/src/box-axis-impulse.ts",
-          "functions/src/dynamics/solver.ts",
-          "functions/src/dynamics/box-planar.ts",
-          "functions/src/box-axis-impulse.ts"
+          "functions/src/box-awake.ts",
+          "functions/src/box-sensors.ts",
+          "functions/src/box-islands.ts",
+          "functions/src/box-awake.ts"
         ]
       },
       {
@@ -31643,9 +33211,16 @@
       {
         "members": [
           "functions/src/continuum/beam-checkpoint.ts",
+          "functions/src/continuum/cosserat-fiber.ts",
+          "functions/src/continuum/cosserat-matrix.ts",
+          "functions/src/continuum/cosserat.ts",
+          "functions/src/continuum/section-differential.ts",
           "functions/src/continuum/spatial-beam.ts",
           "functions/src/continuum/spatial-element.ts",
-          "functions/src/continuum/spline-element.ts"
+          "functions/src/continuum/spline-element.ts",
+          "functions/src/continuum/spline-geometry.ts",
+          "functions/src/continuum/spline-inertia.ts",
+          "functions/src/continuum/spline-rotation.ts"
         ],
         "cycle": [
           "functions/src/continuum/beam-checkpoint.ts",
@@ -31772,7 +33347,18 @@
           "functions/src/urdf-coupled.ts",
           "functions/src/urdf-motor.ts",
           "functions/src/urdf-transmission.ts",
-          "functions/src/urdf.ts"
+          "functions/src/urdf.ts",
+          "functions/src/vehicle-axle.ts",
+          "functions/src/vehicle-cardan.ts",
+          "functions/src/vehicle-column.ts",
+          "functions/src/vehicle-oil.ts",
+          "functions/src/vehicle-shafts.ts",
+          "functions/src/vehicle-spin.ts",
+          "functions/src/vehicle-steering.ts",
+          "functions/src/vehicle-suspension.ts",
+          "functions/src/vehicle-telescope.ts",
+          "functions/src/vehicle-tread.ts",
+          "functions/src/vehicle.ts"
         ],
         "cycle": [
           "functions/src/continuum/soft-axial-overlap.ts",
@@ -31831,6 +33417,17 @@
       },
       {
         "members": [
+          "functions/src/ros2/encoding.ts",
+          "functions/src/ros2/messages.ts"
+        ],
+        "cycle": [
+          "functions/src/ros2/encoding.ts",
+          "functions/src/ros2/messages.ts",
+          "functions/src/ros2/encoding.ts"
+        ]
+      },
+      {
+        "members": [
           "functions/src/soil-flow.ts",
           "functions/src/soil-geometry.ts",
           "functions/src/soil-layers.ts",
@@ -31851,23 +33448,6 @@
           "functions/src/tires.ts",
           "functions/src/tmeasy.ts",
           "functions/src/tires.ts"
-        ]
-      },
-      {
-        "members": [
-          "functions/src/vehicle-axle.ts",
-          "functions/src/vehicle-cardan.ts",
-          "functions/src/vehicle-column.ts",
-          "functions/src/vehicle-steering.ts",
-          "functions/src/vehicle-suspension.ts",
-          "functions/src/vehicle-telescope.ts",
-          "functions/src/vehicle-tread.ts",
-          "functions/src/vehicle.ts"
-        ],
-        "cycle": [
-          "functions/src/vehicle-axle.ts",
-          "functions/src/vehicle-suspension.ts",
-          "functions/src/vehicle-axle.ts"
         ]
       }
     ]
@@ -31926,7 +33506,9 @@
         "functions/bun-test-preload.ts",
         "functions/src/acquisition.ts",
         "functions/src/articulated-track.ts",
+        "functions/src/box-awake.ts",
         "functions/src/box-axis-impulse.ts",
+        "functions/src/box-chain-slots.ts",
         "functions/src/box-contact-events.ts",
         "functions/src/box-contacts.ts",
         "functions/src/box-continuous.ts",
@@ -31936,6 +33518,7 @@
         "functions/src/box-filters.ts",
         "functions/src/box-geometry.ts",
         "functions/src/box-inertia.ts",
+        "functions/src/box-islands.ts",
         "functions/src/box-joint-image.ts",
         "functions/src/box-joints.ts",
         "functions/src/box-mass.ts",
@@ -31982,6 +33565,7 @@
         "functions/src/tire-four-point.ts",
         "functions/src/tires.ts",
         "functions/src/tmeasy.ts",
+        "functions/src/tmsimple.ts",
         "functions/src/track-drive.ts",
         "functions/src/tracks.ts",
         "functions/src/urdf-coupled.ts",
@@ -31992,7 +33576,10 @@
         "functions/src/vehicle-axle.ts",
         "functions/src/vehicle-cardan.ts",
         "functions/src/vehicle-column.ts",
+        "functions/src/vehicle-oil.ts",
         "functions/src/vehicle-powertrain.ts",
+        "functions/src/vehicle-shafts.ts",
+        "functions/src/vehicle-spin.ts",
         "functions/src/vehicle-steering.ts",
         "functions/src/vehicle-stops.ts",
         "functions/src/vehicle-suspension.ts",
@@ -32011,6 +33598,7 @@
         "functions/src/collision/broadphase.ts",
         "functions/src/collision/chain-patch.ts",
         "functions/src/collision/chain.ts",
+        "functions/src/collision/character-box.ts",
         "functions/src/collision/compound-faces.ts",
         "functions/src/collision/contact-simplex.ts",
         "functions/src/collision/contacts.ts",
@@ -32083,6 +33671,8 @@
         "functions/src/continuum/cohesive.ts",
         "functions/src/continuum/common.ts",
         "functions/src/continuum/corotational.ts",
+        "functions/src/continuum/cosserat-fiber.ts",
+        "functions/src/continuum/cosserat-matrix.ts",
         "functions/src/continuum/cosserat.ts",
         "functions/src/continuum/coupling.ts",
         "functions/src/continuum/drucker-prager.ts",
@@ -32105,6 +33695,7 @@
         "functions/src/continuum/plastic.ts",
         "functions/src/continuum/probe-coupling.ts",
         "functions/src/continuum/quadratic-tetra.ts",
+        "functions/src/continuum/section-differential.ts",
         "functions/src/continuum/shell-capsule.ts",
         "functions/src/continuum/shell-contact.ts",
         "functions/src/continuum/shell-coupling.ts",
@@ -32149,6 +33740,7 @@
         "functions/src/continuum/spatial-system.ts",
         "functions/src/continuum/spline-element.ts",
         "functions/src/continuum/spline-geometry.ts",
+        "functions/src/continuum/spline-inertia.ts",
         "functions/src/continuum/spline-rotation.ts",
         "functions/src/continuum/structure.ts",
         "functions/src/continuum/tapered-beam.ts",
@@ -32251,8 +33843,14 @@
       "name": "Functions/ros2",
       "files": [
         "functions/src/ros2/bridge.ts",
+        "functions/src/ros2/chrono.ts",
+        "functions/src/ros2/encoding.ts",
+        "functions/src/ros2/lifecycle.ts",
         "functions/src/ros2/mcap.ts",
         "functions/src/ros2/messages.ts",
+        "functions/src/ros2/rover-drive.ts",
+        "functions/src/ros2/rover.ts",
+        "functions/src/ros2/services.ts",
         "functions/src/ros2/velocity.ts",
         "functions/src/ros2/writer.ts"
       ]

@@ -2,6 +2,8 @@
 
 `stepAdaptive(model, dt, options)` advances [spatial beams](SPATIAL_BEAMS.md), [spatial shells](SPATIAL_SHELLS.md) and [their sparse versions](SPARSE_SPATIAL.md) by a requested interval in seconds. It chooses internal step sizes by comparing a full step with two half steps. The same version 1 JSON and YAML scenarios work with either fixed or adaptive integration. Pass the integration controls at the call site.
 
+On beams with [consistent spline inertia](SPLINE_INERTIA.md), the second SDIRK stage extrapolates linear and angular momenta at the mass integration points. This preserves the coupling between controls. A beam with plastic history uses adaptive backward Euler.
+
 Run `bun run build` followed by `bun examples/adaptive-spatial.ts`. The [example](../../examples/adaptive-spatial.ts) applies combined force and torque to a [beam](../../examples/spatial-beam.yaml), then solves a separate [four-panel strip](../../examples/sparse-spatial-shell.json).
 
 ```ts

@@ -200,8 +200,10 @@ function product(matrix: number[][], v: Vec) {
 function response(m: BodyMassProperties, arm: Vec, direction: Vec, lateral: boolean) {
   const moment = cross(arm, direction);
   const spin = product(m.effectiveWorldInverseInertia, moment);
-  const linear = direction.reduce((s, x, i) => s + x * x * m.effectiveInverseMass[i]!, 0);
-  return linear + dot(lateral ? spin : moment, spin);
+  // Rapier computes a tire demand with the scalar inverse mass even on
+  // partially constrained bodies. Apply the axis locks to the resulting
+  // velocity change below, keeping the rotational term projected here.
+  return m.inverseMass + dot(lateral ? spin : moment, spin);
 }
 
 /** Apply wheel impulses to the chassis before stepping the world. */

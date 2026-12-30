@@ -1,0 +1,40 @@
+version: 1
+world: { dims: 2, gravity: [0, 0], solver: { iterations: 24 } }
+assets:
+  - { id: ground, body: { type: static } }
+  - { id: input, body: { type: dynamic, mass: 1, inertia: [0.22] } }
+  - { id: output, body: { type: dynamic, mass: 1, inertia: [3.4676] } }
+instances:
+  - { id: ground, asset: ground }
+  - { id: input, asset: input, position: [-1, 0] }
+  - { id: output, asset: output, position: [1, 0] }
+joints:
+  - { id: input, type: revolute, bodyA: ground, bodyB: input, anchorA: [-1, 0] }
+  - { id: output, type: revolute, bodyA: ground, bodyB: output, anchorA: [1, 0] }
+shaftEngines:
+  - id: motor
+    ports: [input, { fixed: true }]
+    torqueCurve: [[0, 44], [160, 44]]
+    throttle: 1
+shaftGearboxes:
+  - id: box
+    ports: [input, output, { fixed: true }]
+    gears: [3.5, 2, 1.2]
+    reverseRatio: 3
+    selector: auto
+    shiftBands: [[0, 55], [23, 70], [30, 100]]
+    torqueLimit: 160
+    synchronizerTorque: 90
+    syncTolerance: 0.02
+    releaseTime: 0.021
+    neutralTime: 0.0125
+    engageTime: 0.04
+    minimumHold: 0.15
+    thermal:
+      heatCapacity: 30
+      ambientTemperature: 22
+      initialTemperature: 26
+      cooling: 8
+      fade: { start: 31, end: 85, minimumFactor: 0.28 }
+      wearEnergy: 22000
+      initialWear: 0.02

@@ -5,8 +5,9 @@ import type {
   TorqueConverterRecord,
   World,
 } from '@danielsimonjr/physjs-core';
-import { fields, scalar, vector } from '../continuum/common';
+import { fields, finite, scalar, vector } from '../continuum/common';
 import { readValue } from '../world/validate';
+import { compileThermal, type ClutchThermalOptions } from './clutch-thermal';
 import { getJointCoordinate } from './joints';
 import { rotaryPort, shaftJoints, shaftPorts, wakeShafts } from './shafts';
 
@@ -17,6 +18,13 @@ export interface TorqueConverterMap {
   readonly torqueRatio: readonly NumericInput[];
   /** Use pump speed as in Chrono 10 (default), or speed relative to the stator, for capacity. */
   readonly speedReference?: 'pump' | 'stator';
+  /** Oil reservoir, cooler and optional [°C, multiplier of K] calibration. */
+  readonly thermal?: Pick<
+    ClutchThermalOptions,
+    'heatCapacity' | 'initialTemperature' | 'ambientTemperature' | 'cooling'
+  > & {
+    readonly capacityScale?: readonly NumericInput[];
+  };
 }
 
 export interface TorqueConverterDescriptor<Port = string> extends TorqueConverterMap {
@@ -41,6 +49,16 @@ export interface TorqueConverterFlow {
 
 export interface TorqueConverterState extends TorqueConverterFlow {
   readonly enabled: boolean;
+  /** End oil temperature in °C, multiplier of K and cumulative energies in J. */
+  readonly thermal?: {
+    readonly temperature: number;
+    readonly capacityScale: number;
+    readonly storedEnergy: number;
+    readonly generatedHeat: number;
+    readonly rejectedHeat: number;
+    /** Signed heat sent to the gearbox by vehicle oil circulation. */
+    readonly gearboxHeat: number;
+  };
   readonly positions: number[];
   readonly speeds: number[];
   /** Signed angular impulses and applied mean torques over the last accepted solve. */
@@ -49,7 +67,73 @@ export interface TorqueConverterState extends TorqueConverterFlow {
 }
 
 type Curve = TorqueConverterRecord['capacityFactor'];
-type MapData = Pick<TorqueConverterRecord, 'capacityFactor' | 'torqueRatio' | 'speedReference'>;
+type MapData = Pick<
+  TorqueConverterRecord,
+  'capacityFactor' | 'torqueRatio' | 'speedReference' | 'thermal'
+>;
+type Oil = NonNullable<TorqueConverterRecord['thermal']>;
+
+function compileOil(thermal: NonNullable<TorqueConverterMap['thermal']>): Oil {
+  fields('converter thermal', thermal, [
+    'heatCapacity',
+    'initialTemperature',
+    'ambientTemperature',
+    'cooling',
+    'capacityScale',
+  ]);
+  const { capacityScale, ...rest } = thermal;
+  const { heatCapacity, ambientTemperature, cooling, state } = compileThermal(rest);
+  const points: [number, number][] = [];
+  if (capacityScale !== undefined) {
+    if (!Array.isArray(capacityScale) || capacityScale.length < 2)
+      throw new TypeError('capacityScale needs at least two samples');
+    for (const pair of capacityScale) {
+      const [x, y] = readValue('capacityScale', pair, { components: 2, rule: 'finite' });
+      if (x! < -273.15 || y! <= 0 || (points.length && x! <= points.at(-1)![0]))
+        throw new RangeError('expected increasing temperatures and positive capacityScale');
+      points.push([x!, y!]);
+    }
+  }
+  return {
+    heatCapacity,
+    ambientTemperature,
+    cooling,
+    initialEnergy: state[0]!,
+    ...(points.length && { capacityScale: points }),
+    state: new Float64Array([state[0]!, 0, 0, 0]),
+  };
+}
+
+function oilTemperature(oil: Oil) {
+  return oil.ambientTemperature + oil.state[0]! / oil.heatCapacity;
+}
+function oilScale(oil: Oil) {
+  const curve = oil.capacityScale;
+  if (!curve) return 1;
+  const t = oilTemperature(oil);
+  if (t <= curve[0]![0]) return curve[0]![1];
+  if (t >= curve.at(-1)![0]) return curve.at(-1)![1];
+  return lookup(curve, t);
+}
+
+export function checkOilHistory(oil: Oil, history: Float64Array, circulating = false) {
+  finite(history);
+  const [stored, generated, rejected, gearbox] = history;
+  const temp = oil.ambientTemperature + stored! / oil.heatCapacity;
+  const residual = stored! - oil.initialEnergy + rejected! + gearbox! - generated!;
+  if (
+    history.length !== 4 ||
+    (!circulating && gearbox !== 0) ||
+    generated! < 0 ||
+    !Number.isFinite(temp) ||
+    temp < -273.15 - 1e-10 ||
+    !Number.isFinite(residual) ||
+    Math.abs(residual) >
+      1e-8 *
+        Math.max(1, Math.abs(stored!), generated!, Math.abs(oil.initialEnergy), Math.abs(gearbox!))
+  )
+    throw new RangeError('invalid converter oil history');
+}
 
 function curve(name: string, data: readonly NumericInput[]): Curve {
   if (!Array.isArray(data) || data.length < 2)
@@ -87,9 +171,24 @@ function compileMap(spec: TorqueConverterMap): MapData {
   const speedReference = spec.speedReference === undefined ? 'pump' : spec.speedReference;
   if (speedReference !== 'pump' && speedReference !== 'stator')
     throw new RangeError('unknown capacity speed reference');
+  const thermal = spec.thermal === undefined ? undefined : compileOil(spec.thermal);
+  const capacityFactor = curve('capacityFactor', spec.capacityFactor);
+  if (thermal?.capacityScale) {
+    let lo = Infinity,
+      hi = 0;
+    for (const [, k] of capacityFactor) {
+      lo = Math.min(lo, k);
+      hi = Math.max(hi, k);
+    }
+    for (const [, factor] of thermal.capacityScale) {
+      scalar('minimum oil capacity factor', lo * factor);
+      scalar('maximum oil capacity factor', hi * factor);
+    }
+  }
   return {
     speedReference,
-    capacityFactor: curve('capacityFactor', spec.capacityFactor),
+    ...(thermal && { thermal }),
+    capacityFactor,
     torqueRatio: curve('torqueRatio', spec.torqueRatio),
   };
 }
@@ -121,7 +220,10 @@ function flow(map: MapData, speeds: readonly number[]): TorqueConverterFlow {
   const reverseFlow = speedRatio > 1;
   const wrongImpellerDirection = input < 0;
   const r = Math.max(0, reverseFlow ? 2 - speedRatio : speedRatio);
-  const capacityFactor = lookup(map.capacityFactor, r);
+  const base = lookup(map.capacityFactor, r);
+  const capacityFactor = map.thermal
+    ? scalar('oil capacity factor', base * oilScale(map.thermal))
+    : base;
   const torqueRatio = reverseFlow ? 1 : lookup(map.torqueRatio, r);
   const speed = map.speedReference === 'pump' ? pump : input;
   const magnitude =
@@ -148,7 +250,12 @@ export function evaluateTorqueConverter(
   map: TorqueConverterMap,
   speeds: NumericInput
 ): TorqueConverterFlow {
-  fields('torque converter map', map, ['capacityFactor', 'torqueRatio', 'speedReference']);
+  fields('torque converter map', map, [
+    'capacityFactor',
+    'torqueRatio',
+    'speedReference',
+    'thermal',
+  ]);
   return flow(compileMap(map), vector('shaft speeds', speeds));
 }
 
@@ -162,6 +269,7 @@ export function compileTorqueConverter<T extends string | number, P extends stri
     'capacityFactor',
     'torqueRatio',
     'speedReference',
+    'thermal',
   ]);
   const ports = shaftPorts('torque converter', spec, resolve).map((p) => p.port);
   return {
@@ -180,14 +288,21 @@ export function converterLoad<P>(
   speed: (port: P) => number,
   dt: number
 ) {
-  const current = flow(
-    converter,
-    converter.ports.map((p) => (p === false ? 0 : speed(p)))
-  );
+  const speeds = converter.ports.map((p) => (p === false ? 0 : speed(p)));
+  const current = flow(converter, speeds);
   const ratio = current.torqueRatio;
   const nominal = scalar('converter impulse', -current.flowTorques[0]! * dt, 'finite');
   scalar('turbine impulse', nominal * ratio, 'finite');
-  return { coefficients: [-1, ratio, 1 - ratio], nominal };
+  // The frozen torque ratio defines a relative speed conjugate to the
+  // solved pump impulse. Its midpoint work includes a moving stator.
+  const initial = converter.thermal
+    ? scalar(
+        'converter relative speed',
+        speeds[2]! - speeds[0]! + ratio * (speeds[1]! - speeds[2]!),
+        'finite'
+      )
+    : 0;
+  return { coefficients: [-1, ratio, 1 - ratio], nominal, initial };
 }
 
 export function converterState<P>(
@@ -197,8 +312,19 @@ export function converterState<P>(
 ): TorqueConverterState {
   const coords = converter.ports.map((p) => (p === false ? { position: 0, speed: 0 } : sample(p)));
   const speeds = coords.map((v) => v.speed);
+  const oil = converter.thermal;
   return {
     ...flow(converter, speeds),
+    ...(oil && {
+      thermal: {
+        temperature: oilTemperature(oil),
+        capacityScale: oilScale(oil),
+        storedEnergy: oil.state[0]!,
+        generatedHeat: oil.state[1]!,
+        rejectedHeat: oil.state[2]!,
+        gearboxHeat: oil.state[3]!,
+      },
+    }),
     enabled,
     speeds,
     positions: coords.map((v) => v.position),

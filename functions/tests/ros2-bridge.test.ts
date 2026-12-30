@@ -2,6 +2,10 @@ import { expect, it } from 'bun:test';
 import {
   createRos2Bridge,
   readRos2Twist,
+  readRos2State,
+  readRos2ChangeState,
+  ros2GetState,
+  ros2ChangeState,
   ros2Clock,
   ros2Twist,
   ROS2_BRIDGE_PROTOCOLS,
@@ -235,3 +239,186 @@ it('validates the topic plan before attaching listeners', () => {
 export function attach(socket: WebSocket) {
   return createRos2Bridge(socket, { publish: [clock], onError: () => {} });
 }
+
+// ROS 2 Jazzy, rclpy.serialize_message and Cyclone DDS. The change request
+// carries TRANSITION_ACTIVATE. State 3 is PRIMARY_STATE_ACTIVE.
+const active = new Uint8Array(Buffer.from('00010000030000000700000061637469766500', 'hex'));
+const activate = new Uint8Array(Buffer.from('00010000030000000100000000', 'hex'));
+const ok = Uint8Array.of(0, 1, 0, 0, 1);
+const query = { name: '/robot/get_state', type: 'lifecycle_msgs/srv/GetState', id: 0 };
+const change = {
+  name: '/robot/change_state',
+  type: 'lifecycle_msgs/srv/ChangeState',
+  id: 0xdeadbeef,
+};
+const discovery = {
+  op: 'advertiseServices',
+  services: [query, { ...change, request: { encoding: 'cdr' }, response: { encoding: 'cdr' } }],
+};
+
+function changedByte(data: Uint8Array, i: number, value: number) {
+  const copy = data.slice();
+  copy[i] = value;
+  return copy;
+}
+
+function managed() {
+  const env = open({ publish: [], services: [query, change], maxBufferedBytes: 29 });
+  env.socket.deliver({ ...hello, capabilities: ['services'] });
+  env.socket.deliver(discovery);
+  return env;
+}
+
+function reply(id: number, callId: number, data: Uint8Array) {
+  const buf = new Uint8Array(data.length + 16);
+  buf.set([3, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 99, 100, 114]);
+  const view = new DataView(buf.buffer);
+  view.setUint32(1, id, true);
+  view.setUint32(5, callId, true);
+  buf.set(data, 16);
+  return buf.buffer;
+}
+
+it('encodes lifecycle requests and reads Jazzy states with bounds and endianness checks', () => {
+  expect(ros2GetState()).toEqual(Uint8Array.of(0, 1, 0, 0, 0));
+  expect(ros2ChangeState(3)).toEqual(activate);
+  expect(ros2ChangeState(2, 'à').slice(8)).toEqual(Uint8Array.of(3, 0, 0, 0, 195, 160, 0));
+  expect(readRos2State(active)).toEqual({ id: 3, label: 'active' });
+  const big = active.slice();
+  big[1] = 0;
+  big.subarray(8, 12).reverse();
+  expect(readRos2State(big)).toEqual({ id: 3, label: 'active' });
+  expect(readRos2ChangeState(ok)).toBe(true);
+  expect(readRos2ChangeState(Uint8Array.of(0, 0, 0, 3, 0, 0, 0, 0))).toBe(false);
+  expect(() => readRos2ChangeState(Uint8Array.of(0, 1, 0, 0, 2))).toThrow();
+  expect(() => readRos2ChangeState(ok.slice(0, 4))).toThrow();
+  for (const i of [-1, 256, 2.5, NaN]) expect(() => ros2ChangeState(i)).toThrow();
+  for (const data of [
+    active.slice(0, 12),
+    active.subarray(0, 18),
+    changedByte(active, 8, 0xff),
+    changedByte(active, 18, 3),
+    changedByte(active, 13, 0),
+    changedByte(active, 13, 0xff),
+    changedByte(active, 3, 0xff),
+  ])
+    expect(() => readRos2State(data)).toThrow();
+});
+
+it('routes simultaneous lifecycle calls by ID across subscriptions, including out-of-order responses', async () => {
+  const { bridge, socket, errors, received } = managed();
+  await bridge.ready;
+  socket.deliver(discovery);
+  socket.deliver({ op: 'advertise', channels: [channel] });
+  expect(socket.control().op).toBe('subscribe');
+  expect(bridge.hasService(change.name)).toBe(true);
+  const write = bridge.callService(change.name, ros2ChangeState(3));
+  const read = bridge.callService(query.name, ros2GetState());
+  expect(socket.sent.shift()).toEqual(
+    Uint8Array.of(2, 239, 190, 173, 222, 1, 0, 0, 0, 3, 0, 0, 0, 99, 100, 114, ...activate)
+  );
+  expect(socket.sent.shift()).toEqual(
+    Uint8Array.of(2, 0, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 99, 100, 114, 0, 1, 0, 0, 0)
+  );
+  socket.deliver(reply(query.id, 2, active));
+  socket.deliver(frame(1));
+  socket.deliver(reply(change.id, 1, ok));
+  expect(readRos2State(await read).label).toBe('active');
+  expect(readRos2ChangeState(await write)).toBe(true);
+  expect(received).toHaveLength(1);
+  bridge.dispose();
+  expect(bridge.hasService(query.name)).toBe(false);
+  expect(errors).toHaveLength(0);
+});
+
+it('ignores late replies after timeout, failure and service ID reuse', async () => {
+  const { bridge, socket, errors } = managed();
+  await bridge.ready;
+  await expect(bridge.callService(query.name, ros2GetState(), 1)).rejects.toThrow('timed out');
+  const write = bridge.callService(change.name, activate);
+  const read = bridge.callService(query.name, ros2GetState());
+  socket.deliver({ op: 'unadvertiseServices', serviceIds: [change.id] });
+  expect(bridge.hasService(change.name)).toBe(false);
+  await expect(write).rejects.toThrow('removed');
+  socket.deliver(discovery);
+  const next = bridge.callService(change.name, activate);
+  socket.deliver(reply(query.id, 1, active));
+  socket.deliver(reply(change.id, 2, ok));
+  socket.deliver({
+    op: 'serviceCallFailure',
+    serviceId: query.id,
+    callId: 3,
+    message: 'not ready',
+  });
+  await expect(read).rejects.toThrow('not ready');
+  socket.deliver(reply(change.id, 4, changedByte(ok, 4, 0)));
+  expect(readRos2ChangeState(await next)).toBe(false);
+  expect(bridge.connected).toBe(true);
+  bridge.dispose();
+  expect(errors).toHaveLength(0);
+});
+
+it('limits service calls to connected, declared, matching CDR services and the socket buffer', async () => {
+  expect(() => open({ services: [query, query] })).toThrow('duplicate');
+  expect(() => open({ services: [{ ...change, type: clock.type }] })).toThrow('service type');
+  for (const info of [
+    hello,
+    { ...hello, capabilities: ['services'], supportedEncodings: ['json'] },
+  ]) {
+    const { bridge, socket } = open({ services: [change], publish: [] });
+    socket.deliver(info);
+    await expect(bridge.ready).rejects.toThrow('CDR services');
+  }
+  const { bridge, socket } = open({ services: [change], publish: [], maxBufferedBytes: 29 });
+  await expect(bridge.callService(change.name, activate)).rejects.toThrow('connected');
+  socket.deliver({ ...hello, capabilities: ['services'] });
+  await bridge.ready;
+  socket.deliver({
+    op: 'advertiseServices',
+    services: [
+      query,
+      { ...change, type: query.type },
+      { ...change, response: { encoding: 'json' } },
+    ],
+  });
+  expect(bridge.hasService(change.name)).toBe(false);
+  expect(bridge.hasService(query.name)).toBe(false);
+  await expect(bridge.callService(change.name, activate)).rejects.toThrow('unavailable');
+  socket.deliver(discovery);
+  await expect(bridge.callService(change.name, activate, 0)).rejects.toThrow('timeout');
+  await expect(bridge.callService(change.name, activate.slice(0, 3))).rejects.toThrow('XCDR1');
+  socket.bufferedAmount = 1;
+  await expect(bridge.callService(change.name, activate)).rejects.toThrow('backpressure');
+  expect(socket.sent).toHaveLength(0);
+  socket.bufferedAmount = 0;
+  socket.send = () => {
+    throw new Error('write error');
+  };
+  await expect(bridge.callService(change.name, activate)).rejects.toThrow('write error');
+  bridge.dispose();
+});
+
+it('settles all pending calls on disposal, disconnect and invalid service replies', async () => {
+  for (const event of [
+    'dispose',
+    'close',
+    reply(query.id, 1, ok),
+    reply(change.id, 1, changedByte(ok, 1, 3)),
+    reply(change.id, 1, ok).slice(0, 15),
+    { op: 'advertiseServices', services: [{ ...query, id: change.id }] },
+    { op: 'unadvertiseServices', serviceIds: [-1] },
+  ] as const) {
+    const { bridge, socket, errors } = managed();
+    await bridge.ready;
+    const a = bridge.callService(change.name, activate);
+    const b = bridge.callService(query.name, ros2GetState());
+    const calls = Promise.allSettled([a, b]);
+    if (event === 'dispose') bridge.dispose();
+    else if (event === 'close') socket.handlers.get('close')!({ data: undefined });
+    else socket.deliver(event);
+    expect((await calls).map((c) => c.status)).toEqual(['rejected', 'rejected']);
+    expect(errors).toHaveLength(event === 'dispose' ? 0 : 1);
+    expect(socket.handlers.size).toBe(0);
+    expect(bridge.hasService(query.name)).toBe(false);
+  }
+});

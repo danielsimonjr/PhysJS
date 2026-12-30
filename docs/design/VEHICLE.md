@@ -21,7 +21,7 @@ for (let i = 0; i < 120; i++) {
 }
 ```
 
-Call `applyVehicle` once before each fixed step. Supply throttle and brake in [0,1], steering in [−1,1], and an integer gear. Select −1 for reverse, 0 for neutral or a one-based forward gear. Positive steering turns toward +X. By default, Ackermann geometry gives the front inner wheel a sharper steering angle. An optional [physical rack](#physical-steering-rack) lets the steering linkage determine these angles. Reports list front −X, front +X, rear −X and rear +X.
+Call `applyVehicle` once before each fixed step. Supply throttle and brake in [0,1], steering in [−1,1], and an integer gear or `'auto'` with an automatic shift schedule. Select −1 for reverse, 0 for neutral or a one-based forward gear. Positive steering turns toward +X. By default, Ackermann geometry gives the front inner wheel a sharper steering angle. An optional [physical rack](#physical-steering-rack) lets the steering linkage determine these angles. Reports list front −X, front +X, rear −X and rear +X.
 
 Skip `applyVehicle` and `applyRayWheel` while the [chassis is paused](MOTION.md#pausing-a-body). Both throw a `RangeError` before updating wheel state or applying forces to either body. You can still configure the vehicle, edit its wheel state and preview contacts.
 
@@ -49,9 +49,124 @@ Use [vehicle-fiala.json](../../examples/vehicle-fiala.json), [vehicle-pacejka.js
 | `tire.slipSpeed` | Minimum slip denominator in m/s. Defaults to 0.5 and keeps the force law finite at rest. |
 | `tire.rollingResistance` | Optional coefficient of rolling resistance. Its torque opposes spin and is bounded by coefficient × normal load × radius. |
 
-The shaft speed follows the torque-weighted mean wheel rate multiplied by the signed gear and final-drive ratio. Reported rpm uses its magnitude and the engine's idle floor. For a wheel receiving fraction `s` of the drive torque at ratio `g`, the effective inertia is `wheelInertia + s × g² × drivetrainInertia`. This distributes shaft inertia across the driven wheels. Neutral disconnects that inertia. Brakes can lock a wheel, and wheels retain spin when airborne. Dynamic roads receive the opposite patch force and contact couple. The chassis also reacts to changes in wheel spin.
+With the default drive, shaft speed follows the torque-weighted mean wheel rate multiplied by the signed gear and final-drive ratio. Reported rpm uses its magnitude and the engine's idle floor. For a wheel receiving fraction `s` of the drive torque at ratio `g`, the effective inertia is `wheelInertia + s × g² × drivetrainInertia`. This distributes shaft inertia across the driven wheels. Neutral disconnects that inertia. Brakes can lock a wheel, and wheels retain spin when airborne. Dynamic roads receive the opposite patch force and contact couple. The chassis also reacts to changes in wheel spin.
 
 By default the controller solves for the next wheel rate and tyre forces together using backward Euler and bounded scalar searches. Each patch estimates relative tangential acceleration using one quarter of chassis mass and the same fraction of dynamic road mass. The rigid solver then integrates the actual chassis and road forces. This approximation omits coupling between patches during the tyre solve. Start with 1/120 s steps, then refine the timestep to check suspension and slip convergence.
+
+### Physical shaft drive
+
+[vehicle-shafts.json](../../examples/vehicle-shafts.json) puts a rear-drive car on two lanes with different friction. Use `shaftDrive` to let road load and wheel speed affect the crank, converter, shift timing and differential. The [mapped powertrain](POWERTRAIN.md) remains available with `automatic`. Choose one of these options or omit both for the original fixed split.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { applyVehicle, loadScenario, restoreScenario, snapshotScenario, step } from '@danielsimonjr/physjs';
+
+let scene = loadScenario(readFileSync('examples/vehicle-shafts.json', 'utf8'), 'json');
+const dt = 0.001;
+for (let i = 0; i < 1150; i++) {
+  if (i === 193) scene = restoreScenario(snapshotScenario(scene));
+  const car = scene.controllers.get('road');
+  if (car?.type !== 'wheeled') throw Error('missing wheeled controller');
+  const t = applyVehicle(scene.world, car.vehicle, {
+    gear: 'auto', steering: 0, throttle: i < 610 ? 1 : 0,
+    clutch: i >= 580 ? 1 : 0, brake: i >= 940 ? 0.2 : 0,
+  }, dt);
+  step(scene.world, dt);
+  if (i === 939) console.log(t.shaftDrive?.gearbox.phase, t.wheels[2]?.driveTorque);
+}
+```
+
+Supply `tire.model: 'tmeasy'` or `'tmsimple'`, `tireIntegration: 'explicit'`, positive `wheelInertia` and `drivetrainInertia`, and `efficiency: 1`. The crank carries `drivetrainInertia` directly. Angles are unwrapped radians. Speeds below use rad/s, except the vehicle's full-throttle `torqueCurve` and the reported `rpm`. The curve must begin at zero rpm with nonnegative torques, and holds the last value above its final speed. Use a final zero or a governor cutoff to stop combustion at high speed.
+
+| Setting in `shaftDrive` | Meaning |
+| --- | --- |
+| `initialSpeed` | Nonnegative initial crank speed. Wheel speeds start from the four hub velocities. Carrier speeds start at the corresponding mean, and the selected gear sets the initial turbine speed. |
+| `turbineInertia`, `outputInertia` | Positive inertias in kg m². Include permanently meshed idlers in the output value, referred to output speed. |
+| `lossCurve`, `governor` | Optional [shaft engine](POWERTRAIN.md#combustion-engines-on-physical-shafts) drag map and idle, firing and starter settings. Drag starts at [0, 0] with nonpositive torques at positive speeds. Driver `ignition` defaults to true. `starter` defaults to false and requires a governor when on. |
+| `converter`, `lockupTorque` | Required [fluid map](TRANSMISSIONS.md#hydrodynamic-torque-converters) between crank and turbine. An optional positive N m capacity adds a parallel lockup clutch. Command its pressure with `clutch` in [0, 1], default zero. |
+| `gearbox` | [Shift bands, torque limits and ramp times](POWERTRAIN.md#stepped-shaft-gearboxes). Uses the vehicle's decreasing `gears` and `reverseRatio`, multiplied by `finalDrive`. Select `gear: 'auto'` with bands measured at the turbine, or request a gear directly. |
+| `axleInertia` | Positive inertia of each driven axle carrier, required only for all-wheel drive, where 0 < `frontDrive` < 1. With only front or rear drive, the output shaft itself is the driven carrier. |
+| `limitedSlipTorque` | Optional positive N m friction capacity between the two wheels of each driven axle. Both clutches use this value in all-wheel drive. |
+
+Each driven axle imposes twice carrier speed equal to the sum of its wheel speeds. The open center differential imposes output speed equal to `frontDrive` times front carrier speed plus the remaining fraction times rear carrier speed. Its torque distribution follows the same fractions. Wheel torques also account for carrier acceleration and the signed limited-slip reactions. The four service brakes are separate clutches against the case with capacities set by `brake`, `frontBrake` and `maxBrakeTorque`. A stopped wheel can hold torque until friction capacity runs out.
+
+One reduced-coordinate solve per call advances seven shafts, or nine in all-wheel drive. All four road moments enter this solve, including rolling resistance, width-resolved tread and any [soil contribution](SOIL.md). The solve couples engine losses, the converter, friction packs, differential constraints and wheel inertia. `wheelInertia × Δω / dt` equals `wheel.driveTorque + wheel.brakeTorque + shaftDrive.roadTorques[i]`. `shaftDrive.front`, `rear` and `center` report carrier and two side reactions. `engineTorque` includes drag and starter torque. `rpm` is the signed crank rate in rpm and `ratio` is the current signed reduction, even if the active pack slips.
+
+The chassis or upright receives each road wrench less the change in its wheel's spin angular momentum per second. The chassis also receives `shaftDrive.housingTorque`, the negative sum of non-wheel rotor momentum changes per second along local +X. This convention conserves transverse angular momentum for aligned shafts. By default it treats the rotor axes as fixed during a step. [Spin transport](#spin-angular-momentum-in-a-turn) adds the bearing reactions from changing axes. The scalar solve omits feedback of housing angular acceleration. Tyre forces use entering speeds and rigid motion advances separately. Use short timesteps and check convergence. The drivetrain uses ideal gear teeth and lumped shaft inertias. Individual clutch and fluid loads can be nonunique at lockup.
+
+For named JSON or YAML vehicles, `snapshotScenario` saves all integration memory. For manual checkpoints, save `getVehicleState` with the rigid world. Its `shaftDrive` field contains rotor positions and rates, time, engine latch and opening, and the gearbox selector, phase, timer, torque capacity, shift count and cumulative slip work. Restore with the same configuration and reapply driver commands each tick.
+
+Enable [per-gear heat, fade and wear](POWERTRAIN.md#gearbox-heat-fade-and-wear) with `shaftDrive.gearbox.thermal`. Read `telemetry.shaftDrive.gearbox.packs` for available torque, temperatures and wear. The saved gearbox vector then appends the last applied torque capacity and three energies per pack in telemetry order. Preserve the vector intact for a restart. Each forward gear and reverse has its own pack. The converter can have its own [oil reservoir](TRANSMISSIONS.md#converter-oil-temperature). Lockup, axle clutches and service brakes keep their existing load laws.
+
+#### Independent rolling-car measurement
+
+An independent Chrono 10.0.0 control combined four `ChTMeasyTire` instances, a 1,200 kg translating body, thermal engine and loss maps, a torque converter, clutch packs, four meshed idlers and a rear `ChShaftsPlanetary` differential. Both cars start at 6.4 m/s on lanes with friction 0.50 and 0.75. The reference spindle centres maintain 15 mm deflection for 3,000 N per tyre. The example fixes chassis height and attitude with 100 mm compression of its 30 kN/m suspension. The independent host selector uses the same bands and pressure schedule. The native output inertia of 0.30 kg m² plus four 0.004 kg m² idlers reflected through [8, 5, 3, −7] gives 0.888 kg m². The housing comparison uses that equivalent inertia and measured rotor rates.
+
+At 1 ms per step, first gear started releasing at step 151, second began synchronizing at 185 and reached full engagement at 617. The first locked converter sample was 662. The engine then absorbed wheel power. Each rear shaft applied −54.1834 N m at step 940 immediately before the service brakes. At step 1,150 the car had travelled 8.42901537 m at 7.41945892 m/s. Across all 1,150 frames the largest absolute errors were 5.03 × 10⁻¹³ m/s chassis speed, 1.01 × 10⁻¹¹ rad/s shaft speed, 2.47 × 10⁻⁹ N longitudinal force and 5.20 × 10⁻¹⁰ N m rear differential reaction. The TypeScript run and the Wasm rigid stepper with five restores produced identical samples. [Tests](../../functions/tests/vehicle-shafts.test.ts) retain short native windows and check free-chassis momentum, differential slip, reverse and mixed terrain separately. The native trace covers prescribed vertical support and a straight path. It excludes steering, suspension travel and transient load transfer.
+
+#### Oil circulation between converter and gear packs
+
+Run [vehicle-oil.json](../../examples/vehicle-oil.json) in the same loop to put the gearbox and converter on one oil circuit. Supply `shaftDrive.converter.thermal`, `shaftDrive.gearbox.thermal` and the following option under `shaftDrive`.
+
+```yaml
+oilCirculation: { massFlow: 0.12, specificHeat: 2000, effectiveness: 0.55 }
+```
+
+The total flow rate `massFlow` in kg/s must be nonnegative. Oil `specificHeat` in J/(kg K) must be positive. `effectiveness` ranges from zero to one and defaults to one. The product gives the total conductance H in W/K, 132 here. Omit the option or set the flow to zero to keep the reservoirs independent. Circulation is available inside the wheeled shaft drive.
+
+Every gear pack gets the same share of flow, including reverse and open packs. For N packs at temperatures Tᵢ, each receives (H/N) × (Tₒᵢₗ − Tᵢ) watts. The oil receives the opposite sum. Each body retains its own heat input from mechanical work and cooler loss to ambient. PhysJS advances the two coupled temperatures of oil and average pack using an analytical matrix exponential. Each pack's difference from the average follows a scalar decay with its own heat input. This simultaneous update is exact for uniform heat input and constant conductances during the accepted step. The new temperatures affect the next shaft solve.
+
+Read `shaftDrive.converter.thermal` and `shaftDrive.gearbox.packs` from the vehicle report. Positive `gearboxHeat` means the oil supplied heat to the plates. The packs' `rejectedHeat` includes their net transfer back to the oil, so a cool open pack can accumulate negative rejected heat without wear. In `getVehicleState`, preserve the four-entry `shaftDrive.oil` vector alongside the gearbox history. JSON and YAML describe initial conditions. Scenario checkpoints retain the live state.
+
+**Loaded car measurement.** The same Chrono 10.0.0 mechanics and tyres as the preceding control used a separate host to sample native fluid and clutch reactions. It advanced all five temperatures and both oil heat transfers together with eight fourth-order Runge–Kutta intervals per 1 ms step. Oil started at 50 °C with 240 J/K capacity. Each pack started at 26 °C with 55 J/K capacity and 2% wear. The respective cooler conductances were 18 and 4 W/K to 22 °C ambient.
+
+Second gear began synchronizing at step 185. Its pack reached 99.44 °C and remained in slip at step 1,150. The oil absorbed 2307.29 J of converter work, transferred 1404.80 J net to the packs and lost 606.46 J to ambient. Its final temperature was 51.23 °C. The car travelled 8.06310087 m at a final 7.00035674 m/s. These illustrative capacities and fade curves demonstrate a failed shift under load. They do not calibrate a specific transmission.
+
+[Short samples](../../functions/tests/fixtures/chrono-vehicle-oil.csv) cover launch and the handover in [tests](../../functions/tests/converter-oil.test.ts). In the full 1,150-frame replay, peak differences stayed below 3 × 10⁻¹³ m displacement, 2 × 10⁻⁹ N force, 2 × 10⁻¹² °C pack temperature and 2 × 10⁻¹¹ J net oil-to-pack transfer. The TypeScript run and Wasm rigid stepping with five checkpoint restores gave identical results. The thermal reference is a host model around Chrono components. The circuit assumes instantaneous parallel distribution with prescribed flow. It excludes line delay, oil pump work, hydraulic pressure control and heating by the separate bypass clutch.
+
+### Spin angular momentum in a turn
+
+Enable `spinTransport: true` on an inertial vehicle to load the chassis and wheel bearings as their axes turn. This works with wheel inertia alone, a [mapped physical flywheel](POWERTRAIN.md) or the [shaft drivetrain](#physical-shaft-drive). A nonzero `drivetrainInertia` requires a physical rotor because reflected inertia alone supplies no independent signed spin speed.
+
+[vehicle-turn.json](../../examples/vehicle-turn.json) removes the straight-line guide from the shaft car. The body can pitch, roll, yaw, heave and move across the two lanes. Use a smooth steering command for the prescribed front wheels.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { applyVehicle, loadScenario, step } from '@danielsimonjr/physjs';
+
+const scene = loadScenario(readFileSync('examples/vehicle-turn.json', 'utf8'), 'json');
+const car = scene.controllers.get('road');
+if (car?.type !== 'wheeled') throw Error('missing car');
+const hz = 1000;
+const steer = (i: number) => 0.23 * Math.sin(2 * Math.PI * (i / hz) / 0.9);
+for (let i = 0; i < 900; i++) {
+  const t = applyVehicle(scene.world, car.vehicle, {
+    gear: 'auto', steering: steer(i), nextSteering: steer(i + 1),
+    throttle: i < 610 ? 1 : 0, clutch: i >= 580 ? 1 : 0, brake: i >= 760 ? 0.2 : 0,
+  }, 1 / hz);
+  step(scene.world, 1 / hz);
+  if (i === 899) console.log(t.spinTransport?.transportTorque);
+}
+```
+
+`steering` sets the entering Ackermann angles for tyre forces. Optional `nextSteering` in [−1, 1] predicts the end angles for spin reactions. Omitting it holds the current command through the prediction. A later change still contributes its full angular impulse when sampled. An abrupt steering step can produce a large moment inversely proportional to the timestep. With a physical rack omit `nextSteering`. The controller measures the moving uprights directly.
+
+For a rotor with scalar momentum H = Jω and world bearing direction a, the stored vector is H a. Wheel and drive acceleration already transfer the impulse (H₀ − H₁) a to the carrier. The additional bearing impulse is
+
+```text
+H₀ (previous predicted axis − measured axis) + H₁ (measured axis − new predicted axis)
+```
+
+The sum telescopes over successive calls, even if a collision changed the carrier motion. The new prediction rotates the commanded end axis at the measured angular velocity of its supporting frame for one step. Each wheel reacts at its own upright or the chassis. The transverse crank and other shaft rotors share the chassis axis. The `spinTransport` report supplies individual `wheels` and `drive` vectors plus total predicted `angularMomentum` in kg m²/s and additional `transportTorque` in N m, all in world coordinates. `shaftDrive.housingTorque` remains the separate axial acceleration reaction. Use `getVehicleState` or `snapshotScenario` to retain the five predicted unit vectors in `spinAxes`.
+
+The reaction conserves the discrete momentum of these predicted spins and their supports. The actual end axes can differ from the predictions until the next correction. Small steps reduce energy and orientation error. Supply the nonspinning transverse inertia of the wheels and rotors in the chassis or carriers. The model omits feedback of the support's angular acceleration into the scalar shafts. For a free body with different principal moments, the world's [angular momentum integrator](MOTION.md) also accounts for precession of the body itself.
+
+#### Turning and precession measurements
+
+Two external Chrono 10.0.0 controls check different parts of the model. See [vehicle-spin.test.ts](../../functions/tests/vehicle-spin.test.ts) for short windows, dynamic pavement momentum balance, both spin directions and checkpoint replay.
+
+- **Free precession.** Four native rigid rotors on concentric revolute bearings spin at ±48 rad/s. Each has axial inertia 1.2 and transverse inertia 0.6 kg m². The supported body has moments [150, 147.6, 147.6] kg m² and starts at [0, 2, 0] rad/s. The effective casing is spherical with I = 150 kg m². The axle precesses about the fixed total angular momentum L at rate |L|/I. Over 0.25 s, refining from 200 to 1,600 Hz reduced peak PhysJS angular velocity error against that solution from 0.00283 to 0.000367 rad/s. Chrono implicit Euler errors were 0.1315 and 0.01704 rad/s at the recorded times. The finest direct difference was 0.01668 rad/s. With transport disabled the PhysJS error reached 0.75535 rad/s. At 1,600 Hz the peak residual using the actual end poses was 0.000277 kg m²/s, with less than 2 × 10⁻¹³ kg m²/s using the predicted axes. Energy drift reached 0.111 J on 300 J of initial casing energy.
+- **Loaded turn.** A separate host couples native TMeasy tyres, the shaft assembly and a free rigid chassis. It uses the continuous transport moment −Ω × (H a) from carrier and steering rates, plus measured speed changes for axial reactions. The pressure schedule and 30 kN/m ray springs are host controls. At 1 kHz, native wheel loads ranged from 1,642 to 4,346 N and the additional moment peaked at 86.61 N m. Compared every 10 ms and on the first step, the peak vector differences were 4.80 µm in position, 0.0000419 rad/s in body rate and 0.570 N m in additional moment. At 2 kHz these fell to 2.83 µm, 0.0000218 rad/s and 0.289 N m. Gear and phase matched at every comparison within each run. The timing is resolution-sensitive when the converter clutch engages near synchronization. At 1 kHz the first fully engaged second-gear sample was at 0.80 s, compared with 0.63 s at 2 kHz. Recheck shift thresholds and timestep for each application.
 
 ### Fiala and Pacejka
 
@@ -79,7 +194,7 @@ console.log(force.longitudinalForce);
 
 Use [vehicle-tmeasy.json](../../examples/vehicle-tmeasy.json) with `createVehicle` or as the `options` of a named wheeled controller in a JSON or YAML scenario. The example is an illustrative calibration. With the default massless ray, the suspension supplies the normal force. `radialStiffness` estimates tyre deflection from that load to determine rolling radius and contact length. It adds no second vertical force. The wheel solve uses the loaded radius for longitudinal slip and axle reaction torque.
 
-The vehicle-level `tireIntegration` option selects TMeasy sampling. The default `'implicit'` uses end-step slip and rolling moment. Choose `'explicit'` to sample slip, tread motion and the rolling moment at the entering hub and wheel speeds, as in a Chrono force-element tyre exchange. The controller advances the tread once, balances axle, contact, brake and rolling torques to update wheel speed, then advances wheel angle at the new speed. The rigid solver receives the sampled forces and moments. Explicit exchange can make stiff tyres or low-inertia wheels oscillate at coarse timesteps. Start at 1 ms or less, repeat at half the step, and check wheel speed and energy as well as position.
+The vehicle-level `tireIntegration` option selects TMeasy or TMsimple sampling. The default `'implicit'` uses end-step slip and rolling moment. Choose `'explicit'` to sample slip, tread motion and the rolling moment at the entering hub and wheel speeds, as in a Chrono force-element tyre exchange. The controller advances the tread once, balances axle, contact, brake and rolling torques to update wheel speed, then advances wheel angle at the new speed. The rigid solver receives the sampled forces and moments. Explicit exchange can make stiff tyres or low-inertia wheels oscillate at coarse timesteps. Start at 1 ms or less, repeat at half the step, and check wheel speed and energy as well as position.
 
 | Parameter | Meaning |
 | --- | --- |
@@ -116,6 +231,48 @@ const stop = stepTMeasyTire(tire, { ...input, longitudinalSpeed: 0 }, slide.next
 console.log(slide.longitudinalForce, stop.longitudinalForce); // −300 N, about −6 N
 ```
 
+### TMsimple combined slip
+
+Use `tire.model: 'tmsimple'` to specify a tyre from measured force levels and the initial slope. [vehicle-tmsimple.json](../../examples/vehicle-tmsimple.json) is a complete split-friction car with a shaft drive. Load it as a scenario and use the wheeled controller named `road`. The same options work in YAML. With an inertial wheel you can use either integration method, including with physical carriers, camber, four-point or envelope contact. The shaft drive and tread strips require explicit integration.
+
+Each of `longitudinal` and `lateral` takes three pairs at nominal and twice nominal load. Supply `stiffness` in N per unit of normalised slip, and `peakForce` and `slidingForce` in N. All values must stay positive and sliding force must stay at or below peak through the entire load range. TMsimple derives the slip at the peak and approaches sliding asymptotically. It rejects `peakSlip`, `slidingSlip` and `trail`. Its aligning moment is zero. The rolling resistance coefficient defaults to 0.01.
+
+At load fraction q = min(normal load, `maxLoad`) / `nominalLoad`, each measured pair (a,b) gives q × [a + (q − 1) × (b/2 − a)]. Resolve each longitudinal and lateral pair along the unit slip direction (x,y) by taking the norm of (x × longitudinal, y × lateral). This gives initial slope K, peak P and sliding force F. For normalised slip magnitude s the handling force opposes slip velocity with magnitude
+
+```text
+A = π − asin(F/P)
+force = (road friction / referenceFriction) × P × sin(A × (1 − exp(−s K / (P A))))
+```
+
+The road scales the whole force curve including its slope. The handling contribution at exactly zero slip uses its continuous limit of zero. The low-speed Dahl tread, signed-speed blend, positive road coefficient clipping, vertical and rolling laws, optional startup and contact state follow the conventions above. Zero-grip roads clear both tread displacements. For a single prescribed wheel, `evaluateTire` gives a relaxed sample. Use `stepTMsimpleTire` for a time series and carry `next` forward.
+
+```ts
+import {
+  estimateTMsimpleTire, stepTMsimpleTire, tmsimpleNormalForce,
+} from '@danielsimonjr/physjs';
+
+const { radius, tire, tireDamping } = estimateTMsimpleTire({
+  category: 'passenger', ratedLoad: 6200, mass: 11, width: 0.205,
+  aspectRatio: 0.7, rimDiameter: 0.4064, pressureRatio: 0.8,
+});
+const deflection = 0.025;
+const f = stepTMsimpleTire(tire, {
+  radius, deflection, normalLoad: tmsimpleNormalForce(tire, radius, deflection),
+  friction: 0.7, longitudinalSpeed: 12, lateralSpeed: 0.9, angularSpeed: 14 / radius,
+}, [0, 0], 0.001);
+console.log(f.longitudinalForce, f.lateralForce, f.next, tireDamping);
+```
+
+`estimateTMsimpleTire` uses passenger 70-series or truck 80-series reference curves. Pass rated load in N, tyre mass in kg, dimensions in metres, aspect ratio as section height divided by width and `pressureRatio` as actual divided by rated pressure, default 1. The nominal handling load is half the rated force times pressure ratio to the power 0.8. Radial stiffness is rated force divided by 16% of section height. The rim stop begins 10 mm above the rim radius, so the section must be taller than 10 mm. The default `dampingRatio` is 0.5. Copy `radius` and `tire` to the vehicle and `tireDamping` in N s/m to its physical suspension. Supply wheel inertia separately. These are static estimates with no load-index conversion or evolving inflation pressure.
+
+#### Independent TMsimple measurements
+
+Three Chrono 10.0.0 controls use native `ChTMsimpleTire` at 1 ms. The linked fixtures keep short regression samples from the full runs.
+
+- [Wheel forces](../../functions/tests/fixtures/chrono-tmsimple.csv) cover 250 combined-slip points from 2 to 12 kN and road coefficients 0.05 to 1.25, 32 consecutive stop and reversal samples, and 30 camber and startup samples through ±0.18 rad. Peak differences were 2.96 × 10⁻¹¹ N force, 1.43 × 10⁻¹⁴ N m moment and 6.94 × 10⁻¹⁸ m tread displacement. The prescribed test uses native deflection and projected contact velocities (`contactU`, `contactV`) alongside the raw hub velocities (`u`, `v`). For example the native disc projects 9 m/s to 8.85459 m/s at 0.18 rad. This isolates the force law. The ordinary PhysJS wheel ray and Chrono's single-point disc can give different contact geometry.
+- [Load and pressure estimates](../../functions/tests/fixtures/chrono-tmsimple-estimates.csv) compare `GuessPassCar70Par` and `GuessTruck80Par` at 80%, 100% and 115% inflation. All six parameter sets matched at binary64 precision. The maximum force difference at 25 mm compression was 2.73 × 10⁻¹² N.
+- [Shaft-driven car](../../functions/tests/fixtures/chrono-vehicle-tmsimple.csv) repeats the supported 1,200 kg split-friction test with four TMsimple tyres at 3 kN each. All shift phases agreed across 1,150 steps including lockup, coasting and braking. Peak differences were 1.97 × 10⁻⁹ N traction, 5.51 × 10⁻¹⁰ N m axle reaction, 1.07 × 10⁻¹¹ rad/s shaft speed and 3.29 × 10⁻¹³ m travel. The car reached 8.423604 m at 7.419111 m/s. Continuous TypeScript and the Wasm rigid stepper with five checkpoint restores gave identical samples. Both use the same JavaScript tyre controller. The supported rig tests straight-line motion and keeps the body level under constant normal loads.
+
 ### Camber and envelope contact
 
 [vehicle-envelope.json](../../examples/vehicle-envelope.json) is a complete 3D scenario. It sets `tireContact` to `"envelope"`, gives the TMeasy tyre a 0.2 m `width` and tilts all four axles by +0.1 rad for the straight-line comparison below. Use equal and opposite angles across each axle for mirrored geometry. In both JSON and YAML, `camber` holds four signed angles in the wheel order above. Each must lie strictly between −π/2 and π/2. Positive tilts the positive spin axis from chassis +X towards +Y after steering. The default is zero. Leave `tireContact` unset or use `"ray"` for the usual chassis-down ray.
@@ -138,9 +295,9 @@ for (let i = 0; i < 60; i++) {
 }
 ```
 
-Both configured camber and envelope contact require TMeasy `width`. Providing that width activates a tilted-axle contact frame even with a ray. The forward direction is the normalized cross product of the spin axis and the contact normal. The normal crossed with forward gives lateral. Measured `wheel.tire.camber` is the signed angle γ of the spin axis above the contact plane, including chassis roll and road bank. For tread width w, radial stiffness d₁, quadratic coefficient d₂ and deflection h, the overturning moment about forward is −γ w² (d₁ + 2 d₂ h) / 12 in N m. This is the TMeasy overturning law. Camber also changes how velocity projects into the contact frame. There is no additional camber thrust term.
+Both configured camber and envelope contact require TMeasy or TMsimple `width`. Providing that width activates a tilted-axle contact frame even with a ray. The forward direction is the normalized cross product of the spin axis and the contact normal. The normal crossed with forward gives lateral. Measured `wheel.tire.camber` is the signed angle γ of the spin axis above the contact plane, including chassis roll and road bank. For tread width w, radial stiffness d₁, quadratic coefficient d₂ and deflection h, the overturning moment about forward is −γ w² (d₁ + 2 d₂ h) / 12 in N m. This is the TMeasy overturning law. Camber also changes how velocity projects into the contact frame. There is no additional camber thrust term.
 
-For a prescribed tyre, supply `camber` and optionally `deflection` in `evaluateTire` or `stepTMeasyTire`. Use `tmeasyNormalForce(tire, radius, deflection)` for the static force in N. At compression h in [0, R], this force is d₁ h + d₂ h², plus `bottoming.stiffness` × max(0, h − R + `bottoming.radius`) when enabled. The stop increases vertical force without increasing tread roll stiffness. Supplying a separate `normalLoad` permits damping or other externally calculated loads. When deflection is omitted, PhysJS inverts this static law up to h = R.
+For a prescribed tyre, supply `camber` and optionally `deflection` in `evaluateTire`, `stepTMeasyTire` or `stepTMsimpleTire`. Use `tmeasyNormalForce(tire, radius, deflection)` or its TMsimple counterpart `tmsimpleNormalForce` for the static force in N. At compression h in [0, R], this force is d₁ h + d₂ h², plus `bottoming.stiffness` × max(0, h − R + `bottoming.radius`) when enabled. The stop increases vertical force without increasing tread roll stiffness. Supplying a separate `normalLoad` permits damping or other externally calculated loads. When deflection is omitted, PhysJS inverts this static law up to h = R.
 
 #### Sampling the road
 
@@ -166,7 +323,7 @@ Use this approximation for upward-facing terrain. A longitudinal profile can mis
 
 ### Four-point disc contact
 
-Use `tireContact: 'fourPoint'` with a TMeasy tyre and positive `width` to select the Chrono 10 four-point contact model. It produces one patch and one tread history per wheel. Both explicit and implicit tyre integration work with either massless suspension or physical carriers. Leave `treadStrips` unset. The [four-point example](../../examples/vehicle-four-point.json) drives across a 35 mm high, 110 mm long cleat. The chassis has a fixed heading of +0.23 rad and all four axles have +0.11 rad camber.
+Use `tireContact: 'fourPoint'` with a TMeasy or TMsimple tyre and positive `width` to select the Chrono 10 four-point contact model. It produces one patch and one tread history per wheel. Both explicit and implicit tyre integration work with either massless suspension or physical carriers. Leave `treadStrips` unset. The [four-point example](../../examples/vehicle-four-point.json) drives across a 35 mm high, 110 mm long cleat. The chassis has a fixed heading of +0.23 rad and all four axles have +0.11 rad camber.
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -230,11 +387,11 @@ for (let i = 1; i <= 180; i++) {
 }
 ```
 
-Set `tireContact: 'envelope'`, `tireIntegration: 'explicit'` and an integer `treadStrips` from 1 through 64. Use a TMeasy tyre with a positive `width`. Omit `treadStrips` to keep the existing single-profile telemetry and either integration method. The strip model samples entering speeds, so check convergence from 1 ms or smaller for light wheels or stiff tyres.
+Set `tireContact: 'envelope'`, `tireIntegration: 'explicit'` and an integer `treadStrips` from 1 through 64. Use a TMeasy or TMsimple tyre with a positive `width`. Omit `treadStrips` to keep the existing single-profile telemetry and either integration method. The strip model samples entering speeds, so check convergence from 1 ms or smaller for light wheels or stiff tyres.
 
 For N strips across width W, strip j starts at offset W × ((j + ½)/N − ½) along the wheel's positive spin axis. Increasing indices follow the same axis on both sides of the vehicle. Steering and camber rotate this axis. Each strip samples its own 101-point longitudinal profile. To query a prescribed hub without applying loads, use `sampleTireTread(world, { center, axle, radius, width, strips: 5 }, filter)`. It returns contacts in index order with `index`, `offset` and `envelope`, omitting unsupported strips. The same terrain and filter rules apply as for `sampleTireEnvelope`.
 
-The strips share one spindle. With physical carriers, each sees the velocity at its offset centre. With massless suspension, one vertical lift balances the spring against the sum of static radial reactions. Each local depth supplies a full-width equivalent load to the original TMeasy calibration. Each resulting force and couple contributes 1/N, including the viscous reaction. The local camber couple uses width W/N. Offset normal forces contribute the remaining roll moment. Each strip tracks its own tread deformation, road velocity, conveyor motion, friction and release. Uneven longitudinal grip can therefore steer a physical rack. The controller sums traction times each local effective radius and the rolling torques, then applies drive and braking once to the common wheel inertia. Dynamic supports receive opposite forces and couples at their actual points.
+The strips share one spindle. With physical carriers, each sees the velocity at its offset centre. With massless suspension, one vertical lift balances the spring against the sum of static radial reactions. Each local depth supplies a full-width equivalent load to the full tyre calibration. Each resulting force and couple contributes 1/N, including the viscous reaction. The local camber couple uses width W/N. Offset normal forces contribute the remaining roll moment. Each strip tracks its own tread deformation, road velocity, conveyor motion, friction and release. Uneven longitudinal grip can therefore steer a physical rack. The controller sums traction times each local effective radius and the rolling torques, then applies drive and braking once to the common wheel inertia. Dynamic supports receive opposite forces and couples at their actual points.
 
 - `wheel.tread.strips` contains the loaded strips after damping, with their geometry, mixed friction, `normalLoad`, world `force`, free `couple`, `rollingTorque` and local `tire`. Their reported forces and moments already include the width fraction. An airborne wheel has an empty strip list.
 - `wheel.tread.moment` is the total road moment in world N m about `tread.center`, including force levers. `axleTorque` is the scalar torque from traction and rolling resistance used in the wheel-speed update. `meanDepth` averages deflection across all strips with zero for unloaded strips.
@@ -246,7 +403,7 @@ The strips approximate independent columns. They share no lateral carcass deform
 
 [vehicle-suspension.json](../../examples/vehicle-suspension.json) drives over matching 60 mm cleats. It uses four 40 kg carriers and a 1200 kg sprung chassis, for a total of 1360 kg. The example locks chassis rotation and side motion to isolate heave. Remove those locks to let the struts transfer pitch and roll loads.
 
-Add `suspension` to a TMeasy vehicle for ray, four-point or envelope contact. Without this option the suspension remains massless. By default, `createVehicle` adds four ordinary dynamic bodies and four prismatic joints to the world. Each carrier moves independently along chassis −Y. Its initial velocity includes the motion of the chassis about its centre. Supply the sprung mass and inertia on the chassis, excluding the carriers.
+Add `suspension` to a TMeasy or TMsimple vehicle for ray, four-point or envelope contact. Without this option the suspension remains massless. By default, `createVehicle` adds four ordinary dynamic bodies and four prismatic joints to the world. Each carrier moves independently along chassis −Y. Its initial velocity includes the motion of the chassis about its centre. Supply the sprung mass and inertia on the chassis, excluding the carriers.
 
 | Field in `suspension` | Meaning |
 | --- | --- |
@@ -458,7 +615,7 @@ At 100 ms, the rack has moved −15.86 mm along chassis X. The left and right wh
 
 #### Geometry and actuator
 
-Add `suspension.steering` to a physical TMeasy suspension. Use the assembled pose at `initialLength` as the reference for every point. Coordinates are in chassis axes, with the outboard component mirrored between left and right. All lengths are in metres.
+Add `suspension.steering` to a physical TMeasy or TMsimple suspension. Use the assembled pose at `initialLength` as the reference for every point. Coordinates are in chassis axes, with the outboard component mirrored between left and right. All lengths are in metres.
 
 | Field | Meaning |
 | --- | --- |
@@ -670,7 +827,7 @@ The example starts with a 0.7 m column, a 0.15 m lower shaft and 0.30 m intermed
 
 ### Optional TMeasy startup
 
-Set `tire.startup` to `{ "begin": 0.1, "end": 0.25 }` to use Chrono's optional startup interval. Supply nonnegative, strictly increasing times in seconds. Omitting the option gives full force from the first step. For prescribed tyre calls, set `input.time` in seconds. It defaults to zero. A vehicle reads `world.time` before stepping, so a vehicle added after the interval starts with full force.
+For TMeasy or TMsimple set `tire.startup` to `{ "begin": 0.1, "end": 0.25 }` to use Chrono's optional startup interval. Supply nonnegative, strictly increasing times in seconds. Omitting the option gives full force from the first step. For prescribed tyre calls, set `input.time` in seconds. It defaults to zero. A vehicle reads `world.time` before stepping, so a vehicle added after the interval starts with full force.
 
 Let u be elapsed time since `begin`, divided by the interval and clipped to [0, 1]. The factor u − sin(2πu)/(2π) scales both tangential forces and all three contact moments, including the rolling torque in the wheel speed solve. Vertical force and tread deformation continue throughout the interval. A wheel landing later uses the current world time.
 
@@ -888,6 +1045,6 @@ restore(world, checkpoint.world);
 setVehicleState(vehicle, checkpoint.wheels);
 ```
 
-For TMeasy, `getVehicleState` includes `bristles`, an eight-element array by default with each wheel’s longitudinal and lateral displacements. With N tread strips, store 8N numbers in wheel order, then strip index order, with the longitudinal component first in each pair. Include that array when calling `setVehicleState`. Named controllers retain it in `snapshotScenario` and `restoreScenario`. A new JSON or YAML scenario starts with relaxed tread. Disc contact is recomputed from body poses on every call. The world snapshot contains the absolute startup time, carrier poses and velocities, guide settings and joint reactions. Save both the world and wheel state for an exact restart.
+For TMeasy and TMsimple, `getVehicleState` includes `bristles`, an eight-element array by default with each wheel’s longitudinal and lateral displacements. With N tread strips, store 8N numbers in wheel order, then strip index order, with the longitudinal component first in each pair. Include that array when calling `setVehicleState`. Named controllers retain it in `snapshotScenario` and `restoreScenario`. A new JSON or YAML scenario starts with relaxed tread. Disc contact is recomputed from body poses on every call. The world snapshot contains the absolute startup time, carrier poses and velocities, guide settings and joint reactions. Save both the world and wheel state for an exact restart.
 
-Gear changes synchronize instantly. The controller omits clutch transients, differential locking, deformable carcasses and manufacturer-specific tyre parameter files. For a deformable carcass, mount a [pressurized shell tire](SHELL_TIRES.md) on a rigid spindle and use its reactions as the wheel loads. The example coefficients illustrate the models and require calibration for a real vehicle.
+The default drive synchronizes gears instantly. Choose [physical shaft drive](#physical-shaft-drive) for clutch transients and cross-axle friction. The tyre models above omit deformable carcasses and manufacturer-specific tyre parameter files. For a deformable carcass, mount a [pressurized shell tire](SHELL_TIRES.md) on a rigid spindle and use its reactions as the wheel loads. The example coefficients illustrate the models and require calibration for a real vehicle.

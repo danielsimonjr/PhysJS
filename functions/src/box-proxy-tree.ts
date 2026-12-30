@@ -63,6 +63,7 @@ export class ProxyTree {
       b = this.at(j);
     node.bounds = union(a.bounds, b.bounds);
     if (a.enlarged || b.enlarged) node.enlarged = true;
+    else if (this.planar) delete node.enlarged;
   }
   private replace(index: number, child: number, next: number) {
     if (index < 0) this.tree.root = next;
@@ -195,6 +196,7 @@ export class ProxyTree {
   }
   add(collider: ColliderHandle, bounds: Aabb) {
     const id = this.allocate({ parent: -1, collider, bounds });
+    if (this.planar) this.at(id).enlarged = true;
     this.insert(id, true);
     return id;
   }
@@ -205,14 +207,17 @@ export class ProxyTree {
   move(id: number, bounds: Aabb) {
     this.unlink(id);
     this.at(id).bounds = bounds;
+    if (this.planar) this.at(id).enlarged = true;
     this.insert(id, false);
   }
   enlarge(id: number, bounds: Aabb) {
     this.at(id).bounds = bounds;
+    if (this.planar) this.at(id).enlarged = true;
     for (let j = this.at(id).parent; j !== -1; j = this.at(j).parent) {
       const node = this.at(j);
       node.enlarged = true;
-      node.bounds = union(node.bounds, bounds);
+      if (this.planar) this.fit(node);
+      else node.bounds = union(node.bounds, bounds);
     }
   }
   /** Spatial queries pop the second child first and prepend matches.
@@ -252,10 +257,19 @@ export class ProxyTree {
       const id = stack.pop()!,
         node = this.at(id);
       if (node.children && node.enlarged) {
-        stack.push(node.children[1], node.children[0]);
+        if (this.planar) {
+          // Siblings share one entry in the planar stack. Collect a
+          // retained child immediately, then visit pending pairs LIFO.
+          for (const child of node.children) {
+            const n = this.at(child);
+            if (n.children && n.enlarged) stack.push(child);
+            else parts.push(child);
+          }
+        } else stack.push(node.children[1], node.children[0]);
         this.release(id);
       } else parts.push(id);
     }
+    if (this.planar) for (const id of parts) delete this.at(id).enlarged;
     const build = (start: number, end: number): number => {
       if (end - start === 1) return parts[start]!;
       let mid = start + 1;
@@ -271,7 +285,7 @@ export class ProxyTree {
             low = Math.min(low, v);
             high = Math.max(high, v);
           }
-          if (F(high - low) > span) {
+          if (F(high - low) > span || (this.planar && i === 1 && F(high - low) === span)) {
             axis = i;
             span = F(high - low);
             split = F(low + high) / 2;

@@ -364,7 +364,11 @@ function advanceOnce(
         e.loads.force,
         e.state,
       ]),
-      ...(m.torqueConverters ?? []).flatMap((l) => [l.impulse, l.force]),
+      ...(m.torqueConverters ?? []).flatMap((l) => [
+        l.impulse,
+        l.force,
+        ...(l.thermal ? [l.thermal.state] : []),
+      ]),
       ...(m.planetaries ?? []).flatMap((l) => [
         l.impulse,
         l.force,

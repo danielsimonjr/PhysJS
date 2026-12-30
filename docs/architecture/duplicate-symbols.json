@@ -2,12 +2,12 @@
   "note": "`duplicates` groups the names OWN-exported by >=2 'src' files, by name only, with no classification. `runtime` and `types` hold depgraph's classified lists of the same kind of names (see classificationNote); only TRUE_DUPLICATE entries there are merge targets.",
   "classificationNote": "This report groups names by OWN definition, not by call graph, then classifies each flagged name (see DupEntryTag): TRUE_DUPLICATE (the actionable merge targets), DISPATCH_VARIANT (>=2 mathTyped(...) registrations of the same public name \u2014 distinct dispatch surfaces, not copy-paste bodies), ALIAS_DELEGATION (a const-alias forward to an imported symbol, not an independent body \u2014 excluded once fewer than 2 real bodies remain), and ALLOWLISTED (matches duplicate-allowlist.json: for example hot-path is* guards, mirrors in another language, per-package VERSION strings). NOT detected: same-file typed-dispatch overload polymorphism for different argument shapes within one registration \u2014 a human still triages TRUE_DUPLICATE entries using the defining files + public flags before merging anything.",
   "summary": {
-    "duplicateCount": 17,
-    "totalSymbols": 2420,
-    "runtimeDuplicates": 14,
+    "duplicateCount": 19,
+    "totalSymbols": 2527,
+    "runtimeDuplicates": 16,
     "typeDuplicates": 3,
     "runtimeByTag": {
-      "TRUE_DUPLICATE": 14,
+      "TRUE_DUPLICATE": 16,
       "DISPATCH_VARIANT": 0,
       "ALIAS_DELEGATION": 0,
       "ALLOWLISTED": 0
@@ -60,6 +60,10 @@
       "functions/src/collision/vector.ts",
       "functions/src/continuum/ancf-beam-kinematics.ts"
     ],
+    "frame": [
+      "functions/src/navigation.ts",
+      "functions/src/ros2/encoding.ts"
+    ],
     "isPlanar": [
       "functions/src/dynamics/box-settings.ts",
       "functions/src/world/planar.ts"
@@ -83,6 +87,10 @@
     "validateSpatial": [
       "functions/src/continuum/spatial-system.ts",
       "functions/src/dynamics/box-settings.ts"
+    ],
+    "vector": [
+      "functions/src/continuum/common.ts",
+      "functions/src/ros2/encoding.ts"
     ],
     "weighted": [
       "functions/src/continuum/shell-reference.ts",
@@ -231,6 +239,26 @@
       "tag": "TRUE_DUPLICATE"
     },
     {
+      "name": "frame",
+      "category": "function",
+      "definers": [
+        {
+          "file": "functions/src/navigation.ts",
+          "package": "@danielsimonjr/physjs",
+          "public": false,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "functions/src/ros2/encoding.ts",
+          "package": "@danielsimonjr/physjs",
+          "public": false,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "internal-only",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
       "name": "isPlanar",
       "category": "constant+function",
       "definers": [
@@ -342,6 +370,26 @@
         },
         {
           "file": "functions/src/dynamics/box-settings.ts",
+          "package": "@danielsimonjr/physjs",
+          "public": false,
+          "tag": "PLAIN"
+        }
+      ],
+      "canonicalHint": "internal-only",
+      "tag": "TRUE_DUPLICATE"
+    },
+    {
+      "name": "vector",
+      "category": "constant+function",
+      "definers": [
+        {
+          "file": "functions/src/continuum/common.ts",
+          "package": "@danielsimonjr/physjs",
+          "public": false,
+          "tag": "PLAIN"
+        },
+        {
+          "file": "functions/src/ros2/encoding.ts",
           "package": "@danielsimonjr/physjs",
           "public": false,
           "tag": "PLAIN"

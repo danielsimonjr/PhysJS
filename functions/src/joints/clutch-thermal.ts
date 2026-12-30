@@ -1,5 +1,5 @@
 /** Lumped contacted plates, Newton cooling and energy-based lining wear. */
-import type { ClutchRecord, World } from '@danielsimonjr/physjs-core';
+import type { ClutchRecord, ShaftGearboxRecord, World } from '@danielsimonjr/physjs-core';
 import { fields, scalar } from '../continuum/common';
 import { getBodyType } from '../world/bodies';
 import { activeClutch, shaftJoints } from './shafts';
@@ -116,14 +116,21 @@ export function capacityFactor(p: Pack) {
 }
 
 export function thermalState(c: ClutchRecord<unknown>, disabled: boolean): ClutchThermalState {
-  const p = c.thermal!;
+  return packState(c.thermal!, c.limits, disabled ? 0 : c.modulation);
+}
+
+export function packState(
+  p: Pack,
+  limits: readonly [number, number],
+  modulation: number
+): ClutchThermalState {
   const factor = capacityFactor(p);
-  const scale = disabled ? 0 : factor * c.modulation;
+  const scale = factor * modulation;
   return {
     temperature: packTemperature(p),
     wear: wear(p),
     capacityFactor: factor,
-    availableLimits: scale ? [c.limits[0] * scale, c.limits[1] * scale] : [0, 0],
+    availableLimits: scale ? [limits[0] * scale, limits[1] * scale] : [0, 0],
     generatedHeat: p.state[1]!,
     rejectedHeat: p.state[2]!,
     storedEnergy: p.state[0]!,
@@ -138,7 +145,13 @@ export function clutchSlip<P>(c: ClutchRecord<P>, speed: (port: P) => number) {
 /** Use the final signed impulse once per accepted mechanical slice. With
  * constant inertia the midpoint work gives the exact kinetic energy loss of
  * two otherwise free shafts, including a partial impulse at lock-up. */
-export function exchangeHeat(p: Pack, dt: number, impulse = 0, before = 0, after = 0) {
+export function exchangeHeat(
+  p: Pick<Pack, 'heatCapacity' | 'ambientTemperature' | 'cooling' | 'state'>,
+  dt: number,
+  impulse = 0,
+  before = 0,
+  after = 0
+) {
   const heat = Math.max(0, -impulse * (before * 0.5 + after * 0.5));
   const x = (dt * p.cooling) / p.heatCapacity;
   // Exact solution for uniform power during this interval. Avoid subtracting
@@ -154,7 +167,9 @@ export function exchangeHeat(p: Pack, dt: number, impulse = 0, before = 0, after
     !Number.isFinite(generated) ||
     !Number.isFinite(rejected)
   )
-    throw new RangeError('clutch thermal overflow');
+    throw new RangeError(
+      'initialWear' in p ? 'clutch thermal overflow' : 'converter thermal overflow'
+    );
   p.state[0] = energy;
   p.state[1] = generated;
   p.state[2] = rejected;
@@ -172,9 +187,25 @@ export function heatedByRows(world: World, c: ClutchRecord) {
   );
 }
 
+export function packCount(box: Pick<ShaftGearboxRecord, 'gears' | 'reverseRatio'>) {
+  return box.gears.length + Number(box.reverseRatio !== undefined);
+}
+export function gearboxPack(box: ShaftGearboxRecord<unknown>, index: number, history = box.state) {
+  const start = 8 + 3 * index;
+  return { ...box.thermal!, state: history.subarray(start, start + 3) };
+}
+
 /** Detached bearings may run in separate islands. Cool once over the
  * outer interval, independently of how many rates the world schedules. */
 export function coolDetachedClutches(world: World, dt: number) {
   for (const c of world.joints.clutches?.values() ?? [])
     if (c.thermal && !heatedByRows(world, c)) exchangeHeat(c.thermal, dt);
+  for (const c of world.joints.torqueConverters?.values() ?? [])
+    if (c.thermal && !shaftJoints(world, c).length) exchangeHeat(c.thermal, dt);
+  // A disabled gearbox freezes its shift clock. Plates still exchange heat
+  // with the reservoir while every bearing is disconnected.
+  for (const b of world.joints.shaftGearboxes?.values() ?? []) {
+    if (b.thermal && !shaftJoints(world, b).length)
+      for (let i = 0; i < packCount(b); ++i) exchangeHeat(gearboxPack(b, i), dt);
+  }
 }

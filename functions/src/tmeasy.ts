@@ -1,23 +1,24 @@
 /** Load-dependent combined-slip curve with a low-speed elastic tread state. */
 import { fields, scalar } from './continuum/common';
 import { readValue } from './world/validate';
-import type { TireForces, TireInput } from './tires';
+import type { TireForces, TireInput, TireModel } from './tires';
 
 type Pair = readonly [number, number];
 
 /** Each pair is measured at nominal load and twice nominal load, respectively. */
-export interface TMeasyCurve {
+export interface TMsimpleCurve {
   /** N per unit of normalized slip. */
   readonly stiffness: Pair;
-  readonly peakSlip: Pair;
   readonly peakForce: Pair;
-  readonly slidingSlip: Pair;
   readonly slidingForce: Pair;
 }
 
-/** Parameters for the TMeasy tire force model. */
-export interface TMeasyModel {
-  readonly model: 'tmeasy';
+export interface TMeasyCurve extends TMsimpleCurve {
+  readonly peakSlip: Pair;
+  readonly slidingSlip: Pair;
+}
+
+interface TreadParameters {
   /** Reference and maximum handling loads, N. */
   readonly nominalLoad: number;
   readonly maxLoad: number;
@@ -33,16 +34,33 @@ export interface TMeasyModel {
   readonly width?: number;
   /** Optional smooth launch of handling forces and contact moments, in seconds. */
   readonly startup?: { readonly begin: number; readonly end: number };
-  readonly longitudinal: TMeasyCurve;
-  readonly lateral: TMeasyCurve;
-  /** Trail as a fraction of contact length, its first zero and end of reversal. */
-  readonly trail?: { readonly fraction: Pair; readonly zeroSlip: Pair; readonly endSlip: Pair };
   readonly rollingResistance?: number;
   /** Addition to absolute circumferential speed in m/s. Defaults to 0.01. */
   readonly slipSpeed?: number;
   /** Tread stiffness in N/m and damping in N s/m. */
   readonly bristleStiffness?: number;
   readonly bristleDamping?: number;
+}
+
+/** TMeasy uses specified slip locations for peak and full sliding. */
+export interface TMeasyModel extends TreadParameters {
+  readonly model: 'tmeasy';
+  readonly longitudinal: TMeasyCurve;
+  readonly lateral: TMeasyCurve;
+  /** Trail as a fraction of contact length, its first zero and end of reversal. */
+  readonly trail?: { readonly fraction: Pair; readonly zeroSlip: Pair; readonly endSlip: Pair };
+}
+
+/** TMsimple derives the peak location from the initial slope and sliding limit. */
+export interface TMsimpleModel extends TreadParameters {
+  readonly model: 'tmsimple';
+  readonly longitudinal: TMsimpleCurve;
+  readonly lateral: TMsimpleCurve;
+}
+
+export type TreadModel = TMeasyModel | TMsimpleModel;
+export function hasTread(tire?: TireModel): tire is TreadModel {
+  return tire?.model === 'tmeasy' || tire?.model === 'tmsimple';
 }
 
 // Slip coordinates are affine in normalized load. Force per unit load is
@@ -55,8 +73,11 @@ function perLoad([a, b]: Pair, q: number) {
 }
 
 /** Validate the tire parameters and return the checked model. */
-export function checkedTMeasy(m: TMeasyModel): TMeasyModel {
-  fields('TMeasy tire', m, [
+export function checkedTread(m: TMsimpleModel): TMsimpleModel;
+export function checkedTread(m: TreadModel): TreadModel;
+export function checkedTread(m: TreadModel): TreadModel {
+  if (!hasTread(m)) throw new RangeError('expected a TMeasy or TMsimple tire');
+  fields(m.model + ' tire', m, [
     'model',
     'nominalLoad',
     'maxLoad',
@@ -68,13 +89,12 @@ export function checkedTMeasy(m: TMeasyModel): TMeasyModel {
     'startup',
     'longitudinal',
     'lateral',
-    'trail',
+    ...(m.model === 'tmeasy' ? ['trail'] : []),
     'rollingResistance',
     'slipSpeed',
     'bristleStiffness',
     'bristleDamping',
   ]);
-  if (m.model !== 'tmeasy') throw new RangeError('expected a TMeasy tire');
   for (const key of ['nominalLoad', 'maxLoad', 'referenceFriction', 'radialStiffness'] as const)
     scalar(key, m[key]);
   for (const key of ['rollingResistance', 'bristleDamping', 'radialQuadratic'] as const)
@@ -85,6 +105,51 @@ export function checkedTMeasy(m: TMeasyModel): TMeasyModel {
   if (qMax < 1) throw new RangeError('tire maxLoad below nominalLoad');
   const pair = (name: string, value: unknown) =>
     Object.freeze(readValue(name, value, { components: 2, rule: 'positive' })) as Pair;
+  const strengths = (c: TMsimpleCurve) => {
+    const data = {
+      stiffness: pair('stiffness', c.stiffness),
+      peakForce: pair('peakForce', c.peakForce),
+      slidingForce: pair('slidingForce', c.slidingForce),
+    };
+    for (const q of [0, 1, 2, qMax]) {
+      const strength = perLoad(data.peakForce, q),
+        residual = perLoad(data.slidingForce, q),
+        slope = perLoad(data.stiffness, q);
+      if (
+        ![strength, residual, slope].every((v) => v > 0 && Number.isFinite(v)) ||
+        strength < residual
+      )
+        throw new RangeError('invalid ' + m.model + ' curve over the load range');
+    }
+    return data;
+  };
+  const model = { ...m };
+  if (m.startup !== undefined) {
+    fields(m.model + ' startup', m.startup, ['begin', 'end']);
+    const begin = scalar('startup begin', m.startup.begin, 'nonNegative');
+    const end = scalar('startup end', m.startup.end);
+    if (end <= begin) throw new RangeError('startup times must increase');
+    model.startup = Object.freeze({ begin, end });
+  }
+  if (m.bottoming !== undefined) {
+    fields(m.model + ' bottoming', m.bottoming, ['radius', 'stiffness']);
+    model.bottoming = Object.freeze({
+      radius: scalar('bottoming radius', m.bottoming.radius),
+      stiffness: scalar('bottoming stiffness', m.bottoming.stiffness),
+    });
+  }
+  if (model.model === 'tmsimple') {
+    const simple = (c: TMsimpleCurve) => {
+      fields('TMsimple curve', c, ['stiffness', 'peakForce', 'slidingForce']);
+      return Object.freeze(strengths(c));
+    };
+    return Object.freeze({
+      ...model,
+      rollingResistance: model.rollingResistance ?? 0.01,
+      longitudinal: simple(model.longitudinal),
+      lateral: simple(model.lateral),
+    });
+  }
   const curve = (c: TMeasyCurve) => {
     fields('TMeasy curve', c, [
       'stiffness',
@@ -93,49 +158,28 @@ export function checkedTMeasy(m: TMeasyModel): TMeasyModel {
       'slidingSlip',
       'slidingForce',
     ]);
+    const { stiffness, peakForce, slidingForce } = strengths(c);
     const data = {
-      stiffness: pair('stiffness', c.stiffness),
+      stiffness,
       peakSlip: pair('peakSlip', c.peakSlip),
-      peakForce: pair('peakForce', c.peakForce),
+      peakForce,
       slidingSlip: pair('slidingSlip', c.slidingSlip),
-      slidingForce: pair('slidingForce', c.slidingForce),
+      slidingForce,
     };
     for (const q of [0, 1, 2, qMax]) {
       const peak = coordinate(data.peakSlip, q),
         saturation = coordinate(data.slidingSlip, q);
-      const strength = perLoad(data.peakForce, q),
-        residual = perLoad(data.slidingForce, q),
-        slope = perLoad(data.stiffness, q);
-      if (
-        ![peak, saturation, strength, residual, slope].every((v) => v > 0 && Number.isFinite(v)) ||
-        peak >= saturation ||
-        strength < residual
-      )
+      if (!(peak > 0 && peak < saturation && Number.isFinite(saturation)))
         throw new RangeError('invalid TMeasy curve over the load range');
     }
     return Object.freeze(data);
   };
-  const model = { ...m, longitudinal: curve(m.longitudinal), lateral: curve(m.lateral) };
-  if (m.startup !== undefined) {
-    fields('TMeasy startup', m.startup, ['begin', 'end']);
-    const begin = scalar('startup begin', m.startup.begin, 'nonNegative');
-    const end = scalar('startup end', m.startup.end);
-    if (end <= begin) throw new RangeError('startup times must increase');
-    model.startup = Object.freeze({ begin, end });
-  }
-  if (m.bottoming !== undefined) {
-    fields('TMeasy bottoming', m.bottoming, ['radius', 'stiffness']);
-    model.bottoming = Object.freeze({
-      radius: scalar('bottoming radius', m.bottoming.radius),
-      stiffness: scalar('bottoming stiffness', m.bottoming.stiffness),
-    });
-  }
-  if (m.trail !== undefined) {
-    fields('TMeasy trail', m.trail, ['fraction', 'zeroSlip', 'endSlip']);
+  if (model.trail !== undefined) {
+    fields('TMeasy trail', model.trail, ['fraction', 'zeroSlip', 'endSlip']);
     const trail = {
-      fraction: pair('trail fraction', m.trail.fraction),
-      zeroSlip: pair('trail zero', m.trail.zeroSlip),
-      endSlip: pair('trail end', m.trail.endSlip),
+      fraction: pair('trail fraction', model.trail.fraction),
+      zeroSlip: pair('trail zero', model.trail.zeroSlip),
+      endSlip: pair('trail end', model.trail.endSlip),
     };
     for (const q of [0, 1, 2, qMax]) {
       const f = coordinate(trail.fraction, q),
@@ -146,7 +190,11 @@ export function checkedTMeasy(m: TMeasyModel): TMeasyModel {
     }
     model.trail = Object.freeze(trail);
   }
-  return Object.freeze(model);
+  return Object.freeze({
+    ...model,
+    longitudinal: curve(model.longitudinal),
+    lateral: curve(model.lateral),
+  });
 }
 
 function atLoad(c: TMeasyCurve, q: number, scale: number) {
@@ -197,13 +245,13 @@ function trailFraction(t: NonNullable<TMeasyModel['trail']>, q: number, slip: nu
 }
 
 /** Validate the relationship when attaching a tire to a particular rim. */
-export function checkTireRadius(m: TMeasyModel, radius: number) {
+export function checkTireRadius(m: TreadModel, radius: number) {
   if (m.bottoming && m.bottoming.radius >= radius)
     throw new RangeError('bottoming radius must be less than tire radius');
 }
 
 /** Static tire force at a known radial compression. */
-export function radialForce(m: TMeasyModel, radius: number, depth: number) {
+export function radialForce(m: TreadModel, radius: number, depth: number) {
   const stop = m.bottoming;
   const rim = stop ? stop.stiffness * Math.max(0, depth - (radius - stop.radius)) : 0;
   return depth * (m.radialStiffness + (m.radialQuadratic ?? 0) * depth) + rim;
@@ -211,7 +259,18 @@ export function radialForce(m: TMeasyModel, radius: number, depth: number) {
 
 /** Evaluate the TMeasy static vertical law in N, without suspension or damping. */
 export function tmeasyNormalForce(model: TMeasyModel, radius: number, deflection: number) {
-  const m = checkedTMeasy(model);
+  if (model.model !== 'tmeasy') throw new RangeError('expected a TMeasy tire');
+  return normalForce(model, radius, deflection);
+}
+
+/** Evaluate the TMsimple static vertical law in N at a given deflection in m. */
+export function tmsimpleNormalForce(model: TMsimpleModel, radius: number, deflection: number) {
+  if (model.model !== 'tmsimple') throw new RangeError('expected a TMsimple tire');
+  return normalForce(model, radius, deflection);
+}
+
+function normalForce(model: TreadModel, radius: number, deflection: number) {
+  const m = checkedTread(model);
   scalar('radius', radius);
   checkTireRadius(m, radius);
   if (scalar('deflection', deflection, 'nonNegative') > radius)
@@ -219,7 +278,7 @@ export function tmeasyNormalForce(model: TMeasyModel, radius: number, deflection
   return scalar('normal force', radialForce(m, radius, deflection), 'nonNegative');
 }
 
-function compression(m: TMeasyModel, radius: number, load: number) {
+function compression(m: TreadModel, radius: number, load: number) {
   if (!m.radialQuadratic && !m.bottoming) return Math.min(radius, load / m.radialStiffness);
   if (!load) return 0;
   if (load >= radialForce(m, radius, radius)) return radius;
@@ -238,8 +297,52 @@ function sineStep(t: number) {
   return t <= 0 ? 0 : t >= 1 ? 1 : t - Math.sin(2 * Math.PI * t) / (2 * Math.PI);
 }
 
+// Interpolate the two measured load points before resolving the force
+// in the slip direction. TMsimple has no prescribed slip coordinates.
+function handling(m: TreadModel, q: number, scale: number) {
+  if (m.model === 'tmsimple') {
+    const axis = (curve: TMsimpleCurve) => ({
+      peak: q * perLoad(curve.peakForce, q),
+      slide: q * perLoad(curve.slidingForce, q),
+      slope: q * perLoad(curve.stiffness, q),
+    });
+    const x = axis(m.longitudinal),
+      y = axis(m.lateral);
+    return {
+      peak: scale * Math.max(x.peak, y.peak),
+      force(s: number, a: number, b: number) {
+        const peak = Math.hypot(a * x.peak, b * y.peak);
+        if (!peak) return 0;
+        const slide = Math.hypot(a * x.slide, b * y.slide);
+        const slope = Math.hypot(a * x.slope, b * y.slope);
+        // The limiting phase matches the sliding force. Its exponential
+        // rate sets the zero-slip derivative. expm1 preserves tiny slips.
+        const angle = Math.PI - Math.asin(Math.min(1, slide / peak));
+        const progress = -Math.expm1((-s * (slope / peak)) / angle);
+        return scale * peak * Math.sin(angle * progress);
+      },
+    };
+  }
+  const x = atLoad(m.longitudinal, q, scale),
+    y = atLoad(m.lateral, q, scale);
+  return {
+    peak: Math.max(x.peak, y.peak),
+    force(s: number, a: number, b: number) {
+      const along = (key: keyof typeof x) => Math.hypot(a * x[key], b * y[key]);
+      return magnitude(
+        s,
+        along('peak'),
+        along('slide'),
+        along('peakSlip'),
+        along('slideSlip'),
+        along('stiffness')
+      );
+    },
+  };
+}
+
 /** Cache the load-dependent terms through the wheel's implicit speed search. */
-export function prepareTMeasy(m: TMeasyModel, input: TireInput, bristles: Pair = [0, 0]) {
+export function prepareTread(m: TreadModel, input: TireInput, bristles: Pair = [0, 0]) {
   const { radius, normalLoad, friction } = input;
   const load = Math.min(normalLoad, m.maxLoad);
   const startup = m.startup
@@ -251,9 +354,9 @@ export function prepareTMeasy(m: TMeasyModel, input: TireInput, bristles: Pair =
   const q = load / m.nominalLoad,
     scale = road / m.referenceFriction;
   const capacity = load * scale;
-  const x = atLoad(m.longitudinal, q, scale),
-    y = atLoad(m.lateral, q, scale);
-  const bound = scalar('tire capacity', Math.max(x.peak, y.peak, capacity), 'nonNegative');
+  const curve = handling(m, q, scale);
+  const bound = scalar('tire capacity', Math.max(curve.peak, capacity), 'nonNegative');
+  const trail = m.model === 'tmeasy' ? m.trail : undefined;
   const depth = input.deflection ?? compression(m, radius, normalLoad);
   const camber = input.camber ?? 0;
   // The rim stop adds normal load, but contributes no tread roll stiffness.
@@ -292,22 +395,12 @@ export function prepareTMeasy(m: TMeasyModel, input: TireInput, bristles: Pair =
       if (blend > 0 && s > 0) {
         const a = sx / s,
           b = sy / s;
-        const along = (key: keyof typeof x) => Math.hypot(a * x[key], b * y[key]);
-        const force =
-          blend *
-          magnitude(
-            s,
-            along('peak'),
-            along('slide'),
-            along('peakSlip'),
-            along('slideSlip'),
-            along('stiffness')
-          );
+        const force = blend * curve.force(s, a, b);
         fx += a * force;
         fy += b * force;
       }
-      if (m.trail && u >= 1)
-        aligningMoment = -fy * patchLength * trailFraction(m.trail, q, Math.abs(sy));
+      if (trail && u >= 1)
+        aligningMoment = -fy * patchLength * trailFraction(trail, q, Math.abs(sy));
     }
     // Launch ramps the output wrench while the tread continues to deform.
     fx *= startup;

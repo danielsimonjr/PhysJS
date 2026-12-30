@@ -210,12 +210,12 @@ function constraints(m: Multibody, h: number, accelerated: boolean) {
     });
   }
   for (const c of m.torqueConverters ?? []) {
-    const { coefficients, nominal } = converterLoad(
+    const { coefficients, nominal, initial } = converterLoad(
       c,
       (port) => m.velocity[m.links[port]!.dof]!,
       h
     );
-    if (!nominal) continue;
+    if (!nominal && !c.thermal) continue;
     const direction = new Array<number>(m.velocity.length).fill(0);
     for (const [i, port] of c.ports.entries()) {
       if (port !== false) direction[m.links[port]!.dof] = coefficients[i]!;
@@ -230,7 +230,11 @@ function constraints(m: Multibody, h: number, accelerated: boolean) {
       preload: nominal,
       lower: Math.min(0, -nominal),
       upper: Math.max(0, -nominal),
-      record(impulse) {
+      record(impulse, velocity) {
+        if (c.thermal) {
+          const end = direction.reduce((sum, k, i) => sum + k * velocity[i]!, 0);
+          exchangeHeat(c.thermal, h, impulse, initial, end);
+        }
         for (const [i, factor] of coefficients.entries()) c.impulse[i]! += factor * impulse;
       },
     });
@@ -748,7 +752,12 @@ export function trialDevices(m: Devices) {
         state: e.state.slice(),
       })),
     }),
-    ...(m.torqueConverters && { torqueConverters: m.torqueConverters.map(trialReaction) }),
+    ...(m.torqueConverters && {
+      torqueConverters: m.torqueConverters.map((c) => ({
+        ...trialReaction(c),
+        ...(c.thermal && { thermal: { ...c.thermal, state: c.thermal.state.slice() } }),
+      })),
+    }),
   };
 }
 /** Create a trial state before committing a step. */
@@ -796,6 +805,9 @@ export function prepareReactions(m: Devices, trial: Devices, dt: number) {
     }
     m.shaftGearboxes?.forEach((b, i) => b.state.set(trial.shaftGearboxes![i]!.state));
     m.shaftEngines?.forEach((e, i) => e.state.set(trial.shaftEngines![i]!.state));
+    m.torqueConverters?.forEach((c, i) => {
+      if (c.thermal) c.thermal.state.set(trial.torqueConverters![i]!.thermal!.state);
+    });
     m.clutches?.forEach((c, i) => {
       if (c.thermal) c.thermal.state.set(trial.clutches![i]!.thermal!.state);
     });

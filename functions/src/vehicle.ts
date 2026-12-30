@@ -18,8 +18,26 @@ import {
   type PowertrainState,
   type PowertrainTelemetry,
 } from './vehicle-powertrain';
+import {
+  createVehicleShaftDrive,
+  previewVehicleShaftDrive,
+  vehicleShaftState,
+  setVehicleShaftState,
+  type VehicleShaftDrive,
+  type VehicleShaftDriveOptions,
+  type VehicleShaftDriveState,
+  type VehicleShaftTelemetry,
+} from './vehicle-shafts';
+import {
+  checkedSpinAxes,
+  initialSpinAxes,
+  steeredAxis,
+  spinReaction,
+  spinTransport,
+  type VehicleSpinTransport,
+} from './vehicle-spin';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
-import { checkTireRadius, prepareTMeasy, radialForce } from './tmeasy';
+import { checkTireRadius, hasTread, prepareTread, radialForce } from './tmeasy';
 import { fourPointContact, type TireFourPointContact } from './tire-four-point';
 import { mixedTread, solveTread, type VehicleTreadState } from './vehicle-tread';
 import {
@@ -73,6 +91,13 @@ export {
 } from './vehicle-suspension';
 
 export * from './vehicle-powertrain';
+export type { VehicleSpinReaction, VehicleSpinTransport } from './vehicle-spin';
+export type {
+  VehicleShaftDrive,
+  VehicleShaftDriveOptions,
+  VehicleShaftDriveState,
+  VehicleShaftTelemetry,
+} from './vehicle-shafts';
 
 export type {
   VehicleTelescope,
@@ -134,24 +159,28 @@ export interface VehicleOptions {
   readonly soilShear?: SoilContactShear;
   /** Split tire support between exposed pavement and soil. Requires suspension and tread strips. */
   readonly mixedTerrain?: boolean;
-  /** TMeasy terrain sampling. Four-point and envelope methods use a +Y-up terrain. Default ray. */
+  /** TMeasy or TMsimple terrain sampling. Four-point and envelope methods use a +Y-up terrain. Default ray. */
   readonly tireContact?: 'ray' | 'envelope' | 'fourPoint';
-  /** Equal-width lateral TMeasy elements (1–64). Requires envelope contact and explicit integration. */
+  /** Equal-width lateral tread elements (1–64). Requires envelope contact and explicit integration. */
   readonly treadStrips?: number;
-  /** TMeasy slip and rolling moment sampled at entering speeds or solved implicitly (default). */
+  /** TMeasy or TMsimple slip and rolling moment sampled at entering speeds or solved implicitly (default). */
   readonly tireIntegration?: 'explicit' | 'implicit';
   /** Optional physical wheel carriers. Without these, suspension is massless. */
   readonly suspension?: VehicleSuspensionOptions;
-  /** Per-wheel spindle tilt in radians, positive toward local +Y. Requires TMeasy width. */
+  /** Per-wheel spindle tilt in radians, positive toward local +Y. Requires TMeasy or TMsimple width. */
   readonly camber?: readonly number[];
   /** Optional tire/road friction mixing for the inertial model. */
   readonly frictionRule?: CombineRule;
   /** Inertia of each wheel (kg m²), required with tire. */
   readonly wheelInertia?: number;
-  /** Input-shaft inertia in kg m², reflected through the ratio or carried by a physical flywheel. */
+  /** Input-shaft inertia in kg m². With shaftDrive this is the positive crank inertia. */
   readonly drivetrainInertia?: number;
   /** Optional two-map engine, automatic shift schedule and physical flywheel. Requires wheel inertia. */
   readonly automatic?: AutomaticTransmissionOptions;
+  /** Physical engine, converter, shifts and differentials. Requires explicit TMeasy or TMsimple. */
+  readonly shaftDrive?: VehicleShaftDriveOptions;
+  /** Apply the vector reaction due to steering, carrier and chassis rotation. */
+  readonly spinTransport?: boolean;
   /** Centre steering limit in radians. With a rack this sets full-scale mean yaw at assembly. */
   readonly maxSteer: number;
   /** Combined torque of all four service brakes in N m. */
@@ -173,6 +202,7 @@ export interface Vehicle {
   readonly options: VehicleOptions;
   /** Present for a vehicle with a mapped engine and automatic transmission. */
   readonly powertrain?: MappedPowertrain;
+  readonly shaftDrive?: VehicleShaftDrive;
   /** Present for a vehicle with physical suspension. Wheel order follows telemetry. */
   readonly struts?: readonly VehicleStrut[];
   /** The front rack, when physical steering is enabled. */
@@ -182,6 +212,7 @@ export interface Vehicle {
     readonly wheelSpeeds: Float64Array;
     readonly wheelAngles: Float64Array;
     readonly bristles?: Float64Array;
+    readonly spinAxes?: Float64Array;
   };
 }
 
@@ -191,10 +222,15 @@ export interface VehicleInput {
   readonly brake: number;
   /** Signed steering in [-1,1]. Positive steers toward +X. */
   readonly steering: number;
+  /** Optional end-of-step Ackermann steering for spin transport only, in [-1,1]. */
+  readonly nextSteering?: number;
   /** -1 reverse, 0 neutral, 1 through gears.length forward, or 'auto' for automatic shifting. */
   readonly gear: number | 'auto';
-  /** Engagement fraction for a physical engine clutch. Defaults to one. */
+  /** Engagement fraction. Mapped engine clutch defaults to one. Shaft converter lockup defaults to zero. */
   readonly clutch?: number;
+  /** Shaft engine commands. Ignition defaults on and starter defaults off. */
+  readonly ignition?: boolean;
+  readonly starter?: boolean;
 }
 
 /** Wheel attached to a vehicle. */
@@ -206,7 +242,7 @@ export interface VehicleWheel {
   readonly roadSteeringTorque?: number;
   /** Estimated signed speed at the tyre in m/s relative to the world. */
   readonly speed: number;
-  /** Requested torque before traction clipping in N m. */
+  /** Drive torque in N m. With shaftDrive this is the solved axle and cross-clutch reaction. */
   readonly driveTorque: number;
   readonly contact: WheelContact | undefined;
   /** End-of-step spin rate and unwrapped angle, rad/s and rad. */
@@ -242,6 +278,10 @@ export interface VehicleTelemetry {
   readonly ratio: number;
   /** Updated engine and transmission state, including output torque and shift timing. */
   readonly powertrain?: PowertrainTelemetry;
+  /** End speeds, shift phase and accepted shaft and chassis reactions. */
+  readonly shaftDrive?: VehicleShaftTelemetry;
+  /** Additional gyroscopic moments and spin angular momentum in world axes. */
+  readonly spinTransport?: VehicleSpinTransport;
   /** Front -X, front +X, rear -X, rear +X. */
   readonly wheels: readonly VehicleWheel[];
 }
@@ -250,9 +290,12 @@ export interface VehicleTelemetry {
 export interface VehicleState {
   /** Previous map exchange and optional flywheel and clutch state. */
   readonly powertrain?: PowertrainState;
+  readonly shaftDrive?: VehicleShaftDriveState;
+  /** Four predicted wheel spin directions then the transverse drive direction, flat xyz triples. */
+  readonly spinAxes?: readonly number[];
   readonly wheelSpeeds: readonly number[];
   readonly wheelAngles: readonly number[];
-  /** TMeasy only. One longitudinal/lateral displacement pair (m) per wheel and strip, wheel first. */
+  /** TMeasy and TMsimple. One longitudinal/lateral displacement pair (m) per wheel and strip, wheel first. */
   readonly bristles?: readonly number[];
 }
 
@@ -261,8 +304,10 @@ export function getVehicleState(vehicle: Vehicle): VehicleState {
   if (!vehicle.state) throw new RangeError('wheel state requires an inertial vehicle');
   return {
     ...(vehicle.powertrain && { powertrain: { ...vehicle.powertrain.state } }),
+    ...(vehicle.shaftDrive && { shaftDrive: vehicleShaftState(vehicle.shaftDrive) }),
     wheelSpeeds: Array.from(vehicle.state.wheelSpeeds),
     wheelAngles: Array.from(vehicle.state.wheelAngles),
+    ...(vehicle.state.spinAxes && { spinAxes: Array.from(vehicle.state.spinAxes) }),
     ...(vehicle.state.bristles && { bristles: Array.from(vehicle.state.bristles) }),
   };
 }
@@ -274,8 +319,11 @@ export function setVehicleState(vehicle: Vehicle, state: VehicleState): void {
     'wheelSpeeds',
     'wheelAngles',
     ...(vehicle.state.bristles ? ['bristles'] : []),
+    ...(vehicle.state.spinAxes ? ['spinAxes'] : []),
     ...(vehicle.powertrain ? ['powertrain'] : []),
+    ...(vehicle.shaftDrive ? ['shaftDrive'] : []),
   ]);
+  const axes = vehicle.state.spinAxes ? checkedSpinAxes(state.spinAxes) : undefined;
   const bristles = vehicle.state.bristles
     ? readValue('bristles', state.bristles, {
         components: vehicle.state.bristles.length,
@@ -287,9 +335,11 @@ export function setVehicleState(vehicle: Vehicle, state: VehicleState): void {
   const speeds = vector('wheelSpeeds'),
     angles = vector('wheelAngles');
   if (vehicle.powertrain) setPowertrainState(vehicle.powertrain, state.powertrain!);
+  if (vehicle.shaftDrive) setVehicleShaftState(vehicle.shaftDrive, state.shaftDrive!);
   vehicle.state.wheelSpeeds.set(speeds);
   vehicle.state.wheelAngles.set(angles);
   if (bristles) vehicle.state.bristles!.set(bristles);
+  if (axes) vehicle.state.spinAxes!.set(axes);
 }
 
 function initialSpeeds(world: World, chassis: BodyHandle, o: VehicleOptions) {
@@ -349,16 +399,36 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     'wheelInertia',
     'drivetrainInertia',
     'automatic',
+    'shaftDrive',
+    'spinTransport',
   ]);
   for (const name of positive) scalar(name, options[name]);
   for (const name of nonnegative) scalar(name, options[name], 'nonNegative');
   for (const name of fractions) scalar(name, options[name], 'unitInterval');
   scalar('anchorY', options.anchorY, 'finite');
+  if (options.spinTransport !== undefined && typeof options.spinTransport !== 'boolean')
+    throw new TypeError('spinTransport must be boolean');
+  if (options.spinTransport && !options.tire)
+    throw new RangeError('spinTransport requires wheel inertia');
+  if (
+    options.spinTransport &&
+    options.drivetrainInertia &&
+    !options.shaftDrive &&
+    options.automatic?.clutchTorque === undefined
+  )
+    throw new RangeError('spinTransport requires a physical rotor or zero drivetrainInertia');
   if (
     options.suspension?.steering === undefined &&
     options.maxSteer >= Math.atan2(2 * options.wheelbase, options.track)
   )
     throw new RangeError('Steering would turn an inner wheel past 90 degrees');
+  if (
+    options.shaftDrive !== undefined &&
+    (options.tireIntegration !== 'explicit' ||
+      !hasTread(options.tire) ||
+      options.automatic !== undefined)
+  )
+    throw new RangeError('shaftDrive requires explicit TMeasy or TMsimple and excludes automatic');
   if (options.automatic !== undefined && !options.tire)
     throw new RangeError('automatic transmission requires an inertial tire model');
   if (!Array.isArray(options.gears) || !options.gears.length)
@@ -390,17 +460,17 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
       options.tireContact === 'fourPoint' ||
       options.camber !== undefined ||
       options.suspension?.wishbone !== undefined) &&
-    (options.tire?.model !== 'tmeasy' || options.tire.width === undefined)
+    (!hasTread(options.tire) || options.tire.width === undefined)
   )
     throw new RangeError(
-      'camber, wishbone, four-point and envelope contact require TMeasy tire width'
+      'camber, wishbone, four-point and envelope contact require TMeasy or TMsimple tire width'
     );
   if (
     options.tireIntegration !== undefined &&
-    (options.tire?.model !== 'tmeasy' ||
+    (!hasTread(options.tire) ||
       (options.tireIntegration !== 'explicit' && options.tireIntegration !== 'implicit'))
   )
-    throw new RangeError('expected explicit or implicit TMeasy integration');
+    throw new RangeError('expected explicit or implicit TMeasy or TMsimple integration');
   if (options.mixedTerrain !== undefined && typeof options.mixedTerrain !== 'boolean')
     throw new TypeError('mixedTerrain must be boolean');
   if (options.mixedTerrain && (!options.suspension || options.treadStrips === undefined))
@@ -412,18 +482,18 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
   }
   if (options.tireContact === 'envelope' || options.tireContact === 'fourPoint')
     scalar('squared radius', options.radius ** 2);
-  if (options.suspension !== undefined && options.tire?.model !== 'tmeasy')
-    throw new RangeError('unsprung suspension requires a TMeasy tire');
+  if (options.suspension !== undefined && !hasTread(options.tire))
+    throw new RangeError('unsprung suspension requires a TMeasy or TMsimple tire');
   if (
     options.soilShear !== undefined &&
-    (!options.suspension || options.tire?.model !== 'tmeasy' || options.tire.width === undefined)
+    (!options.suspension || !hasTread(options.tire) || options.tire.width === undefined)
   )
     throw new RangeError('soil shear requires physical suspension and tire width');
   if (options.tire !== undefined) {
     const tire = checkedTire(options.tire);
-    if (tire.model === 'tmeasy' && options.tireContact === 'fourPoint')
+    if (hasTread(tire) && options.tireContact === 'fourPoint')
       scalar('squared width', tire.width! ** 2);
-    if (tire.model === 'tmeasy') checkTireRadius(tire, options.radius);
+    if (hasTread(tire)) checkTireRadius(tire, options.radius);
     const camber =
       options.camber === undefined
         ? undefined
@@ -462,18 +532,27 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     const state = {
       wheelSpeeds: initialSpeeds(world, chassis, options),
       wheelAngles: new Float64Array(4),
-      ...(tire.model === 'tmeasy' && {
+      ...(options.spinTransport && {
+        spinAxes: initialSpinAxes(bodyPose(world, chassis), options),
+      }),
+      ...(hasTread(tire) && {
         bristles: new Float64Array(8 * (options.treadStrips ?? 1)),
       }),
     };
+    const shaftDrive =
+      options.shaftDrive === undefined
+        ? undefined
+        : createVehicleShaftDrive(options, state.wheelSpeeds);
     return Object.freeze({
       chassis,
+      ...(shaftDrive && { shaftDrive }),
       options: Object.freeze({
         ...options,
         ...(options.soilShear !== undefined && { soilShear: checkedShear(options.soilShear) }),
         gears,
         torqueCurve,
         ...(powertrain && { automatic: powertrain.options.automatic }),
+        ...(shaftDrive && { shaftDrive: shaftDrive.options }),
         tire,
         ...(camber && { camber }),
         ...(suspension && { suspension }),
@@ -507,6 +586,7 @@ function engineTorque(options: VehicleOptions, rpm: number): number {
 
 interface WheelCommand {
   anchor: number[];
+  endSteering?: number;
   steering: number;
   forward: number[];
   speed: number;
@@ -532,7 +612,7 @@ function wheelSpin(
   if (explicit)
     return { angularSpeed: (remaining * dt) / inertia, brakeTorque, rollingTorque: sampled };
   if (smooth && rolling > 0) {
-    // The TMeasy rolling moment is proportional to tanh of the end rate.
+    // The tread rolling moment is proportional to tanh of the end rate.
     // Newton from zero approaches the unique positive root from below.
     const free = (Math.abs(remaining) * dt) / inertia,
       gain = (rolling * dt) / inertia;
@@ -554,14 +634,14 @@ function wheelSpin(
 /**
  * Implicit Euler for slip, wheel momentum and a quarter-car estimate of
  * relative road acceleration. Bracket each reaction within the traction
- * bound of the selected curve. TMeasy includes the elastic tread limit.
+ * bound of the selected curve. The tread law includes the elastic tread limit.
  */
 function solveTire(
   model: TireModel,
   input: TireInput,
   response: number,
   spin: (force: number) => ReturnType<typeof wheelSpin>,
-  tm?: ReturnType<typeof prepareTMeasy>
+  tm?: ReturnType<typeof prepareTread>
 ) {
   const bound = tm?.bound ?? input.normalLoad * input.friction;
   const tol = 1e-10 * Math.max(1, bound);
@@ -633,6 +713,7 @@ function roadMotion(world: World, o: VehicleOptions, hit: RayHit, envelope?: Tir
 }
 
 interface SolvedWheel {
+  shaft?: { torque: number; axis: readonly number[] };
   report: VehicleWheel & { angle: number; angularSpeed: number };
   couple: readonly number[];
   reaction: readonly number[];
@@ -647,11 +728,11 @@ function inertialWheels(
   mass: number,
   ratio: number,
   axleTorque: number,
-  brake: number,
+  input: VehicleInput,
   dt: number,
   rotorSpeed?: number,
   soil?: Soil
-): VehicleWheel[] {
+) {
   const { options: o, chassis } = vehicle;
   const state = vehicle.state!,
     model = o.tire!;
@@ -659,7 +740,8 @@ function inertialWheels(
   const down = directionToWorld(pose, [0, -1, 0]);
   const explicit = o.tireIntegration === 'explicit';
   // A physical rotor is advanced by the clutch impulse and must not be counted twice.
-  const reflected = vehicle.powertrain ? 0 : (o.drivetrainInertia ?? 0) * ratio * ratio;
+  const reflected =
+    vehicle.powertrain || vehicle.shaftDrive ? 0 : (o.drivetrainInertia ?? 0) * ratio * ratio;
   const spindle = (wheel: WheelCommand, i: number) => {
     const strut = vehicle.struts?.[i];
     const upright = strut?.wishbone || strut?.tieRod ? bodyPose(world, strut.body) : pose;
@@ -671,7 +753,9 @@ function inertialWheels(
     const axle = tilt
       ? sub(scale(nominal, Math.cos(tilt)), scale(wheelDown, Math.sin(tilt)))
       : nominal;
-    return { strut, upright, heading, nominal, axle };
+    const target =
+      wheel.endSteering === undefined ? axle : steeredAxis(upright, wheel.endSteering, tilt);
+    return { strut, upright, heading, nominal, axle, target };
   };
   const flywheelReaction = (loads: PendingLoads) => {
     if (rotorSpeed !== undefined) {
@@ -703,7 +787,7 @@ function inertialWheels(
     const frame = spindle(wheel, i);
     const hub = frame.strut ? getPosition(world, frame.strut.body) : undefined;
     const mixed =
-      soil && o.mixedTerrain && hub && model.model === 'tmeasy'
+      soil && o.mixedTerrain && hub && hasTread(model)
         ? mixedTread(world, soil, hub, frame.axle, o.radius, model.width!, filter)
         : undefined;
     return { ...frame, hub, mixed };
@@ -713,11 +797,11 @@ function inertialWheels(
     const inertia = scalar('reflected wheel inertia', o.wheelInertia! + reflected * share);
     const initial = state.wheelSpeeds[i]!;
     const driveTorque = axleTorque * share;
-    const service = brake * o.maxBrakeTorque * brakeShare;
+    const service = input.brake * o.maxBrakeTorque * brakeShare;
     const { strut, upright, heading, nominal, axle, hub, mixed } = hubs[i]!;
     const mount = pointToWorld(pose, anchor);
     const loadedBody = strut?.body ?? chassis;
-    if ((ground || o.treadStrips !== undefined) && model.model === 'tmeasy') {
+    if ((ground || o.treadStrips !== undefined) && hasTread(model)) {
       const stride = 2 * (o.treadStrips ?? 1);
       const road =
         !ground || mixed
@@ -749,18 +833,13 @@ function inertialWheels(
         rollingTorque = 0,
         bristles = new Float64Array(stride),
       } = road ?? {};
-      // One brake, drive and inertia serve the whole tread. TMeasy uses
+      // One brake, drive and inertia serve the whole tread. Both tire laws use
       // effective rolling radius. Soil contributes its full hub moment.
       const soilTorque = ground ? dot(ground.torque, axle) : 0;
       const totalTorque = (tread?.axleTorque ?? 0) + soilTorque;
-      const { angularSpeed, brakeTorque } = wheelSpin(
-        initial,
-        driveTorque + totalTorque,
-        service,
-        0,
-        dt,
-        inertia
-      );
+      const { angularSpeed, brakeTorque } = vehicle.shaftDrive
+        ? { angularSpeed: initial, brakeTorque: 0 }
+        : wheelSpin(initial, driveTorque + totalTorque, service, 0, dt, inertia);
       const angle = state.wheelAngles[i]! + dt * angularSpeed;
       const spinTorque = scale(axle, (-o.wheelInertia! * (angularSpeed - initial)) / dt);
       const reaction = add(ground ? add(ground.torque, couple) : couple, spinTorque);
@@ -807,6 +886,7 @@ function inertialWheels(
           ...(mixed && { combined: { force: force!, moment: moment!, axleTorque: totalTorque } }),
           ...(tie && { roadSteeringTorque }),
         },
+        ...(vehicle.shaftDrive && { shaft: { torque: totalTorque, axis: axle } }),
         bristles,
         reaction,
         couple,
@@ -814,7 +894,7 @@ function inertialWheels(
       };
     }
     const useDisc = o.tireContact === 'envelope' || o.tireContact === 'fourPoint';
-    const disc = useDisc && model.model === 'tmeasy' && down[1]! < -1e-6;
+    const disc = useDisc && hasTread(model) && down[1]! < -1e-6;
     const center = disc ? (hub ?? add(mount, scale(down, o.restLength))) : undefined;
     const spring =
       disc && !strut ? { travel: o.restLength, stiffness: o.stiffness, tire: model } : undefined;
@@ -830,7 +910,7 @@ function inertialWheels(
     const hit = useDisc
       ? patch?.hit
       : raycast(world, hub ?? mount, down, hub ? o.radius : o.restLength + o.radius, filter);
-    const tilted = model.model === 'tmeasy' && model.width !== undefined;
+    const tilted = hasTread(model) && model.width !== undefined;
     const frame = patch ?? (tilted && hit ? tireFrame(axle, hit.normal) : undefined);
     const tangent =
       hit && dot(hit.normal, down) < -1e-6
@@ -852,7 +932,7 @@ function inertialWheels(
         rolling,
         dt,
         inertia,
-        model.model === 'tmeasy',
+        hasTread(model),
         explicit
       );
     if (hit && tangent) {
@@ -876,7 +956,7 @@ function inertialWheels(
             Math.min(o.restLength, o.radius + o.restLength - hit.distance));
       const depth = patch?.depth ?? (hub ? Math.max(0, o.radius - hit.distance) : undefined);
       const elastic =
-        depth !== undefined && model.model === 'tmeasy'
+        depth !== undefined && hasTread(model)
           ? radialForce(model, o.radius, depth)
           : o.stiffness * compression;
       // The rigid guide provides its own spring and damper. At an unsprung
@@ -897,7 +977,7 @@ function inertialWheels(
           angularSpeed: initial,
           ...(frame && { camber: frame.camber }),
           ...(depth !== undefined && { deflection: depth }),
-          ...(model.model === 'tmeasy' && model.startup && { time: world.time }),
+          ...(hasTread(model) && model.startup && { time: world.time }),
         };
         // Guide constraints couple carrier and sprung mass transversely.
         const supported =
@@ -905,10 +985,9 @@ function inertialWheels(
           (strut?.tieRod ? frontMass : 0) +
           (strut ? suspensionBodies(strut).reduce((sum, b) => sum + getMass(world, b), 0) : 0);
         const response = dt * (1 / supported + 4 * roadInverse);
-        const tm =
-          model.model === 'tmeasy'
-            ? prepareTMeasy(model, input, [state.bristles![2 * i]!, state.bristles![2 * i + 1]!])
-            : undefined;
+        const tm = hasTread(model)
+          ? prepareTread(model, input, [state.bristles![2 * i]!, state.bristles![2 * i + 1]!])
+          : undefined;
         if (tm) {
           radius = tm.effectiveRadius;
           rolling *= tm.startup;
@@ -935,7 +1014,9 @@ function inertialWheels(
         contact = { hit, compression, normalLoad, force };
       }
     }
-    const { angularSpeed, brakeTorque, rollingTorque } = spin(tire?.longitudinalForce ?? 0);
+    const { angularSpeed, brakeTorque, rollingTorque } = vehicle.shaftDrive
+      ? { angularSpeed: initial, brakeTorque: 0, rollingTorque: -rolling * Math.tanh(initial) }
+      : spin(tire?.longitudinalForce ?? 0);
     const angle = state.wheelAngles[i]! + dt * angularSpeed;
     // The tire force already acts at the patch. Remove the part of its
     // moment stored as wheel angular momentum from the chassis reaction.
@@ -946,7 +1027,7 @@ function inertialWheels(
     );
     if (frame && tire?.overturningMoment)
       couple = add(couple, scale(frame.forward, tire.overturningMoment));
-    const reaction = add(couple, scale(tilted ? axle : side, spinTorque));
+    const reaction = add(couple, scale(tilted || state.spinAxes ? axle : side, spinTorque));
     if (
       ![
         angle,
@@ -985,13 +1066,84 @@ function inertialWheels(
       ...(contact && envelope && { envelope }),
       ...(contact && fourPoint && { fourPoint }),
     };
-    return { report, couple, reaction, bristles, loadedBody };
+    return {
+      report,
+      couple,
+      reaction,
+      bristles,
+      loadedBody,
+      ...(vehicle.shaftDrive && {
+        shaft: {
+          axis: axle,
+          torque: rollingTorque - radius * (tire?.longitudinalForce ?? 0),
+        },
+      }),
+    };
   };
   const loads = new PendingLoads(world);
   let solved: SolvedWheel[] = [];
+  let shaft: ReturnType<typeof previewVehicleShaftDrive> | undefined;
+  let transport: VehicleSpinTransport | undefined;
   // Stage the complete batch before any wheel, terrain or body update.
   const prepare = (batch?: readonly SoilContact[]) => {
     solved = wheels.map((w, i) => solveWheel(w, i, batch?.[i]));
+    if (vehicle.shaftDrive) {
+      // All four tire loads enter the same solve. Only the wheel momentum
+      // increment at its own upright is removed from the road reaction.
+      shaft = previewVehicleShaftDrive(
+        vehicle.shaftDrive,
+        input,
+        state.wheelAngles,
+        state.wheelSpeeds,
+        solved.map((s) => s.shaft!.torque),
+        dt
+      );
+      for (const [i, w] of shaft.wheels.entries()) {
+        const s = solved[i]!;
+        const change = (-o.wheelInertia! * (w.angularSpeed - state.wheelSpeeds[i]!)) / dt;
+        s.reaction = add(s.reaction, scale(s.shaft!.axis, change));
+        s.report = { ...s.report, ...w };
+      }
+      loads.add(chassis, [0, 0, 0], directionToWorld(pose, [shaft.report.housingTorque, 0, 0]));
+    }
+    if (state.spinAxes) {
+      const history = state.spinAxes;
+      const wheels = solved.map((s, i) => {
+        const { axle, upright, target } = hubs[i]!;
+        const carrier = upright === pose ? chassis : s.loadedBody;
+        const w = spinReaction(
+          history,
+          i,
+          axle,
+          getAngularVelocity(world, carrier),
+          o.wheelInertia! * state.wheelSpeeds[i]!,
+          o.wheelInertia! * s.report.angularSpeed,
+          dt,
+          target
+        );
+        s.reaction = add(s.reaction, w.transportTorque);
+        return w;
+      });
+      const { old, next } =
+        shaft?.momentum() ??
+        (rotorSpeed === undefined
+          ? { old: 0, next: 0 }
+          : {
+              old: o.drivetrainInertia! * vehicle.powertrain!.state.rotorSpeed!,
+              next: o.drivetrainInertia! * rotorSpeed,
+            });
+      const drive = spinReaction(
+        history,
+        4,
+        directionToWorld(pose, [1, 0, 0]),
+        getAngularVelocity(world, chassis),
+        old,
+        next,
+        dt
+      );
+      transport = spinTransport(wheels, drive);
+      loads.add(chassis, [0, 0, 0], drive.transportTorque);
+    }
     for (const { report, reaction, couple, loadedBody } of solved) {
       if (report.contact) {
         const { hit, force } = report.contact;
@@ -1019,7 +1171,7 @@ function inertialWheels(
     flywheelReaction(loads);
   };
   if (soil !== undefined) {
-    if (!vehicle.struts || model.model !== 'tmeasy' || model.width === undefined)
+    if (!vehicle.struts || !hasTread(model) || model.width === undefined)
       throw new RangeError('soil wheels require physical suspension and tire width');
     const width = model.width;
     const treads = hubs.map(({ strut, axle, hub, mixed }, i) => {
@@ -1038,13 +1190,19 @@ function inertialWheels(
     stepSoilWheels(soil, treads, dt, prepare);
   } else prepare();
   loads.commit();
-  return solved.map(({ report, bristles }, i) => {
+  shaft?.commit();
+  if (transport) {
+    for (const [i, w] of transport.wheels.entries()) state.spinAxes!.set(w.predictedAxis, i * 3);
+    state.spinAxes!.set(transport.drive.predictedAxis, 12);
+  }
+  const reports = solved.map(({ report, bristles }, i) => {
     const { angle, angularSpeed } = report;
     state.wheelSpeeds[i] = angularSpeed;
     state.wheelAngles[i] = angle;
     state.bristles?.set(bristles, bristles.length * i);
     return report;
   });
+  return { reports, shaft, ...(transport && { spinTransport: transport }) };
 }
 
 /**
@@ -1070,14 +1228,23 @@ export function applyVehicle(
     'brake',
     'steering',
     'gear',
-    ...(vehicle.powertrain ? ['clutch'] : []),
+    ...(vehicle.powertrain || vehicle.shaftDrive?.options.lockupTorque !== undefined
+      ? ['clutch']
+      : []),
+    ...(vehicle.shaftDrive ? ['starter', 'ignition'] : []),
+    ...(vehicle.state?.spinAxes && !vehicle.rack ? ['nextSteering'] : []),
   ]);
   const { throttle, brake, steering, gear } = input;
   scalar('throttle', throttle, 'unitInterval');
   scalar('brake', brake, 'unitInterval');
   scalar('steering', steering, 'finite');
   if (Math.abs(steering) > 1) throw new RangeError('Steering outside [-1,1]');
-  if (gear === 'auto' && !vehicle.powertrain)
+  if (
+    input.nextSteering !== undefined &&
+    Math.abs(scalar('nextSteering', input.nextSteering, 'finite')) > 1
+  )
+    throw new RangeError('nextSteering outside [-1,1]');
+  if (gear === 'auto' && !vehicle.powertrain && !vehicle.shaftDrive)
     throw new RangeError('automatic shifting requires a mapped powertrain');
   if (gear !== 'auto' && (!Number.isInteger(gear) || gear < -1 || gear > o.gears.length))
     throw new RangeError('Unavailable gear');
@@ -1091,6 +1258,10 @@ export function applyVehicle(
         );
   const pose = bodyPose(world, chassis);
   const curvature = Math.tan(o.maxSteer * steering) / o.wheelbase;
+  const forecast =
+    input.nextSteering === undefined
+      ? undefined
+      : Math.tan(o.maxSteer * input.nextSteering) / o.wheelbase;
   const wheels = Array.from({ length: 4 }, (_, i) => {
     const front = i < 2;
     const x = ((i % 2 === 0 ? -1 : 1) * o.track) / 2;
@@ -1112,8 +1283,43 @@ export function applyVehicle(
     const speed = dot(velocity, directionToWorld(frame, forward));
     const share = (front ? o.frontDrive : 1 - o.frontDrive) / 2;
     const brakeShare = (front ? o.frontBrake : 1 - o.frontBrake) / 2;
-    return { anchor, steering: angle, forward, speed, share, brakeShare };
+    return {
+      anchor,
+      steering: angle,
+      forward,
+      speed,
+      share,
+      brakeShare,
+      ...(front &&
+        forecast !== undefined && {
+          endSteering: Math.atan2(o.wheelbase * forecast, 1 - x * forecast),
+        }),
+    };
   });
+  if (vehicle.shaftDrive) {
+    const { reports, shaft, spinTransport } = inertialWheels(
+      world,
+      vehicle,
+      wheels,
+      mass,
+      0,
+      0,
+      input,
+      dt,
+      undefined,
+      soil
+    );
+    if (vehicle.rack) commandRack(world, vehicle, steering);
+    const shaftDrive = shaft!.report;
+    return {
+      wheels: reports,
+      ...(spinTransport && { spinTransport }),
+      shaftDrive,
+      rpm: shaft!.rpm,
+      engineTorque: shaftDrive.engine.torques[0]!,
+      ratio: shaftDrive.gearbox.ratio,
+    };
+  }
   const road = vehicle.state
     ? wheels.reduce((speed, w, i) => speed + vehicle.state!.wheelSpeeds[i]! * o.radius * w.share, 0)
     : wheels.reduce((speed, w) => speed + w.speed * w.share, 0);
@@ -1141,14 +1347,14 @@ export function applyVehicle(
   const axleTorque =
     powertrain?.outputTorque ?? scalar('axle torque', torque * ratio * o.efficiency, 'finite');
   if (vehicle.state) {
-    const reports = inertialWheels(
+    const { reports, spinTransport } = inertialWheels(
       world,
       vehicle,
       wheels,
       mass,
       ratio,
       axleTorque,
-      brake,
+      input,
       dt,
       powertrain?.state.rotorSpeed,
       soil
@@ -1156,7 +1362,14 @@ export function applyVehicle(
     // Commit the validated rack target only after all wheel loads succeed.
     if (vehicle.rack) commandRack(world, vehicle, steering);
     if (powertrain) vehicle.powertrain!.state = powertrain.state;
-    return { rpm, engineTorque: torque, ratio, wheels: reports, ...(powertrain && { powertrain }) };
+    return {
+      rpm,
+      engineTorque: torque,
+      ratio,
+      wheels: reports,
+      ...(powertrain && { powertrain }),
+      ...(spinTransport && { spinTransport }),
+    };
   }
   const commands = wheels.map((w) => {
     const driveTorque = axleTorque * w.share;

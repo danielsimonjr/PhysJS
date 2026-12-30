@@ -292,7 +292,7 @@ Let u and v be the impeller and turbine speeds after subtracting stator speed. F
 
 Above ratio 1 the turbine drives the pump. Look up K at max(0, 2 − r), set T to 1 and reverse both shaft torques. The stator receives zero. Negative u sets `wrongImpellerDirection` and suppresses torque. For |u| below 10⁻⁹ rad/s PhysJS reports zero speed ratio and suppresses fluid torque, including when impeller and stator rotate together. This last safeguard departs from the native moving-stator case, which can still generate torque at zero relative pump speed.
 
-Use `evaluateTorqueConverter({ capacityFactor, torqueRatio, speedReference }, speeds)` for a bench calculation. It returns `speedRatio`, `slippage`, `reverseFlow`, `wrongImpellerDirection`, the interpolated coefficients, `flowTorques` and `powerLoss`. The latter is minus the dot product of torques and port speeds, in watts. This is instantaneous dissipated power. It does not update a thermal or wear state.
+Use `evaluateTorqueConverter({ capacityFactor, torqueRatio, speedReference }, speeds)` for a bench calculation. It returns `speedRatio`, `slippage`, `reverseFlow`, `wrongImpellerDirection`, the interpolated coefficients, `flowTorques` and `powerLoss`. The latter is minus the dot product of torques and port speeds, in watts. This is instantaneous dissipated power. When `thermal` is configured this bench calculation samples the initial oil temperature without advancing it.
 
 ### Coupled solve and readback
 
@@ -300,7 +300,7 @@ For a signed pump load Q, the three torques are Q × [−1, T, 1 − T]. The sol
 
 `getTorqueConverterState(world, id)` adds `positions`, `speeds`, `enabled`, `impulses` and `torques` to the current map. Read `torques` for applied mean torques over the last rigid solver substep. Read `flowTorques` for the instantaneous lookup at the current speeds. They generally differ during acceleration. Use `getJointReaction(world, handle, 'torqueConverter')` for the total fluid couple on that bearing in world axes. A paused body disables its converter and clears applied reactions. The instantaneous map remains available for inspection. Removing a bearing also removes its converters. `removeTorqueConverter(world, id)` detaches only the selected device. Scenario checkpoints retain maps, angles, velocities and applied reactions.
 
-The model represents a steady-state characteristic map between existing shafts. Assign inertia to the shafts and use a separate clutch for lockup. It omits fluid transients, temperature-dependent viscosity, cavitation, control hydraulics and automatic coupling to the raycast vehicle controller.
+The model represents a steady-state characteristic map between existing shafts. Assign inertia to the shafts and use a separate clutch for lockup. The optional temperature calibration below modifies the capacity map. The model omits internal fluid inertia, a viscosity law, cavitation and valve dynamics.
 
 ### Independent converter measurements
 
@@ -315,6 +315,39 @@ The [tests](../../functions/tests/torque-converter.test.ts) cover [22 operating 
 | Lockup | 100, 40, 0 | 120, −30 | Parallel `ChShaftsClutch` limited to 180 N m engages from step 21. Both shafts reach 77.1622 rad/s |
 
 Sample after steps 1, 10, 20, 21, 40, 60, 80, 100 and 120. The native getter supplies end-of-step map torques. The probe obtains applied fluid torques from inertia times shaft acceleration over the step, subtracting external and clutch torques. Across all motion samples, both rigid steppers with 32 solver iterations and the reduced solver differed by at most 1.28e−13 rad in angle, 3.70e−13 rad/s in speed, 7.82e−13 N m in map torque and 3.26e−12 N m in applied torque. These figures cover the measured curves and time step. The passive impulse bound can change the answer when the native explicit load would overshoot. Separate tests exercise the energy bound, a stalled turbine bearing against a wall, a blocked differential output and torque reactions on six moving rigid bodies.
+
+### Converter oil temperature
+
+Use [converter-oil.yaml](../../examples/converter-oil.yaml) with the loop above to see how slip heats the fluid before lockup. The `thermal` block applies to standalone rigid converters, reduced mechanisms, shared shaft networks and the wheeled `shaftDrive.converter`. Omit it to keep the original map and state layout.
+
+```yaml
+thermal:
+  heatCapacity: 240
+  ambientTemperature: 22
+  initialTemperature: 50
+  cooling: 18
+  capacityScale: [[20, 0.96], [50, 1], [95, 1.09]]
+```
+
+The positive `heatCapacity` is in J/K. `ambientTemperature` defaults to 20 °C and `initialTemperature` defaults to ambient. `cooling` is the cooler's conductance in W/K, default zero. Optional `capacityScale` pairs temperatures in °C with positive multipliers of **K**. Provide at least two increasing temperatures. Linear interpolation holds the nearest value outside the range. Omitting the curve keeps the multiplier at one. At 95 °C this example multiplies K by 1.09, so the pump torque magnitude at fixed speeds falls to 1/1.09² of its reference value. Torque multiplication follows the existing ratio curve.
+
+Each accepted slice samples the oil at its start. With signed shaft impulses J and entering and final speeds ω₀ and ω₁, fluid work is max(0, −J · (ω₀ + ω₁) / 2). The three components include a moving stator. Using applied impulses includes the finite-step reduction at synchronism. A locked bypass can transmit power without generating fluid work. Lockup clutch slip is separate. For an isolated set of shafts the work equals lost rotational energy. External loads or reversals inside the slice make it a midpoint estimate. Use short steps when changes in speed or temperature are rapid.
+
+`getTorqueConverterState(...).thermal` and its reduced equivalents report temperature, `capacityScale`, and four energies in joules. `generatedHeat` accumulates fluid work. `rejectedHeat` records net heat to ambient. `gearboxHeat` measures the signed transfer to [circulating gearbox packs](VEHICLE.md#oil-circulation-between-converter-and-gear-packs) and is otherwise zero. The change in `storedEnergy` relative to ambient equals generated heat less both transfers. The isolated reservoir uses exact Newton cooling under uniform power over a slice. A disconnected converter continues to cool. Rigid TypeScript and Wasm steps use a private world copy for rollback when oil feedback is present. Checkpoints preserve all four energies.
+
+#### Independent converter oil measurements
+
+[Reference samples](../../functions/tests/fixtures/chrono-converter-oil.csv) and [tests](../../functions/tests/converter-oil.test.ts) repeat the five converter trajectories with the settings above. In Chrono 10.0.0, a host updates the native `ChShaftsTorqueConverter` capacity curve before each frame. It recovers fluid torque from measured shaft acceleration after removing the applied torque and clutch reaction. It integrates the heat equation in long double using eight fourth-order Runge–Kutta subdivisions per mechanical step. Chrono supplies the shaft mechanics. The oil calibration and thermal dynamics are external controls.
+
+| Run, 0.5 s at 240 Hz | Fluid work | Heat to ambient | End temperature |
+| --- | ---: | ---: | ---: |
+| Launch | 2005.90 J | 296.02 J | 57.1245 °C |
+| Overrun | 860.40 J | 264.54 J | 52.4828 °C |
+| Counter-rotation | 1944.66 J | 292.14 J | 56.8855 °C |
+| Moving stator | 1305.55 J | 282.61 J | 54.2623 °C |
+| Lockup | 483.88 J | 261.77 J | 50.9254 °C |
+
+Over all 600 samples in each of the rigid TypeScript, Wasm and reduced runs, peak differences were under 3.27 × 10⁻¹³ rad/s in speed, 4.10 × 10⁻¹² N m in torque, 1.91 × 10⁻¹¹ J in fluid work and 1.36 × 10⁻¹³ °C in oil temperature.
 
 ## Tension-only compliance
 

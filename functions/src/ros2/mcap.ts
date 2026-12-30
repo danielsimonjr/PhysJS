@@ -23,6 +23,33 @@ const definitions: Record<string, string> = {
   'geometry_msgs/Pose': 'geometry_msgs/Point position\ngeometry_msgs/Quaternion orientation',
   'geometry_msgs/PoseWithCovariance': 'geometry_msgs/Pose pose\nfloat64[36] covariance',
   'geometry_msgs/Twist': 'geometry_msgs/Vector3 linear\ngeometry_msgs/Vector3 angular',
+  'geometry_msgs/Accel': 'geometry_msgs/Vector3 linear\ngeometry_msgs/Vector3 angular',
+  'geometry_msgs/PoseStamped': 'std_msgs/Header header\ngeometry_msgs/Pose pose',
+  'geometry_msgs/TwistStamped': 'std_msgs/Header header\ngeometry_msgs/Twist twist',
+  'geometry_msgs/AccelStamped': 'std_msgs/Header header\ngeometry_msgs/Accel accel',
+  'chrono_ros_interfaces/Viper':
+    'geometry_msgs/Pose pose\ngeometry_msgs/Twist twist\ngeometry_msgs/Accel accel',
+  'chrono_ros_interfaces/Rassor':
+    'geometry_msgs/Pose pose\ngeometry_msgs/Twist twist\ngeometry_msgs/Accel accel',
+  'chrono_ros_interfaces/ViperSteeringCommand': 'float64 angle\nuint8 wheel_id',
+  'chrono_ros_interfaces/ViperMotorStallTorque': 'float64 torque\nuint8 wheel_id',
+  'chrono_ros_interfaces/ViperMotorNoLoadSpeed': 'float64 speed\nuint8 wheel_id',
+  'chrono_ros_interfaces/ViperDriver':
+    'chrono_ros_interfaces/ViperSteeringCommand[<=4] steering_list\nfloat64 lifting',
+  'chrono_ros_interfaces/ViperDCMotorControl':
+    'chrono_ros_interfaces/ViperDriver driver_commands\nchrono_ros_interfaces/ViperMotorStallTorque stall_torque\nchrono_ros_interfaces/ViperMotorNoLoadSpeed no_load_speed',
+  'chrono_ros_interfaces/RassorSpeedDriverWheel': 'float64 speed\nuint8 wheel_id',
+  'chrono_ros_interfaces/RassorSpeedDriverDrum': 'float64 speed\nuint8 drum_id',
+  'chrono_ros_interfaces/RassorSpeedDriverArm': 'float64 speed\nuint8 drum_id',
+  'chrono_ros_interfaces/RassorDriver':
+    'chrono_ros_interfaces/RassorSpeedDriverWheel[<=4] wheel_speed_list\nchrono_ros_interfaces/RassorSpeedDriverDrum[<=2] drum_speed_list\nchrono_ros_interfaces/RassorSpeedDriverArm[<=2] arm_speed_list',
+  'chrono_ros_interfaces/Body':
+    'std_msgs/Header header\ngeometry_msgs/Pose pose\ngeometry_msgs/Twist twist\ngeometry_msgs/Accel accel',
+  'chrono_ros_interfaces/DriverInputs':
+    'std_msgs/Header header\nfloat64 steering\nfloat64 throttle\nfloat64 braking\nfloat64 clutch',
+  'std_msgs/MultiArrayDimension': 'string label\nuint32 size\nuint32 stride',
+  'std_msgs/MultiArrayLayout': 'std_msgs/MultiArrayDimension[] dim\nuint32 data_offset',
+  'std_msgs/Float64MultiArray': 'std_msgs/MultiArrayLayout layout\nfloat64[] data',
   'geometry_msgs/TwistWithCovariance': 'geometry_msgs/Twist twist\nfloat64[36] covariance',
   'tf2_msgs/TFMessage': 'geometry_msgs/TransformStamped[] transforms',
   'nav_msgs/Odometry':

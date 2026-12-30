@@ -5,6 +5,7 @@ import { compoundEventBounds } from './box-contact-events';
 import { boxPadding, containsBox, type BoxProxyState } from './box-proxies';
 import { ProxyTree, type Discovery } from './box-proxy-tree';
 import type { Image } from './box-snapshot';
+import type { AwakeOrder } from './box-awake';
 import { getBodyType, isBodyEnabled } from './world/bodies';
 
 type Tree = Discovery['trees'][number];
@@ -63,10 +64,20 @@ export function readPlanarDiscovery(
         )
           throw new RangeError('invalid planar discovery leaf');
         leaves.add(collider);
-        tree.nodes.set(id, { parent, bounds, collider });
+        tree.nodes.set(id, {
+          parent,
+          bounds,
+          collider,
+          ...(flags & 0x40000000 && { enlarged: true }),
+        });
       } else {
         if (key < 2 || key % 2) throw new RangeError('invalid planar discovery pair');
-        tree.nodes.set(id, { parent, bounds, children: [-1, -1] });
+        tree.nodes.set(id, {
+          parent,
+          bounds,
+          children: [-1, -1],
+          ...(flags & 0x40000000 && { enlarged: true }),
+        });
         stack.push([key + 1, index, id, 1], [key, index, id, 0]);
       }
     }
@@ -198,7 +209,8 @@ export class SpatialDiscovery {
     private readonly world: World,
     private readonly parts: ReadonlyMap<bigint, ColliderHandle[]>,
     initial?: Discovery,
-    order?: ReadonlyMap<BodyHandle, readonly bigint[]>
+    order?: ReadonlyMap<BodyHandle, readonly bigint[]>,
+    private readonly awake?: AwakeOrder
   ) {
     this.state = initial ??
       world.solver.box3D?.discovery ?? { trees: [empty(), empty(), empty()], moves: [] };
@@ -243,6 +255,13 @@ export class SpatialDiscovery {
         );
     return order;
   }
+  private bodyOrder(bodies: Iterable<BodyHandle>) {
+    if (!this.awake) return bodies;
+    const ordered = new Set(this.awake.order);
+    // Unbound bodies supplied by callers retain their relative order.
+    for (const body of bodies) ordered.add(body);
+    return ordered;
+  }
   movingShapes(starts: Iterable<ColliderHandle>) {
     const sources = new Map<BodyHandle, Set<ColliderHandle>>();
     for (const h of starts) {
@@ -252,7 +271,9 @@ export class SpatialDiscovery {
       sources.set(body, list);
     }
     const result: ColliderHandle[] = [];
-    for (const [body, remaining] of sources) {
+    for (const body of this.bodyOrder(sources.keys())) {
+      const remaining = sources.get(body);
+      if (!remaining) continue;
       for (const handles of [...(this.members.get(body) ?? [])].reverse())
         for (const h of handles) if (remaining.delete(h)) result.push(h);
       // A caller-supplied world can contain unbound shapes.
@@ -339,6 +360,7 @@ export class SpatialDiscovery {
     if (action === 'destroy') this.members.delete(body);
   }
   prepare() {
+    this.awake?.refresh();
     for (const b of this.world.solver.box3D?.rediscover?.keys() ?? [])
       for (const list of this.members.get(b) ?? [])
         if (this.leaves.has(list[0]!)) this.buffer(list[0]!);
@@ -365,22 +387,32 @@ export class SpatialDiscovery {
     };
     pairs.sort((a, b) => rank(a.colliderA, a.colliderB) - rank(b.colliderA, b.colliderB));
   }
-  /** Native CCD queries static, kinematic, then dynamic targets. */
-  sweepOrder() {
-    const ranks = new Map<ColliderHandle, number>();
-    for (const tree of this.trees) tree.sweepRanks(ranks);
-    return (h: ColliderHandle) => ranks.get(this.owners.get(h) ?? h) ?? Infinity;
-  }
-  finish() {
-    if (this.moves.size) {
+  private completeDiscovery() {
+    // Planar images retain moved flags directly in the tree. Spatial
+    // images also have a queue that feeds this frame's contact pass.
+    if (this.moves.size || this.world.dims === 2) {
       this.trees[1]!.rebuild();
       this.trees[2]!.rebuild();
       this.moves.clear();
       this.state.moves.length = 0;
     }
-    for (const [body, lists] of this.members) {
-      if (getBodyType(this.world, body) === 'static') continue;
-      for (const handles of lists) this.update(handles, 'integrate');
+  }
+  /** Native CCD queries static, kinematic, then dynamic targets. */
+  sweepOrder() {
+    // Rebuild after discrete contacts and before the bullet pass.
+    this.completeDiscovery();
+    const ranks = new Map<ColliderHandle, number>();
+    for (const tree of this.trees) tree.sweepRanks(ranks);
+    return (h: ColliderHandle) => ranks.get(this.owners.get(h) ?? h) ?? Infinity;
+  }
+  finish() {
+    this.awake?.refresh();
+    this.completeDiscovery();
+    for (const body of this.bodyOrder(this.members.keys())) {
+      const lists = this.members.get(body);
+      if (!lists || getBodyType(this.world, body) === 'static') continue;
+      for (const handles of this.awake ? [...lists].reverse() : lists)
+        this.update(handles, 'integrate');
     }
     if (this.world.solver.box3D) this.world.solver.box3D.discovery = this.state;
   }

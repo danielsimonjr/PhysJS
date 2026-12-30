@@ -43,6 +43,7 @@ import {
 } from './world/colliders';
 import { getBodyChains, getChain, setChainVertices } from './world/chains';
 import { requireSlot } from './world/handles';
+import { writeColumn } from './world/storage';
 import { setBodyType, setGravityScale } from './world/mobility';
 
 /** Pose of the PhysJS mass frame in native body coordinates. XYZ and WXYZ, even in 2D. */
@@ -123,6 +124,14 @@ export function massPose(frame: BoxBodyFrame | undefined, position: number[], ro
     position: add(pad(position), quaternionRotate(q, [...frame.center])).slice(0, position.length),
     rotation: rotation.length === 1 ? rotation : quaternionMultiply(q, [...frame.rotation]),
   };
+}
+
+/** A recorded transform can reposition a sleeping body without changing
+ * its solver set. The incoming pose is already in its principal frame. */
+export function moveSleepingBody(world: World, slot: number, pose: ReturnType<typeof massPose>) {
+  const rotation = quaternionNormalize(quat(pose.rotation));
+  writeColumn(world.bodies, 'position', slot, pad(pose.position));
+  writeColumn(world.bodies, 'rotation', slot, rotation);
 }
 
 /** Recover the native Box body origin and rotation for a live or restored world.

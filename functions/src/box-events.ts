@@ -7,6 +7,10 @@ import type {
 } from '@danielsimonjr/physjs-core';
 import { pairKey, type StepHooks } from './dynamics/solver';
 import type { BoxContactEvents } from './box-contact-events';
+import { colliderProxy } from './collision/contacts';
+import { proximity } from './collision/narrowphase';
+import { aabbOverlap, contactAabb } from './collision/broadphase';
+import { activeCollider } from './world/handles';
 import { querySensorOverlaps } from './world/observations';
 
 /** Event types requested for one Box collider. */
@@ -32,7 +36,7 @@ export class BoxEvents {
   constructor(
     private world: World,
     private parts: ReadonlyMap<bigint, ColliderHandle[]>,
-    private accepts: (contact: ContactManifold) => boolean,
+    private accepts: (contact: Pick<ContactManifold, 'colliderA' | 'colliderB'>) => boolean,
     subscriptions?: ReadonlyMap<bigint, BoxSubscriptions>,
     private preSolve?: (contact: ContactManifold) => boolean,
     readonly contacts?: BoxContactEvents
@@ -161,16 +165,43 @@ export class BoxEvents {
     this.active = now;
   }
 
+  /** Box2D tests sensor pairs with a two-sided distance proxy, including
+   * the back of a chain and both edges of a shared vertex. */
+  private *planarVisitors(sensor: ColliderHandle) {
+    const world = this.world;
+    const shape = world.colliders.byHandle.get(sensor)!;
+    if (!activeCollider(world, shape)) return;
+    const tolerance = 10 * 2 ** -23;
+    const bounds = contactAabb(world, shape, tolerance);
+    const a = colliderProxy(world, shape);
+    for (const [other, c] of world.colliders.byHandle) {
+      if (
+        c.body === shape.body ||
+        !activeCollider(world, c) ||
+        !this.wantsSensor(sensor, other) ||
+        !aabbOverlap(bounds, contactAabb(world, c)) ||
+        !this.accepts({ colliderA: sensor, colliderB: other })
+      )
+        continue;
+      if (proximity(a, colliderProxy(world, c)).separation < tolerance) yield other;
+    }
+  }
   /** Merge end poses and fast crossings before emitting transitions. */
-  sampleSensors(frame: number, crossings: readonly (readonly [ColliderHandle, ColliderHandle])[]) {
+  sampleSensors(
+    frame: number,
+    crossings: readonly (readonly [ColliderHandle, ColliderHandle])[],
+    ordered = false
+  ) {
     const now = new Map<string, PairEvent>();
     for (const [key, event] of this.active) if (event.type === 'contactBegin') now.set(key, event);
     for (const [a, b] of crossings) this.observe(now, a, b);
     for (const [h, c] of this.world.colliders.byHandle) {
       if (!c.sensor || !this.subscriptions.get(h)?.sensor) continue;
-      for (const other of querySensorOverlaps(this.world, h, this.accepts, {
-        includeJointExcluded: true,
-      }))
+      for (const other of ordered && this.world.dims === 2
+        ? this.planarVisitors(h)
+        : querySensorOverlaps(this.world, h, this.accepts, {
+            includeJointExcluded: true,
+          }))
         this.observe(now, h, other);
     }
     this.publish(frame, now);

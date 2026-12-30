@@ -105,6 +105,12 @@ for (const dims of [2, 3] as const)
           const cut = base + (advance === step ? 3 : 4);
           seekFrame(world, history, cut);
           restore(world, snapshot(world));
+          if (dims === 2) {
+            const slots = full.massHistory.get(cut)!.shapeSlots!;
+            expect(slots).toEqual(full.shapeSlotHistory.get(cut)!);
+            expect(slots.live.size).toBe(full.shapeParts.size);
+            if (base) expect(initial.shapeSlots!.live.size).toBe(0);
+          }
           const restart = replayBoxCommands(commandsAfterFrame(bytes, cut), world, {
             ...initial,
             ...options,

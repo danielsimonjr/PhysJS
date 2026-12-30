@@ -1,3 +1,5 @@
+import { initialShapeSlots } from './box-chain-slots';
+import type { BoxIslandState } from './box-islands';
 import type { BoxSensorState, BoxSweepState } from './box-sensors';
 import { readDiscovery, readPlanarDiscovery } from './box-discovery';
 import { overflow } from './dynamics/box-topology';
@@ -175,7 +177,7 @@ function configuration(r: Image) {
     contactDampingRatio = r.number(),
     contactRecycleDistance = r.number();
   const stepIndex = r.id();
-  r.skip(4); // Split island.
+  const pendingSplit = r.int();
   const inverseSubstep = r.number();
   r.skip(8 + layout.capacitySize); // Inverse step length, end event buffer, allocator capacities.
   const flags = r.view.getUint8(r.skip(1));
@@ -201,6 +203,7 @@ function configuration(r: Image) {
     contactDampingRatio,
     contactRecycleDistance,
     stepIndex,
+    pendingSplit,
     inverseSubstep,
     sleeping: !!(flags & 1),
     warmStart: !!(flags & 2),
@@ -224,8 +227,8 @@ function solverSets(r: Image, pool: Pool, bodies: Pool) {
     if (!live && sims.count) throw new RangeError('inactive solver set has bodies');
     const joints = r.array(r.planar ? 252 : 444, live && index !== 2 ? undefined : 0);
     const contacts = r.array(r.planar ? 200 : 4); // Contact simulations or contact indices.
-    r.array(4); // Island indices.
-    return { sims, states, joints, contacts };
+    const islandSlots = r.array(4); // Island indices.
+    return { sims, states, joints, contacts, islandSlots };
   });
   if (total !== bodies.live) throw new RangeError('invalid solver body count');
   return sets;
@@ -235,7 +238,13 @@ function storedId(worldIndex: number, index: number, generation: number) {
   return (BigInt(index + 1) << 32n) | BigInt(worldIndex * 65536 + generation);
 }
 
-function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number, base: number) {
+function bodyState(
+  r: Image,
+  sets: ReturnType<typeof solverSets>,
+  index: number,
+  base: number,
+  orderedSleep = false
+) {
   const l = r.layout;
   const setIndex = r.i32(base + 8),
     local = r.i32(base + 12);
@@ -252,10 +261,11 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
   // has no dirty-mass bit. In either format the stored response is current.
   const deferred = r.planar && !!(flags & 0x400);
   // Set 1 holds disabled bodies of every type. Only awake set 2 has
-  // velocity states. Sleep sets 3 and higher support dynamic bodies.
+  // velocity states. Native island replay also restores sleeping kinematics.
   if (
     setIndex !== 1 &&
-    ((type === 'static') !== (setIndex === 0) || (setIndex >= 3 && type !== 'dynamic'))
+    ((type === 'static') !== (setIndex === 0) ||
+      (setIndex >= 3 && type !== 'dynamic' && !orderedSleep))
   )
     throw new RangeError('unsupported body solver set');
   if (type !== 'dynamic' && flags & (r.planar ? 0x7 : 0x3f))
@@ -338,6 +348,7 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
     sleepTimer,
     safetyFactor,
     asleep: setIndex >= 3,
+    awakeIndex: setIndex === 2 ? local : undefined,
     fastRotation: !!(flags & (r.planar ? 0x80 : 0x400)),
     bullet: !!(flags & (r.planar ? 0x10 : 0x80)),
     recycle: !!(flags & (r.planar ? 0x1000 : 0x4000)),
@@ -383,6 +394,7 @@ function readShapes(
   const sensors = new Map<number, number>();
   const subscriptions = new Map<bigint, BoxSubscriptions>();
   const segments = new Map<number, ChainSegment>();
+  const retired = new Map<number, bigint>();
   const count = r.count(l.shapeSize, pool.size);
   for (let i = 0; i < count; i++) {
     const base = r.skip(l.shapeSize);
@@ -390,6 +402,7 @@ function readShapes(
     const palette = r.planar ? undefined : r.array(40);
     const kind = r.planar ? r.i32(base + l.shapeType) : r.int();
     if (!live) {
+      if (r.planar) retired.set(i, storedId(worldIndex, i, r.u16(base + l.generation)));
       if (!r.planar && (palette!.count || kind !== -1)) throw new RangeError('invalid free shape');
       continue;
     }
@@ -498,7 +511,16 @@ function readShapes(
       })),
     });
   }
-  return { shapes, sensors, segments, explosionScales, subscriptions, nativeFilters, proxySlots };
+  return {
+    shapes,
+    sensors,
+    segments,
+    explosionScales,
+    subscriptions,
+    nativeFilters,
+    proxySlots,
+    retired,
+  };
 }
 
 // Check even the arrays that PhysJS regenerates. A corrupt count must never move the
@@ -535,11 +557,13 @@ function tail(
     r.array(8); // Previous overlap buffer.
     visitors.push({ sensor, ...r.array(8) }); // Current visitors with generations.
   }
+  const islandRows = new Map<number, { base: number; start: number; count: number }>();
   r.count(28, islands.size);
   for (let i = 0; i < islands.size; i++) {
     const base = r.skip(16);
-    islands.check(i, r.i32(base + 8));
-    r.array(4);
+    const live = islands.check(i, r.i32(base + 8));
+    const entries = r.array(4);
+    if (live) islandRows.set(i, { base, ...entries });
     r.array(12);
     r.array(12); // Joint island links.
   }
@@ -590,6 +614,7 @@ function tail(
     treeOffsets,
     pairTable,
     liveJoints: joints.live,
+    islandRows,
     contactRows,
     visitors,
     contactColors,
@@ -1028,6 +1053,83 @@ function restoreChains(
   return bindings;
 }
 
+function readIslands(
+  r: Image,
+  data: ReturnType<typeof tail>,
+  sets: ReturnType<typeof solverSets>,
+  pool: Pool,
+  bodies: ReadonlyMap<number, BodyHandle>,
+  kinematics: BoxIslandState['kinematics'],
+  statics: BoxIslandState['kinematics'],
+  islandPool: Pool,
+  pending: number
+): BoxIslandState {
+  const islands: BodyHandle[][] = [];
+  const sleeping = new Map<number, BodyHandle[]>();
+  function bound(index: number) {
+    const b = bodies.get(index);
+    if (b === undefined) throw new RangeError('invalid island body');
+    return b;
+  }
+  const ids = new Map<BodyHandle, number>();
+  const dirty: number[] = [];
+  function assign(group: BodyHandle[], set: number, index: number) {
+    const table = sets[set]!.islandSlots;
+    if (!group.length || index >= table.count) throw new RangeError('invalid island slot');
+    const key = r.i32(table.start + 4 * index);
+    const row = data.islandRows.get(key);
+    if (
+      !row ||
+      r.i32(row.base) !== set ||
+      r.i32(row.base + 4) !== index ||
+      row.count !== group.length
+    )
+      throw new RangeError('invalid island metadata');
+    const removed = r.i32(row.base + 12);
+    if (removed < 0) throw new RangeError('invalid island removals');
+    if (removed) dirty.push(key);
+    ids.set(group[0]!, key);
+    return group;
+  }
+  const slots = sets[2]!.islandSlots;
+  for (let i = 0; i < slots.count; i++) {
+    const item = data.islandRows.get(r.i32(slots.start + 4 * i));
+    if (!item || r.i32(item.base) !== 2 || r.i32(item.base + 4) !== i)
+      throw new RangeError('invalid awake island slot');
+    islands.push(
+      assign(
+        Array.from({ length: item.count }, (_, j) => bound(r.i32(item.start + 4 * j))),
+        2,
+        i
+      )
+    );
+  }
+  for (let i = 3; i < sets.length; i++) {
+    if (pool.free.has(i)) continue;
+    const sims = sets[i]!.sims;
+    sleeping.set(
+      i,
+      assign(
+        Array.from({ length: sims.count }, (_, j) =>
+          bound(r.i32(sims.start + j * r.layout.simSize + r.layout.damping + 12))
+        ),
+        i,
+        0
+      )
+    );
+  }
+  if (ids.size !== islandPool.live || (pending !== -1 && !dirty.includes(pending)))
+    throw new RangeError('invalid island bindings');
+  return {
+    islands,
+    sleeping,
+    kinematics,
+    statics,
+    free: [...pool.free],
+    topology: { slots: ids, free: [...islandPool.free], dirty, ...(pending !== -1 && { pending }) },
+  };
+}
+
 function restore(
   r: Image,
   worldIndex: number,
@@ -1038,9 +1140,10 @@ function restore(
   weldSolver?: BoxReplayOptions['weldSolver'],
   constraintOrder?: BoxReplayOptions['constraintOrder'],
   sensorTiming?: BoxReplayOptions['sensorTiming'],
-  sweepOrder?: BoxReplayOptions['sweepOrder']
+  sweepOrder?: BoxReplayOptions['sweepOrder'],
+  sleepOrder?: BoxReplayOptions['sleepOrder']
 ) {
-  const config = configuration(r);
+  const { pendingSplit, ...config } = configuration(r);
   const bodyPool = r.pool(),
     shapePool = r.pool(),
     chainPool = r.planar ? r.pool() : undefined;
@@ -1050,8 +1153,16 @@ function restore(
     setPool = r.pool();
   const sets = solverSets(r, setPool, bodyPool);
   const rows = r.array(r.layout.bodySize, bodyPool.size);
-  const { shapes, sensors, segments, explosionScales, subscriptions, nativeFilters, proxySlots } =
-    readShapes(r, shapePool, worldIndex, registry, config.hitSpeedThreshold);
+  const {
+    shapes,
+    sensors,
+    segments,
+    explosionScales,
+    subscriptions,
+    nativeFilters,
+    proxySlots,
+    retired,
+  } = readShapes(r, shapePool, worldIndex, registry, config.hitSpeedThreshold);
   const planarBounds = r.planar ? r.array(16, shapePool.size).start : undefined;
   const trackSubscriptions = contactSubscriptions === 'creation' || constraintOrder === 'box';
   const data = tail(r, contactPool, jointPool, chainPool, islandPool, sensors, trackSubscriptions);
@@ -1085,17 +1196,27 @@ function restore(
   const bodySlots = new Map<number, BodyHandle>();
   const sleepStates: { slot: number; timer: number; asleep: boolean }[] = [];
   const shapeParts = new Map<bigint, ColliderHandle[]>();
-  const orderedSweeps = sensorTiming === 'box' || sweepOrder === 'box';
-  const bodyShapes = orderedSweeps ? new Map<BodyHandle, readonly bigint[]>() : undefined;
+  const orderedSweeps = sensorTiming === 'box' || sweepOrder === 'box' || sleepOrder === 'box';
+  const kinematics = new Map<BodyHandle, { canSleep: boolean; threshold: number }>();
+  const statics = new Map<BodyHandle, { canSleep: boolean; threshold: number }>();
+  const awakeBodies = orderedSweeps ? new Array<BodyHandle>(sets[2]!.sims.count) : undefined;
+  const bodyShapes =
+    orderedSweeps || r.planar ? new Map<BodyHandle, readonly bigint[]>() : undefined;
   const surfaces = new Map<ColliderHandle, BoxSurface>();
   for (let i = 0; i < rows.count; i++) {
     const base = rows.start + i * r.layout.bodySize;
     const idAt = base + r.layout.bodyId;
     if (!bodyPool.check(i, r.i32(idAt))) continue;
-    const body = bodyState(r, sets, i, base);
+    const body = bodyState(r, sets, i, base, sleepOrder === 'box');
     const handle = addBody(world, body.descriptor);
     bodySlots.set(i, handle);
-    if (body.descriptor.type === 'dynamic')
+    if (awakeBodies && body.awakeIndex !== undefined) awakeBodies[body.awakeIndex] = handle;
+    const kinematic = sleepOrder === 'box' && body.descriptor.type === 'kinematic-velocity';
+    if (sleepOrder === 'box' && body.descriptor.type === 'static')
+      statics.set(handle, { canSleep: body.canSleep, threshold: body.sleepThreshold });
+    if (kinematic)
+      kinematics.set(handle, { canSleep: body.canSleep, threshold: body.sleepThreshold });
+    if (body.descriptor.type === 'dynamic' || sleepOrder === 'box')
       sleepStates.push({
         slot: requireSlot(world.bodies, handle),
         timer: body.sleepTimer,
@@ -1178,10 +1299,37 @@ function restore(
       ? readDiscovery(r, data.treeOffsets, data.moveQueue, proxySlots, shapeParts, proxyState!)
       : undefined;
   if (world.solver.box3D && discovery) world.solver.box3D.discovery = discovery;
-  const sweepState: BoxSweepState | undefined = bodyShapes
+  const shapeSlots = r.planar
+    ? initialShapeSlots(
+        worldIndex,
+        [...shapePool.free].map((i) => retired.get(i)!),
+        shapeParts,
+        chains,
+        bodyShapes!
+      )
+    : undefined;
+  const sweepState: BoxSweepState | undefined = orderedSweeps
     ? {
         dims: r.dims,
-        bodyShapes,
+        ...(sleepOrder === 'box' && {
+          sleep: readIslands(
+            r,
+            data,
+            sets,
+            setPool,
+            bodySlots,
+            kinematics,
+            statics,
+            islandPool,
+            pendingSplit
+          ),
+        }),
+        bodyShapes: bodyShapes!,
+        ...(shapeSlots && { shapeSlots }),
+        bodies: new Map(bodies),
+        awakeBodies: awakeBodies!,
+        safetyFactors: new Map(safetyFactors),
+        fastRotation: new Set(fastRotation),
         discovery: discovery ?? readPlanarDiscovery(r, data.treeOffsets, shapeIds, shapeParts),
       }
     : undefined;
@@ -1240,8 +1388,10 @@ function restore(
     pendingWorldInertia,
     shapeFilters,
     shapeParts,
+    ...(shapeSlots && { shapeSlots }),
     surfaces,
     ...(proxyState && { proxyState }),
+    ...(sleepOrder === 'box' && { sleepOrder: 'box' as const }),
     ...(sensorState && { sensorState, sensorTiming: 'box' as const }),
     ...(!sensorState && sweepState && { sweepState, sweepOrder: 'box' as const }),
     ...(contactSubscriptions === 'creation' &&
@@ -1270,6 +1420,7 @@ export function decodeBoxSnapshot(
     | 'constraintOrder'
     | 'sensorTiming'
     | 'sweepOrder'
+    | 'sleepOrder'
   > & {
     readonly integrator?: World['integrator'];
   } = {}
@@ -1309,7 +1460,8 @@ export function decodeBoxSnapshot(
       options.weldSolver,
       options.constraintOrder,
       options.sensorTiming,
-      options.sweepOrder
+      options.sweepOrder,
+      options.sleepOrder
     );
   } catch (cause) {
     throw new RangeError(
@@ -1340,6 +1492,7 @@ export function replayBoxRecording(
     | 'materialEdits'
     | 'sensorTiming'
     | 'sweepOrder'
+    | 'sleepOrder'
     | 'contactSubscriptions'
     | 'customFilter'
     | 'frictionCallback'
@@ -1353,6 +1506,7 @@ export function replayBoxRecording(
   return replayBoxCommands(source, world, {
     ...options,
     config: initial.config,
+    ...(initial.shapeSlots && { shapeSlots: initial.shapeSlots }),
     ...(initial.proxyState && { proxyState: initial.proxyState }),
     ...(initial.sensorState && { sensorState: initial.sensorState }),
     ...(initial.sweepState && { sweepState: initial.sweepState }),

@@ -8,6 +8,15 @@ import type {
 } from '@danielsimonjr/physjs-core';
 import { fields, finite, scalar } from '../continuum/common';
 import { readValue } from '../world/validate';
+import {
+  capacityFactor,
+  compileThermal,
+  exchangeHeat,
+  packState,
+  gearboxPack,
+  packCount,
+  type ClutchThermalOptions,
+} from './clutch-thermal';
 import { getJointCoordinate } from './joints';
 import { rotaryPort, shaftJoints, shaftPorts, wakeShafts } from './shafts';
 
@@ -27,6 +36,8 @@ export interface ShaftGearboxDescriptor<Port = string> {
   /** Fully engaged and synchronizer-only torque limits at the input, in N m. */
   readonly torqueLimit: number;
   readonly synchronizerTorque: number;
+  /** One independent friction pack per gear, including reverse. */
+  readonly thermal?: ClutchThermalOptions;
   /** Maximum relative speed for synchronizer handoff, in rad/s. */
   readonly syncTolerance?: number;
   /** Opening ramp, disengaged wait, closing ramp and minimum automatic hold in s. */
@@ -60,6 +71,12 @@ function checkSelector(box: Ratios, selector: ShaftGearSelector) {
     throw new RangeError('invalid shaft gearbox selector');
 }
 
+// History is a single vector so every trial, checkpoint and rollback retains
+// the selected pack and all cooling packs together. Neutral has no pack.
+function packIndex(box: Ratios, gear: number) {
+  return gear === -1 ? box.gears.length : gear - 1;
+}
+
 export function compileShaftGearbox<T extends string | number, P extends string | number>(
   spec: ShaftGearboxDescriptor<T>,
   resolve: (id: T) => { port: P; position: number }
@@ -73,6 +90,7 @@ export function compileShaftGearbox<T extends string | number, P extends string 
     'selector',
     'torqueLimit',
     'synchronizerTorque',
+    'thermal',
     'syncTolerance',
     'releaseTime',
     'neutralTime',
@@ -130,6 +148,16 @@ export function compileShaftGearbox<T extends string | number, P extends string 
     minimumHold,
   }))
     scalar(name, v, 'nonNegative');
+  const nominal = gear ? torqueLimit : 0;
+  const history = [gear, gear, gear ? 1 : 0, 0, nominal, 0, 0];
+  let thermal: ShaftGearboxRecord<P>['thermal'];
+  if (spec.thermal !== undefined) {
+    const initial = compileThermal(spec.thermal);
+    const { state, ...calibration } = initial;
+    thermal = { ...calibration, initialEnergy: state[0]! };
+    history.push(nominal * capacityFactor(initial));
+    for (let i = 0; i < packCount(ratios); ++i) history.push(...state);
+  }
   return {
     id,
     ports,
@@ -142,7 +170,8 @@ export function compileShaftGearbox<T extends string | number, P extends string 
     neutralTime,
     engageTime,
     minimumHold,
-    state: new Float64Array([gear, gear, gear ? 1 : 0, 0, gear ? torqueLimit : 0, 0, 0]),
+    ...(thermal && { thermal }),
+    state: new Float64Array(history),
     impulse: new Float64Array(3),
     force: new Float64Array(3),
   };
@@ -172,6 +201,7 @@ export function checkGearboxHistory(
     work = state[6]!;
   const phase = phases[index];
   if (
+    state.length !== box.state.length ||
     !validGear(box, gear) ||
     !validGear(box, target) ||
     !phase ||
@@ -192,6 +222,31 @@ export function checkGearboxHistory(
     (phase === 'synchronizing' && capacity !== box.synchronizerTorque)
   )
     throw new RangeError('invalid shaft gearbox history');
+  const t = box.thermal;
+  if (!t) return;
+  if (state[7]! < 0 || state[7]! > capacity)
+    throw new RangeError('invalid applied gearbox capacity');
+  let total = 0;
+  for (let i = 0; i < packCount(box); ++i) {
+    const p = gearboxPack(box, i, state);
+    const stored = p.state[0]!,
+      generated = p.state[1]!,
+      rejected = p.state[2]!;
+    const temperature = t.ambientTemperature + stored / t.heatCapacity;
+    const residual = stored - t.initialEnergy + rejected - generated;
+    if (
+      !Number.isFinite(temperature) ||
+      temperature < -273.15 - 1e-10 ||
+      generated < 0 ||
+      !Number.isFinite(residual) ||
+      Math.abs(residual) >
+        1e-8 * Math.max(1, Math.abs(stored), Math.abs(t.initialEnergy), generated)
+    )
+      throw new RangeError('invalid gearbox pack history');
+    total += generated;
+  }
+  if (Math.abs(total - work) > 1e-8 * Math.max(1, work))
+    throw new RangeError('gearbox pack heat differs from slip work');
 }
 
 // Average a linear pressure ramp over the sample, including time held
@@ -274,12 +329,20 @@ export function gearboxLoad<P>(box: ShaftGearboxRecord<P>, speed: (port: P) => n
         (box.torqueLimit - box.synchronizerTorque) * ramp(time, box.engageTime, h)
     );
   const g = ratio(box, gear);
-  const bound = scalar('gearbox impulse', capacity * h, 'finite');
+  // Pressure is integrated over the slice. Temperature and wear are sampled
+  // at its start. A releasing clutch therefore uses the departing gear.
+  const applied =
+    box.thermal && gear
+      ? capacity * capacityFactor(gearboxPack(box, packIndex(box, gear)))
+      : capacity;
+  const bound = scalar('gearbox impulse', applied * h, 'finite');
   scalar('output gearbox impulse', bound * g, 'finite');
   scalar('case gearbox impulse', bound * (g - 1), 'finite');
   const update = [gear, target, phases.indexOf(phase), time + h, capacity, changes];
   return {
     update,
+    applied,
+    duration: h,
     coefficients: gear ? [1, -g, g - 1] : [0, 0, 0],
     initial: gear ? slip(gear) : 0,
     bound,
@@ -296,6 +359,15 @@ export function recordGearbox(
   const work = Math.max(0, -inputImpulse * (0.5 * load.initial + 0.5 * finalSlip));
   box.state.set(load.update);
   box.state[6]! += work;
+  if (box.thermal) {
+    box.state[7] = load.applied;
+    const active = packIndex(box, box.state[0]!);
+    for (let i = 0; i < packCount(box); ++i) {
+      const p = gearboxPack(box, i);
+      if (i === active) exchangeHeat(p, load.duration, inputImpulse, load.initial, finalSlip);
+      else exchangeHeat(p, load.duration);
+    }
+  }
   finite(box.state);
   for (const [i, k] of load.coefficients.entries()) {
     const value = k * inputImpulse;
@@ -326,7 +398,22 @@ export function gearboxState<P>(
     target: box.state[1]!,
     phase: phases[box.state[2]!]!,
     phaseTime: box.state[3]!,
-    capacity: enabled ? box.state[4]! : 0,
+    capacity: enabled ? box.state[box.thermal ? 7 : 4]! : 0,
+    ...(box.thermal && {
+      nominalCapacity: enabled ? box.state[4]! : 0,
+      packs: Array.from({ length: packCount(box) }, (_, i) => {
+        const state = packState(
+          gearboxPack(box, i),
+          [-box.torqueLimit, box.torqueLimit],
+          Number(enabled)
+        );
+        return {
+          gear: i === box.gears.length ? -1 : i + 1,
+          ...state,
+          availableSynchronizerTorque: enabled ? state.capacityFactor * box.synchronizerTorque : 0,
+        };
+      }),
+    }),
     shiftCount: box.state[5]!,
     slipWork: box.state[6]!,
     slipSpeed,

@@ -166,22 +166,34 @@ function proposeCharacter(
   }
   const carried = [0, 0, 0];
   function carry() {
-    // Use the point under the character, not the platform's center velocity.
-    // The normal follows the surface. Each tangential component is added once,
-    // even if the next cast encounters a second face of the same platform.
-    for (const { body, point, normal } of supports(
-      cast.skin + prediction + COLLISION_DEFAULTS.tolerance
-    )) {
+    const margin = cast.skin + prediction + COLLISION_DEFAULTS.tolerance;
+    const patches = characterContactPatches(world, shape, trim(p), cast, margin);
+    for (const { body, normal, contacts } of patches) {
       const type = getBodyType(world, body);
       if (type !== 'kinematic-position' && type !== 'kinematic-velocity') continue;
-      const v =
-        type === 'kinematic-position'
-          ? getKinematicMotion(world, body, point).pointVelocity!
-          : velocityAtPoint(world, body, point);
-      const move = scale(world.dims === 2 ? [...v, 0] : v, platformDt);
-      const normalMove = dot(move, normal);
-      delta = add(delta, scale(normal, normalMove - dot(delta, normal)));
-      const tangent = sub(move, scale(normal, normalMove));
+      const active = contacts.filter((c) => c.gap <= margin);
+      if (!active.length) continue;
+      const travel = (point: number[]) => {
+        const v =
+          type === 'kinematic-position'
+            ? getKinematicMotion(world, body, point).pointVelocity!
+            : velocityAtPoint(world, body, point);
+        return scale(world.dims === 2 ? [...v, 0] : v, platformDt);
+      };
+      // Projecting sequentially onto one common normal leaves the last
+      // witness's normal motion. Tangential motion uses the patch centroid.
+      const last = travel(active[active.length - 1]!.point);
+      delta = add(delta, scale(normal, dot(sub(last, delta), normal)));
+      const center =
+        active.length === 1
+          ? last
+          : travel(
+              scale(
+                active.reduce((sum, c) => add(sum, c.point), Array<number>(world.dims).fill(0)),
+                1 / active.length
+              )
+            );
+      const tangent = sub(center, scale(normal, dot(center, normal)));
       for (let j = 0; j < 3; j++) {
         if (Math.abs(tangent[j]!) > Math.abs(carried[j]!)) {
           delta[j] = delta[j]! + tangent[j]! - carried[j]!;

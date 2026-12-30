@@ -269,6 +269,8 @@ export interface BoxReplayOptions {
   /** Sample solid event switches at each detection (default) or once per native contact lifetime. */
   readonly contactSubscriptions?: 'detection' | 'creation';
   /** 'box' samples the custom filter once when allocating a solid contact.
+   * With Box contact recycling and box2d corners, retained flat chain
+   * supports skip preSolve until a full clip, including seam crossings.
    * Box3D samples material before preSolve and skips fresh round gaps.
    * Its discrete mesh and height-field contacts mix per retained point
    * and bypass preSolve. Use detection mode to keep a per-triangle veto.

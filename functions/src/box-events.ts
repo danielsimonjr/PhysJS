@@ -100,6 +100,7 @@ export class BoxEvents {
         }
         if (
           !callback ||
+          this.contacts?.heldChain(contact) ||
           (!this.subscriptions.get(a)?.preSolve && !this.subscriptions.get(b)?.preSolve)
         )
           return true;

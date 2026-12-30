@@ -442,7 +442,7 @@ const result = replayBoxRecording(bytes, {
 })
 ```
 
-The Box2D and Box3D contact recycling algorithms in `b2CollideTask` and `b3CollideTask` use motion relative to the last full manifold calculation. PhysJS keeps that reference through successive separations. It requires both bodies to allow recycling at allocation, the same allocated pair to survive and the preceding ordered graph to contain that contact. The relative translation must be strictly below the recorded recycle distance, initially 5 cm. A zero distance disables recycling. Warm starting can be turned off independently. A pre-solve veto still takes precedence.
+The Box2D and Box3D contact recycling algorithms in `b2CollideTask` and `b3CollideTask` use motion relative to the last full manifold calculation. PhysJS keeps that reference through successive separations. It requires both bodies to allow recycling at allocation, the same allocated pair to survive and the preceding ordered graph to contain that contact. The relative translation must be strictly below the recorded recycle distance, initially 5 cm. A zero distance disables recycling. Warm starting can be turned off independently. A pre-solve veto still takes precedence in the default callback mode.
 
 For loaded starts, pass the same options to `decodeBoxSnapshot`. The importer uses the stored rotations, anchor offsets and base separations to reconstruct the original relative pose even when recording starts partway through a separation. Save the world and its matching `contactHistory` entry. Passing this entry back as `contactState` implies the same replay mode. The world snapshot contains the reference witnesses.
 
@@ -450,7 +450,28 @@ For loaded starts, pass the same options to `decodeBoxSnapshot`. The importer us
 
 Across eight recordings, both backends matched all 165 contact transitions and identified the same 182 active point samples. Maximum errors were below 0.05 µm in X, 0.5 µm/s in speed and 0.00006 N s in final normal impulse. The three-substep control compares the last relaxed impulse. The mode also recovers the four transition differences in the [alternating filter experiment](#filtering-a-solid-pair-once).
 
-This extension covers convex solids translating along the contact normal and the sliding and rolling cases below. Other motion falls back to ordinary detection. It excludes sensors, chain segments and skinned or voxel colliders. [Box3D mesh patches](#reusing-box3d-mesh-materials) have separate retention rules. A sleeping pair without an active graph entry also depends on ordinary detection at wake. Multi-point clipping and tangential friction can still differ. No previously absent contact is created beyond the normal detection range.
+This extension covers convex solids translating along the contact normal and the sliding and rolling cases below. Other motion falls back to ordinary detection. It excludes sensors and skinned or voxel colliders. [Flat Box2D chains](#crossing-a-flat-box2d-chain-seam) use the separate rules below. [Box3D mesh patches](#reusing-box3d-mesh-materials) have separate retention rules. A sleeping pair without an active graph entry also depends on ordinary detection at wake. Multi-point clipping and tangential friction can still differ. No previously absent contact is created beyond the normal detection range.
+
+#### Crossing a flat Box2D chain seam
+
+To replay Box2D 3.2.0’s delayed transfer of support between chain segments, select all five settings. This can affect friction and the frame on which a character sees the next surface.
+
+```ts
+const result = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  contactSubscriptions: 'creation',
+  contactCallbacks: 'box',
+  contactRecycling: 'box',
+  cornerPolicy: 'box2d',
+  reportContactEvents: true,
+})
+```
+
+An active segment keeps its old normal, material and point order while relative travel stays below the recorded recycling distance. The neighboring segment can also remember an empty clip. It waits for travel of at least 2 cm or the recorded distance, whichever is smaller. Both distances start at each segment’s last full calculation. A retained edge may keep supporting the visitor beyond the shared endpoint only while its neighbor confirms a parallel support. The incoming edge may wait only if the previous support survives. A fresh contact still calls a subscribed `preSolve` handler and honors its veto. With the settings above a retained contact skips that call. Use the default `contactCallbacks: 'detection'` to keep testing every detected segment.
+
+In the [native trace](../../functions/tests/fixtures/rail-seam.csv), a circle, a box and a horizontal capsule travel across a seam and back. A friction edit on frame 2 previously slowed the box from 3 to 2.5 m/s immediately. It now takes effect on frame 6. The circle crosses the seam on frame 3, activates the second segment on frame 4 and releases the first on frame 6. [TypeScript and WASM tests](../../functions/tests/box-rail.test.ts) compare the point counts, begins, ends, callback flags, per-point normal impulses and speeds in all three lanes for 15 frames. The point counts and flags match exactly. Speed errors stay below 1 µm/s and per-point load errors below 1 µN s. The tests also resume a [populated recording](../../functions/tests/fixtures/rail-seam-3.b2rec) after the edit. Keep the matching `contactHistory` entry with the world snapshot. Its optional `emptyChainPose` preserves the empty clip's relative translation and both body angles. Older entries without that information start with a fresh check.
+
+This path covers static collinear chain edges with rotation-locked circles, boxes, convex polygons and capsules. Multi-point faces with depth variation and contact gaps below 2⁻²⁴ m use the directed edge order and treat those gaps as zero to account for single-precision mass centers. Bends, rotating visitors, moving supports and unsupported endpoints use ordinary detection. The tests measure pre-solve eligibility on active contacts. They do not reproduce material callback counts for empty clips or CCD.
 
 #### Recycling permissions and material edits
 

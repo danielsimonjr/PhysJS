@@ -4,6 +4,7 @@ import type {
   Aabb,
   BodyHandle,
   ColliderHandle,
+  ContactManifold,
   ColliderRecord,
   World,
 } from '@danielsimonjr/physjs-core';
@@ -18,6 +19,7 @@ import { getBodyType } from './world/bodies';
 import { boxPadding, containsBox } from './box-proxies';
 import { boxContactFilter, type BoxCustomFilter, type BoxShapeFilter } from './box-filters';
 import type { SpatialDiscovery } from './box-discovery';
+import { flatChain, type EmptyChainPose } from './box-chain-recycling';
 import { BoxSeparation, checkedContactMaterial, type BoxContactMaterial } from './box-recycle';
 import type { BoxSurface } from './box-material';
 
@@ -29,6 +31,8 @@ type Subscription = Pair & {
   /** Latched permission at creation and the last effective convex material. */
   readonly recycle?: boolean;
   readonly material?: BoxContactMaterial;
+  /** Relative translation and both angles at the last empty chain clip. */
+  readonly emptyChainPose?: EmptyChainPose;
 };
 type Triple = [number, number, number];
 
@@ -135,7 +139,8 @@ export class BoxContactEvents {
       this.separation = new BoxSeparation(
         world,
         (key) => this.pairs.get(key)?.recycle,
-        (pair) => this.key(pair)
+        (pair) => this.key(pair),
+        admission && world.dims === 2 ? () => this.pairs.values() : undefined
       );
     this.group();
     if (!initial) return;
@@ -184,6 +189,23 @@ export class BoxContactEvents {
       const pair = { colliderA: a, colliderB: b };
       const key = pairKey(pair);
       this.pairs.set(key, this.subscribe(pair, enabled, p.recycle));
+      if (p.emptyChainPose !== undefined) {
+        const t = p.emptyChainPose;
+        if (
+          !admission ||
+          !p.recycle ||
+          p.material ||
+          p.touching ||
+          !flatChain(world, p) ||
+          !Array.isArray(t) ||
+          t.length !== 4 ||
+          !Array.from(t).every(Number.isFinite) ||
+          Math.abs(t[2]) > 2 * Math.PI ||
+          Math.abs(t[3]) > 2 * Math.PI
+        )
+          throw new RangeError('invalid Box empty chain pose');
+        this.separation!.empty.set(key, Object.freeze([t[0], t[1], t[2], t[3]] as const));
+      }
       if (p.material)
         this.separation!.materials.set(key, checkedContactMaterial(world, p.material));
     }
@@ -225,6 +247,11 @@ export class BoxContactEvents {
   }
   enabled(key: string) {
     return this.pairs.get(key)?.enabled;
+  }
+  heldChain(contact: ContactManifold) {
+    return (
+      this.admission && this.separation?.projected.has(contact) && flatChain(this.world, contact)
+    );
   }
   invalidate(h: ColliderHandle) {
     this.changed.add(h);
@@ -395,10 +422,12 @@ export class BoxContactEvents {
       active || this.separation
         ? Array.from(this.pairs, ([key, p]) => {
             const material = this.separation?.materials.get(key);
+            const emptyChainPose = this.separation?.empty.get(key);
             return {
               ...p,
               ...(active && { touching: active.has(key) }),
               ...(material && { material }),
+              ...(emptyChainPose && { emptyChainPose }),
             };
           })
         : [...this.pairs.values()];

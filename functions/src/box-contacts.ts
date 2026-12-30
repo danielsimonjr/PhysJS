@@ -1,5 +1,6 @@
 /** Restore ongoing pairs and solver impulses from trusted native Box snapshots. */
 import { quaternionMultiply } from '@danielsimonjr/mathts-functions';
+import { flatChain, emptyChainPoseAt } from './box-chain-recycling';
 import { seedBoxManifold, checkedContactMaterial } from './box-recycle';
 import { meshRestOffset } from './box-patch';
 import type { BoxContactState } from './box-contact-events';
@@ -13,8 +14,14 @@ import type {
 } from '@danielsimonjr/physjs-core';
 import type { Image } from './box-snapshot';
 import { findContacts } from './collision/contacts';
-import { bodyPose, directionToLocal, makePose, pointToWorld } from './collision/pose';
-import { add, dot, length, scale } from './collision/vector';
+import {
+  bodyPose,
+  directionToLocal,
+  directionToWorld,
+  makePose,
+  pointToWorld,
+} from './collision/pose';
+import { add, dot, length, scale, sub } from './collision/vector';
 import { overflow } from './dynamics/box-topology';
 import { pairKey, tangents } from './dynamics/solver';
 
@@ -143,6 +150,27 @@ function unpack(
 // Offsets measured with sizeof and offsetof in the 64-bit single-precision
 // recordings. Box3D serializes manifold arrays directly after each contact.
 // Box2D stores awake constraints in graph colors and sleepers in solver sets.
+function simulation(
+  r: Image,
+  c: NativeContact,
+  sets: { contacts: Block }[],
+  colors: Block[],
+  a: number,
+  b: number
+) {
+  const set = r.i32(c.base + 32),
+    color = r.i32(c.base + 36),
+    local = r.i32(c.base + 40);
+  const awakeRow = set === 2 && !!(r.i32(c.base + 56) & 1);
+  const sims = awakeRow ? colors[color] : color === -1 ? sets[set]?.contacts : undefined;
+  if (!sims || local < 0 || local >= sims.count)
+    throw new RangeError('invalid contact solver index');
+  const sim = sims.start + 200 * local;
+  if (r.i32(sim) !== c.index || r.i32(sim + 48) !== a || r.i32(sim + 52) !== b)
+    throw new RangeError('inconsistent contact simulation');
+  return sim;
+}
+
 function source(
   r: Image,
   c: NativeContact,
@@ -155,15 +183,7 @@ function source(
     if (!c.count) throw new RangeError('missing contact manifold');
     return { frames: savedFrames(r, c.base + 84), start: c.start };
   }
-  const set = r.i32(c.base + 32),
-    color = r.i32(c.base + 36),
-    local = r.i32(c.base + 40);
-  const sims = set === 2 ? colors[color] : color === -1 ? sets[set]?.contacts : undefined;
-  if (!sims || local < 0 || local >= sims.count)
-    throw new RangeError('invalid contact solver index');
-  const sim = sims.start + 200 * local;
-  if (r.i32(sim) !== c.index || r.i32(sim + 48) !== a || r.i32(sim + 52) !== b)
-    throw new RangeError('inconsistent contact simulation');
+  const sim = simulation(r, c, sets, colors, a, b);
   return { frames: savedFrames(r, sim + 4), start: sim + 72 };
 }
 
@@ -183,7 +203,8 @@ export function restoreContacts(
   meshPairs?: Map<string, readonly [ColliderHandle, ColliderHandle]>,
   serial?: string[],
   reportContactEvents = false,
-  recycling = false
+  recycling = false,
+  nativeCallbacks = false
 ) {
   const pairs: BoxContactState['pairs'][number][] = [];
   let serialCount = 0;
@@ -237,7 +258,31 @@ export function restoreContacts(
     if (mesh !== !!slots?.mesh) throw new RangeError('inconsistent mesh contact');
     if (trackSubscriptions) {
       const { colliderA, colliderB } = ordered(left[slots?.first ?? 0]!, right[0]!, false).pair;
+      let emptyChainPose;
+      if (nativeCallbacks && recycling && recycle && r.planar && !(flags & 1)) {
+        const track = flatChain(world, { colliderA, colliderB });
+        if (track) {
+          const sim = simulation(r, c, sets, data.contactColors, i, j);
+          // b2ContactSim.cachedRelativePose is the transform of the
+          // original second body in the first body's local axes.
+          if (r.i32(sim + 44) & 0x400000) {
+            const [qa, qb] = savedFrames(r, sim + 4);
+            const first = world.colliders.byHandle.get(left[0]!)!.body;
+            const second = world.colliders.byHandle.get(right[0]!)!.body;
+            const center = (h: BodyHandle) => bodyFrames.get(h)?.center ?? [0, 0, 0];
+            const delta = add(
+              directionToWorld(qa, sub(vector(r, sim + 20), center(first))),
+              directionToWorld(qb, center(second))
+            );
+            emptyChainPose =
+              track.edge.body === first
+                ? emptyChainPoseAt(delta, qa, qb)
+                : emptyChainPoseAt(scale(delta, -1), qb, qa);
+          }
+        }
+      }
       pairs.push({
+        ...(emptyChainPose && { emptyChainPose }),
         colliderA,
         colliderB,
         enabled: !!(flags & 4),
@@ -306,7 +351,9 @@ export function restoreContacts(
             frames[reverse ? 1 : 0],
             frames[reverse ? 0 : 1],
             impulses,
-            (index) => -r.atOffset(offset + (r.planar ? 48 + index * 44 : 28 + index * 56)).number()
+            (index) =>
+              -r.atOffset(offset + (r.planar ? 48 + index * 44 : 28 + index * 56)).number(),
+            nativeCallbacks
           );
         // A mesh already has its per-triangle anchors in the impulse cache.
         // Its one effective material belongs to the parent contact.

@@ -17,6 +17,15 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { bodyPose, colliderPose, directionToWorld, type Pose } from './collision/pose';
+import {
+  flatChain,
+  orderChainClip,
+  currentChainPose,
+  withinEmptyTolerance,
+  hasNeighborSupport,
+  type EmptyChainPose,
+  type ChainPair,
+} from './box-chain-recycling';
 import { testContact } from './collision/contacts';
 import { getBodyType } from './world/bodies';
 import { getContactRecycleDistance } from './collision/recycle';
@@ -56,11 +65,13 @@ export function seedBoxManifold(
   a: Pose,
   b: Pose,
   impulses: readonly CachedImpulse[],
-  baseDepth: (index: number) => number
+  baseDepth: (index: number) => number,
+  nativeCallbacks = false
 ) {
   if (
-    !convex(world.colliders.byHandle.get(pair.colliderA)!) ||
-    !convex(world.colliders.byHandle.get(pair.colliderB)!)
+    (!convex(world.colliders.byHandle.get(pair.colliderA)!) ||
+      !convex(world.colliders.byHandle.get(pair.colliderB)!)) &&
+    !(nativeCallbacks && flatChain(world, pair))
   )
     return;
   const first = impulses[0]!;
@@ -153,7 +164,8 @@ function project(
   cached: CachedManifold,
   limit: number,
   single: (h: BodyHandle) => boolean,
-  fresh?: ContactManifold
+  fresh?: ContactManifold,
+  flat = false
 ): { contact: ContactManifold; anchor?: ReturnType<typeof reference> } | undefined {
   const m = cached.manifold;
   const poseA = bodyPose(world, m.bodyA),
@@ -171,12 +183,13 @@ function project(
   const turnA = !unchanged(poseA, cached.poseA),
     turnB = !unchanged(poseB, cached.poseB);
   if (fresh && dot(fresh.normal, m.normal) < 0.999999) return;
-  if (!round) {
+  if (flat && (turnA || turnB)) return;
+  if (!round && !flat) {
     if (turnA || turnB || slide) return;
     if (fresh) return { contact: fresh };
   }
-  if (!fresh && m.points.some((p) => p.depth >= linear)) return;
-  if (slide) {
+  if (!flat && !fresh && m.points.some((p) => p.depth >= linear)) return;
+  if (slide && !flat) {
     // Certify that the same support plane still exists. In particular a
     // ball sliding past the end of a capsule must not stay on its flank.
     const current =
@@ -270,11 +283,13 @@ export class BoxSeparation {
   readonly surviving = new Set<string>();
   readonly projected = new Map<ContactManifold, ReturnType<typeof reference> | undefined>();
 
+  readonly empty = new Map<string, EmptyChainPose>();
   readonly materials = new Map<string, BoxContactMaterial>();
   constructor(
     private readonly world: World,
     private readonly permission: (key: string) => boolean | undefined,
-    private readonly allocation: (contact: ContactManifold) => string
+    private readonly allocation: (contact: ContactManifold) => string,
+    private readonly pairs?: () => Iterable<ChainPair>
   ) {}
 
   /** All triangles of one native mesh child share a single allocation. */
@@ -287,6 +302,7 @@ export class BoxSeparation {
   }
   prepare() {
     this.projected.clear();
+    for (const key of this.empty.keys()) if (!this.surviving.has(key)) this.empty.delete(key);
     for (const key of this.materials.keys())
       if (!this.surviving.has(key)) this.materials.delete(key);
   }
@@ -302,7 +318,10 @@ export class BoxSeparation {
       const next = mix(m);
       const left = world.colliders.byHandle.get(m.colliderA)!;
       const right = world.colliders.byHandle.get(m.colliderB)!;
-      if (this.permission(key) && convex(left) && convex(right)) {
+      if (
+        this.permission(key) &&
+        ((convex(left) && convex(right)) || (this.pairs && flatChain(world, m)))
+      ) {
         this.materials.set(
           key,
           checkedContactMaterial(world, {
@@ -334,11 +353,24 @@ export class BoxSeparation {
     const { solver, colliders } = world;
     const graph = solver.box2D ?? solver.box3D;
     this.projected.clear();
-    if (!graph || graph.step !== world.steps || !solver.manifolds?.size || !this.surviving.size)
-      return 0;
     const limit = getContactRecycleDistance(world);
-    if (!limit) return 0;
+    const chains = world.dims === 2 && colliders.chains?.byHandle.size ? this.pairs : undefined;
+    const previous =
+      limit && graph?.step === world.steps && this.surviving.size ? solver.manifolds : undefined;
+    if (!previous?.size && !chains) return 0;
     const byPair = new Map(contacts.map((m, i) => [pairKey(m), i]));
+    if (chains)
+      for (const [key, index] of byPair) {
+        const fresh = contacts[index]!;
+        const track = flatChain(world, fresh);
+        if (!track || !this.permission(key)) continue;
+        const ordered = orderChainClip(track, fresh);
+        if (ordered !== fresh) {
+          contacts[index] = ordered;
+          const cached = next.get(key);
+          if (cached) next.set(key, { ...cached, manifold: structuredClone(ordered) });
+        }
+      }
     let counts: Map<BodyHandle, number> | undefined;
     const single = (h: BodyHandle) => {
       if (!counts) {
@@ -349,22 +381,22 @@ export class BoxSeparation {
       return counts.get(h) === 1;
     };
     let added = 0;
-    for (const [key, old] of solver.manifolds) {
+    for (const [key, old] of previous ?? []) {
       const { colliderA: a, colliderB: b } = old.manifold;
-      if (
-        !this.surviving.has(key) ||
-        !graph.colors.has('c' + a + ',' + b) ||
-        !convex(colliders.byHandle.get(a)!) ||
-        !convex(colliders.byHandle.get(b)!)
-      )
-        continue;
+      if (!this.surviving.has(key) || !graph!.colors.has('c' + a + ',' + b)) continue;
       const index = byPair.get(key);
+      const track = chains ? flatChain(world, old.manifold) : undefined;
+      if (track) {
+        if (index === undefined && !hasNeighborSupport(track, old.manifold, next)) continue;
+      } else if (!convex(colliders.byHandle.get(a)!) || !convex(colliders.byHandle.get(b)!))
+        continue;
       const held = project(
         world,
         old,
         limit,
         single,
-        index === undefined ? undefined : contacts[index]
+        index === undefined ? undefined : contacts[index],
+        !!track
       );
       if (!held) continue;
       // Keep the last clip as reference. Replacing it on every frame
@@ -376,6 +408,41 @@ export class BoxSeparation {
         contacts.push(held.contact);
         added++;
       }
+    }
+    if (chains) {
+      const held = new Map<string, CachedManifold>();
+      for (const contact of this.projected.keys()) {
+        const key = pairKey(contact);
+        held.set(key, next.get(key)!);
+      }
+      const omitted: number[] = [];
+      for (const p of chains()) {
+        const key = pairKey(p);
+        const track = flatChain(world, p);
+        if (!track || !this.permission(key)) {
+          this.empty.delete(key);
+          continue;
+        }
+        const contact = next.get(key)?.manifold;
+        const old = this.empty.get(key);
+        const pose = old || !contact ? currentChainPose(world, track) : undefined;
+        if (old && withinEmptyTolerance(old, pose!, limit)) {
+          if (!contact) continue;
+          // Only defer an incoming support when the prior segment
+          // actually survived. Never suppress the sole contact.
+          if (byPair.has(key) && hasNeighborSupport(track, contact, held)) {
+            omitted.push(byPair.get(key)!);
+            next.delete(key);
+            continue;
+          }
+        }
+        if (contact) this.empty.delete(key);
+        else {
+          this.materials.delete(key);
+          this.empty.set(key, pose!);
+        }
+      }
+      for (const i of omitted.sort((a, b) => b - a)) contacts.splice(i, 1);
     }
     if (added) contacts.sort((a, b) => a.colliderA - b.colliderA || a.colliderB - b.colliderB);
     return added;

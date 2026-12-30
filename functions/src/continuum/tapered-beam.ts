@@ -415,6 +415,13 @@ export function matrixShapes(profile: BeamProfile, L: number, t: number) {
   return { shape: N, strain: B, rigidityMatrix: C, massMatrix: M };
 }
 
+export function massRule(profile: BeamProfile, accumulate: (t: number, w: number) => void) {
+  const { start, end } = profile;
+  if (profile.formulation === 'chrono-10') {
+    for (const [x, w] of fpmRule) accumulate((1 + x) / 2, w / 2);
+  } else sectionRule(start, end, 1, true, accumulate);
+}
+
 export function profileMatrices(
   profile: BeamProfile,
   L: number,
@@ -466,9 +473,7 @@ export function profileMatrices(
         for (let j = 0; j <= i; j++)
           mass[i]![j]! += w * L * I[3] * (N[4]![i]! * N[5]![j]! + N[5]![i]! * N[4]![j]!);
   }
-  if (profile.formulation === 'chrono-10') {
-    for (const [x, w] of fpmRule) accumulate((1 + x) / 2, w / 2);
-  } else sectionRule(start, end, 1, true, accumulate);
+  massRule(profile, accumulate);
   for (let i = 0; i < 12; i++) for (let j = 0; j < i; j++) mass[j]![i] = mass[i]![j]!;
   return { mass, stiffness, damping };
 }

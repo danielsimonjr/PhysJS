@@ -92,7 +92,8 @@ import { add as plus, cross, dot } from '../collision/vector';
 import { sectionResult, beamShear, type BeamSectionResult } from './timoshenko';
 import { addOffsetInertia, profileLump, profileSection } from './tapered-beam';
 import { memberGeometry } from './beam-geometry';
-import type { FpmBeamElement } from './beam-fpm';
+import { spatialMaterial, type FpmSpatialElement } from './beam-fpm';
+export type { FpmSpatialElement } from './beam-fpm';
 import type { BeamElement } from './frame';
 import type { SolidSolverOptions, SolidSolveResult } from './solid';
 import { spatialElement, type SpatialMember, type SpatialMemberResult } from './spatial-element';
@@ -124,7 +125,7 @@ export interface SpatialBeamOptions {
 
 /** Mixed conventional, Cosserat and fully populated beam elements. */
 export interface SpatialBeamInput extends Omit<SpatialBeamOptions, 'elements'> {
-  readonly elements: readonly (SpatialBeamElement | FpmBeamElement)[];
+  readonly elements: readonly (SpatialBeamElement | FpmSpatialElement)[];
 }
 
 /** State of a three-dimensional beam model. */
@@ -191,7 +192,11 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
   let rotaryProducts: Float64Array | undefined;
   const state = spatialState(options, (points, mass) => {
     let first: Float64Array | undefined;
-    for (const [member, { cosserat: input, ...beam }] of elements.entries()) {
+    for (const [member, { cosserat: input, ...source }] of elements.entries()) {
+      const { beam, dynamics } =
+        'rigidityMatrix' in source
+          ? spatialMaterial(source)
+          : { beam: source, dynamics: undefined };
       if (input !== undefined && 'rigidityMatrix' in beam)
         throw new RangeError('FPM beam sections cannot be combined with cosserat');
       const spans =
@@ -321,52 +326,57 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
         stiffness,
         ...(transverse && { transverse }),
         ...(profile && { profile }),
+        ...(dynamics && { dynamics }),
       });
       if (transverse || profile) {
         // Integrate each end’s share of the reference section tensor.
         // Rotate to the common nodal reference axes before assembly.
-        rotaryProducts ??= new Float64Array(nodes.length * 3);
-        const half = profile ? 0 : 0.5 * density * length;
-        for (const [side, i] of ids.entries()) {
-          if (
-            profile &&
-            (profile.start.massCenter.some(Boolean) || profile.end.massCenter.some(Boolean))
-          ) {
-            first ??= new Float64Array(nodes.length * 3);
-            addOffsetInertia(
-              profile,
-              length,
-              side,
-              massLumping === 'endpoint',
-              basis,
-              i,
-              mass,
-              rotaryProducts,
-              first
-            );
-          }
-          const lump = profile && profileLump(profile, length, side, massLumping === 'endpoint');
-          const nodalMass = lump ? lump[0]! : half * area;
-          const inertia = lump
-            ? [lump[1]! + lump[2]!, lump[1]!, lump[2]!]
-            : [half * (iy + iz), half * iy, half * iz];
-          for (let k = 0; k < 3; k++) {
-            mass[6 * i + k]! += nodalMass;
-            if (lump?.[3]) {
-              const y = basis[1]!,
-                z = basis[2]!,
-                j = (k + 1) % 3;
-              mass[6 * i + 3 + k]! += 2 * lump[3] * y[k]! * z[k]!;
-              rotaryProducts[3 * i + k]! += lump[3] * (y[k]! * z[j]! + z[k]! * y[j]!);
+        const products = (rotaryProducts ??= new Float64Array(nodes.length * 3));
+        const assemble = () => {
+          const half = profile ? 0 : 0.5 * density * length;
+          for (const [side, i] of ids.entries()) {
+            if (
+              profile &&
+              (profile.start.massCenter.some(Boolean) || profile.end.massCenter.some(Boolean))
+            ) {
+              first ??= new Float64Array(nodes.length * 3);
+              addOffsetInertia(
+                profile,
+                length,
+                side,
+                massLumping === 'endpoint',
+                basis,
+                i,
+                mass,
+                products,
+                first
+              );
             }
-            for (const [j, I] of inertia.entries()) {
-              const axis = basis[j]!;
-              const m = I * axis[k]!;
-              mass[6 * i + 3 + k]! += m * axis[k]!;
-              rotaryProducts[3 * i + k]! += m * axis[(k + 1) % 3]!;
+            const lump = profile && profileLump(profile, length, side, massLumping === 'endpoint');
+            const nodalMass = lump ? lump[0]! : half * area;
+            const inertia = lump
+              ? [lump[1]! + lump[2]!, lump[1]!, lump[2]!]
+              : [half * (iy + iz), half * iy, half * iz];
+            for (let k = 0; k < 3; k++) {
+              mass[6 * i + k]! += nodalMass;
+              if (lump?.[3]) {
+                const y = basis[1]!,
+                  z = basis[2]!,
+                  j = (k + 1) % 3;
+                mass[6 * i + 3 + k]! += 2 * lump[3] * y[k]! * z[k]!;
+                products[3 * i + k]! += lump[3] * (y[k]! * z[j]! + z[k]! * y[j]!);
+              }
+              for (const [j, I] of inertia.entries()) {
+                const axis = basis[j]!;
+                const m = I * axis[k]!;
+                mass[6 * i + 3 + k]! += m * axis[k]!;
+                products[3 * i + k]! += m * axis[(k + 1) % 3]!;
+              }
             }
           }
-        }
+        };
+        if (dynamics?.consistent) deferred.push(assemble);
+        else assemble();
         continue;
       }
       for (const i of ids)
@@ -531,7 +541,7 @@ function assemble(
   const kinetic = !includeKinetic
     ? 0
     : s.lumpedRemainder
-      ? beamKinetic(s, rotation)
+      ? beamKinetic(s, rotation, displacement)
       : spatialKinetic(s, rotation);
   finite(internal);
   if (![elastic, kinetic, hardening, dissipated, dissipation].every(Number.isFinite))
@@ -587,7 +597,7 @@ function law(s: Model): SpatialLaw<SpatialMemberResult> {
       },
     }),
     ...(s.lumpedRemainder && { inertia: beamInertiaLaw(s, scratch) }),
-    ...(s.elements.some((e) => e.cosserat?.damping) && {
+    ...(s.elements.some((e) => e.cosserat?.damping || e.dynamics?.factors) && {
       materialDamping: beamDampingLaw(s, scratch),
     }),
     residualOnly:

@@ -6,8 +6,12 @@ import {
   solveFrame,
   solveSparseSpatialBeam,
   spatialBeamSection,
+  stepSparseSpatialBeam,
+  spatialBeamMass,
+  spatialBeamDamping,
   stepFrame,
   type FpmBeamElement,
+  type FpmSpatialElement,
   type FrameInput,
   type SpatialBeamInput,
 } from '@danielsimonjr/physjs';
@@ -55,7 +59,19 @@ stepFrame(frame, 0.001);
 console.log('Load point after 1 ms', frameSection(frame, 0, 0.7).position);
 
 // Use the same section for a sparse geometrically nonlinear equilibrium.
-const spatialInput: SpatialBeamInput = { nodes, elements: [member] };
+const spatialMember: FpmSpatialElement = {
+  ...member,
+  massRule: 'consistent',
+  dampingFactors: [0.01, 0.015, 0.015, 0.02, 0.015, 0.015],
+};
+const spatialInput: SpatialBeamInput = { nodes, elements: [spatialMember] };
 const beam = createSparseSpatialBeam(spatialInput);
 solveSparseSpatialBeam(beam, { steps: 3 });
 console.log('Corotating section at the tip', spatialBeamSection(beam, 0, 1));
+
+// Release the tensile load. The moving sections contribute to every
+// velocity block, including the coupling between the two ends.
+beam.load.fill(0);
+stepSparseSpatialBeam(beam, 0.001);
+console.log('Kinetic energy after release in J', spatialBeamMass(beam).kinetic);
+console.log('Instantaneous power loss in W', spatialBeamDamping(beam).power);

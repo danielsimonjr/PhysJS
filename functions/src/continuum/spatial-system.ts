@@ -296,8 +296,15 @@ export interface SpatialLaw<Result> {
     base: Float64Array,
     velocity: Float64Array,
     h: number,
-    gravity: number[]
-  ): (q: Float64Array, motion: Float64Array, residual: Float64Array, add: SpatialAdd) => void;
+    gravity: number[],
+    baseDisplacement?: Float64Array
+  ): (
+    q: Float64Array,
+    motion: Float64Array,
+    residual: Float64Array,
+    add: SpatialAdd,
+    displacement?: Float64Array
+  ) => void;
   evaluate(
     u: Float64Array,
     q: Float64Array,
@@ -394,7 +401,7 @@ export function solveSpatial<Result>(
     const g = e
       ? Array.from(e.gravity, (v, k) => (h ? v : t * v + (1 - t) * e.previousGravity[k]!))
       : undefined;
-    const distributed = law.inertia?.(base.q, velocity, h, g ?? [0, 0, 0]);
+    const distributed = law.inertia?.(base.q, velocity, h, g ?? [0, 0, 0], base.u);
     const gravity = distributed ? undefined : g;
     const previousRate: number[][] = [];
     if (h && tensor && !distributed)
@@ -506,7 +513,7 @@ export function solveSpatial<Result>(
           const d = firstMoment(s, i / 6, orientation(trial.q, i / 6));
           addMassCoupling(d, i, gravity, internal, add);
         }
-      distributed?.(trial.q, motion, internal, add);
+      distributed?.(trial.q, motion, internal, add, trial.u);
       if (h) law.materialDamping?.(trial.u, trial.q, motion, h, internal, add);
       for (let i = 0; i < n; i++) {
         internal[i]! += inertia[i]! * motion[i]! - external[i]!;

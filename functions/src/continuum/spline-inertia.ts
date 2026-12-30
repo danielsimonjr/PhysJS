@@ -18,6 +18,7 @@ import type { Vector } from './beam-differential';
 import { cross } from './ancf-beam-kinematics';
 import { inner } from './shell-distance';
 import { finite, vector } from './common';
+import { visitMatrixInertia, type MatrixPoint } from './spatial-fpm';
 
 type Model = SpatialBeam | SparseSpatialBeam;
 type V = number[];
@@ -147,6 +148,9 @@ function spin(a: V, b: V) {
 }
 
 interface Point extends Inertia {
+  /** Full derivatives for chord-dependent velocity fields. */
+  variation?: MatrixPoint['variation'];
+  tensorSpin?: M;
   /** World indices, centroid velocity columns and angular velocity columns. */
   dofs: number[];
   B: M;
@@ -222,12 +226,17 @@ function eachPoint(
   r: Float64Array,
   work: SplineWorkspace,
   differentiate: boolean,
-  visit: (p: Point) => void
+  visit: (p: Point) => void,
+  displacement = s.displacement
 ) {
   const lumps =
     s.lumpedRemainder ?? nodalInertias(s.mass, s.rotaryProducts, s.eccentric?.firstMoments);
   for (const v of lumps) visit(point(v, [v.node], [1], 1, quat(r, v.node), unit));
   for (const member of s.elements) {
+    if (member.dynamics?.consistent) {
+      visitMatrixInertia(member, displacement, r, differentiate, visit);
+      continue;
+    }
     const span = member.spline;
     const line = span?.consistent;
     if (!span || !line) continue;
@@ -254,13 +263,20 @@ function momentum(p: Point, v: Float64Array) {
   return { linear: scale(linear, p.mass), spin: mv(p.tensor, omega), omega };
 }
 
-export function beamKinetic(s: Model, q: Float64Array) {
+export function beamKinetic(s: Model, q: Float64Array, u = s.displacement) {
   let energy = 0;
-  eachPoint(s, q, new Map(), false, (p) => {
-    const a = momentum(p, s.velocity);
-    for (const [i, k] of p.dofs.entries())
-      energy += s.velocity[k]! * (inner(a.linear, p.B[i]!) + inner(a.spin, p.J[i]!));
-  });
+  eachPoint(
+    s,
+    q,
+    new Map(),
+    false,
+    (p) => {
+      const a = momentum(p, s.velocity);
+      for (const [i, k] of p.dofs.entries())
+        energy += s.velocity[k]! * (inner(a.linear, p.B[i]!) + inner(a.spin, p.J[i]!));
+    },
+    u
+  );
   return 0.5 * energy;
 }
 
@@ -334,6 +350,43 @@ function project(
     T = add(scale(a.spin, factor), prior.spin, -1 / h);
   }
   for (const [i, k] of p.dofs.entries()) residual[k]! += inner(p.B[i]!, F) + inner(p.J[i]!, T);
+  if (p.variation) {
+    // Both the linear and angular velocity maps now depend on all end
+    // coordinates. Differentiate the velocity, the rotating tensor and
+    // the projection of the residual through the moving material point.
+    for (const [j, b] of p.dofs.entries()) {
+      let dv = zero,
+        dw = zero;
+      for (const [i, k] of p.dofs.entries()) {
+        const { dB, dJ } = p.variation(i, j);
+        insert(k, b, inner(dB, F) + inner(dJ, T));
+        if (h) {
+          dv = add(dv, dB, motion[k]!);
+          dw = add(dw, dJ, motion[k]!);
+        }
+      }
+      if (!h) continue;
+      if (j % 6 < 3) {
+        dv = add(dv, p.B[j]!);
+        dw = add(dw, p.J[j]!);
+      } else {
+        const jac = jacobians[Math.floor(b / 6)]!;
+        for (const k of xyz) {
+          const i = j - (j % 3) + k;
+          dv = add(dv, p.B[i]!, jac[k]![j % 3]!);
+          dw = add(dw, p.J[i]!, jac[k]![j % 3]!);
+        }
+      }
+      const theta = p.tensorSpin?.[j] ?? p.J[j]!,
+        dF = scale(dv, factor * p.mass);
+      const dT = scale(
+        add(cross(theta, a.spin), mv(p.tensor, add(dw, cross(theta, a.omega), -1))),
+        factor
+      );
+      for (const [i, k] of p.dofs.entries()) insert(k, b, inner(p.B[i]!, dF) + inner(p.J[i]!, dT));
+    }
+    return;
+  }
   const rotations = p.dofs.map((_, j) => j).filter((j) => j % 6 >= 3);
   for (const [j, b] of p.dofs.entries()) {
     if (j % 6 < 3) {
@@ -405,20 +458,27 @@ export function beamInertiaLaw(
   s: Stage,
   work: SplineWorkspace
 ): NonNullable<SpatialLaw<unknown>['inertia']> {
-  return (base, velocity, h, gravity) => {
+  return (base, velocity, h, gravity, baseU = s.displacement) => {
     const history: History = s[stageBase] ?? [];
     if (h && !s[stageBase])
-      eachPoint(s, base, work, false, (p) => history.push(momentum(p, velocity)));
-    return (q, motion, residual, insert) => {
+      eachPoint(s, base, work, false, (p) => history.push(momentum(p, velocity)), baseU);
+    return (q, motion, residual, insert, u = s.displacement) => {
       if (!h && !gravity.some(Boolean)) return;
       let j = 0;
       const jacobians: M[] = [];
       if (h)
         for (let i = 3; i < motion.length; i += 6)
           jacobians.push(rotationJacobian(triple(motion, i)));
-      eachPoint(s, q, work, true, (p) => {
-        project(p, motion, history[j++], h, s.damping, gravity, jacobians, residual, insert);
-      });
+      eachPoint(
+        s,
+        q,
+        work,
+        true,
+        (p) => {
+          project(p, motion, history[j++], h, s.damping, gravity, jacobians, residual, insert);
+        },
+        u
+      );
     };
   };
 }

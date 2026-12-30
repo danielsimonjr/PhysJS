@@ -4,7 +4,7 @@ export type { BeamShear, BeamSectionResult } from './timoshenko';
 import { matrixShapes, profileMatrices, profileSection, type BeamProfile } from './tapered-beam';
 export type { BeamProfile } from './tapered-beam';
 import { memberGeometry } from './beam-geometry';
-import type { FpmFrameElement } from './beam-fpm';
+import { fpmMaterial, type FpmFrameElement } from './beam-fpm';
 export type { FpmBeamElement, FpmBeamSection, FpmFrameElement } from './beam-fpm';
 import { readValue } from '../world/validate';
 import { fields, finite, gravity, scalar, vector } from './common';
@@ -127,15 +127,9 @@ const zeros = (n: number): number[][] =>
 
 function frameMaterial(member: BeamElement | FpmFrameElement) {
   if (member && typeof member === 'object' && 'rigidityMatrix' in member) {
-    const { dampingFactors, endDampingFactors, ...beam } = member;
-    if (dampingFactors === undefined && endDampingFactors === undefined) return { beam };
-    const factors = (x: unknown) =>
-      readValue('damping factors', x, { components: 6, rule: 'nonNegative' });
-    const a = dampingFactors === undefined ? Array<number>(6).fill(0) : factors(dampingFactors);
-    const b = endDampingFactors === undefined ? a : factors(endDampingFactors);
-    return { beam, factors: [a, b] as const };
+    return fpmMaterial(member);
   }
-  return { beam: member };
+  return { beam: member, factors: undefined };
 }
 
 /** Assemble a three-dimensional, small-displacement frame with a consistent mass matrix. */

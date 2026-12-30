@@ -2,6 +2,7 @@
 // All matrices are given on the reference line in the member's local axes.
 import { multiply, transpose } from '@danielsimonjr/mathts-functions';
 import { principal, rigidityMatrix } from './cosserat-matrix';
+import { readValue } from '../world/validate';
 import { fields, scalar } from './common';
 
 type Matrix = readonly (readonly number[])[];
@@ -27,13 +28,56 @@ export interface FpmBeamElement extends FpmBeamSection {
   readonly formulation?: 'equilibrated' | 'chrono-10';
 }
 
-/** Directional material damping for small-displacement frames. */
+/** Directional material damping in the local section axes. */
 export interface FpmFrameElement extends FpmBeamElement {
   /** Six nonnegative factors in square-root seconds, in rigidity order.
    * The strain-rate law is diag(b) C diag(b). Defaults to zero. */
   readonly dampingFactors?: readonly number[];
   /** Factors at end B. Defaults to the end A factors. */
   readonly endDampingFactors?: readonly number[];
+}
+
+/** FPM beam with optional distributed mass in the rotating section frames. */
+export interface FpmSpatialElement extends FpmFrameElement {
+  /** By default, lump by the selected massLumping rule. */
+  readonly massRule?: 'lumped' | 'consistent';
+  /** Objective station velocities by default. 'chrono-10' transports
+   * reference operators with the chord and mean Y director. On a bent
+   * member that convention can damp a rigid spin. */
+  readonly velocityRule?: 'objective' | 'chrono-10';
+}
+
+export interface FpmDynamics {
+  readonly consistent: boolean;
+  readonly transported: boolean;
+  readonly factors?: readonly [number[], number[]];
+}
+
+export function fpmMaterial(member: FpmFrameElement) {
+  const { dampingFactors, endDampingFactors, ...beam } = member;
+  if (dampingFactors === undefined && endDampingFactors === undefined) return { beam };
+  const factors = (x: unknown) =>
+    readValue('damping factors', x, { components: 6, rule: 'nonNegative' });
+  const a = dampingFactors === undefined ? Array<number>(6).fill(0) : factors(dampingFactors);
+  const b = endDampingFactors === undefined ? a : factors(endDampingFactors);
+  return { beam, factors: [a, b] as const };
+}
+
+export function spatialMaterial(member: FpmSpatialElement) {
+  const { massRule, velocityRule, ...rest } = member;
+  if (massRule !== undefined && massRule !== 'lumped' && massRule !== 'consistent')
+    throw new RangeError('Expected lumped or consistent FPM massRule');
+  const { beam, factors } = fpmMaterial(rest);
+  const consistent = massRule === 'consistent';
+  if (velocityRule !== undefined && velocityRule !== 'objective' && velocityRule !== 'chrono-10')
+    throw new RangeError('Expected objective or chrono-10 FPM velocityRule');
+  if (velocityRule !== undefined && !consistent && !factors)
+    throw new RangeError('FPM velocityRule requires consistent mass or directional damping');
+  const dynamics: FpmDynamics | undefined =
+    consistent || factors
+      ? { consistent, transported: velocityRule === 'chrono-10', ...(factors && { factors }) }
+      : undefined;
+  return { beam, dynamics };
 }
 
 const six = [0, 1, 2, 3, 4, 5];

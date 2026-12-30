@@ -3,8 +3,9 @@ import { originPose } from '../world/mass-frame';
 import { encodeEnvelope, decodeEnvelope, snapshot, restore } from '../world/snapshot';
 import { fields, scalar, finite, vector } from './common';
 import { ancfCableSection, type AncfCableFrame, type AncfCableContact } from './ancf-cable';
+import { checkHinges } from './ancf-hinges';
 import { contactInput } from './ancf-contact';
-import { frameInput } from './ancf-cable-frame';
+import { frameInput, guideAxis } from './ancf-cable-frame';
 import { bindFrames, type BoundCableFrame } from './ancf-frame-binding';
 import type { AncfCableCoupling } from './ancf-coupling';
 
@@ -51,6 +52,7 @@ function reference(c: Cable) {
       c.initialBalance,
       c.selfContact,
       probes,
+      ...(c.hinges?.length ? [c.hinges] : []),
     ],
     (_, v: unknown) =>
       v && typeof v === 'object' && !Array.isArray(v)
@@ -69,6 +71,7 @@ function validate(c: Cable, state: State) {
   for (const i of c.free)
     if (state.prescribed[i] !== 0) throw new RangeError('Motion requires fixed cable coordinates');
   const trial = { ...c, ...state };
+  checkHinges(trial);
   for (let i = 0; i < c.elements.length; i++) ancfCableSection(trial, i, 0.5);
 }
 
@@ -153,6 +156,10 @@ export function restoreAncfCableCoupling(
     for (const frame of x.targets) {
       if (frame.direction) Object.freeze(frame.direction);
       if (frame.position) Object.freeze(frame.position);
+      if (frame.guide) {
+        Object.freeze(guideAxis(frame.guide));
+        Object.freeze(frame.guide);
+      }
       Object.freeze(frame);
     }
     s.frames = Object.freeze(x.targets);

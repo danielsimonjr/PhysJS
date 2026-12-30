@@ -11,7 +11,13 @@ import { add, neg, scale } from './collision/vector';
 import { fields, scalar, vector } from './continuum/common';
 import { velocityAtPoint } from './dynamics/actions';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
-import { addClutch, getClutchState, setClutch, type ClutchState } from './joints/clutch';
+import {
+  addClutch,
+  getClutchState,
+  setClutch,
+  setTrackBrake,
+  type ClutchState,
+} from './joints/clutch';
 import type { ClutchThermalOptions } from './joints/clutch-thermal';
 import { addJoint } from './joints/joints';
 import { addPlanetary, getPlanetaryState, type PlanetaryState } from './joints/planetary';
@@ -111,6 +117,9 @@ export interface TrackDrive {
 }
 
 export interface TrackDriveInput {
+  /** Use constant torque opposing the entering axle rate for service brakes.
+   * Default shaft brakes and the parking brake can hold a stationary shaft. */
+  readonly brakeModel?: 'shaft' | 'sampled';
   /** Signed input torque (N m) about chassis +Z on the pinion if fitted,
    * otherwise +X on the carrier. Reacted on the chassis. */
   readonly torque: number;
@@ -356,7 +365,17 @@ export function applyTrackDrive(world: World, d: TrackDrive, input: TrackDriveIn
     'brake',
     'steering',
     'parkingBrake',
+    'brakeModel',
   ]);
+  if (
+    input.brakeModel !== undefined &&
+    input.brakeModel !== 'shaft' &&
+    input.brakeModel !== 'sampled'
+  )
+    throw new TypeError('expected shaft or sampled brakeModel');
+  const sampled = input.brakeModel === 'sampled' && !input.parkingBrake;
+  if (sampled && [d.leftBrake, d.rightBrake].some((id) => world.joints.clutches?.get(id)?.thermal))
+    throw new RangeError('sampled service brakes do not support pack heat');
   const torque = scalar('input torque', input.torque, 'finite');
   const steering = input.steering === undefined ? 0 : scalar('steering', input.steering, 'finite');
   if (Math.abs(steering) > 1) throw new RangeError('steering must be in [-1,1]');
@@ -385,8 +404,8 @@ export function applyTrackDrive(world: World, d: TrackDrive, input: TrackDriveIn
     if (getBodyType(world, d.chassis) === 'dynamic') pending.add(d.chassis, [0, 0, 0], neg(load));
   }
   setClutch(world, d.lock, { modulation: lock });
-  setClutch(world, d.leftBrake, { modulation: left });
-  setClutch(world, d.rightBrake, { modulation: right });
+  setTrackBrake(world, d.leftBrake, left, sampled);
+  setTrackBrake(world, d.rightBrake, right, sampled);
   pending.commit();
 }
 

@@ -13,12 +13,19 @@ import {
 } from './nonlinear';
 import { denseTangent, sparseTangent, type SpatialAdd } from './spatial-linear';
 import { solveSparseLU } from './sparse-lu';
+import { hingeCoordinates, hingeInput, type AncfCableHinge } from './ancf-hinges';
+export {
+  ancfCableHingeReactions,
+  type AncfCableHinge,
+  type AncfCableHingeReaction,
+} from './ancf-hinges';
 import { frameCoordinates, frameInput, type AncfCableFrame } from './ancf-cable-frame';
 export {
   setAncfCableFrames,
   ancfCableFrameReactions,
   type AncfCableFrame,
   type AncfCableFrameReaction,
+  type AncfCableGuide,
 } from './ancf-cable-frame';
 import { Triplets } from './sparse-solver';
 import type { SolidSolverOptions, SparseSolidSolverOptions, SparseSolidSolveResult } from './solid';
@@ -104,6 +111,8 @@ export interface AncfCableElement {
 }
 
 export interface AncfCableOptions {
+  /** Coincident nodes with shared translations and independent slopes. */
+  readonly hinges?: readonly AncfCableHinge[];
   /** World-space position and slope direction targets for selected nodes. */
   readonly frames?: readonly AncfCableFrame[];
   /** Prescribed or World-coupled spherical contact probes. */
@@ -134,6 +143,7 @@ interface Element {
  * per node, ordered position xyz then slope xyz. */
 export interface AncfCable extends Omit<Structure, 'type' | 'elements' | 'stiffness'> {
   readonly type: 'ancf-cable';
+  readonly hinges?: readonly AncfCableHinge[];
   frames?: readonly AncfCableFrame[];
   /** Active probe configuration, with centers updated at each committed time step. */
   sphereContact?: AncfCableContact;
@@ -161,6 +171,7 @@ const six = (name: string, x: unknown) => readValue(name, x, { components: 6, ru
 
 function initialize(options: AncfCableOptions, sparse: boolean) {
   fields('ANCF cable', options, [
+    'hinges',
     'frames',
     'nodes',
     'elements',
@@ -298,11 +309,16 @@ function initialize(options: AncfCableOptions, sparse: boolean) {
   const mass = Float64Array.from({ length: n }, (_, i) => massMatrix.get(i, i));
   if (mass.some((x) => !(x > 0)))
     throw new RangeError('Every cable node must belong to an element');
+  const joints =
+    options.hinges === undefined ? {} : { hinges: hingeInput(rest, free, options.hinges) };
   const state = {
+    ...joints,
     elements: members,
-    ...(options.frames !== undefined && { frames: frameInput({ rest, free }, options.frames) }),
+    ...(options.frames !== undefined && {
+      frames: frameInput({ rest, free, ...joints }, options.frames),
+    }),
     ...(options.selfContact !== undefined && {
-      selfContact: selfInput(options.selfContact, members),
+      selfContact: selfInput(options.selfContact, members, joints.hinges),
     }),
     ...(options.sphereContact !== undefined && {
       sphereContact: contactInput(options.sphereContact, members.length),
@@ -642,7 +658,7 @@ function initial(s: Model): History | null {
         config: contactInput(s.sphereContact, s.elements.length),
       },
     }),
-    ...(s.selfContact && { pairs: selfInput(s.selfContact, s.elements) }),
+    ...(s.selfContact && { pairs: selfInput(s.selfContact, s.elements, s.hinges) }),
   };
 }
 function contacts(
@@ -788,24 +804,35 @@ export function sparseAncfCableResponse(
 }
 
 function projected(c: Model) {
+  // Apply any frame restraints to the independent hinge translations.
+  // Element and contact evaluations always see the original world state.
+  const hinges = c.hinges?.length ? hingeCoordinates(c) : undefined;
+  const linked = hinges?.model ?? c;
   const projection =
     c.frames === undefined || (Array.isArray(c.frames) && !c.frames.length)
       ? undefined
-      : frameCoordinates(c);
-  const model = projection?.model ?? c;
+      : frameCoordinates(linked);
+  const model = projection?.model ?? linked;
+  function world(a: Float64Array) {
+    const v = projection?.world(a) ?? a;
+    return hinges?.world(v) ?? v;
+  }
   function evaluate(u: Float64Array, add: SpatialAdd, prior: History | null, rate?: TrialRate) {
-    if (!projection) return trial(c, u, add, prior, rate);
+    if (!projection && !hinges) return trial(c, u, add, prior, rate);
+    const frameAdd = projection?.transform(add) ?? add;
     const result = trial(
       c,
-      projection.world(u),
-      projection.transform(add),
+      world(u),
+      hinges?.transform(frameAdd) ?? frameAdd,
       prior,
-      rate && { velocity: projection.world(rate.velocity), inverseStep: rate.inverseStep }
+      rate && { velocity: world(rate.velocity), inverseStep: rate.inverseStep }
     );
-    return { ...result, internal: projection.local(result.internal) };
+    const internal = hinges?.force(result.internal) ?? result.internal;
+    return { ...result, internal: projection?.local(internal) ?? internal };
   }
   function accept(history: History | null) {
     projection?.accept();
+    hinges?.accept();
     commit(c, history);
   }
   return { model, evaluate, accept };

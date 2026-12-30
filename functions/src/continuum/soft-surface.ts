@@ -388,6 +388,7 @@ export function* movingFacets(
   const { position, linearVelocity } = world.bodies.fields;
   const read = (data: Float64Array, i: number) => Array.from(data.subarray(3 * i, 3 * i + 3));
   for (const [body, s] of bodies.entries()) {
+    if (world.bodies.disabled?.has(s.particles[0]!)) continue;
     const selected = options.meshes.get(s);
     if (!selected && !s.edgeSurface && !s.surface.length) continue;
     const slots = s.particles.map((h) => requireSlot(world.bodies, h));

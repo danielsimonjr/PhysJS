@@ -4,6 +4,8 @@ import type { Aabb, ColliderHandle, ColliderRecord, World } from '@danielsimonjr
 import { colliderAabb } from './collision/broadphase';
 import { aabbOverlap } from './collision/dynamic-tree';
 import { getBodyType, isBodyEnabled } from './world/bodies';
+import type { SpatialDiscovery } from './box-discovery';
+import type { BoxSweepState } from './box-sensors';
 import type { BoxShapeFilter } from './box-filters';
 
 export interface BoxProxy {
@@ -15,6 +17,9 @@ export interface BoxProxy {
 export interface BoxProxyState {
   /** Shape keys and pair entries use the recording's stored shape IDs. */
   readonly shapes: ReadonlyMap<bigint, BoxProxy>;
+  /** Includes ungrouped leaves and internal nodes because they consume
+   * proxy indices too. Absent on older command-order checkpoints. */
+  readonly traversal?: Pick<BoxSweepState, 'dims' | 'discovery' | 'bodyShapes'>;
   readonly pairs: ReadonlyMap<bigint, ReadonlySet<bigint>>;
 }
 
@@ -98,8 +103,8 @@ function discover(groups: Map<number, Entry[]>, prior: BoxProxyState['pairs']) {
   return found;
 }
 
-/** Preserve the decoded order for existing leaves and assign subsequent
- * leaves monotonically in the order their shape commands were recorded. */
+/** Follow the same tree as ordered constraints and sweeps when available.
+ * Legacy checkpoints without a tree fall back to the old ordinal model. */
 export function proxyDiscovery(
   world: World,
   parts: ReadonlyMap<bigint, readonly ColliderHandle[]>,
@@ -134,7 +139,15 @@ export function proxyDiscovery(
       if (!state.shapes.has(a) || !state.shapes.has(b) || b <= a)
         throw new RangeError('invalid Box3D pair');
   const changed = new Set<bigint>();
-  function refresh() {
+  function validate(discovery?: SpatialDiscovery) {
+    if (!state.traversal) return;
+    for (const [id, proxy] of state.shapes) {
+      const leaf = discovery?.proxy(parts.get(id)![0]!);
+      if (!leaf || leaf.order !== proxy.order || leaf.moved !== proxy.moved)
+        throw new RangeError('inconsistent Box3D proxy binding');
+    }
+  }
+  function refresh(discovery?: SpatialDiscovery) {
     const shapes = new Map<bigint, BoxProxy>(),
       groups = new Map<number, Entry[]>();
     for (const [id, handles] of parts) {
@@ -155,16 +168,19 @@ export function proxyDiscovery(
       // shape margin applies only after SetTransform escapes that proxy.
       const margin =
         reset || type === 'static' ? (filter.compound ? 0.05 : boxPadding(c)) : old.margin;
-      const enlarge = reset || !containsBox(old.bounds, box(world, handles, 0.02));
-      const moved = enlarge || old.moved;
-      const proxy = {
-        order: old?.order ?? next++,
-        moved: false,
-        margin,
-        bounds: enlarge
-          ? box(world, handles, 0.02 + (reset && type === 'static' ? 0.02 : margin))
-          : old.bounds,
-      };
+      const leaf = discovery?.proxy(h);
+      const enlarge = !leaf && (reset || !containsBox(old.bounds, box(world, handles, 0.02)));
+      const moved = leaf?.moved ?? (enlarge || !!old?.moved);
+      const proxy = leaf
+        ? { ...leaf, margin }
+        : {
+            order: old?.order ?? next++,
+            moved: false,
+            margin,
+            bounds: enlarge
+              ? box(world, handles, 0.02 + (reset && type === 'static' ? 0.02 : margin))
+              : old!.bounds,
+          };
       shapes.set(id, proxy);
       let group = groups.get(filter.groupIndex);
       if (!group) groups.set(filter.groupIndex, (group = []));
@@ -196,5 +212,22 @@ export function proxyDiscovery(
     if (fa.shapeId === undefined || fb.shapeId === undefined) return true;
     return has(state.pairs, fa.shapeId, fb.shapeId);
   }
-  return { refresh, admits, changed, checkpoint: () => state };
+  function checkpoint(discovery?: SpatialDiscovery, sweep?: BoxSweepState): BoxProxyState {
+    if (!discovery) return state;
+    const shapes = new Map<bigint, BoxProxy>();
+    for (const [id, p] of state.shapes) {
+      const h = parts.get(id)![0]!;
+      shapes.set(id, { ...discovery.proxy(h)!, margin: p.margin });
+    }
+    return {
+      shapes,
+      pairs: state.pairs,
+      traversal: {
+        dims: 3,
+        discovery: sweep?.discovery ?? structuredClone(discovery.state),
+        bodyShapes: sweep?.bodyShapes ?? discovery.bodyShapes(),
+      },
+    };
+  }
+  return { validate, refresh, admits, changed, checkpoint };
 }

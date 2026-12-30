@@ -25,6 +25,7 @@ export function prepareParticleCopy(s: SoftBody, source: number, mass: number, r
   return () => {
     const body = addBody(world, {
       type: 'dynamic',
+      enabled: !world.bodies.disabled?.has(original),
       mass,
       position: getPosition(world, original),
       linearVelocity: getLinearVelocity(world, original),

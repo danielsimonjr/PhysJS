@@ -48,3 +48,45 @@ The table gives peak absolute component differences over both dense and sparse s
 | Damped position link, four elements, native limit 180 | 24 | 3.28 × 10⁻¹⁴ | 1.21 × 10⁻⁸ | 0 |
 
 In the four-element damped position-only case, Chrono reached its 60-iteration cap at step 16. The [extended run](../../functions/tests/fixtures/chrono-ancf-frames-extended.csv) repeated that trajectory with a limit of 180. Chrono's cumulative iteration counter rose from 53 to 224 in that step. The PhysJS settings and inputs stayed unchanged. The agreement is specific to these prescribed motions. The cable still has no torsion coordinate about its own tangent.
+
+## Sliding line and plane guides
+
+Use `guide` on a position frame to let the node slide without friction. An `AncfCableGuide` can be `{ type: 'line', axis }` or `{ type: 'plane', normal }`. Give a finite nonzero three-vector. Either sign defines the same guide. The frame's position is a point on the guide. A slope alignment, if given, has its own independent direction.
+
+```ts
+setAncfCableFrames(cable, [
+  { node: 0, position: [0, 0, 0], direction: [1, 0, 0] },
+  {
+    node: 2,
+    position: [1, 0, 0],
+    guide: { type: 'line', axis: [0.6, 0.48, 0.64] },
+  },
+])
+```
+
+A line removes the two translation components transverse to the axis. A plane removes the one component along the normal. In a local orthonormal basis the solver projects displacement relative to the reference node onto these constrained axes. The remaining coordinates are free unknowns in each Newton solve. The same transformation applies to loads, mass, damping, stiffness and the reactions. Consequently the force of the guide does zero work on every free sliding displacement. The reported position is the actual node. Changing the point along the guide leaves the reaction force unchanged.
+
+Version 1 cable JSON and YAML accept the same guide records in `options.frames`. In `stepAdaptive`, the specified guide orientation is constant over the call. Its point interpolates from the current node to the requested target over the entire interval. Supply successive orientations on successive calls for rotating guides. The guide is bilateral and unbounded. It has no stops, clearance, release threshold or friction. Run [the static comparison](../../examples/ancf-guide.ts) with `bun examples/ancf-guide.ts` after a build.
+
+For [World attachments](ANCF_CABLE_WORLD.md), put `guide` on a `position` or `both` binding. Its direction and optional `offset` are local to the original body frame. Omitting the offset places the guide through the current node. The guide follows both translation and rotation of the rigid trial. The solver computes the moment arm to the **sliding node**, so a shifted point along the same guide still gives the same torque. Keep changes to the world axis or normal smaller than 90° per trial. Checkpoints preserve both types of guide.
+
+## Native rotated-guide comparison
+
+The [guide tests](../../functions/tests/ancf-guide.test.ts) include selected [static](../../functions/tests/fixtures/chrono-ancf-guide-static.csv) and [dynamic](../../functions/tests/fixtures/chrono-ancf-guide.csv) observations from PyChrono 10.0.0. Use the material, mesh, no-gravity conditions and solver settings of the [dynamic attachment control](ANCF_CABLE_WORLD.md#direct-chrono-10-comparison). Replace the end position link with `ChLinkNodeFrameGeneric`. Its absolute attachment coordinate system has rotation acos(0.6) radians about (0, −0.8, 0.6). The resulting local X axis is (0.6, 0.48, 0.64). Constrain local Y and Z for a line, or X alone for a plane. Repeat both cases with an additional `ChLinkNodeSlopeFrame` along the initial cable tangent.
+
+- **Static**. Clamp the first node and fix the guide body. With one, two and four elements, apply successive tip forces (3, −1, 2), (−2, 1, 1), then zero N. Use native `DoStaticNonlinear(45)` and 12 PhysJS load steps per call. Compare tip position, slope, guide force and slope couple over 36 records.
+- **Dynamic**. Free both ends and attach the guide to the 3 kg body starting at (1, 0.12, −0.04) m. Use one and two elements and run 16 ms with 2 ms and 1 ms steps. With one element and no slope constraint, also displace the guide point by 0.2 m along local X for the line or local Y for the plane. The full capture has 240 steps across 20 trajectories. Compare both dense TypeScript and sparse cable with the WASM rigid stepper.
+
+Peak absolute component differences across the two PhysJS runs are rounded up below.
+
+| Output | Static | Dynamic 2 ms | Dynamic 1 ms |
+| --- | ---: | ---: | ---: |
+| Tip position, m | 7.10e−12 | 3.16e−8 | 1.57e−8 |
+| Tip slope | 1.17e−11 | 2.64e−7 | 1.33e−7 |
+| Guide force, N | 2.36e−11 | 2.88e−4 | 2.78e−4 |
+| Slope couple, N m | 1.43e−11 | — | — |
+| Body position, m | — | 4.80e−9 | 2.33e−9 |
+| Body spin, rad/s | — | 2.12e−5 | 1.08e−5 |
+| Body moment including lever arm, N m | — | 7.23e−5 | 6.94e−5 |
+
+The dynamic runs include the first step's velocity mismatch. The maximum number of outer iterations was nine. The measurements cover ideal bilateral guides, short trajectories and small rotations.

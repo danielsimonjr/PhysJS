@@ -3148,15 +3148,8 @@
         ]
       },
       "functions/src/box-islands.ts": {
-        "description": "The spatial speed bound uses the sum of absolute contributions to",
-        "externalDependencies": [
-          {
-            "package": "@danielsimonjr/mathts-functions",
-            "imports": [
-              "quaternionMultiply"
-            ]
-          }
-        ],
+        "description": "box-islands module",
+        "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
           {
@@ -3174,33 +3167,16 @@
             ]
           },
           {
-            "file": "./box-safety",
+            "file": "./box-sleep-motion",
             "imports": [
-              "boxExtents"
-            ]
-          },
-          {
-            "file": "./collision/contacts",
-            "imports": [
-              "colliderProxy"
+              "BoxSleepMotion"
             ]
           },
           {
             "file": "./collision/pose",
             "imports": [
               "bodyPose",
-              "directionToWorld",
-              "directionToLocal",
               "Pose"
-            ]
-          },
-          {
-            "file": "./collision/vector",
-            "imports": [
-              "length",
-              "sub",
-              "dot",
-              "neg"
             ]
           },
           {
@@ -3548,6 +3524,12 @@
             ]
           },
           {
+            "file": "./dynamics/box-topology",
+            "imports": [
+              "dropBoxProxies"
+            ]
+          },
+          {
             "file": "./collision/vector",
             "imports": [
               "add",
@@ -3592,6 +3574,7 @@
               "clearBodyImpulses",
               "principalCompound",
               "recomputeMass",
+              "reframeBoxColliders",
               "setColliderShapes",
               "setDensity"
             ]
@@ -3988,6 +3971,20 @@
               "getBodyType",
               "isBodyEnabled"
             ]
+          },
+          {
+            "file": "./box-discovery",
+            "imports": [
+              "SpatialDiscovery"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./box-sensors",
+            "imports": [
+              "BoxSweepState"
+            ],
+            "typeOnly": true
           },
           {
             "file": "./box-filters",
@@ -5129,6 +5126,71 @@
         ],
         "functions": [
           "sweepDiscovery"
+        ]
+      },
+      "functions/src/box-sleep-motion.ts": {
+        "description": "The threshold comparison is inclusive. Rounding only the final norm",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionMultiply",
+              "quaternionRotate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./box-mass",
+            "imports": [
+              "BoxBodyFrame"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "directionToLocal",
+              "makePose",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./collision/proxy",
+            "imports": [
+              "shapeProxy"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "sub"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "getBodyType"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "ColliderRecord",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "BoxSleepMotion"
+        ],
+        "classes": [
+          "BoxSleepMotion"
         ]
       },
       "functions/src/box-snapshot.ts": {
@@ -10071,7 +10133,11 @@
           {
             "file": "./continuum/soft-cluster-proxy",
             "imports": [
-              "getSoftClusterProxy"
+              "addSoftClusterProxy",
+              "canTransferProxy",
+              "getSoftClusterProxy",
+              "prepareProxyTransfer",
+              "restoreGeneratedProxy"
             ]
           },
           {
@@ -11721,6 +11787,7 @@
               "addClutch",
               "getClutchState",
               "setClutch",
+              "setTrackBrake",
               "ClutchState"
             ]
           },
@@ -12017,7 +12084,8 @@
             "file": "./continuum/common",
             "imports": [
               "fields",
-              "scalar"
+              "scalar",
+              "vector"
             ]
           },
           {
@@ -15888,6 +15956,12 @@
             ]
           },
           {
+            "file": "./pocket",
+            "imports": [
+              "trackPair"
+            ]
+          },
+          {
             "file": "./shape-kernels",
             "imports": [
               "kernelOf"
@@ -16342,6 +16416,13 @@
             "imports": [
               "shapeProxy",
               "Proxy"
+            ]
+          },
+          {
+            "file": "./pocket",
+            "imports": [
+              "pocketContact",
+              "trackPair"
             ]
           }
         ],
@@ -17300,6 +17381,59 @@
         ],
         "constants": [
           "moverSlop"
+        ]
+      },
+      "functions/src/collision/pocket.ts": {
+        "description": "pocket module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./contacts",
+            "imports": [
+              "ContactPair"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./pose",
+            "imports": [
+              "directionToLocal",
+              "directionToWorld",
+              "pointToLocal",
+              "pointToWorld"
+            ]
+          },
+          {
+            "file": "./skin",
+            "imports": [
+              "pairSkin"
+            ]
+          },
+          {
+            "file": "./vector",
+            "imports": [
+              "neg"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "ColliderRecord",
+              "ContactManifold"
+            ]
+          }
+        ],
+        "exports": [
+          "trackPair",
+          "pocketContact"
+        ],
+        "functions": [
+          "trackPair",
+          "pocketContact"
         ]
       },
       "functions/src/collision/pose.ts": {
@@ -20331,6 +20465,8 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "guideAxis",
+          "guideInput",
           "frameInput",
           "setAncfCableFrames",
           "ancfCableFrameReactions",
@@ -20342,6 +20478,8 @@
           "AncfCableFrameReaction"
         ],
         "functions": [
+          "guideAxis",
+          "guideInput",
           "frameInput",
           "setAncfCableFrames",
           "ancfCableFrameReactions",
@@ -20387,6 +20525,12 @@
             ]
           },
           {
+            "file": "./ancf-hinges",
+            "imports": [
+              "checkHinges"
+            ]
+          },
+          {
             "file": "./ancf-contact",
             "imports": [
               "contactInput"
@@ -20395,7 +20539,8 @@
           {
             "file": "./ancf-cable-frame",
             "imports": [
-              "frameInput"
+              "frameInput",
+              "guideAxis"
             ]
           },
           {
@@ -20491,6 +20636,23 @@
             ]
           },
           {
+            "file": "./ancf-hinges",
+            "imports": [
+              "hingeCoordinates",
+              "hingeInput",
+              "AncfCableHinge"
+            ]
+          },
+          {
+            "file": "./ancf-hinges",
+            "imports": [
+              "ancfCableHingeReactions",
+              "AncfCableHinge",
+              "AncfCableHingeReaction"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./ancf-cable-frame",
             "imports": [
               "frameCoordinates",
@@ -20504,7 +20666,8 @@
               "setAncfCableFrames",
               "ancfCableFrameReactions",
               "AncfCableFrame",
-              "AncfCableFrameReaction"
+              "AncfCableFrameReaction",
+              "AncfCableGuide"
             ],
             "reExport": true
           },
@@ -20610,10 +20773,14 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "ancfCableHingeReactions",
+          "AncfCableHinge",
+          "AncfCableHingeReaction",
           "setAncfCableFrames",
           "ancfCableFrameReactions",
           "AncfCableFrame",
           "AncfCableFrameReaction",
+          "AncfCableGuide",
           "discoverAncfCablePairs",
           "AncfCableCandidate",
           "AncfCableDiscovery",
@@ -20645,10 +20812,14 @@
           "stepSparseAncfCable"
         ],
         "reExported": [
+          "ancfCableHingeReactions",
+          "AncfCableHinge",
+          "AncfCableHingeReaction",
           "setAncfCableFrames",
           "ancfCableFrameReactions",
           "AncfCableFrame",
           "AncfCableFrameReaction",
+          "AncfCableGuide",
           "discoverAncfCablePairs",
           "AncfCableCandidate",
           "AncfCableDiscovery",
@@ -21114,6 +21285,9 @@
             "file": "./ancf-cable-frame",
             "imports": [
               "frameInput",
+              "guideInput",
+              "guideAxis",
+              "AncfCableGuide",
               "ancfCableFrameReactions",
               "AncfCableFrame",
               "AncfCableFrameReaction"
@@ -21157,6 +21331,58 @@
         "functions": [
           "bindFrames",
           "linkTargets"
+        ]
+      },
+      "functions/src/continuum/ancf-hinges.ts": {
+        "description": "For every secondary translation write q_child = y_primary + y_child.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./ancf-cable",
+            "imports": [
+              "AncfCable",
+              "SparseAncfCable"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite"
+            ]
+          },
+          {
+            "file": "./sparse-solver",
+            "imports": [
+              "Triplets"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "SpatialAdd"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "hingeInput",
+          "checkHinges",
+          "ancfCableHingeReactions",
+          "hingeCoordinates"
+        ],
+        "interfaces": [
+          "AncfCableHinge",
+          "AncfCableHingeReaction"
+        ],
+        "functions": [
+          "hingeInput",
+          "checkHinges",
+          "ancfCableHingeReactions",
+          "hingeCoordinates"
         ]
       },
       "functions/src/continuum/ancf-self.ts": {
@@ -27026,6 +27252,8 @@
               "getPosition",
               "getLinearVelocity",
               "hasBody",
+              "isBodyEnabled",
+              "setBodyEnabled",
               "removeBody"
             ]
           },
@@ -27162,7 +27390,9 @@
           "removeSoftBody",
           "softState",
           "softEdgePlasticStrain",
-          "resetSoftPlasticity"
+          "resetSoftPlasticity",
+          "isSoftBodyEnabled",
+          "setSoftBodyEnabled"
         ],
         "interfaces": [
           "SoftMaterial",
@@ -27185,7 +27415,9 @@
           "removeSoftBody",
           "softState",
           "softEdgePlasticStrain",
-          "resetSoftPlasticity"
+          "resetSoftPlasticity",
+          "isSoftBodyEnabled",
+          "setSoftBodyEnabled"
         ]
       },
       "functions/src/continuum/soft-cell-split.ts": {
@@ -27608,6 +27840,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./soft-body",
+            "imports": [
+              "isSoftBodyEnabled"
+            ]
+          },
+          {
             "file": "../collision/vector",
             "imports": [
               "add",
@@ -27748,6 +27986,13 @@
             ]
           },
           {
+            "file": "../world/colliders",
+            "imports": [
+              "getColliderPose",
+              "setColliderPoses"
+            ]
+          },
+          {
             "file": "../world/handles",
             "imports": [
               "requireSlot"
@@ -27809,6 +28054,9 @@
           "getSoftClusterProxy",
           "removeSoftClusterProxy",
           "bindScenarioProxy",
+          "restoreGeneratedProxy",
+          "canTransferProxy",
+          "prepareProxyTransfer",
           "addSoftClusterProxy",
           "syncSoftClusterProxy",
           "prepareClusterProxies"
@@ -27819,6 +28067,9 @@
         ],
         "functions": [
           "bindScenarioProxy",
+          "restoreGeneratedProxy",
+          "canTransferProxy",
+          "prepareProxyTransfer",
           "addSoftClusterProxy",
           "syncSoftClusterProxy",
           "prepareClusterProxies"
@@ -29009,6 +29260,13 @@
               "enclosed",
               "isClosed"
             ]
+          },
+          {
+            "file": "./soft-cluster",
+            "imports": [
+              "SoftCluster"
+            ],
+            "typeOnly": true
           }
         ],
         "workspaceDependencies": [],
@@ -29695,10 +29953,10 @@
           {
             "file": "./soft-body",
             "imports": [
+              "isSoftBodyEnabled",
               "SoftBody",
               "SoftEdge"
-            ],
-            "typeOnly": true
+            ]
           },
           {
             "file": "./soft-rope-split",
@@ -35992,6 +36250,7 @@
           "addClutch",
           "removeClutch",
           "setClutch",
+          "setTrackBrake",
           "getClutchState"
         ],
         "interfaces": [
@@ -36006,6 +36265,7 @@
           "addClutch",
           "removeClutch",
           "setClutch",
+          "setTrackBrake",
           "getClutchState"
         ]
       },
@@ -40731,6 +40991,12 @@
             ]
           },
           {
+            "file": "../collision/pocket",
+            "imports": [
+              "trackPair"
+            ]
+          },
+          {
             "file": "../collision/interaction",
             "imports": [
               "acceptsBodyTypes",
@@ -40941,6 +41207,7 @@
           "setDensity",
           "setColliderMass",
           "setColliderShapes",
+          "reframeBoxColliders",
           "clearBodyImpulses",
           "clearContactImpulses",
           "refreshBodyCollisions",
@@ -40986,6 +41253,7 @@
           "setDensity",
           "setColliderMass",
           "setColliderShapes",
+          "reframeBoxColliders",
           "clearBodyImpulses",
           "clearContactImpulses",
           "refreshBodyCollisions",
@@ -41066,6 +41334,12 @@
               "sub",
               "neg",
               "cross"
+            ]
+          },
+          {
+            "file": "../collision/pocket",
+            "imports": [
+              "trackPair"
             ]
           },
           {
@@ -42562,6 +42836,7 @@
           "functions/src/box-scene.ts",
           "functions/src/box-sensor-geometry.ts",
           "functions/src/box-sensors.ts",
+          "functions/src/box-sleep-motion.ts",
           "functions/src/box-snapshot.ts",
           "functions/src/box-toi.ts",
           "functions/src/box-transitions.ts",
@@ -42571,6 +42846,7 @@
           "functions/src/collision/contact-simplex.ts",
           "functions/src/collision/contacts.ts",
           "functions/src/collision/cubic-motion.ts",
+          "functions/src/collision/pocket.ts",
           "functions/src/collision/queries.ts",
           "functions/src/collision/query-filter.ts",
           "functions/src/collision/query-index.ts",
@@ -42689,6 +42965,7 @@
           "functions/src/continuum/ancf-contact.ts",
           "functions/src/continuum/ancf-discovery.ts",
           "functions/src/continuum/ancf-distance.ts",
+          "functions/src/continuum/ancf-hinges.ts",
           "functions/src/continuum/ancf-self.ts"
         ],
         "cycle": [
@@ -43054,6 +43331,7 @@
         "functions/src/box-scene.ts",
         "functions/src/box-sensor-geometry.ts",
         "functions/src/box-sensors.ts",
+        "functions/src/box-sleep-motion.ts",
         "functions/src/box-snapshot.ts",
         "functions/src/box-toi.ts",
         "functions/src/box-transitions.ts",
@@ -43170,6 +43448,7 @@
         "functions/src/collision/offset-ray.ts",
         "functions/src/collision/planar.ts",
         "functions/src/collision/planes.ts",
+        "functions/src/collision/pocket.ts",
         "functions/src/collision/pose.ts",
         "functions/src/collision/prescribed-motion.ts",
         "functions/src/collision/projection.ts",
@@ -43220,6 +43499,7 @@
         "functions/src/continuum/ancf-discovery.ts",
         "functions/src/continuum/ancf-distance.ts",
         "functions/src/continuum/ancf-frame-binding.ts",
+        "functions/src/continuum/ancf-hinges.ts",
         "functions/src/continuum/ancf-self.ts",
         "functions/src/continuum/ancf-shape.ts",
         "functions/src/continuum/ancf-shell-3423.ts",

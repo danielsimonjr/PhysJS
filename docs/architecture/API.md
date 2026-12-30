@@ -71,5 +71,5 @@ Use the [package surfaces](package-export-surfaces.json) for public import decis
 
 | Claim | Value | Source |
 | --- | ---: | --- |
-| totalExports | 4462 | dependency-graph.json |
-| totalReExports | 1167 | dependency-graph.json |
+| totalExports | 4485 | dependency-graph.json |
+| totalReExports | 1171 | dependency-graph.json |

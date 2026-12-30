@@ -25,6 +25,7 @@ import { jointExcludes } from '../joints/joints';
 import { requireSlot, activeCollider } from '../world/handles';
 import { halfSpaceBounds, isHalfSpace, planeAt, touchesPlane } from './half-space';
 import { contactPadding } from './skin';
+import { trackPair } from './pocket';
 import { kernelOf } from './shape-kernels';
 import { dot, neg } from './vector';
 import { colliderPose, type Pose } from './pose';
@@ -189,6 +190,7 @@ export function eligiblePair(
   return (
     a.body !== b.body &&
     groupsMatch(a.collisionGroups, b.collisionGroups) &&
+    trackPair(a, b) !== 'skip' &&
     (a.activeCollisionTypes !== undefined || b.activeCollisionTypes !== undefined
       ? acceptsBodyTypes(world, a, b)
       : initiator(world, a, extra) || initiator(world, b, extra)) &&

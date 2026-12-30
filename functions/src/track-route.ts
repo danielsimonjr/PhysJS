@@ -1,6 +1,6 @@
 /** Planar single-pin chain routes with independently positioned rollers. */
 import type { NumericInput } from '@danielsimonjr/physjs-core';
-import { fields, scalar } from './continuum/common';
+import { fields, scalar, vector } from './continuum/common';
 import { readValue } from './world/validate';
 import { MAX_BODIES } from './world/handles';
 import type { ArticulatedTrackOptions } from './articulated-track';
@@ -11,10 +11,35 @@ export interface TrackRoute {
   readonly pins: readonly NumericInput[];
   /** Ignore contacts among the roller proxies. Shoe, terrain and obstacle collisions remain live. */
   readonly filterWheels?: boolean;
+  /** Optional compound tread, backing and guide surfaces on a pocket-driven belt.
+   * Dimensions in metres. Sets minimum friction and restitution mixing. */
+  readonly surfaces?: {
+    /** Box centres and full lengths in the local XYZ frame of one shoe. */
+    readonly pads: readonly { readonly center: NumericInput; readonly size: NumericInput }[];
+    /** Individual rim thickness along X and spacing between their midplanes. */
+    readonly road: { readonly width: number; readonly separation: number };
+    readonly idler: { readonly width: number; readonly separation: number };
+    /** Shared coefficient for shoes, rollers, road wheels, idler and gear. */
+    readonly restitution: number;
+  };
   /** Cylinder radius, assembly phase about chassis X (rad), mass and principal moments. */
   readonly sprocket: {
     readonly radius: number;
     readonly phase?: number;
+    /** Optional concave circular tooth pockets engaging two transverse rollers per shoe. */
+    readonly pockets?: {
+      /** Radius of the pocket centres about the axle, and of each circular recess (m). */
+      readonly orbit: number;
+      readonly radius: number;
+      /** Distance between gear planes along local X (m). */
+      readonly separation: number;
+      /** Signed distances from the shoe centre along local −Z (m), front greater than rear. */
+      readonly front: number;
+      readonly rear: number;
+      /** Roller radius (m) and coefficient of friction with the sprocket. */
+      readonly rollerRadius: number;
+      readonly friction: number;
+    };
     readonly mass: number;
     readonly inertia: NumericInput;
   };
@@ -67,10 +92,54 @@ export function trackOptions(config: ArticulatedTrackOptions | RoutedTrackOption
   return { options, route };
 }
 
+function contactSurfaces(o: RoutedTrackOptions) {
+  const surfaces = o.route.surfaces;
+  if (surfaces === undefined) return;
+  fields('track surfaces', surfaces, ['pads', 'road', 'idler', 'restitution']);
+  if (!o.route.sprocket.pockets)
+    throw new RangeError(
+      'compound shoe surfaces replace the round drive lug and require a pocket sprocket'
+    );
+  if (!Array.isArray(surfaces.pads) || !surfaces.pads.length)
+    throw new RangeError('expected at least one shoe pad');
+  const pads = Array.from(surfaces.pads, (box) => {
+    fields('shoe pad', box, ['center', 'size']);
+    const offset = vector('shoe pad centre', box.center);
+    const halfExtents = readValue('shoe pad size', box.size, {
+      components: 3,
+      rule: 'positive',
+    }).map((x) => x / 2);
+    if (
+      Math.abs(offset[0]!) + halfExtents[0]! > o.width / 2 ||
+      Math.abs(offset[2]!) + halfExtents[2]! > o.pitch / 2
+    )
+      throw new RangeError('pad must lie within shoe width and pitch');
+    return { offset, halfExtents };
+  });
+  function split(r: NonNullable<TrackRoute['surfaces']>['road']) {
+    fields('split rim', r, ['width', 'separation']);
+    const width = scalar('rim width', r.width),
+      separation = scalar('rim spacing', r.separation);
+    if (width >= separation || width + separation > o.width)
+      throw new RangeError('expected separate rims spanning no more than the shoe width');
+    return { width, separation };
+  }
+  return {
+    pads,
+    road: split(surfaces.road),
+    idler: split(surfaces.idler),
+    material: {
+      restitution: scalar('track restitution', surfaces.restitution, 'unitInterval'),
+      combine: { friction: 'min' as const, restitution: 'min' as const },
+    },
+  };
+}
+
 export function trackRoute(o: RoutedTrackOptions) {
   const route = o.route;
   fields('track route', route, [
     'pins',
+    'surfaces',
     'sprocket',
     'idler',
     'road',
@@ -80,14 +149,52 @@ export function trackRoute(o: RoutedTrackOptions) {
   for (const key of ['straightShoes', 'roadWheels', 'doublePin', 'band', 'bogie', 'distanceIdler'])
     if (key in o)
       throw new RangeError('routed single-pin tracks specify their own wheel stations and pins');
-  fields('route sprocket', route.sprocket, ['radius', 'phase', 'mass', 'inertia']);
+  fields('route sprocket', route.sprocket, ['radius', 'phase', 'mass', 'inertia', 'pockets']);
   fields('route idler', route.idler, ['center', 'radius', 'mass', 'inertia']);
   fields('route road wheels', route.road, ['centers', 'radius', 'inertia']);
   if (o.idlerCarrier?.wheelInertia !== undefined)
     throw new RangeError('specify idler wheel inertia in the route only');
   if (route.filterWheels !== undefined && typeof route.filterWheels !== 'boolean')
     throw new TypeError('expected boolean filterWheels');
+  const pockets = route.sprocket.pockets;
+  if (pockets !== undefined) {
+    fields('track pockets', pockets, [
+      'orbit',
+      'radius',
+      'separation',
+      'front',
+      'rear',
+      'rollerRadius',
+      'friction',
+    ]);
+    const orbit = scalar('pocket orbit', pockets.orbit),
+      radius = scalar('pocket radius', pockets.radius);
+    const r = scalar('roller radius', pockets.rollerRadius),
+      separation = scalar('gear separation', pockets.separation);
+    const front = scalar('front roller', pockets.front, 'finite'),
+      rear = scalar('rear roller', pockets.rear, 'finite');
+    scalar('pocket friction', pockets.friction, 'nonNegative');
+    const tip = route.sprocket.radius;
+    if (
+      orbit <= tip ||
+      orbit - radius >= tip ||
+      radius >= orbit * Math.sin(Math.PI / o.teeth) ||
+      r >= radius
+    )
+      throw new RangeError(
+        'expected separated pockets intersecting the rim and fitting the rollers'
+      );
+    if (
+      separation >= o.width ||
+      front - rear <= 2 * r ||
+      o.pitch - (front - rear) < 2 * r ||
+      front > o.pitch / 2 ||
+      rear < -o.pitch / 2
+    )
+      throw new RangeError('expected two distinct roller centres on the shoe spanning both gears');
+  }
   const sprocket = {
+    pockets,
     ...roller(route.sprocket),
     phase:
       route.sprocket.phase === undefined
@@ -148,6 +255,7 @@ export function trackRoute(o: RoutedTrackOptions) {
     road,
     pins,
     filterWheels: route.filterWheels,
+    surfaces: contactSurfaces(o),
     shoeInertia: moments(route.shoeInertia),
   };
 }

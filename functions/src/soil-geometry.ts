@@ -34,7 +34,8 @@ export function soilShapes(
 ): ColliderRecord[] {
   const shapes: ColliderRecord[] = [];
   const add = (c: ColliderRecord) => {
-    if (!activeCollider(world, c) || c.sensor) return;
+    // Sprocket rollers mark paired engagement sections only.
+    if (!activeCollider(world, c) || c.sensor || c.trackShoe?.roller) return;
     if (isHalfSpace(c.shape)) throw new RangeError('soil contact needs bounded colliders');
     shapes.push(c);
   };

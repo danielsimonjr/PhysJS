@@ -21,7 +21,7 @@ import { clusterConstraint, type SoftClusterJointReaction } from './soft-cluster
 import { elasticSweep, type SoftElasticReport } from './soft-elastic';
 import { shapeMatches } from './soft-match';
 import { foldAngle } from './soft-fold';
-import type { SoftBody, SoftEdge } from './soft-body';
+import { isSoftBodyEnabled, type SoftBody, type SoftEdge } from './soft-body';
 import { splitSoftRope, strandSides, type SoftRopeSplit } from './soft-rope-split';
 import {
   checkPending,
@@ -335,43 +335,48 @@ function finishMaterial(
   report: SoftStepReport,
   initial: Map<SoftEdge, InitialLoad>,
   fracture?: number,
-  rope?: SoftRopeFractureOptions
+  rope?: SoftRopeFractureOptions,
+  paused = false
 ) {
   const requests = getPendingSoftTears(s);
+  if (paused && !requests) return;
   if (requests?.cells) fracture = requests.minPiece ?? fracture ?? (s.world.dims === 2 ? 3 : 6);
   if (requests?.edges) rope = { ...rope, ...requests };
   const x = s.particles.map((h) => Array.from(getPosition(s.world, h)));
   const m = s.material;
   const torn: number[] = [];
-  for (const [i, e] of s.edges.entries()) {
-    if (!e.active || e.bend) continue;
-    const current = length(sub(x[e.b]!, x[e.a]!));
-    const strain = current / e.restLength - 1;
-    report.maxStrain = Math.max(report.maxStrain, strain);
-    // Rapier samples strain before integration and holds the larger of
-    // the preceding and current tensile impulses for one step.
-    const start = m.tearSampling === 'rapier' ? initial.get(e) : undefined;
-    const load = Math.max(0, e.impulse, start?.impulse ?? 0) / dt;
-    const extension = Math.max(0, start ? start.length / e.originalLength - 1 : strain);
-    const stress =
-      Math.max(m.tearStrain ? extension / m.tearStrain : 0, m.tearForce ? load / m.tearForce : 0) /
-      e.tearResistance;
-    // Filter the combined normalized load, including strain-driven tears.
-    e.stress = m.tearSmoothing
-      ? e.stress + (stress - e.stress) * -Math.expm1(-dt / m.tearSmoothing)
-      : stress;
-    if (fracture !== undefined) continue;
-    if (e.stress > 1) {
-      torn.push(i);
-    } else relaxEdge(e, m, dt, m.plasticModel === 'rapier' ? initial.get(e)!.length : current);
-  }
+  if (!paused)
+    for (const [i, e] of s.edges.entries()) {
+      if (!e.active || e.bend) continue;
+      const current = length(sub(x[e.b]!, x[e.a]!));
+      const strain = current / e.restLength - 1;
+      report.maxStrain = Math.max(report.maxStrain, strain);
+      // Rapier samples strain before integration and holds the larger of
+      // the preceding and current tensile impulses for one step.
+      const start = m.tearSampling === 'rapier' ? initial.get(e) : undefined;
+      const load = Math.max(0, e.impulse, start?.impulse ?? 0) / dt;
+      const extension = Math.max(0, start ? start.length / e.originalLength - 1 : strain);
+      const stress =
+        Math.max(
+          m.tearStrain ? extension / m.tearStrain : 0,
+          m.tearForce ? load / m.tearForce : 0
+        ) / e.tearResistance;
+      // Filter the combined normalized load, including strain-driven tears.
+      e.stress = m.tearSmoothing
+        ? e.stress + (stress - e.stress) * -Math.expm1(-dt / m.tearSmoothing)
+        : stress;
+      if (fracture !== undefined) continue;
+      if (e.stress > 1) {
+        torn.push(i);
+      } else relaxEdge(e, m, dt, m.plasticModel === 'rapier' ? initial.get(e)!.length : current);
+    }
   if (fracture !== undefined && (m.tearStrain || requests?.cells)) {
     // A band of simultaneously overloaded cells can separate both sides
     // of the band. Recompute connectivity after every accepted opening.
     const seeds = [
       ...new Set([
         ...(requests?.cells ?? []),
-        ...s.cells.flatMap((c, i) => (m.tearStrain && c.stress > 1 ? [i] : [])),
+        ...s.cells.flatMap((c, i) => (!paused && m.tearStrain && c.stress > 1 ? [i] : [])),
       ]),
     ];
     if (requests?.cells) {
@@ -447,6 +452,7 @@ function advanceSoft(
     (!Number.isSafeInteger(options.iterations) || options.iterations < 1)
   )
     throw new RangeError('invalid soft iteration count');
+  const paused = new Set<SoftBody>();
   const owner = new Map<BodyHandle, { s: SoftBody; index: number }>();
   const adjacent = new Map<SoftBody, Set<string>>();
   const rope = options.ropeFracture;
@@ -458,6 +464,7 @@ function advanceSoft(
   const minimum = fracture === undefined ? undefined : fractureMinimum(world.dims, fracture);
   for (const s of bodies) {
     if (s.world !== world) throw new RangeError('soft body belongs to another world');
+    if (world.bodies.disabled && !isSoftBodyEnabled(s)) paused.add(s);
     const request = getPendingSoftTears(s);
     if (request) checkPending(s, request);
     if (rope && !s.cells.length) {
@@ -474,7 +481,6 @@ function advanceSoft(
       for (const e of s.edges) if (e.active) links.add(softPair(e.a, e.b));
     adjacent.set(s, links);
     for (const [index, h] of s.particles.entries()) {
-      if (world.bodies.disabled?.has(h)) throw new RangeError('disabled soft particle');
       if (owner.has(h)) throw new RangeError('duplicate soft particle');
       const type = getBodyType(world, h);
       if (type !== 'dynamic' && type !== 'kinematic-position')
@@ -484,11 +490,15 @@ function advanceSoft(
       owner.set(h, { s, index });
     }
   }
-  const joints = prepareClusterJoints(world, bodies, owner, options.clusterJoints, dt);
+  const joints = prepareClusterJoints(world, bodies, owner, options.clusterJoints, dt).filter(
+    ({ joint }) =>
+      !paused.has(joint.cluster.body) &&
+      (typeof joint.target === 'number' || !paused.has(joint.target.body))
+  );
   const proxies = prepareClusterProxies(bodies);
   for (const j of joints) if (typeof j.b === 'number') wakeBody(world, j.b);
   // A particle may be set in motion by an elastic neighbour during the solve.
-  for (const h of owner.keys()) wakeBody(world, h);
+  for (const [h, { s }] of owner) if (!paused.has(s)) wakeBody(world, h);
   const hooks: StepHooks = {
     ...options.hooks,
     filter(contact) {
@@ -613,6 +623,7 @@ function advanceSoft(
   const initial = new Map<SoftEdge, InitialLoad>();
   const { linearVelocity, inverseMass } = world.bodies.fields;
   for (const [index, s] of bodies.entries()) {
+    if (paused.has(s)) continue;
     const nodes = s.particles.map((h) => {
       const slot = requireSlot(world.bodies, h);
       // Contact and joint participants have staged velocities. Use those very
@@ -694,7 +705,8 @@ function advanceSoft(
       report,
       initial,
       s.elasticity ? minimum : undefined,
-      s.cells.length ? undefined : rope
+      s.cells.length ? undefined : rope,
+      paused.has(s)
     )
   );
   notify();

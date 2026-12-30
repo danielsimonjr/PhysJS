@@ -1,3 +1,4 @@
+import { isSoftBodyEnabled } from './soft-body';
 /** Resultants on the mobile part of a soft selection. */
 import { BODY_FIELDS, type NumericInput } from '@danielsimonjr/physjs-core';
 import { add, sub, cross, dot, scale, type Vec } from '../collision/vector';
@@ -18,10 +19,10 @@ export function mobileCluster(cluster: SoftCluster) {
   if (!isSoftClusterLive(cluster)) throw new RangeError('expected live soft cluster');
   const { world, particles } = cluster.body;
   const { fields } = world.bodies;
+  if (world.bodies.disabled) isSoftBodyEnabled(cluster.body);
   const members = cluster.particles.flatMap((i) => {
     const h = particles[i]!;
     const slot = requireSlot(world.bodies, h);
-    if (world.bodies.disabled?.has(h)) throw new RangeError('disabled soft particle');
     const type = getBodyType(world, h);
     if (type === 'kinematic-position') return [];
     if (type !== 'dynamic' || world.locks?.get(h)?.translation.some(Boolean))

@@ -33,7 +33,8 @@ function parentBody(
   names: readonly string[],
   withClusters = false,
   jointFrames = false,
-  splitSkins = false
+  splitSkins = false,
+  restoring = false
 ) {
   const body = scene.softBodies.get(parent);
   if (!body || body.world !== scene.world || !(scene.softBodies instanceof Map))
@@ -47,7 +48,7 @@ function parentBody(
   if (
     (!splitSkins && [...scene.softSkins.values()].some((s) => s.body === body)) ||
     (withClusters
-      ? !mayTransferClusters(scene, body, jointFrames)
+      ? !mayTransferClusters(scene, body, jointFrames, restoring)
       : [...scene.softClusters.values()].some((s) => s.body === body))
   )
     throw new RangeError('cannot separate named skins or clusters');
@@ -72,7 +73,8 @@ function apply(
     names,
     entry.clusterCopies !== undefined,
     entry.jointFrames,
-    entry.splitSkins
+    entry.splitSkins,
+    restoring
   );
   const groups = entry.seeds === undefined ? softPieces(b) : fractureGroups(b, entry.seeds);
   if (names.length !== groups.length - 1) throw new RangeError('soft piece count mismatch');
@@ -93,7 +95,7 @@ function apply(
         );
   if (plan === null) return null;
   const skins = entry.splitSkins ? prepareSkinTransfer(scene, b, entry.clusterCopies!) : undefined;
-  const pieces = transferSoftPieces(b, groups, entry.seeds === undefined);
+  const pieces = transferSoftPieces(b, groups, entry.seeds === undefined, plan?.moving);
   if (!pieces.length) return pieces;
   if (scene.softBodies instanceof Map)
     for (const [i, name] of names.entries()) scene.softBodies.set(name, pieces[i + 1]!.body);
@@ -173,7 +175,8 @@ export function restoreSeparations(scene: LoadedScenario, log: Separation[]) {
       entry.names,
       entry.clusterCopies !== undefined,
       entry.jointFrames,
-      entry.splitSkins
+      entry.splitSkins,
+      true
     );
     unpackSoftBodies(
       scene.world,

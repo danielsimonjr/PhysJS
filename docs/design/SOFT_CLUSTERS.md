@@ -62,9 +62,17 @@ stepSoftBodies(world, [body], dt);
 
 The world stores an enabled velocity-driven kinematic handle. During the coupled solve it responds with the mobile particles' mass and inertia. Each sweep transfers changes in rigid velocity to the particles, then gathers their motion again. The fitted frame follows the selection at the end of the step. A fully pinned group drives the handle without receiving velocity changes. Avoid overlapping collision layers and subdivide large rotations. Overlapping selections exchange impulses iteratively and may need more solver iterations. Contacts between a proxy and particles in its own lattice are filtered.
 
-Use the cluster load functions below to push on the selection. Call `syncSoftClusterProxy(patch)` after editing particle positions or velocities if you need an immediate world query. Use `getSoftClusterProxy(patch)` to retrieve the body handle. Keep it enabled and free of axis locks. `removeSoftClusterProxy(patch)` detaches the proxy. An automatically created handle, its colliders and joints are deleted on detachment or removal of the group. Detach before splitting the lattice into separate bodies.
+Use the cluster load functions below to push on the selection. Call `syncSoftClusterProxy(patch)` after editing particle positions or velocities if you need an immediate world query. Use `getSoftClusterProxy(patch)` to retrieve the body handle. Keep it enabled and free of axis locks. `removeSoftClusterProxy(patch)` detaches the proxy. An automatically created handle, its colliders and joints are deleted on detachment or removal of the group. Detach before manually renumbering the lattice with `separateSoftPieces`.
 
 In JSON and YAML, set a soft cluster's `proxy` to the name of a separate `kinematic-velocity` instance with authored colliders. Each such instance can serve one cluster. Scenario checkpoints preserve this binding. A borrowed body survives detachment. Runtime-only proxies have no scenario identifier and cannot be checkpointed.
+
+### Fracture with a rigid proxy
+
+With `stepScenarioSoftBodies` and `splitClusters: true`, the original cluster handle follows the selection with the greatest particle mass. All its ordinary colliders stay on that handle. Their local placements change so that their world poses do not jump when the origin moves. A newly separated selection receives an empty handle. Use `getSoftClusterProxy` on the new selection before attaching colliders. These handles and attachments survive checkpoints. When ordinary rigid joints, chains or packed voxel colliders block the transfer, the lattice stays together and its name appears in `retained`. Use named soft cluster joints for automatic endpoint reassignment.
+
+The [strand controls](../../functions/tests/soft-proxy-transfer.test.ts) compare 48 Rapier JS rope splits with 108 resulting clusters and 384 sensor poses. In ten trials, the original cluster moved to a different body fragment. These checks cover stationary straight strands in both dimensions. They leave fracture during impact and simultaneous transfer of arbitrary rigid joints open.
+
+### Impact checks
 
 The 96 Rapier JS 0.21.0 soft-cluster controls in `soft-cluster-proxy.test.ts` cover one impact step with centered and offset colliders in both dimensions, including immovable obstacles. Both steppers stay within 0.116 mm in collider position and 0.038 mm/s in particle speed. The controls measure impulse transfer. They do not validate finite deformations or repeated impacts.
 

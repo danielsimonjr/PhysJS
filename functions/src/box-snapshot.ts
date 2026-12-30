@@ -288,6 +288,14 @@ function bodyState(
     torque = loads.angular();
   const worldCenter = pose.vec();
   const damping = r.atOffset(sim + l.damping);
+  // maxExtent precedes damping in Box2D. The spatial layout also
+  // has a separate angular speed limit after the three components.
+  let sleepExtent: number[] | undefined;
+  if (orderedSleep) {
+    const extent = r.atOffset(sim + l.damping - (r.planar ? 4 : 16));
+    sleepExtent = r.planar ? [extent.number()] : extent.vec();
+    if (sleepExtent.some((x) => x < 0)) throw new RangeError('invalid Box sleep extents');
+  }
   const sleep = r.atOffset(base + l.sleep);
   const sleepThreshold = sleep.number(),
     sleepTimer = sleep.number();
@@ -351,6 +359,7 @@ function bodyState(
     canSleep: !!(flags & (r.planar ? 0x800 : 0x2000)),
     sleepThreshold,
     sleepTimer,
+    sleepExtent,
     safetyFactor,
     asleep: setIndex >= 3,
     awakeIndex: setIndex === 2 ? local : undefined,
@@ -1208,7 +1217,8 @@ function restore(
   historicalMisses = false,
   admission = false,
   recycling = false,
-  deferLocks = false
+  deferLocks = false,
+  proxyTraversal = false
 ) {
   const { pendingSplit, ...config } = configuration(r);
   const bodyPool = r.pool(),
@@ -1269,6 +1279,7 @@ function restore(
   const fastRotation = new Set<bigint>();
   const safetyFactors = new Map<bigint, number>();
   const bodySlots = new Map<number, BodyHandle>();
+  const extents = new Map<BodyHandle, readonly number[]>();
   const sleepStates: { slot: number; timer: number; asleep: boolean }[] = [];
   const shapeParts = new Map<bigint, ColliderHandle[]>();
   const orderedSweeps = sensorTiming === 'box' || sweepOrder === 'box' || sleepOrder === 'box';
@@ -1276,7 +1287,9 @@ function restore(
   const statics = new Map<BodyHandle, { canSleep: boolean; threshold: number }>();
   const awakeBodies = orderedSweeps ? new Array<BodyHandle>(sets[2]!.sims.count) : undefined;
   const bodyShapes =
-    orderedSweeps || r.planar ? new Map<BodyHandle, readonly bigint[]>() : undefined;
+    orderedSweeps || proxyTraversal || r.planar
+      ? new Map<BodyHandle, readonly bigint[]>()
+      : undefined;
   const surfaces = new Map<ColliderHandle, BoxSurface>();
   for (let i = 0; i < rows.count; i++) {
     const base = rows.start + i * r.layout.bodySize;
@@ -1285,6 +1298,7 @@ function restore(
     const body = bodyState(r, sets, i, base, sleepOrder === 'box');
     const handle = addBody(world, body.descriptor);
     bodySlots.set(i, handle);
+    if (body.sleepExtent) extents.set(handle, body.sleepExtent);
     if (awakeBodies && body.awakeIndex !== undefined) awakeBodies[body.awakeIndex] = handle;
     const kinematic = sleepOrder === 'box' && body.descriptor.type === 'kinematic-velocity';
     if (sleepOrder === 'box' && body.descriptor.type === 'static')
@@ -1376,7 +1390,7 @@ function restore(
       colors: graphColors,
       joints: new Map(),
     };
-  const proxyState = r.planar ? undefined : readProxies(r, proxySlots, shapeIds, data);
+  let proxyState = r.planar ? undefined : readProxies(r, proxySlots, shapeIds, data);
   const planar =
     r.planar && (admission || orderedSweeps)
       ? readPlanarDiscovery(r, data.treeOffsets, shapeIds, shapeParts)
@@ -1389,9 +1403,11 @@ function restore(
       }
     : undefined;
   const discovery =
-    (world.solver.box3D || orderedSweeps) && data.moveQueue
+    (world.solver.box3D || orderedSweeps || proxyTraversal) && data.moveQueue
       ? readDiscovery(r, data.treeOffsets, data.moveQueue, proxySlots, shapeParts, proxyState!)
       : undefined;
+  if (proxyTraversal && proxyState && discovery)
+    proxyState = { ...proxyState, traversal: { dims: 3, discovery, bodyShapes: bodyShapes! } };
   if (world.solver.box3D && discovery) world.solver.box3D.discovery = discovery;
   // A populated image may contain newly inserted solids that still
   // need filtering, as well as stationary pairs vetoed before recording.
@@ -1436,17 +1452,20 @@ function restore(
     ? {
         dims: r.dims,
         ...(sleepOrder === 'box' && {
-          sleep: readIslands(
-            r,
-            data,
-            sets,
-            setPool,
-            bodySlots,
-            kinematics,
-            statics,
-            islandPool,
-            pendingSplit
-          ),
+          sleep: {
+            extents,
+            ...readIslands(
+              r,
+              data,
+              sets,
+              setPool,
+              bodySlots,
+              kinematics,
+              statics,
+              islandPool,
+              pendingSplit
+            ),
+          },
         }),
         bodyShapes: bodyShapes!,
         ...(launchBounds.size && { launchBounds }),
@@ -1560,6 +1579,7 @@ export function decodeBoxSnapshot(
     | 'reportJointReactions'
     | 'reportHitEvents'
     | 'reportContactEvents'
+    | 'pairDiscovery'
     | 'sensorTiming'
     | 'sensorCallbacks'
     | 'sensorMissReplay'
@@ -1619,10 +1639,12 @@ export function decodeBoxSnapshot(
       historicalMisses,
       admission,
       recycling,
-      options.motionLockTiming === 'box'
+      options.motionLockTiming === 'box',
+      dims === 3 && options.pairDiscovery !== 'groups'
     );
     return {
       ...initial,
+      ...(options.pairDiscovery !== undefined && { pairDiscovery: options.pairDiscovery }),
       ...(options.toiRefinement !== undefined && { toiRefinement: options.toiRefinement }),
       ...(admission && { contactCallbacks: 'box' as const }),
       ...(recycling && { contactRecycling: 'box' as const }),
@@ -1690,7 +1712,12 @@ export function replayBoxRecording(
     readonly integrator?: World['integrator'];
   } = {}
 ) {
-  const initial = decodeBoxSnapshot(source, options);
+  // A standalone decoder can later be paired with either discovery mode.
+  // Ordinary end-to-end playback has no need to import a second broadphase.
+  const initial = decodeBoxSnapshot(source, {
+    ...options,
+    pairDiscovery: options.pairDiscovery ?? 'groups',
+  });
   const { world, bodies, chains, jointState, shapeParts, continuous, hitSpeedThreshold } = initial;
   return replayBoxCommands(source, world, {
     ...options,

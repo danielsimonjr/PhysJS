@@ -1,0 +1,15 @@
+{
+  "sprocket": {
+    "radius": 0.2605,
+    "pockets": {
+      "orbit": 0.3,
+      "radius": 0.089,
+      "separation": 0.225,
+      "front": 0.0535,
+      "rear": -0.061,
+      "rollerRadius": 0.015,
+      "friction": 0.4
+    }
+  },
+  "brakeModel": "sampled"
+}

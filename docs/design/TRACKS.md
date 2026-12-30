@@ -479,7 +479,7 @@ For multiple vehicles or a custom world loop, call `applyTrackDrive` for each, s
 
 #### Full M113 comparison
 
-The [short native trace](../../functions/tests/fixtures/chrono-track-vehicle.csv) uses a Chrono Vehicle 10.0.0 `M113_Vehicle_SinglePin` with brake differential steering. Its constructor requests shaft brakes, but the installed brakes are TrackBrakeSimple links in this release. PhysJS uses shaft brakes in this baseline. The chassis is free. Both models start at rest under 9.81 m/s² gravity with the floor 55 mm below the lowest shoe centre. At 500 Hz, settle for 100 steps, apply 8000 N m at the native driveline input for 150 steps, add 90% right brake under power for 125 steps, then release the input and brake both sides fully for 125 steps. The native system uses Bullet collision and NSC with up to 60 PSOR iterations on a rigid box. PhysJS uses a half-space, 24 sweeps and a 2 mm contact margin. The comparison applies torque directly, with no upstream engine.
+The [short native trace](../../functions/tests/fixtures/chrono-track-vehicle.csv) uses a Chrono Vehicle 10.0.0 `M113_Vehicle_SinglePin` with brake differential steering. The constructor requests shaft brakes. Both live native links identify as `TrackBrakeSimple`. This PhysJS baseline uses shaft brakes. The chassis is free. Both models start at rest under 9.81 m/s² gravity with the floor 55 mm below the lowest shoe centre. At 500 Hz, settle for 100 steps, apply 8000 N m at the native driveline input for 150 steps, add 90% right brake under power for 125 steps, then release the input and brake both sides fully for 125 steps. The native system uses Bullet collision and NSC with up to 60 PSOR iterations on a rigid box. PhysJS uses a half-space, 24 sweeps and a 2 mm contact margin. The comparison applies torque directly, with no upstream engine.
 
 The measured sprocket, wheel and idler stations use 2.159 m gauge. The initial 63 left and 64 right hinge coordinates come from the native shoe centres and local tangents at 154 mm pitch. Both moving systems total 11,342.86 kg. Chrono has 154 moving bodies. PhysJS takes 21 kg from the chassis for a separate pinion and carrier, giving 156. This changes the inertias. The ten PhysJS arms share the same shock settings. Its split cylindrical rims, round teeth and guide lugs, box treads, collision exclusions and explicit travel stops differ from the native hardware and contact algorithm.
 
@@ -497,6 +497,103 @@ Across the 21 common positive sample times, peak absolute differences reached 0.
 During the right-brake phase PhysJS integrated +7.11 kN s of forward impulse on the left belt and −1.61 kN s on the right. The corresponding native impulses were +2.01 and −6.84 kN s. Both turned right. **PhysJS continued accelerating while Chrono slowed.** During full braking the longitudinal impulses were −14.39 and −7.38 kN s respectively. These results show a substantial transient traction discrepancy. The turn radius and stopping distance need further validation.
 
 At the common samples the largest component of total linear momentum minus gravity and terrain impulses was below 6.5 × 10⁻¹⁰ N s in either system. Including a further PhysJS sample at 20 ms, the largest measured pin gap was 0.815 mm. Peak conical and differential speed residuals were 2.93 × 10⁻⁶ and 0.114 rad/s. The right idler reached its +80 mm limit. Peaks cover sampled observations only. The [regressions](../../functions/tests/track-route.test.ts) check assembly and the first free step plus smaller moving-ground, drawbar, closure and replay cases across TypeScript and Wasm. The one-second trace uses TypeScript and runs separately because of its cost.
+
+#### Circular tooth pockets and sampled service brakes
+
+The [profile and brake settings](../../examples/articulated-track-pockets.json) offer two independent options. Apply the profile to either or both sides of the [routed drive](../../examples/articulated-track-routed.json) before constructing it. Supply the brake model on each command that should use it.
+
+```ts
+for (const side of ['left', 'right'] as const) {
+  Object.assign(cfg.drive.routes[side].sprocket, patch.sprocket);
+}
+const drive = createTrackDrive(world, chassis, cfg.drive);
+applyTrackDrive(world, drive, { torque: -8000, steering: 0.9, brakeModel: 'sampled' });
+step(world, cfg.dt);
+```
+
+**Engagement.** A routed single-pin `sprocket.pockets` replaces the round drive teeth with circular recesses on two disks. `sprocket.radius` is the tip radius, 260.5 mm in this example. `pockets.orbit` sets the 300 mm radius of the recess centres. The first centre lies on +Y at zero phase. Each of the ten equal sectors has an 89 mm circular flank, truncated at the tip radius. Disk planes are `separation` apart and symmetric about the axle midpoint. `front` and `rear` are signed shoe-local distances along −Z to two transverse rollers of radius `rollerRadius`. Enter all lengths in metres. The loaded flank and roller share `friction`. The rollers are rigid parts of the shoe with no separate spin degree of freedom.
+
+At each disk plane the solver intersects the roller axis with the plane and tests the nearest recess. A roller centre at distance `d` from a recess centre has clearance `pockets.radius − rollerRadius − d`. Its normal points toward the centre of the recess. Positive clearance can still yield speculative contact within the configured margin. The intersection must lie within the roller span and the witness must lie within the tip radius. The two rollers must be distinct and fit between consecutive pins. Recesses must remain separated, intersect the rim and admit the rollers.
+
+The [pose regression](../../functions/tests/fixtures/chrono-track-pockets.csv) samples an independent sweep of 924 poses of a native M113 shoe across one tooth pitch. The sweep used both disk planes, front roller radii from 215 to 285 mm and shoe angles of 0 and 75 mrad relative to the local tangent. The contact counts agreed at all poses. Of 1,108 native reports, 1,058 matched both witnesses, normals and clearance within 2.3 × 10⁻¹⁵ in SI units. At 50 exact sector ties rounding selected the opposite flank with a clearance difference below 10⁻¹² m.
+
+Only discrete contacts between the paired sprocket and its own rollers use this profile. Other bodies see the external rim cylinders and ordinary shoe surfaces. The solver hides the engagement rollers from other pairs. A low-level shape edit cannot change the type or dimensions of either engagement cylinder. Rebuild the track for these changes so both roller spacings and the flank fit can be validated together. Pose-only edits, material changes and world snapshots retain the pairing. Generic geometry queries can still see the cylinder proxies. The model omits roller end caps, tooth-tip faces outside the recesses, explicit lateral backlash and guide-pin side contact on the gear. It drops nearly parallel roller-axis and disk-plane cases. Use short steps for fast drives. A convex sweep cannot resolve the recesses and CCD skips this internal pair.
+
+**Braking.** The default `brakeModel: 'shaft'` and the parking brake use bounded implicit torque and can hold at rest. `'sampled'` models a dry link brake. Each slice takes the sign of sprocket speed relative to its chassis before external loads and applies the opposing modulated capacity through the same shaft row and chassis reaction. At exactly zero speed it applies zero. Read `sampledBrake` and signed `torques` on each brake in `getTrackDriveState`. Changing modes discards the old brake impulse. Omit the option to return to shaft mode. The sampled law excludes thermal packs.
+
+A sample can drive the shaft through zero. For an isolated rotor of inertia `I`, torque magnitude `T` over step `h` changes speed by `h T / I`. If entering speed magnitude is below `h T / (2 I)`, the rotor gains energy. Reduce the step near zero or use the default holding model. Coupled gearing and contact change the effective inertia.
+
+In the native loaded case the brake getter returns unsigned capacity. The sign from the entering hub speed relative to the chassis agrees with the shaft momentum balance to 7.29 N m over all 375 braked side samples at capacities of 9,000 and 10,000 N m. The balance uses the 0.4 kg m² axle and 0.883 kg m² gear, subtracting measured differential, lock and engagement torques from the change in angular momentum divided by the step. The [brake regression](../../functions/tests/fixtures/chrono-track-braking.csv) replays 24 samples including reversals.
+
+#### Timing sensitivity and loaded comparisons
+
+At 500 Hz the initial 50 ms of powered steering produced +1.638 and −0.249 kN s of forward belt impulses on the baseline left and right sides. Chrono measured +0.461 and −1.513 kN s. Across the 250 ms turn the mean left axle torque was 8,001 N m in the baseline and 8,016 N m in Chrono. Mean engagement torques were −7,994 and +994 N m in PhysJS versus −8,024 and +818 N m in Chrono. The shaft torque comparison alone does not explain the much larger change in ground impulse.
+
+This comparison predates the EPA horizon correction for grazing contacts. At 500 Hz the table integrates signed ground impulse over each braking phase and evaluates yaw error after every step. Both shaft-brake runs used TypeScript throughout. Wasm replayed the ten steps after steering onset from each half-second snapshot with all 34 measurements per step identical. The sampled-brake run continued the pocket snapshot in Wasm for the full final 250 steps.
+
+| Gear and service brake | Travel at 0.5 s (m) | Travel at 0.75 s (m) | Turn impulse (kN s) | Full brake impulse (kN s) | Travel at 1 s (m) | Speed at 1 s (m/s) | Peak yaw error (mrad) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chrono | 0.1770 | 0.3714 | -4.829 | -7.385 | 0.4328 | -0.1430 | 0.00 |
+| Round, shaft | 0.1938 | 0.5777 | +5.496 | -14.394 | 0.8784 | +0.5580 | 9.98 |
+| Pocket, shaft | 0.2203 | 0.6085 | +4.473 | -15.254 | 0.8867 | +0.4584 | 5.75 |
+| Pocket, sampled | 0.2203 | 0.6086 | +4.465 | -14.075 | 0.8955 | +0.5495 | 5.54 |
+
+The measured pockets reduce peak yaw error and improve the left-side engagement load. The right-side mean normal force during powered steering falls from 160 to 54 kN, below the native 120 kN. Both pocket runs carry more forward momentum into full braking than Chrono and end farther forward than the round-tooth control. A close match at the gear and the correct brake direction therefore leave a substantial longitudinal error.
+
+The native controls are sensitive to step size. Keeping Chrono's PSOR limit, geometry and schedule fixed gave the following results. The sign of the net forward impulse during powered steering changed between 1 and 2 kHz. The 500 Hz data above use the same nominal step as the PhysJS runs. The finer native traces do not establish convergence or a corrected reference stopping distance.
+
+| Native rate | Powered turn impulse (kN s) | 1 s travel (m) | 1 s speed (m/s) |
+| --- | ---: | ---: | ---: |
+| 500 Hz | −4.829 | 0.4328 | −0.1430 |
+| 1000 Hz | −2.616 | 0.5712 | +0.1359 |
+| 2000 Hz | +4.083 | 0.8163 | +0.5371 |
+
+#### Wheel rims, rubber pads and centre guides
+
+For a pocket-driven single-pin route, `surfaces` replaces the broad shoe box and round centre lug with an authored set of box pads. It also sets the widths and spacing of the two rims on each road wheel and idler. The profile is optional. Leave it out to keep the earlier contact shapes and material rules.
+
+Use the [pad settings](../../examples/articulated-track-pads.json) with the [sprocket profile](../../examples/articulated-track-pockets.json) and the [complete routes](../../examples/articulated-track-routed.json). For example, after creating the chassis and ground in a world with `solver.restitutionThreshold` set from `pads.restitutionThreshold`, assemble both belts as follows.
+
+```ts
+function route(side: 'left' | 'right') {
+  const original = cfg.drive.routes[side];
+  return {
+    ...original,
+    sprocket: { ...original.sprocket, ...profile.sprocket },
+    surfaces: pads.surfaces,
+  };
+}
+const drive = createTrackDrive(world, chassis, {
+  ...cfg.drive,
+  track: { ...cfg.drive.track, rollerFriction: pads.rollerFriction },
+  routes: { ...cfg.drive.routes, left: route('left'), right: route('right') },
+});
+```
+
+- Each `pads` entry gives a centre and **full** dimensions along shoe X, Y and Z in metres. +Y is inward on the lower strand and −Z runs along that strand toward the sprocket. Boxes must fit inside the pitch and width. They can overlap. Their shape supplies contacts only. Mass, centre and principal moments still come from `shoeMass`, the pin midpoint and `shoeInertia`.
+- Each of `road` and `idler` gives the axial width of **one** rim and the separation between rim centre planes. The two rims must fit inside the shoe width with a positive gap between them. Check guide clearance against your own route and suspension motion.
+- Shoe pads and their transverse engagement rollers use `track.friction`. The gear uses `pockets.friction`. Road wheels and idler use `rollerFriction`. The surface set specifies a common restitution between zero and one and requests minimum friction and restitution mixing. Ordinary PhysJS rule precedence applies if the other collider explicitly overrides a mixing rule.
+- The pad boxes participate in rigid contact and deformable soil sampling. The engagement rollers remain internal to the sprocket sections and exert no soil pressure through openings in the shoe. Snapshots preserve the shapes, weights and material rules.
+
+The [measured geometry](../../functions/tests/fixtures/chrono-track-surfaces.csv) comes from the live collision instances of a Chrono Vehicle 10.0.0 M113. Each shoe has a 190 mm outer pad, a 180 mm backing pad, two narrow end pads and an 11.4 mm guide 45 mm forward of the midpoint. The two 65 mm rims sit 116 mm apart. The centred guide therefore has (116 − 65 − 11.4) / 2 = 19.8 mm clearance to each inner face. The [tests](../../functions/tests/track-pads.test.ts) verify free motion at 19 mm, side load at 21 mm, radial penetration, soil exposure, momentum, TypeScript/Wasm replay and [initial loading](../../functions/tests/fixtures/chrono-track-pads.csv). The initial idler and road-wheel normal loads sum to 471 and 27.5 kN respectively in PhysJS and 570 and 41.8 kN in Chrono. These are simultaneous loads during take-up on both belts.
+
+The example sets the measured 0.75 internal restitution for the component comparison. This is a high rebound coefficient for a repeatedly loaded, constrained wheel. Monitor contact work and repeat with a smaller step or lower rebound before relying on long running loads. During the first 200 ms at 500 Hz, the two idlers together showed 2.55 kJ of negative normal contact work while the ten road wheels showed 28.0 kJ of positive normal work. These estimates use impulse dotted with the average entering and exiting relative velocity at the contact. They include numerical recovery and are not measurements of rubber hysteresis. The guide and backing are rigid boxes. The model omits pad elasticity, guide wear, tire compliance and a lateral sprocket backlash constraint.
+
+#### Loaded track diagnostics
+
+The 11,342.86 kg vehicle has a nominal drive force of 8,000 / (0.5 × 0.245) N, about 0.587 times its weight. Applying 9,000 N m of brake on the right reduces the nominal ratio to 0.257. This calculation assumes positive shaft speeds, a lossless differential and an assembly radius of 0.245 m. The actual ground impulse divided by elapsed time and weight measures how much force reaches the vehicle.
+
+The runs below use the measured split rims, compound pads, circular pockets and sampled service brakes. The first PhysJS comparison uses the measured internal restitution of 0.75. The second changes only that coefficient. The half-space retains zero restitution in both. These results use the early warm-start ordering in which one support's cached impulse can affect the next impact speed. Use these figures as a baseline when checking solver changes.
+
+| Model at 500 Hz | Travel at 0.5 s (m) | Travel at 0.75 s (m) | Turn impulse (kN s) | Full brake impulse (kN s) | Travel at 1 s (m) | Speed at 1 s (m/s) | Final yaw (mrad) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chrono 10 | 0.1770 | 0.3714 | −4.829 | −7.385 | 0.4328 | −0.1430 | −8.82 |
+| PhysJS, 0.75 | 0.1956 | 0.5639 | +4.225 | −10.596 | 0.8603 | +0.7401 | −37.54 |
+| PhysJS, 0 | 0.2140 | 0.5963 | +4.512 | −14.015 | 0.8678 | +0.5242 | −9.24 |
+
+The TypeScript trace at 0.75 resumed a world snapshot at 0.6 s. A separate Wasm replay of the first ten steering steps from the 0.5 s checkpoint reproduced all 650 reported values exactly. Each run checked momentum of the whole assembly against gravity and ground impulses. The largest component residual was below 1e−8 N s. Contact work uses the entering moment arms, separate surface witnesses in Chrono and a shared contact midpoint in PhysJS. It excludes joint work, initial preload and changes in gravitational potential.
+
+During the turn the differential torque less the nominal brake torque gave a thrust ratio of 0.2580 in Chrono and 0.2568 in PhysJS at 0.75. Ground force ratios were −0.1736 and +0.1519 respectively. At 2 kHz Chrono gave +0.1468. In the first 50 ms of steering, the two idlers and all ten road wheels together recorded −781 J of tangential work in Chrono at 500 Hz, −77 J at 2 kHz and −1,001 J in PhysJS at 500 Hz. The corresponding road wheel normal work was +12 J, +207 J and +8,316 J. Changing restitution to zero reduced PhysJS road wheel normal work to −17 J while leaving the steering impulse positive. The drive ratio alone cannot predict the sign of ground impulse. This one-second control does not validate endurance, derailment or steady turning.
 
 ### Spring-mounted road wheels and idler
 

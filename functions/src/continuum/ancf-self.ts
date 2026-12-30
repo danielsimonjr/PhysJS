@@ -76,7 +76,8 @@ export interface AncfCablePairReport {
 }
 export function selfInput(
   contact: AncfCableContactMode,
-  elements: Model['elements']
+  elements: Model['elements'],
+  hinges?: Model['hinges']
 ): AncfCableContactMode {
   if (contact && 'automatic' in contact) {
     validateContact(contact, 'automatic');
@@ -87,6 +88,9 @@ export function selfInput(
   scalar('combined radius', 2 * contact.cableRadius);
   if (!Array.isArray(contact.pairs) || !contact.pairs.length)
     throw new RangeError('Expected cable contact pairs');
+  const primary = new Map<number, number>();
+  for (const { nodes } of hinges ?? []) for (const i of nodes.slice(1)) primary.set(i, nodes[0]!);
+  const id = (i: number) => primary.get(i) ?? i;
   const seen: { a: Set<number>; b: Set<number> }[] = [];
   const pairs = Array.from(contact.pairs, (pair: AncfCablePair) => {
     fields('cable pair', pair, ['a', 'b']);
@@ -94,8 +98,8 @@ export function selfInput(
       throw new RangeError('Expected two cable patches');
     const a = subset(pair.a, elements.length),
       b = subset(pair.b, elements.length);
-    const nodes = new Set(a.flatMap((i) => elements[i]!.nodes));
-    if (b.some((i) => elements[i]!.nodes.some((j) => nodes.has(j))))
+    const nodes = new Set(a.flatMap((i) => elements[i]!.nodes).map(id));
+    if (b.some((i) => elements[i]!.nodes.some((j) => nodes.has(id(j)))))
       throw new RangeError('Cable contact patches share a node');
     for (const r of seen)
       if (
@@ -444,7 +448,7 @@ export function sampleAncfCablePairs(m: Model, contactStep = 0): AncfCablePairRe
   return cablePairs(
     m,
     finite(m.displacement),
-    selfInput(m.selfContact, m.elements),
+    selfInput(m.selfContact, m.elements, m.hinges),
     contactStep ? finite(m.velocity) : undefined,
     contactStep,
     0,

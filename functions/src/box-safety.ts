@@ -42,18 +42,14 @@ export interface BoxExtent {
   min: number;
 }
 
-/** Sleep bounds include kinematic geometry and sensors. Sweep bounds
- * only apply to solid parts attached to dynamic bodies. */
-export function boxExtents(
-  world: World,
-  parts?: Map<ColliderHandle, BoxExtent>,
-  purpose: 'sweep' | 'sleep' = 'sweep'
-) {
+/** Sweep bounds only apply to solid parts attached to dynamic bodies.
+ * Historical sleep extents are tracked separately in box-sleep-motion. */
+export function boxExtents(world: World, parts?: Map<ColliderHandle, BoxExtent>) {
   const extents = new Map<BodyHandle, { min: number; max: number }>();
   for (const [h, c] of world.colliders.byHandle) {
     if (!activeCollider(world, c)) continue;
     const type = getBodyType(world, c.body);
-    if (purpose === 'sleep' ? type === 'static' : c.sensor || type !== 'dynamic') continue;
+    if (c.sensor || type !== 'dynamic') continue;
     const p = colliderProxy(world, c),
       points = p.planar;
 

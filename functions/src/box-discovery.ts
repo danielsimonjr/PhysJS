@@ -335,6 +335,17 @@ export class SpatialDiscovery {
     }
     return result;
   }
+  /** Positive groups must resolve duplicate queries with the leaf ID, not
+   * the ordinal of the shape command. Branches share this same free list. */
+  proxy(h: ColliderHandle) {
+    const leaf = this.leaves.get(h);
+    if (!leaf) return undefined;
+    return {
+      order: leaf.id,
+      moved: this.moves.has(h),
+      bounds: this.trees[leaf.tree]!.tree.nodes.get(leaf.id)!.bounds,
+    };
+  }
   private buffer(h: ColliderHandle) {
     if (!this.moves.has(h)) this.moves.set(h, this.state.moves.push(h) - 1);
   }
@@ -422,7 +433,7 @@ export class SpatialDiscovery {
   prepare() {
     this.awake?.refresh();
     for (const b of this.world.solver.box3D?.rediscover?.keys() ?? [])
-      for (const list of this.members.get(b) ?? [])
+      for (const list of [...(this.members.get(b) ?? [])].reverse())
         if (this.leaves.has(list[0]!)) this.buffer(list[0]!);
   }
   /** Each move contributes dynamic, static and kinematic targets in that order.
@@ -543,8 +554,7 @@ export class SpatialDiscovery {
     for (const body of this.bodyOrder(this.members.keys())) {
       const lists = this.members.get(body);
       if (!lists || getBodyType(this.world, body) === 'static') continue;
-      for (const handles of this.awake ? [...lists].reverse() : lists)
-        this.update(handles, 'integrate');
+      for (const handles of [...lists].reverse()) this.update(handles, 'integrate');
     }
     if (this.world.solver.box3D) this.world.solver.box3D.discovery = this.state;
   }

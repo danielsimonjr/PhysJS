@@ -41,6 +41,7 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { isHalfSpace } from '../collision/half-space';
+import { trackPair } from '../collision/pocket';
 import { acceptsBodyTypes, checkedMask } from '../collision/interaction';
 import { chainSettings } from '../collision/chain';
 import { contactFaces, acceptSurfaceContact } from '../collision/surface-contact';
@@ -484,7 +485,8 @@ function aggregate(
   added: ColliderRecord[],
   removed: ReadonlySet<ColliderHandle>,
   replacements?: Map<ColliderHandle, ColliderRecord>,
-  additional: number | ColliderMassProperties = world.bodies.additionalMass?.get(body) ?? 0
+  additional: number | ColliderMassProperties = world.bodies.additionalMass?.get(body) ?? 0,
+  retainContacts = false
 ): () => void {
   const slot = requireSlot(world.bodies, body);
   if (!BODY_TYPES[world.bodies.typeIndex[slot]!]!.dynamic) {
@@ -578,7 +580,7 @@ function aggregate(
       writeMassProperties(world, slot, BODY_FIELDS.mass.initial[0]!, BODY_FIELDS.inertia.initial);
     else writeMassProperties(world, slot, mass, scalarOnly ? BODY_FIELDS.inertia.initial : inertia);
     refreshDerived(world, slot);
-    clearBodyImpulses(world, body);
+    if (!retainContacts) clearBodyImpulses(world, body);
   };
 }
 
@@ -990,10 +992,10 @@ export function getAdditionalMass(world: World, body: BodyHandle): number | Coll
 }
 
 /** Rebuild the mass properties of a newly dynamic body. */
-export function recomputeMass(world: World, body: BodyHandle): void {
+export function recomputeMass(world: World, body: BodyHandle, retainContacts = false): void {
   for (const c of world.colliders.byHandle.values())
     if (c.body === body) requireHalfSpaceOwner(world, body, c.shape);
-  aggregate(world, body, [], new Set())();
+  aggregate(world, body, [], new Set(), undefined, undefined, retainContacts)();
 }
 
 /** Replace per-coefficient mixing rules. An empty object restores catalog defaults. */
@@ -1191,7 +1193,22 @@ function editedRecord(
     previous
   );
   requireHalfSpaceOwner(world, previous.body, next.shape);
-  return { body: previous.body, ...next };
+  // The builder validates each roller against the pitch and both gear
+  // profiles. Changing only one cylinder invalidates that shared geometry.
+  if (
+    (previous.trackPocket || previous.trackShoe?.roller) &&
+    (previous.shape.type !== 'cylinder' ||
+      next.shape.type !== 'cylinder' ||
+      next.shape.radius !== previous.shape.radius ||
+      next.shape.halfHeight !== previous.shape.halfHeight)
+  )
+    throw new RangeError('rebuild the track to change a pocket or roller shape');
+  return {
+    body: previous.body,
+    ...next,
+    ...(previous.trackPocket && { trackPocket: previous.trackPocket }),
+    ...(previous.trackShoe && { trackShoe: previous.trackShoe }),
+  };
 }
 
 const physical = (record: ColliderRecord) => record.enabled !== false && !record.sensor;
@@ -1268,6 +1285,7 @@ function editWakeList(
         !world.bodies.fields.asleep[requireSlot(world.bodies, other.body)] ||
         wake.has(other.body) ||
         !acceptsBodyTypes(world, c, other) ||
+        trackPair(c, other) === 'skip' ||
         !groupsMatch(c.collisionGroups, other.collisionGroups) ||
         !groupsMatch(c.solverGroups, other.solverGroups) ||
         jointExcludes(world, c.body, other.body)
@@ -1293,6 +1311,24 @@ function editWakeList(
 /** Change multiple shapes atomically, validating the final balance of each
  * affected body. Pair event history survives until the next step. */
 export function setColliderShapes(world: World, edits: readonly ColliderShapeEdit[]): void {
+  editColliderShapes(world, edits, 'geometry');
+}
+
+/** Internal mass-frame edits change the local representation, but leave
+ * existing Box collision geometry and its allocated pair slots intact. */
+export function reframeBoxColliders(
+  world: World,
+  edits: readonly ColliderShapeEdit[],
+  shift = false
+): void {
+  editColliderShapes(world, edits, shift ? 'frame' : 'mass');
+}
+
+function editColliderShapes(
+  world: World,
+  edits: readonly ColliderShapeEdit[],
+  mode: 'geometry' | 'mass' | 'frame'
+) {
   if (!Array.isArray(edits)) throw new TypeError('collider edits must be an array');
   if (!edits.length) return;
   const replacements = new Map<ColliderHandle, ColliderRecord>();
@@ -1313,8 +1349,9 @@ export function setColliderShapes(world: World, edits: readonly ColliderShapeEdi
       massBodies.add(previous.body);
     replacements.set(edit.handle, next);
   }
+  const retainContacts = mode === 'mass' && !!(world.solver.box3D || world.solver.box2D);
   const updates = Array.from(massBodies, (body) =>
-    aggregate(world, body, [], new Set(), replacements)
+    aggregate(world, body, [], new Set(), replacements, undefined, retainContacts)
   );
   const wake = editWakeList(world, replacements);
 
@@ -1323,11 +1360,14 @@ export function setColliderShapes(world: World, edits: readonly ColliderShapeEdi
   for (const update of updates) update();
   for (const [h, c] of replacements) world.colliders.byHandle.set(h, c);
   for (const body of wake) wakeBody(world, body);
+  // A native mass-only update preserves the local anchors and warm
+  // impulses of unaffected contacts. A frame change invalidates anchors.
+  if (retainContacts) return;
   const stale = (h: ColliderHandle) => {
     const body = world.colliders.byHandle.get(h)?.body;
     return replacements.has(h) || (body !== undefined && massBodies.has(body));
   };
-  invalidateGeometry(world, stale, (h) => replacements.has(h));
+  invalidateGeometry(world, stale, (h) => replacements.has(h), mode === 'geometry');
 }
 
 /** Retire old inverse-mass responses after changing a body's mobility. */
@@ -1362,9 +1402,14 @@ export function refreshBodyCollisions(world: World, body: BodyHandle) {
   invalidateGeometry(world, (h) => edits.has(h));
 }
 
-function invalidateGeometry(world: World, stale: (h: ColliderHandle) => boolean, geometry = stale) {
+function invalidateGeometry(
+  world: World,
+  stale: (h: ColliderHandle) => boolean,
+  geometry = stale,
+  dropProxies = true
+) {
   clearContactImpulses(world, stale);
-  dropBoxProxies(world, geometry);
+  if (dropProxies) dropBoxProxies(world, geometry);
   const cached = world.solver.manifolds;
   if (cached)
     for (const [key, { manifold }] of cached)

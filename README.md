@@ -2,7 +2,7 @@
 
 **A TypeScript physics engine built on [MathTS](https://github.com/danielsimonjr/MathTS).**
 
-**Website** [PhysJS](https://danielsimonjr.com/PhysJS/) · [API reference](https://danielsimonjr.com/PhysJS/api/) · [Build the site](docs/README.md#website) · [Buy me a coffee](https://buymeacoffee.com/danielsimonjr)
+**Website** [PhysJS](https://danielsimonjr.com/PhysJS/) · [API reference](https://danielsimonjr.com/PhysJS/api/) · [Buy me a coffee](https://buymeacoffee.com/danielsimonjr)
 
 [![npm version](https://img.shields.io/npm/v/@danielsimonjr/physjs.svg)](https://www.npmjs.com/package/@danielsimonjr/physjs)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -35,6 +35,8 @@ The [engine comparison](docs/design/ENGINE_COMPARISON.md) tracks supported featu
 ## Quick start
 
 ```sh
+npm install @danielsimonjr/physjs
+# or
 bun add @danielsimonjr/physjs
 ```
 

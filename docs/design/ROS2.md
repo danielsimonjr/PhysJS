@@ -1,4 +1,4 @@
-# ROS 2 messages and MCAP recordings
+# ROS 2 messages, live topics and MCAP recordings
 
 PhysJS encodes [ROS 2 common interfaces](https://github.com/ros2/common_interfaces/tree/jazzy) and writes the [ROS 2 profile of MCAP](https://mcap.dev/spec/registry). This lets a simulation feed a recording viewer or an application-owned ROS transport without linking the physics library to ROS or DDS.
 
@@ -34,6 +34,44 @@ Use distinct frame names without leading slashes. The adapter preserves instrume
 | `ros2Twist`, `readRos2Twist` | geometry_msgs/Twist | Linear velocity in m/s and angular velocity in rad/s. Reading accepts little- or big-endian XCDR1. |
 
 A missed beam keeps its place in the cloud, fills its fields with NaN and clears the dense flag. Unknown sensor covariance and unused pose and twist covariance fields contain zero. Do not treat these values as calibrated uncertainty estimates.
+
+## Live ROS 2 topics
+
+Use a dedicated WebSocket connected to a [ROS 2 Foxglove bridge](https://docs.foxglove.dev/docs/getting-started/frameworks/ros2). The TypeScript client uses the [Foxglove WebSocket v1 protocol](https://github.com/foxglove/ws-protocol/blob/main/docs/spec.md) and sends serialized CDR samples directly. The external ROS node owns the DDS domain, QoS and discovery. The physics package needs no ROS installation. The application chooses the server and owns the connection.
+
+The [live example](../../examples/ros2-live.mjs) runs a 3D kinematic body for up to 30 simulation seconds. With ROS 2 Jazzy and the Foxglove bridge installed, use an isolated local domain and start the bridge in a terminal.
+
+```sh
+export ROS_DOMAIN_ID=93 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+ros2 run foxglove_bridge foxglove_bridge --ros-args -p address:=127.0.0.1 -p port:=8765
+```
+
+In the repository, run `bun run build` and then `node examples/ros2-live.mjs`. Add `--wasm` for the WASM rigid stepper. Set `PHYSJS_ROS2_URL` to change the default loopback address. Use a trusted bridge and restrict which topics its clients can publish. To drive the body, use another ROS terminal in the same domain.
+
+```sh
+export ROS_DOMAIN_ID=93 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+ros2 topic pub --rate 10 /physjs/cmd_vel geometry_msgs/msg/Twist '{linear: {x: 1.0}, angular: {z: 0.5}}'
+```
+
+The simulation publishes `/physjs/clock`, `/physjs/tf` and `/physjs/odom`. Stopping the command publisher brings the body to rest after 0.25 simulation seconds. Timer scheduling can make these 10 ms simulation steps take longer than 10 ms of wall time.
+
+### Connection and command lifetime
+
+- Offer both names in `[...ROS2_BRIDGE_PROTOCOLS]` when creating a WebSocket. Call `createRos2Bridge(socket, options)` immediately, before the first message. The published protocol specifies `foxglove.websocket.v1`. The tested bridge negotiated `foxglove.sdk.v1`. The client sets the socket's binary type to `arraybuffer`.
+- Declare each outgoing and incoming topic with its fully qualified name and type under `publish` or `subscribe`. The bridge accepts the types in the payload table. Await `ready` for negotiation and submission of outgoing channel declarations. DDS discovery takes additional time and early messages can be missed. The client follows channel advertisements and withdrawals, matching the exact type and CDR encoding. A retired subscription ID cannot route delayed frames to a new subscriber.
+- Pass a `Ros2Record` to `publish`. The call returns false without sending if the proposed binary frame would take the socket above `maxBufferedBytes` (16 MiB by default). The caller chooses how to retry or drop it. Successful submission does not acknowledge delivery. The CDR payload carries its original stamp when the message type includes one. The optional MCAP receipt time has no field in the client publication frame.
+- `onMessage` gets a topic, type, CDR data and the server's log time in nanoseconds. Decode incoming Twist commands with `readRos2Twist` or pass the data to a velocity controller. Other payloads remain raw. Optional `onTime` and `onStatus` callbacks receive server time and diagnostics. A level-two status without an `onStatus` handler ends the session. Failures reject `ready` during setup and invoke `onError` afterwards. Close the socket on failure. For a normal shutdown call `dispose()` to withdraw active subscriptions and publishers before closing. Create a new client on reconnect.
+- `createRos2VelocityController(world, body, options)` accepts a 3D `kinematic-velocity` body. Its `receive(data)` method decodes and replaces the previous command. Call `apply()` before each rigid step to rotate both velocities from the current body orientation, or choose `frame: 'world'` for fixed axes. The controller sets both velocities to zero on expiry or if simulation time precedes receipt. An invalid Twist leaves the prior deadline unchanged. Call `stop()` on disconnection. The deadline uses simulation time and pauses with the simulation. Use an independent wall-clock watchdog when required. Recreate the controller and connection after restoring a scenario. Live commands and sockets are external to the snapshot.
+
+### Independent live checks
+
+With ROS 2 Jazzy, Cyclone DDS, Foxglove bridge 3.6.0 and Node 24 on Linux, an rclpy subscriber decoded and reserialized 22 distinct payloads on 11 topics with identical bytes. The batch covered the payload table with a separate lidar and radar topic. The subscriber returned a Twist command that PhysJS decoded. Messages were repeated during discovery. This measurement covers content and delivery in both directions. It does not establish throughput or loss rates.
+
+In separate runs of the live example on TypeScript and WASM, the monitor published a 1 m/s command until motion began. It matched the timestamps of the three streams and compared TF and odometry X coordinates at each matched stamp. It observed 25 moving samples and then ten stationary samples on each backend.
+
+The [drive regression](../../functions/tests/ros2-drive.test.ts) replays four [Jazzy CDR commands](../../functions/tests/fixtures/ros2-commands.json) on TypeScript, scalar WASM and SIMD WASM. An independent [Chrono 10 trajectory](../../functions/tests/fixtures/chrono-ros2-drive.csv) prescribes the same velocities on a free unit-mass body with identity inertia and no gravity. Apply commands in the initial body frame of each step with a 205 ms timeout. Across 65 steps of 10 ms, the maximum position component difference was below 1.3 × 10⁻¹⁶ m and quaternion component difference below 7 × 10⁻¹⁶. The Chrono run checks prescribed motion. It does not exercise Chrono's ROS transport. The [protocol tests](../../functions/tests/ros2-bridge.test.ts) cover both protocol names, channel reuse, backpressure, malformed input and disconnection.
+
+Services, actions, parameters, graph queries, custom Chrono message types and direct DDS access remain outside this topic client.
 
 ## Recording and transport
 

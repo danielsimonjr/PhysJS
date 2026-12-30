@@ -47,7 +47,7 @@ const definitions: Record<string, string> = {
 };
 
 /** ROS message definition with transitive field definitions for a self-contained MCAP schema. */
-function definition(type: Ros2Type) {
+export function ros2Definition(type: Ros2Type) {
   const root = type.replace('/msg/', '/');
   if (!Object.hasOwn(definitions, root)) throw new RangeError('unsupported ROS 2 type');
   const seen = new Set([root]);
@@ -60,6 +60,11 @@ function definition(type: Ros2Type) {
       result += '='.repeat(80) + '\nMSG: ' + inner + '\n' + definitions[inner] + '\n';
     }
   return result;
+}
+
+export function validateRos2Topic(topic: string) {
+  if (typeof topic !== 'string' || !/^\/(?:[A-Za-z_]\w*\/)*[A-Za-z_]\w*$/.test(topic))
+    throw new RangeError('expected fully qualified ROS topic');
 }
 
 /** ROS 2 message record for an MCAP stream. */
@@ -115,8 +120,7 @@ export function* streamRos2Mcap(records: Iterable<Ros2Record>): Generator<Uint8A
   const schemas = new Map<Ros2Type, number>();
   const channels = new Map<string, { id: number; type: Ros2Type; seq: number }>();
   for (const { topic, message, received } of records) {
-    if (!/^\/(?:[A-Za-z_]\w*\/)*[A-Za-z_]\w*$/.test(topic))
-      throw new RangeError('expected fully qualified ROS topic');
+    validateRos2Topic(topic);
     const { type, stamp, data } = message;
     if (
       stamp < 0n ||
@@ -134,7 +138,7 @@ export function* streamRos2Mcap(records: Iterable<Ros2Record>): Generator<Uint8A
         w.u16(schema!);
         w.text(type);
         w.text('ros2msg');
-        w.text(definition(type));
+        w.text(ros2Definition(type));
       });
     }
     let channel = channels.get(topic);

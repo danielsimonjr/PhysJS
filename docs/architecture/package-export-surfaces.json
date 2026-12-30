@@ -1306,6 +1306,7 @@
       "setShaftEngine",
       "setShaftGearbox",
       "setShellTireState",
+      "setSoftBodyAdditionalPgsIterations",
       "setSoftBodyEnabled",
       "setSoftClusterJointLimits",
       "setSoftClusterJointMotor",

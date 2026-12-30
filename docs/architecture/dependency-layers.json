@@ -4259,6 +4259,12 @@
             ]
           },
           {
+            "file": "./dynamics/box-topology",
+            "imports": [
+              "dropBoxProxies"
+            ]
+          },
+          {
             "file": "./box-awake",
             "imports": [
               "AwakeOrder"
@@ -10313,6 +10319,7 @@
             "imports": [
               "addSoftBody",
               "attachSoftParticle",
+              "setSoftBodyAdditionalPgsIterations",
               "setSoftEdgeProperties",
               "setSoftMaterial",
               "setSoftShapeMatching",
@@ -19680,6 +19687,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./beam-rotor",
+            "imports": [
+              "stageBodySpin"
+            ]
+          },
+          {
             "file": "./spline-inertia",
             "imports": [
               "stageBeamMomenta"
@@ -23330,6 +23343,68 @@
         "functions": [
           "beamGeometry",
           "memberGeometry"
+        ]
+      },
+      "functions/src/continuum/beam-rotor.ts": {
+        "description": "beam-rotor module",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionConjugate",
+              "quaternionRotate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "sub",
+              "scale"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "vector"
+            ]
+          },
+          {
+            "file": "./cosserat-matrix",
+            "imports": [
+              "principal"
+            ]
+          },
+          {
+            "file": "./spatial-system",
+            "imports": [
+              "rotationJacobian",
+              "SpatialState",
+              "SpatialLaw"
+            ]
+          },
+          {
+            "file": "./spatial-beam",
+            "imports": [
+              "SpatialBeamNode"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "beamRotorNodes",
+          "bodyInertiaLaw",
+          "stageBodySpin"
+        ],
+        "functions": [
+          "beamRotorNodes",
+          "bodyInertiaLaw",
+          "stageBodySpin"
         ]
       },
       "functions/src/continuum/bernstein.ts": {
@@ -27470,10 +27545,16 @@
         ]
       },
       "functions/src/continuum/soft-body.ts": {
-        "description": "Removing an external body also removes the joint from the world.",
+        "description": "Update the lattice's extra velocity iterations. Rapier 0.21.0 rebuilds",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./soft-iterations",
+            "imports": [
+              "checkSoftIterations"
+            ]
+          },
           {
             "file": "./soft-proxy-store",
             "imports": [
@@ -27628,7 +27709,8 @@
           "softEdgePlasticStrain",
           "resetSoftPlasticity",
           "isSoftBodyEnabled",
-          "setSoftBodyEnabled"
+          "setSoftBodyEnabled",
+          "setSoftBodyAdditionalPgsIterations"
         ],
         "interfaces": [
           "SoftMaterial",
@@ -27653,7 +27735,8 @@
           "softEdgePlasticStrain",
           "resetSoftPlasticity",
           "isSoftBodyEnabled",
-          "setSoftBodyEnabled"
+          "setSoftBodyEnabled",
+          "setSoftBodyAdditionalPgsIterations"
         ]
       },
       "functions/src/continuum/soft-cell-split.ts": {
@@ -28946,6 +29029,85 @@
           "tensilePartition",
           "tensileBatch",
           "fractureSoftCell"
+        ]
+      },
+      "functions/src/continuum/soft-islands.ts": {
+        "description": "soft-islands module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../dynamics/partition",
+            "imports": [
+              "partition",
+              "takesImpulse"
+            ]
+          },
+          {
+            "file": "../dynamics/solver",
+            "imports": [
+              "solveRows",
+              "SolverBatch",
+              "Row"
+            ]
+          },
+          {
+            "file": "../world/handles",
+            "imports": [
+              "requireSlot"
+            ]
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getBodyType"
+            ]
+          },
+          {
+            "file": "./soft-body",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "softIslands"
+        ],
+        "functions": [
+          "softIslands"
+        ]
+      },
+      "functions/src/continuum/soft-iterations.ts": {
+        "description": "soft-iterations module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "SOLVER_DEFAULTS",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "checkSoftIterations"
+        ],
+        "functions": [
+          "checkSoftIterations"
         ]
       },
       "functions/src/continuum/soft-match-set.ts": {
@@ -30262,18 +30424,22 @@
             ]
           },
           {
-            "file": "../dynamics/partition",
+            "file": "./soft-islands",
             "imports": [
-              "partition"
+              "softIslands"
+            ]
+          },
+          {
+            "file": "./soft-iterations",
+            "imports": [
+              "checkSoftIterations"
             ]
           },
           {
             "file": "../dynamics/solver",
             "imports": [
               "rigidSweeps",
-              "solveRows",
               "SolverBatch",
-              "Row",
               "StepHooks"
             ]
           },
@@ -31102,6 +31268,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./beam-rotor",
+            "imports": [
+              "bodyInertiaLaw",
+              "beamRotorNodes"
+            ]
+          },
+          {
             "file": "./beam-bushing",
             "imports": [
               "bushingInput",
@@ -31502,6 +31675,7 @@
           "SpatialMemberResult"
         ],
         "interfaces": [
+          "SpatialBeamNode",
           "SpatialBeamElement",
           "SpatialBeamOptions",
           "SpatialBeamInput",
@@ -43409,6 +43583,7 @@
           "functions/src/continuum/beam-fpm-stations.ts",
           "functions/src/continuum/beam-fpm.ts",
           "functions/src/continuum/beam-geometry.ts",
+          "functions/src/continuum/beam-rotor.ts",
           "functions/src/continuum/cosserat-fiber.ts",
           "functions/src/continuum/cosserat-matrix.ts",
           "functions/src/continuum/cosserat.ts",
@@ -43434,6 +43609,7 @@
           "functions/src/continuum/soft-deformable.ts",
           "functions/src/continuum/soft-elastic.ts",
           "functions/src/continuum/soft-fracture.ts",
+          "functions/src/continuum/soft-islands.ts",
           "functions/src/continuum/soft-match-set.ts",
           "functions/src/continuum/soft-match.ts",
           "functions/src/continuum/soft-mesh-transfer.ts",
@@ -43940,6 +44116,7 @@
         "functions/src/continuum/beam-fpm-stations.ts",
         "functions/src/continuum/beam-fpm.ts",
         "functions/src/continuum/beam-geometry.ts",
+        "functions/src/continuum/beam-rotor.ts",
         "functions/src/continuum/bernstein.ts",
         "functions/src/continuum/cohesive.ts",
         "functions/src/continuum/common.ts",
@@ -44007,6 +44184,8 @@
         "functions/src/continuum/soft-elastic.ts",
         "functions/src/continuum/soft-fold.ts",
         "functions/src/continuum/soft-fracture.ts",
+        "functions/src/continuum/soft-islands.ts",
+        "functions/src/continuum/soft-iterations.ts",
         "functions/src/continuum/soft-match-set.ts",
         "functions/src/continuum/soft-match.ts",
         "functions/src/continuum/soft-mesh-transfer.ts",

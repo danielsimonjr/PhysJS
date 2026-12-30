@@ -19,6 +19,9 @@ Each result describes the indicated test, with the same units, inputs and time s
 
 | Test | Measured agreement | Remaining difference |
 | --- | --- | --- |
+| [Soft iteration counts](SOFT_BODIES.md#extra-velocity-iterations) | 64 Rapier rope trials and 48 staged edits show when a change takes effect. Peak component error stays below 0.000011 m/s over three steps. | Independent and pinned ropes. Shared supports use separate controls. |
+| [Box3D compound edits](DIAGNOSTICS.md#static-compound-edits-in-box3d-010) | 100 native frames reproduce source IDs, callbacks, child slots and capacities, including the release behavior that misses a surface. | Recorded single-worker motion of a static support only. |
+| [Beam angular balance](BEAM_ROTORS.md#chrono-1000-comparison) | Across 480 Chrono records, body-axis integration reduces peak body rate error from 0.0371 to below 2.02 × 10⁻¹¹ rad/s. | The comparison isolates one node. World momentum remains the default. |
 | [Free soft bodies at rest](SOFT_BODIES.md#sleeping-as-a-group) | Both backends reproduce sleep timing in 168 Rapier configurations. First rest positions agree within 5 μm. | Native particles can move as much as 50 mm back toward their original center after waking. PhysJS retains the resting pose. |
 | [Box3D compound contacts](DIAGNOSTICS.md#box3d-compound-contact-lifetime) | 96 frame samples reproduce child slots, callback counts, capacities and initial and final contact events. | Replay needs the saved order, local bounds and filter state. |
 | [Offset beam bushings](BEAM_BUSHINGS.md#comparison-with-project-chrono-1000) | With the native convention, peak position and moment differences across 240 observations were below 2.10 × 10⁻⁹ m and 1.38 × 10⁻⁵ N m. | The energy convention gives different moments. Native motion controls use two nodes. |
@@ -379,6 +382,9 @@ Use `bun install --frozen-lockfile`, `bun run build`, `bun run typecheck`, `bun 
 | Swept surface features | [Continuous replay](DIAGNOSTICS.md#fast-impacts-on-segments-and-triangles) | [Segments and triangles](../../functions/tests/box-surface-toi.test.ts), [compound traversal](../../functions/tests/box-tree-impact.test.ts) |
 | Guided front suspension | [Struts and steering](VEHICLE.md#macpherson-front-suspension) | [Struts](../../functions/tests/vehicle-macpherson.test.ts), [centre link and idler](../../functions/tests/vehicle-pitman.test.ts) |
 | Laminated ANCF elements | [Shell formulation](ANCF_SHELLS.md) | [Node and field comparisons](../../functions/tests/ancf-shell-chrono.test.ts), [pressure and reaction controls](../../functions/tests/ancf-shell-surface-chrono.test.ts) |
+| Soft iteration counts | [Velocity sweeps](SOFT_BODIES.md#extra-velocity-iterations) | [Connected groups and staged changes](../../functions/tests/soft-iterations.test.ts) |
+| Box3D compound edits | [Movement and release](DIAGNOSTICS.md#static-compound-edits-in-box3d-010) | [Moved compounds](../../functions/tests/box-child-pairs.test.ts) |
+| Beam angular balance | [Anisotropic inertia](BEAM_ROTORS.md) | [Body spin](../../functions/tests/beam-rotor.test.ts) and [bushing motion](../../functions/tests/beam-bushing.test.ts) |
 | Free soft bodies at rest | [Particle group sleep](SOFT_BODIES.md#sleeping-as-a-group) | [Threshold, timing and wake](../../functions/tests/soft-sleep.test.ts) |
 | Box3D compound contacts | [Child bounds and visitation](DIAGNOSTICS.md#box3d-compound-contact-lifetime) | [Compound allocation and restoration](../../functions/tests/box-child-pairs.test.ts) |
 | Offset beam bushings | [Coefficients and limits](BEAM_BUSHINGS.md) | [Wrenches and transient motion](../../functions/tests/beam-bushing.test.ts) |

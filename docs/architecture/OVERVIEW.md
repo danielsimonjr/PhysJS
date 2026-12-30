@@ -36,6 +36,6 @@ Run `repo-tools docs check .` to check source comments.
 
 | Claim | Value | Source |
 | --- | ---: | --- |
-| totalSourceFiles | 1098 | dependency-graph.json |
-| totalLinesOfCode | 264228 | dependency-graph.json |
+| totalSourceFiles | 1104 | dependency-graph.json |
+| totalLinesOfCode | 265074 | dependency-graph.json |
 | totalModules | 5 | dependency-graph.json |

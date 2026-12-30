@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1098,
+    "totalFiles": 1104,
     "totalModules": 5,
-    "totalExports": 4521
+    "totalExports": 4527
   },
   "modules": {
     "src": {
@@ -3753,6 +3753,13 @@
             "file": "functions/src/box-discovery.ts",
             "imports": [
               "SpatialDiscovery"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/box-topology.ts",
+            "imports": [
+              "dropBoxProxies"
             ],
             "typeOnly": false
           },
@@ -8649,6 +8656,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "functions/src/continuum/beam-rotor.ts",
+            "imports": [
+              "stageBodySpin"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/spline-inertia.ts",
             "imports": [
               "stageBeamMomenta"
@@ -11981,6 +11995,59 @@
           "memberGeometry"
         ]
       },
+      "functions/src/continuum/beam-rotor.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "add",
+              "cross",
+              "sub",
+              "scale"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "vector"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/cosserat-matrix.ts",
+            "imports": [
+              "principal"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/spatial-system.ts",
+            "imports": [
+              "rotationJacobian",
+              "SpatialState",
+              "SpatialLaw"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/spatial-beam.ts",
+            "imports": [
+              "SpatialBeamNode"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "beamRotorNodes",
+          "bodyInertiaLaw",
+          "stageBodySpin"
+        ]
+      },
       "functions/src/continuum/bernstein.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -14024,6 +14091,7 @@
               "isSoftBodyEnabled",
               "removeSoftBody",
               "resetSoftPlasticity",
+              "setSoftBodyAdditionalPgsIterations",
               "setSoftBodyEnabled",
               "setSoftEdgeHertz",
               "setSoftEdgeProperties",
@@ -16066,6 +16134,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "functions/src/continuum/soft-iterations.ts",
+            "imports": [
+              "checkSoftIterations"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/soft-proxy-store.ts",
             "imports": [
               "removeSoftProxies"
@@ -16238,7 +16313,8 @@
           "softEdgePlasticStrain",
           "resetSoftPlasticity",
           "isSoftBodyEnabled",
-          "setSoftBodyEnabled"
+          "setSoftBodyEnabled",
+          "setSoftBodyAdditionalPgsIterations"
         ]
       },
       "functions/src/continuum/soft-cell-split.ts": {
@@ -17398,6 +17474,78 @@
           "tensilePartition",
           "tensileBatch",
           "fractureSoftCell"
+        ]
+      },
+      "functions/src/continuum/soft-islands.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BodyHandle",
+              "World"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/dynamics/partition.ts",
+            "imports": [
+              "partition",
+              "takesImpulse"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/solver.ts",
+            "imports": [
+              "solveRows",
+              "SolverBatch",
+              "Row"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/handles.ts",
+            "imports": [
+              "requireSlot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/bodies.ts",
+            "imports": [
+              "getBodyType"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/soft-body.ts",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "softIslands"
+        ]
+      },
+      "functions/src/continuum/soft-iterations.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "SOLVER_DEFAULTS",
+              "World"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "checkSoftIterations"
         ]
       },
       "functions/src/continuum/soft-match-set.ts": {
@@ -18614,9 +18762,16 @@
             "typeOnly": false
           },
           {
-            "file": "functions/src/dynamics/partition.ts",
+            "file": "functions/src/continuum/soft-islands.ts",
             "imports": [
-              "partition"
+              "softIslands"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/soft-iterations.ts",
+            "imports": [
+              "checkSoftIterations"
             ],
             "typeOnly": false
           },
@@ -18624,9 +18779,7 @@
             "file": "functions/src/dynamics/solver.ts",
             "imports": [
               "rigidSweeps",
-              "solveRows",
               "SolverBatch",
-              "Row",
               "StepHooks"
             ],
             "typeOnly": false
@@ -19387,6 +19540,14 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/src/continuum/beam-rotor.ts",
+            "imports": [
+              "bodyInertiaLaw",
+              "beamRotorNodes"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/continuum/beam-bushing.ts",
             "imports": [
@@ -26000,6 +26161,7 @@
               "serializeContinuum",
               "setAncfCableFrames",
               "setPendingSoftTears",
+              "setSoftBodyAdditionalPgsIterations",
               "setSoftBodyEnabled",
               "setSoftClusterJointLimits",
               "setSoftClusterJointMotor",
@@ -33279,6 +33441,7 @@
             "imports": [
               "addSoftBody",
               "attachSoftParticle",
+              "setSoftBodyAdditionalPgsIterations",
               "setSoftEdgeProperties",
               "setSoftMaterial",
               "setSoftShapeMatching",
@@ -42385,6 +42548,51 @@
               "loadContinuum",
               "BeamElement",
               "BeamSectionProperties"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/beam-rotor.test.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions",
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSpatialBeam",
+              "createSparseSpatialBeam",
+              "spatialBeamInertia",
+              "stepSpatialBeam",
+              "stepSparseSpatialBeam",
+              "stepAdaptive",
+              "spatialBeamCheckpoint",
+              "restoreSpatialBeam",
+              "serializeContinuum",
+              "loadContinuum",
+              "SpatialBeamInput",
+              "SpatialBeam",
+              "SparseSpatialBeam"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/beam-rotor.ts",
+            "imports": [
+              "bodyInertiaLaw"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/multibody/spherical.ts",
+            "imports": [
+              "rotationVector"
             ],
             "typeOnly": false
           }
@@ -53754,6 +53962,41 @@
         ],
         "exports": []
       },
+      "functions/tests/soft-iterations.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createWorld",
+              "softRope",
+              "addSoftBody",
+              "stepSoftBodies",
+              "createWasmSoftStepper",
+              "setSoftBodyAdditionalPgsIterations",
+              "getLinearVelocity",
+              "setPosition",
+              "setLinearVelocity",
+              "setBodySolverOptions",
+              "addBody",
+              "attachSoftParticle",
+              "serializeScenario",
+              "loadScenario",
+              "snapshotScenario",
+              "restoreScenario",
+              "setSoftBodyEnabled",
+              "stepScenarioSoftBodies"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/soft-joint-frames.test.ts": {
         "externalDependencies": [
           "@danielsimonjr/mathts-functions",
@@ -59675,6 +59918,22 @@
         ],
         "exports": []
       },
+      "examples/beam-rotor.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSparseSpatialBeam",
+              "spatialBeamInertia",
+              "stepSparseSpatialBeam"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "examples/beam-spline.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -61520,29 +61779,29 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1098,
-    "totalSourceFiles": 1098,
+    "totalTypeScriptFiles": 1104,
+    "totalSourceFiles": 1104,
     "totalModules": 5,
-    "totalLinesOfCode": 264228,
-    "totalExports": 4521,
+    "totalLinesOfCode": 265074,
+    "totalExports": 4527,
     "entryRoots": 2,
-    "reachableFiles": 459,
+    "reachableFiles": 462,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
     "runtimeCircularDeps": 1365,
     "typeOnlyCircularDeps": 844,
-    "totalTypeOnlyImports": 751,
+    "totalTypeOnlyImports": 754,
     "noImporterFileCount": 6,
     "unusedExportsCount": 16,
     "circularDepsTruncated": true,
     "runtimeCyclicComponents": 4,
     "typeOnlyCyclicComponents": 21,
     "runtimeFilesInCycles": 43,
-    "typeOnlyFilesInCycles": 263,
+    "typeOnlyFilesInCycles": 265,
     "totalClasses": 33,
-    "totalInterfaces": 986,
-    "totalFunctions": 2021,
+    "totalInterfaces": 987,
+    "totalFunctions": 2027,
     "totalTypeGuards": 13,
     "totalEnums": 0,
     "totalConstants": 155,
@@ -61553,7 +61812,7 @@
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 459,
+    "reachableCount": 462,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",

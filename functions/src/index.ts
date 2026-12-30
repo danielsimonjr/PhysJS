@@ -270,6 +270,7 @@ export {
   setBodyContactRecycling,
   isBodyContactRecyclingEnabled,
 } from './collision/recycle';
+export type { BoxSurface, BoxMixCallback } from './box-material';
 export { inspectBoxRecording, replayBoxCommands, type BoxReplayOptions } from './box-recording';
 export {
   boxContactFilter,

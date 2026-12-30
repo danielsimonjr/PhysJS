@@ -1,0 +1,120 @@
+/** Native surface state lives alongside replay. A Box2D speed follows
+ * the contact normal. A Box3D velocity follows the original body frame. */
+import { quaternionRotate } from '@danielsimonjr/mathts-functions';
+import type {
+  BodyHandle,
+  ColliderHandle,
+  ContactManifold,
+  World,
+} from '@danielsimonjr/physjs-core';
+import { sub } from './collision/vector';
+import type { ContactMaterial } from './dynamics/solver';
+import { getBoxBodyPose, type BoxBodyFrame } from './box-mass';
+
+export interface BoxSurface {
+  /** Native unsigned 64-bit application identifier. */
+  readonly userMaterialId: bigint;
+  /** Box2D speed along the right perpendicular to the contact normal, m/s. */
+  readonly tangentSpeed?: number;
+  /** Box3D velocity in the native body frame, m/s. */
+  readonly tangentVelocity?: readonly number[];
+  /** Slot in a Box3D mesh, height field or compound palette. Defaults to zero. */
+  readonly materialIndex?: number;
+}
+
+/** A pure friction or restitution mixer. Use a symmetric function since
+ * collider order and the number of calls can differ between solvers. */
+export type BoxMixCallback = (valueA: number, idA: bigint, valueB: number, idB: bigint) => number;
+
+export interface NativeMaterial {
+  friction: number;
+  restitution: number;
+  rollingResistance: number;
+  surface: BoxSurface;
+}
+
+export function coefficients({ friction, restitution, rollingResistance }: NativeMaterial) {
+  return { friction, restitution, rollingResistance };
+}
+
+export function boxSurface(id: bigint, velocity: readonly number[], materialIndex = 0): BoxSurface {
+  if (
+    typeof id !== 'bigint' ||
+    id < 0n ||
+    id > 0xffffffffffffffffn ||
+    !Number.isSafeInteger(materialIndex) ||
+    materialIndex < 0 ||
+    !Array.from(velocity).every(Number.isFinite)
+  )
+    throw new RangeError('invalid native surface material');
+  return Object.freeze({
+    userMaterialId: id,
+    ...(velocity.length === 1
+      ? { tangentSpeed: velocity[0]! }
+      : { tangentVelocity: Object.freeze([...velocity]) }),
+    ...(materialIndex !== 0 && { materialIndex }),
+  });
+}
+
+export function bindSurfaces(world: World, initial?: ReadonlyMap<ColliderHandle, BoxSurface>) {
+  const map = new Map<ColliderHandle, BoxSurface>();
+  for (const [h, s] of initial ?? []) {
+    if (!world.colliders.byHandle.has(h) || !s)
+      throw new RangeError('invalid native surface binding');
+    const { userMaterialId, tangentSpeed, tangentVelocity, materialIndex } = s;
+    if (world.dims === 2) {
+      if (tangentVelocity !== undefined || (materialIndex !== undefined && materialIndex !== 0))
+        throw new RangeError('invalid planar surface');
+      map.set(h, boxSurface(userMaterialId, [tangentSpeed === undefined ? 0 : tangentSpeed]));
+    } else {
+      if (
+        tangentSpeed !== undefined ||
+        (tangentVelocity !== undefined &&
+          (!Array.isArray(tangentVelocity) || tangentVelocity.length !== 3))
+      )
+        throw new RangeError('invalid spatial surface');
+      map.set(h, boxSurface(userMaterialId, tangentVelocity ?? [0, 0, 0], materialIndex));
+    }
+  }
+  return map;
+}
+
+const zero = [0, 0, 0];
+export function boxMixer(
+  world: World,
+  frames: ReadonlyMap<BodyHandle, BoxBodyFrame>,
+  surfaces: ReadonlyMap<ColliderHandle, BoxSurface>,
+  friction?: BoxMixCallback,
+  restitution?: BoxMixCallback
+) {
+  const velocity = (body: BodyHandle, s?: BoxSurface) => {
+    const v = s?.tangentVelocity;
+    return v?.some(Boolean)
+      ? quaternionRotate(getBoxBodyPose(world, body, frames).rotation, [...v])
+      : zero;
+  };
+  return (c: ContactManifold): ContactMaterial | undefined => {
+    const a = surfaces.get(c.colliderA),
+      b = surfaces.get(c.colliderB);
+    let relativeSurfaceVelocity: number[] | undefined;
+    if (world.dims === 2) {
+      // Swapping A/B also negates the normal and the target vector.
+      const speed = (a?.tangentSpeed ?? 0) + (b?.tangentSpeed ?? 0);
+      if (speed) relativeSurfaceVelocity = [speed * c.normal[1]!, -speed * c.normal[0]!];
+    } else {
+      const va = velocity(c.bodyA, a),
+        vb = velocity(c.bodyB, b);
+      if (va !== zero || vb !== zero) relativeSurfaceVelocity = sub(va, vb);
+    }
+    if (!friction && !restitution && !relativeSurfaceVelocity) return;
+    const left = world.colliders.byHandle.get(c.colliderA)!;
+    const right = world.colliders.byHandle.get(c.colliderB)!;
+    const ia = a?.userMaterialId ?? 0n,
+      ib = b?.userMaterialId ?? 0n;
+    return {
+      ...(relativeSurfaceVelocity && { relativeSurfaceVelocity }),
+      ...(friction && { friction: friction(left.friction, ia, right.friction, ib) }),
+      ...(restitution && { restitution: restitution(left.restitution, ia, right.restitution, ib) }),
+    };
+  };
+}

@@ -162,15 +162,47 @@ For bodies that already exist when recording starts, pass `bodies: new Map([[sto
 
 Supported streams use little-endian single-precision positions, metres, and the command framing from [Box2D 3.2.0 format 3.13](https://github.com/erincatto/box2d/blob/v3.2.0/src/recording_ops.inl) or [Box3D 0.1.0 format 2.2](https://github.com/erincatto/box3d/blob/v0.1.0/src/recording_ops.inl). Both have a one-byte opcode and a three-byte payload length. The reader bounds each payload separately. For Box3D, it also indexes the trailing geometry registry. `inspectBoxRecording` reports the ordered `geometryKinds` array. Kinds 0, 1, 2 and 3 denote convex hulls, triangle meshes, height fields and static compounds. The reader checks the native layout version and array bounds before unpacking referenced geometry. It also reads the optional query-tag table.
 
-- Supported operations include gravity, motion locks, hit thresholds and recycling changes, body creation and destruction, disabling and enabling bodies, transforms, velocities, damping, gravity scale, forces, torques, impulses, sleep, shape creation and removal, non-negative density changes on solid shapes, friction, restitution, stationary surface materials, hit subscriptions and filter changes. Each frame can request 1–1024 substeps.
+- Supported operations include gravity, motion locks, hit thresholds and recycling changes, body creation and destruction, disabling and enabling bodies, transforms, velocities, damping, gravity scale, forces, torques, impulses, sleep, shape creation and removal, non-negative density changes on solid shapes, friction, restitution, [moving surface materials](#moving-surfaces-and-material-mixing), hit subscriptions and filter changes. Each frame can request 1–1024 substeps.
 - Native solver internals, state hashes, custom data and display metadata do not drive PhysJS. The returned `hashes` contain the recorded values for comparison with native tools. Use PhysJS checksums for PhysJS replay.
-- [Shape and query filters](#shape-and-query-filters) use all 64 bits. Unknown opcodes and malformed payloads cause a diagnostic with the opcode and byte offset. Commands are evaluated with PhysJS contact, mass and integration rules. Moving surface materials remain unsupported.
+- [Shape and query filters](#shape-and-query-filters) use all 64 bits. Unknown opcodes and malformed payloads cause a diagnostic with the opcode and byte offset. Commands are evaluated with PhysJS contact, mass and integration rules.
 
 Native rolling coefficients map to dimensionless [rolling resistance](COLLIDERS.md#rolling-resistance-and-angular-impulse). The [2D](../../functions/tests/fixtures/rolling.b2rec) and [3D](../../functions/tests/fixtures/rolling.b3rec) captures use a moving ball of radius 0.25 m on a static ball of radius 0.75 m. Their coefficients are 0.1 and 0.05. After four 10 ms frames, both steppers match the measured angular velocity components within 3 × 10⁻⁷ rad/s in 2D and 4 × 10⁻⁵ rad/s in 3D.
 
+### Moving surfaces and material mixing
+
+Both engines store `userMaterialId` as an unsigned 64-bit value. Use a `bigint` even for small IDs. `decodeBoxSnapshot` and `replayBoxRecording` expose `surfaces`, a map from PhysJS collider handles to `BoxSurface`. Supply this map to `replayBoxCommands` with the other initial bindings for a populated world. `surfaceHistory.get(frame)` gives the bindings for a retained frame, including frame zero while retained. Changing a shape, editing an edge, or replacing a body updates the live map. Seeking the PhysJS world leaves this separate map at its final state. A Box3D evaluated query hit also reports the ID at query time.
+
+In the pinned command streams, a material occupies 28 bytes in 2D or 36 bytes in 3D, including four display colour bytes. Box3D uses a 40-byte stride for aligned material arrays in snapshots and compound blobs. Opcode `0x53` updates just the ID in Box2D and the full material in Box3D. Box2D uses `0x54` for the full edit.
+
+The recordings contain values and IDs. Supply the original application’s mixing functions at replay time if it used them. Both replay APIs accept these optional callbacks.
+
+```ts
+const replay = replayBoxRecording(bytes, {
+  frictionCallback: (a, idA, b, idB) =>
+    idA === 0xffffffffn || idB === 0xffffffffn ? 0.0625 : (a + b) / 2,
+  restitutionCallback: (a, idA, b, idB) => {
+    if (idA === 0xffffffffn || idB === 0xffffffffn) return 0.25
+    if (idA === 0xffffffffffffffffn || idB === 0xffffffffffffffffn) return 0.75
+    return a + b
+  },
+})
+```
+
+Each `BoxMixCallback` receives the two current coefficients and IDs in PhysJS pair order. Use pure symmetric functions. Pair order and call counts may differ, especially with CCD trials. PhysJS calls mixers on eligible nonsensor solver pairs after filtering. Missing bindings use ID `0n` and zero motion. Return finite nonnegative friction. Restitution must be between 0 and 1 inclusive. The example uses the restitution sums from the captures below. Cap larger sums at 1. The default recorded colliders use geometric mean friction and maximum restitution.
+
+- In 2D, the sum of both `tangentSpeed` values acts along `[normalY, -normalX]`. A material-ID edit preserves the speed. A full surface edit replaces it. Owned chains have one binding per edge.
+- In 3D, each `tangentVelocity` rotates with the native body, including the correction for any principal mass frame. PhysJS subtracts B’s world velocity from A’s and projects the result onto the contact tangents. This also covers a rotated child collider on a compound.
+- The additional target enters the ordinary rigid solver through `preSolve` as `relativeSurfaceVelocity`, a 2D or 3D world vector in m/s. It adds to existing collider-local `surfaceVelocity` targets. Tuned Box contacts set `contactResponse.frictionAfterMotion` to apply sequential sliding friction after position integration and normal relaxation, before restitution. Warm friction from the prior frame can still move the body. The coupled cone model retains simultaneous normal and tangent projection. Untuned recordings retain standard PhysJS timing.
+
+The [Box2D](../../functions/tests/fixtures/moving-surface.b2rec) and [Box3D](../../functions/tests/fixtures/moving-surface.b3rec) captures use a static ball at the origin and a dynamic ball of density 1 at Y = 1 m. Both radii are 0.5 m. Lock spin, disable sleep, recycling and gravity, set contact tuning to 30 Hz, damping ratio 10 and recovery speed 3 m/s. Reset the dynamic ball to its initial pose at −2 m/s along Y for each of five 10 ms steps with one substep. Planar speeds start at +0.25 and +0.125 m/s. In 3D the ground rotates +90° about Y with local +Z velocity 0.5 m/s. The slider has local +X velocity 0.125 m/s. The recordings change IDs and coefficients, reverse and stop the belt, replace the sliding shape, then retire the body.
+
+The [native samples](../../functions/tests/fixtures/moving-surface.json) use two runs of each engine. With the callbacks above, the X speeds were 0.375, 0.125, −0.25, 0 and 0.25 m/s. With default mixing the second speed was 0.375 m/s. The Y rebound sequences in m/s were `[1, 0.5, 1.5, 1, 1]` with callbacks and `[0.75, 0.5, 0.5, 0.75, 0.75]` with defaults. Across 20 impacts both PhysJS steppers match the measured X and Y positions within 0.02 μm and velocity components within 0.13 μm/s.
+
+A [Box3D compound](../../functions/tests/fixtures/moving-palette.b3rec) starts with two spheres whose original palette IDs were 100 and 101. An edit before recording changes the live first ID to 500. A second edit sets 600. Recorded and evaluated rays read 500/101, then 600/101, then 600 and a miss after replacement by a single sphere. Shape-level setters target palette slot zero. Box3D 0.1.0 emits no command for indexed `b3Shape_SetMeshMaterial` edits during recording. A shape replacement requiring a slot zero unused by every expanded collider is rejected. PhysJS solves each mesh triangle independently. Box3D can average several materials over a contact patch, so mixed edges, changing normals and multi-point friction may differ.
+
 ### Native opcode coverage
 
-The two pinned `recording_ops.inl` manifests above declare 154 Box2D and 159 Box3D opcodes. The [recording fixtures](../../functions/tests/fixtures/) exercise all 154 and 159 opcodes respectively. To reproduce the count, union the keys of `inspectBoxRecording(bytes).operations` across the 26 `.b2rec` files and separately across the 26 `.b3rec` files. Compare each set with the opcode column in the corresponding manifest. Each distinct command counts once, including metadata, markers and commands with restricted arguments. The counts describe command coverage. They do not measure numerical agreement.
+The two pinned `recording_ops.inl` manifests above declare 154 Box2D and 159 Box3D opcodes. The [recording fixtures](../../functions/tests/fixtures/) exercise all 154 and 159 opcodes respectively. To reproduce the count, union the keys of `inspectBoxRecording(bytes).operations` across all `.b2rec` files and separately across all `.b3rec` files. Compare each set with the opcode column in the corresponding manifest. Each distinct command counts once, including metadata, markers and commands with restricted arguments. The counts describe command coverage. They do not measure numerical agreement.
 
 The [automated inventory](../../functions/tests/box-opcodes.test.ts) replays each capture from its embedded snapshot through both steppers and compares final world checksums. It checks the union of replayed identifiers against the [pinned command lists](../../functions/tests/fixtures/box-opcodes.json). Each list contains the source URL, byte-level SHA-256 digest and the numeric identifier and name of each command. The test names every uncovered operation and fails on unknown identifiers, missing fixtures or unexpected changes to coverage.
 

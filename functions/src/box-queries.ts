@@ -2,6 +2,7 @@
 import { convexHull2D } from '@danielsimonjr/mathts-functions';
 import type { ColliderHandle, InteractionGroups, World } from '@danielsimonjr/physjs-core';
 import { boxQueryFilter, projected, type BoxQueryFilter, type BoxShapeFilter } from './box-filters';
+import type { BoxSurface } from './box-material';
 import type { BoxQueryTag } from './box-geometry';
 import type { Payload } from './box-recording';
 import { acceptChainContact } from './collision/chain';
@@ -45,6 +46,8 @@ interface NativeResult {
   leafVisits?: number;
 }
 interface EvaluatedHit {
+  /** Live Box3D material at the time of the query. */
+  userMaterialId?: bigint;
   collider: ColliderHandle;
   /** Undefined for an unbound local collider, e.g. a segment of a newly created chain. */
   shapeId?: bigint;
@@ -167,7 +170,8 @@ function evaluate(
   world: World,
   q: Omit<BoxQuery, 'evaluated'>,
   parts: Map<bigint, ColliderHandle[]>,
-  filters: ReadonlyMap<ColliderHandle, BoxShapeFilter>
+  filters: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
+  surfaces: ReadonlyMap<ColliderHandle, BoxSurface>
 ): BoxQuery['evaluated'] {
   const { kind, origin, bounds, translation, proxy, native } = q;
   const filter = boxQueryFilter(filters, q.filter);
@@ -176,7 +180,12 @@ function evaluate(
   for (const [id, handles] of parts) for (const h of handles) ids.set(h, id);
   function identify(collider: ColliderHandle): EvaluatedHit {
     const shapeId = ids.get(collider);
-    return { collider, ...(shapeId !== undefined && { shapeId }) };
+    const userMaterialId = dims === 3 ? surfaces.get(collider)?.userMaterialId : undefined;
+    return {
+      collider,
+      ...(shapeId !== undefined && { shapeId }),
+      ...(userMaterialId !== undefined && { userMaterialId }),
+    };
   }
   if (bounds) return { hits: queryAabb(world, bounds.min, bounds.max, filter).map(identify) };
   if (!proxy) {
@@ -252,6 +261,7 @@ export function readBoxQuery(
   afterFrame: number,
   parts: Map<bigint, ColliderHandle[]>,
   filters: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
+  surfaces: ReadonlyMap<ColliderHandle, BoxSurface>,
   tag?: BoxQueryTag
 ): BoxQuery {
   const origin = kind === 'overlapAabb' && r.dims === 3 ? [0, 0, 0] : r.vec();
@@ -284,5 +294,5 @@ export function readBoxQuery(
     ...(translation && { translation }),
     native: readResult(r, kind),
   };
-  return { ...query, evaluated: evaluate(world, query, parts, filters) };
+  return { ...query, evaluated: evaluate(world, query, parts, filters, surfaces) };
 }

@@ -109,6 +109,7 @@ interface PointRows {
   /** Optional second-stage separating speed, after compression and friction. */
   rebound?: number;
   cone?: ConeMetric;
+  frictionAfterMotion?: boolean;
   readonly resistance: RollingBlock<Row>[];
   /** One block shared across the manifold, solved after the last point. */
   rolling?: RollingBlock<Row>;
@@ -297,7 +298,11 @@ export const pairKey = (m: { colliderA: number; colliderB: number }): string =>
   `${m.colliderA}:${m.colliderB}`;
 
 /** The material value of a contact, combined from its colliders by the field's rule. */
-export type ContactMaterial = Partial<Record<MaterialFieldName, number>>;
+export type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
+  /** Additional world surface velocity of A relative to B, in m/s. Only the
+   * tangent component contributes, alongside collider-local conveyor speeds. */
+  readonly relativeSurfaceVelocity?: readonly number[];
+};
 
 export interface SolvedContact {
   /** Offset and local solve duration in seconds for a substepped island. */
@@ -470,7 +475,9 @@ export function prepareConstraints(
     const spinning = material(world, m, 'spinningFriction', mix);
     const normal = [...m.normal];
     const [t1, t2] = tangents(normal);
-    const belt = conveyor(world, m);
+    const localBelt = conveyor(world, m);
+    const extra = mix?.relativeSurfaceVelocity;
+    const belt = localBelt && extra ? add(localBelt, extra) : (localBelt ?? extra);
     const previous = warmStart ? [...(world.solver.cache.get(pairKey(m)) ?? [])] : [];
     const entries: CachedImpulse[] = [];
     // A direct rollingFriction override specifies the final length in metres.
@@ -560,6 +567,7 @@ export function prepareConstraints(
         p.normal.mass > 0
       )
         p.cone = coneMetric(p);
+      else if (response?.frictionAfterMotion) p.frictionAfterMotion = true;
       if (warm !== undefined) {
         p.normal.impulse = warm.normal;
         // The least-aligned axis (and thus the tangent basis) can switch
@@ -642,7 +650,13 @@ export function prepareConstraints(
         w.splice(0, 3, ...f.angularVelocity.subarray(3 * slot, 3 * slot + 3));
       }
       joints.relax?.();
-      relaxation?.relax();
+      relaxation?.relax(
+        response?.frictionAfterMotion
+          ? () => {
+              for (const p of points) if (p.frictionAfterMotion) solveTangents(p);
+            }
+          : undefined
+      );
       if (relaxation) {
         // Recovery bias may have supported friction during position integration.
         // Remove the excess before publishing velocities, reports or warm impulses.
@@ -756,6 +770,23 @@ function solveCone(p: PointRows, metric: ConeMetric) {
   }
 }
 
+const project = (row: Row, lo: number, hi: number, target = row.target) => {
+  const next = Math.min(
+    hi,
+    Math.max(
+      lo,
+      row.impulse + row.mass * (target - rowSpeed(row) - (row.softness ?? 0) * row.impulse)
+    )
+  );
+  applyImpulse(row, next - row.impulse);
+  row.impulse = next;
+};
+
+function solveTangents(p: PointRows) {
+  for (const t of p.tangents) project(t, -Infinity, Infinity);
+  limitTangents(p);
+}
+
 /** Keep diagonal sliding inside the Coulomb disk for the current load. */
 function limitTangents(p: PointRows) {
   const limit = p.friction * p.normal.impulse;
@@ -777,17 +808,6 @@ function applyResistance(row: Row, delta: number) {
 /** One ordinary sweep can also alternate with reduced-coordinate contacts.
  * The same row objects retain their impulses until final readback. */
 export function rigidSweeps({ joints, points }: SolverBatch) {
-  const project = (row: Row, lo: number, hi: number, target = row.target) => {
-    const next = Math.min(
-      hi,
-      Math.max(
-        lo,
-        row.impulse + row.mass * (target - rowSpeed(row) - (row.softness ?? 0) * row.impulse)
-      )
-    );
-    applyImpulse(row, next - row.impulse);
-    row.impulse = next;
-  };
   function solveJoints() {
     for (let i = 0; i < joints.length; i++) {
       const row = joints[i]!;
@@ -803,8 +823,7 @@ export function rigidSweeps({ joints, points }: SolverBatch) {
       if (p.cone) solveCone(p, p.cone);
       else {
         project(p.normal, 0, Infinity);
-        for (const t of p.tangents) project(t, -Infinity, Infinity);
-        limitTangents(p);
+        if (!p.frictionAfterMotion) solveTangents(p);
       }
       if (p.rolling || p.resistance.length) sweepResistance(p, rowSpeed, applyResistance);
     }

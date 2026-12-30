@@ -7,6 +7,8 @@ export interface ContactResponse {
   readonly maxSpeed: number;
   readonly restitutionIterations: number;
   readonly propagate: boolean;
+  /** Solve sequential tangent rows after motion and normal relaxation, before restitution. */
+  readonly frictionAfterMotion?: boolean;
 }
 
 export function validateResponse(response: ContactResponse) {
@@ -16,7 +18,9 @@ export function validateResponse(response: ContactResponse) {
     !Number.isSafeInteger(restitutionIterations) ||
     restitutionIterations < 0 ||
     restitutionIterations > 63 ||
-    typeof propagate !== 'boolean'
+    typeof propagate !== 'boolean' ||
+    (response.frictionAfterMotion !== undefined &&
+      typeof response.frictionAfterMotion !== 'boolean')
   )
     throw new RangeError('invalid contact response');
 }
@@ -65,7 +69,7 @@ export class NormalResponse {
     return normal;
   }
 
-  relax() {
+  relax(afterCompression?: () => void) {
     function project(row: Row, mass: number, target: number) {
       const impulse = Math.max(0, row.impulse + mass * (target - rowSpeed(row)));
       applyImpulse(row, impulse - row.impulse);
@@ -80,6 +84,7 @@ export class NormalResponse {
       if (p.bounce) rebound = true;
     }
     for (const p of this.rows) project(p.row, p.mass, p.gapSpeed);
+    afterCompression?.();
     if (rebound)
       for (let i = 0; i < this.settings.restitutionIterations; i++)
         for (const p of this.rows) if (!p.passive) project(p.row, p.mass, p.bounce || p.gapSpeed);

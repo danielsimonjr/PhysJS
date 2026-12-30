@@ -140,6 +140,7 @@ export class BoxWorldControl {
       maxLinearSpeed: s.maxLinearSpeed,
       ...(this.tuned && {
         contactResponse: {
+          frictionAfterMotion: true,
           hertz: s.contactHertz,
           dampingRatio: s.contactDampingRatio,
           maxSpeed: s.contactSpeed,

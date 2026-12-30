@@ -195,6 +195,8 @@ export function removeBody(world: World, handle: BodyHandle): void {
   const frames = world.bodies.massFrames;
   if (frames?.delete(handle) && !frames.size) delete world.bodies.massFrames;
   world.targets?.delete(handle);
+  const history = world.bodies.targetMotion;
+  if (history?.delete(handle) && !history.size) delete world.bodies.targetMotion;
   world.locks?.delete(handle);
   const extra = world.bodies.additionalMass;
   if (extra?.delete(handle) && !extra.size) delete world.bodies.additionalMass;

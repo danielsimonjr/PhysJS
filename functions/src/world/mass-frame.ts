@@ -73,6 +73,33 @@ export function getBodyOriginPose(world: World, body: BodyHandle) {
   return external(world, originPose(world, body));
 }
 
+/** Convert an internal target back to the authored frame without mutating the world. */
+export function targetOrigin(world: World, body: BodyHandle) {
+  const target = world.targets?.get(body);
+  if (!target) return getBodyOriginPose(world, body);
+  const frame = world.bodies.massFrames?.get(body) ?? identity;
+  const rotation = product(target.rotation, inverse(frame.rotation));
+  return external(world, {
+    rotation,
+    position: checked(sub(target.position, rotate(rotation, frame.position))),
+  });
+}
+
+export function solverPose(
+  world: World,
+  body: BodyHandle,
+  position: NumericInput,
+  rotation: NumericInput
+) {
+  return compose(
+    {
+      position: readWorldVector(world, 'position', position),
+      rotation: quaternionNormalize(readWorldRotation(world, 'rotation', rotation)),
+    },
+    world.bodies.massFrames?.get(body) ?? identity
+  );
+}
+
 /** Move the original body frame as a unit, keeping both world velocities. */
 export function setBodyOriginPose(
   world: World,
@@ -81,13 +108,7 @@ export function setBodyOriginPose(
   rotation: NumericInput
 ) {
   const slot = requireSlot(world.bodies, body);
-  const pose = compose(
-    {
-      position: readWorldVector(world, 'position', position),
-      rotation: quaternionNormalize(readWorldRotation(world, 'rotation', rotation)),
-    },
-    world.bodies.massFrames?.get(body) ?? identity
-  );
+  const pose = solverPose(world, body, position, rotation);
   writeColumn(world.bodies, 'position', slot, pose.position);
   writeColumn(world.bodies, 'rotation', slot, pose.rotation);
   wakeSlot(world, slot);
@@ -174,6 +195,12 @@ export function stageMassFrame(
   const delta = relative(before, frame);
   const pose = bodyPose(world, body);
   const next = compose(pose, delta);
+  const target = world.targets?.get(body);
+  // A pending authored pose must survive a new centre or principal basis.
+  const nextTarget =
+    target?.angularStepLimit === undefined
+      ? undefined
+      : { ...compose(target, delta), angularStepLimit: target.angularStepLimit };
   const loads = world.bodies.fields;
   const force = Array.from(loads.force.subarray(slot * 3, slot * 3 + 3));
   // Retain the resultant moment about a fixed world point when the COM moves.
@@ -195,6 +222,7 @@ export function stageMassFrame(
   }
   return () => {
     frames.set(body, frame);
+    if (nextTarget) world.targets!.set(body, nextTarget);
     writeColumn(world.bodies, 'position', slot, next.position);
     writeColumn(world.bodies, 'rotation', slot, next.rotation);
     writeColumn(world.bodies, 'torque', slot, torque);

@@ -1,0 +1,16 @@
+version: 1
+world: { dims: 2, gravity: [0, 0] }
+assets:
+  - id: platform
+    body: { type: kinematic-position, massFrame: automatic }
+    colliders:
+      - shape: { type: rectangle, halfExtents: [1, 0.2] }
+        offset: [1, 0]
+        density: 1
+    kinematicTarget: { position: [2, 0], rotation: [1.5707963267948966] }
+instances:
+  - { id: swinging, asset: platform }
+  - id: lifting
+    asset: platform
+    position: [0, 3]
+    kinematicTarget: { position: [0, 4] }

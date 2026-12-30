@@ -1,3 +1,4 @@
+import { setKinematicOriginTarget, type KinematicOriginTarget } from './world/targets';
 /** Portable, declarative initial conditions. Runtime state uses snapshot/restore. */
 import { createShellTire, type ShellTire, type ShellTireOptions } from './shell-tire';
 import { createFluid, type FluidOptions } from './continuum/fluid';
@@ -113,6 +114,8 @@ export interface ScenarioAsset {
   readonly axisLocks?: AxisLocks;
   /** Constant force and torque. Instance values replace asset values. */
   readonly persistentLoad?: PersistentLoad;
+  /** Prescribe the authored pose for the first enabled step. */
+  readonly kinematicTarget?: KinematicOriginTarget;
   /** Extra mass or complete inertial properties in the authored frame. */
   readonly additionalMass?: number | ColliderMassProperties;
   readonly solver?: BodySolverOptions;
@@ -133,6 +136,8 @@ export interface ScenarioInstance extends Pick<
   readonly axisLocks?: AxisLocks;
   /** Constant force and torque. Instance values replace asset values. */
   readonly persistentLoad?: PersistentLoad;
+  /** Prescribe the authored pose for the first enabled step. */
+  readonly kinematicTarget?: KinematicOriginTarget;
   /** Extra mass or complete inertial properties in the authored frame. */
   readonly additionalMass?: number | ColliderMassProperties;
   readonly solver?: BodySolverOptions;
@@ -338,6 +343,7 @@ const assetKeys = new Set([
   'voxelGrids',
   'axisLocks',
   'persistentLoad',
+  'kinematicTarget',
   'additionalMass',
   'solver',
 ]);
@@ -350,6 +356,7 @@ const instanceKeys = new Set([
   'angularVelocity',
   'axisLocks',
   'persistentLoad',
+  'kinematicTarget',
   'additionalMass',
   'solver',
 ]);
@@ -406,12 +413,16 @@ function instantiate(
   world: World,
   asset: ScenarioAsset,
   overrides: Partial<BodyDescriptor> &
-    Pick<ScenarioInstance, 'axisLocks' | 'solver' | 'persistentLoad' | 'additionalMass'>
+    Pick<
+      ScenarioInstance,
+      'axisLocks' | 'solver' | 'persistentLoad' | 'kinematicTarget' | 'additionalMass'
+    >
 ) {
   const {
     axisLocks = asset.axisLocks,
     solver,
     persistentLoad = asset.persistentLoad,
+    kinematicTarget = asset.kinematicTarget,
     additionalMass = asset.additionalMass,
     ...state
   } = overrides;
@@ -446,6 +457,7 @@ function instantiate(
     for (const { id, vertices, ...options } of rows('chains', asset.chains).values())
       chains.set(id, addChain(world, body, vertices, options));
   }
+  if (kinematicTarget !== undefined) setKinematicOriginTarget(world, body, kinematicTarget);
   return { body, chains, voxelGrids };
 }
 

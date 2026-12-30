@@ -32,6 +32,8 @@ export interface WorldOptions {
 export interface BodyStore {
   /** Solver frame in authored coordinates for bodies with automatic mass frames. */
   massFrames?: Map<BodyHandle, { position: number[]; rotation: number[] }>;
+  /** Accepted velocity of an origin-driven platform. Separate from the next solve. */
+  targetMotion?: Map<BodyHandle, { linear: number[]; angular: number[] }>;
   /** Constant world loads, keyed by generation-tagged dynamic bodies. */
   persistentLoads?: Map<BodyHandle, { force: number[]; torque: number[] }>;
   /** Mass added to collider-derived properties in the original body frame. */
@@ -73,7 +75,15 @@ export interface World {
   /** World-axis locks. Partial angular constraints store three flags in x, y, z order. */
   locks?: Map<BodyHandle, { translation: boolean[]; rotation: boolean | boolean[] }>;
   /** One-step prescribed motion, keyed by live kinematic-position handles. */
-  targets?: Map<BodyHandle, { position: number[]; rotation: number[] }>;
+  targets?: Map<
+    BodyHandle,
+    {
+      position: number[];
+      rotation: number[];
+      /** Present for authored-origin targets. Rotation limit in radians for the velocity solve. */
+      angularStepLimit?: number;
+    }
+  >;
   /** Colliders, keyed by handle. */
   readonly colliders: ColliderStore;
   /** Sweep-and-prune order kept between `findContacts` calls. */

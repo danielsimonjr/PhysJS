@@ -11,6 +11,32 @@ Use SI units and right-handed axes. World vectors have two components in a plana
 - `setKinematicTarget` moves a position-driven body during the next step. Velocities follow the position difference and shortest rotation, then reset at the destination. Pending targets survive snapshots.
 - `sleepBody`, `wakeBody`, `setGravity`, `setGravityScale` and `setDamping` control rest and response at runtime.
 
+### Targets in the authored frame
+
+Use `setKinematicOriginTarget` when the platform has an offset centre or when translation and rotation arrive separately. The position and orientation describe the original body frame. A second command can replace just one component. The centre and principal axes come from mass-bearing geometry when the body uses `massFrame: 'automatic'`. The body still has zero inverse mass. Editing its geometry preserves any pending origin command.
+
+```ts
+const platform = addBody(world, { type: 'kinematic-position', massFrame: 'automatic' });
+addCollider(world, platform, {
+  shape: { type: 'rectangle', halfExtents: [1, 0.2] }, offset: [1, 0], density: 1,
+});
+setKinematicOriginTarget(world, platform, { position: [2, 0] });
+setKinematicOriginTarget(world, platform, { rotation: [Math.PI / 2] });
+const destination = getNextBodyOriginPose(world, platform);
+step(world, 0.25);
+const motion = getKinematicMotion(world, platform, [2, 1]);
+```
+
+The example starts with the centre at (1, 0) m and ends at (2, 1) m. Its centre velocity is (4, 4) m/s. Angular velocity for contacts defaults to at most π/4 radians divided by the step, here π rad/s. Set `angularStepLimit` in (0, π] to change this budget. The final pose reaches the full target. Continuous, island and ordered Box substeps share the budget in proportion to their duration. For a physically continuous path with large angular motion, use shorter commands.
+
+In 2D the rotation takes the shorter turn. In 3D the quaternion sign selects the direction, including turns over π. Flipping the sign of the current orientation without changing its axis gives no spin. The ordinary `setKinematicTarget` API continues to use the centre and principal axes, shortest turn and uncapped speed.
+
+`getKinematicMotion` returns the last accepted origin command's centre and angular velocities, with optional point velocity measured at the final pose. The next enabled step without an origin command clears that report. This keeps the platform stationary between commands. In JSON and YAML place `kinematicTarget` on the asset or override the whole command on an instance. The [platform example](../../examples/kinematic-platform.yaml) shows both. A checkpoint preserves the pending command and velocity report.
+
+#### Rapier kinematic measurements
+
+The [controls](../../functions/tests/fixtures/rapier-targets.csv) use Rapier 0.21.0 in both dimensions. There are 144 planar and 432 spatial commands. Each uses a centred, offset or two-part mass distribution with no external contacts. Rapier ran with one and four solver iterations. Both gave the same kinematic rule. The tests compare those traces with one PhysJS step on TypeScript and both WASM paths, including commands issued in both orders and rotation-only commands. Across all samples, the largest component differences were below 30 nm for origins, 150 nm for centres, 18 µm/s for centre velocity, 8 µrad/s for angular velocity and 24 µm/s for the probe velocity. [Separate tests](../../functions/tests/kinematic-origin.test.ts) exercise subdivisions, pauses, mass edits and checkpoint replay. The controls do not establish contact impulse agreement or continuous impact timing during capped turns.
+
 ### Projected wind loads
 
 `applyWind(world, collider, wind, options)` adds forces for the next step and returns the world-space application points and force vectors. Apply once per simulation step. For a collection of parts, select only the exposed colliders. The model does not infer sheltering or aerodynamic interference.

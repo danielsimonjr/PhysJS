@@ -10,6 +10,7 @@ import { takesImpulse } from '../dynamics/partition';
 import { activeClutch, shaftJoints, shaftDevices } from './shafts';
 import { planetaryMeshRows } from './planetary';
 import { converterLoad } from './torque-converter';
+import { clutchSlip, exchangeHeat, heatedByRows } from './clutch-thermal';
 import { clutchBounds } from './clutch';
 import { transmissionGeometry } from './transmission';
 import { angularAxes, axisGeometry, linearAxes } from './axes';
@@ -593,9 +594,17 @@ function activeSource(world: World, joint: JointRecord) {
 /** Sample velocity-dependent maps at the start of a step, before external
  * torques, cached contacts or another device perturb the shaft speeds. */
 export function prepareJointRows(world: World, dt: number): JointRowBuilder {
-  if (!world.joints.torqueConverters?.size) return jointRows;
+  let slips: Map<string, number> | undefined;
+  for (const c of world.joints.clutches?.values() ?? []) {
+    if (c.thermal && heatedByRows(world, c))
+      (slips ??= new Map()).set(
+        c.id,
+        clutchSlip(c, (h) => getJointCoordinate(world, h).speed)
+      );
+  }
+  if (!world.joints.torqueConverters?.size && !slips) return jointRows;
   const loads = new Map<string, ReturnType<typeof converterLoad>>();
-  for (const c of world.joints.torqueConverters.values()) {
+  for (const c of world.joints.torqueConverters?.values() ?? []) {
     if (!shaftJoints(world, c).length) continue;
     loads.set(
       c.id,
@@ -603,7 +612,7 @@ export function prepareJointRows(world: World, dt: number): JointRowBuilder {
     );
   }
   return (world, bodyOf, dt, response, deferCorrection) =>
-    jointRows(world, bodyOf, dt, response, deferCorrection, loads);
+    jointRows(world, bodyOf, dt, response, deferCorrection, loads, slips);
 }
 
 /** Share rows between the solver and the reaction readback. Linear rows
@@ -614,7 +623,8 @@ function jointRows(
   dt: number,
   response?: Parameters<JointRowBuilder>[3],
   deferCorrection?: boolean,
-  loads?: ReadonlyMap<string, ReturnType<typeof converterLoad>>
+  loads?: ReadonlyMap<string, ReturnType<typeof converterLoad>>,
+  slips?: ReadonlyMap<string, number>
 ) {
   const relaxed: { row: Row; mass: number }[] = [];
   const rows: Row[] = [];
@@ -747,6 +757,9 @@ function jointRows(
       ports.forEach(({ handle }, i) => recordPart(handle, row, parts[i]!, 'clutch', c.id));
     }
     finish.push(() => {
+      const initial = slips?.get(c.id);
+      if (c.thermal && initial !== undefined)
+        exchangeHeat(c.thermal, dt, row.impulse, initial, rowSpeed(row));
       c.impulse[0] = row.impulse;
       c.impulse[1] = -row.impulse;
       c.force[0] = row.impulse / dt;

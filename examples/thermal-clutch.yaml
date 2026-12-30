@@ -1,0 +1,19 @@
+version: 1
+world: { dims: 2, gravity: [0, 0] }
+assets:
+  - { id: support, body: { type: static } }
+  - { id: rotor, body: { type: dynamic, mass: 1, inertia: [1] } }
+instances:
+  - { id: frame, asset: support }
+  - { id: rotor, asset: rotor, angularVelocity: [40] }
+joints:
+  - { id: shaft, type: revolute, bodyA: frame, bodyB: rotor, anchorA: [0, 0] }
+clutches:
+  - id: pack
+    ports: [shaft, { fixed: true }]
+    torqueLimit: 80
+    thermal:
+      heatCapacity: 20
+      cooling: 40
+      fade: { start: 23, end: 29, minimumFactor: 0.2 }
+      wearEnergy: 1600

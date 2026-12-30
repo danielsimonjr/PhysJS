@@ -186,6 +186,7 @@ function reactions(scenes: readonly MultibodySceneEntry[], joints: readonly Mult
     keep(m.velocity);
     keep(m.motorEffort, 'average');
     keep(m.limitImpulse, 'sum');
+    for (const c of m.clutches ?? []) if (c.thermal) keep(c.thermal.state);
     for (const loop of [
       ...(m.loops ?? []),
       ...(m.mimics ?? []),

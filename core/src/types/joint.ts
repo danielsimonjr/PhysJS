@@ -292,6 +292,21 @@ export interface ClutchRecord<Port = JointHandle> {
   readonly ports: readonly (Port | false)[];
   limits: readonly [number, number];
   modulation: number;
+  /** Optional lumped clutch pack. State stores sensible energy relative
+   * to ambient, total generated heat and net rejected heat, in joules. */
+  readonly thermal?: {
+    readonly heatCapacity: number;
+    readonly ambientTemperature: number;
+    readonly cooling: number;
+    readonly fade?: {
+      readonly start: number;
+      readonly end: number;
+      readonly minimumFactor: number;
+    };
+    readonly wearEnergy?: number;
+    readonly initialWear: number;
+    readonly state: Float64Array;
+  };
   readonly impulse: Float64Array;
   readonly force: Float64Array;
 }

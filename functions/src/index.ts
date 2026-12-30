@@ -211,6 +211,7 @@ export {
   type ClutchSettings,
   type ClutchState,
 } from './joints/clutch';
+export type { ClutchThermalOptions, ClutchThermalState } from './joints/clutch-thermal';
 export {
   addTorqueConverter,
   removeTorqueConverter,

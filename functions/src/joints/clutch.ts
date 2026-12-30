@@ -1,5 +1,12 @@
 /** Passive two-shaft dry friction clutch with a controllable normal load. */
 import type { ClutchRecord, JointHandle, NumericInput, World } from '@danielsimonjr/physjs-core';
+import {
+  capacityFactor,
+  compileThermal,
+  thermalState,
+  type ClutchThermalOptions,
+  type ClutchThermalState,
+} from './clutch-thermal';
 import { fields, scalar } from '../continuum/common';
 import { readValue } from '../world/validate';
 import { getJointCoordinate } from './joints';
@@ -13,6 +20,8 @@ export interface ClutchDescriptor<Port = string> {
   readonly torqueLimit: number | NumericInput;
   /** Capacity multiplier, clamped to [0,1]. Default 1. */
   readonly modulation?: number;
+  /** Optional friction heating, cooling, fade and wear model. */
+  readonly thermal?: ClutchThermalOptions;
 }
 
 export type ClutchSettings = Partial<Pick<ClutchDescriptor, 'torqueLimit' | 'modulation'>>;
@@ -30,6 +39,7 @@ export interface ClutchState {
   readonly speeds: number[];
   readonly impulses: number[];
   readonly torques: number[];
+  readonly thermal?: ClutchThermalState;
 }
 
 function limits(value: number | NumericInput): [number, number] {
@@ -49,13 +59,14 @@ export function compileClutch<T extends string | number, P extends string | numb
   spec: ClutchDescriptor<T>,
   resolve: (id: T) => { port: P; position: number }
 ): ClutchRecord<P> {
-  fields('clutch', spec, ['id', 'ports', 'torqueLimit', 'modulation']);
+  fields('clutch', spec, ['id', 'ports', 'torqueLimit', 'modulation', 'thermal']);
   const ports = shaftPorts('clutch', spec, resolve).map((e) => e.port);
   return {
     id: spec.id,
     ports,
     limits: limits(spec.torqueLimit),
     modulation: spec.modulation === undefined ? 1 : modulation(spec.modulation),
+    ...(spec.thermal !== undefined && { thermal: compileThermal(spec.thermal) }),
     impulse: new Float64Array(2),
     force: new Float64Array(2),
   };
@@ -75,7 +86,7 @@ export function adjustClutch(c: ClutchRecord<unknown>, settings: ClutchSettings)
 
 /** Cap the accumulated impulse over this solver slice, including all iterations. */
 export function clutchBounds(c: ClutchRecord<unknown>, dt: number) {
-  const scale = c.modulation * dt;
+  const scale = c.modulation * dt * (c.thermal ? capacityFactor(c.thermal) : 1);
   const lower = c.limits[0] * scale,
     upper = c.limits[1] * scale;
   if (!Number.isFinite(lower) || !Number.isFinite(upper))
@@ -92,9 +103,10 @@ export function clutchState<P>(
   const positions = values.map((v) => v.position),
     speeds = values.map((v) => v.speed);
   const slipSpeed = speeds[0]! - speeds[1]!;
+  const thermal = c.thermal ? thermalState(c, disabled) : undefined;
   const status = disabled
     ? 'disabled'
-    : !activeClutch(c)
+    : !activeClutch(c) || thermal?.capacityFactor === 0
       ? 'released'
       : Math.abs(slipSpeed) <= 1e-10
         ? 'locked'
@@ -102,6 +114,7 @@ export function clutchState<P>(
           ? 'overrunning'
           : 'slipping';
   return {
+    ...(thermal && { thermal }),
     limits: [...c.limits],
     modulation: c.modulation,
     status,

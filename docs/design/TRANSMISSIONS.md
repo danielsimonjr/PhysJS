@@ -142,11 +142,11 @@ console.log(pack.speeds, pack.torques); // approximately [1.25, 1.25] rad/s and 
 Name two distinct rotary joints in `ports` in a JSON or YAML scenario. For live setup use `addClutch(world, { id, ports, torqueLimit, modulation })` with existing continuous-angle revolute or hinge handles. A scenario enables winding automatically. [Reduced mechanisms](MULTIBODY.md#shaft-clutches) take link IDs. Each port measures rotation relative to its own support, so orient both axes for the same positive rotation. Replace either port by `{ fixed: true }` to brake the other and read the stationary support torque.
 
 - `torqueLimit` accepts a finite nonnegative magnitude or a signed pair [minimum, maximum] in N m containing zero. It bounds the torque on **port 1**. Port 2 receives the opposite torque. With [0, 10] port 1 can overrun port 2 freely. When port 2 leads, it can drive port 1 with up to 10 N m.
-- `modulation` defaults to 1. Finite values clamp to [0, 1]. The solver bounds the **total** impulse over a slice of duration h by h × modulation × each torque limit. The impulse opposes relative speed until the ports synchronize or the bound is reached. A locked clutch can carry a nonzero load. It has no stored phase target or spring energy. Releasing and re-engaging after relative rotation preserves the new angular offset.
+- `modulation` defaults to 1. Finite values clamp to [0, 1]. The solver bounds the **total** impulse over a slice of duration h by h × modulation × each torque limit, with an additional capacity factor when thermal feedback is enabled. The impulse opposes relative speed until the ports synchronize or the bound is reached. A locked clutch can carry a nonzero load. It has no stored phase target or spring energy. Releasing and re-engaging after relative rotation preserves the new angular offset.
 - `getClutchState(world, id)` reports `positions`, `speeds`, `impulses`, `torques` in port order, unscaled `limits`, and `modulation`. Both `slipAngle` and `slipSpeed` subtract port 2 from port 1, including any initial angle offset. Keep rigid travel under π rad per substep for accurate turn counting. `status` describes the current motion. At zero capacity it is `released`. With capacity it is `locked` within 10⁻¹⁰ rad/s, `overrunning` in a free direction or `slipping` under load. Disabling a participating body suspends the pack and reports `disabled`.
-- Rigid reactions describe the latest solver substep. `getJointReaction(world, handle, 'clutch')` gives the net clutch couple at a bearing in world axes. The separate `'planetary'` channel gives the differential load. A full scenario checkpoint preserves settings, winding and reactions. A change to `torqueLimit` or `modulation` clears the old clutch reaction and wakes both branches. A released clutch does not join solver islands. `removeClutch(world, id)` frees the shafts. Removing either bearing also removes its clutch.
+- Rigid reactions describe the latest solver substep. `getJointReaction(world, handle, 'clutch')` gives the net clutch couple at a bearing in world axes. The separate `'planetary'` channel gives the differential load. A full scenario checkpoint preserves settings, winding and reactions. A change to `torqueLimit` or `modulation` clears the old clutch reaction and wakes both branches. Setting modulation to zero disconnects the pack from solver islands. `removeClutch(world, id)` frees the shafts. Removing either bearing also removes its clutch.
 
-This is an ideal dry clutch with equal static and sliding torque limits in each direction. It omits speed-dependent friction, plate inertia, wear, heat, and engagement hydraulics. Assign inertia to the shafts themselves. The clutch controls physical joints independently of the raycast vehicle controller. Rigid constraints converge iteratively. Increase `solver.iterations` for interacting stops, high inertia ratios or several packs on one train. Redundant locked couplings can have nonunique individual reactions.
+The dry clutch uses equal static and sliding torque limits in each direction. Enable [heat, fade and wear](#clutch-heat-fade-and-wear) to let slip work change those limits. The model omits speed-dependent friction, plate inertia and engagement hydraulics. Assign inertia to the shafts themselves. The clutch controls physical joints independently of the raycast vehicle controller. Rigid constraints converge iteratively. Increase `solver.iterations` for interacting stops, high inertia ratios or several packs on one train. Redundant locked couplings can have nonunique individual reactions.
 
 ### Independent clutch measurements
 
@@ -168,6 +168,57 @@ The [tests](../../functions/tests/clutch.test.ts) use 32 rigid solver iterations
 | Reduced | 2.34e−15 | 5.11e−15 | 1.08e−12 | 4.06e−12 |
 
 These measurements cover isolated shaft trajectories. Separate analytical tests cover contact, stops and momentum exchange with moving supports.
+
+### Clutch heat, fade and wear
+
+The [brake example](../../examples/thermal-clutch.yaml) starts a 1 kg m² shaft at 40 rad/s. As the brake slips, the pack heats up and its torque limit falls. Release it after 0.5 s to observe cooling. Re-engagement after another second shows which part of the loss is permanent.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { getClutchState, loadScenario, setClutch, step } from '@danielsimonjr/physjs';
+
+const { world } = loadScenario(readFileSync('examples/thermal-clutch.yaml', 'utf8'), 'yaml');
+for (let n = 1; n <= 300; n++) {
+  if (n === 61) setClutch(world, 'pack', { modulation: 0 });
+  if (n === 181) setClutch(world, 'pack', { modulation: 1 });
+  step(world, 1 / 120);
+  if (n % 60 === 0) console.log(n, getClutchState(world, 'pack').thermal);
+}
+```
+
+Add `thermal` to the descriptor of a rigid or [reduced clutch](MULTIBODY.md#shaft-clutches), including in a named JSON or YAML scenario. Omit it to retain constant dry friction and the existing state shape.
+
+| Field | Meaning and default |
+| --- | --- |
+| `heatCapacity` | Required positive heat capacity C of the whole pack in J/K |
+| `ambientTemperature`, `initialTemperature` | Reservoir and initial pack temperatures in °C, each at least −273.15. Defaults are 20 and the chosen ambient temperature |
+| `cooling` | Nonnegative heat loss coefficient G in W/K, zero for an insulated pack |
+| `fade` | Optional `{ start, end, minimumFactor }`. The reversible factor falls linearly from 1 at `start` °C to `minimumFactor` in [0,1] at `end` °C. Require `start < end`. Outside the interval it stays at the nearest endpoint value |
+| `wearEnergy`, `initialWear` | Optional positive joules per unit of wear and initial worn fraction in [0,1], default zero. Omit `wearEnergy` to freeze wear |
+
+Each accepted solver slice uses the starting temperature and wear. Multiply both signed torque bounds by modulation × fade × (1 − wear). After the solve let J be the signed angular impulse on the first shaft. With slip speeds s₀ and s₁ at the beginning and end of the slice, the generated heat is `Q = max(0, −J (s₀ + s₁) / 2)` joules. This gives the exact kinetic energy loss of two otherwise free shafts with constant inertias, including a final partial impulse at lock. A static holding torque produces no heat.
+
+Use `E = C (T − ambientTemperature)` as the stored energy. During a slice of length h, integrate Newton cooling with uniform input Q/h. For x = G h / C, the new energy is `E exp(−x) + Q (1 − exp(−x)) / x`. At G = 0 it is E + Q. Wear increases by Q / wearEnergy up to one. Heat rejection, release and modulation changes preserve wear.
+
+- `getClutchState(...).thermal` reports `temperature`, `wear`, `capacityFactor` before modulation and `availableLimits` including modulation. These describe the **next** solve. `torques` and `impulses` report the completed solve. A fully faded pack can recover by cooling. A fully worn pack remains released.
+- `generatedHeat` and `rejectedHeat` accumulate joules since creation. Rejected heat is negative for net heating by the reservoir. The change in `storedEnergy` equals generated heat minus rejected heat. Released and disabled packs continue exchanging heat with the reservoir. Disabled bearings report zero available torque.
+- Checkpoints retain all heat and wear. A portable scenario recreates the initial conditions. With a thermal clutch, ordinary rigid TS and Wasm steps make a private copy of the world so a failed pack update rolls back shaft motion and earlier pack updates together. This adds time and temporary storage proportional to world size. Step reports run after publication. Local substeps recompute capacity on each active slice. Setting modulation to zero disconnects the pack from island scheduling. Modulated packs at zero thermal capacity stay grouped so cooling can restore torque during the step.
+
+These are lumped parameters. The pack has one temperature and a prescribed wear law. There is no distribution among plates, oil or housing, and no material calibration. Loads, repeated impacts and direction changes within a slice make midpoint work approximate. Reduce the step to resolve rapid heating, reversals and wear-out. Capacity changes take effect on the next slice.
+
+### Clutch thermal measurements
+
+The [51 samples](../../functions/tests/fixtures/chrono-clutch-thermal.csv) use native Chrono 10.0.0 `ChShaftsClutch` for the shaft mechanics. A separate reference calculation supplies temperature-dependent limits. Chrono's clutch has no native temperature or wear state. The C++ probe measures heat from loss of kinetic energy and integrates the heat equation in long double with 32 fourth-order Runge–Kutta subdivisions per mechanical step. An independent analytical calculation of the bounded locking impulse and exact cooling agrees with the probe within 1.07e−13 K and 1.74e−12 J.
+
+Use `ChSystemNSC` and PSOR with 300 maximum iterations, relaxation 1 and tolerance 10⁻¹³. Start at angle zero with shaft inertias 1 and 3 kg m². The second shaft is fixed in the brake case. Use a 20 °C reservoir and no external torques. Apply the faded and worn torque limits before each step at 120 Hz. Capture steps 1, 2, 44, 45, 46, 61, 181 and every multiple of 30 through 300.
+
+| Mode | Parameters | Result |
+| ---: | --- | --- |
+| 0 | Speeds 12 and 0 rad/s, limit 24 N m, 12 J/K, insulated, no fade or wear | At step 45 both shafts reach 3 rad/s. Slip generated 54 J and the temperature reached 24.5 °C |
+| 1 | Example above, limit 80 N m, 20 J/K, 40 W/K, fade 23–29 °C to 0.2, wear life 1600 J | At step 60 the pack reached 29.602 °C. After release through step 180 it cooled to 21.299 °C. Wear remained 0.22731 and the capacity factor recovered from 0.15454 to 0.77269 |
+| 2 | Speeds −20 and 12 rad/s, bounds [−14, 32] N m, 24 J/K, 10 W/K, initially 50 °C, fade 25–35 °C to 0.25, wear life 180 J, initial wear 0.1 | The first torque was +7.2 N m. At step 300 cumulative heat was 154.284 J, wear 0.95713 and torque +0.48101 N m |
+
+Across the [rigid TS, Wasm and reduced tests](../../functions/tests/clutch-thermal.test.ts), peak absolute differences from the probe were below 2.14e−13 rad, 1.36e−13 rad/s, 7.20e−13 N m, 9.24e−14 K, 2.05e−12 J and 9.66e−15 in worn fraction. The parameters illustrate model behavior. These checks do not establish performance of a particular production clutch.
 
 ## Hydrodynamic torque converters
 

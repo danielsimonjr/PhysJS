@@ -332,7 +332,11 @@ function advanceOnce(
       m.limitImpulse,
       ...(m.loops ?? []).flatMap((l) => [l.impulse, l.force]),
       ...(m.mimics ?? []).flatMap((l) => [l.impulse, l.force]),
-      ...(m.clutches ?? []).flatMap((l) => [l.impulse, l.force]),
+      ...(m.clutches ?? []).flatMap((l) => [
+        l.impulse,
+        l.force,
+        ...(l.thermal ? [l.thermal.state] : []),
+      ]),
       ...(m.torqueConverters ?? []).flatMap((l) => [l.impulse, l.force]),
       ...(m.planetaries ?? []).flatMap((l) => [l.impulse, l.force]),
     ]) {

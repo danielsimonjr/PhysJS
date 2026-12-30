@@ -579,6 +579,22 @@ The [measured geometry](../../functions/tests/fixtures/chrono-track-surfaces.csv
 
 The example sets the measured 0.75 internal restitution for the component comparison. This is a high rebound coefficient for a repeatedly loaded, constrained wheel. Monitor contact work and repeat with a smaller step or lower rebound before relying on long running loads. During the first 200 ms at 500 Hz, the two idlers together showed 2.55 kJ of negative normal contact work while the ten road wheels showed 28.0 kJ of positive normal work. These estimates use impulse dotted with the average entering and exiting relative velocity at the contact. They include numerical recovery and are not measurements of rubber hysteresis. The guide and backing are rigid boxes. The model omits pad elasticity, guide wear, tire compliance and a lateral sprocket backlash constraint.
 
+#### Loaded track diagnostics
+
+The 11,342.86 kg vehicle has a nominal drive force of 8,000 / (0.5 × 0.245) N, about 0.587 times its weight. Applying 9,000 N m of brake on the right reduces the nominal ratio to 0.257. This calculation assumes positive shaft speeds, a lossless differential and an assembly radius of 0.245 m. The actual ground impulse divided by elapsed time and weight measures how much force reaches the vehicle.
+
+The runs below use the measured split rims, compound pads, circular pockets and sampled service brakes. The first PhysJS comparison uses the measured internal restitution of 0.75. The second changes only that coefficient. The half-space retains zero restitution in both. These results use the early warm-start ordering in which one support's cached impulse can affect the next impact speed. Use these figures as a baseline when checking solver changes.
+
+| Model at 500 Hz | Travel at 0.5 s (m) | Travel at 0.75 s (m) | Turn impulse (kN s) | Full brake impulse (kN s) | Travel at 1 s (m) | Speed at 1 s (m/s) | Final yaw (mrad) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chrono 10 | 0.1770 | 0.3714 | −4.829 | −7.385 | 0.4328 | −0.1430 | −8.82 |
+| PhysJS, 0.75 | 0.1956 | 0.5639 | +4.225 | −10.596 | 0.8603 | +0.7401 | −37.54 |
+| PhysJS, 0 | 0.2140 | 0.5963 | +4.512 | −14.015 | 0.8678 | +0.5242 | −9.24 |
+
+The TypeScript trace at 0.75 resumed a world snapshot at 0.6 s. A separate Wasm replay of the first ten steering steps from the 0.5 s checkpoint reproduced all 650 reported values exactly. Each run checked momentum of the whole assembly against gravity and ground impulses. The largest component residual was below 1e−8 N s. Contact work uses the entering moment arms, separate surface witnesses in Chrono and a shared contact midpoint in PhysJS. It excludes joint work, initial preload and changes in gravitational potential.
+
+During the turn the differential torque less the nominal brake torque gave a thrust ratio of 0.2580 in Chrono and 0.2568 in PhysJS at 0.75. Ground force ratios were −0.1736 and +0.1519 respectively. At 2 kHz Chrono gave +0.1468. In the first 50 ms of steering, the two idlers and all ten road wheels together recorded −781 J of tangential work in Chrono at 500 Hz, −77 J at 2 kHz and −1,001 J in PhysJS at 500 Hz. The corresponding road wheel normal work was +12 J, +207 J and +8,316 J. Changing restitution to zero reduced PhysJS road wheel normal work to −17 J while leaving the steering impulse positive. The drive ratio alone cannot predict the sign of ground impulse. This one-second control does not validate endurance, derailment or steady turning.
+
 ### Spring-mounted road wheels and idler
 
 The default rigid axles use hinges. Set `roadSuspension` to mount each road wheel on its own spring, or `idlerTensioner` to let the front idler move along the track. These options are independent. Each mount uses a 3D wheel joint with fixed steering and free spin about local +X. Its implicit spring, travel stops and bearing reactions participate in the same solver sweeps as the pins and contacts. No intermediate carrier mass or separate suspension update is needed.

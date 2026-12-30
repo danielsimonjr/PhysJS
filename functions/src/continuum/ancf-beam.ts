@@ -26,6 +26,17 @@ import {
   beamPoint,
   type AncfBeamMember,
 } from './ancf-beam-element';
+import {
+  beamMaterial,
+  materialAxes,
+  type AncfBeamElement,
+  type AncfOrthotropicBeamElement,
+} from './ancf-beam-material';
+export type {
+  AncfBeamElement,
+  AncfOrthotropicBeamElement,
+  AncfBeamOrthotropy,
+} from './ancf-beam-material';
 export type { AncfBeamMember } from './ancf-beam-element';
 
 /** Position and three initial material gradients, all in world axes. */
@@ -42,28 +53,9 @@ export interface AncfBeamNode {
   /** Additional translational mass in kg. */
   readonly mass?: number;
 }
-export interface AncfBeamElement {
-  readonly nodes: readonly number[];
-  /** Nominal material length, defaulting to the initial chord. */
-  readonly length?: number;
-  /** Nominal full section dimensions along material Y and Z in m. */
-  readonly width: number;
-  readonly height: number;
-  readonly young: number;
-  readonly poisson: number;
-  readonly density: number;
-  /** Multipliers on xy and xz shear stiffness. Defaults are one. */
-  readonly shearFactorY?: number;
-  readonly shearFactorZ?: number;
-  /** Apply shear factors and selective integration in the local reference
-   * section frame (default) or fixed reference xyz axes like Chrono 10. */
-  readonly materialFrame?: 'section' | 'chrono-10';
-  /** Material time constant for Green strain-rate damping, in seconds. */
-  readonly alphaDamp?: number;
-}
 export interface AncfBeamOptions {
   readonly nodes: readonly AncfBeamNode[];
-  readonly elements: readonly AncfBeamElement[];
+  readonly elements: readonly (AncfBeamElement | AncfOrthotropicBeamElement)[];
   readonly gravity?: readonly number[];
   readonly damping?: number;
 }
@@ -142,7 +134,7 @@ function initialize(options: AncfBeamOptions, sparse: boolean) {
       }
     }
   }
-  for (const input of elements as readonly AncfBeamElement[]) {
+  for (const input of elements as AncfBeamOptions['elements']) {
     fields('ANCF beam element', input, [
       'nodes',
       'length',
@@ -154,6 +146,9 @@ function initialize(options: AncfBeamOptions, sparse: boolean) {
       'shearFactorY',
       'shearFactorZ',
       'materialFrame',
+      'materialRotation',
+      'orthotropic',
+      'integration',
       'alphaDamp',
     ]);
     const ids = input.nodes;
@@ -166,11 +161,17 @@ function initialize(options: AncfBeamOptions, sparse: boolean) {
       throw new RangeError('Expected two distinct ANCF beam nodes');
     const dofs = ids.flatMap((i) => Array.from({ length: 12 }, (_, j) => 12 * i + j));
     const initial = beamCoordinates(rest, dofs);
-    const { materialFrame = 'section' } = input;
+    const { materialFrame = 'section', integration = 'selective' } = input;
+    if (integration !== 'selective' && integration !== 'full')
+      throw new RangeError('Unknown ANCF beam integration');
     if (materialFrame !== 'section' && materialFrame !== 'chrono-10')
       throw new RangeError('Unknown ANCF beam material frame');
     const geometry = {
       materialFrame,
+      integration,
+      ...(input.materialRotation === undefined
+        ? {}
+        : { materialAxes: materialAxes(input.materialRotation) }),
       length: scalar(
         'length',
         input.length === undefined ? Math.hypot(...initial[4]!) : input.length
@@ -179,23 +180,14 @@ function initialize(options: AncfBeamOptions, sparse: boolean) {
       height: scalar('height', input.height),
     };
     checkBeam(geometry, initial);
-    const young = scalar('Young modulus', input.young),
-      poisson = scalar('Poisson ratio', input.poisson, 'finite');
-    if (!(poisson > -1 && poisson < 0.5))
-      throw new RangeError('Expected Poisson ratio between -1 and 0.5');
-    const { shearFactorY = 1, shearFactorZ = 1, alphaDamp = 0 } = input;
-    const shear = scalar('shear modulus', young / (2 * (1 + poisson)));
+    const { alphaDamp = 0 } = input;
     const e: AncfBeamMember = {
       ...geometry,
       nodes: ids.slice(),
       dofs,
       initial,
       points: beamPoints(geometry, initial),
-      young,
-      lambda: scalar('Lamé coefficient', (2 * shear * poisson) / (1 - 2 * poisson), 'finite'),
-      shear,
-      shearY: scalar('xy shear', shear * scalar('shearFactorY', shearFactorY)),
-      shearZ: scalar('xz shear', shear * scalar('shearFactorZ', shearFactorZ)),
+      ...beamMaterial(input),
       density: scalar('density', input.density),
       alphaDamp: scalar('alphaDamp', alphaDamp, 'nonNegative'),
     };
@@ -293,7 +285,8 @@ export function sparseAncfBeamResponse(
 }
 
 /** Position and material tensors at fraction t in [0,1] and normalized
- * transverse coordinates eta and zeta in [-1,1]. Stress is second Piola. */
+ * transverse coordinates eta and zeta in [-1,1]. Stress is second Piola
+ * in material axes. Cauchy stress uses current world axes. */
 export function ancfBeamPoint(s: Model, element: number, t: number, eta = 0, zeta = 0) {
   if (!Number.isSafeInteger(element) || !s.elements[element])
     throw new RangeError('Invalid ANCF beam element');

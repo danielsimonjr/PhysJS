@@ -1,5 +1,6 @@
 /** A fully parameterized ANCF beam uses eight vector coordinates.
  * The centerline is cubic and each transverse director is linear. */
+import type { AncfBeamOrthotropy } from './ancf-beam-material';
 import { shape } from './ancf-shape';
 import { roots, inner } from './shell-distance';
 import { InvalidDeformation, type TrialRate } from './nonlinear';
@@ -26,6 +27,8 @@ const blend = (vectors: V[], weights: V) =>
   });
 
 export interface BeamGeometry {
+  readonly materialAxes?: V[];
+  readonly integration: 'selective' | 'full';
   readonly materialFrame: 'section' | 'chrono-10';
   readonly length: number;
   readonly width: number;
@@ -47,6 +50,8 @@ export interface AncfBeamMember extends BeamGeometry {
   readonly dofs: readonly number[];
   readonly initial: V[];
   readonly points: GaussPoint[];
+  readonly orthotropic?: AncfBeamOrthotropy & { readonly normalStiffness: V[] };
+  /** E1, C12, G23, corrected G12 and corrected G13 in the orthotropic case. */
   readonly young: number;
   readonly lambda: number;
   readonly shear: number;
@@ -115,7 +120,7 @@ function station(e: BeamGeometry, q: V[], t: number, y: number, z: number): Stat
     zAxis = unit(adj[2]!);
   // Chrono 10 applies both the shear multipliers and the split of
   // Poisson stiffness in the fixed reference xyz axes.
-  const basis =
+  const frame =
     e.materialFrame === 'chrono-10'
       ? [
           [1, 0, 0],
@@ -123,6 +128,7 @@ function station(e: BeamGeometry, q: V[], t: number, y: number, z: number): Stat
           [0, 0, 1],
         ]
       : [x, cross(zAxis, x), zAxis];
+  const basis = e.materialAxes ? e.materialAxes.map((axis) => blend(frame, axis)) : frame;
   const gradients = slots.map((i) => {
     const g = blend(
       adj,
@@ -134,11 +140,34 @@ function station(e: BeamGeometry, q: V[], t: number, y: number, z: number): Stat
 }
 
 const face = [-1 / Math.sqrt(3), 1 / Math.sqrt(3)];
-/** Three axial points and two in each transverse direction. The
- * Poisson correction uses the center of each section. */
+/** Full integration or a selective rule with three axial points and two
+ * per transverse direction plus a centerline Poisson correction. */
 export function beamPoints(e: BeamGeometry, q: V[]) {
   const points: GaussPoint[] = [];
   const volume = e.length * e.width * e.height;
+  if (e.integration === 'full') {
+    // For a straight affine reference the quartic energy has degree at
+    // most eight along x and four in each transverse coordinate.
+    const axial = [
+      [-0.906179845938664, 0.23692688505618908],
+      [-0.5384693101056831, 0.47862867049936647],
+      [0, 128 / 225],
+      [0.5384693101056831, 0.47862867049936647],
+      [0.906179845938664, 0.23692688505618908],
+    ] as const;
+    const side = [
+      [-Math.sqrt(0.6), 5 / 9],
+      [0, 8 / 9],
+      [Math.sqrt(0.6), 5 / 9],
+    ] as const;
+    for (const [xi, wx] of axial)
+      for (const [eta, wy] of side)
+        for (const [zeta, wz] of side) {
+          const p = station(e, q, (1 + xi) / 2, (eta * e.width) / 2, (zeta * e.height) / 2);
+          points.push({ ...p, poisson: false, weight: (volume * p.jacobian * wx * wy * wz) / 8 });
+        }
+    return points;
+  }
   for (const xi of [-Math.sqrt(0.6), 0, Math.sqrt(0.6)]) {
     const t = (xi + 1) / 2,
       weight = volume * (xi === 0 ? 4 / 9 : 5 / 18);
@@ -204,20 +233,26 @@ function fields(p: Station, u: V[], v?: V[]) {
   for (const [i, j] of shear) rate.push(V ? inner(F[i]!, V[j]!) + inner(F[j]!, V[i]!) : 0);
   return { F, V, strain, rate };
 }
-function stress(e: AncfBeamMember, strain: V, poisson: boolean) {
-  if (poisson) {
-    const tr = e.lambda * (strain[0]! + strain[1]! + strain[2]!);
-    const diag = 2 * e.shear - e.young;
-    return [0, 1, 2].map((i) => tr + diag * strain[i]!).concat(0, 0, 0);
-  }
-  return [
+function stress(e: AncfBeamMember, strain: V, poisson: boolean, full = e.integration === 'full') {
+  const m = e.orthotropic;
+  const normal = [
     e.young * strain[0]!,
-    e.young * strain[1]!,
-    e.young * strain[2]!,
-    e.shearY * strain[3]!,
-    e.shearZ * strain[4]!,
-    e.shear * strain[5]!,
+    (m?.young2 ?? e.young) * strain[1]!,
+    (m?.young3 ?? e.young) * strain[2]!,
   ];
+  if (poisson || full) {
+    if (m) {
+      for (const i of xyz)
+        normal[i] = inner(m.normalStiffness[i]!, strain) - (full ? 0 : normal[i]!);
+    } else {
+      const tr = e.lambda * (strain[0]! + strain[1]! + strain[2]!);
+      const diag = 2 * e.shear - e.young;
+      for (const i of xyz) normal[i] = (full ? normal[i]! : 0) + (tr + diag * strain[i]!);
+    }
+  }
+  if (poisson) normal.push(0, 0, 0);
+  else normal.push(e.shearY * strain[3]!, e.shearZ * strain[4]!, e.shear * strain[5]!);
+  return normal;
 }
 function tensor(v: V, s = 1) {
   return [
@@ -252,8 +287,16 @@ export function beamPoint(e: AncfBeamMember, t: number, y: number, z: number, u:
   const p = station(e, e.initial, t, y, z);
   const { F, strain, rate } = fields(p, u, v);
   const total = strain.map((x, i) => x + e.alphaDamp * rate[i]!);
-  const reduced = stress(e, total, true);
-  const S = stress(e, total, false).map((x, i) => x + reduced[i]!);
+  const S = stress(e, total, false, true);
+  const second = tensor(S);
+  const deformation = xyz.map((k) => F.map((r) => r[k]!));
+  const jacobian = inner(F[0]!, cross(F[1]!, F[2]!));
+  if (!(jacobian > 0) || !Number.isFinite(jacobian))
+    throw new InvalidDeformation('Invalid ANCF beam point deformation');
+  const cauchy = deformation.map((row) => {
+    const product = second.map((s) => inner(row, s));
+    return deformation.map((col) => inner(product, col) / jacobian);
+  });
   const vm = Math.sqrt(
     0.5 * ((S[0]! - S[1]!) ** 2 + (S[0]! - S[2]!) ** 2 + (S[1]! - S[2]!) ** 2) +
       3 * (S[3]! ** 2 + S[4]! ** 2 + S[5]! ** 2)
@@ -261,10 +304,12 @@ export function beamPoint(e: AncfBeamMember, t: number, y: number, z: number, u:
   return {
     weights: p.N,
     basis: p.basis,
-    deformation: xyz.map((k) => F.map((r) => r[k]!)),
+    deformation,
+    jacobian,
+    cauchy,
     strain: tensor(strain, 0.5),
     strainRate: tensor(rate, 0.5),
-    stress: tensor(S),
+    stress: second,
     vonMises: vm,
   };
 }

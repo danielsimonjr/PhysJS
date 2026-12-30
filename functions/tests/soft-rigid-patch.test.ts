@@ -12,7 +12,9 @@ import {
   getAngularVelocity,
   checksum,
 } from '../src/index';
-const samples = readFileSync(new URL('./fixtures/rapier-rigid-patch.csv', import.meta.url), 'utf8')
+const samples = ['rapier-rigid-patch.csv', 'rapier-axial-patch.csv']
+  .map((file) => readFileSync(new URL('./fixtures/' + file, import.meta.url), 'utf8'))
+  .join('')
   .trim()
   .split('\n')
   .map((row) => {
@@ -93,10 +95,11 @@ for (const dims of [2, 3] as const) {
   // probe the complete velocity arrays, not only averages on the soft body.
   for (const normal of [true, false])
     for (const label of dims === 3
-      ? ['box', 'plane', 'ball', 'rotated sphere']
-      : ['box', 'plane', 'ball']) {
+      ? ['box', 'plane', 'ball', 'rotated sphere', 'capsule', 'cylinder', 'cone']
+      : ['box', 'plane', 'ball', 'capsule']) {
       const tilted = label === 'rotated sphere';
       const shape = tilted ? 'ball' : label;
+      const axial = shape === 'capsule' || shape === 'cylinder' || shape === 'cone';
       const group = (tilted ? rotated : samples).filter(
         (t) => t.normal === normal && t.shape === shape && t.dim === dims
       );
@@ -110,17 +113,26 @@ for (const dims of [2, 3] as const) {
           recovery: { rigidResponse },
         },
       } as const;
-      const limits = tilted
-        ? ([3, normal ? 0.194 : 0.22] as const)
-        : dims === 2 || shape === 'plane'
-          ? ([0, 2e-6] as const)
-          : shape === 'box'
-            ? normal
-              ? ([3, 1.558] as const)
-              : ([12, 1.936] as const)
-            : normal
-              ? ([2, 0.250001] as const)
-              : ([3, 0.250001] as const);
+      const limits =
+        dims === 3 && axial
+          ? shape === 'capsule'
+            ? ([4, 0.250001] as const)
+            : shape === 'cylinder'
+              ? normal
+                ? ([6, 0.219] as const)
+                : ([14, 0.364] as const)
+              : ([13, normal ? 2.059 : 2.11] as const)
+          : tilted
+            ? ([3, normal ? 0.194 : 0.22] as const)
+            : dims === 2 || shape === 'plane'
+              ? ([0, 2e-6] as const)
+              : shape === 'box'
+                ? normal
+                  ? ([3, 1.558] as const)
+                  : ([12, 1.936] as const)
+                : normal
+                  ? ([2, 0.250001] as const)
+                  : ([3, 0.250001] as const);
       for (const [name, advance] of [
         ['TS', stepSoftBodies],
         ['Wasm', wasm],
@@ -135,7 +147,7 @@ for (const dims of [2, 3] as const) {
             rigidResponse +
             ' with all Rapier support velocities',
           () => {
-            expect(group.length).toBe(tilted ? 96 : shape === 'plane' ? 48 : 72);
+            expect(group.length).toBe(axial ? 36 : tilted ? 96 : shape === 'plane' ? 48 : 72);
             let residuals = 0;
             for (const { x, rim, offset, speed, radius, angle, kind, expected } of group) {
               const w = world();
@@ -159,8 +171,13 @@ for (const dims of [2, 3] as const) {
                 inertia: dims === 2 ? [I] : [I, I, I],
                 linearVelocity: v(kind === 'kinematicVelocityBased' ? speed : 0, 0),
               });
-              const geom =
-                shape === 'box'
+              const geom = axial
+                ? ({
+                    type: dims === 2 ? ('capsule2d' as const) : shape,
+                    radius,
+                    halfHeight: 0.33,
+                  } as const)
+                : shape === 'box'
                   ? {
                       type: dims === 2 ? ('rectangle' as const) : ('box' as const),
                       halfExtents: v(0.5, 0.5, 0.5),
@@ -174,10 +191,27 @@ for (const dims of [2, 3] as const) {
               addCollider(w, h, {
                 shape: geom,
                 density: 1,
-                offset: v(shape === 'plane' ? 0.5 : 0, 0),
+                // Both bodies use an inertia about the origin. The native cone
+                // is centered on its height, the PhysJS cone on its mass.
+                offset: v(shape === 'plane' ? 0.5 : 0, shape === 'cone' ? -0.165 : 0),
                 contributesMass: false,
               });
               const report = advance(w, [s], dt, options);
+              // The widest cone section in the box is at its lower end.
+              // For a separated pair verify the undisturbed motion too.
+              if (shape === 'cone' && x - 0.5 > 0.5 * Math.min(1, (0.33 - offset + rim) / 0.66)) {
+                expect(report.recovery!.rigidOverlaps).toHaveLength(0);
+                expect(report.surfaceContacts).toHaveLength(0);
+                const actual = [
+                  ...getLinearVelocity(w, h),
+                  ...getAngularVelocity(w, h),
+                  ...softState(s).velocities.flat(),
+                ];
+                expect(actual).toHaveLength(expected.length);
+                for (const [i, value] of actual.entries())
+                  expect(value).toBeCloseTo(expected[i]!, 6);
+                continue;
+              }
               const hit = report.recovery!.rigidOverlaps[0]!;
               expect(hit.pairResponse).toBe(rigidResponse);
               const velocities = softState(s).velocities;
@@ -186,7 +220,11 @@ for (const dims of [2, 3] as const) {
               const actual = [...linear, ...angular, ...velocities.flat()];
               expect(actual.length).toBe(expected.length);
               const error = Math.max(...actual.map((u, i) => Math.abs(u - expected[i]!)));
-              if (tilted && kind !== 'kinematicVelocityBased') expect(error).toBeLessThan(2e-6);
+              if (
+                (tilted || shape === 'capsule' || (normal && shape === 'cylinder')) &&
+                kind !== 'kinematicVelocityBased'
+              )
+                expect(error).toBeLessThan(2e-6);
               if (error >= 2e-6) residuals++;
               expect(error).toBeLessThan(limits[1]);
               // Surface reports carry the complementary approach reactions. The

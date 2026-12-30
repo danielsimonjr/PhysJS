@@ -37,6 +37,9 @@ export interface NscContactOptions {
    * WARNING: With rollingFriction > 0 and spinningFriction = 0, it applies
    * an unbounded twist reaction even at separated, unloaded contact points. */
   readonly spinProjection?: 'bounded' | 'chrono10';
+  /** Per-body envelope in metres for box faces against 3D half-spaces.
+   * At most half the world contact margin. Zero by default. */
+  readonly boxPlaneEnvelope?: number;
   /** Selected hard links. Omitted handles retain their ordinary solve. */
   readonly joints?: ReadonlyMap<JointHandle, NscJointOptions>;
 }
@@ -49,6 +52,7 @@ const options = new Set([
   'bouncePhase',
   'spinProjection',
   'joints',
+  'boxPlaneEnvelope',
 ]);
 
 const jointKeys = new Set(['model', 'frameA']);

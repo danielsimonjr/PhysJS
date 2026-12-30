@@ -1,3 +1,17 @@
+import {
+  sliderState,
+  sliderLaw,
+  validateSliderPose,
+  type SpatialBeamSlider,
+  type BeamSliderData,
+} from './beam-slider';
+export {
+  setSpatialBeamSlider,
+  spatialBeamSlider,
+  type SpatialBeamSlider,
+  type BeamSliderData,
+  type SpatialBeamSliderResult,
+} from './beam-slider';
 import { bodyInertiaLaw, beamRotorNodes } from './beam-rotor';
 import {
   bushingInput,
@@ -141,6 +155,8 @@ export interface SpatialBeamOptions {
   readonly rotaryRule?: 'world' | 'chrono-10';
   /** Optional six-axis springs and dampers connecting offset material frames. */
   readonly bushings?: readonly SpatialBeamBushing[];
+  /** Frictionless sliding supports on spline members. */
+  readonly sliders?: readonly SpatialBeamSlider[];
   readonly nodes: readonly SpatialBeamNode[];
   readonly elements: readonly SpatialBeamElement[];
   /** Optional state transfer from an identical reference model, dense or sparse. */
@@ -163,6 +179,7 @@ export interface SpatialBeam extends SpatialState {
   readonly type: 'spatial-beam';
   readonly rotaryRule?: 'world' | 'chrono-10';
   readonly bushings?: readonly BeamBushingData[];
+  readonly sliderState?: BeamSliderData;
   readonly elements: readonly SpatialMember[];
   /** Signed then accumulated history per plastic station. Six pairs or one pair per fiber. */
   readonly plasticHistory: Float64Array;
@@ -209,6 +226,7 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
     'massLumping',
     'rotaryRule',
     'bushings',
+    'sliders',
     'checkpoint',
   ]);
   const { massLumping, rotaryRule } = options;
@@ -460,6 +478,7 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
     ...state,
     ...(rotaryRule && { rotaryRule }),
     elements: members,
+    ...(options.sliders !== undefined && sliderState(members, options.sliders, nodes.length)),
     ...(options.bushings !== undefined && { bushings: bushingInput(state.rest, options.bushings) }),
     ...(lumpedRemainder && { lumpedRemainder }),
     plasticHistory: new Float64Array(historySize),
@@ -475,12 +494,16 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
 export function createSpatialBeam(options: SpatialBeamInput): SpatialBeam {
   const model: SpatialBeam = { ...initialize(options, false), type: 'spatial-beam' };
   if (options.checkpoint !== undefined) restoreSpatialBeam(model, options.checkpoint);
+  else if (model.sliderState)
+    validateSliderPose(model, model.displacement, model.rotation, model.sliderState.previous);
   return model;
 }
 /** Initialize the nodes and elements of a sparse spatial beam. */
 export function createSparseSpatialBeam(options: SpatialBeamInput): SparseSpatialBeam {
   const model: SparseSpatialBeam = { ...initialize(options, true), type: 'sparse-spatial-beam' };
   if (options.checkpoint !== undefined) restoreSpatialBeam(model, options.checkpoint);
+  else if (model.sliderState)
+    validateSliderPose(model, model.displacement, model.rotation, model.sliderState.previous);
   return model;
 }
 
@@ -672,6 +695,7 @@ function law(s: Model): SpatialLaw<SpatialMemberResult> {
       e.fpmPlastic?.historyRule === 'velocity-predictor'
   );
   return {
+    ...(s.sliderState && { constraints: sliderLaw(s, s.sliderState) }),
     ...(predicted.length && {
       predict(u: Float64Array, q: Float64Array) {
         // Emulate the extra plastic excursion observed in implicit Chrono
@@ -712,7 +736,10 @@ function law(s: Model): SpatialLaw<SpatialMemberResult> {
         accept: () => work.plasticHistory.set(response.plasticHistory),
       };
     },
-    commit: () => s.plasticHistory.set(work.plasticHistory),
+    commit: () => {
+      s.plasticHistory.set(work.plasticHistory);
+      if (s.sliderState) s.sliderState.previous.set(s.sliderState.target);
+    },
     checkBranch(a, b) {
       // Opposite principal lifts indicate a jump across the singular
       // relative half-turn, even if both samples are individually regular.

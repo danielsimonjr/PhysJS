@@ -5,7 +5,8 @@ import type {
   PairEvent,
   World,
 } from '@danielsimonjr/physjs-core';
-import { pairKey, type StepHooks } from './dynamics/solver';
+import { admitSpatial } from './dynamics/box-spatial';
+import { pairKey, type StepHooks, type ContactMaterial } from './dynamics/solver';
 import type { BoxContactEvents } from './box-contact-events';
 import { colliderProxy } from './collision/contacts';
 import { proximity } from './collision/narrowphase';
@@ -61,24 +62,40 @@ export class BoxEvents {
     for (const [handle, c] of this.world.colliders.byHandle)
       if (c.body === body) this.edit([handle], { contact });
   }
-  hooks(): StepHooks {
+  hooks(spatialMix?: (contact: ContactManifold) => ContactMaterial | undefined): StepHooks {
     const callback = this.preSolve;
-    return callback
-      ? {
-          filter: (contact) => {
-            if (!this.accepts(contact)) return false;
-            const { colliderA: a, colliderB: b } = contact;
-            if (
-              this.world.colliders.byHandle.get(a)?.sensor ||
-              this.world.colliders.byHandle.get(b)?.sensor
-            )
-              return true;
-            if (!this.subscriptions.get(a)?.preSolve && !this.subscriptions.get(b)?.preSolve)
-              return true;
-            return callback(contact);
-          },
+    if (!callback && !spatialMix) return { filter: this.accepts };
+    // In ordered Box3D, material callbacks run before a subscribed veto.
+    // Keep each sample for the constraint builder, including surface motion.
+    const prepared = spatialMix && new Map<ContactManifold, ContactMaterial>();
+    return {
+      ...(prepared && { preSolve: (contact: ContactManifold) => prepared.get(contact) }),
+      filter: (contact) => {
+        if (!this.accepts(contact)) return false;
+        const { colliderA: a, colliderB: b } = contact;
+        if (
+          this.world.colliders.byHandle.get(a)?.sensor ||
+          this.world.colliders.byHandle.get(b)?.sensor
+        )
+          return true;
+        if (spatialMix) {
+          // Separated fresh sphere pairs have no native manifold. Leave
+          // possible retained anchors for the patch mixer to resolve.
+          const admitted = admitSpatial(this.world, contact, 1e-12);
+          if (admitted || this.contacts?.separation?.projected.has(contact)) {
+            const material = spatialMix(contact);
+            if (material) prepared!.set(contact, material);
+          }
+          if (!admitted) return true;
         }
-      : { filter: this.accepts };
+        if (
+          !callback ||
+          (!this.subscriptions.get(a)?.preSolve && !this.subscriptions.get(b)?.preSolve)
+        )
+          return true;
+        return callback(contact);
+      },
+    };
   }
   private current() {
     const now = new Map<string, PairEvent>();

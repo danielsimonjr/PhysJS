@@ -2796,10 +2796,17 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./dynamics/box-spatial",
+            "imports": [
+              "admitSpatial"
+            ]
+          },
+          {
             "file": "./dynamics/solver",
             "imports": [
               "pairKey",
-              "StepHooks"
+              "StepHooks",
+              "ContactMaterial"
             ]
           },
           {
@@ -3211,7 +3218,8 @@
           {
             "file": "./box-contact-events",
             "imports": [
-              "BoxContactEvents"
+              "BoxContactEvents",
+              "BoxContactState"
             ],
             "typeOnly": true
           },
@@ -5287,6 +5295,12 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./dynamics/solver",
+            "imports": [
+              "pairKey"
+            ]
+          },
           {
             "file": "./box-chain-slots",
             "imports": [
@@ -16029,6 +16043,65 @@
       }
     },
     "functions/collision": {
+      "functions/src/collision/box-plane.ts": {
+        "description": "box-plane module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./contacts",
+            "imports": [
+              "ContactPair"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./half-space",
+            "imports": [
+              "planeAt"
+            ]
+          },
+          {
+            "file": "./pose",
+            "imports": [
+              "directionToLocal"
+            ]
+          },
+          {
+            "file": "./proxy",
+            "imports": [
+              "Proxy"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vector",
+            "imports": [
+              "add",
+              "scale"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "ColliderRecord"
+            ]
+          }
+        ],
+        "exports": [
+          "boxPlanePair",
+          "envelopeBox",
+          "envelopeFeature"
+        ],
+        "functions": [
+          "boxPlanePair",
+          "envelopeBox",
+          "envelopeFeature"
+        ]
+      },
       "functions/src/collision/broadphase.ts": {
         "description": "Broadphase with sweep-and-prune or a dynamic AABB tree. In the sweep, colliders are",
         "externalDependencies": [],
@@ -16544,6 +16617,14 @@
             "imports": [
               "pocketContact",
               "trackPair"
+            ]
+          },
+          {
+            "file": "./box-plane",
+            "imports": [
+              "boxPlanePair",
+              "envelopeBox",
+              "envelopeFeature"
             ]
           }
         ],
@@ -23052,6 +23133,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./beam-slider",
+            "imports": [
+              "validateSliderPose"
+            ]
+          },
+          {
             "file": "./common",
             "imports": [
               "fields",
@@ -23500,6 +23587,110 @@
           "beamRotorNodes",
           "bodyInertiaLaw",
           "stageBodySpin"
+        ]
+      },
+      "functions/src/continuum/beam-slider.ts": {
+        "description": "Sliding spline supports. Exact guides intersect the current centerline",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionConjugate",
+              "quaternionRotate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../multibody/spherical",
+            "imports": [
+              "advanceOrientation"
+            ]
+          },
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "vector"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./shell-distance",
+            "imports": [
+              "roots",
+              "inner"
+            ]
+          },
+          {
+            "file": "./spline-geometry",
+            "imports": [
+              "splineShape",
+              "weighted"
+            ]
+          },
+          {
+            "file": "./spatial-element",
+            "imports": [
+              "SpatialMember"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./spatial-beam",
+            "imports": [
+              "SpatialBeam",
+              "SparseSpatialBeam"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./spatial-system",
+            "imports": [
+              "rotationJacobian",
+              "SpatialConstraints"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "SpatialAdd"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "sliderState",
+          "setSpatialBeamSlider",
+          "validateSliderPose",
+          "spatialBeamSlider",
+          "sliderLaw"
+        ],
+        "interfaces": [
+          "SpatialBeamSlider",
+          "BeamSliderData",
+          "SpatialBeamSliderResult"
+        ],
+        "functions": [
+          "sliderState",
+          "setSpatialBeamSlider",
+          "validateSliderPose",
+          "spatialBeamSlider",
+          "sliderLaw"
         ]
       },
       "functions/src/continuum/bernstein.ts": {
@@ -27536,9 +27727,11 @@
           }
         ],
         "exports": [
+          "axialDepth",
           "axialIntersection"
         ],
         "functions": [
+          "axialDepth",
           "axialIntersection"
         ]
       },
@@ -30287,7 +30480,8 @@
           {
             "file": "./soft-axial-overlap",
             "imports": [
-              "axialIntersection"
+              "axialIntersection",
+              "axialDepth"
             ]
           },
           {
@@ -31525,6 +31719,27 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./beam-slider",
+            "imports": [
+              "sliderState",
+              "sliderLaw",
+              "validateSliderPose",
+              "SpatialBeamSlider",
+              "BeamSliderData"
+            ]
+          },
+          {
+            "file": "./beam-slider",
+            "imports": [
+              "setSpatialBeamSlider",
+              "spatialBeamSlider",
+              "SpatialBeamSlider",
+              "BeamSliderData",
+              "SpatialBeamSliderResult"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./beam-rotor",
             "imports": [
               "bodyInertiaLaw",
@@ -31839,6 +32054,11 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "setSpatialBeamSlider",
+          "spatialBeamSlider",
+          "SpatialBeamSlider",
+          "BeamSliderData",
+          "SpatialBeamSliderResult",
           "spatialBeamBushingForces",
           "SpatialBeamBushing",
           "SpatialBeamBushingResult",
@@ -31894,6 +32114,11 @@
           "spatialBeamSection"
         ],
         "reExported": [
+          "setSpatialBeamSlider",
+          "spatialBeamSlider",
+          "SpatialBeamSlider",
+          "BeamSliderData",
+          "SpatialBeamSliderResult",
           "spatialBeamBushingForces",
           "SpatialBeamBushing",
           "SpatialBeamBushingResult",
@@ -32641,6 +32866,7 @@
         "interfaces": [
           "SpatialNode",
           "SpatialState",
+          "SpatialConstraints",
           "SpatialLaw"
         ],
         "functions": [
@@ -43536,6 +43762,7 @@
               "recoveryPeriod",
               "cachedConstraintInertia",
               "mixContactPatches",
+              "retainedContactPatch",
               "solveRows",
               "StepHooks",
               "PairProjector",
@@ -44064,6 +44291,7 @@
           "functions/src/box-transitions.ts",
           "functions/src/box-wind.ts",
           "functions/src/box-world.ts",
+          "functions/src/collision/box-plane.ts",
           "functions/src/collision/broadphase.ts",
           "functions/src/collision/contact-simplex.ts",
           "functions/src/collision/contacts.ts",
@@ -44219,6 +44447,7 @@
           "functions/src/continuum/beam-fpm.ts",
           "functions/src/continuum/beam-geometry.ts",
           "functions/src/continuum/beam-rotor.ts",
+          "functions/src/continuum/beam-slider.ts",
           "functions/src/continuum/cosserat-fiber.ts",
           "functions/src/continuum/cosserat-matrix.ts",
           "functions/src/continuum/cosserat.ts",
@@ -44656,6 +44885,7 @@
     {
       "name": "Functions/collision",
       "files": [
+        "functions/src/collision/box-plane.ts",
         "functions/src/collision/broadphase.ts",
         "functions/src/collision/chain-patch.ts",
         "functions/src/collision/chain.ts",
@@ -44755,6 +44985,7 @@
         "functions/src/continuum/beam-fpm.ts",
         "functions/src/continuum/beam-geometry.ts",
         "functions/src/continuum/beam-rotor.ts",
+        "functions/src/continuum/beam-slider.ts",
         "functions/src/continuum/bernstein.ts",
         "functions/src/continuum/cohesive.ts",
         "functions/src/continuum/common.ts",

@@ -3,7 +3,7 @@ import type { BodyHandle, ColliderHandle, World } from '@danielsimonjr/physjs-co
 import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
 import type { AwakeOrder } from './box-awake';
 import { orderedBoxJoints } from './dynamics/box-topology';
-import type { BoxContactEvents } from './box-contact-events';
+import type { BoxContactEvents, BoxContactState } from './box-contact-events';
 import { pairKey } from './dynamics/solver';
 import { getBoxBodyPose, type BoxBodyFrame } from './box-mass';
 import { BoxSleepMotion } from './box-sleep-motion';
@@ -23,6 +23,9 @@ export interface BoxIslandState {
   /** Solid ordered manifolds outside the geometric touch cache, including
    * pairs temporarily absent from the graph while both endpoints sleep. */
   readonly speculative?: readonly (readonly [ColliderHandle, ColliderHandle])[];
+  /** Planar resident contact order for WakeTouching, when the solver
+   * graph and creation-time subscriptions are both disabled. */
+  readonly wakeContacts?: BoxContactState;
   readonly islands: readonly (readonly BodyHandle[])[];
   readonly sleeping: ReadonlyMap<number, readonly BodyHandle[]>;
   readonly free: readonly number[];
@@ -253,7 +256,7 @@ export class BoxIslands {
     this.dirty.delete(group);
     if (this.pending === group) this.pending = undefined;
   }
-  checkpoint(): BoxIslandState {
+  checkpoint(wakeContacts?: BoxContactState): BoxIslandState {
     const speculative: [ColliderHandle, ColliderHandle][] = [];
     if (this.ordered)
       for (const [key, pair] of this.contacts)
@@ -261,6 +264,7 @@ export class BoxIslands {
           speculative.push([pair.colliderA, pair.colliderB]);
     return {
       ...(speculative.length && { speculative }),
+      ...(wakeContacts && { wakeContacts }),
       extents: this.motion.checkpoint(),
       kinematics: new Map(
         [...this.passive].filter(([b]) => getBodyType(this.world, b) !== 'static')
@@ -412,7 +416,9 @@ export class BoxIslands {
    * have not produced a manifold. It never samples newly edited geometry. */
   wakeTouching(body: BodyHandle, contacts?: BoxContactEvents) {
     const { box2D, touching } = this.world.solver;
-    const pairs = box2D?.allocated?.pairs ?? contacts?.checkpoint().pairs ?? [...touching.values()];
+    const retained = box2D?.allocated ?? contacts?.checkpoint();
+    // Older sleep-only checkpoints contain no padded proxy state.
+    const pairs = retained?.bounds.size ? retained.pairs : [...touching.values()];
     const records = this.world.colliders.byHandle;
     for (let i = pairs.length - 1; i >= 0; i--) {
       const pair = pairs[i]!;

@@ -166,7 +166,9 @@ export function integrateIslands(
       const manifolds =
         i === 0
           ? contacts
-          : planContacts(view, margin, false, undefined, true, pairs).finish().manifolds;
+          : planContacts(view, margin, false, undefined, true, pairs, {
+              boxPlaneEnvelope: hooks?.nscContact?.boxPlaneEnvelope,
+            }).finish().manifolds;
       const overrides = new Map<ContactManifold, ContactMaterial>();
       for (const m of manifolds) {
         const mix = materials.get(pairKey(m));

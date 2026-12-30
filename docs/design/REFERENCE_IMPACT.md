@@ -171,3 +171,43 @@ The [40 native measurements](../../functions/tests/fixtures/chrono-nsc-links.jso
 | 8 steps with floor contact | 0.299 | 5.49 × 10⁻⁶ | 1.906 | 3.39 × 10⁻⁵ |
 
 Both columns use the same NSC contact option. The largest isolated differences include deliberate large initial displacements that engage recovery clipping. [Public checks](../../functions/tests/nsc-links.test.ts) cover TypeScript and Wasm, paired momentum, torque limits, singular starts and rollback on invalid inputs. See [loaded belt closure](TRACKS.md#measured-pin-constraints) for a longer comparison.
+
+### Box envelopes against half-spaces
+
+Pass `boxPlaneEnvelope` in metres to `findContacts` or in a rigid step's `nscContact`. This option models the feature locations measured in Chrono 10 with a Bullet box supported on a large box face. Use a 3D half-space for that support. For a 2 mm envelope on each object, choose a 4 mm pair margin. The default envelope is zero.
+
+```ts
+import { addBody, addCollider, createWorld, findContacts, step } from '@danielsimonjr/physjs';
+
+const margin = 0.004;
+const w = createWorld({
+  dims: 3,
+  solver: { iterations: 60, warmStart: false, contactMargin: margin },
+});
+const floor = addBody(w, { type: 'static' });
+const pad = addBody(w, { type: 'dynamic', position: [0, 0.016, 0] });
+addCollider(w, floor, { density: 1, shape: { type: 'halfSpace', normal: [0, 1, 0] } });
+addCollider(w, pad, { density: 1200, shape: { type: 'box', halfExtents: [0.055, 0.015, 0.095] } });
+const nscContact = { boxPlaneEnvelope: 0.002 };
+const points = findContacts(w, { margin, ...nscContact })[0]!.points;
+step(w, 0.002, { nscContact });
+```
+
+Here all four gaps are 1 mm. The X and Z arms are 57 and 97 mm in absolute value. Increasing only the contact margin leaves those arms at 55 and 95 mm. An envelope changes the torque transmitted by an impulse and can also change whether a tilted corner is inside the search range.
+
+For envelope $e$, grow each half-extent by $e$ and move the resulting box witness by $e$ along the outward ground normal. The support plane is unchanged. If $n$ is the unit ground normal in box coordinates, the smallest gap decreases by $e(\lVert n\rVert_1-1)$, between zero and $(\sqrt{3}-1)e$. Requiring $0 \leq e \leq \mathrm{margin}/2$ bounds the expansion within the broadphase search. Keep the envelope small relative to the box. The true shape, inertia and spatial queries remain unchanged. A contact skin adds its usual stand-off distance separately.
+
+- The incident face starts at its negative corner in both transverse coordinates. Flip the higher-index transverse coordinate first, then the lower one, then the higher one again. Keep this order through clipping. Ordering matters for a finite number of sweeps.
+- Pair-local support is rebuilt from the current plane normal, including in collision workers and local island substeps. Marked pairs skip manifold recycling. Sensor, voxel-linked and internal-edge-filtered shapes retain ordinary geometry. Other shape pairs, continuous sweep geometry and body mass remain unchanged.
+- A half-space has no boundaries. Use the mode on faces wide enough to avoid edges. It omits Bullet’s persistence of earlier points beyond the envelope. The option belongs to the query or step, so supply it again after restoring the world.
+
+#### Independent box measurements
+
+Chrono 10.0.0 used Bullet, a suggested margin of 1 mm, cold NSC with 60 PSOR sweeps, no gravity, zero restitution, sliding friction 0.8 and a 2 ms step. A 4 kg box measuring 110 × 190 × 30 mm slips and spins over a fixed 40 × 20 × 1 m support. The first 120 measurements vary the per-body envelope over 1, 2 and 4 mm, rotation of the whole assembly, body pitch up to 0.51 rad, coupled roll and five initial clearances. A further 24 cover every box face in both creation orders. [The public test](../../functions/tests/box-plane.test.ts) replays [32 of these samples](../../functions/tests/fixtures/chrono-box-plane.csv) with TypeScript and Wasm. Each row holds case, envelope, world normal, centre, quaternion, entering linear and angular velocities, point count, outgoing linear and angular velocities, then box and floor witnesses, normal impulse and world impulse on the box for each point.
+
+| NSC setting over 144 cases | Points recovered out of 268 | Peak linear speed vector error (m/s) | Peak angular speed vector error (rad/s) |
+| --- | ---: | ---: | ---: |
+| Margin only | 252 | 0.1878 | 4.5413 |
+| Box envelope | 268 | 0.00003072 | 0.001274 |
+
+With the envelope enabled, the largest error norm over the two concatenated witnesses was 8.45 × 10⁻⁸ m. The combined error norm for normal impulse and the three world impulse components peaked at 0.000509 N s. These controls used the default PhysJS integrator. Even the 32 free-flight samples showed up to 0.001273 rad/s angular error, so the remaining difference includes rotational integration.

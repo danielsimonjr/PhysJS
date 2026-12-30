@@ -269,6 +269,7 @@ export interface BoxReplayOptions {
   /** Sample solid event switches at each detection (default) or once per native contact lifetime. */
   readonly contactSubscriptions?: 'detection' | 'creation';
   /** 'box' samples the custom filter once when allocating a solid contact.
+   * Box3D samples material before preSolve and skips fresh round gaps.
    * Requires ordered constraints and creation-time contact subscriptions. */
   readonly contactCallbacks?: 'detection' | 'box';
   /** 'box' keeps previously solved convex contacts through short axial gaps.
@@ -1458,6 +1459,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         )
       : undefined;
   proxies?.validate(discovery);
+  // b2Body_WakeTouching traverses the allocated body list even if no
+  // contact events are requested. Never sample a per-detection custom
+  // callback on speculative broadphase candidates solely for this list.
+  const wakeList = world.dims === 2 && !!islands && !mixed;
   const contacts =
     options.contactSubscriptions === 'creation'
       ? new BoxContactEvents(
@@ -1474,12 +1479,27 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
                 ...(admissionOrder && { awakeBodies: awake!.order }),
               }
             : undefined,
-          recycling
+          recycling,
+          wakeList
         )
       : undefined;
-  // Ordered playback can retain physical allocations without requesting
-  // any reports. Only stage such an allocation on an actual static edit.
-  let stagedContacts: BoxContactEvents | undefined;
+  // The sleep-only tracker supplies the same proxy lifecycle to edits.
+  // With an ordered graph the solver owns this allocation instead.
+  const wakeContacts =
+    wakeList && !contacts && !custom
+      ? new BoxContactEvents(
+          world,
+          shapeParts,
+          surfaces,
+          accepts,
+          sweepState?.sleep?.wakeContacts,
+          discovery,
+          undefined,
+          false,
+          true
+        )
+      : undefined;
+  let stagedContacts: BoxContactEvents | undefined = wakeContacts;
   const transitions =
     options.reportContactEvents && contacts
       ? new BoxTransitions(world, contacts, shapeFilters, options.contactState)
@@ -1600,6 +1620,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       ? boxPatchMixer(shapeFilters, surfaces, mixed, contacts?.separation)
       : undefined;
   const substep: typeof step = (destination, dt, timing) => {
+    if (destination === world && wakeContacts) wakeContacts.refresh(() => false);
     if (destination === world && (contacts || mixed)) {
       transitions?.prepare(afterFrame + 1);
       events.prepare(afterFrame + 1, mixed);
@@ -1613,6 +1634,14 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       options.frictionCallback,
       options.restitutionCallback
     );
+    const material = contacts?.separation?.mixer(mix) ?? mix;
+    const reports = events.hooks(
+      admission &&
+        world.dims === 3 &&
+        (options.preSolve || options.frictionCallback || options.restitutionCallback)
+        ? material
+        : undefined
+    );
     run(destination, dt, {
       ...timing,
       ...control.hooks(options.useContactDefaults, mixed ? passes : undefined, deferLocks),
@@ -1621,7 +1650,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           [normalizedRotation]: { maxSpeed: Math.PI / (4 * frameDuration), fastRotation },
         }),
       ...(masses.inertia.pending.size && { [cachedConstraintInertia]: masses.inertia.pending }),
-      ...events.hooks(),
+      ...reports,
       ...(destination === world &&
         (impulses || hits) && {
           [recordBoxImpulses]: (points: SolverBatch['points'], compression: boolean) => {
@@ -1650,7 +1679,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         afterFrame + 1,
         mixed
       ),
-      preSolve: contacts?.separation?.mixer(mix) ?? mix,
+      preSolve: reports.preSolve ?? material,
     });
     if (destination === world) {
       if (mixed && dt > 0) joints.disabledReactions(passes / dt);
@@ -1681,7 +1710,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       ...(shapeSlots && { shapeSlots }),
       bodies: new Map(bodies),
       ...motionSettings(),
-      ...(islands && { sleep: islands.checkpoint() }),
+      ...(islands && { sleep: islands.checkpoint(wakeContacts?.checkpoint()) }),
       awakeBodies: [...awake!.order],
     };
     sweepStateHistory.set(index, state);
@@ -2242,7 +2271,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
               : undefined;
           if (
             op === 0x20 &&
-            (contacts || mixed) &&
+            (contacts || mixed || wakeContacts) &&
             (admission || getBodyType(world, body) === 'static')
           ) {
             if (!contacts && !stagedContacts) {

@@ -34,9 +34,15 @@ export interface SoftRecoveryOptions {
   /** Closed soft pairs only. Rapier modes distribute a clipped patch to its
    * vertices and can impart a net impulse. Default balanced. */
   readonly pairResponse?: 'balanced' | 'rapier-normal' | 'rapier-gradient';
-  /** Patch response for solid planes, balls and convex polytopes. Default balanced. */
+  /** Patch response for half-spaces, balls, capsules, cylinders, cones and convex polytopes. Default balanced. */
   readonly rigidResponse?: 'balanced' | 'rapier-normal' | 'rapier-gradient';
-  /** Bias cap in m/s for the Rapier pair modes. Default 3. */
+  /** Handle local contact rows that oppose a rigid pressure patch. The
+   * default suppresses those rows. Balanced recovery is unaffected. */
+  readonly patchConstraints?: 'keep' | 'stand-down' | 'along-normal';
+  /** Scale pace for the pressure bias in keep mode. Default 1. */
+  readonly overlapConstraintPace?: number;
+  /** Override the patch bias cap in m/s. Defaults to pace times
+   * overlapConstraintPace in keep mode and 3 in the other modes. */
   readonly maxPatchSpeed?: number;
   /** Also recover against supported solid rigid colliders. Default true. */
   readonly rigid?: boolean;
@@ -59,9 +65,24 @@ function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
     'pairResponse',
     'rigidResponse',
     'maxPatchSpeed',
+    'patchConstraints',
+    'overlapConstraintPace',
   ]);
   const { pace = 0.5, correction = 0.2, selfStandDown = true, rigid = true } = options;
-  const { pairResponse = 'balanced', rigidResponse = 'balanced', maxPatchSpeed = 3 } = options;
+  const { patchConstraints = 'stand-down', overlapConstraintPace = 1 } = options;
+  if (
+    patchConstraints !== 'keep' &&
+    patchConstraints !== 'stand-down' &&
+    patchConstraints !== 'along-normal'
+  )
+    throw new RangeError('unknown patch constraint policy');
+  scalar('overlapConstraintPace', overlapConstraintPace, 'nonNegative');
+  scalar('pace', pace);
+  const {
+    pairResponse = 'balanced',
+    rigidResponse = 'balanced',
+    maxPatchSpeed = patchConstraints === 'keep' ? pace * overlapConstraintPace : 3,
+  } = options;
   if (
     pairResponse !== 'balanced' &&
     pairResponse !== 'rapier-normal' &&
@@ -75,12 +96,21 @@ function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
   )
     throw new RangeError('unknown rigid patch response');
   scalar('maxPatchSpeed', maxPatchSpeed, 'nonNegative');
-  scalar('pace', pace);
   scalar('correction', correction);
   if (correction > 1) throw new RangeError('correction cannot exceed one');
   if (typeof selfStandDown !== 'boolean') throw new TypeError('expected boolean selfStandDown');
   if (typeof rigid !== 'boolean') throw new TypeError('expected boolean rigid');
-  return { pace, correction, selfStandDown, rigid, pairResponse, rigidResponse, maxPatchSpeed };
+  return {
+    pace,
+    correction,
+    selfStandDown,
+    rigid,
+    pairResponse,
+    rigidResponse,
+    maxPatchSpeed,
+    patchConstraints,
+    overlapConstraintPace,
+  };
 }
 
 /** Input controls for contact with a soft surface. */
@@ -351,7 +381,8 @@ function* samples(
   skin: number,
   margin: number,
   planar: boolean,
-  approach?: number[]
+  approach?: number[],
+  policy?: SoftRecoveryOptions['patchConstraints']
 ) {
   const plane = isHalfSpace(motion.shape);
   for (let i = 0; i < (plane ? start.length : 1); i++) {
@@ -371,16 +402,14 @@ function* samples(
       const x = fraction ? start.map((p, j) => add(p, scale(moves[j]!, fraction))) : start;
       if (!unit(x.length === 2 ? sub(x[1]!, x[0]!) : facetNormal(x, []))) continue;
     }
-    const normal = near.normal;
-    // A planar patch already resolves transverse penetration. Retain
-    // approaching edge supports along the exit direction only.
-    if (
-      approach &&
-      (fraction ||
-        near.separation > skin + tolerance ||
-        (planar && dot(normal, approach) <= tolerance))
-    )
-      continue;
+    if (approach && (fraction || near.separation > skin + tolerance)) continue;
+    // The witness is measured along the collision normal. The velocity
+    // constraint can have its own direction at that same material point.
+    const projection = approach ? dot(near.normal, approach) : 1;
+    const opposed = projection < -tolerance;
+    if (opposed && policy === 'stand-down') continue;
+    if (planar && Math.abs(projection) <= tolerance) continue;
+    const normal = approach && opposed && policy === 'along-normal' ? approach : near.normal;
     const limit = skin + (fraction ? tolerance : margin);
     for (const p of manifoldPoints(a, b, near, limit)) {
       // A disk touching the interior of a planar segment constrains
@@ -402,7 +431,7 @@ function* samples(
         }
         continue;
       }
-      const witness = add(p.position, scale(normal, p.depth / 2));
+      const witness = add(p.position, scale(near.normal, p.depth / 2));
       const weights = plane
         ? start.map((_, j) => (j === i ? 1 : 0))
         : nearest(vertices, witness, n).b;
@@ -602,7 +631,8 @@ export function surfaceHits(
         skin,
         margin,
         world.dims === 2,
-        response
+        response,
+        options.recovery?.patchConstraints
       )) {
         const { hit, point, normal, weights, travel } = sample;
         if (!acceptSurfaceContact(contactFaces(world, c), hit.b, hit.near, false)) continue;

@@ -97,6 +97,7 @@ export function overlapPatch(
   const theta = 2 * Math.PI * 120 * dt;
   const strength = 1 / (1 + 1 / (theta * (theta + 20)));
   return {
+    direction,
     ga: distribute(a, first, -1),
     gb: typeof b === 'function' ? [] : distribute(b, second, 1),
     bias: (error * theta) / (dt * (theta + 20)),

@@ -33,16 +33,20 @@ import { manifoldPoints, proximity } from './narrowphase';
 import { colliderPose, type Pose } from './pose';
 import { shapeProxy, type Proxy } from './proxy';
 import { pocketContact, trackPair } from './pocket';
+import { boxPlanePair, envelopeBox, envelopeFeature } from './box-plane';
 
 /** What `findContacts` takes. */
 export interface ContactOptions {
   /** Report pairs within this additional distance beyond their contact skins, metres, >= 0. */
   readonly margin?: number;
+  /** Per-body box envelope for 3D half-space contacts in metres.
+   * At most half of margin. Zero by default. */
+  readonly boxPlaneEnvelope?: number;
   /** Optional independent search hints. Leaves the stepper cache unchanged. */
   readonly simplexCache?: ContactSimplexCache;
 }
 
-const OPTION_KEYS: ReadonlySet<string> = new Set(['margin', 'simplexCache']);
+const OPTION_KEYS: ReadonlySet<string> = new Set(['margin', 'simplexCache', 'boxPlaneEnvelope']);
 
 /** The proxy of a collider in its body's current pose. */
 export const colliderProxy = (world: World, collider: ColliderRecord): Proxy =>
@@ -82,6 +86,7 @@ export function findContacts(world: World, options?: ContactOptions): ContactMan
   const cache = options?.simplexCache;
   return planContacts(world, margin, false, undefined, false, undefined, {
     queryCache: cache,
+    boxPlaneEnvelope: options?.boxPlaneEnvelope,
   }).finish().manifolds;
 }
 
@@ -102,6 +107,7 @@ interface ContactShape {
   readonly record: ColliderRecord;
   readonly pose: Pose;
   readonly prediction?: number;
+  readonly envelopeFace?: true;
 }
 
 /** Serializable input. Sharing a shape between pairs avoids cloning it repeatedly per job. */
@@ -128,6 +134,8 @@ export function testContact(
   if (role === 'pocket') return pocketContact(pair, pairMargin(a, b, margin));
   const A = shapeProxy(a.record.shape, a.pose);
   const B = shapeProxy(b.record.shape, b.pose);
+  if (a.envelopeFace) envelopeFeature(A);
+  if (b.envelopeFace) envelopeFeature(B);
   const work = simplex && startContactSearch(pair, planar, simplex);
   let near = proximity(A, B, work);
   margin = pairMargin(a, b, margin);
@@ -182,7 +190,7 @@ export function testContact(
     return;
   // Keep the geometric witnesses for clipping, sensor tests and the
   // application point. Only the normal constraint uses effective penetration.
-  const geometric = clipped ?? manifoldPoints(A, B, near, limit);
+  const geometric = clipped ?? manifoldPoints(A, B, near, limit, a.envelopeFace || b.envelopeFace);
   // A multi-point patch would require another verification on every frame.
   if (simplex?.result && geometric.length > 1) simplex.result = { ...simplex.result, pairs: [] };
   const points =
@@ -224,12 +232,23 @@ export function planContacts(
     queryCache,
     hooks,
     held,
+    boxPlaneEnvelope = 0,
   }: {
     queryCache?: ContactSimplexCache | undefined;
     hooks?: PairHooks | undefined;
     held?: RetainedPairs | undefined;
+    boxPlaneEnvelope?: number | undefined;
   } = {}
 ) {
+  if (
+    !Number.isFinite(boxPlaneEnvelope) ||
+    boxPlaneEnvelope < 0 ||
+    boxPlaneEnvelope > margin / 2 ||
+    (boxPlaneEnvelope && world.dims !== 3)
+  )
+    throw new RangeError(
+      'boxPlaneEnvelope requires a 3D world and a distance from zero to half the contact margin'
+    );
   const cache =
     queryCache !== undefined ||
     (predict && !selected && world.solver.options?.cacheContactSimplices)
@@ -269,6 +288,8 @@ export function planContacts(
   const eligible = (a: ColliderHandle, b: ColliderHandle) =>
     // A third body's participation can change a seam without moving either
     // member of the pair. Never recycle a manifold on those boxes.
+    // The effective corner positions depend on the current plane normal.
+    !(boxPlaneEnvelope && boxPlanePair(byHandle.get(a)!, byHandle.get(b)!)) &&
     !byHandle.get(a)!.trackShoe?.roller &&
     !byHandle.get(b)!.trackShoe?.roller &&
     !byHandle.get(a)!.fixInternalEdges &&
@@ -295,7 +316,15 @@ export function planContacts(
     return shape;
   }
   function forPair(shape: ContactShape, other: ContactShape): ContactShape {
-    if (!hasVoxelLinks(world, shape.record)) return shape;
+    if (!hasVoxelLinks(world, shape.record)) {
+      if (
+        boxPlaneEnvelope &&
+        shape.record.shape.type === 'box' &&
+        boxPlanePair(shape.record, other.record)
+      )
+        return envelopeBox(shape, other, boxPlaneEnvelope);
+      return shape;
+    }
     return { ...shape, record: contactFaces(world, shape.record, other.record) };
   }
   for (let index = 0; index < candidates.length; index++) {

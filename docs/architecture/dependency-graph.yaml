@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1132
+  totalFiles: 1143
   totalModules: 5
-  totalExports: 4589
+  totalExports: 4607
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -1705,10 +1705,15 @@ modules:
             - PairEvent
             - World
           typeOnly: true
+        - file: functions/src/dynamics/box-spatial.ts
+          imports:
+            - admitSpatial
+          typeOnly: false
         - file: functions/src/dynamics/solver.ts
           imports:
             - pairKey
             - StepHooks
+            - ContactMaterial
           typeOnly: false
         - file: functions/src/box-contact-events.ts
           imports:
@@ -1944,6 +1949,7 @@ modules:
         - file: functions/src/box-contact-events.ts
           imports:
             - BoxContactEvents
+            - BoxContactState
           typeOnly: true
         - file: functions/src/dynamics/solver.ts
           imports:
@@ -3232,6 +3238,10 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/dynamics/solver.ts
+          imports:
+            - pairKey
+          typeOnly: false
         - file: functions/src/box-chain-slots.ts
           imports:
             - initialShapeSlots
@@ -3638,6 +3648,39 @@ modules:
         - chronoFialaNormalForce
         - prepareChronoFiala
         - loadFialaTireJson
+    functions/src/collision/box-plane.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - ColliderRecord
+          typeOnly: true
+        - file: functions/src/collision/contacts.ts
+          imports:
+            - ContactPair
+          typeOnly: true
+        - file: functions/src/collision/half-space.ts
+          imports:
+            - planeAt
+          typeOnly: false
+        - file: functions/src/collision/pose.ts
+          imports:
+            - directionToLocal
+          typeOnly: false
+        - file: functions/src/collision/proxy.ts
+          imports:
+            - Proxy
+          typeOnly: true
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - scale
+          typeOnly: false
+      exports:
+        - boxPlanePair
+        - envelopeBox
+        - envelopeFeature
     functions/src/collision/broadphase.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -3978,6 +4021,12 @@ modules:
           imports:
             - pocketContact
             - trackPair
+          typeOnly: false
+        - file: functions/src/collision/box-plane.ts
+          imports:
+            - boxPlanePair
+            - envelopeBox
+            - envelopeFeature
           typeOnly: false
       exports:
         - ContactOptions
@@ -7922,6 +7971,10 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/beam-slider.ts
+          imports:
+            - validateSliderPose
+          typeOnly: false
         - file: functions/src/continuum/common.ts
           imports:
             - fields
@@ -8184,6 +8237,66 @@ modules:
         - beamRotorNodes
         - bodyInertiaLaw
         - stageBodySpin
+    functions/src/continuum/beam-slider.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/multibody/spherical.ts
+          imports:
+            - advanceOrientation
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - finite
+            - vector
+          typeOnly: false
+        - file: functions/src/continuum/nonlinear.ts
+          imports:
+            - InvalidDeformation
+          typeOnly: false
+        - file: functions/src/continuum/shell-distance.ts
+          imports:
+            - roots
+            - inner
+          typeOnly: false
+        - file: functions/src/continuum/spline-geometry.ts
+          imports:
+            - splineShape
+            - weighted
+          typeOnly: false
+        - file: functions/src/continuum/spatial-element.ts
+          imports:
+            - SpatialMember
+          typeOnly: true
+        - file: functions/src/continuum/spatial-beam.ts
+          imports:
+            - SpatialBeam
+            - SparseSpatialBeam
+          typeOnly: true
+        - file: functions/src/continuum/spatial-system.ts
+          imports:
+            - rotationJacobian
+            - SpatialConstraints
+          typeOnly: false
+        - file: functions/src/continuum/spatial-linear.ts
+          imports:
+            - SpatialAdd
+          typeOnly: true
+      exports:
+        - SpatialBeamSlider
+        - BeamSliderData
+        - SpatialBeamSliderResult
+        - sliderState
+        - setSpatialBeamSlider
+        - validateSliderPose
+        - spatialBeamSlider
+        - sliderLaw
     functions/src/continuum/bernstein.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -9329,6 +9442,7 @@ modules:
           imports:
             - BeamBushingData
             - BeamDampingStation
+            - BeamSliderData
             - BeamSpline
             - CosseratBeam
             - CosseratDamping
@@ -9361,6 +9475,8 @@ modules:
             - SpatialBeamNode
             - SpatialBeamOptions
             - SpatialBeamResponse
+            - SpatialBeamSlider
+            - SpatialBeamSliderResult
             - SpatialMember
             - SpatialMemberResult
             - SplineFrame
@@ -9374,6 +9490,7 @@ modules:
             - createSparseSpatialBeam
             - createSpatialBeam
             - restoreSpatialBeam
+            - setSpatialBeamSlider
             - solveSparseSpatialBeam
             - solveSpatialBeam
             - sparseSpatialBeamResponse
@@ -9385,6 +9502,7 @@ modules:
             - spatialBeamResponse
             - spatialBeamRotation
             - spatialBeamSection
+            - spatialBeamSlider
             - spatialBeamSplineFrame
             - spatialBeamSplineLoad
             - stepSparseSpatialBeam
@@ -11152,6 +11270,7 @@ modules:
             - Shell
           typeOnly: false
       exports:
+        - axialDepth
         - axialIntersection
     functions/src/continuum/soft-ball-overlap.ts:
       externalDependencies: []
@@ -12793,6 +12912,7 @@ modules:
         - file: functions/src/continuum/soft-axial-overlap.ts
           imports:
             - axialIntersection
+            - axialDepth
           typeOnly: false
         - file: functions/src/continuum/soft-ball-overlap.ts
           imports:
@@ -13554,6 +13674,22 @@ modules:
         - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/continuum/beam-slider.ts
+          imports:
+            - sliderState
+            - sliderLaw
+            - validateSliderPose
+            - SpatialBeamSlider
+            - BeamSliderData
+          typeOnly: false
+        - file: functions/src/continuum/beam-slider.ts
+          imports:
+            - setSpatialBeamSlider
+            - spatialBeamSlider
+            - SpatialBeamSlider
+            - BeamSliderData
+            - SpatialBeamSliderResult
+          typeOnly: false
         - file: functions/src/continuum/beam-rotor.ts
           imports:
             - bodyInertiaLaw
@@ -13777,6 +13913,11 @@ modules:
             - SpatialMemberResult
           typeOnly: true
       exports:
+        - setSpatialBeamSlider
+        - spatialBeamSlider
+        - SpatialBeamSlider
+        - BeamSliderData
+        - SpatialBeamSliderResult
         - spatialBeamBushingForces
         - SpatialBeamBushing
         - SpatialBeamBushingResult
@@ -14248,6 +14389,7 @@ modules:
         - spatialRotation
         - validateSpatial
         - rotationJacobian
+        - SpatialConstraints
         - SpatialLaw
         - solveSpatial
         - solveSparseSpatial
@@ -18134,6 +18276,7 @@ modules:
             - BeamSectionProperties
             - BeamSectionResult
             - BeamShear
+            - BeamSliderData
             - BeamSpline
             - BoundCableFrame
             - CohesiveInterface
@@ -18359,6 +18502,8 @@ modules:
             - SpatialBeamNode
             - SpatialBeamOptions
             - SpatialBeamResponse
+            - SpatialBeamSlider
+            - SpatialBeamSliderResult
             - SpatialLinearOptions
             - SpatialLinearReport
             - SpatialMember
@@ -18598,6 +18743,7 @@ modules:
             - setSoftTarget
             - setSoftVolumeFactor
             - setSoftVolumePreservation
+            - setSpatialBeamSlider
             - setWagnerFrameLoads
             - setWarpingFrameLoads
             - shellEnergy
@@ -18688,6 +18834,7 @@ modules:
             - spatialBeamResponse
             - spatialBeamRotation
             - spatialBeamSection
+            - spatialBeamSlider
             - spatialBeamSplineFrame
             - spatialBeamSplineLoad
             - spatialShellPressure
@@ -28827,6 +28974,7 @@ modules:
             - recoveryPeriod
             - cachedConstraintInertia
             - mixContactPatches
+            - retainedContactPatch
             - solveRows
             - StepHooks
             - PairProjector
@@ -30548,6 +30696,34 @@ modules:
             - rotationVector
           typeOnly: false
       exports: []
+    functions/tests/beam-slider.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSpatialBeam
+            - createSparseSpatialBeam
+            - solveSpatialBeam
+            - solveSparseSpatialBeam
+            - stepSpatialBeam
+            - stepSparseSpatialBeam
+            - spatialBeamResponse
+            - spatialBeamSlider
+            - setSpatialBeamSlider
+            - spatialBeamCheckpoint
+            - restoreSpatialBeam
+            - serializeContinuum
+            - loadContinuum
+            - stepAdaptive
+            - SpatialBeamInput
+            - SpatialBeamSlider
+            - SpatialBeam
+            - SparseSpatialBeam
+          typeOnly: false
+      exports: []
     functions/tests/beam-spline.test.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -31152,6 +31328,32 @@ modules:
           typeOnly: false
       exports:
         - commandsAfterFrame
+    functions/tests/box-fresh-round.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - isSleeping
+            - replayBoxCommands
+            - replayBoxRecording
+            - restore
+            - seekFrame
+            - snapshot
+            - step
+            - BoxReplayOptions
+            - BoxMixCallback
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
+          typeOnly: false
+      exports: []
     functions/tests/box-gap-islands.test.ts:
       externalDependencies:
         - bun:test
@@ -31774,6 +31976,38 @@ modules:
         - file: functions/tests/box-frame.ts
           imports:
             - commandsAfterFrame
+          typeOnly: false
+      exports: []
+    functions/tests/box-plane.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - createParallelStepper
+            - createWorld
+            - createWasmStepper
+            - checksum
+            - findContacts
+            - getAngularVelocity
+            - getLinearVelocity
+            - getPosition
+            - getMass
+            - getRotation
+            - restore
+            - runPhysicsJob
+            - setAngularVelocity
+            - setBodySolverOptions
+            - setLinearVelocity
+            - snapshot
+            - step
+            - SolvedContact
+            - SolverWorker
+            - World
           typeOnly: false
       exports: []
     functions/tests/box-proxies.test.ts:
@@ -32678,6 +32912,30 @@ modules:
             - isSleeping
             - replayBoxRecording
             - replayBoxCommands
+            - restore
+            - seekFrame
+            - snapshot
+            - step
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
+          typeOnly: false
+      exports: []
+    functions/tests/box-wake-slots.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - getLinearVelocity
+            - replayBoxCommands
+            - replayBoxRecording
             - restore
             - seekFrame
             - snapshot
@@ -36220,6 +36478,32 @@ modules:
             - ShapeDescriptor
           typeOnly: false
       exports: []
+    functions/tests/moving-beam-slider.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSpatialBeam
+            - createSparseSpatialBeam
+            - solveSpatialBeam
+            - stepSpatialBeam
+            - stepSparseSpatialBeam
+            - spatialBeamSlider
+            - spatialBeamCheckpoint
+            - restoreSpatialBeam
+            - spatialBeamResponse
+            - spatialBeamInertia
+            - serializeContinuum
+            - loadContinuum
+            - SpatialBeam
+            - SparseSpatialBeam
+            - SpatialBeamInput
+            - SpatialBeamSlider
+          typeOnly: false
+      exports: []
     functions/tests/multibody-acceleration.test.ts:
       externalDependencies:
         - bun:test
@@ -39006,6 +39290,21 @@ modules:
             - Scenario
           typeOnly: false
       exports: []
+    functions/tests/soft-axial-depth.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/pose.ts
+          imports:
+            - makePose
+            - pointToWorld
+          typeOnly: false
+        - file: functions/src/continuum/soft-axial-overlap.ts
+          imports:
+            - axialDepth
+          typeOnly: false
+      exports: []
     functions/tests/soft-axial-recovery.test.ts:
       externalDependencies:
         - bun:test
@@ -39843,6 +40142,27 @@ modules:
             - restoreScenario
             - removeBody
             - setPersistentLoad
+          typeOnly: false
+      exports: []
+    functions/tests/soft-patch-policy.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addSoftBody
+            - checksum
+            - createWorld
+            - createWasmSoftStepper
+            - getAngularVelocity
+            - getLinearVelocity
+            - softState
+            - stepSoftBodies
+            - SoftRecoveryOptions
           typeOnly: false
       exports: []
     functions/tests/soft-patch.test.ts:
@@ -44657,6 +44977,21 @@ modules:
             - stepSparseSpatialBeam
           typeOnly: false
       exports: []
+    examples/beam-slider.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSparseSpatialBeam
+            - setSpatialBeamSlider
+            - solveSparseSpatialBeam
+            - spatialBeamCheckpoint
+            - spatialBeamSlider
+            - stepSparseSpatialBeam
+            - SpatialBeamInput
+          typeOnly: false
+      exports: []
     examples/beam-spline.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -45347,6 +45682,19 @@ modules:
             - solidStressAt
             - solveSparseSolid
             - stepSparseSolid
+          typeOnly: false
+      exports: []
+    examples/moving-beam-slider.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSparseSpatialBeam
+            - stepSparseSpatialBeam
+            - spatialBeamSlider
+            - spatialBeamRotation
+            - SpatialBeamInput
           typeOnly: false
       exports: []
     examples/parallel.mjs:
@@ -46059,38 +46407,38 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 1132
-  totalSourceFiles: 1132
+  totalTypeScriptFiles: 1143
+  totalSourceFiles: 1143
   totalModules: 5
-  totalLinesOfCode: 271278
-  totalExports: 4589
+  totalLinesOfCode: 273522
+  totalExports: 4607
   entryRoots: 2
-  reachableFiles: 469
+  reachableFiles: 471
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
   runtimeCircularDeps: 1365
-  typeOnlyCircularDeps: 836
-  totalTypeOnlyImports: 767
+  typeOnlyCircularDeps: 828
+  totalTypeOnlyImports: 773
   noImporterFileCount: 6
   unusedExportsCount: 15
   circularDepsTruncated: true
   runtimeCyclicComponents: 4
   typeOnlyCyclicComponents: 21
   runtimeFilesInCycles: 43
-  typeOnlyFilesInCycles: 269
+  typeOnlyFilesInCycles: 271
   totalClasses: 33
-  totalInterfaces: 1003
-  totalFunctions: 2065
+  totalInterfaces: 1007
+  totalFunctions: 2074
   totalTypeGuards: 16
   totalEnums: 0
   totalConstants: 155
-  totalReExports: 1190
+  totalReExports: 1195
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 469
+  reachableCount: 471
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs
@@ -46102,7 +46450,7 @@ reachability:
   testOnly: []
 warnings:
   - >-
-    find_cycles: simple-cycle enumeration hit its safety cap (found 836 cycles / 2000001 backtracking steps) and stopped
+    find_cycles: simple-cycle enumeration hit its safety cap (found 828 cycles / 2000001 backtracking steps) and stopped
     early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This
     repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
     enumeration became impractical.

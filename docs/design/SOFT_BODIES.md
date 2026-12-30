@@ -324,7 +324,7 @@ Both engines separated these boxes with recovery enabled. Rapier produced differ
 
 Set `surfaceContacts.recovery.pairResponse` to `'rapier-normal'` for impulses along the mean patch normal or `'rapier-gradient'` for impulses along the individual vertex gradients. Both modes interpolate signed vertex distances along each segment or triangle to estimate its buried fraction. The constraint uses those fractions to distribute boundary forces to the vertices and, for a skin, to their host particles. The reported intersection measure, depth and centroid still come from exact convex clipping.
 
-The correction uses a 120 Hz spring with damping ratio 10. Set `maxPatchSpeed` to limit the largest bias-induced particle speed, in m/s, to a value other than 3. This cap replaces `pace` and `correction` for those pairs. Existing relative motion also contributes to the impulse. A patch can load just one side and change total momentum. A pair with no interior vertices can stay overlapped. Use the default `'balanced'` response for equal and opposite reactions. Recovery still requires closed convex surfaces.
+The correction uses a 120 Hz spring with damping ratio 10. Set `maxPatchSpeed` to override the largest bias-induced particle speed, in m/s. Its default depends on the [contact policy](#pressure-limits-and-local-contact-directions). Existing relative motion also contributes to the impulse. A patch can load just one side and change total momentum. A pair with no interior vertices can stay overlapped. Use the default `'balanced'` response for equal and opposite reactions. Recovery still requires closed convex surfaces.
 
 The [patch tests](../../functions/tests/soft-patch.test.ts) compare all particle velocities on both sides with [192 first steps](../../functions/tests/fixtures/rapier-soft-patch.json) from Rapier JS 0.21.0. Use the setup above with a single internal iteration, zero extra particle iterations, `overlapPatchConstraints = 1`, `overlapConstraintPace = 1` and both values of `overlapNormalPush`. Vary the separation (0.8, 0.96 and 0.995 m), smaller half-width (0.175 and 0.3 m), which side is narrower, left-side pinning, dimension and recovery pace (0.1 and 0.5). Peak component differences are below 0.000002 m/s. This comparison covers the first response from rest. It does not establish agreement after the surfaces deform.
 
@@ -347,7 +347,7 @@ For an independent geometry check, intersect a ball of radius 0.5 m at the origi
 
 #### Patch reaction on a rigid support
 
-Use `surfaceContacts.recovery.rigidResponse` to select `'rapier-normal'` or `'rapier-gradient'` independently from `pairResponse`. The default is `'balanced'`. The two patch modes use signed distances to a finite ball, a half-space or a convex polytope. Cylinders, capsules and cones retain their balanced volume response. The patch applies the opposing resultant **and** the moment of the particle impulses about the rigid center of mass. The `rigidOverlaps` report covers that correction alone. Add the impulses in `surfaceContacts` when measuring the total reaction.
+Use `surfaceContacts.recovery.rigidResponse` to select `'rapier-normal'` or `'rapier-gradient'` independently from `pairResponse`. The default is `'balanced'`. The two patch modes use signed distances to a ball, a half-space, a convex polytope, a capsule, a cylinder or a cone. The patch applies the opposing resultant **and** the moment of the particle impulses about the rigid center of mass. The `rigidOverlaps` report covers that correction alone. Add the impulses in `surfaceContacts` when measuring the total reaction.
 
 After the pressure update, contact rows limit approach without a second correction for buried depth. In 2D the response uses supporting edge directions and the two ends of a segment across a disk tangent. An unbounded 3D plane uses the patch alone. This reproduces a measured difference on a support moving at 0.8 m/s. For a 3 mm overlap the narrow box's leading corners reach 0.8 m/s against a finite solid but only 0.051 to 0.103 m/s against the plane.
 
@@ -365,6 +365,37 @@ On a direct 3D mesh a sphere can touch several facets at one edge. Reject intern
 The 20 remaining differences occur on spatial side contacts and curved support features. Changing the number or order of those contacts can alter the torque even at fixed overlap volume. These measurements do not establish long-run stability or matching friction on rolling supports.
 
 The [rotated-surface controls](../../functions/tests/fixtures/rapier-sphere-sites.csv) add 192 three-dimensional trials. Rotate the soft box around X by 0.17 rad and use sphere radii 0.24, 0.35, 0.5 and 0.8 m. All 128 fixed and dynamic cases and 58 of the 64 moving support cases match within the same tolerance. The six remaining differences are below 0.22 m/s with a prescribed velocity of 0.7 m/s.
+
+#### Pressure limits and local contact directions
+
+Use `surfaceContacts.recovery.patchConstraints` with either Rapier response. It selects a speed limit for both kinds of pressure patch. On rigid supports it also controls the local velocity constraints. Two overlapping deformable shells use one pressure row with no extra local rows. The balanced responses keep their existing correction.
+
+| Setting | Opposing local contact on a rigid support | Default limit in m/s |
+| --- | --- | --- |
+| `'keep'` | Keep the collision normal | `pace * overlapConstraintPace` |
+| `'stand-down'` (PhysJS default) | Omit the contact | 3 |
+| `'along-normal'` | Keep the material point and redirect the reaction along the pressure normal | 3 |
+
+`overlapConstraintPace` is a nonnegative multiplier, default 1. Set `maxPatchSpeed` for an absolute override in all three settings. Zero removes the bias. Neither limit clamps incoming velocity or the separate local reactions. Planar contacts transverse to the escape direction remain suppressed. The spatial direction comes from the pressure gradient, falling back to the integrated overlap normal when the gradient vanishes.
+
+The [policy tests](../../functions/tests/soft-patch-policy.test.ts) compare both steppers against 576 [Rapier JS 0.21.0 deformable pairs](../../functions/tests/fixtures/rapier-policy-pairs.csv) and 576 [rigid support cases](../../functions/tests/fixtures/rapier-policy-pace.csv). The pairs vary the pressure law, pinned side, step settings, width and penetration. On the rigid test use 1/120 s, one internal sweep, a stationary or mobile unit box and a deformable box with half-width 0.195 m offset by 0.055 m in Y. Vary the recovery speed from 0.125 to 1.25 m/s and the multiplier from 0 to 2. The contact policy changes the default limit even when no local row is active.
+
+All deformable pairs, all 288 planar supports and 212 of 288 spatial supports agree on the first step within 0.000002 m/s and rad/s. All 76 spatial differences occur on the deeper overlap, with maximum component error below 0.792. Side contact ordering, direction and the set of retained points still differ. A separate cap contact on a cylinder verifies that redirecting a row leaves its nodes, weights and world contact point unchanged.
+
+#### Patch reaction on an axial support
+
+For a capsule measure distance from the central segment. For a cylinder or cone use the nearer of the side and the cap in an axial section, including the rim and tip. The local origin of a PhysJS cone lies a quarter of its height above the base. By default a spatial contact opposing the total pressure direction stands down so that a cap impulse cannot cancel the overlap correction. A perpendicular contact can still carry load. Balanced recovery continues to use integrated volumes.
+
+The [axial trials](../../functions/tests/fixtures/rapier-axial-patch.csv) use radius 0.5 m, half-height 0.33 m and fixed, dynamic or moving supports at 120 Hz. Set the PhysJS cone offset to (0, −0.165, 0) m to align its base with the native cone. Each particle has mass 1 kg. Set the rigid mass to the total particle mass and each principal inertia to that mass times 1/6 m². The [tests](../../functions/tests/soft-rigid-patch.test.ts) check all particle velocities and rigid velocities and spins on both backends. The component tolerance is 0.000002 m/s or rad/s.
+
+| Support | Within tolerance of Rapier JS 0.21.0 | Peak absolute difference below |
+| --- | ---: | ---: |
+| Planar capsule | 72 of 72 | 0.000001 |
+| Spatial capsule | 64 of 72 | 0.250001 |
+| Cylinder | 52 of 72 | 0.364 |
+| Cone | 46 of 72 | 2.11 |
+
+The remaining capsule discrepancies occur on prescribed motion. Near a cone base, local contact points and their weights can change the impulse appreciably even when the pressure result agrees. For example, at X = 0.53 m with the narrow box lowered by 0.16 m the fixed cone gives a peak component difference above 2 m/s. The tests check both linear and angular momentum for the free configurations. The separated cone cases check zero contacts and unchanged motion.
 
 ### Capsule, cylinder and cone measurements
 

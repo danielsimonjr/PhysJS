@@ -64,7 +64,19 @@ function fork(s: Model): Model {
       separationHistory: s.separationHistory.slice(),
       slidingHistory: s.slidingHistory.slice(),
     };
-  return { ...s, ...motion };
+  const state = s.sliderState;
+  return {
+    ...s,
+    ...motion,
+    ...(state && {
+      sliderState: {
+        ...state,
+        previous: state.previous.slice(),
+        target: state.target.slice(),
+        multipliers: state.multipliers.slice(),
+      },
+    }),
+  };
 }
 
 const triple = (v: Float64Array, i: number) => Array.from(v.subarray(i, i + 3));
@@ -120,6 +132,8 @@ export function adaptiveSpatial(
     if (s.interfaces.some((c) => c.sliding?.memory === 'one-step'))
       throw new RangeError('One-step sliding friction requires fixed time steps');
   }
+  if ('sliderState' in s && s.sliderState?.guides.some((g) => g.rule === 'chrono-10'))
+    throw new RangeError('Sampled sliders require fixed time steps');
   const freeRotations = new Uint8Array(s.rotation.length / 4);
   for (const i of s.free) {
     if (s.prescribed[i] !== 0) throw new RangeError('Prescribed motion requires fixed axes');
@@ -257,6 +271,11 @@ export function adaptiveSpatial(
   }
   function stage(work: Model, h: number, t: number, report: AdaptiveStepReport) {
     for (let i = 0; i < s.prescribed.length; i++) work.prescribed[i] = targetAt(i, t);
+    if ('sliderState' in work && work.sliderState && 'sliderState' in s && s.sliderState) {
+      const { previous, target } = s.sliderState;
+      for (let i = 0; i < target.length; i++)
+        work.sliderState.target[i] = (1 - t / dt) * previous[i]! + (t / dt) * target[i]!;
+    }
     report.solves++;
     if (work.type === 'spatial-beam') stepSpatialBeam(work, h, newton);
     else if (work.type === 'sparse-spatial-beam') stepSparseSpatialBeam(work, h, newton);
@@ -395,6 +414,10 @@ export function adaptiveSpatial(
     return work;
   }
   function commit(accepted: Model) {
+    if ('sliderState' in s && s.sliderState && 'sliderState' in accepted && accepted.sliderState) {
+      s.sliderState.previous.set(accepted.sliderState.previous);
+      s.sliderState.multipliers.set(accepted.sliderState.multipliers);
+    }
     s.rotation.set(accepted.rotation);
     s.plasticHistory.set(accepted.plasticHistory);
     s.previousTarget.set(accepted.previousTarget);

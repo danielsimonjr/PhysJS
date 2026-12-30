@@ -1,3 +1,4 @@
+import { validateSliderPose } from './beam-slider';
 import { fields, scalar } from './common';
 import { readValue } from '../world/validate';
 import { validateCosseratHistory } from './cosserat';
@@ -28,6 +29,9 @@ export interface SpatialBeamCheckpoint extends Values {
   /** Independent centroidal gravity fields for members with mass offsets. */
   readonly gravity?: readonly number[];
   readonly previousGravity?: readonly number[];
+  readonly sliderTarget?: readonly number[];
+  readonly previousSlider?: readonly number[];
+  readonly sliderMultipliers?: readonly number[];
 }
 
 // Keep a canonical representation of the immutable assembly. Both dense
@@ -43,6 +47,7 @@ function reference(s: Model) {
     s.eccentric && Array.from(s.eccentric.firstMoments),
     ...(s.bushings?.length ? [s.bushings] : []),
     ...(s.rotaryRule === 'chrono-10' ? [s.rotaryRule] : []),
+    ...(s.sliderState ? [s.sliderState.guides] : []),
   ]);
 }
 
@@ -54,6 +59,11 @@ export function spatialBeamCheckpoint(s: Model): SpatialBeamCheckpoint {
     reference: reference(s),
     time: s.time,
     ...data,
+    ...(s.sliderState && {
+      sliderTarget: Array.from(s.sliderState.target),
+      previousSlider: Array.from(s.sliderState.previous),
+      sliderMultipliers: Array.from(s.sliderState.multipliers),
+    }),
     ...(s.eccentric && {
       gravity: Array.from(s.eccentric.gravity),
       previousGravity: Array.from(s.eccentric.previousGravity),
@@ -69,6 +79,7 @@ function validate(s: Model, c: SpatialBeamCheckpoint, expected: string) {
     'reference',
     'time',
     ...buffers,
+    ...(s.sliderState ? ['sliderTarget', 'previousSlider', 'sliderMultipliers'] : []),
     ...(s.eccentric ? ['gravity', 'previousGravity'] : []),
   ]);
   if (c.version !== 1 || c.reference !== expected)
@@ -89,8 +100,15 @@ function validate(s: Model, c: SpatialBeamCheckpoint, expected: string) {
       if (data.prescribed[j] || data.previousTarget[j])
         throw new RangeError('Checkpoint prescribed motion requires fixed axes');
   }
+  const sliders = s.sliderState && {
+    previous: read('previousSlider', s.sliderState.previous.length),
+    target: read('sliderTarget', s.sliderState.target.length),
+    multipliers: read('sliderMultipliers', s.sliderState.multipliers.length),
+  };
+  if (sliders) validateSliderPose(s, data.displacement, data.rotation, sliders.previous);
   return {
     data,
+    sliders,
     gravity: s.eccentric && read('gravity', 3),
     previousGravity: s.eccentric && read('previousGravity', 3),
   };
@@ -98,11 +116,16 @@ function validate(s: Model, c: SpatialBeamCheckpoint, expected: string) {
 
 /** Restore a same-reference checkpoint atomically, allowing dense/sparse transfer. */
 export function restoreSpatialBeam(s: Model, checkpoint: SpatialBeamCheckpoint): void {
-  const { data, gravity, previousGravity } = validate(s, checkpoint, reference(s));
+  const { data, gravity, previousGravity, sliders } = validate(s, checkpoint, reference(s));
   for (const key of buffers) s[key].set(data[key]);
   if (s.eccentric && gravity && previousGravity) {
     s.eccentric.gravity.set(gravity);
     s.eccentric.previousGravity.set(previousGravity);
+  }
+  if (sliders && s.sliderState) {
+    s.sliderState.previous.set(sliders.previous);
+    s.sliderState.target.set(sliders.target);
+    s.sliderState.multipliers.set(sliders.multipliers);
   }
   s.time = checkpoint.time;
 }

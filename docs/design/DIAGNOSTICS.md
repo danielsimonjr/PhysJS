@@ -371,7 +371,7 @@ const { pairEvents } = replayBoxRecording(data, {
 for (const { frame, event } of pairEvents) console.log(frame, event.type);
 ```
 
-The optional `preSolve` predicate can veto a solid contact when either shape has enabled the switch. Keep it pure because continuous collision detection can run trial steps. Native callback code is absent from the recording. PhysJS cannot recreate native manifold edits. The [planar](../../functions/tests/fixtures/subscriptions.b2rec) and [spatial](../../functions/tests/fixtures/subscriptions.b3rec) captures enter and leave a solid contact and a sensor simultaneously, then return with different subscriptions. The [tests](../../functions/tests/box-shapes.test.ts) match native begin and end counts and verify that a veto leaves the sensor report intact. Box2D body-wide contact edits affect the shapes attached at that command. Wake-touching uses current solid contact manifolds, so the set of neighbors may differ from a retained native contact list.
+The optional `preSolve` predicate can veto a solid contact when either shape has enabled the switch. Keep it pure because continuous collision detection can run trial steps. Native callback code is absent from the recording. PhysJS cannot recreate native manifold edits. The [planar](../../functions/tests/fixtures/subscriptions.b2rec) and [spatial](../../functions/tests/fixtures/subscriptions.b3rec) captures enter and leave a solid contact and a sensor simultaneously, then return with different subscriptions. The [tests](../../functions/tests/box-shapes.test.ts) match native begin and end counts and verify that a veto leaves the sensor report intact. Box2D body-wide contact edits affect the shapes attached at that command. Default wake-touching uses current solid contact manifolds. [Ordered sleep](#body-changes-and-box2d-waketouching) also preserves native allocation order for separated pairs.
 
 ### Contact subscriptions across steps
 
@@ -521,6 +521,27 @@ Box2D passes the lower shape slot first. Box3D passes the target before the movi
 The [tests](../../functions/tests/box-admission.test.ts) replay four lanes of 0.25 m circles or spheres, one 10 ms step at a time. Each dynamic shape approaches at 0.5 m/s. The [Box2D 3.2.0](../../functions/tests/fixtures/admission-b2.csv) and [Box3D 0.1.0](../../functions/tests/fixtures/admission-b3.csv) controls use the alternating gate above. Step three separates each pair by another 4 cm, step five by 70 cm. Step eight disables and re-enables two bodies. Step nine shifts the other two lanes by 5 cm.
 
 Both native engines made 15 decisions over ten frames, compared with 68 calls when reevaluating at detection and allocation. The latter changed some speeds by 0.5 m/s. With Box callback timing both steppers matched every decision and capacity across construction, pending moves and populated starts. Position and velocity errors stayed below 0.1 µm and 0.1 µm/s. The native 5 cm manifold recycle distance also retained two contacts at the 4 cm displacement. Ordinary PhysJS transition reports instead agree with the [planar](../../functions/tests/fixtures/admission-fresh-b2.csv) and [spatial](../../functions/tests/fixtures/admission-fresh-b3.csv) zero-recycling controls, which end those two touches at step three and begin them again at four. Filter decisions, allocations and body motion stayed identical in those controls.
+
+#### Fresh Box3D sphere contacts
+
+A Box3D broadphase contact can remain allocated without a manifold. For a fresh sphere/sphere or capsule/sphere pair, a positive gap prevents the contact from waking a sleeping body in ordered replay. Parallel capsules can still have speculative points. A retained moving contact can bridge a short gap when recycling is active.
+
+With `contactCallbacks: 'box'`, the Box3D friction and restitution mixers run before the subscribed `preSolve` decision. Fresh sphere pairs with a gap skip all three callbacks. A veto prevents the contact and its wake transfer. Keep these functions pure. Native recordings do not include the callback code.
+
+```ts
+const playback = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  contactSubscriptions: 'creation',
+  contactCallbacks: 'box',
+  sleepOrder: 'box',
+  reportContactEvents: true,
+  frictionCallback: () => 0,
+  restitutionCallback: () => 0,
+  preSolve: (contact) => Math.round(contact.points[0]!.position[1] / 3) !== 3,
+});
+```
+
+The [five-lane controls](../../functions/tests/fixtures/fresh-round.csv) put one body of each pair to sleep and move the other transversely at 0.02 m/s. At a 1 cm gap the sphere and mixed pairs stay asleep while a capsule pair wakes. Of two tangent sphere pairs only the accepted one wakes. Frame 3 moves both separated sphere pairs to tangency. The [tests](../../functions/tests/box-fresh-round.test.ts) match all 45 callback invocations by lane and frame, 10 transitions and 57 move slots in creation and loaded runs, including restarts between TypeScript and WASM. Recycling and CCD are off. Differences below floating-point resolution at tangency, solver-generated patches across triangles and callback interleaving between native workers are outside this comparison.
 
 #### Box3D compound contact lifetime
 
@@ -1174,7 +1195,17 @@ const replay = replayBoxRecording(bytes, {
 });
 ```
 
-Without an ordered constraint graph, this wake command uses retained creation-time pairs when available and otherwise falls back to the touch cache. Default replay keeps its geometric wake query. A custom filter, speculative manifold or missing pre-image pair history can alter the result. When restarting before deletion, save the original body and shape bindings. The final maps omit removed objects.
+For Box2D’s explicit wake command alone, `sleepOrder: 'box'` can also run with the ordinary solver. The recording importer reads each body’s contact links, including allocated pairs that never touched, to recover their age after slot reuse. Newly created pairs follow the survivors. A disabled body or a changed filter can remove a pair before the next detection. Turning the filter back on creates a new allocation only when detection runs.
+
+```ts
+const playback = replayBoxRecording(bytes, { sleepOrder: 'box' });
+const state = playback.sweepStateHistory.get(frame);
+const residentPairs = state?.sleep?.wakeContacts?.pairs;
+```
+
+Keep `state` when restarting. With creation-time subscriptions, `contactHistory` holds these pairs instead. With ordered constraints, the world graph does. A per-detection custom filter cannot authorize a separated broadphase candidate unless contact tracking was requested. In that case use the full settings above for allocation-time filtering. A sleep-only checkpoint from an older version can retain just geometric overlaps before its next detection. Default replay keeps its geometric wake query. When restarting before deletion, save the original body and shape bindings. The final maps omit removed objects.
+
+The [slot-reuse tests](../../functions/tests/box-wake-slots.test.ts) keep four balls 4 cm from a common fixed anchor. A fifth at 30 cm stays unpaired. After disabling and re-enabling body 3, [Box2D reports](../../functions/tests/fixtures/wake-slots.csv) bodies 3, 5, 4 and 2 in that order. Masking body 4 leaves 3, 5 and 2. Restoring the mask leaves the same three bodies for the command immediately preceding detection. The next call wakes 4, 3, 5 and 2. TypeScript and WASM match all 42 move slots, contact capacities and 90 peer speeds within 10⁻⁷ m/s from creation and a loaded image. These checks run with ordered constraints, with creation subscriptions alone and with neither.
 
 The [native controls](../../functions/tests/box-body-wake.test.ts) use a fixed anchor, five distance-jointed pairs and a 0.125 m/s impulse on each remote peer with waking disabled. [Box2D](../../functions/tests/fixtures/body-wake-b2.csv) wakes six bodies on the explicit call, including a pair across a 4 cm gap. Disabling the anchor wakes only four in both engines. Destruction wakes eight, starting with the two sets connected by joints. The final two groups occur in opposite orders in [Box3D](../../functions/tests/fixtures/body-wake-b3.csv) and Box2D after the proxy rebuild. Separately, re-enabling link 2 of a sleeping four-body chain yields move order 2, 1, 4, 3, and destroying it yields 1, 4, 3. In a [second mobile run](../../functions/tests/fixtures/body-wake-parked-b2.csv), disable both middle links and destroy link 2. Bodies 1 and 4 still share their original sleeping set, so both wake, even though no joint path remains. Across 72 frames, TypeScript and WASM match the awake sets and all 238 move slots. Peer speed differences stay under 1.2e-6 m/s in the planar anchor case and 1e-7 m/s elsewhere. The tests also resume across steppers with a link disabled or the anchor still attached.
 

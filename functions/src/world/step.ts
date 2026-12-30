@@ -45,6 +45,7 @@ import {
   recoveryPeriod,
   cachedConstraintInertia,
   mixContactPatches,
+  retainedContactPatch,
   solveRows,
   type StepHooks,
   type PairProjector,
@@ -262,7 +263,11 @@ function collisionPlan(world: World, hooks?: StepHooks, initiators?: ReadonlySet
     initiators,
     true,
     undefined,
-    { hooks, held: hooks?.[allocatedContacts]?.(world) }
+    {
+      hooks,
+      boxPlaneEnvelope: hooks?.nscContact?.boxPlaneEnvelope,
+      held: hooks?.[allocatedContacts]?.(world),
+    }
   );
   return { start, plan };
 }
@@ -419,7 +424,14 @@ export function beginStep(
   }
   if (!deferLocks) applyLocks();
   beforeConstraints?.();
-  wakeTouched(world, [...solving, ...jointLinks(world), ...(activation?.links ?? [])]);
+  // A one-pass Box3D solve can still contain rejected candidates, e.g.
+  // a fresh sphere pair separated by less than the speculative margin.
+  // A retained moving patch remains eligible, just as in the solver.
+  const links =
+    !collision.selected && world.dims === 3 && isOrdered(hooks?.contactResponse)
+      ? solving.filter((m) => overrides.get(m)?.[retainedContactPatch] !== false)
+      : solving;
+  wakeTouched(world, [...links, ...jointLinks(world), ...(activation?.links ?? [])]);
   if (!collision.selected) updateTouching(world, manifolds);
   const solve = prepareConstraints(
     world,

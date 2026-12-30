@@ -64,6 +64,9 @@ function fork(s: Model): Model {
       ...s,
       ...motion,
       previousPressure: s.previousPressure.slice(),
+      ...(s.surfaceState && {
+        surfaceState: { ...s.surfaceState, previous: s.surfaceState.previous.slice() },
+      }),
       separationHistory: s.separationHistory.slice(),
       slidingHistory: s.slidingHistory.slice(),
     };
@@ -449,6 +452,8 @@ export function adaptiveSpatial(
       s.eccentric.previousGravity.set(accepted.eccentric.previousGravity);
     if ('interfaces' in s && 'interfaces' in accepted) {
       s.previousPressure.set(accepted.previousPressure);
+      if (s.surfaceState && accepted.surfaceState)
+        s.surfaceState.previous.set(accepted.surfaceState.previous);
       s.separationHistory.set(accepted.separationHistory);
       s.slidingHistory.set(accepted.slidingHistory);
 

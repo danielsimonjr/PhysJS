@@ -1,3 +1,19 @@
+import {
+  surfaceState,
+  surfaceLaw,
+  type SpatialSurfaceState,
+  type SpatialShellSurfaceLoad,
+} from './spatial-surface';
+export {
+  setSpatialShellSurfaceScale,
+  spatialShellSurfaceResponse,
+  sparseSpatialShellSurfaceResponse,
+  type ShellHydrostaticLoad,
+  type SpatialShellSurfaceLoad,
+  type SpatialSurfaceState,
+  type SpatialSurfaceResponse,
+  type SparseSpatialSurfaceResponse,
+} from './spatial-surface';
 import { faceLaw, faceTies, type SpatialFaceTie, type SpatialFaceTies } from './spatial-face-tie';
 import {
   readSphereContact,
@@ -127,6 +143,8 @@ export interface SpatialShellOptions extends Omit<ShellOptions, 'nodes' | 'eleme
   readonly interfaces?: readonly CohesiveInterface[];
   /** Attach points at signed offsets from moving triangles. */
   readonly faceTies?: readonly SpatialFaceTie[];
+  /** Distributed pressures, tractions and moments at material sections. */
+  readonly surfaceLoads?: readonly SpatialShellSurfaceLoad[];
   /** Automatic contact across nonincident thickened midsurfaces, frictionless by default. */
   readonly selfContact?: ShellSelfContact;
   /** Optional rigid spheres integrated with the panels. */
@@ -160,6 +178,7 @@ interface Panel {
 export interface SpatialShell extends SpatialState {
   readonly type: 'spatial-shell';
   readonly faceState?: SpatialFaceTies;
+  readonly surfaceState?: SpatialSurfaceState;
   readonly elements: readonly Panel[];
   /** Follower pressure in Pa, one value per element. Positive follows the current normal. */
   readonly pressure: Float64Array;
@@ -312,6 +331,7 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
     'selfContact',
     'sphereContact',
     'faceTies',
+    'surfaceLoads',
   ]);
   const { nodes, elements } = options;
   if (!Array.isArray(nodes) || nodes.length < 4)
@@ -433,6 +453,7 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
   return {
     ...state,
     ...cohesive,
+    ...(options.surfaceLoads !== undefined && surfaceState(state, panels, options.surfaceLoads)),
     ...(options.faceTies !== undefined && faceTies(state, options.faceTies)),
     ...(contact && { selfContact: contact }),
     ...(spheres && { sphereContact: spheres }),
@@ -952,7 +973,9 @@ function law(s: Model, contactStep?: number): SpatialLaw<SpatialShellElementResp
   };
   return {
     ...(s.faceState && { constraints: faceLaw(s, s.faceState) }),
+    ...(s.surfaceState && { wrenches: surfaceLaw(s, s.surfaceState) }),
     residualOnly: !!(
+      s.surfaceState ||
       s.slidingHistory.length ||
       s.selfContact?.friction ||
       s.selfContact?.normalDamping ||
@@ -1003,6 +1026,7 @@ function law(s: Model, contactStep?: number): SpatialLaw<SpatialShellElementResp
       if (work.lastContact) s.lastContact = work.lastContact;
       if (work.lastSphereContact) s.lastSphereContact = work.lastSphereContact;
       s.previousPressure.set(s.pressure);
+      if (s.surfaceState) s.surfaceState.previous.set(s.surfaceState.target);
     },
   };
 }

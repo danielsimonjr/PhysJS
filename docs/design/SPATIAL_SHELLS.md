@@ -2,6 +2,8 @@
 
 Use `spatial-shell` for an isotropic or laminated shell that can rotate through large angles and deform in its own plane. Each four-node panel carries a rotating material frame at its corners. The membrane strain, curvature and transverse shear depend on the current geometry. Pressure follows the current normal and changes with the exposed area.
 
+Use [distributed surface loads](SPATIAL_SURFACE_LOADS.md) for hydrostatic head, corner pressures, tractions and distributed couples on the midsurface or at a rotating material depth.
+
 Use a [point-to-triangle tie](FACE_TIES.md) to attach a payload at a signed offset and transfer its moment through three moving corners.
 
 Use [rotation-free triangles](TRIANGLE_SHELLS.md) for thin sheets meshed with triangles, including initially folded and laminated panels.

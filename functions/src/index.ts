@@ -69,6 +69,7 @@ export type {
   ContactEventThresholds,
   ColliderHandle,
   ColliderRecord,
+  ChainCornerPolicy,
   ChainHandle,
   ChainRecord,
   VoxelBlock,

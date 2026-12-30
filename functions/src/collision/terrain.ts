@@ -1,6 +1,7 @@
 /** Construct reusable collider arrays for addColliders or scenario assets. */
 import type {
   BodyHandle,
+  ChainCornerPolicy,
   ColliderDescriptor,
   ColliderHandle,
   NumericInput,
@@ -13,6 +14,7 @@ import {
   setColliderShapes,
   type ColliderShapeEdit,
 } from '../world/colliders';
+import { checkCornerPolicy } from './chain';
 import { validateShape } from './shapes';
 
 /** Shared settings for collision surfaces. */
@@ -26,11 +28,14 @@ export type SurfaceOptions = Omit<
   | 'ghostBefore'
   | 'ghostAfter'
   | 'oneSided'
+  | 'cornerPolicy'
 >;
 /** Settings for a chain of connected segments. */
 export interface ChainOptions extends SurfaceOptions {
   /** Keep the right side of each directed edge and suppress internal seam contacts. */
   readonly oneSided?: boolean;
+  /** Discrete contact ownership at shared vertices. Defaults to 'unique'. */
+  readonly cornerPolicy?: ChainCornerPolicy;
   /** Add a segment from the final vertex back to the first. */
   readonly closed?: boolean;
   /** Optional body-space neighbours beyond the ends of an open one-sided chain. */
@@ -77,6 +82,7 @@ export function chain2d(
   const { closed = false, oneSided = false, ghostBefore, ghostAfter, ...surface } = options;
   if ((ghostBefore !== undefined || ghostAfter !== undefined) && (closed || !oneSided))
     throw new RangeError('endpoint ghosts require an open one-sided chain');
+  checkCornerPolicy(options.cornerPolicy, oneSided);
   if (typeof oneSided !== 'boolean') throw new TypeError('oneSided must be boolean');
   if (typeof closed !== 'boolean') throw new TypeError('closed must be boolean');
   const p = points(vertices, 2, closed ? 3 : 2);
@@ -181,6 +187,7 @@ export function setTerrainGeometry(
       offset: d.offset !== undefined ? d.offset : segment ? [0, 0] : [0, 0, 0],
       rotation: d.rotation !== undefined ? d.rotation : segment ? [0] : [1, 0, 0, 0],
       ...(segment && { oneSided: d.oneSided !== undefined ? d.oneSided : false }),
+      ...(d.cornerPolicy !== undefined && { cornerPolicy: d.cornerPolicy }),
       ...(d.ghostBefore !== undefined && { ghostBefore: d.ghostBefore }),
       ...(d.ghostAfter !== undefined && { ghostAfter: d.ghostAfter }),
     };

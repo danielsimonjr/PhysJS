@@ -205,6 +205,7 @@ export function simplexPass(world: World, cache?: ContactSimplexCache) {
   function slot([a, b]: ContactPair): SimplexSlot | undefined {
     const A = a.record.shape,
       B = b.record.shape;
+    if (a.record.cornerPolicy === 'box2d' || b.record.cornerPolicy === 'box2d') return;
     const na = vertexCount(A),
       nb = vertexCount(B);
     // Spatial point/segment pairs have a direct analytical solution.

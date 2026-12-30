@@ -80,6 +80,7 @@ const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
   'fixInternalEdges',
   'contributesMass',
   'oneSided',
+  'cornerPolicy',
   'ghostBefore',
   'ghostAfter',
   'activeCollisionTypes',
@@ -953,6 +954,7 @@ export type ColliderShapeEdit = Pick<
   | 'fixInternalEdges'
   | 'contributesMass'
   | 'oneSided'
+  | 'cornerPolicy'
   | 'ghostBefore'
   | 'ghostAfter'
 > & { readonly handle: ColliderHandle; readonly density?: number };
@@ -968,6 +970,7 @@ const EDIT_KEYS = new Set([
   'fixInternalEdges',
   'contributesMass',
   'oneSided',
+  'cornerPolicy',
   'ghostBefore',
   'ghostAfter',
 ]);
@@ -1035,6 +1038,10 @@ function editedRecord(
       density: geometry.density === undefined ? previous.density : geometry.density,
       ...(contributesMass !== undefined && { contributesMass }),
       ...(oneSided !== undefined && { oneSided }),
+      ...(oneSided &&
+        previous.cornerPolicy &&
+        geometry.oneSided === undefined &&
+        geometry.cornerPolicy === undefined && { cornerPolicy: previous.cornerPolicy }),
     },
     previous
   );
@@ -1235,6 +1242,7 @@ function sameSegment(old: ColliderRecord, next: Omit<ColliderRecord, 'body'>) {
   return (
     a.type === 'segment2d' &&
     b.type === 'segment2d' &&
+    old.cornerPolicy === next.cornerPolicy &&
     old.previousTurn === next.previousTurn &&
     old.nextTurn === next.nextTurn &&
     old.offset?.every((v, k) => v === next.offset?.[k]) &&

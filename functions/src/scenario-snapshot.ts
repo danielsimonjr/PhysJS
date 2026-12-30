@@ -190,6 +190,9 @@ function checkChains(scene: LoadedScenario, bindings: LoadedScenario['chains'] |
       const { body, closed, vertices, handles } = record;
       if (
         typeof closed !== 'boolean' ||
+        (record.cornerPolicy !== undefined &&
+          record.cornerPolicy !== 'unique' &&
+          record.cornerPolicy !== 'box2d') ||
         !Array.isArray(vertices) ||
         vertices.some((v) => !Array.isArray(v) || v.length !== 2 || !v.every(Number.isFinite)) ||
         !Array.isArray(handles) ||
@@ -202,6 +205,7 @@ function checkChains(scene: LoadedScenario, bindings: LoadedScenario['chains'] |
         const c = colliders.byHandle.get(h);
         if (
           c?.parentChain !== handle ||
+          c.cornerPolicy !== record.cornerPolicy ||
           c.body !== body ||
           c.shape.type !== 'segment2d' ||
           !c.oneSided

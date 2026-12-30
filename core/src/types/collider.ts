@@ -11,10 +11,15 @@ export type ColliderHandle = number & { readonly __physjsBrand: 'ColliderHandle'
 /** An attached one-sided chain. Handles are unique within their world. */
 export type ChainHandle = number & { readonly __physjsBrand: 'ChainHandle' };
 
+/** How discrete contacts are assigned to adjacent one-sided segments. */
+export type ChainCornerPolicy = 'unique' | 'box2d';
+
 /** Body-local chain topology. Segment i starts at vertex i. */
 export interface ChainRecord {
   readonly body: BodyHandle;
   readonly closed: boolean;
+  /** Discrete contact ownership at shared vertices. Omitted for unique ownership. */
+  readonly cornerPolicy?: ChainCornerPolicy;
   readonly vertices: readonly (readonly number[])[];
   readonly ghostBefore?: readonly number[];
   readonly ghostAfter?: readonly number[];
@@ -43,6 +48,8 @@ interface InteractionSettings extends ContactEventThresholds {
   readonly combine?: MaterialRules;
   /** For segment2d only. The front faces right when travelling from vertex 0 to vertex 1. */
   readonly oneSided?: boolean;
+  /** Discrete one-sided chain contacts. 'box2d' allows both segments to report a corner. */
+  readonly cornerPolicy?: ChainCornerPolicy;
   /** Dimensionless rolling resistance using the larger contact radius. Includes twist in 3D. */
   readonly rollingResistance?: number;
   /** Maximum rolling angular impulse per unit normal impulse, metres. */
@@ -124,6 +131,7 @@ export type VoxelSettings = Omit<
   | 'massModel'
   | 'massOverride'
   | 'oneSided'
+  | 'cornerPolicy'
   | 'ghostBefore'
   | 'ghostAfter'
 >;

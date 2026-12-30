@@ -23,6 +23,8 @@ import {
 import { transport, getContactRecycleDistance } from './recycle';
 import { hasVoxelLinks } from './voxel-contact';
 import { contactFaces, acceptSurfaceContact } from './surface-contact';
+import { neg } from './vector';
+import { chainPatch } from './chain-patch';
 import { pairSkin, skinRoundoff } from './skin';
 import { sweepAndPrune, treePairs } from './broadphase';
 import { manifoldPoints, proximity } from './narrowphase';
@@ -145,8 +147,27 @@ export function testContact(
     }
     endContactSearch(work, simplex);
   }
-  if (
-    near.separation > limit ||
+  if (near.separation > limit) return;
+  let normal = near.normal;
+  const chainA =
+    a.record.cornerPolicy === 'box2d' && B.planar && b.record.shape.type !== 'segment2d';
+  const chainB =
+    b.record.cornerPolicy === 'box2d' && A.planar && a.record.shape.type !== 'segment2d';
+  if (chainA || chainB) {
+    const patch = chainA
+      ? chainPatch(a.record, A, B, near, true)
+      : chainPatch(b.record, B, A, near, false);
+    if (!patch) return;
+    normal = chainA ? patch.normal : neg(patch.normal);
+    const adjusted = { ...near, normal };
+    if (
+      !(chainA
+        ? acceptSurfaceContact(b.record, B, adjusted, false, a.record)
+        : acceptSurfaceContact(a.record, A, adjusted, true, b.record))
+    )
+      return;
+    clipped = patch.points;
+  } else if (
     !acceptSurfaceContact(a.record, A, near, true, b.record) ||
     !acceptSurfaceContact(b.record, B, near, false, a.record)
   )
@@ -163,17 +184,22 @@ export function testContact(
           const effective = depth + skin;
           return {
             position,
-            depth: Math.abs(effective) <= slack ? 0 : Math.max(-margin, effective),
+            depth:
+              Math.abs(effective) <= slack
+                ? 0
+                : (chainA || chainB) && geometric.length > 1
+                  ? effective
+                  : Math.max(-margin, effective),
           };
         });
-  const [nx, ny, nz] = near.normal;
+  const [nx, ny, nz] = normal;
   return {
     colliderA: a.handle,
     colliderB: b.handle,
     bodyA: a.record.body,
     bodyB: b.record.body,
     normal: [nx!, ny!, planar ? 0 : nz!],
-    points: planar ? planarPoints(points) : points,
+    points: planar && !chainA && !chainB ? planarPoints(points) : points,
   };
 }
 

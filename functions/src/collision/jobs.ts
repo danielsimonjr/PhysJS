@@ -159,8 +159,40 @@ export function readCollisionResult(
       const depth = values[k + 3]!;
       // Witness positions and bounding radii describe the unpadded shapes.
       const geometric = Math.abs(depth - skin);
+      if (depth < -pairMargin(a, b, job.margin)) {
+        const companion = (chain: typeof a, solid: typeof b) =>
+          chain.record.cornerPolicy === 'box2d' &&
+          !['circle', 'segment2d', 'halfSpace2d'].includes(solid.record.shape.type);
+        if (!job.planar || count !== 2 || !(companion(a, b) || companion(b, a)))
+          throw new RangeError('invalid contact point');
+        if (p === 0) {
+          // A narrow endpoint clip can place both points beyond the
+          // admission margin. Only a fresh local patch can prove that
+          // this happened, so check these exceptional replies in full.
+          const expected = testContact(job.pairs[i]!, job.margin, true);
+          if (
+            !expected ||
+            expected.points.length !== 2 ||
+            expected.normal.some((x, d) => x !== normal[d]) ||
+            expected.points.some(
+              (point, j) =>
+                point.depth !== values[k + 4 * j + 3] ||
+                point.position.some((x, d) => x !== values[k + 4 * j + d])
+            )
+          )
+            throw new RangeError('invalid clipped contact patch');
+          return expected;
+        }
+        // A second endpoint can be farther from the plane. Midpoint
+        // projection halves the change in depth along the contact normal.
+        const first = points[0]!;
+        const along =
+          normal[0] * (values[k]! - first.position[0]) +
+          normal[1] * (values[k + 1]! - first.position[1]);
+        if (Math.abs(Math.abs(along) - (first.depth - depth) / 2) > slack)
+          throw new RangeError('invalid clipped contact point');
+      }
       if (
-        depth < -pairMargin(a, b, job.margin) ||
         geometric > span + slack ||
         (job.planar && values[k + 2] !== 0) ||
         Math.hypot(values[k]! - x, values[k + 1]! - y, values[k + 2]! - z) > extent + geometric / 2

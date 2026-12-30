@@ -374,9 +374,43 @@ For reusable scenario descriptors or independent edges, `chain2d(vertices, optio
 
 [Captured data](../../functions/tests/fixtures/box2d-chain.json) and [regressions](../../functions/tests/owned-chain.test.ts) cover an open line and square loops of both windings. The native Box2D 3.2.0 run used an identity static body in a separate default world per chain. `b2CreateChain` received the listed points, explicit open ghosts and one default surface material per segment with friction `0.1f * (i + 1)`. The run checked `b2Chain_GetSegments`, `b2Shape_GetParentChain`, `b2Chain_GetSurfaceMaterial` and handle invalidation after `b2DestroyChain`. The tests use recorded numbers, so running them requires no native engine.
 
-For the listed circle centres, `b2CollideChainSegmentAndCircle` used radius 0.25 m and the identity transform. Each contact row records the segment index and the x and y components of its normal. PhysJS matches distinct normals within 10⁻⁶ and the 0.05 m penetration within 10⁻⁷ m. The incoming segment owns an exact flat seam. In an inward corner both useful face normals remain. At an outward corner Box2D produced the same radial normal twice. PhysJS splits the outward directions at the bisector and emits that normal once.
+For the listed circle centres, `b2CollideChainSegmentAndCircle` used radius 0.25 m and the identity transform. Each contact row records the segment index and the x and y components of its normal. PhysJS matches distinct normals within 10⁻⁶ and the 0.05 m penetration within 10⁻⁷ m. The incoming segment owns an exact flat seam. In an inward corner both useful face normals remain. At an outward corner Box2D produced the same radial normal twice. The default PhysJS policy splits the outward directions at the bisector and emits that normal once.
 
 For each front sign `s`, the native run cast from `[1, s]` through displacement `[0, -2*s]` using `b2World_CastRayClosest` and `b2World_CastShape` with a single-point proxy of radius 0.25 m. Both engines returned ray fraction 0.5 and missed from the reverse side. The native shape fraction was 0.3774999976. PhysJS reports first touch at 0.375, 5 mm earlier along this 2 m path.
+
+#### Independent Box2D corner contacts
+
+The default `cornerPolicy: 'unique'` gives one segment ownership of a shared radial contact. To let each segment report contacts independently, use `cornerPolicy: 'box2d'` on `addChain`, on `chain2d` with `oneSided: true`, or on individual one-sided segment descriptors. This matters when each edge has its own contact events, material or solver filter.
+
+```ts
+import { addBody, addChain, addCollider, createWorld, findContacts, setChainVertices } from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2, gravity: [0, 0], solver: { contactMargin: 0.02 } });
+const base = addBody(world, { type: 'static' });
+const path = [[-2, 0], [0, 0], [0, 2]];
+const corner = addChain(world, base, path, {
+  ghostBefore: [-4, 0], ghostAfter: [0, 4], cornerPolicy: 'box2d',
+});
+const ball = addBody(world, { type: 'dynamic', position: [0.12, -0.16] });
+addCollider(world, ball, { density: 1, shape: { type: 'circle', radius: 0.25 } });
+console.log(findContacts(world).length); // 2 with the same radial normal
+setChainVertices(world, corner, path, { cornerPolicy: 'unique' });
+console.log(findContacts(world).length); // 1
+```
+
+A policy edit keeps segment handles, wakes affected supports and invalidates the old contact geometry and impulses. Omit the policy during an edit or splice to preserve it. The setting also works in JSON/YAML chain assets and survives checkpoints.
+
+- **Circles** use independent projections onto both adjacent edges. Both can accept the same outward radial normal. A collinear seam still assigns the endpoint to the incoming segment.
+- **Capsules and convex polygons** use the support directions allowed by the neighbouring faces. Flat and inward junctions favour the segment normal. At convex turns, an exposed polygon face can supply the reference plane. Like Box2D 3.2.0 the calculation uses a 0.01 sine tolerance and a 0.5 mm core distance threshold in metre units.
+- **Contact points** keep the ends of the clipped edge, deepest first. A zero-width clip can produce two coincident points. A rounded vertex meeting a chain vertex can use the chain endpoint directly. The margin tests the closest core pair including radii and skins. Either or both clipped endpoints can then lie outside the margin. The worker receiver checks the change in depth against the midpoint offsets and locally verifies any patch whose two points both exceed the margin.
+- **Scope** covers discrete `findContacts`, solver contacts and sensors in both steppers and workers. Geometric overlap queries, ray and shape casts and continuous impact detection retain their usual ownership rules. These specialized pairs skip scene simplex caching. Exact-pose manifold recycling still applies. Set `solver.contactMargin` and the separate `findContacts` option `margin` to 0.02 m for the native speculative distance.
+
+The [325 recorded poses](../../functions/tests/fixtures/box2d-corners.csv) use 13 positions and orientations, five directed turns (−90°, 0°, 45°, 90° and 135°) and five shapes. Each zero-gravity world starts with a chain from (−2, 0) through the origin to the recorded outgoing endpoint. The outer ghosts extend each segment by its own length. Shape IDs 0 through 4 select a 0.25 m circle, a vertical capsule with 0.14 m core half-height and 0.11 m radius, a box of half extents (0.23, 0.15) m, a rounded box with core half extents (0.17, 0.09) m and 0.06 m radius, and the triangle (−0.25, −0.1), (0.25, −0.1), (0, 0.2) m. The native run measured `b2Body_GetContactData` and `b2World_GetContactEvents` after one 1 ms step and the individual collision routines at the starting transforms.
+
+The [regressions](../../functions/tests/chain-corners.test.ts) match all 287 segment pairs and 507 points by count in both collider orders. Both segments reported a contact in 51 poses. Four patches had both endpoints beyond the margin. Native positions and depths agreed within 2 μm and unit normals within 2 × 10⁻⁶, with two exceptions detailed below.
+
+- At poses 10 and 32 the circle centre lies exactly on the edge. Box2D returned a zero normal and the circle centre. PhysJS preserves the depth, uses the unit right normal and computes the midpoint along it.
+- Native begin events covered all 287 pairs. PhysJS issued 237 begin events. Its usual transition rule excludes the 50 pairs whose points were all still separated. The comparison covers initial manifolds and event counts. Subsequent motion depends on solver settings and contact order.
 
 ## Convex solids
 

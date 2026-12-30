@@ -27,8 +27,16 @@ function turn(incoming: Vec, outgoing: Vec) {
   return angle;
 }
 
+/** The alternate discrete manifold policy requires a directed segment. */
+export function checkCornerPolicy(value: unknown, oneSided: boolean | undefined) {
+  if (value === undefined) return;
+  if (!oneSided || (value !== 'unique' && value !== 'box2d'))
+    throw new TypeError("cornerPolicy must be 'unique' or 'box2d' on a one-sided segment");
+}
+
 /** Store the two signed corner angles. They remain valid under any rigid motion. */
 export function chainSettings(d: ColliderDescriptor) {
+  checkCornerPolicy(d.cornerPolicy, d.oneSided);
   if (d.oneSided === undefined && d.ghostBefore === undefined && d.ghostAfter === undefined)
     return {};
   if (d.shape.type !== 'segment2d') throw new TypeError('chain settings require a segment2d');
@@ -46,6 +54,7 @@ export function chainSettings(d: ColliderDescriptor) {
     lift(readValue(key, d[key], { components: 2, rule: 'finite' }));
   return {
     oneSided: true,
+    ...(d.cornerPolicy !== undefined && { cornerPolicy: d.cornerPolicy }),
     ...(d.ghostBefore !== undefined && {
       previousTurn: turn(sub(start, ghost('ghostBefore')), edge),
     }),

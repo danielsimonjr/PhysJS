@@ -28,6 +28,10 @@ export interface BoxShapeFilter extends BoxQueryFilter {
   readonly compound?: boolean;
   /** Zero-based Box3D child ordinal, omitted outside compounds or on older bindings. */
   readonly childIndex?: number;
+  /** Visit rank of this child in the compound tree, retained for Box TOI refinement. */
+  readonly childOrder?: number;
+  /** Standalone mesh face, distinguished from a height cell during Box TOI refinement. */
+  readonly meshFace?: true;
   /** Box3D mesh triangle or height-field face, including any hole offsets. */
   readonly triangleIndex?: number;
 }
@@ -78,6 +82,9 @@ export function checkedBoxShape(world: World, h: ColliderHandle, f: BoxShapeFilt
     typeof f.enableCustomFiltering !== 'boolean' ||
     (f.compound !== undefined && (world.dims !== 3 || typeof f.compound !== 'boolean')) ||
     (f.childIndex !== undefined && (!f.compound || invalidIndex(f.childIndex))) ||
+    (f.childOrder !== undefined && (f.childIndex === undefined || invalidIndex(f.childOrder))) ||
+    (f.meshFace !== undefined &&
+      (f.meshFace !== true || f.compound || f.triangleIndex === undefined)) ||
     (f.triangleIndex !== undefined &&
       (c.shape.type !== 'triangle' || invalidIndex(f.triangleIndex))) ||
     (f.shapeId !== undefined && (!check(f.shapeId) || !f.shapeId))
@@ -103,10 +110,15 @@ export function bindBoxFilters(
     if (!check(shapeId) || !shapeId) throw new RangeError('invalid native shape ID');
     let previousChild = -1,
       previousTriangle = -1;
+    const order =
+      filters.get(handles[0]!)?.childOrder === undefined ? undefined : new Set<number>();
+    let previousRank: number | undefined;
     for (const h of handles) {
       const f = filters.get(h) ?? ordinary(world.colliders.byHandle.get(h)!);
       if (f.shapeId !== undefined && f.shapeId !== shapeId)
         throw new RangeError('mismatched Box shape filter ID');
+      if ((f.childOrder === undefined) !== (order === undefined))
+        throw new RangeError('incomplete Box compound tree order');
       if (f.childIndex !== undefined || f.triangleIndex !== undefined) {
         // Shape parts follow native child and face order. Missing height-field
         // triangles are holes, so triangle numbering need not be contiguous.
@@ -114,11 +126,22 @@ export function bindBoxFilters(
         const triangle = f.triangleIndex ?? -1;
         if (child < previousChild || (child === previousChild && triangle <= previousTriangle))
           throw new RangeError('invalid Box query part order');
+        if (order && f.childOrder !== undefined) {
+          if (child === previousChild && previousRank !== f.childOrder)
+            throw new RangeError('inconsistent Box compound tree order');
+          order.add(f.childOrder);
+          previousRank = f.childOrder;
+        }
         previousChild = child;
         previousTriangle = triangle;
       }
       if (f.shapeId === undefined) filters.set(h, { ...f, shapeId });
     }
+    if (
+      order &&
+      (order.size !== previousChild + 1 || [...order].some((rank) => rank >= order.size))
+    )
+      throw new RangeError('invalid Box compound tree order');
   }
   return filters;
 }

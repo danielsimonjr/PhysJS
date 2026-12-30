@@ -699,7 +699,7 @@ The error columns compare shots with matching decisions. On those tilted shots, 
 
 For recorded surfaces combine `toiRefinement: 'box'` with `sweepOrder: 'box'` to follow the original proxy order. A candidate at the current stop fraction can share an endpoint or triangle edge with an earlier candidate. If the full geometry confirms a tie within the Box tolerance band, the earlier candidate keeps the stop. A genuinely earlier hit can still replace it, so a callback may see several improving candidates from different shape IDs.
 
-For a projectile approaching a chain, Box2D checks its starting side and approach before casting. This path lets an exposed endpoint stop a fast body even if a ghost vertex suggests a continuation. Standalone segments remain two-sided. Ordinary PhysJS sweeps and discrete manifolds keep their [chain ownership rules](COLLIDERS.md). Box3D rejects back approaches to wound mesh and height-field triangles. The optional pass visits the stored face indices of each standalone mesh or terrain in order, skipping any holes. Compounds retain their grouped traversal. These rules do not reproduce every compound hierarchy or grazing tie.
+For a projectile approaching a chain, Box2D checks its starting side and approach before casting. This path lets an exposed endpoint stop a fast body even if a ghost vertex suggests a continuation. Standalone segments remain two-sided. Ordinary PhysJS sweeps and discrete manifolds keep their [chain ownership rules](COLLIDERS.md). Box3D rejects back approaches to wound mesh and height-field triangles. The optional pass visits the stored face indices of each standalone mesh or terrain in order, skipping any holes. Compound children use the recorded traversal described below.
 
 The [surface tests](../../functions/tests/box-surface-toi.test.ts) cover [new worlds](../../functions/tests/fixtures/edge-impact-0.csv) and [populated images](../../functions/tests/fixtures/edge-impact-1.csv) with translating and rotating targets. Each recording fires 40 projectiles at 95 m/s. Position and angular errors refer to the end of the 20 ms shot.
 
@@ -713,6 +713,38 @@ Both steppers matched all 160 decisions and all 133 callback entries, including 
 [Box3D lane 7](../../functions/tests/fixtures/edge-graze.csv) in the moving scene illustrates an extra hit. A separate world supplied the projectile's unobstructed end pose. Across 4,097 native distance samples per triangle, the smallest sampled gap was 5.294 mm. The native step and the direct query against triangle 3 both stopped at fraction 0.795797348, with a gap of 5.767 mm. The optional refinement admits this closing witness while the default sweep continues through the lane.
 
 A separate [clearance sweep](../../functions/tests/fixtures/edge-tangent.csv) moves boxes horizontally past the upper edge of each surface. The nominal vertical gap grows from 5.05 mm to 6.41 mm in steps of 0.08 mm. The planar search includes the extra 1.25 mm band. Box2D and the optional replay both stop 16 of 18 shots. The last stop has a vertical normal and zero closing speed within roundoff. Its X coordinate differs by 8 µm between the two implementations. Box3D mesh sweeps retain tighter candidate bounds and both implementations let all 18 shots pass. The default replay lets all 36 shots pass.
+
+#### Choosing a Box3D child or triangle
+
+When several children of one solid are within the tolerance band, visiting a different child first can reverse a component of the contact normal. With `toiRefinement: 'box'`, the decoder follows the compound's stored binary tree and retains each child's visit rank in `BoxShapeFilter.childOrder`. Every triangle in one mesh instance shares that rank. Face indices follow depth-first traversal inside each mesh. Two instances of a shared mesh can therefore select the same face number on different children.
+
+A refined `preContinuous` callback can read `childIndexA`, `childIndexB`, `triangleIndexA` and `triangleIndexB` when available. These zero-based indices follow the same collider order as the native shape IDs and normal. Returning false rejects the whole parent pair, even if a different child could also have stopped the projectile.
+
+```ts
+// In tree-impact-0.b3rec, leave child 17 of the compound open.
+const gateId = 4294967297n;
+const openLeaf = 17;
+const options = { sweepOrder: 'box', toiRefinement: 'box' } as const;
+const initial = decodeBoxSnapshot(bytes, options);
+const run = replayBoxCommands(bytes, initial.world, {
+  ...initial,
+  preContinuous(hit) {
+    const child = hit.shapeIdA === gateId ? hit.childIndexA
+      : hit.shapeIdB === gateId ? hit.childIndexB : undefined;
+    return child !== openLeaf;
+  },
+});
+```
+
+Decode with the same options before replaying a populated image. For interior checkpoints, keep `shapeParts`, the corresponding `filterHistory` entry and [sweep ordering](#deferred-impacts). Old bindings without child ranks retain the original compound order. The decoder rejects cycles, invalid child IDs and incomplete ranks. Changing a compound to a primitive clears the child metadata.
+
+[Reference tests](../../functions/tests/box-tree-impact.test.ts) compare [new](../../functions/tests/fixtures/tree-impact-0.csv) and [populated](../../functions/tests/fixtures/tree-impact-1.csv) Box3D 0.1.0 worlds. Each shot group uses a 28-child static compound with four instances of one 64-face mesh, plus a standalone panel that moves in the populated run. The native callback identifies only the parent shapes. Independent `b3TimeOfImpact` calls in public query order recovered the child and face whose point and normal matched that callback. A second run vetoed one compound and one panel hit.
+
+Across 36 shots the earlier traversal selected a different child on 16. Both steppers matched all 36 child and face selections with the recorded tree. The largest X error fell from about 708 µm to under 0.54 µm. Maximum component errors were 0.86 µm in contact position and 4.5 × 10⁻⁶ in normal. The vetoed shots passed their targets and all other stops remained unchanged.
+
+A [24-shot clearance sweep](../../functions/tests/fixtures/tree-clearance.csv) compares standalone hulls with compound children and standalone mesh triangles. A positive gap can exclude a child or face from the native bounds query even when the same gap would stop a projectile against an individual hull. Refined replay uses unpadded bounds for solid mesh faces and compound children, and includes the tolerance band for standalone convex shapes. The ordinary sweep stopped 16 shots. Box3D and refined replay stopped eight, including a standalone hull with 5.5 mm clearance.
+
+PhysJS keeps conservative world bounds through rotation. Box3D can prune candidates using local bounds at the sweep endpoints. Rotating geometry, nearly coincident features and different sensor budgets can therefore produce different results outside these samples. Body motion and the order of unrelated native shapes still depend on the other replay settings.
 
 ### Deferred impacts
 

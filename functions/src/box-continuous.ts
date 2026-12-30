@@ -213,13 +213,24 @@ export function deferredSweeps(
     // The two native passes finalize non-bullets first. A bullet can then
     // collide with their corrected poses, never with another bullet.
     const tree = createDynamicTree<ColliderHandle>();
+    function targetBounds(h: ColliderHandle, c: ColliderRecord) {
+      // Compound and mesh queries cull disjoint child bounds before TOI.
+      // Use conservative world bounds here to cover intermediate rotation.
+      // Standalone convex shapes can stop in the entire tolerance band.
+      if (refine && world.dims === 3 && !c.sensor) {
+        const f = bindings?.get(h);
+        if (f?.meshFace || f?.compound) return colliderAabb(world, c);
+        if (c.shape.type !== 'triangle') return colliderAabb(world, c, 1.25 * slop);
+      }
+      return colliderAabb(world, c, slop);
+    }
     const planes: ColliderHandle[] = [];
     const movingTargets: ColliderHandle[] = [];
     for (const [h, c] of world.colliders.byHandle) {
       if (!activeCollider(world, c) || (c.sensor && !sensors) || bullet(c.body)) continue;
       if (isHalfSpace(c.shape)) planes.push(h);
       else {
-        tree.upsert(h, colliderAabb(world, c, slop));
+        tree.upsert(h, targetBounds(h, c));
         // Attached sensors are targets too, even though they never initiate a sweep.
         if (fast.has(c.body)) movingTargets.push(h);
       }
@@ -253,14 +264,23 @@ export function deferredSweeps(
           [...candidates, ...planes],
           moving.planar ? undefined : bindings
         )) {
-          // Native mesh leaves and height cells enumerate stored triangles
-          // in order. Keep the first face when two stops tie inside the band.
-          if (refine && bindings && group.length > 1 && !bindings.get(group[0]!)?.compound)
-            group.sort(
-              (a, b) =>
-                (bindings.get(a)?.triangleIndex ?? Number.MAX_SAFE_INTEGER) -
-                (bindings.get(b)?.triangleIndex ?? Number.MAX_SAFE_INTEGER)
-            );
+          // Native compound trees visit children independently of the
+          // geometry array. Within a mesh or a height field the stored
+          // triangles already follow query order. Keep older bindings
+          // without tree ranks in their original compound traversal.
+          if (refine && bindings && group.length > 1) {
+            const first = bindings.get(group[0]!);
+            if (!first?.compound || first.childOrder !== undefined)
+              group.sort((a, b) => {
+                const fa = bindings.get(a),
+                  fb = bindings.get(b);
+                return (
+                  (fa?.childOrder ?? 0) - (fb?.childOrder ?? 0) ||
+                  (fa?.triangleIndex ?? Number.MAX_SAFE_INTEGER) -
+                    (fb?.triangleIndex ?? Number.MAX_SAFE_INTEGER)
+                );
+              });
+          }
           let closest:
             (NonNullable<ReturnType<typeof boxImpact>> & { b: ColliderHandle }) | undefined;
           let sensor: ColliderHandle | undefined;
@@ -352,7 +372,7 @@ export function deferredSweeps(
       if (!bullets)
         for (const h of movingTargets) {
           const c = world.colliders.byHandle.get(h)!;
-          if (fast.get(c.body)!.fraction < 1) tree.upsert(h, colliderAabb(world, c, slop));
+          if (fast.get(c.body)!.fraction < 1) tree.upsert(h, targetBounds(h, c));
         }
     }
     for (const [body, list] of hits) {

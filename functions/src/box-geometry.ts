@@ -370,12 +370,59 @@ function spatial(
   return parts.map((part, i) => ({ ...part, ...instance.material(cells[Math.floor(i / 2)]!) }));
 }
 
+/** A compound serializes its child array by shape family and its query order
+ * in a separate immutable tree. An overlap query can skip branches but never
+ * reverses sibling order. Read each leaf once, ignoring all native pointers. */
+function readCompoundOrder(data: DataView, order: number[]) {
+  const int = (at: number) => data.getInt32(at, true);
+  const children = int(108) + int(116) + int(128) + int(140);
+  const start = int(12),
+    count = int(36),
+    capacity = int(40);
+  const stride = 48;
+  if (
+    data.getBigUint64(16, true) !== 0x93edaf889fd30b4an ||
+    start < layouts[3]!.header ||
+    capacity < count ||
+    capacity > (int(96) - start) / stride ||
+    children < 1 ||
+    int(44) !== children ||
+    count !== 2 * children - 1
+  )
+    throw new RangeError('invalid Box compound tree layout');
+  const seen = new Set<number>();
+  const stack = [{ node: int(32), parent: -1 }];
+  let rank = 0;
+  while (stack.length) {
+    const { node, parent } = stack.pop()!;
+    if (node < 0 || node >= capacity || seen.has(node) || seen.size >= count)
+      throw new RangeError('invalid Box compound tree index');
+    seen.add(node);
+    const at = start + node * stride;
+    const flags = data.getUint16(at + 46, true);
+    if (!(flags & 1) || int(at + 40) !== parent)
+      throw new RangeError('invalid Box compound tree node');
+    if (flags & 4) {
+      const child = int(at + 32);
+      if (child < 0 || child >= children || int(at + 36) !== 0 || order[child] !== undefined)
+        throw new RangeError('invalid Box compound tree child');
+      order[child] = rank++;
+    } else {
+      // b3DynamicTree_Query visits the second branch first.
+      stack.push({ node: int(at + 32), parent: node }, { node: int(at + 36), parent: node });
+    }
+  }
+  if (rank !== children || seen.size !== count)
+    throw new RangeError('incomplete Box compound tree');
+}
+
 /** Keep the native per-shape indices when one geometry expands to many colliders.
  * The height lookup is sparse and runs in the opposite direction for contact restoration. */
 export function boxPartFilters(
   filter: BoxShapeFilter,
   geometry: readonly Geometry[],
-  heightTriangles?: readonly number[]
+  heightTriangles?: readonly number[],
+  compoundOrder?: readonly number[]
 ): BoxShapeFilter[] {
   if (!geometry.length) return [filter]; // Planar chain segment restored separately.
   const heightIds: number[] = [];
@@ -392,10 +439,16 @@ export function boxPartFilters(
       previous = child;
       triangle = 0;
     }
-    if (part.shape.type !== 'triangle')
-      return child === undefined ? filter : { ...filter, childIndex: child };
-    const triangleIndex = heightIds[i] ?? triangle++;
-    return { ...filter, triangleIndex, ...(child !== undefined && { childIndex: child }) };
+    const binding =
+      child === undefined
+        ? filter
+        : {
+            ...filter,
+            childIndex: child,
+            ...(compoundOrder && { childOrder: compoundOrder[child]! }),
+          };
+    if (part.shape.type !== 'triangle') return binding;
+    return { ...binding, triangleIndex: heightIds[i] ?? triangle++ };
   });
 }
 
@@ -406,7 +459,8 @@ export function boxGeometry(
   registry: readonly BlobEntry[],
   materials: readonly NativeMaterial[],
   restored = false,
-  heightTriangles?: number[]
+  heightTriangles?: number[],
+  compoundOrder?: number[]
 ): Geometry[] {
   if (op === 0x40)
     return [
@@ -427,5 +481,6 @@ export function boxGeometry(
     instance,
     heightTriangles
   );
+  if (kind === 3 && compoundOrder) readCompoundOrder(entry.data, compoundOrder);
   return kind !== 3 && materials.length > 1 ? keepSlotZero(parts, materials[0]!) : parts;
 }

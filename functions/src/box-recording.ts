@@ -117,6 +117,11 @@ export interface BoxContinuousImpact extends ContinuousImpact {
   /** Native shape IDs when available, in PhysJS collider order. */
   readonly shapeIdA?: bigint;
   readonly shapeIdB?: bigint;
+  /** Native Box3D children and mesh or terrain faces when refining a sweep. */
+  readonly childIndexA?: number;
+  readonly childIndexB?: number;
+  readonly triangleIndexA?: number;
+  readonly triangleIndexB?: number;
 }
 
 /** One solved contact point in an ordered recording frame. All impulses are in N s. */
@@ -491,9 +496,15 @@ export function checkSensorTiming(mode: BoxReplayOptions['sensorTiming']) {
 export function checkSweepOrder(
   options: Pick<
     BoxReplayOptions,
-    'sweepOrder' | 'sensorTiming' | 'continuousResponse' | 'sleepOrder'
+    'sweepOrder' | 'sensorTiming' | 'continuousResponse' | 'sleepOrder' | 'toiRefinement'
   >
 ) {
+  if (
+    options.toiRefinement !== undefined &&
+    options.toiRefinement !== 'box' &&
+    options.toiRefinement !== 'conservative'
+  )
+    throw new RangeError('invalid Box time of impact refinement');
   const { sweepOrder, sensorTiming, continuousResponse, sleepOrder } = options;
   if (sleepOrder !== undefined && sleepOrder !== 'box' && sleepOrder !== 'legacy')
     throw new RangeError('invalid Box sleep order');
@@ -641,7 +652,8 @@ function newShape(
   parts: Map<bigint, ColliderHandle[]>,
   scales: Map<bigint, number>,
   events: BoxEvents,
-  hitSpeedThreshold: number
+  hitSpeedThreshold: number,
+  refine: boolean
 ) {
   r.skip(8);
   const count = world.dims === 3 ? r.int() : 0;
@@ -663,7 +675,8 @@ function newShape(
   const invokeContacts = r.flag();
   const update = r.flag();
   const heightTriangles: number[] | undefined = world.dims === 3 && op === 0x44 ? [] : undefined;
-  const geometry = boxGeometry(r, op, registry, palette, false, heightTriangles);
+  const order: number[] | undefined = refine && op === 0x45 ? [] : undefined;
+  const geometry = boxGeometry(r, op, registry, palette, false, heightTriangles, order);
   const id = r.id();
   if (parts.has(id) || !id) throw new RangeError('invalid new shape ID');
   const asleep = isSleeping(world, body);
@@ -690,9 +703,11 @@ function newShape(
       enableCustomFiltering,
       shapeId: id,
       ...(op === 0x45 && { compound: true }),
+      ...(refine && world.dims === 3 && op === 0x43 && { meshFace: true as const }),
     },
     geometry,
-    heightTriangles
+    heightTriangles,
+    order
   );
   for (const [i, h] of handles.entries()) {
     filters.set(h, bindings[i]!);
@@ -776,7 +791,14 @@ function shapeCommand(
       }
       const binding = filters.get(first);
       if (binding?.compound || binding?.triangleIndex !== undefined) {
-        const { compound: _, childIndex: _child, triangleIndex: _face, ...primitive } = binding;
+        const {
+          compound: _,
+          childIndex: _child,
+          childOrder: _rank,
+          meshFace: _mesh,
+          triangleIndex: _face,
+          ...primitive
+        } = binding;
         filters.set(first, primitive);
       }
       // A native mesh or compound has a single ID. Keep its first handle.
@@ -1253,12 +1275,6 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   if (decide !== undefined && typeof decide !== 'function')
     throw new TypeError('expected preContinuous callback');
   if (
-    options.toiRefinement !== undefined &&
-    options.toiRefinement !== 'box' &&
-    options.toiRefinement !== 'conservative'
-  )
-    throw new RangeError('invalid Box time of impact refinement');
-  if (
     options.toiRefinement === 'box' &&
     !mixed &&
     !orderedSweeps &&
@@ -1271,12 +1287,19 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       const { colliderA: a, colliderB: b } = hit;
       if (!events.subscriptions.get(a)?.preSolve && !events.subscriptions.get(b)?.preSolve)
         return true;
-      const shapeIdA = shapeFilters.get(a)?.shapeId;
-      const shapeIdB = shapeFilters.get(b)?.shapeId;
+      const fa = shapeFilters.get(a);
+      const fb = shapeFilters.get(b);
+      const shapeIdA = fa?.shapeId;
+      const shapeIdB = fb?.shapeId;
+      const refine = options.toiRefinement === 'box';
       const accept = decide({
         ...hit,
         ...(shapeIdA !== undefined && { shapeIdA }),
         ...(shapeIdB !== undefined && { shapeIdB }),
+        ...(refine && fa?.childIndex !== undefined && { childIndexA: fa.childIndex }),
+        ...(refine && fb?.childIndex !== undefined && { childIndexB: fb.childIndex }),
+        ...(refine && fa?.triangleIndex !== undefined && { triangleIndexA: fa.triangleIndex }),
+        ...(refine && fb?.triangleIndex !== undefined && { triangleIndexB: fb.triangleIndex }),
       });
       if (typeof accept !== 'boolean') throw new TypeError('preContinuous must return a boolean');
       return accept;
@@ -1688,7 +1711,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             shapeParts,
             control.scales,
             events,
-            hitSpeedThreshold
+            hitSpeedThreshold,
+            options.toiRefinement === 'box'
           );
           pool?.take(handles[0]!, shapeId);
           discovery?.attach(handles, invokeContacts);

@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "world": { "dims": 3, "gravity": [0, 0, 0], "solver": { "iterations": 24 } },
+  "assets": [
+    { "id": "frame", "body": { "type": "static" } },
+    { "id": "wheel", "body": { "type": "dynamic", "mass": 20, "inertia": [1.2, 0.9, 0.9] } },
+    {
+      "id": "platform",
+      "body": { "type": "dynamic", "mass": 100, "inertia": [60, 90, 60] },
+      "colliders": [
+        {
+          "shape": { "type": "box", "halfExtents": [1.5, 0.02, 1.5] },
+          "density": 1,
+          "friction": 0.7,
+          "contributesMass": false
+        }
+      ]
+    }
+  ],
+  "instances": [
+    { "id": "frame", "asset": "frame" },
+    { "id": "rim", "asset": "wheel", "position": [0, 0.322, 0], "angularVelocity": [3, 0, 0] },
+    { "id": "road", "asset": "platform", "position": [0, -0.02, 0], "linearVelocity": [0.15, 0, 0] }
+  ],
+  "joints": [
+    {
+      "id": "axle",
+      "type": "hinge",
+      "bodyA": "frame",
+      "bodyB": "rim",
+      "anchorA": [0, 0.322, 0],
+      "axis": [1, 0, 0],
+      "continuousAngle": true,
+      "motorSpeed": 4,
+      "maxMotorTorque": 70
+    }
+  ],
+  "shellTires": [
+    {
+      "id": "tread",
+      "rim": "rim",
+      "options": {
+        "rimRadius": 0.2,
+        "height": 0.12,
+        "segments": 8,
+        "widthSegments": 4,
+        "pressure": 12000,
+        "thickness": 0.012,
+        "young": 90000000,
+        "poisson": 0.3,
+        "density": 500,
+        "contact": {
+          "samples": 8,
+          "stiffness": 300000,
+          "damping": 220,
+          "friction": 0.7,
+          "slipSpeed": 0.3
+        }
+      }
+    }
+  ]
+}

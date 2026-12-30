@@ -286,6 +286,7 @@ export * from './world/chains';
 export * from './world/voxels';
 export * from './diagnostics';
 export * from './vehicle';
+export * from './shell-tire';
 export { setJointServo, setWheelSteering } from './joints/joints';
 export * from './instruments';
 export {

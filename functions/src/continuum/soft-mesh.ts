@@ -4,7 +4,21 @@ import { MAX_BODIES } from '../world/handles';
 import { readValue } from '../world/validate';
 import { cross, length, sub, add, unit } from '../collision/vector';
 import { softPair } from './soft-volume';
-import { scalar } from './common';
+import { fields, scalar } from './common';
+
+/** Coefficients for a single yarn direction, in Hz and dimensionless units. */
+export interface SoftSpring {
+  readonly hertz: number;
+  readonly dampingRatio: number;
+}
+
+/** Apply coefficients to a spring by its zero-based index after deduplication. */
+export interface SoftEdgeOverride {
+  readonly edge: number;
+  readonly hertz?: number;
+  readonly dampingRatio?: number;
+  readonly tearResistance?: number;
+}
 
 /** Particle positions and connectivity of a soft body. */
 export interface SoftMesh {
@@ -12,6 +26,8 @@ export interface SoftMesh {
   readonly positions: readonly NumericInput[];
   /** Endpoints of structural springs. Cell edges are included automatically. */
   readonly edges?: readonly NumericInput[];
+  /** Individual spring coefficients and strength multipliers. */
+  readonly edgeOverrides?: readonly SoftEdgeOverride[];
   /** Additional springs between second neighbours. */
   readonly bendEdges?: readonly NumericInput[];
   /** Shared edge, then the opposite particle of each incident triangle. */
@@ -101,6 +117,34 @@ export function softCloth(
     surface,
     particleRadius: Math.min(Math.hypot(...u), Math.hypot(...v)) / 2,
   };
+}
+
+/** Give warp (du), weft (dv) and both diagonal directions distinct
+ * spring coefficients. The material still controls the bending links. */
+export function softClothAnisotropic(
+  origin: NumericInput,
+  du: NumericInput,
+  dv: NumericInput,
+  nu: number,
+  nv: number,
+  warp: SoftSpring,
+  weft: SoftSpring,
+  shear: SoftSpring
+): SoftMesh {
+  for (const direction of [warp, weft, shear]) {
+    fields('cloth spring', direction, ['hertz', 'dampingRatio']);
+    scalar('hertz', direction.hertz, 'nonNegative');
+    scalar('dampingRatio', direction.dampingRatio, 'nonNegative');
+  }
+  const mesh = softCloth(origin, du, dv, nu, nv);
+  const edgeOverrides = mesh.edges!.map((pair, edge) => {
+    const a = pair[0]!,
+      b = pair[1]!;
+    const spring =
+      a % nv === b % nv ? warp : Math.floor(a / nv) === Math.floor(b / nv) ? weft : shear;
+    return { edge, hertz: spring.hertz, dampingRatio: spring.dampingRatio };
+  });
+  return { ...mesh, edgeOverrides };
 }
 
 // Alternating the central simplex keeps the diagonals on shared faces conforming.

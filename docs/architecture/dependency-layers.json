@@ -200,6 +200,8 @@
             "imports": [
               "ActiveCollisionTypes",
               "ActiveEvents",
+              "ActiveHooks",
+              "SolverFlags",
               "QueryFilterFlags"
             ],
             "reExport": true
@@ -484,6 +486,8 @@
           "CollisionCoreRecord",
           "ActiveCollisionTypes",
           "ActiveEvents",
+          "ActiveHooks",
+          "SolverFlags",
           "QueryFilterFlags",
           "EVENT_TYPES",
           "BodyEventName",
@@ -608,6 +612,8 @@
           "CollisionCoreRecord",
           "ActiveCollisionTypes",
           "ActiveEvents",
+          "ActiveHooks",
+          "SolverFlags",
           "QueryFilterFlags",
           "EVENT_TYPES",
           "BodyEventName",
@@ -874,11 +880,15 @@
         "workspaceDependencies": [],
         "exports": [
           "ActiveCollisionTypes",
+          "ActiveHooks",
+          "SolverFlags",
           "ActiveEvents",
           "QueryFilterFlags"
         ],
         "constants": [
           "ActiveCollisionTypes",
+          "ActiveHooks",
+          "SolverFlags",
           "ActiveEvents",
           "QueryFilterFlags"
         ]
@@ -2355,6 +2365,13 @@
             ]
           },
           {
+            "file": "./dynamics/box-planar",
+            "imports": [
+              "box2DJointEvents",
+              "box3DJointEvents"
+            ]
+          },
+          {
             "file": "./dynamics/sleep",
             "imports": [
               "isSleeping"
@@ -3287,6 +3304,8 @@
           "boxMaterial",
           "checkBoxCorners",
           "checkBoxContactSubscriptions",
+          "checkBoxOrder",
+          "checkBoxWeldSolver",
           "replayBoxCommands"
         ],
         "reExported": [
@@ -3301,6 +3320,8 @@
           "inspectBoxRecording",
           "checkBoxCorners",
           "checkBoxContactSubscriptions",
+          "checkBoxOrder",
+          "checkBoxWeldSolver",
           "replayBoxCommands"
         ]
       },
@@ -3501,6 +3522,8 @@
               "boxMaterial",
               "openBoxFile",
               "checkBoxCorners",
+              "checkBoxWeldSolver",
+              "checkBoxOrder",
               "checkBoxContactSubscriptions",
               "Payload",
               "replayBoxCommands",
@@ -3764,6 +3787,14 @@
               "neg",
               "scale",
               "sub"
+            ]
+          },
+          {
+            "file": "./dynamics/box-settings",
+            "imports": [
+              "ordered",
+              "pendingTorque",
+              "spatial"
             ]
           },
           {
@@ -4339,6 +4370,7 @@
               "setSensor",
               "setActiveCollisionTypes",
               "setActiveEvents",
+              "setActiveHooks",
               "setCollisionGroups",
               "setSolverGroups",
               "addCollider",
@@ -4624,6 +4656,9 @@
             "file": "./world/colliders",
             "imports": [
               "setColliderShape",
+              "getColliderPose",
+              "setColliderPoses",
+              "ColliderPoseEdit",
               "setColliderShapes",
               "ColliderShapeEdit",
               "setColliderMaterial",
@@ -5045,6 +5080,8 @@
             "imports": [
               "ActiveCollisionTypes",
               "ActiveEvents",
+              "ActiveHooks",
+              "SolverFlags",
               "QueryFilterFlags",
               "BODY_FIELDS",
               "BODY_TYPES",
@@ -5143,6 +5180,8 @@
         "exports": [
           "ActiveCollisionTypes",
           "ActiveEvents",
+          "ActiveHooks",
+          "SolverFlags",
           "QueryFilterFlags",
           "BODY_FIELDS",
           "BODY_TYPES",
@@ -5283,6 +5322,7 @@
           "setSensor",
           "setActiveCollisionTypes",
           "setActiveEvents",
+          "setActiveHooks",
           "setCollisionGroups",
           "setSolverGroups",
           "addCollider",
@@ -5376,6 +5416,9 @@
           "setGravityScale",
           "AxisLocks",
           "setColliderShape",
+          "getColliderPose",
+          "setColliderPoses",
+          "ColliderPoseEdit",
           "setColliderShapes",
           "ColliderShapeEdit",
           "setColliderMaterial",
@@ -5468,6 +5511,8 @@
         "reExported": [
           "ActiveCollisionTypes",
           "ActiveEvents",
+          "ActiveHooks",
+          "SolverFlags",
           "QueryFilterFlags",
           "BODY_FIELDS",
           "BODY_TYPES",
@@ -5609,6 +5654,7 @@
           "setSensor",
           "setActiveCollisionTypes",
           "setActiveEvents",
+          "setActiveHooks",
           "setCollisionGroups",
           "setSolverGroups",
           "addCollider",
@@ -5712,6 +5758,9 @@
           "setGravityScale",
           "AxisLocks",
           "setColliderShape",
+          "getColliderPose",
+          "setColliderPoses",
+          "ColliderPoseEdit",
           "setColliderShapes",
           "ColliderShapeEdit",
           "setColliderMaterial",
@@ -7134,6 +7183,14 @@
               "Soil"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./soil-wheel",
+            "imports": [
+              "SoilContactShear",
+              "wheelPad"
+            ],
+            "typeOnly": true
           }
         ],
         "workspaceDependencies": [
@@ -7208,8 +7265,36 @@
           "columnResponse"
         ]
       },
+      "functions/src/soil-wheel.ts": {
+        "description": "soil-wheel module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar",
+              "vector"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "checkedShear",
+          "wheelPad"
+        ],
+        "interfaces": [
+          "SoilContactShear",
+          "SoilWheel"
+        ],
+        "functions": [
+          "checkedShear",
+          "wheelPad"
+        ]
+      },
       "functions/src/soil.ts": {
-        "description": "Split a sloping pad at every interface before computing the stress.",
+        "description": "Advance the terrain once for all rotating cylinder treads.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -7263,6 +7348,15 @@
             ]
           },
           {
+            "file": "./soil-wheel",
+            "imports": [
+              "checkedShear",
+              "wheelPad",
+              "SoilWheel",
+              "SoilContactShear"
+            ]
+          },
+          {
             "file": "./soil-flow",
             "imports": [
               "checkFlow",
@@ -7288,6 +7382,15 @@
               "contactDepth",
               "localResponse"
             ]
+          },
+          {
+            "file": "./soil-wheel",
+            "imports": [
+              "SoilWheel",
+              "SoilContactShear"
+            ],
+            "reExport": true,
+            "typeOnly": true
           },
           {
             "file": "./soil-layers",
@@ -7326,21 +7429,28 @@
           }
         ],
         "exports": [
+          "SoilWheel",
+          "SoilContactShear",
           "SoilLayer",
           "SoilColliderFootprint",
           "BulldozingOptions",
           "createSoil",
           "soilHeight",
+          "soilUnloadedHeight",
           "soilSample",
           "soilMaterialIndex",
           "soilPressureAt",
           "soilPressure",
           "stepSoil",
+          "previewSoilWheels",
+          "stepSoilWheels",
           "validateSoilLoads",
           "previewSoil",
           "applySoil"
         ],
         "reExported": [
+          "SoilWheel",
+          "SoilContactShear",
           "SoilLayer",
           "SoilColliderFootprint",
           "BulldozingOptions"
@@ -7357,11 +7467,14 @@
         "functions": [
           "createSoil",
           "soilHeight",
+          "soilUnloadedHeight",
           "soilSample",
           "soilMaterialIndex",
           "soilPressureAt",
           "soilPressure",
           "stepSoil",
+          "previewSoilWheels",
+          "stepSoilWheels",
           "validateSoilLoads",
           "previewSoil",
           "applySoil"
@@ -9348,8 +9461,16 @@
             ]
           },
           {
+            "file": "./soil",
+            "imports": [
+              "soilUnloadedHeight",
+              "Soil"
+            ]
+          },
+          {
             "file": "./tire-envelope",
             "imports": [
+              "terrain",
               "treadContact",
               "TireEnvelopeContact",
               "TireTreadSample"
@@ -9389,14 +9510,16 @@
           }
         ],
         "exports": [
-          "solveTread"
+          "solveTread",
+          "mixedTread"
         ],
         "interfaces": [
           "VehicleTreadStrip",
           "VehicleTreadState"
         ],
         "functions": [
-          "solveTread"
+          "solveTread",
+          "mixedTread"
         ]
       },
       "functions/src/vehicle-wishbone.ts": {
@@ -9573,6 +9696,7 @@
           {
             "file": "./vehicle-tread",
             "imports": [
+              "mixedTread",
               "solveTread",
               "VehicleTreadState"
             ]
@@ -9637,7 +9761,23 @@
               "getBodyType",
               "getMass",
               "getPosition",
-              "getLinearVelocity"
+              "getLinearVelocity",
+              "getAngularVelocity"
+            ]
+          },
+          {
+            "file": "./soil",
+            "imports": [
+              "stepSoilWheels",
+              "Soil",
+              "SoilContact",
+              "SoilContactShear"
+            ]
+          },
+          {
+            "file": "./soil-wheel",
+            "imports": [
+              "checkedShear"
             ]
           },
           {
@@ -10383,6 +10523,13 @@
             ]
           },
           {
+            "file": "./interaction",
+            "imports": [
+              "filterPair",
+              "PairHooks"
+            ]
+          },
+          {
             "file": "./recycle",
             "imports": [
               "transport",
@@ -10456,6 +10603,7 @@
             "directory": "core",
             "imports": [
               "COLLISION_DEFAULTS",
+              "SolverFlags",
               "ColliderRecord",
               "ColliderHandle",
               "BodyHandle",
@@ -10940,6 +11088,10 @@
             "imports": [
               "ActiveCollisionTypes",
               "ActiveEvents",
+              "ActiveHooks",
+              "SolverFlags",
+              "BodyHandle",
+              "ColliderHandle",
               "BODY_TYPES",
               "BodyTypeName",
               "ColliderRecord",
@@ -10951,13 +11103,18 @@
           "checkedMask",
           "acceptsBodyTypes",
           "wantsTransitions",
-          "forceThreshold"
+          "forceThreshold",
+          "filterPair"
+        ],
+        "interfaces": [
+          "PairHooks"
         ],
         "functions": [
           "checkedMask",
           "acceptsBodyTypes",
           "wantsTransitions",
-          "forceThreshold"
+          "forceThreshold",
+          "filterPair"
         ]
       },
       "functions/src/collision/jobs.ts": {
@@ -12816,7 +12973,8 @@
             "imports": [
               "makePose",
               "pointToLocal",
-              "directionToLocal"
+              "directionToLocal",
+              "Pose"
             ]
           },
           {
@@ -12919,6 +13077,7 @@
           "castRayOnShape",
           "projectPointOnShape",
           "shapeDistance",
+          "shapeContact",
           "castShapePair",
           "sampleShapeMotion",
           "timeOfImpact"
@@ -12940,6 +13099,7 @@
           "ImpactOptions",
           "ShapeImpact",
           "ShapeRayHit",
+          "ShapeContact",
           "TranslatingShape",
           "PairCastOptions",
           "PairCastHit"
@@ -12948,6 +13108,7 @@
           "castRayOnShape",
           "projectPointOnShape",
           "shapeDistance",
+          "shapeContact",
           "castShapePair",
           "sampleShapeMotion",
           "timeOfImpact"
@@ -14185,9 +14346,20 @@
             "imports": [
               "cablePairs",
               "selfInput",
-              "AncfCableSelfContact",
+              "AncfCableContactMode",
               "AncfCablePairReport"
             ]
+          },
+          {
+            "file": "./ancf-discovery",
+            "imports": [
+              "discoverAncfCablePairs",
+              "AncfCableCandidate",
+              "AncfCableDiscovery",
+              "AncfCableLineOptions",
+              "AncfCableLineReport"
+            ],
+            "reExport": true
           },
           {
             "file": "./ancf-distance",
@@ -14199,8 +14371,17 @@
           {
             "file": "./ancf-self",
             "imports": [
+              "sampleAncfCablePairs"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./ancf-self",
+            "imports": [
               "AncfCablePair",
               "AncfCableSelfContact",
+              "AncfCableLineContact",
+              "AncfCableContactMode",
               "AncfCableContactSide",
               "AncfCablePairPoint",
               "AncfCablePairReport"
@@ -14233,9 +14414,17 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "discoverAncfCablePairs",
+          "AncfCableCandidate",
+          "AncfCableDiscovery",
+          "AncfCableLineOptions",
+          "AncfCableLineReport",
           "closestAncfCablePair",
+          "sampleAncfCablePairs",
           "AncfCablePair",
           "AncfCableSelfContact",
+          "AncfCableLineContact",
+          "AncfCableContactMode",
           "AncfCableContactSide",
           "AncfCablePairPoint",
           "AncfCablePairReport",
@@ -14256,9 +14445,17 @@
           "stepSparseAncfCable"
         ],
         "reExported": [
+          "discoverAncfCablePairs",
+          "AncfCableCandidate",
+          "AncfCableDiscovery",
+          "AncfCableLineOptions",
+          "AncfCableLineReport",
           "closestAncfCablePair",
+          "sampleAncfCablePairs",
           "AncfCablePair",
           "AncfCableSelfContact",
+          "AncfCableLineContact",
+          "AncfCableContactMode",
           "AncfCableContactSide",
           "AncfCablePairPoint",
           "AncfCablePairReport",
@@ -14497,6 +14694,74 @@
           "stepCoupledAncfCable"
         ]
       },
+      "functions/src/continuum/ancf-discovery.ts": {
+        "description": "ancf-discovery module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./ancf-cable",
+            "imports": [
+              "AncfCable",
+              "SparseAncfCable"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./ancf-contact",
+            "imports": [
+              "controls",
+              "cubic",
+              "subset"
+            ]
+          },
+          {
+            "file": "./ancf-distance",
+            "imports": [
+              "clear",
+              "pairControls",
+              "pairFoot"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./shell-distance",
+            "imports": [
+              "checkPanelSweep"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "lineInput",
+          "discoverAncfCablePairs",
+          "lineContacts"
+        ],
+        "interfaces": [
+          "AncfCableLineOptions",
+          "AncfCableCandidate",
+          "AncfCableDiscovery",
+          "AncfCableLineReport"
+        ],
+        "functions": [
+          "lineInput",
+          "discoverAncfCablePairs",
+          "lineContacts"
+        ]
+      },
       "functions/src/continuum/ancf-distance.ts": {
         "description": "ancf-distance module",
         "externalDependencies": [],
@@ -14576,6 +14841,15 @@
             ]
           },
           {
+            "file": "./ancf-discovery",
+            "imports": [
+              "lineContacts",
+              "lineInput",
+              "AncfCableLineReport",
+              "AncfCableLineOptions"
+            ]
+          },
+          {
             "file": "./ancf-distance",
             "imports": [
               "pairControls",
@@ -14623,18 +14897,21 @@
         "workspaceDependencies": [],
         "exports": [
           "selfInput",
-          "cablePairs"
+          "cablePairs",
+          "sampleAncfCablePairs"
         ],
         "interfaces": [
           "AncfCablePair",
           "AncfCableSelfContact",
+          "AncfCableLineContact",
           "AncfCableContactSide",
           "AncfCablePairPoint",
           "AncfCablePairReport"
         ],
         "functions": [
           "selfInput",
-          "cablePairs"
+          "cablePairs",
+          "sampleAncfCablePairs"
         ]
       },
       "functions/src/continuum/ancf-shape.ts": {
@@ -14672,6 +14949,12 @@
               "fields",
               "scalar",
               "vector"
+            ]
+          },
+          {
+            "file": "./timoshenko",
+            "imports": [
+              "beamShear"
             ]
           },
           {
@@ -15335,6 +15618,24 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./timoshenko",
+            "imports": [
+              "bendingMass",
+              "sectionResult",
+              "BeamShear",
+              "BeamSectionResult"
+            ]
+          },
+          {
+            "file": "./timoshenko",
+            "imports": [
+              "BeamShear",
+              "BeamSectionResult"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "./beam-geometry",
             "imports": [
               "beamGeometry"
@@ -15381,12 +15682,19 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "BeamShear",
+          "BeamSectionResult",
           "createFrame",
           "solveFrame",
           "stepFrame",
           "frameModes",
           "frameEnergy",
-          "frameForces"
+          "frameForces",
+          "frameSection"
+        ],
+        "reExported": [
+          "BeamShear",
+          "BeamSectionResult"
         ],
         "interfaces": [
           "FrameNode",
@@ -15400,7 +15708,8 @@
           "stepFrame",
           "frameModes",
           "frameEnergy",
-          "frameForces"
+          "frameForces",
+          "frameSection"
         ]
       },
       "functions/src/continuum/granular.ts": {
@@ -19832,6 +20141,19 @@
             ]
           },
           {
+            "file": "./spatial-inertia",
+            "imports": [
+              "shellKinetic"
+            ]
+          },
+          {
+            "file": "./timoshenko",
+            "imports": [
+              "sectionResult",
+              "BeamSectionResult"
+            ]
+          },
+          {
             "file": "./beam-geometry",
             "imports": [
               "beamGeometry"
@@ -19882,7 +20204,8 @@
           "solveSpatialBeam",
           "stepSpatialBeam",
           "solveSparseSpatialBeam",
-          "stepSparseSpatialBeam"
+          "stepSparseSpatialBeam",
+          "spatialBeamSection"
         ],
         "reExported": [
           "SpatialMember",
@@ -19904,7 +20227,8 @@
           "solveSpatialBeam",
           "stepSpatialBeam",
           "solveSparseSpatialBeam",
-          "stepSparseSpatialBeam"
+          "stepSparseSpatialBeam",
+          "spatialBeamSection"
         ]
       },
       "functions/src/continuum/spatial-element.ts": {
@@ -19919,6 +20243,13 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./timoshenko",
+            "imports": [
+              "BeamShear"
+            ],
+            "typeOnly": true
+          },
           {
             "file": "./nonlinear",
             "imports": [
@@ -20593,6 +20924,41 @@
           "structureModes"
         ]
       },
+      "functions/src/continuum/timoshenko.ts": {
+        "description": "Transverse displacement and independent section rotation shapes for",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./common",
+            "imports": [
+              "scalar"
+            ]
+          },
+          {
+            "file": "./frame",
+            "imports": [
+              "BeamElement"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "beamShear",
+          "bendingMass",
+          "sectionResult"
+        ],
+        "interfaces": [
+          "BeamShear",
+          "BeamSectionResult"
+        ],
+        "functions": [
+          "beamShear",
+          "bendingMass",
+          "sectionResult"
+        ]
+      },
       "functions/src/continuum/webgpu.ts": {
         "description": "WebGPU constants are stable bit flags. They need not be present on globalThis.",
         "externalDependencies": [],
@@ -20773,6 +21139,14 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "../joints/weld-pass",
+            "imports": [
+              "weldPass",
+              "weldComponent",
+              "WeldResponse"
+            ]
+          },
+          {
             "file": "../world/box-frame",
             "imports": [
               "BoxFrame"
@@ -20875,6 +21249,7 @@
         ],
         "exports": [
           "ordered",
+          "pendingTorque",
           "spatial",
           "boxSubsteps",
           "currentFrame",
@@ -20893,6 +21268,7 @@
         ],
         "constants": [
           "ordered",
+          "pendingTorque",
           "spatial"
         ]
       },
@@ -21755,6 +22131,13 @@
             ]
           },
           {
+            "file": "../collision/interaction",
+            "imports": [
+              "PairHooks"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "../collision/pose",
             "imports": [
               "colliderPose",
@@ -21920,6 +22303,45 @@
       }
     },
     "functions/fmi": {
+      "functions/src/fmi/cosimulation.ts": {
+        "description": "cosimulation module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./description",
+            "imports": [
+              "Fmi3Description"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./instance",
+            "imports": [
+              "status",
+              "Fmi3Instance"
+            ]
+          },
+          {
+            "file": "./session",
+            "imports": [
+              "Fmi3Experiment",
+              "SessionDriver"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "coSimulationDriver"
+        ],
+        "interfaces": [
+          "Fmi3CoSimulationSettings"
+        ],
+        "functions": [
+          "coSimulationDriver"
+        ]
+      },
       "functions/src/fmi/coupling.ts": {
         "description": "coupling module",
         "externalDependencies": [],
@@ -22129,7 +22551,7 @@
         ]
       },
       "functions/src/fmi/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 28 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 29 symbols)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -22209,6 +22631,14 @@
               "*"
             ],
             "reExport": true
+          },
+          {
+            "file": "./cosimulation",
+            "imports": [
+              "Fmi3CoSimulationSettings"
+            ],
+            "reExport": true,
+            "typeOnly": true
           }
         ],
         "workspaceDependencies": [],
@@ -22237,7 +22667,8 @@
           "Fmi2Description",
           "Fmi2Component",
           "Fmi2Instance",
-          "stepFmiWorld"
+          "stepFmiWorld",
+          "Fmi3CoSimulationSettings"
         ],
         "reExported": [
           "Fmi3Component",
@@ -22267,7 +22698,8 @@
           "Fmi2Instance",
           "* from ./exchange",
           "stepFmiWorld",
-          "* from ./schedule"
+          "* from ./schedule",
+          "Fmi3CoSimulationSettings"
         ]
       },
       "functions/src/fmi/instance.ts": {
@@ -22365,6 +22797,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./cosimulation",
+            "imports": [
+              "coSimulationDriver",
+              "Fmi3CoSimulationSettings"
+            ]
+          },
+          {
             "file": "./description",
             "imports": [
               "configureLayout",
@@ -22395,7 +22834,8 @@
         ],
         "interfaces": [
           "Fmi3Experiment",
-          "Fmi3Checkpoint"
+          "Fmi3Checkpoint",
+          "SessionDriver"
         ],
         "functions": [
           "startFmi3",
@@ -23041,6 +23481,12 @@
             ]
           },
           {
+            "file": "../collision/pose",
+            "imports": [
+              "bodyPose"
+            ]
+          },
+          {
             "file": "./weld-pass",
             "imports": [
               "WeldPass",
@@ -23479,6 +23925,7 @@
         "workspaceDependencies": [],
         "exports": [
           "weldPass",
+          "weldComponent",
           "WeldPass"
         ],
         "classes": [
@@ -23486,6 +23933,9 @@
         ],
         "interfaces": [
           "WeldResponse"
+        ],
+        "functions": [
+          "weldComponent"
         ],
         "constants": [
           "weldPass"
@@ -25940,7 +26390,8 @@
             "imports": [
               "framedResponse",
               "boxSubsteps",
-              "isOrdered"
+              "isOrdered",
+              "pendingTorque"
             ]
           },
           {
@@ -26242,7 +26693,8 @@
           {
             "file": "../collision/pose",
             "imports": [
-              "colliderPose"
+              "colliderPose",
+              "pointToLocal"
             ]
           },
           {
@@ -26290,7 +26742,8 @@
             "imports": [
               "authoredPlacement",
               "inMassFrame",
-              "stageMassFrame"
+              "stageMassFrame",
+              "originPose"
             ]
           },
           {
@@ -26379,6 +26832,7 @@
           "setColliderEnabled",
           "setSensor",
           "setActiveCollisionTypes",
+          "setActiveHooks",
           "setActiveEvents",
           "setCollisionGroups",
           "setSolverGroups",
@@ -26398,13 +26852,16 @@
           "clearBodyImpulses",
           "clearContactImpulses",
           "refreshBodyCollisions",
+          "getColliderPose",
+          "setColliderPoses",
           "setColliderShape",
           "commitChainSegments",
           "validateVoxelTemplate",
           "commitVoxelBoxes"
         ],
         "interfaces": [
-          "PrincipalCompound"
+          "PrincipalCompound",
+          "ColliderPoseEdit"
         ],
         "functions": [
           "copyShape",
@@ -26420,6 +26877,7 @@
           "setColliderEnabled",
           "setSensor",
           "setActiveCollisionTypes",
+          "setActiveHooks",
           "setActiveEvents",
           "setCollisionGroups",
           "setSolverGroups",
@@ -26439,6 +26897,8 @@
           "clearBodyImpulses",
           "clearContactImpulses",
           "refreshBodyCollisions",
+          "getColliderPose",
+          "setColliderPoses",
           "setColliderShape",
           "commitChainSegments",
           "validateVoxelTemplate",
@@ -26576,7 +27036,9 @@
           {
             "file": "../collision/interaction",
             "imports": [
-              "acceptsBodyTypes"
+              "acceptsBodyTypes",
+              "filterPair",
+              "PairHooks"
             ]
           },
           {
@@ -26615,6 +27077,7 @@
               "COLLISION_DEFAULTS",
               "SOLVER_DEFAULTS",
               "BodyHandle",
+              "SolverFlags",
               "ColliderHandle",
               "ColliderRecord",
               "ContactManifold",
@@ -27831,6 +28294,7 @@
           "functions/src/joints/planetary.ts",
           "functions/src/joints/shafts.ts",
           "functions/src/joints/torque-converter.ts",
+          "functions/src/joints/weld-pass.ts",
           "functions/src/world/bodies.ts",
           "functions/src/world/colliders.ts",
           "functions/src/world/events.ts",
@@ -27960,6 +28424,7 @@
         "members": [
           "functions/src/continuum/ancf-cable.ts",
           "functions/src/continuum/ancf-contact.ts",
+          "functions/src/continuum/ancf-discovery.ts",
           "functions/src/continuum/ancf-distance.ts",
           "functions/src/continuum/ancf-self.ts"
         ],
@@ -27972,7 +28437,8 @@
       {
         "members": [
           "functions/src/continuum/beam-geometry.ts",
-          "functions/src/continuum/frame.ts"
+          "functions/src/continuum/frame.ts",
+          "functions/src/continuum/timoshenko.ts"
         ],
         "cycle": [
           "functions/src/continuum/beam-geometry.ts",
@@ -28081,6 +28547,17 @@
           "functions/src/continuum/soft-recovery.ts",
           "functions/src/continuum/soft-rigid-overlap.ts",
           "functions/src/continuum/soft-axial-overlap.ts"
+        ]
+      },
+      {
+        "members": [
+          "functions/src/fmi/cosimulation.ts",
+          "functions/src/fmi/session.ts"
+        ],
+        "cycle": [
+          "functions/src/fmi/cosimulation.ts",
+          "functions/src/fmi/session.ts",
+          "functions/src/fmi/cosimulation.ts"
         ]
       },
       {
@@ -28258,6 +28735,7 @@
         "functions/src/soil-flow.ts",
         "functions/src/soil-geometry.ts",
         "functions/src/soil-layers.ts",
+        "functions/src/soil-wheel.ts",
         "functions/src/soil.ts",
         "functions/src/tensor.ts",
         "functions/src/tire-envelope.ts",
@@ -28355,6 +28833,7 @@
         "functions/src/continuum/ancf-cable.ts",
         "functions/src/continuum/ancf-contact.ts",
         "functions/src/continuum/ancf-coupling.ts",
+        "functions/src/continuum/ancf-discovery.ts",
         "functions/src/continuum/ancf-distance.ts",
         "functions/src/continuum/ancf-self.ts",
         "functions/src/continuum/ancf-shape.ts",
@@ -28426,6 +28905,7 @@
         "functions/src/continuum/spatial-shell.ts",
         "functions/src/continuum/spatial-system.ts",
         "functions/src/continuum/structure.ts",
+        "functions/src/continuum/timoshenko.ts",
         "functions/src/continuum/webgpu.ts"
       ]
     },
@@ -28456,6 +28936,7 @@
     {
       "name": "Functions/fmi",
       "files": [
+        "functions/src/fmi/cosimulation.ts",
         "functions/src/fmi/coupling.ts",
         "functions/src/fmi/description.ts",
         "functions/src/fmi/exchange.ts",

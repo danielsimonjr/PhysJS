@@ -29,3 +29,4 @@ export {
 export * from './exchange';
 export { stepFmi3World as stepFmiWorld } from './coupling';
 export * from './schedule';
+export type { Fmi3CoSimulationSettings } from './cosimulation';

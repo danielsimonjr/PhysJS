@@ -5,12 +5,14 @@ import type { BoxFrame } from '../world/box-frame';
 import type { ContactResponse } from './contact-response';
 
 export const ordered = Symbol('ordered mixed response');
+export const pendingTorque = Symbol('Box3D pending inertia torque');
 export const spatial = Symbol('spatial contact substeps');
 const frame = Symbol('contact frame');
 export type BoxSettings = ContactResponse & {
   readonly [ordered]?: number;
   readonly [spatial]?: number;
   readonly [frame]?: BoxFrame;
+  readonly [pendingTorque]?: (world: World, dt: number) => void;
 };
 export function boxSubsteps(response?: BoxSettings) {
   return response?.[ordered] ?? response?.[spatial] ?? 1;

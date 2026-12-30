@@ -9,7 +9,7 @@ import type {
 } from '@danielsimonjr/physjs-core';
 import { bodyPose, directionToLocal, pointToWorld } from '../collision/pose';
 import { add, dot, sub, type Vec } from '../collision/vector';
-import { framedResponse, boxSubsteps, isOrdered } from '../dynamics/box-settings';
+import { framedResponse, boxSubsteps, isOrdered, pendingTorque } from '../dynamics/box-settings';
 import type { PlanarDriveData } from '../dynamics/box-planar';
 import { currentBoxInertia } from '../box-inertia';
 import { updateSleep } from '../dynamics/sleep';
@@ -174,9 +174,13 @@ export class BoxFrame {
     world.bodies.fields.force.set(this.force);
     world.bodies.fields.torque.set(this.torque);
     if (this.initial) targetsAt(this.initial, world, (i + 1) / this.count);
+    const contactResponse = framedResponse(hooks.contactResponse!, this);
+    // A mass edit can leave the previous world tensor active through
+    // the frame. Apply its torque increment once per restored load.
+    contactResponse[pendingTorque]?.(world, this.h);
     return {
       ...hooks,
-      contactResponse: framedResponse(hooks.contactResponse!, this),
+      contactResponse,
       ...(this.spatial && { [cachedConstraintInertia]: this.tensors }),
       [normalizedRotation]: hooks[normalizedRotation] ?? {
         maxSpeed: Math.PI / (4 * this.dt),

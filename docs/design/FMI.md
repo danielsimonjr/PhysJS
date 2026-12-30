@@ -1,8 +1,8 @@
 # FMI co-simulation and model exchange
 
-PhysJS accepts synchronous [FMI 2.0](https://fmi-standard.org/docs/2.0.4/) and [FMI 3.0](https://fmi-standard.org/docs/3.0.2/) components. With **co-simulation**, the unit advances its own state. With **model exchange**, PhysJS integrates the state using the unit’s derivatives and events. Both paths support scalar inputs, outputs, checkpoints and rigid-body coupling. FMI 3 also supports arrays, initial size configuration and serial scheduled execution. The package has no XML parser, archive loader or native library dependency. The application owns those resources.
+PhysJS accepts synchronous [FMI 2.0](https://fmi-standard.org/docs/2.0.4/) and [FMI 3.0](https://fmi-standard.org/docs/3.0.2/) components. With **co-simulation**, the unit advances its own state. With **model exchange**, PhysJS integrates the state using the unit’s derivatives and events. Both paths support scalar inputs, outputs, checkpoints and rigid-body coupling. FMI 3 also supports early returns, co-simulation event mode, arrays, initial size configuration and serial scheduled execution. The package has no XML parser, archive loader or native library dependency. The application owns those resources.
 
-[Project Chrono's FMI module](https://github.com/projectchrono/chrono/tree/10.0.0/src/chrono_fmi) also supports FMU export. Remaining differences include export, archive management, runtime structural reconfiguration, asynchronous co-simulation, preemptive scheduling and early return or explicit event mode in co-simulation. The integration below handles ordinary time, state and integrator events in **model exchange**.
+[Project Chrono's FMI module](https://github.com/projectchrono/chrono/tree/10.0.0/src/chrono_fmi) also supports FMU export. Remaining differences include export, archive management, runtime structural reconfiguration, asynchronous co-simulation, preemptive scheduling, clocked co-simulation and intermediate-update callbacks. The integration below handles ordinary time, state and integrator events in **model exchange**.
 
 ## Choosing an interface
 
@@ -119,6 +119,40 @@ The [Clocks example](../../examples/fmi-clocks.mjs) accepts a parsed [Reference 
 
 This implementation uses synchronous callbacks on the calling thread. It does not preempt active tasks, enforce real-time deadlines or run multiple FMUs concurrently. Fractional XML timing is supported. The runtime binding queries and sets intervals in decimal form.
 
+## FMI 3 early returns and co-simulation events
+
+A bouncing body can reach the floor between two communication points. A controller can also have a scheduled switch inside the interval. The importer can service these events and still expose just one completed interval to the world.
+
+```ts
+const model = parseFmi3Description(root);
+const flags = { eventModeUsed: true, earlyReturnAllowed: true };
+const unit = component.coSimulation.CoSimulationInstance.instantiateCoSimulation(
+  'impact', model.instantiationToken, '', false, false,
+  flags.eventModeUsed, flags.earlyReturnAllowed, new Uint32Array()
+);
+try {
+  const session = startFmi3(model, unit, { ...flags, stopTime: 1 });
+  session.advance(0.5);
+  console.log(session.real('h'), session.real('v'));
+  session.terminate();
+} finally {
+  unit[Symbol.dispose]();
+}
+```
+
+The flags in `Fmi3CoSimulationSettings` must match instantiation. The [native helper](../../examples/fmi-native.mjs) forwards the experiment flags automatically. Each flag defaults to false.
+
+- `eventModeUsed` requires `hasEventMode` in the XML. It runs discrete updates after initialization and after each input batch, at scheduled times and on a request by the FMU. The next event time must advance. Discrete iterations are bounded by `maxEventIterations` (default 100).
+- `earlyReturnAllowed` lets a unit return at its own communication point. The importer continues from `lastSuccessfulTime` and holds the same input until the outer endpoint. A return can request an event even at the start of an interval. A complete step can have a different internal time with a fixed-step FMU. The requested endpoint then remains the communication point.
+- `maxSubsteps` bounds calls per interval (default 10,000), including same-time returns. An off-grid split requires variable communication steps. Partial termination, exhausted budgets and invalid times fail the interval. Checkpoint restore also restores the next scheduled event. Choose compatible steps and only enable event mode with a unit that implements all three event methods.
+- Rigid coupling still samples the final loads once per world step. Internal events do not subdivide the rigid integrator. For load discontinuities, reduce the world step or arrange for it to end at each switch.
+
+### Native event measurements
+
+The [reference data](../../functions/tests/fixtures/fmi3-events.json) contain 206 calls and 104 outer endpoints recorded with FMPy 0.3.32 and Reference FMUs v0.0.42. Five BouncingBall runs vary the interval from 0.125 to 1.5 seconds and vary the flags independently. Three Stair runs schedule events every second and request termination at nine seconds. Across all eight trials the models requested event mode 99 times and returned early 84 times. Each call records start, requested endpoint, internal time, event and early-return flags.
+
+The [host example](../../examples/fmi-events.mjs) checks both a forward run and a checkpoint replay. Native and WebAssembly components agreed with every call and outer time within 10⁻¹² s, including all event flags and termination decisions. All 80 height and velocity pairs matched to 10⁻¹² in SI units. The native counter matched at all 24 endpoints. The [upstream WebAssembly wrapper](https://github.com/modelica/Reference-FMUs/blob/v0.0.42/Wasm/fmu_wasm.c#L570) returns an error for Int32 reads. Set `readCounter: false` for that wrapper to check Stair timing and termination only. The [portable tests](../../functions/tests/fmi-events.test.ts) replay the recorded decisions and test divergence, same-instant events, discrete inputs and coupled rollback.
+
 ## FMI 3 WebAssembly co-simulation
 
 The [example](../../examples/fmi3.mjs) accepts the exported component namespace and a parsed XML document element. To run an official example, unpack a 3.0 FMU from the [reference release](https://github.com/modelica/Reference-FMUs/releases/tag/v0.0.42). Use an external WebAssembly Component Model host for the file in `binaries/wasm32-wasip2`. A browser's core WebAssembly loader alone cannot instantiate a component.
@@ -159,9 +193,9 @@ try {
 }
 ```
 
-`parseFmi3Description` extracts names, value references, types, directly specified units, variability, causality, state and step capabilities. It performs structural checks only. Use a schema validator for full XML validation. Configure instantiation with early return and event mode disabled. The application retains ownership of the instance and should release its resources on all paths.
+`parseFmi3Description` extracts names, value references, types, directly specified units, variability, causality, state and step capabilities. It performs structural checks only. Use a schema validator for full XML validation. By default, leave both early return and event mode disabled at instantiation. The application retains ownership of the instance and should release its resources on all paths.
 
-Parameter assignments precede entry into initialization mode. Initial inputs are set inside initialization mode. Then each `advance(dt, inputs)` validates the batch, sets new inputs, and calls the unit's `doStep` once. Fixed communication steps remain constant until restoration. The model chooses its internal integration method. Choose a communication interval compatible with its internal step. A warning status permits continuation. An error, discard, requested event mode or early return rejects the step. On a full-step termination request, read the final values before terminating the session.
+Parameter assignments precede entry into initialization mode. Initial inputs are set inside initialization mode. With the default settings, each `advance(dt, inputs)` validates the batch, sets new inputs and calls the unit’s `doStep` once. Fixed communication steps remain constant until restoration. The model chooses its internal integration method. Choose a communication interval compatible with its internal step. A warning status permits continuation. An error, discard or unnegotiated event or early return rejects the step. On a full-step termination request, read the final values before terminating the session.
 
 Use `read(name)` for typed values and `real(name)` for finite floating-point values. The adapter supports both float widths, signed and unsigned 8-, 16-, 32- and 64-bit integers, enumerations, Boolean, string and binary scalar values on bindings that implement the corresponding accessors. Use bigint for 64-bit integers and enumerations. The [v0.0.42 WebAssembly implementation](https://github.com/modelica/Reference-FMUs/blob/v0.0.42/Wasm/fmu_wasm.c) implements Float64 accessors and returns errors for the other scalar types. The [typed binding tests](../../functions/tests/fmi3.test.ts) check the remaining conversions with an in-process host.
 

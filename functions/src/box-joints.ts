@@ -20,6 +20,7 @@ import { localFrame, type BoxBodyFrame } from './box-mass';
 import { buildJointRecord, getJoint, removeJoint, replaceJoint } from './joints/joints';
 
 import { weldPass, type WeldResponse } from './joints/weld-pass';
+import { box2DJointEvents, box3DJointEvents } from './dynamics/box-planar';
 import { isSleeping } from './dynamics/sleep';
 import { getBodyType, isBodyEnabled } from './world/bodies';
 import { JointImageReader, type BoxJointSettings, type BoxJointState } from './box-joint-image';
@@ -42,6 +43,7 @@ type Edit = (r: Reader) => void;
 interface Controls {
   settings: (frameA: number[]) => Settings;
   edits: Edit[];
+  save: (joint: JointRecord) => Pick<BoxJointState, 'values' | 'switches'>;
 }
 
 type Kind =
@@ -118,6 +120,10 @@ function distance(input: Reader, planar: boolean): Controls {
     maxMotorForce = input.number(),
     motorSpeed = input.number();
   return {
+    save: () => ({
+      values: [restLength, ...forces, hertz, dampingRatio, ...limits, maxMotorForce, motorSpeed],
+      switches: [spring, limit, motor],
+    }),
     settings() {
       // In both engines disabling the spring selects a rigid distance,
       // even when the dormant motor and limit switches are on.
@@ -191,6 +197,22 @@ function axial(input: Reader, kind: 'prismatic' | 'revolute' | 'wheel', planar: 
   const steer = wheel && !planar ? steering(input, edits) : undefined;
   return {
     edits,
+    save() {
+      const steering = steer?.save();
+      return {
+        values: [
+          ...(hinge ? [target] : []),
+          hertz,
+          dampingRatio,
+          ...(kind === 'prismatic' ? [target] : []),
+          ...limits,
+          effort,
+          motorSpeed,
+          ...(steering?.values ?? []),
+        ],
+        switches: [spring, limit, motor, ...(steering?.switches ?? [])],
+      };
+    },
     settings() {
       const common = {
         ...(limit && { limits }),
@@ -207,7 +229,7 @@ function axial(input: Reader, kind: 'prismatic' | 'revolute' | 'wheel', planar: 
           restLength: 0,
           ...common,
           ...(spring && { suspensionHertz: hertz, suspensionDampingRatio: dampingRatio }),
-          ...steer?.(),
+          ...steer?.settings(),
         };
       const controls = {
         ...common,
@@ -242,16 +264,28 @@ function steering(input: Reader, edits: Edit[]) {
     (r) => (steeringLimits = [r.number(), r.number()]),
     (r) => (steeringAngle = r.number())
   );
-  return () => ({
-    axle: [0, 0, 1],
-    ...(enabled && {
-      steeringHertz,
-      steeringDampingRatio,
-      steeringAngle,
-      maxSteeringTorque,
-      ...(limit && { steeringLimits }),
+  return {
+    save: () => ({
+      values: [
+        steeringHertz,
+        steeringDampingRatio,
+        steeringAngle,
+        maxSteeringTorque,
+        ...steeringLimits,
+      ],
+      switches: [enabled, limit],
     }),
-  });
+    settings: () => ({
+      axle: [0, 0, 1],
+      ...(enabled && {
+        steeringHertz,
+        steeringDampingRatio,
+        steeringAngle,
+        maxSteeringTorque,
+        ...(limit && { steeringLimits }),
+      }),
+    }),
+  };
 }
 
 function vectorMotor(input: Reader): Controls {
@@ -268,6 +302,21 @@ function vectorMotor(input: Reader): Controls {
     maxSpringTorque: input.number(),
   };
   return {
+    save: () => ({
+      values: [
+        ...d.linearVelocity,
+        d.maxMotorForce,
+        ...d.angularVelocity,
+        d.maxMotorTorque,
+        d.linearHertz,
+        d.linearDampingRatio,
+        d.maxSpringForce,
+        d.angularHertz,
+        d.angularDampingRatio,
+        d.maxSpringTorque,
+      ],
+      switches: [],
+    }),
     settings: () => ({ type: 'motor', ...d }),
     edits: [
       (r) => (d.linearVelocity = r.vec()),
@@ -286,6 +335,7 @@ function vectorMotor(input: Reader): Controls {
 
 function rotation(r: Reader) {
   const q = r.rotation();
+  if (r instanceof JointImageReader && r.unitRotations) return q;
   if (q.length === 1) return quaternionFromAxisAngle([0, 0, 1], q[0]!);
   if (!Math.hypot(...q)) throw new RangeError('invalid joint rotation');
   return quaternionNormalize(q);
@@ -304,6 +354,18 @@ function spherical(input: Reader): Controls {
     maxMotorTorque = input.number(),
     motorVelocity = input.vec();
   return {
+    save: () => ({
+      values: [
+        hertz,
+        dampingRatio,
+        ...target,
+        coneAngle,
+        ...twistLimits,
+        maxMotorTorque,
+        ...motorVelocity,
+      ],
+      switches: [spring, cone, twist, motor],
+    }),
     settings(q) {
       // Native spring offsets are expressed in joint frame A. PhysJS
       // stores offsets in body A and applies them before the reference.
@@ -349,13 +411,21 @@ function controls(kind: Kind, input: Reader, planar: boolean): Controls {
     case 'spherical':
       return spherical(input);
     case 'filter':
-      return { settings: () => ({ type: 'filter' }), edits: [] };
+      return {
+        settings: () => ({ type: 'filter' }),
+        edits: [],
+        save: () => ({ values: [], switches: [] }),
+      };
     case 'weld': {
       let linearHertz = input.number(),
         angularHertz = input.number(),
         linearDampingRatio = input.number(),
         angularDampingRatio = input.number();
       return {
+        save: () => ({
+          values: [linearHertz, angularHertz, linearDampingRatio, angularDampingRatio],
+          switches: [],
+        }),
         settings: () => ({
           type: 'fixed',
           linearHertz,
@@ -376,6 +446,7 @@ function controls(kind: Kind, input: Reader, planar: boolean): Controls {
         dampingRatio = input.number(),
         maxTorque = input.number();
       return {
+        save: () => ({ values: [hertz, dampingRatio, maxTorque], switches: [] }),
         settings: () => ({ type: 'parallel', axis: [0, 0, 1], hertz, dampingRatio, maxTorque }),
         edits: [
           (r) => (hertz = r.number()),
@@ -388,6 +459,7 @@ function controls(kind: Kind, input: Reader, planar: boolean): Controls {
       let linearVelocity = input.vec(),
         maxVelocityForce = input.vec();
       return {
+        save: () => ({ values: [...linearVelocity, ...maxVelocityForce], switches: [] }),
         settings: () => ({ type: 'mover', linearVelocity, maxVelocityForce }),
         edits: [(r) => (linearVelocity = r.vec()), (r) => (maxVelocityForce = r.vec())],
       };
@@ -402,6 +474,19 @@ function controls(kind: Kind, input: Reader, planar: boolean): Controls {
         impulse = input.number(),
         velocity = input.number();
       return {
+        save: (joint) => ({
+          values: [
+            ...normal,
+            hertz,
+            dampingRatio,
+            restLength,
+            maxTensionForce,
+            maxCompressionForce,
+            joint.pogo?.impulse ?? impulse,
+            joint.pogo?.velocity ?? velocity,
+          ],
+          switches: [],
+        }),
         settings: () => ({
           type: 'pogo',
           normal,
@@ -448,10 +533,13 @@ function commonSettings(s: BoxJointSettings = defaults) {
   };
 }
 interface Binding extends Controls {
+  opcode: number;
+  saved?: BoxJointState;
   control: BoxJointSettings;
   tuned: boolean;
   reported?: number;
   weldImpulses?: number[];
+  weldFrame?: number;
   handle: JointHandle;
   firstEdit: number;
   bodyA: BodyHandle;
@@ -518,6 +606,8 @@ export class BoxJoints {
   private readonly ops: Catalog;
   readonly events: {
     frame: number;
+    /** First qualifying compression sweep in ordered replay, one-based. */
+    substep?: number;
     jointId: bigint;
     joint: JointHandle;
     force: number;
@@ -526,17 +616,62 @@ export class BoxJoints {
   settings() {
     return new Map([...this.definitions].map(([id, b]) => [id, b.control] as const));
   }
-  hooks(boxWelds: boolean, commit: boolean) {
+  /** Capture controls in reader order. A PhysJS joint omits disabled
+   * drives, so its active record alone cannot reconstruct future enables. */
+  checkpoint() {
+    const state = new Map<bigint, BoxJointState>();
+    const frameValues = (frame: Binding['a']) => [
+      ...frame.anchor.slice(0, this.world.dims),
+      ...frame.q,
+    ];
+    for (const [id, b] of this.definitions) {
+      const joint = this.world.joints.byHandle.get(b.handle)!;
+      // Unchanged controls are immutable across adjacent retained frames.
+      // Pogo has a separate, dynamically integrated spring velocity.
+      if (!b.saved || joint.pogo) {
+        const data = b.save(joint);
+        b.saved = {
+          handle: b.handle,
+          bodyA: b.bodyA,
+          bodyB: b.bodyB,
+          opcode: b.opcode,
+          collideConnected: b.collideConnected,
+          settings: b.control,
+          ...(b.tuned && { tuned: true as const }),
+          ...(b.weldImpulses && { weldImpulses: b.weldImpulses }),
+          unitRotations: true,
+          values: [...frameValues(b.a), ...frameValues(b.b), ...data.values],
+          switches: data.switches,
+        };
+      }
+      state.set(id, b.saved);
+    }
+    return state;
+  }
+  hooks(boxWelds: boolean, commit: boolean, frame: number) {
     const jointResponse = new Map<JointHandle, WeldResponse>();
     for (const b of this.definitions.values()) {
+      // A checkpoint can change solvers. The iterative path does not emit
+      // a relaxed weld cache, so an older impulse expires on its first step.
+      if (!boxWelds && commit && b.weldImpulses) {
+        delete b.saved;
+        delete b.weldImpulses;
+      }
       if (boxWelds && this.world.joints.byHandle.get(b.handle)?.type === 'fixed') {
         jointResponse.set(b.handle, {
           ...b.control,
           [weldPass]: {
-            ...(b.weldImpulses && { previous: b.weldImpulses }),
+            // Cold starting discards only the preceding frame. Subsequent
+            // substeps of the same native step still carry relaxed impulses.
+            ...(b.weldImpulses &&
+              (b.weldFrame === frame || this.world.solver.options?.warmStart !== false) && {
+                previous: b.weldImpulses,
+              }),
             ...(commit && {
               remember: (impulses: number[]) => {
+                delete b.saved;
                 b.weldImpulses = impulses;
+                b.weldFrame = frame;
               },
             }),
           },
@@ -547,7 +682,32 @@ export class BoxJoints {
   }
   /** The native engine raises at most one event per joint and recorded
    * step, even when several substeps cross its thresholds. */
-  report(frame: number) {
+  report(frame: number, mixed = false) {
+    if (mixed) {
+      const ids = new Map<JointHandle, bigint>();
+      const thresholds = new Map<JointHandle, BoxJointSettings>();
+      for (const [id, b] of this.definitions) {
+        if (b.control.forceThreshold === maxFloat && b.control.torqueThreshold === maxFloat)
+          continue;
+        ids.set(b.handle, id);
+        thresholds.set(b.handle, b.control);
+      }
+      if (!ids.size) return;
+      const loads =
+        this.world.dims === 2
+          ? box2DJointEvents(this.world, thresholds)
+          : box3DJointEvents(this.world, thresholds, { nativeTorque: true });
+      for (const { joint, substep, force, torque } of loads)
+        this.events.push({
+          frame,
+          jointId: ids.get(joint)!,
+          joint,
+          substep: substep ?? 1,
+          force,
+          torque,
+        });
+      return;
+    }
     const active = (body: BodyHandle) =>
       getBodyType(this.world, body) !== 'static' && !isSleeping(this.world, body);
     for (const [jointId, b] of this.definitions) {
@@ -577,6 +737,7 @@ export class BoxJoints {
     const changed = new Set<JointHandle>();
     for (const j of this.definitions.values())
       if (j.bodyA === body || j.bodyB === body) {
+        delete j.saved;
         delete j.weldImpulses;
         replaceJoint(this.world, j.handle, record(this.world, j, this.frames));
         changed.add(j.handle);
@@ -606,7 +767,7 @@ export class BoxJoints {
 
   /** A fresh world needs the joint itself. A replay clone already has it and
    * only needs independent edit state. Neither operation wakes sleeping bodies. */
-  restore(states: ReadonlyMap<bigint, BoxJointState>, initial: boolean) {
+  restore(states: ReadonlyMap<bigint, BoxJointState>, initial: boolean, inverseSubstep = 0) {
     const bound = new Set<JointHandle>();
     for (const [id, state] of states) {
       const { handle, bodyA, bodyB, collideConnected, opcode } = state;
@@ -616,6 +777,8 @@ export class BoxJoints {
         id <= 0n ||
         !op ||
         bound.has(handle) ||
+        (state.tuned !== undefined && state.tuned !== true) ||
+        (state.unitRotations !== undefined && state.unitRotations !== true) ||
         typeof collideConnected !== 'boolean'
       )
         throw new RangeError('invalid initial joint binding');
@@ -623,7 +786,8 @@ export class BoxJoints {
       const r = new JointImageReader(state, this.world.dims);
       const a = frame(r),
         b = frame(r);
-      const binding = {
+      const binding: Binding = {
+        opcode,
         handle,
         bodyA,
         bodyB,
@@ -633,9 +797,27 @@ export class BoxJoints {
         b,
         ...controls(kind, r, this.world.dims === 2),
         ...commonSettings(state.settings),
+        ...(state.tuned && { tuned: true }),
       };
       r.finish();
-      const joint = record(this.world, binding, this.frames);
+      let joint = record(this.world, binding, this.frames);
+      if (state.weldImpulses !== undefined) {
+        const impulse = state.weldImpulses;
+        if (
+          kind !== 'weld' ||
+          !Array.isArray(impulse) ||
+          impulse.length !== 6 ||
+          !Array.from(impulse).every(Number.isFinite) ||
+          (this.world.dims === 2 && (impulse[2] !== 0 || impulse[3] !== 0 || impulse[4] !== 0))
+        )
+          throw new RangeError('invalid Box weld impulse');
+        binding.weldImpulses = [...impulse];
+        if (initial && inverseSubstep > 0) {
+          const load = impulse.map((x) => x * inverseSubstep);
+          if (!load.every(Number.isFinite)) throw new RangeError('invalid Box weld reaction');
+          joint = { ...joint, reaction: { force: load.slice(0, 3), torque: load.slice(3) } };
+        }
+      }
       if (initial) {
         if (handle !== this.world.joints.next) throw new RangeError('invalid initial joint index');
         this.world.joints.next++;
@@ -676,7 +858,18 @@ export class BoxJoints {
     const id = r.id();
     if (!id || this.handles.has(id)) throw new RangeError('invalid native joint ID');
     const handle = this.world.joints.next as JointHandle;
-    const joint = { ...state, ...common, bodyA, bodyB, a, b, collideConnected, handle, firstEdit };
+    const joint = {
+      ...state,
+      ...common,
+      bodyA,
+      bodyB,
+      a,
+      b,
+      collideConnected,
+      handle,
+      firstEdit,
+      opcode: op,
+    };
     const initial = record(this.world, joint, this.frames);
     this.world.joints.next++;
     replaceJoint(this.world, handle, initial);
@@ -689,6 +882,7 @@ export class BoxJoints {
     const id = r.id();
     const j = this.definitions.get(id);
     if (!j) throw new RangeError('unbound native joint ' + id);
+    delete j.saved;
     const common = op - (planar ? 0x90 : 0x99);
     if (common === 0) {
       if (!planar) r.flag(); // PhysJS wakes both bodies when removing the joint.
@@ -708,7 +902,9 @@ export class BoxJoints {
       if (common === 5) j.tuned = true;
       return;
     }
-    delete j.weldImpulses;
+    // Explicit wakes, collision policy edits and spring retuning leave
+    // the world-axis wrench intact. Moving either anchor invalidates it.
+    if (common === 1 || common === 2) delete j.weldImpulses;
     if (common === 4) {
       replaceJoint(this.world, j.handle, getJoint(this.world, j.handle)!);
       return;

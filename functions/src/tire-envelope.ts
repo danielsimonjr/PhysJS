@@ -138,7 +138,8 @@ function captureProfile(
   center: Vec,
   axle: Vec,
   radius: number,
-  height: ReturnType<ReturnType<typeof terrain>>
+  height: ReturnType<ReturnType<typeof terrain>>,
+  refineEdge = false
 ) {
   const heading = unit(cross(axle, up), 1e-9);
   if (!heading) return;
@@ -187,8 +188,28 @@ function captureProfile(
     const n = under?.normal ?? ranked[0]!.hit.normal;
     const projected = scale(sub(n, scale(axle, dot(n, axle))), radius - depth);
     const point = height(projected[0]!, projected[2]!);
+    const supportPoint = (hit: RayHit) => {
+      if (point?.body === hit.body) return point;
+      if (!refineEdge) return hit;
+      // Clamp a missing projection to the exposed edge, retaining a
+      // real supporting ray even across gaps and disjoint surfaces.
+      let best = hit,
+        lo = 0,
+        hi = 1;
+      const x = hit.point[0] - center[0]!,
+        z = hit.point[2] - center[2]!;
+      for (let j = 0; j < 28; j++) {
+        const t = (lo + hi) / 2;
+        const next = height(x + (projected[0]! - x) * t, z + (projected[2]! - z) * t);
+        if (next?.body === hit.body) {
+          best = next;
+          lo = t;
+        } else hi = t;
+      }
+      return best;
+    };
     const supports = ranked.map(({ hit, overlap }) => ({
-      hit: point?.body === hit.body ? point : hit,
+      hit: supportPoint(hit),
       weight: (dx * overlap) / area,
     }));
     const hit = supports[0]!.hit;
@@ -249,23 +270,19 @@ export function treadContact(
   width: number,
   count: number,
   filter: QueryFilter,
-  suspension?: Suspension
+  suspension?: Suspension,
+  exposed?: ReturnType<typeof terrain>
 ) {
-  const heights = terrain(
-    world,
-    center,
-    radius,
-    suspension?.travel ?? 0,
-    filter,
-    scale(axle, width / 2)
-  );
+  const heights =
+    exposed ??
+    terrain(world, center, radius, suspension?.travel ?? 0, filter, scale(axle, width / 2));
   const profiles = Array.from({ length: count }, (_, index) => {
     const offset = width * ((index + 0.5) / count - 0.5);
     const local = add(center, scale(axle, offset));
     return {
       index,
       offset,
-      profile: captureProfile(local, axle, radius, heights(local)),
+      profile: captureProfile(local, axle, radius, heights(local), exposed !== undefined),
     };
   });
   const compression = balancedLift(suspension, (lift) => {

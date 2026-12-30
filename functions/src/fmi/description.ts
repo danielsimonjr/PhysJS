@@ -47,6 +47,8 @@ export interface Fmi3Description {
   readonly modelIdentifier: string;
   readonly instantiationToken: string;
   readonly variableStep: boolean;
+  readonly hasEventMode?: boolean;
+  readonly mightReturnEarlyFromDoStep?: boolean;
   readonly state: boolean;
   readonly serializedState: boolean;
   readonly fixedInternalStepSize?: number;
@@ -250,6 +252,10 @@ export function parseFmi3(
     modelIdentifier,
     state,
     serializedState,
+    ...(mode === 'CoSimulation' && {
+      hasEventMode: flag(co, 'hasEventMode'),
+      mightReturnEarlyFromDoStep: flag(co, 'mightReturnEarlyFromDoStep'),
+    }),
     variableStep: mode === 'ModelExchange' || flag(co, 'canHandleVariableCommunicationStepSize'),
     ...(internal == null ? {} : { fixedInternalStepSize: h }),
     variables: resolve(variables),

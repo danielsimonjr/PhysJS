@@ -9,6 +9,7 @@ import {
   COLLISION_DEFAULTS,
   SOLVER_DEFAULTS,
   type BodyHandle,
+  SolverFlags,
   type ColliderHandle,
   type ColliderRecord,
   type ContactManifold,
@@ -36,7 +37,7 @@ import {
 } from '../collision/rigid-sweep';
 import { worldInverseInertia } from '../dynamics/sample';
 import { positionModel } from '../dynamics/integrators';
-import { acceptsBodyTypes } from '../collision/interaction';
+import { acceptsBodyTypes, filterPair, type PairHooks } from '../collision/interaction';
 import { jointExcludes } from '../joints/joints';
 import { requireSlot, activeCollider } from './handles';
 import { step } from './step';
@@ -51,7 +52,7 @@ export interface ContinuousImpact extends ContactManifold {
 }
 
 /** Controls for continuous collision detection. */
-export interface ContinuousOptions {
+export interface ContinuousOptions extends PairHooks {
   /** Reuse verified separating features during advancement, retry and later steps. */
   readonly simplexCache?: ContactSimplexCache;
   /** False ignores this sweep candidate. Keep pure because refinements can repeat the call. */
@@ -364,7 +365,20 @@ export function firstImpact(
 
 /** Adaptive translational and rotational CCD with deterministic substeps. Each accepted substep counts in world.steps. */
 export function stepContinuous(world: World, dt: number, options: ContinuousOptions = {}): number {
-  return stepSelected(world, dt, options);
+  if (!options.filterContactPair && !options.filterIntersectionPair)
+    return stepSelected(world, dt, options);
+  // A sweep is only needed for pairs allowed to receive an impulse.
+  // Retries and the discrete detection passes use the same pure predicates.
+  const { advance = step } = options;
+  return stepSelected(
+    world,
+    dt,
+    {
+      ...options,
+      advance: (w, h) => advance(w, h, options),
+    },
+    (_a, _b, _ma, _mb, ha, hb) => filterPair(world, options, ha, hb) === SolverFlags.COMPUTE_IMPULSE
+  );
 }
 
 /** Internal pair policy applied after motion prediction and broadphase, before a sweep. */

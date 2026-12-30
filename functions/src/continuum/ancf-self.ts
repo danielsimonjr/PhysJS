@@ -2,6 +2,12 @@
 import { cross } from '../collision/vector';
 import type { AncfCable, SparseAncfCable } from './ancf-cable';
 import { cableLaw, subset, validateContact, type AncfCableContact } from './ancf-contact';
+import {
+  lineContacts,
+  lineInput,
+  type AncfCableLineReport,
+  type AncfCableLineOptions,
+} from './ancf-discovery';
 import { pairControls, pairFoot, nearerPair, clear } from './ancf-distance';
 import { shape, blend } from './ancf-shape';
 import { fields, finite, scalar } from './common';
@@ -29,6 +35,12 @@ export interface AncfCablePair {
 export interface AncfCableSelfContact extends Omit<AncfCableContact, 'spheres'> {
   readonly pairs: readonly AncfCablePair[];
 }
+/** Distributed line contact. Stiffness and damping are per metre
+ * of unstretched length. Explicit pairs use point coefficients. */
+export interface AncfCableLineContact extends Omit<AncfCableContact, 'spheres'> {
+  readonly automatic: AncfCableLineOptions;
+}
+export type AncfCableContactMode = AncfCableSelfContact | AncfCableLineContact;
 export interface AncfCableContactSide {
   readonly element: number;
   readonly parameter: number;
@@ -38,7 +50,10 @@ export interface AncfCableContactSide {
   readonly moment: V;
 }
 export interface AncfCablePairPoint {
+  /** Index of an explicit patch pair or of discovery.candidates. */
   readonly pair: number;
+  /** Line mode only. Half-weight (m) of this source station on side A. */
+  readonly referenceWeight?: number;
   readonly a: AncfCableContactSide;
   readonly b: AncfCableContactSide;
   /** From A to B. */
@@ -52,6 +67,7 @@ export interface AncfCablePairPoint {
   readonly frictionPower: number;
 }
 export interface AncfCablePairReport {
+  readonly discovery?: AncfCableLineReport;
   readonly points: readonly AncfCablePairPoint[];
   readonly load: Float64Array;
   readonly pressureEnergy: number;
@@ -59,9 +75,14 @@ export interface AncfCablePairReport {
   readonly frictionPower: number;
 }
 export function selfInput(
-  contact: AncfCableSelfContact,
+  contact: AncfCableContactMode,
   elements: Model['elements']
-): AncfCableSelfContact {
+): AncfCableContactMode {
+  if (contact && 'automatic' in contact) {
+    validateContact(contact, 'automatic');
+    scalar('combined radius', 2 * contact.cableRadius);
+    return { ...contact, automatic: lineInput(contact.automatic, elements) };
+  }
   validateContact(contact, 'pairs');
   scalar('combined radius', 2 * contact.cableRadius);
   if (!Array.isArray(contact.pairs) || !contact.pairs.length)
@@ -125,11 +146,27 @@ type Side = ReturnType<typeof side>;
 // Fit the common angular velocity to two material slope rates. When
 // tangents approach parallel, use the rotating line of centers to
 // recover the missing spin. The transpose below conserves virtual work.
-function frame(a: Side, b: Side, n: V, d: number, dv: V, enabled: boolean) {
+function frame(a: Side, b: Side, n: V, d: number, dv: V, enabled: boolean, line: boolean) {
   const cosine = inner(a.s, b.s) / Math.sqrt(a.ss * b.ss);
   const transition = Math.max(0, 1 - (1 - cosine * cosine) / 0.04);
   const weight = transition ** 2;
-  const project = (v: V) => plus(v, n, -inner(v, n));
+  const plane = (v: V) => plus(v, n, -inner(v, n));
+  // A line contact only needs the component of the observed spin
+  // along the common tangent. Fitting both transverse components to
+  // the line of centers would suppress genuine axial sliding.
+  const ca = 0.5 / Math.sqrt(a.ss);
+  const cb = (cosine < 0 ? -0.5 : 0.5) / Math.sqrt(b.ss);
+  const bisector = plus(times(a.s, ca), b.s, cb);
+  const h = plane(bisector);
+  const project = (v: V) => (line ? times(h, inner(h, v)) : plane(v));
+  function variation(va: ReturnType<typeof vary>, vb: ReturnType<typeof vary>, dn: V) {
+    const dPlane = (v: V) => plus(times(dn, -inner(v, n)), n, -inner(v, dn));
+    if (!line) return dPlane;
+    const da = plus(va.ds, a.s, (-0.5 * va.dss) / a.ss);
+    const db = plus(vb.ds, b.s, (-0.5 * vb.dss) / b.ss);
+    const dh = plus(dPlane(bisector), plane(plus(times(da, ca), db, cb)));
+    return (v: V) => plus(times(dh, inner(h, v)), h, inner(dh, v));
+  }
   const G = axes.map((v) =>
     plus(
       plus(plus(times(v, 2), a.s, -inner(v, a.s) / a.ss), b.s, -inner(v, b.s) / b.ss),
@@ -141,8 +178,10 @@ function frame(a: Side, b: Side, n: V, d: number, dv: V, enabled: boolean) {
   const det = inner(G[0]!, rows[0]!);
   if (enabled && !(det > 1e-12)) throw new InvalidDeformation('Indeterminate cable friction frame');
   const solve = (v: V) => (enabled ? rows.map((r) => inner(v, r) / det) : zero);
-  const omega = solve(plus(plus(a.spin, b.spin), cross(n, dv), weight / d));
-  return { omega, solve, cosine, transition, weight, project };
+  const lift = (v: V) => (line ? project(v) : v);
+  const observed = lift(cross(n, dv));
+  const omega = solve(plus(plus(a.spin, b.spin), observed, weight / d));
+  return { omega, solve, cosine, transition, weight, project, lift, variation, observed };
 }
 function vary(p: Side, X: number, r: V, t: V, inverseStep: number) {
   const ds = plus(t, p.b, X),
@@ -161,15 +200,17 @@ function vary(p: Side, X: number, r: V, t: V, inverseStep: number) {
 function crossing(
   m: Model,
   u: Float64Array,
-  config: AncfCableSelfContact,
+  config: AncfCableContactMode,
   hit: NonNullable<ReturnType<typeof nearerPair>>,
   pair: number,
   velocity: Float64Array | undefined,
   dt: number,
   inverseStep: number,
   load: Float64Array,
-  add: SpatialAdd
+  add: SpatialAdd | undefined,
+  referenceWeight?: number
 ): AncfCablePairPoint {
+  const measure = referenceWeight ?? 1;
   const { delta, distance: d } = hit,
     radius = 2 * config.cableRadius,
     depth = radius - d;
@@ -179,18 +220,22 @@ function crossing(
     b = side(m, u, velocity, hit.b, hit.u);
   const normal = times(delta, 1 / d),
     dv = plus(b.v, a.v, -1);
-  const { omega, solve, cosine, transition, weight, project } = frame(
+  const line = referenceWeight !== undefined;
+  const spinEnabled = !!(dt && config.friction);
+  const { omega, solve, cosine, transition, weight, project, lift, variation, observed } = frame(
     a,
     b,
     normal,
     d,
     dv,
-    !!(dt && config.friction)
+    spinEnabled,
+    line
   );
   const relative = plus(dv, cross(omega, delta), -1);
   const law = cableLaw(config, normal, depth, relative, dt, inverseStep);
   const couple = solve(cross(law.force, delta));
-  const force = plus(law.force, cross(couple, normal), weight / d);
+  const spinCouple = lift(couple);
+  const force = plus(law.force, cross(spinCouple, normal), weight / d);
   const patches = [a, b];
   const g = patches.map((p) => times(cross(couple, p.s), 1 / p.ss));
   const [A, B] = patches.map((p, k) => {
@@ -198,43 +243,48 @@ function crossing(
     for (const [j, id] of p.dofs.entries()) {
       const l = Math.floor(j / 3),
         i = j % 3;
-      load[id]! += sign * p.N[l]! * force[i]! + p.T[l]! * g[k]![i]!;
+      load[id]! += measure * (sign * p.N[l]! * force[i]! + p.T[l]! * g[k]![i]!);
     }
     return {
       element: p.element,
       parameter: p.parameter,
       position: p.position,
-      force: times(force, sign),
-      moment: cross(p.s, g[k]!),
+      force: times(force, measure * sign),
+      moment: times(cross(p.s, g[k]!), measure),
     };
   });
   const point = {
     pair,
+    ...(referenceWeight !== undefined && { referenceWeight }),
     a: A!,
     b: B!,
     normal,
     depth,
-    normalForce: law.normalForce,
+    normalForce: measure * law.normalForce,
     slipSpeed: law.slipSpeed,
     sliding: law.sliding,
-    pressureEnergy: law.energy,
-    dampingPower: law.loss,
-    frictionPower: law.slipLoss,
+    pressureEnergy: measure * law.energy,
+    dampingPower: measure * law.loss,
+    frictionPower: measure * law.slipLoss,
   };
-  if (!law.normalForce) return point;
+  if (!law.normalForce || !add) return point;
   // Differentiate the stationarity conditions of 1/2 |rB-rA|².
-  // Endpoints fix one or both material coordinates.
+  // Endpoints fix one or both material coordinates. A quadrature
+  // station always fixes the source coordinate, even in the interior.
   const aa = a.ss - inner(a.b, delta),
     bb = b.ss + inner(b.b, delta),
     ab = -inner(a.s, b.s);
-  const freeA = hit.t > 0 && hit.t < 1,
+  const freeA = referenceWeight === undefined && hit.t > 0 && hit.t < 1,
     freeB = hit.u > 0 && hit.u < 1;
   const det = aa * bb - ab * ab;
   const stationary = (p: Side) => Math.abs(inner(p.s, delta)) < 1e-11 * d * Math.sqrt(p.ss);
   if (
     (freeA && !(aa > 1e-12 * a.ss)) ||
     (freeB && !(bb > 1e-12 * b.ss)) ||
-    ((freeA || stationary(a)) && (freeB || stationary(b)) && !(det > 1e-12 * a.ss * b.ss))
+    (referenceWeight === undefined &&
+      (freeA || stationary(a)) &&
+      (freeB || stationary(b)) &&
+      !(det > 1e-12 * a.ss * b.ss))
   )
     throw new InvalidDeformation(
       'Non-isolated cable pair contact. Refine the spans or change patches.'
@@ -255,39 +305,50 @@ function crossing(
       const dd = plus(plus(grad, a.s, -x), b.s, y);
       const distance = inner(normal, dd),
         dn = times(plus(dd, normal, -distance), 1 / d);
-      const va = vary(a, x, p === a ? r : zero, slopeA, inverseStep),
-        vb = vary(b, y, p === b ? r : zero, slopeB, inverseStep);
-      const ddv = plus(vb.dv, va.dv, -1);
-      const dc =
-        (inner(va.ds, b.s) + inner(a.s, vb.ds)) / Math.sqrt(a.ss * b.ss) -
-        0.5 * cosine * (va.dss / a.ss + vb.dss / b.ss);
-      const dw = 100 * transition * cosine * dc;
-      const dwOverD = (dw - (weight * distance) / d) / d;
-      const dG = (v: V) =>
-        plus(
-          plus(plus(va.projection(v), vb.projection(v)), project(v), dw),
-          plus(times(dn, inner(v, normal)), normal, inner(v, dn)),
-          -weight
+      let dforce: V;
+      let dgA = zero,
+        dgB = zero;
+      if (!spinEnabled) {
+        // Only normal pressure and normal damping. The implicit
+        // velocity variation includes motion of the target station.
+        const ddv = plus(plus(times(grad, inverseStep), b.w, y), a.w, -x);
+        dforce = law.derivative(dn, -distance, ddv);
+      } else {
+        const va = vary(a, x, p === a ? r : zero, slopeA, inverseStep),
+          vb = vary(b, y, p === b ? r : zero, slopeB, inverseStep);
+        const ddv = plus(vb.dv, va.dv, -1);
+        const dc =
+          (inner(va.ds, b.s) + inner(a.s, vb.ds)) / Math.sqrt(a.ss * b.ss) -
+          0.5 * cosine * (va.dss / a.ss + vb.dss / b.ss);
+        const dw = 100 * transition * cosine * dc;
+        const dwOverD = (dw - (weight * distance) / d) / d;
+        const dProject = variation(va, vb, dn);
+        const dLift = (v: V, dv: V) => (line ? plus(dProject(v), project(dv)) : dv);
+        const dG = (v: V) =>
+          plus(plus(plus(va.projection(v), vb.projection(v)), project(v), dw), dProject(v), weight);
+        const rhs = plus(
+          plus(plus(va.spin, vb.spin), observed, dwOverD),
+          dLift(cross(normal, dv), plus(cross(dn, dv), cross(normal, ddv))),
+          weight / d
         );
-      const rhs = plus(
-        plus(plus(va.spin, vb.spin), cross(normal, dv), dwOverD),
-        plus(cross(dn, dv), cross(normal, ddv)),
-        weight / d
-      );
-      const domega = solve(plus(rhs, dG(omega), -1));
-      const drelative = plus(ddv, plus(cross(domega, delta), cross(omega, dd)), -1);
-      const df = law.derivative(dn, -distance, drelative);
-      const dm = solve(plus(plus(cross(df, delta), cross(law.force, dd)), dG(couple), -1));
-      const dforce = plus(
-        plus(df, cross(couple, normal), dwOverD),
-        plus(cross(dm, normal), cross(couple, dn)),
-        weight / d
-      );
+        const domega = solve(plus(rhs, dG(omega), -1));
+        const drelative = plus(ddv, plus(cross(domega, delta), cross(omega, dd)), -1);
+        const df = law.derivative(dn, -distance, drelative);
+        const dm = solve(plus(plus(cross(df, delta), cross(law.force, dd)), dG(couple), -1));
+        dforce = plus(
+          plus(df, cross(spinCouple, normal), dwOverD),
+          plus(cross(dLift(couple, dm), normal), cross(spinCouple, dn)),
+          weight / d
+        );
+        const dCouple = (q: Side, v: ReturnType<typeof vary>, i: number) =>
+          times(plus(plus(cross(dm, q.s), cross(couple, v.ds)), g[i]!, -v.dss), 1 / q.ss);
+        dgA = dCouple(a, va, 0);
+        dgB = dCouple(b, vb, 1);
+      }
       for (const [i, q] of patches.entries()) {
         const sign = i === 0 ? -1 : 1,
           X = i === 0 ? x : y,
-          v = i === 0 ? va : vb;
-        const dg = times(plus(plus(cross(dm, q.s), cross(couple, v.ds)), g[i]!, -v.dss), 1 / q.ss);
+          dg = i === 0 ? dgA : dgB;
         for (const [index, row] of q.dofs.entries()) {
           const j = Math.floor(index / 3),
             axis = index % 3;
@@ -297,7 +358,7 @@ function crossing(
             X * q.R[j]! * g[i]![axis]!;
           if (!Number.isFinite(value))
             throw new InvalidDeformation('Non-finite cable pair tangent');
-          add(row, col, -value);
+          add(row, col, -measure * value);
         }
       }
     }
@@ -309,11 +370,11 @@ function crossing(
 export function cablePairs(
   m: Model,
   u: Float64Array,
-  config: AncfCableSelfContact,
+  config: AncfCableContactMode,
   velocity: Float64Array | undefined,
   dt: number,
   inverseStep: number,
-  add: SpatialAdd,
+  add: SpatialAdd | undefined,
   previous?: Float64Array
 ): AncfCablePairReport {
   const load = new Float64Array(u.length),
@@ -322,35 +383,71 @@ export function cablePairs(
     dampingPower = 0,
     frictionPower = 0;
   const diameter = 2 * config.cableRadius;
-  for (const [index, pair] of config.pairs.entries()) {
-    if (previous)
-      for (const a of pair.a)
-        for (const b of pair.b) {
-          const start = pairControls(m, previous, a, b),
-            end = pairControls(m, u, a, b);
-          if (!clear([...start, ...end], diameter))
-            checkPanelSweep(
-              start,
-              end,
-              diameter,
-              config.maxPenetrationFraction ?? 0.9,
-              pairFoot,
-              'cable'
-            );
-        }
-    const hit = nearerPair(m, u, pair.a, pair.b, diameter);
-    if (!hit) continue;
-    const point = crossing(m, u, config, hit, index, velocity, dt, inverseStep, load, add);
+  const record = (
+    hit: NonNullable<ReturnType<typeof nearerPair>>,
+    index: number,
+    measure?: number
+  ) => {
+    const point = crossing(m, u, config, hit, index, velocity, dt, inverseStep, load, add, measure);
     points.push(point);
     pressureEnergy += point.pressureEnergy;
     dampingPower += point.dampingPower;
     frictionPower += point.frictionPower;
-  }
+  };
+  let discovery: AncfCableLineReport | undefined;
+  if ('automatic' in config) {
+    discovery = lineContacts(
+      m,
+      u,
+      config.automatic,
+      diameter,
+      config.maxPenetrationFraction ?? 0.9,
+      previous,
+      record
+    );
+  } else
+    for (const [index, pair] of config.pairs.entries()) {
+      if (previous)
+        for (const a of pair.a)
+          for (const b of pair.b) {
+            const start = pairControls(m, previous, a, b),
+              end = pairControls(m, u, a, b);
+            if (!clear([...start, ...end], diameter))
+              checkPanelSweep(
+                start,
+                end,
+                diameter,
+                config.maxPenetrationFraction ?? 0.9,
+                pairFoot,
+                'cable'
+              );
+          }
+      const hit = nearerPair(m, u, pair.a, pair.b, diameter);
+      if (hit) record(hit, index);
+    }
   return {
+    ...(discovery && { discovery }),
     load: finite(load),
     points,
     pressureEnergy: scalar('pair energy', pressureEnergy, 'nonNegative'),
     dampingPower: scalar('pair damping', dampingPower, 'nonNegative'),
     frictionPower: scalar('pair sliding', frictionPower, 'nonNegative'),
   };
+}
+
+/** Inspect both sides of active cable contact without assembling
+ * structural terms, a tangent or a sweep. A positive contactStep
+ * enables instantaneous damping and one-step friction. */
+export function sampleAncfCablePairs(m: Model, contactStep = 0): AncfCablePairReport {
+  if (!m.selfContact) throw new RangeError('Expected cable self-contact settings');
+  scalar('contactStep', contactStep, 'nonNegative');
+  return cablePairs(
+    m,
+    finite(m.displacement),
+    selfInput(m.selfContact, m.elements),
+    contactStep ? finite(m.velocity) : undefined,
+    contactStep,
+    0,
+    undefined
+  );
 }

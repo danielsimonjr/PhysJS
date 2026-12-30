@@ -1,11 +1,12 @@
 import { cross, length, sub, unit } from '../collision/vector';
 import { fields, scalar, vector } from './common';
+import { beamShear } from './timoshenko';
 import type { BeamElement } from './frame';
 
 /** Validate section data and construct a right-handed reference basis. */
 export function beamGeometry(beam: BeamElement, points: number[][]) {
   const properties = ['area', 'density', 'young', 'shear', 'iy', 'iz', 'torsion'] as const;
-  fields('beam', beam, ['nodes', 'up', ...properties]);
+  fields('beam', beam, ['nodes', 'up', 'shearRigidity', ...properties]);
   for (const key of properties) scalar(key, beam[key]);
   const ids = beam.nodes;
   if (!Array.isArray(ids) || ids.length !== 2 || ids[0] === ids[1])
@@ -20,5 +21,5 @@ export function beamGeometry(beam: BeamElement, points: number[][]) {
   const z = up && unit(cross(x, up), 1e-12);
   if (!z) throw new RangeError('Beam up must be transverse to its axis');
   const basis = [x, cross(z, x), z];
-  return { ids, edge, length: l, basis };
+  return { ids, edge, length: l, basis, transverse: beamShear(beam, l) };
 }

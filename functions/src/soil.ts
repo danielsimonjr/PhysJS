@@ -5,6 +5,7 @@ import { fields, finite, scalar, vector } from './continuum/common';
 import { PendingLoads } from './dynamics/pending-loads';
 import { getAngularVelocity, getBodyType, getLinearVelocity } from './world/bodies';
 import { sampleSoilGeometry, soilShapes, type SoilColliderFootprint } from './soil-geometry';
+import { checkedShear, wheelPad, type SoilWheel, type SoilContactShear } from './soil-wheel';
 import { checkFlow, transportSoil, type BulldozingOptions } from './soil-flow';
 import { readValue } from './world/validate';
 import {
@@ -18,6 +19,7 @@ import {
   localResponse,
 } from './soil-layers';
 
+export type { SoilWheel, SoilContactShear } from './soil-wheel';
 export type { SoilLayer } from './soil-layers';
 export type { SoilColliderFootprint } from './soil-geometry';
 export type { BulldozingOptions } from './soil-flow';
@@ -48,7 +50,7 @@ export interface SoilOptions extends SoilMaterial {
   readonly columns: number;
   readonly rows: number;
   readonly cellSize: number;
-  /** Collider rays along each horizontal axis of one cell, 1–8. Defaults to 1. */
+  /** Collider and wheel rays along each horizontal axis of one cell, 1–8. Defaults to 1. */
   readonly samplesPerAxis?: number;
   /** Initial elevations relative to origin Y, in row-major order with X fastest. */
   readonly heights?: readonly number[];
@@ -94,6 +96,7 @@ export interface SoilSample {
 }
 
 interface Rectangle {
+  readonly shear?: SoilContactShear;
   readonly center: readonly number[];
   readonly width: number;
   readonly length: number;
@@ -270,6 +273,12 @@ export function soilHeight(soil: Soil, x: number, z: number): number | undefined
   return k === undefined ? undefined : elevation(soil, k);
 }
 
+/** Rebounded elevation after elastic unloading, including permanent ruts and transported soil. */
+export function soilUnloadedHeight(soil: Soil, x: number, z: number): number | undefined {
+  const k = cell(soil, x, z);
+  return k === undefined ? undefined : soil.rest[k]! - soil.rut[k]!;
+}
+
 /** Read the local soil state when the point lies inside the grid. */
 export function soilSample(soil: Soil, x: number, z: number): SoilSample | undefined {
   const k = cell(soil, x, z);
@@ -348,6 +357,7 @@ export function soilPressure(
 export type SoilLoad = SoilFootprint | SoilColliderFootprint;
 
 interface Motion {
+  shear?: SoilContactShear;
   center: number[];
   anchor: readonly number[];
   velocity: number[];
@@ -356,13 +366,14 @@ interface Motion {
 
 type Pad = Motion &
   (
-    | { x: number[]; z: number[]; width: number; shapes?: never }
-    | { shapes: ColliderRecord[]; width?: number }
+    | { x: number[]; z: number[]; width: number; shapes?: never; wheel?: never }
+    | { shapes: ColliderRecord[]; width?: number; wheel?: never }
+    | { wheel: ReturnType<typeof wheelPad>['wheel']; width?: never; shapes?: never }
   );
 
 function footprint(load: SoilLoad, world: World): Pad {
   if (!load || typeof load !== 'object' || !('colliders' in load)) return pad(load, world);
-  fields('soil collider footprint', load, ['body', 'colliders', 'width', 'velocity']);
+  fields('soil collider footprint', load, ['body', 'colliders', 'width', 'velocity', 'shear']);
   const { body, colliders, width } = load;
   const pose = bodyPose(world, body);
   const velocity =
@@ -370,6 +381,7 @@ function footprint(load: SoilLoad, world: World): Pad {
   return {
     center: [...pose.position],
     anchor: pose.position,
+    ...(load.shear !== undefined && { shear: checkedShear(load.shear) }),
     shapes: soilShapes(world, body, colliders),
     ...(width === undefined ? {} : { width: scalar('width', width) }),
     velocity: add(getLinearVelocity(world, body), directionToWorld(pose, velocity)),
@@ -385,8 +397,10 @@ function pad(rectangle: Rectangle, world?: World): Pad {
     'length',
     'yaw',
     'velocity',
+    'shear',
     rigid ? 'body' : 'angularVelocity',
   ]);
+  const shear = rectangle.shear === undefined ? undefined : checkedShear(rectangle.shear);
   const { yaw = 0 } = rectangle;
   scalar('yaw', yaw, 'finite');
   const width = scalar('width', rectangle.width),
@@ -403,6 +417,7 @@ function pad(rectangle: Rectangle, world?: World): Pad {
       throw new RangeError('Expected a dynamic soil body');
     const pose = bodyPose(world, body);
     return {
+      ...(shear && { shear }),
       center: pointToWorld(pose, center),
       anchor: pose.position,
       width,
@@ -415,7 +430,7 @@ function pad(rectangle: Rectangle, world?: World): Pad {
   const { angularVelocity } = rectangle as PrescribedFootprint;
   const spin =
     angularVelocity === undefined ? [0, 0, 0] : vector('angularVelocity', angularVelocity);
-  return { center, anchor: center, width, x, z, velocity, spin };
+  return { center, anchor: center, width, x, z, velocity, spin, ...(shear && { shear }) };
 }
 
 type Polygon = number[][];
@@ -489,7 +504,7 @@ function patches(soil: Soil, pads: Pad[], world?: World): Map<number, Patch[]> {
   const result = new Map<number, Patch[]>();
   const { origin, cellSize: h, columns, rows } = soil.options;
   for (const [index, p] of pads.entries()) {
-    if (p.shapes) continue;
+    if (p.shapes || p.wheel) continue;
     const { center, x, z, width } = p;
     // Skip vertical projections with no area and upside-down bottom faces.
     if (x[0]! * z[2]! - x[2]! * z[0]! <= 0) continue;
@@ -528,7 +543,7 @@ function patches(soil: Soil, pads: Pad[], world?: World): Map<number, Patch[]> {
       }
     }
   }
-  if (world && pads.some((p) => p.shapes)) {
+  if (pads.some((p) => p.shapes || p.wheel)) {
     const side = h / (soil.options.samplesPerAxis ?? 1);
     const half = side / 2;
     for (const { index, cell, point, width } of sampleSoilGeometry(world, soil, pads).values()) {
@@ -617,6 +632,16 @@ interface Update {
   shearZ: number;
 }
 
+function tractionFactor(
+  o: Pick<SoilMaterial, 'cohesion' | 'frictionAngle' | 'shearLength'>,
+  pressure: number,
+  slip: number,
+  area: number
+) {
+  const limit = pressure > 0 ? o.cohesion + pressure * Math.tan(o.frictionAngle) : 0;
+  return slip > 0 ? (area * limit * Math.expm1(-slip / o.shearLength)) / slip : 0;
+}
+
 function integrate(
   soil: Soil,
   pads: Pad[],
@@ -646,7 +671,10 @@ function integrate(
         result = contacts[index]!;
       const depth = contactDepth(soil, k, point[1]!);
       if (depth <= rut) continue;
-      const arm = sub(point, p.anchor);
+      // For SCM wheels the receiving grid node sets the moment arm and
+      // the slip velocity. The lower tread sets the new penetration.
+      const node = p.wheel ? [point[0]!, soil.rest[k]! - soil.sinkage[k]!, point[2]!] : point;
+      const arm = sub(node, p.anchor);
       const v = add(p.velocity, cross(p.spin, arm));
       const {
         material: o,
@@ -654,15 +682,31 @@ function integrate(
         rut: nextRut,
       } = columnResponse(soil, k, depth, width, rut, v[1]!);
       const support = pressure * area;
-      const jx = soil.shear[2 * k]! + v[0]! * dt,
-        jz = soil.shear[2 * k + 1]! + v[2]! * dt;
-      const slip = Math.hypot(jx, jz);
-      const limit = pressure > 0 ? o.cohesion + pressure * Math.tan(o.frictionAngle) : 0;
-      const factor = slip > 0 ? (area * limit * Math.expm1(-slip / o.shearLength)) / slip : 0;
+      const prevX = soil.shear[2 * k]!,
+        prevZ = soil.shear[2 * k + 1]!;
+      let jx = prevX + v[0]! * dt,
+        jz = prevZ + v[2]! * dt;
+      let slip = Math.hypot(jx, jz);
+      if (p.wheel) {
+        // SCM wheels accumulate scalar travel and oppose the instantaneous
+        // slip direction, including after reversal. Keep the vector storage
+        // for interpolation and restart, retaining travel during a stop.
+        const speed = Math.hypot(v[0]!, v[2]!);
+        if (speed > 0) {
+          slip = Math.hypot(prevX, prevZ) + speed * dt;
+          jx = (v[0]! / speed) * slip;
+          jz = (v[2]! / speed) * slip;
+        } else slip = 0;
+      }
+      let factor = tractionFactor(o, pressure, slip, area);
+      const mix = p.shear;
+      if (mix?.areaRatio)
+        factor =
+          (1 - mix.areaRatio) * factor + mix.areaRatio * tractionFactor(mix, pressure, slip, area);
       const force = [factor * jx, support, factor * jz];
       result.force = add(result.force, force);
       result.torque = add(result.torque, cross(arm, force));
-      result.point = add(result.point, scale(point, support));
+      result.point = add(result.point, scale(node, support));
       result.normalForce += support;
       result.area += area;
       result.sinkage += area * depth;
@@ -730,6 +774,31 @@ export function stepSoil(
     footprints.map((p) => pad(p)),
     dt
   );
+}
+
+/** Evaluate one complete batch of rotating cylinder treads without advancing the grid. */
+export function previewSoilWheels(
+  soil: Soil,
+  wheels: readonly SoilWheel[],
+  dt: number
+): SoilContact[] {
+  if (!Array.isArray(wheels)) throw new TypeError('Expected wheels');
+  return integrate(soil, Array.from(wheels, wheelPad), dt, false);
+}
+
+/**
+ * Advance the terrain once for all rotating cylinder treads.
+ * An optional validator may reject the loads by throwing before the grid commits.
+ * It must leave the contacts and soil unchanged.
+ */
+export function stepSoilWheels(
+  soil: Soil,
+  wheels: readonly SoilWheel[],
+  dt: number,
+  validate?: (contacts: readonly SoilContact[]) => void
+): SoilContact[] {
+  if (!Array.isArray(wheels)) throw new TypeError('Expected wheels');
+  return integrate(soil, Array.from(wheels, wheelPad), dt, true, validate);
 }
 
 /** Validate geometry and body bindings without sampling the grid. */

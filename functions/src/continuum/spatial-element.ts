@@ -1,4 +1,5 @@
 import { quaternionRotate } from '@danielsimonjr/mathts-functions';
+import type { BeamShear } from './timoshenko';
 import { InvalidDeformation } from './nonlinear';
 
 /** Member connecting spatial nodes. */
@@ -10,6 +11,7 @@ export interface SpatialMember {
   readonly length: number;
   /** EA/L, GJ/L, EIy/L, EIz/L. */
   readonly stiffness: number[];
+  readonly transverse?: BeamShear;
 }
 
 /** Local result for a spatial member. */
@@ -182,7 +184,11 @@ export function spatialElement(member: SpatialMember, u: Float64Array, rotation:
   let energy = linear(variable(0), product(dl, dl), k[0]!);
   for (const [i, r] of delta.entries()) {
     energy = linear(energy, product(r, r), k[i + 1]!);
-    if (i > 0) energy = linear(energy, product(sum[i]!, sum[i]!), 3 * k[i + 1]!);
+    if (i > 0) {
+      // Bending about Y couples to shear along Z and conversely.
+      const fraction = member.transverse?.bendingFraction[2 - i] ?? 1;
+      energy = linear(energy, product(sum[i]!, sum[i]!), 3 * k[i + 1]! * fraction);
+    }
   }
   const endActions = Array.from(energy.slice(1, offset), (v) => v / 2);
   const tangent = Array.from({ length: n }, () => new Array<number>(n));
@@ -210,5 +216,5 @@ export function spatialElement(member: SpatialMember, u: Float64Array, rotation:
     localRotations: local.map(values),
     endActions,
   };
-  return { elastic: 0.5 * energy[0]!, tangent, result };
+  return { elastic: 0.5 * energy[0]!, tangent, result, extension };
 }

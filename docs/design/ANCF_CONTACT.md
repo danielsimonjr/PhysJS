@@ -68,6 +68,8 @@ At a closest-feature switch, the derivative can jump. Ambiguous interior project
 
 ## Contact between strands or folds
 
+For automatic pair discovery, compressed parallel strands or a contact pressure distributed over the material length, see [distributed cable contact](ANCF_LINES.md).
+
 Put both strands in the same model, sharing a time step and one implicit solve. A **patch** is a list of zero-based cable element indices. Each entry in `selfContact.pairs` locates one crossing anywhere between two patches. They can belong to separate strands or nonadjacent portions of one folded cable. The following example allows the first patch to engage two separate regions simultaneously.
 
 ```ts
@@ -96,7 +98,7 @@ Version 1 JSON and YAML support this configuration with both dense and sparse ca
 
 For each span pair, the difference Δ = r_B − r_A is a bicubic surface with sixteen Bézier controls. The solver first minimizes the four boundary curves using the quintic point-to-curve equation. Interior Newton iterations supply candidate minima. Recursive subdivision and separating planes of the control hulls bound the remaining search to a distance tolerance of 2 × 10⁻¹² times the largest difference control norm. A sweep interpolates the same sixteen controls from the preceding accepted configuration. It rejects a hidden strike between clear endpoints or excessive overlap. Search and sweep work can grow with the product of the two patch sizes. Subdivide long spans when the search budget is exhausted.
 
-A contact needs an isolated nearest pair. Parallel spans with a continuum of equal closest points have no unique point-load solution. Such an active contact, a singular friction frame or a degenerate interior projection can cause a solve to fail. The tangent is local to the selected elements, endpoint constraints and slip branch. It includes the variation of both closest material coordinates from the two stationarity conditions. It can jump at a switch. This formulation supplies neither distributed line pressure nor automatic all-pairs self-collision.
+A contact needs an isolated nearest pair. Parallel spans with a continuum of equal closest points have no unique point-load solution. Such an active contact, a singular friction frame or a degenerate interior projection can cause a solve to fail. The tangent is local to the selected elements, endpoint constraints and slip branch. It includes the variation of both closest material coordinates from the two stationarity conditions. It can jump at a switch. Use the separate `automatic` mode for distributed line pressure and topology-filtered pair discovery.
 
 To evaluate slip without introducing twist coordinates, fit a common angular velocity Ω to the two slopes. With unit tangents tᵢ, normal n, centerline separation d, relative material velocity v = v_B − v_A and P(x) = I − x xᵀ for a unit vector x, use
 

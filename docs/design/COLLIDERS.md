@@ -11,6 +11,7 @@ Every collider has a shape and positive density. The optional `offset` and `rota
 | `contactSkin` | `setColliderContactSkin` | 0 m | Add this distance to the separation maintained by physical contacts. |
 | `collisionGroups` | `setCollisionGroups` | all bits | Reject a pair before narrowphase detection. |
 | `activeCollisionTypes` | `setActiveCollisionTypes` | omitted | Select pairs by the two body types before narrowphase detection. |
+| `activeHooks` | `setActiveHooks` | omitted | Subscribe to solid and sensor pair filters before the narrowphase. |
 | `activeEvents` | `setActiveEvents` | omitted | Subscribe to contact or sensor transitions and force reports. |
 | `solverGroups` | `setSolverGroups` | all bits | Keep detected contacts and events but skip impulses for rejected pairs. |
 | `contributesMass` | Set at creation | true for solids | Set to false to attach geometry without changing mass or inertia. |
@@ -53,6 +54,46 @@ Combine `DYNAMIC_DYNAMIC`, `DYNAMIC_FIXED`, `DYNAMIC_KINEMATIC`, `KINEMATIC_KINE
 
 Use unsigned integer masks in JSON and YAML. Undefined bits are rejected. Pass `undefined` to a setter to restore the omitted field. A change to the collision mask invalidates cached impulses and rechecks sleeping supports. For a packed voxel grid call `setVoxelGridSettings` on its owner. Joined grids must agree on the collision mask.
 
+### Pair filter subscriptions
+
+Use `activeHooks` when the decision depends on the two colliders or their bodies. For example, a gate can refuse entry, permit passage with an event, or ignore the visitor entirely.
+
+```ts
+import {
+  ActiveHooks, SolverFlags, addBody, addCollider, createWorld,
+  drainEvents, setActiveHooks, step,
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const gate = addBody(world, { type: 'static' });
+const visitor = addBody(world, {
+  type: 'dynamic', position: [0.99, 0], linearVelocity: [-1, 0],
+});
+const disk = { density: 1, shape: { type: 'circle', radius: 0.5 } } as const;
+const entrance = addCollider(world, gate, disk);
+addCollider(world, visitor, disk);
+setActiveHooks(world, entrance, ActiveHooks.FILTER_CONTACT_PAIRS);
+const passes = new Set([visitor]);
+
+step(world, 0.01, {
+  filterContactPair(_a, _b, bodyA, bodyB) {
+    const other = bodyA === gate ? bodyB : bodyA;
+    return passes.has(other) ? SolverFlags.EMPTY : SolverFlags.COMPUTE_IMPULSE;
+  },
+});
+console.log(drainEvents(world).map(e => e.type)); // ['contactBegin']
+```
+
+The masks on both endpoints combine with bitwise OR. The two arguments after the collider handles identify their respective bodies. Returning `null` discards a solid pair before narrowphase detection. `SolverFlags.EMPTY` retains contacts and events without impulses. `SolverFlags.COMPUTE_IMPULSE` keeps the normal solver group and material checks. If either endpoint is a sensor, only `ActiveHooks.FILTER_INTERSECTION_PAIRS` applies. Its `filterIntersectionPair` callback returns a boolean. `ActiveHooks.ALL` enables both filters. With no subscription or no corresponding callback, normal pair processing applies.
+
+- Body-type masks, collision groups and joint exclusions run first. The callbacks see broadphase candidates, including some separated pairs. Later `filter` and `preSolve` callbacks receive actual manifolds.
+- Callbacks run synchronously on the host before contact recycling or worker dispatch. Island substeps and ordered Box substeps use the initial decision. For `stepContinuous`, provide the same pair callbacks in the options. Sweeps split only for impulse-producing pairs. Retries can repeat callbacks, so keep them pure. Raw geometry queries such as `findContacts` are independent of step callbacks.
+- The masks persist in snapshots and JSON and YAML scenarios. Supply the functions again when stepping a restored world. Change a subscription with `setActiveHooks`. Pass `undefined` to clear it.
+
+#### Rapier pair filter measurements
+
+The [800 Rapier 0.21.0 measurements](../../functions/tests/fixtures/rapier-hooks.csv) use every ordered combination of the four masks on two balls. Cases include a separated pair with overlapping bounds, initial contact, body-type exclusions, collision groups and solver groups. [Both dimensions](../../functions/tests/pair-hooks.test.ts) matched all 216 solid callbacks, 144 sensor callbacks, 224 collision starts and 48 impulse responses on TypeScript and both WASM builds. Speed differences stayed below 10⁻⁶ m/s. A [two-worker test](../../functions/tests/pair-workers.test.ts) compares mixed decisions against serial stepping. The native measurements cover the first step. Subsequent callback counts can differ with broadphase refresh and sleep scheduling.
+
 ### Event masks
 
 When either collider sets `activeEvents`, a pair queues begin and end events if either mask includes `ActiveEvents.COLLISION_EVENTS`. An omitted event mask contributes zero in this check. Without either mask, both kinds of transitions are enabled. Use `ActiveEvents.NONE` for silence, `CONTACT_FORCE_EVENTS` for forces or `ALL` for transitions and forces. [Hit speed](#contact-reports) is independent. A silent pair still appears in contact and overlap inspection.
@@ -60,6 +101,39 @@ When either collider sets `activeEvents`, a pair queues begin and end events if 
 Changing the event mask leaves bodies asleep and preserves existing pair history. Subscribing during contact produces no extra begin. Separation checks the current subscriptions. Removing or disabling either collider or its body sends an end only for an announced begin. This history survives checkpoint restoration. Re-enabling starts a new pair under the current subscriptions.
 
 [Independent Rapier 2D and 3D 0.21.0 measurements](../../functions/tests/fixtures/rapier-interaction.json) used two radius-0.5 m balls 0.8 m apart and a 10 ms zero-gravity step. Both PhysJS broadphases match all 1,024 results over 16 mask choices, 16 ordered body pairs and solid or sensor contact in both dimensions. The [tests](../../functions/tests/active-collision.test.ts) also cover a timing difference. After separation and return with both masks zero, enabling only the fixed collider and moving the other by 1 mm produced no native event until separation and return. PhysJS reevaluates on the next detection pass and reports the extra begin and end. A separate 1 kg ball striking a fixed ball at 2 m/s at tangency stopped on both engines and gave 200 N when a force subscriber requested a lower threshold.
+
+### Live collider poses and predicted contacts
+
+Use `setColliderPoses` to move one or more attached shapes. Each entry specifies a handle and either position, rotation or both. The default frame is the world. With `space: 'body'`, use the original body frame, including on bodies that automatically recompute the centre of mass and principal axes.
+
+```ts
+import {
+  addBody, addCollider, createWorld, getColliderPose, setColliderPoses, shapeContact,
+} from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const arm = addBody(world, { type: 'dynamic', massFrame: 'automatic' });
+const pin = addBody(world, { type: 'static' });
+const disk = { density: 1, shape: { type: 'circle', radius: 0.25 } } as const;
+const a = addCollider(world, arm, disk);
+const b = addCollider(world, pin, disk);
+setColliderPoses(world, [
+  { handle: a, position: [0.4, 0], space: 'body' },
+  { handle: b, position: [0.95, 0] },
+]);
+const hit = shapeContact(getColliderPose(world, a), getColliderPose(world, b), 0.1);
+console.log(hit?.separation.toFixed(2)); // 0.05
+```
+
+All entries refer to the pre-edit frames. An omitted component keeps its placement. The edit preserves the shape, handle, material and filtering settings. The batch validates the final mass distribution before committing, wakes affected bodies and invalidates stale impulses. Follow the same rules as `setColliderShapes` for chain or voxel owners and segments with ghost vertices.
+
+`getColliderPose` returns a detached shape and world transform. Use it in any [pair or motion query](QUERY_INDEX.md#relative-velocity-and-local-witnesses). `shapeContact(a, b, prediction, options)` returns a single witness pair when the signed gap is at most the nonnegative prediction distance in metres, which defaults to zero. The optional fourth argument takes the same `cache` and `useRadii` fields as `shapeDistance`. The result includes `normal`, `pointA`, `pointB`, signed `separation`, unsigned `distance`, and the local surface points and outward normals used by `castShapePair`. These direct geometry queries ignore collision groups, contact skins and sleep state.
+
+#### Rapier live pose measurements
+
+The [pose tests](../../functions/tests/collider-poses.test.ts) compare [576 Rapier 0.21.0 cases](../../functions/tests/fixtures/rapier-poses.csv) across 2D and 3D. The moving part of a compound is a ball, box, capsule or rounded box. Eight edits per shape vary both translation and rotation. A target ball samples three gaps with three prediction distances. Across TypeScript and both WASM builds all 384 hits and 192 misses matched. Maximum component differences were below 0.4 µm for shape positions, 0.2 µm for mass centres, 51 µm for contact points and 0.000135 for normals. Signed gaps differed by less than 45 µm.
+
+The reference program uses parent-relative edits and steps the world before reading the transforms. PhysJS also accepts persistent world-space edits by converting them to the authored frame immediately. Comparisons use one nearest contact on the positive local x side. They do not establish agreement for nonunique witnesses such as parallel faces or coincident centres.
 
 ## Contact skins
 

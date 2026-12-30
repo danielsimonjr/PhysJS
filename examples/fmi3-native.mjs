@@ -21,7 +21,7 @@ const types = {
   Int64: BigInt64Array,
   UInt64: BigUint64Array,
 };
-function definitions(model, exchange) {
+function definitions(model, exchange, eventModeUsed) {
   const defs = {};
   function add(method, args = [], returns = I) {
     defs['fmi3' + method] = { args: [P, ...args], returns };
@@ -35,10 +35,8 @@ function definitions(model, exchange) {
     add('SetIntervalDecimal', [P, N, P]);
   } else if (exchange) {
     add('InstantiateModelExchange', [P, P, B, B, P, P], P);
-    add('EnterEventMode');
     add('EnterContinuousTimeMode');
     add('SetTime', [D]);
-    add('UpdateDiscreteStates', [P, P, P, P, P, P]);
     for (const method of [
       'GetContinuousStates',
       'SetContinuousStates',
@@ -50,6 +48,11 @@ function definitions(model, exchange) {
   } else {
     add('InstantiateCoSimulation', [P, P, B, B, B, B, P, N, P, P, P], P);
     add('DoStep', [D, D, B, P, P, P, P]);
+  }
+  if (exchange || eventModeUsed) {
+    add('EnterEventMode');
+    add('UpdateDiscreteStates', [P, P, P, P, P, P]);
+    if (!exchange) add('EnterStepMode');
   }
   if (model.variables.some((v) => v.causality === 'structuralParameter')) {
     add('EnterConfigurationMode');
@@ -68,7 +71,11 @@ function definitions(model, exchange) {
   if (model.serializedState) stateSymbols(add, 3);
   return defs;
 }
-export function openFmi3Library(model, path, { name = 'trial', resourcePath } = {}) {
+export function openFmi3Library(
+  model,
+  path,
+  { name = 'trial', resourcePath, eventModeUsed = false, earlyReturnAllowed = false } = {}
+) {
   if (
     process.platform !== 'linux' ||
     process.arch !== 'x64' ||
@@ -77,10 +84,12 @@ export function openFmi3Library(model, path, { name = 'trial', resourcePath } = 
   )
     throw new Error('expected an absolute Linux x86-64 shared library path');
   const exchange = model.mode === 'ModelExchange';
+  if ((eventModeUsed && !model.hasEventMode) || (earlyReturnAllowed && model.mode))
+    throw new TypeError('unsupported FMI co-simulation options');
   const title = cString(name),
     token = cString(model.instantiationToken),
     resources = resourcePath === undefined ? null : cString(resourcePath);
-  const lib = dlopen(path, definitions(model, exchange)),
+  const lib = dlopen(path, definitions(model, exchange, eventModeUsed)),
     s = lib.symbols;
   let component, log, clock, update, failure;
   function close() {
@@ -127,8 +136,8 @@ export function openFmi3Library(model, path, { name = 'trial', resourcePath } = 
             resources,
             false,
             false,
-            false,
-            false,
+            eventModeUsed,
+            earlyReturnAllowed,
             null,
             0,
             null,
@@ -255,19 +264,7 @@ export function openFmi3Library(model, path, { name = 'trial', resourcePath } = 
       getContinuousStateDerivatives: (n = initialCount) =>
         vector('GetContinuousStateDerivatives', n),
       getEventIndicators: (n = model.eventIndicators) => vector('GetEventIndicators', n),
-      enterEventMode: () => call('EnterEventMode'),
       enterContinuousTimeMode: () => call('EnterContinuousTimeMode'),
-      updateDiscreteStates() {
-        const flags = Array.from({ length: 5 }, () => new Uint8Array(1)),
-          time = new Float64Array(1);
-        call('UpdateDiscreteStates', ...flags, time);
-        return {
-          newDiscreteStatesNeeded: !!flags[0][0],
-          terminateSimulation: !!flags[1][0],
-          nextEventTimeDefined: !!flags[4][0],
-          nextEventTime: time[0],
-        };
-      },
       completedIntegratorStep(locked) {
         const event = new Uint8Array(1),
           end = new Uint8Array(1);
@@ -289,6 +286,22 @@ export function openFmi3Library(model, path, { name = 'trial', resourcePath } = 
         earlyReturn: !!early[0],
       };
     };
+  if (exchange || eventModeUsed)
+    Object.assign(instance, {
+      ...(eventModeUsed && { enterStepMode: () => call('EnterStepMode') }),
+      enterEventMode: () => call('EnterEventMode'),
+      updateDiscreteStates() {
+        const flags = Array.from({ length: 5 }, () => new Uint8Array(1)),
+          time = new Float64Array(1);
+        call('UpdateDiscreteStates', ...flags, time);
+        return {
+          newDiscreteStatesNeeded: !!flags[0][0],
+          terminateSimulation: !!flags[1][0],
+          nextEventTimeDefined: !!flags[4][0],
+          nextEventTime: time[0],
+        };
+      },
+    });
   if (model.serializedState) bindState(instance, call, 3);
   return {
     instance,

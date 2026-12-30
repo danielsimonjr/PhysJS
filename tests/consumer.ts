@@ -1,6 +1,16 @@
 // Compile the public entry points in a consumer without workspace path aliases,
 // ambient Node or Bun types, or skipped declaration checks.
 import {
+  type Fmi3CoSimulationSettings,
+  type ColliderHandle,
+  type ColliderPoseEdit,
+  type ShapeContact,
+  ActiveHooks,
+  SolverFlags,
+  setActiveHooks,
+  setColliderPoses,
+  getColliderPose,
+  shapeContact,
   type PersistentLoad,
   type BodyMassProperties,
   getBodyMassProperties,
@@ -746,4 +756,29 @@ export function activateController(root: FmiXmlNode, unit: Fmi3ScheduledExecutio
   const trace = session.runUntil(2, [{ time: 1, clock: 'inClock2', inputs: { input2: 2 } }]);
   session.terminate();
   return trace.map((a) => [a.time, a.clock, a.outputs, a.values.result2]);
+}
+
+export function monitorParts(
+  world: World,
+  a: ColliderHandle,
+  b: ColliderHandle,
+  edits: ColliderPoseEdit[]
+): ShapeContact | undefined {
+  setColliderPoses(world, edits);
+  setActiveHooks(world, a, ActiveHooks.ALL);
+  step(world, 0.01, {
+    filterContactPair: (first, second) =>
+      first === b || second === b ? SolverFlags.EMPTY : SolverFlags.COMPUTE_IMPULSE,
+    filterIntersectionPair: (_a, _b, parentA, parentB) => parentA !== parentB,
+  });
+  return shapeContact(getColliderPose(world, a), getColliderPose(world, b), 0.05);
+}
+export function eventController(root: FmiXmlNode, unit: Fmi3Instance) {
+  const flags: Fmi3CoSimulationSettings = {
+    earlyReturnAllowed: true,
+    eventModeUsed: true,
+    maxSubsteps: 24,
+    maxEventIterations: 4,
+  };
+  return startFmi3(parseFmi3Description(root), unit, flags);
 }

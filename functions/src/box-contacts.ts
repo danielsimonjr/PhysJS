@@ -176,7 +176,8 @@ export function restoreContacts(
   inverseSubstep: number,
   shapeSlots: number,
   bodyFrames: ReadonlyMap<BodyHandle, BoxBodyFrame>,
-  trackSubscriptions = false
+  trackSubscriptions = false,
+  graphColors?: Map<string, number>
 ) {
   const pairs: BoxContactState['pairs'][number][] = [];
   const split = new Map<bigint, Set<bigint>>();
@@ -247,6 +248,18 @@ export function restoreContacts(
       return ordered(left[slots.first + slot]!, right[0]!, false);
     }
     const { pair, reverse } = target(start);
+    if (graphColors) {
+      const set = c.base + (r.planar ? 32 : 0);
+      if (r.i32(set) === 2) {
+        const color = r.i32(set + 4);
+        if (color < 0 || color >= 24) throw new RangeError('invalid contact graph color');
+        // Mesh patches share one graph entry across their triangle pairs.
+        const key = mesh
+          ? 'mesh:' + a.id + ':' + child + ':' + right[0]
+          : 'c' + pair.colliderA + ',' + pair.colliderB;
+        graphColors.set(key, color);
+      }
+    }
     const axes = (index: 0 | 1, body: BodyHandle) => {
       const f = bodyFrames.get(body);
       const native = saved[index];

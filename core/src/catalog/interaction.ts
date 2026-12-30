@@ -16,6 +16,20 @@ export const ActiveCollisionTypes = deepFreeze({
   EVERY_PAIR: 0xee2f,
 } as const);
 
+/** Subscribe either endpoint to a pair filter before the narrowphase. */
+export const ActiveHooks = deepFreeze({
+  NONE: 0,
+  FILTER_CONTACT_PAIRS: 1,
+  FILTER_INTERSECTION_PAIRS: 2,
+  ALL: 3,
+} as const);
+
+/** A zero response keeps the contact for events and omits the solver rows. */
+export const SolverFlags = deepFreeze({
+  EMPTY: 0,
+  COMPUTE_IMPULSE: 1,
+} as const);
+
 /** Rapier-compatible event subscriptions. Either collider can request a report. */
 export const ActiveEvents = deepFreeze({
   NONE: 0,

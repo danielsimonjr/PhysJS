@@ -87,7 +87,7 @@ export function subset(input: readonly number[] | undefined, n: number) {
 
 export function validateContact(
   contact: Omit<AncfCableContact, 'spheres'>,
-  field: 'spheres' | 'pairs'
+  field: 'spheres' | 'pairs' | 'automatic'
 ) {
   fields('cable contact', contact, [
     'cableRadius',

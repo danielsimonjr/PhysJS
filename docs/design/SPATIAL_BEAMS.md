@@ -2,6 +2,8 @@
 
 Use `spatial-beam` for three-dimensional frames that undergo large rigid rotations while each member bends, stretches and twists elastically. Multiple members can share one joint orientation, including at corners. Run `bun run build` and `bun examples/spatial-beam.ts` for a cantilever under combined force and rotating torque. The example also releases the loads and integrates the return motion.
 
+Set [`shearRigidity`](TIMOSHENKO.md) on a member to include transverse shear and anisotropic rotary inertia. Use `spatialBeamSection` for local section fields.
+
 Use [`sparse-spatial-beam`](SPARSE_SPATIAL.md) for sparse LU, larger meshes and per-correction residual reports.
 
 ## Inputs and state
@@ -83,6 +85,6 @@ At 16 members the combined-load tip displacement was (−0.05742813, −0.279999
 
 ## Scope
 
-The model assumes small local strain, linear elastic axial and torsional response and Euler–Bernoulli bending. It omits shear flexibility, warping, yielding and contact. Keep each local section rotation below 90° and resolve large relative twists with several members. A half-turn of pure twist in one member makes the mean frame ambiguous. Use prescribed rotation changes below π per increment. Dynamic angular increments use the principal logarithm, so fast spin requires small time steps.
+The model assumes small local strain, linear elastic axial and torsional response and either Euler–Bernoulli or Timoshenko bending. It omits warping, yielding and contact. Keep each local section rotation below 90° and resolve large relative twists with several members. A half-turn of pure twist in one member makes the mean frame ambiguous. Use prescribed rotation changes below π per increment. Dynamic angular increments use the principal logarithm, so fast spin requires small time steps.
 
-The transient mass is diagonal. Each incident member contributes half its mass and half `density × L × (iy + iz)` as an isotropic lumped rotary inertia. Optional node `mass` and scalar `inertia` add to these values. This approximation omits anisotropic gyroscopic coupling and the consistent beam mass matrix. Damping is mass-proportional in 1/s. The dense solver accepts at most 256 nodes. Both solvers support [adaptive dynamics](ADAPTIVE_SPATIAL.md) and fixed increments. They omit arc-length continuation through limit points.
+For Euler–Bernoulli members the transient mass is diagonal. Each such member contributes half its mass and half `density × L × (iy + iz)` as an isotropic lumped rotary inertia. Optional node `mass` and scalar `inertia` add to these values. A [shear-flexible member](TIMOSHENKO.md) contributes a rotating inertia tensor. Both members use lumped nodal masses. Damping is mass-proportional in 1/s. The dense solver accepts at most 256 nodes. Both solvers support [adaptive dynamics](ADAPTIVE_SPATIAL.md) and fixed increments. They omit arc-length continuation through limit points.

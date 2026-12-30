@@ -94,6 +94,9 @@ export interface BoxContinuousImpact extends ContinuousImpact {
 
 /** Settings for replaying a box recording. */
 export interface BoxReplayOptions {
+  /** 'box' schedules mixed contacts and joints in one ordered frame.
+   * Uses Box rotation, deferred CCD and recorded contact settings. */
+  readonly constraintOrder?: 'legacy' | 'box';
   /** Normalized Euler for native turns or the default exponential map. */
   readonly rotationIntegration?: 'exponential' | 'box';
   /** Native IDs exempt from the angular speed cap at the start of replay. */
@@ -165,7 +168,7 @@ export interface BoxReplayOptions {
   readonly continuous?: boolean;
   /** Maximum retained frames, including the starting state. Default 600. */
   readonly capacity?: number;
-  /** PhysJS stepper for each substep, for example createWasmStepper(). */
+  /** PhysJS stepper for each substep or ordered frame, e.g. createWasmStepper(). */
   readonly advance?: typeof step;
 }
 
@@ -369,6 +372,37 @@ export function checkBoxCorners(value: ChainCornerPolicy | undefined) {
 export function checkBoxContactSubscriptions(value: BoxReplayOptions['contactSubscriptions']) {
   if (value !== undefined && value !== 'detection' && value !== 'creation')
     throw new RangeError('invalid Box contact subscriptions mode');
+}
+
+export function checkBoxOrder(
+  options: Pick<
+    BoxReplayOptions,
+    | 'constraintOrder'
+    | 'weldSolver'
+    | 'rotationIntegration'
+    | 'continuousResponse'
+    | 'useContactDefaults'
+  >
+) {
+  const { constraintOrder: mode } = options;
+  if (mode !== undefined && mode !== 'legacy' && mode !== 'box')
+    throw new RangeError('invalid Box constraint order');
+  if (mode !== 'box') return false;
+  if (
+    options.weldSolver === 'iterative' ||
+    options.rotationIntegration === 'exponential' ||
+    options.continuousResponse === 'immediate' ||
+    options.useContactDefaults === false
+  )
+    throw new RangeError(
+      'ordered Box replay requires Box welds and rotation, deferred CCD and recorded contact settings'
+    );
+  return true;
+}
+
+export function checkBoxWeldSolver(value: BoxReplayOptions['weldSolver']) {
+  if (value !== undefined && value !== 'box' && value !== 'iterative')
+    throw new RangeError('invalid Box weld solver');
 }
 
 function newChain(
@@ -654,15 +688,22 @@ function frame(
   bindings: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
   sensors?: BoxEvents,
   hints?: SweepPass,
-  boxTurn = false
+  boxTurn = false,
+  mixed = false
 ) {
   if (dt <= 0 || count < 1 || count > 1024)
     throw new RangeError('invalid frame time or substep count');
   const { force, torque } = world.bodies.fields;
   const clip =
-    continuous && response === 'deferred'
+    continuous && (mixed || response === 'deferred')
       ? deferredSweeps(world, dt, safety, accepts, preContinuous, sensors, bindings, hints)
       : undefined;
+  // An ordered step integrates all passes on the same anchors and
+  // reports one set of transitions. Run CCD only after that step.
+  if (mixed) {
+    advance(world, dt);
+    return clip?.() ?? [];
+  }
   const bullets =
     !clip &&
     continuous &&
@@ -869,7 +910,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.rotationIntegration !== 'exponential'
   )
     throw new RangeError('invalid Box rotation integration');
-  const boxTurn = options.rotationIntegration === 'box';
+  const mixed = checkBoxOrder(options);
+  const boxTurn = mixed || options.rotationIntegration === 'box';
   if (boxTurn && world.integrator !== 'semi-implicit-euler')
     throw new RangeError('Box rotation integration requires semi-implicit Euler');
   const hints = sweepPass(options.simplexCache, world.dims === 2);
@@ -889,12 +931,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   for (const callback of [options.frictionCallback, options.restitutionCallback])
     if (callback !== undefined && typeof callback !== 'function')
       throw new TypeError('expected a Box material callback');
-  if (
-    options.weldSolver !== undefined &&
-    options.weldSolver !== 'box' &&
-    options.weldSolver !== 'iterative'
-  )
-    throw new RangeError('invalid Box weld solver');
+  checkBoxWeldSolver(options.weldSolver);
   checkBoxCorners(options.cornerPolicy);
   const shapeFilters = bindBoxFilters(world, shapeParts, options.shapeFilters);
   const surfaces = bindSurfaces(world, options.surfaces, shapeParts, shapeFilters);
@@ -966,7 +1003,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     if (handle === undefined) throw new RangeError('invalid fast rotation binding');
     fastRotation.add(handle);
   }
-  let frameDuration = 0;
+  let frameDuration = 0,
+    passes = 1;
   const safety = new Map<BodyHandle, number>();
   for (const [id, factor] of options.safetyFactors ?? []) {
     const body = bodies.get(id);
@@ -983,19 +1021,19 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.explosionScales
   );
   const advance = options.advance ?? step;
-  const patches = world.dims === 3 ? boxPatchMixer(shapeFilters, surfaces) : undefined;
+  const patches = world.dims === 3 ? boxPatchMixer(shapeFilters, surfaces, mixed) : undefined;
   const substep: typeof step = (destination, dt) => {
     if (destination === world && contacts) events.prepare(afterFrame + 1);
-    masses.inertia.beforeSubstep(destination, dt);
+    if (!mixed || passes === 1) masses.inertia.beforeSubstep(destination, dt);
     advance(destination, dt, {
-      ...control.hooks(options.useContactDefaults),
+      ...control.hooks(options.useContactDefaults, mixed ? passes : undefined),
       ...(boxTurn && {
         [normalizedRotation]: { maxSpeed: Math.PI / (4 * frameDuration), fastRotation },
       }),
       ...(masses.inertia.pending.size && { [cachedConstraintInertia]: masses.inertia.pending }),
       ...events.hooks(),
       ...(patches && { [mixContactPatches]: patches }),
-      ...joints.hooks(options.weldSolver === 'box', destination === world),
+      ...joints.hooks(mixed || options.weldSolver === 'box', destination === world, afterFrame + 1),
       preSolve: boxMixer(
         destination,
         masses.frames,
@@ -1006,10 +1044,11 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     });
     if (destination === world) {
       events.commit(afterFrame + 1, frameSensors);
-      joints.report(afterFrame + 1);
+      joints.report(afterFrame + 1, mixed);
     }
   };
   const history = createRecording(world, options.capacity);
+  const jointHistory = new Map([[0, joints.checkpoint()]]);
   const subscriptionHistory = new Map([[0, events.bindings()]]);
   const sensorHistory = new Map([[0, events.visitors()]]);
   const contactHistory = new Map<number, BoxContactState>();
@@ -1100,10 +1139,11 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           proxies?.refresh();
           if (afterFrame) hints?.nextFrame();
           frameDuration = r.number();
+          passes = r.int();
           const crossings = frame(
             world,
             frameDuration,
-            r.int(),
+            passes,
             substep,
             continuous,
             safety,
@@ -1113,11 +1153,14 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             shapeFilters,
             frameSensors ? events : undefined,
             hints,
-            boxTurn
+            boxTurn,
+            mixed
           );
           if (frameSensors) events.sampleSensors(afterFrame + 1, crossings);
           masses.inertia.finishFrame();
           const { index } = recordFrame(world, history);
+          jointHistory.set(index, joints.checkpoint());
+          jointHistory.delete(index - history.capacity);
           subscriptionHistory.set(index, events.bindings());
           subscriptionHistory.delete(index - history.capacity);
           sensorHistory.set(index, events.visitors());
@@ -1296,6 +1339,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     surfaceHistory,
     chains,
     joints: joints.handles,
+    ...(options.constraintOrder !== undefined && { constraintOrder: options.constraintOrder }),
+    jointState: joints.checkpoint(),
+    jointHistory,
     bodyFrames: masses.frames,
     pendingMass: masses.pending,
     inactiveGravityScales: masses.inactiveGravityScales,

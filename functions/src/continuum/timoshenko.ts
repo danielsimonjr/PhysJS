@@ -1,0 +1,162 @@
+/** Homogeneous two-node Timoshenko interpolation. A constant shear
+ * strain and a linearly varying bending moment satisfy equilibrium
+ * for an unloaded span. Section rotations and centerline slopes differ. */
+import { scalar } from './common';
+import type { BeamElement } from './frame';
+
+/** Both directions use the local Y,Z translation order. */
+export interface BeamShear {
+  /** Effective shear stiffnesses including the shear correction, N. */
+  readonly rigidity: readonly number[];
+  /** Fraction of chord mismatch accommodated by bending, 1/(1 + phi). */
+  readonly bendingFraction: readonly number[];
+  /** Complement evaluated independently to preserve very small strains. */
+  readonly shearFraction: readonly number[];
+}
+
+export function beamShear(beam: BeamElement, L: number): BeamShear | undefined {
+  const values = beam.shearRigidity;
+  if (values === undefined) return;
+  if (!Array.isArray(values) || values.length !== 2)
+    throw new RangeError('Expected shearRigidity along local Y and Z');
+  const rigidity = Array.from(values, (x) => scalar('shearRigidity', x));
+  const phi = [beam.iz, beam.iy].map((I, k) =>
+    scalar('beam shear parameter', (12 * ((beam.young * I) / L)) / L / rigidity[k]!)
+  );
+  return {
+    rigidity,
+    bendingFraction: phi.map((x) => 1 / (1 + x)),
+    shearFraction: phi.map((x) => x / (1 + x)),
+  };
+}
+
+// Transverse displacement and independent section rotation shapes for
+// [wA,thetaA,wB,thetaB]. Positive rotation about Y reduces the Z slope.
+function shapes(t: number, L: number, sign: number, lambda: number) {
+  const a = t + lambda * t * (1 - t) * (2 * t - 1);
+  const b = 6 * lambda * t * (1 - t);
+  const p = sign * L;
+  return {
+    w: [1 - a, p * (t - 0.5 * t * t - 0.5 * a), a, 0.5 * p * (t * t - a)],
+    theta: [-b / p, 1 - t - 0.5 * b, b / p, t - 0.5 * b],
+  };
+}
+
+// Four-point Gauss on the unit interval, exact for the degree-six
+// translational and degree-four rotational kinetic energy densities.
+const points = [
+  [0.06943184420297371, 0.17392742256872692],
+  [0.33000947820757187, 0.32607257743127305],
+  [0.6699905217924281, 0.32607257743127305],
+  [0.9305681557970262, 0.17392742256872692],
+] as const;
+export function bendingMass(beam: BeamElement, L: number, I: number, sign: number, lambda: number) {
+  const block = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+  for (const [t, weight] of points) {
+    const { w, theta } = shapes(t, L, sign, lambda);
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j <= i; j++) {
+        block[i]![j]! +=
+          beam.density * L * weight * (beam.area * w[i]! * w[j]! + I * theta[i]! * theta[j]!);
+        block[j]![i] = block[i]![j]!;
+      }
+  }
+  return block;
+}
+
+/** Interpolated section at a normalized reference coordinate. All
+ * vectors except the world position are in the member axes. */
+export interface BeamSectionResult {
+  readonly position: number[];
+  /** Motion relative to the member frame, m and rad respectively. */
+  readonly displacement: number[];
+  readonly rotation: number[];
+  /** Axial strain and engineering shear strains along Y and Z. */
+  readonly strain: number[];
+  /** Twist rate followed by bending curvatures, 1/m. */
+  readonly curvature: number[];
+  /** Axial and shear resultants on the positive X face, N. */
+  readonly force: number[];
+  /** Torsion and bending resultants on the positive X face, N m. */
+  readonly moment: number[];
+  /** Strain energy per unit unstretched length, J/m. */
+  readonly elasticDensity: number;
+  readonly shearDensity: number;
+}
+
+export function sectionResult(
+  t: number,
+  L: number,
+  origin: readonly number[],
+  axes: readonly (readonly number[])[],
+  u: ArrayLike<number>,
+  stiffness: readonly number[],
+  shear?: BeamShear
+): BeamSectionResult {
+  if (!(Number.isFinite(t) && t >= 0 && t <= 1))
+    throw new RangeError('Expected beam section parameter in [0,1]');
+  const axial = u[6]! - u[0]!,
+    twist = u[9]! - u[3]!;
+  const displacement = [u[0]! + t * axial, 0, 0],
+    rotation = [u[3]! + t * twist, 0, 0];
+  const strain = [axial / L, 0, 0],
+    curvature = [twist / L, 0, 0];
+  const force = [stiffness[0]! * axial, 0, 0],
+    moment = [stiffness[1]! * twist, 0, 0];
+  let shearDensity = 0;
+  for (const k of [0, 1]) {
+    const i = 1 + k,
+      j = 2 - k,
+      sign = k === 0 ? 1 : -1;
+    const lambda = shear?.bendingFraction[k] ?? 1;
+    const { w, theta } = shapes(t, L, sign, lambda);
+    const a = u[i]!,
+      b = u[6 + i]!,
+      r = u[3 + j]!,
+      s = u[9 + j]!;
+    const mismatch = (b - a) / L - sign * 0.5 * (r + s);
+    displacement[i] = a + w[1]! * r + w[2]! * (b - a) + w[3]! * s;
+    rotation[j] = theta[1]! * r + theta[2]! * (b - a) + theta[3]! * s;
+    strain[i] = (shear?.shearFraction[k] ?? 0) * mismatch;
+    const angle = s - r + sign * 6 * lambda * (1 - 2 * t) * mismatch;
+    curvature[j] = angle / L;
+    moment[j] = stiffness[j + 1]! * angle;
+    force[i] = ((12 * stiffness[j + 1]!) / L) * lambda * mismatch;
+    shearDensity += 0.5 * force[i]! * strain[i]!;
+  }
+  const elasticDensity =
+    shearDensity +
+    0.5 * (force[0]! * strain[0]! + moment.reduce((sum, x, k) => sum + x * curvature[k]!, 0));
+  const position = origin.map(
+    (x, i) =>
+      x +
+      axes[0]![i]! * (L * t + displacement[0]!) +
+      axes[1]![i]! * displacement[1]! +
+      axes[2]![i]! * displacement[2]!
+  );
+  if (
+    ![
+      ...position,
+      ...displacement,
+      ...rotation,
+      ...strain,
+      ...curvature,
+      ...force,
+      ...moment,
+      elasticDensity,
+      shearDensity,
+    ].every(Number.isFinite)
+  )
+    throw new RangeError('Non-finite beam section');
+  return {
+    position,
+    displacement,
+    rotation,
+    strain,
+    curvature,
+    force,
+    moment,
+    elasticDensity,
+    shearDensity,
+  };
+}

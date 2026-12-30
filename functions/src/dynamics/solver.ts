@@ -40,6 +40,7 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { AXES, add, cross, dot, length, scale, sub, unit, type Vec } from '../collision/vector';
+import type { PairHooks } from '../collision/interaction';
 import { colliderPose, directionToWorld } from '../collision/pose';
 import { locksAt } from '../world/mobility';
 import { partition, takesImpulse } from './partition';
@@ -508,7 +509,7 @@ export const cachedConstraintInertia = Symbol('cached world inverse inertia');
 /** Internal contact pass for grouped mesh faces and convex manifolds. */
 export const mixContactPatches = Symbol('mix contact patches');
 /** Callbacks for the phases of a simulation step. */
-export interface StepHooks {
+export interface StepHooks extends PairHooks {
   /** Advance native Box orientations with a normalized Euler increment. */
   readonly [normalizedRotation]?: {
     readonly maxSpeed: number;

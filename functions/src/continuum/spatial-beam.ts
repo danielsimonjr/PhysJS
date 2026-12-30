@@ -1,3 +1,4 @@
+import { spanLaw } from './cosserat-matrix';
 import {
   lineInertia,
   nodalInertias,
@@ -32,6 +33,7 @@ import { restoreSpatialBeam, type SpatialBeamCheckpoint } from './beam-checkpoin
 export {
   cosseratSectionResponse,
   type CosseratBeam,
+  type CosseratMatrix,
   type CosseratHistory,
   type CosseratPlasticity,
   type CosseratResponse,
@@ -172,14 +174,23 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
       const section = spans
         ? { ...beam, nodes: [beam.nodes[0]!, beam.nodes[beam.nodes.length - 1]!] }
         : beam;
-      const { ids, edge, length, basis, transverse, profile } = beamGeometry(section, points);
+      const {
+        ids,
+        edge,
+        length,
+        basis,
+        transverse: shearData,
+        profile,
+      } = beamGeometry(section, points);
+      let transverse = shearData;
       const { young, shear, area, iy, iz, torsion, density } = beam;
-      const stiffness = [young * area, shear * torsion, young * iy, young * iz].map((v) =>
+      let stiffness = [young * area, shear * torsion, young * iy, young * iz].map((v) =>
         scalar('section stiffness', v / length)
       );
       let cosserat;
       if (input !== undefined) {
-        if (!transverse) throw new RangeError('Cosserat members require shearRigidity');
+        if (!transverse && input?.rigidityMatrix === undefined)
+          throw new RangeError('Cosserat members require shearRigidity or a rigidityMatrix');
         if (
           beam.endSection !== undefined ||
           beam.elasticCenter !== undefined ||
@@ -188,21 +199,35 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
           beam.shearCoupling !== undefined ||
           beam.elasticAngle !== undefined
         )
-          throw new RangeError('Cosserat members require a uniform diagonal elastic section');
+          throw new RangeError(
+            'Use a Cosserat rigidityMatrix for elastic section coupling or taper'
+          );
         cosserat = cosseratLaw(
-          [young * area, ...transverse.rigidity, shear * torsion, young * iy, young * iz],
+          transverse
+            ? [young * area, ...transverse.rigidity, shear * torsion, young * iy, young * iz]
+            : undefined,
           input,
           historySize
         );
+        const matrixData = (C: number[][], L: number) => ({
+          stiffness: [0, 3, 4, 5].map((i) => scalar('matrix stiffness', C[i]![i]! / L)),
+          transverse: beamShear({ ...beam, shearRigidity: [C[1]![1]!, C[2]![2]!] }, L)!,
+        });
         if (spans) {
           const line = lineInertia(basis, density, area, iy, iz, profile);
           if (line.offset.some(Boolean)) first ??= new Float64Array(nodes.length * 3);
           rotaryProducts ??= new Float64Array(nodes.length * 3);
           for (const { span, nodes: controls, length: L, shares, massPoints } of spans) {
             span.reference = prepareSpline(span, basis);
-            const law = cosserat.plasticity
-              ? { ...cosserat, plasticity: { ...cosserat.plasticity, offset: historySize } }
-              : cosserat;
+            const local = spanLaw(
+              cosserat,
+              span.interval,
+              spans[0]!.span.interval[0]!,
+              spans[spans.length - 1]!.span.interval[1]!
+            );
+            const law = local.plasticity
+              ? { ...local, plasticity: { ...local.plasticity, offset: historySize } }
+              : local;
             const start = splineShape(span, 0).basis,
               end = splineShape(span, 1).basis;
             const chord = weighted(
@@ -214,8 +239,12 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
               axes: basis,
               chord,
               length: L,
-              stiffness: stiffness.map((x) => scalar('span stiffness', x * (length / L))),
-              transverse: beamShear(beam, L)!,
+              ...(law.rigidityMatrix
+                ? matrixData(law.rigidityMatrix, L)
+                : {
+                    stiffness: stiffness.map((x) => scalar('span stiffness', x * (length / L))),
+                    transverse: beamShear(beam, L)!,
+                  }),
               spline: span,
               cosserat: law,
             });
@@ -244,6 +273,11 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
           continue;
         }
         if (cosserat.plasticity) historySize += 12;
+        if (cosserat.rigidityMatrix) {
+          const data = matrixData(cosserat.rigidityMatrix, length);
+          stiffness = data.stiffness;
+          transverse = data.transverse;
+        }
       }
       members.push({
         ...(cosserat && { cosserat }),

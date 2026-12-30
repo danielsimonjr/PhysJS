@@ -1,3 +1,4 @@
+import { resultantJets, sectionEnergy } from './section-differential';
 import type { SplineSpan } from './spline-geometry';
 import type { SplineStation } from './spline-element';
 import { beamDifferential, type Jet, type Vector } from './beam-differential';
@@ -46,6 +47,7 @@ export interface SpatialMemberResult {
   endActions: number[];
 }
 
+const differential = beamDifferential(12);
 const {
   variable,
   linear,
@@ -60,7 +62,7 @@ const {
   orientationJet,
   actionsFromEnergy,
   offset,
-} = beamDifferential(12);
+} = differential;
 
 // At the zero increment, the first three terms of exp([dθ]×) give its exact
 // value, gradient and Hessian. The actual Newton motion uses full quaternions.
@@ -149,12 +151,12 @@ function cosseratElement(
     ...half.map((v) => unary(v, (2 * v[0]!) / L, 2 / L, 0)),
   ];
   const section = cosseratTrial(law, values(strain), history);
-  const { stress, tangent: D } = section;
+  const { stress } = section;
   let endActions: number[], tangent: number[][];
   if (law.momentRule === 'average') {
     // Equal moment shares are an alternative virtual work rule. Differentiate
     // the world wrenches directly, including changes in the moving section basis.
-    const loads = strain.map((x, i) => unary(x, stress[i]!, D[i]!, 0));
+    const loads = resultantJets(differential, strain, section);
     const world = (i: number) =>
       combine(
         combine(scale(frame[0]!, loads[i]!), scale(frame[1]!, loads[i + 1]!)),
@@ -170,9 +172,7 @@ function cosseratElement(
   } else {
     // First variation Bᵀσ and Hessian BᵀDB + Σ σ_i Hess(ε_i).
     // The trial potential includes stored hardening and the yield work.
-    let potential = variable(0);
-    for (const [i, v] of strain.entries())
-      potential = linear(potential, unary(v, 0, L * stress[i]!, L * D[i]!));
+    const potential = sectionEnergy(differential, strain, section, L);
     ({ endActions, tangent } = actionsFromEnergy(potential, 1));
   }
   const angle = values(half);

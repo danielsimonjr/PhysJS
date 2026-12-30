@@ -48,6 +48,6 @@ The [duplicate report](duplicate-symbols.md) distinguishes shared names from mod
 
 | Claim | Value | Source |
 | --- | ---: | --- |
-| reachableFiles | 289 | dependency-graph.json |
+| reachableFiles | 302 | dependency-graph.json |
 | orphanedFiles | 6 | dependency-graph.json |
-| totalInterfaces | 594 | dependency-graph.json |
+| totalInterfaces | 620 | dependency-graph.json |

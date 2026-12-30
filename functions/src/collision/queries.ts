@@ -16,29 +16,19 @@ import type {
   ShapeDescriptor,
   World,
 } from '@danielsimonjr/physjs-core';
+import { checkRayOptions, normalizeRay, rayOnPose, type SurfaceRayOptions } from './local-ray';
+export type { SurfaceRayOptions, SurfaceRayHit } from './local-ray';
 import { checkedMask } from './interaction';
-import {
-  boundaryProjection,
-  rayFeature,
-  type SurfaceProjection,
-  type ShapeFeature,
-} from './projection';
+import { boundaryProjection, type SurfaceProjection, type ShapeFeature } from './projection';
 import { BODY_FIELDS, COLLISION_DEFAULTS, QueryFilterFlags } from '@danielsimonjr/physjs-core';
 import { readWorldRotation, readWorldVector } from '../world/planar';
 import { readValue } from '../world/validate';
 import { groupsMatch, aabbOverlap, colliderAabb, poseAabb } from './broadphase';
 import { colliderProxy } from './contacts';
-import {
-  halfSpaceNormal,
-  halfSpaceBounds,
-  isHalfSpace,
-  planeAt,
-  sharedSpace,
-  touchesPlane,
-} from './half-space';
+import { halfSpaceBounds, isHalfSpace, planeAt, sharedSpace, touchesPlane } from './half-space';
 import { kernelOf } from './shape-kernels';
 import { proximity } from './narrowphase';
-import { colliderPose, directionToLocal, directionToWorld, makePose, pointToLocal } from './pose';
+import { colliderPose, directionToLocal, directionToWorld, makePose } from './pose';
 import { pointProxy, shapeProxy, type Proxy } from './proxy';
 import { copyShape, requireWorldShape } from '../world/colliders';
 import { validateShape } from './shapes';
@@ -47,7 +37,7 @@ import { acceptChainContact, acceptChainRay } from './chain';
 import { sweep } from './sweep';
 import { rigidMotion, castMotion, rigidSweep } from './rigid-sweep';
 import { sweepTarget } from './sweep-target';
-import { add, cross, dot, scale, length, neg, sub, unit } from './vector';
+import { add, cross, scale, length, neg, sub, unit } from './vector';
 import { moverSlop, type CollisionPlane } from './planes';
 
 import { getBodyType } from '../world/bodies';
@@ -130,53 +120,12 @@ function rayAabb(
 }
 
 /** Ray filters and rules for rays that start inside a shape. */
-export interface RayOptions extends QueryFilter {
-  /** Identify the local feature and boundary point. Defaults to false. */
-  readonly features?: boolean;
-  /** False finds the exit surface when starting inside. Defaults to true. */
-  readonly solid?: boolean;
-}
+export interface RayOptions extends QueryFilter, SurfaceRayOptions {}
 
-/** Extended ray result. A solid hit in the strict interior has no feature. */
+/** Scene ray result. By default strict solid interiors have no feature. */
 export interface SceneRayHit extends RayHit {
   readonly feature?: ShapeFeature;
   readonly localPoint?: readonly [number, number, number];
-}
-
-/** Reverse an exterior ray along the same line. Convexity makes that first
- * intersection the far wall, including rounded edges and corners. */
-function exitRay(shape: ShapeDescriptor, o: number[], d: number[]) {
-  if (isHalfSpace(shape)) {
-    const n = halfSpaceNormal(shape);
-    const rate = dot(n, d);
-    if (rate <= 0) return;
-    const t = -dot(n, o) / rate;
-    if (Number.isFinite(t)) return { t: Math.max(0, t), normal: neg(n) };
-    return;
-  }
-  const kernel = kernelOf(shape);
-  const half = kernel.halfExtents(shape);
-  let bound = Infinity;
-  for (let k = 0; k < 3; k++) {
-    if (!d[k]) continue;
-    const edge = Math.sign(d[k]!) * half[k]!;
-    bound = Math.min(bound, (edge - o[k]!) / d[k]!);
-  }
-  // Start strictly beyond the local bounding slab, including when the
-  // original point lies exactly on that slab.
-  const padding = Math.max(
-    0.125 * bound,
-    4 * COLLISION_DEFAULTS.tolerance,
-    32 * Number.EPSILON * Math.max(...o.map(Math.abs))
-  );
-  const span = bound + padding;
-  if (!(span > 0 && Number.isFinite(span))) return;
-  const hit = kernel.raycast(shape, add(o, scale(d, span)), neg(d));
-  if (!hit) return;
-  const t = span - hit.t;
-  const error = 64 * Number.EPSILON * Math.max(span, ...o.map(Math.abs));
-  if (t < -error) return;
-  return { t: t <= error ? 0 : t, normal: neg(hit.normal) };
 }
 
 /**
@@ -207,13 +156,9 @@ export function raycastAll(
   maxDistance = Infinity,
   filter?: RayOptions
 ): SceneRayHit[] {
-  if (filter?.features !== undefined && typeof filter.features !== 'boolean')
-    throw new TypeError('features must be boolean');
-  if (filter?.solid !== undefined && typeof filter.solid !== 'boolean')
-    throw new TypeError('solid must be boolean');
+  checkRayOptions(filter);
   const o = readWorldVector(world, 'origin', origin);
-  const d = unit(readWorldVector(world, 'direction', direction));
-  if (d === undefined) throw new RangeError('direction must not be the zero vector');
+  const { direction: d } = normalizeRay(readWorldVector(world, 'direction', direction));
   readValue('maxDistance', maxDistance, {
     components: 1,
     scalar: true,
@@ -223,35 +168,9 @@ export function raycastAll(
   for (const [handle, collider] of candidates(world, filter)) {
     const limit = maxDistance;
     if (rayAabb(o, d, colliderAabb(world, collider), limit) === undefined) continue;
-    const pose = colliderPose(world, collider);
-    const { shape } = collider;
-    const local = pointToLocal(pose, o),
-      ray = directionToLocal(pose, d);
-    let hit = kernelOf(shape).raycast(shape, local, ray);
-    if (
-      filter?.solid === false &&
-      hit?.t === 0 &&
-      shape.type !== 'segment2d' &&
-      shape.type !== 'triangle'
-    )
-      hit = exitRay(shape, local, ray);
-    if (hit === undefined || hit.t > limit || !acceptChainRay(collider, hit.normal)) {
-      continue;
-    }
-    hits.push({
-      collider: handle,
-      body: collider.body,
-      distance: hit.t,
-      point: triple(add(o, scale(d, hit.t))),
-      normal: triple(directionToWorld(pose, hit.normal)),
-      ...(filter?.features &&
-        rayFeature(
-          shape,
-          add(local, scale(ray, hit.t)),
-          hit.normal,
-          hit.t === 0 && filter.solid !== false
-        )),
-    });
+    const result = rayOnPose(collider.shape, colliderPose(world, collider), o, d, limit, filter);
+    if (!result || !acceptChainRay(collider, result.localNormal)) continue;
+    hits.push({ collider: handle, body: collider.body, ...result.hit });
   }
   return hits.sort((a, b) => a.distance - b.distance || a.collider - b.collider);
 }

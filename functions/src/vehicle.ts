@@ -12,28 +12,65 @@ import { COMBINERS } from './dynamics/solver';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
 import { checkTireRadius, prepareTMeasy, radialForce } from './tmeasy';
 import { envelopeContact, tireFrame, type TireEnvelopeContact } from './tire-envelope';
+import {
+  commandRack,
+  heading as wheelHeading,
+  steeringMoment,
+  type VehicleSteeringRack,
+} from './vehicle-steering';
 import { checkedTire, patchForces, type TireInput, type TireModel, type TireForces } from './tires';
 import { fields, scalar } from './continuum/common';
 import { velocityAtPoint } from './dynamics/actions';
 import { previewRayWheel, type WheelContact } from './dynamics/controller';
 import { getBodyType, getMass, getPosition, getLinearVelocity } from './world/bodies';
-import { getJoint } from './joints/joints';
 import { readValue } from './world/validate';
 import {
   checkedSuspension,
   checkStruts,
   mountStruts,
+  strutTarget,
+  suspensionBodies,
   type VehicleStrut,
   type VehicleSuspensionOptions,
 } from './vehicle-suspension';
 export {
   getVehicleSuspensionState,
+  getVehicleAntiRollState,
+  getVehicleSteeringState,
+  setVehicleSteering,
   setVehicleEnabled,
   detachVehicleSuspension,
   type VehicleStrut,
   type VehicleSuspensionOptions,
   type VehicleSuspensionState,
 } from './vehicle-suspension';
+
+export type {
+  VehicleSteeringOptions,
+  VehicleSteeringRack,
+  VehicleSteeringState,
+  VehicleTieRod,
+  VehicleTieRodState,
+} from './vehicle-steering';
+
+export type {
+  VehicleAntiRollArm,
+  VehicleAntiRollArmState,
+  VehicleAntiRollOptions,
+  VehicleAntiRollState,
+  VehicleAxles,
+  VehicleShockOptions,
+  VehicleShockState,
+} from './vehicle-axle';
+
+export type {
+  VehicleArmOptions,
+  VehicleArm,
+  VehicleArmState,
+  VehicleWishboneOptions,
+  VehicleWishbone,
+  VehicleWishboneState,
+} from './vehicle-wishbone';
 
 /** Four equal tyres on a rectangular footprint, local forward +Z and up +Y. */
 export interface VehicleOptions {
@@ -61,7 +98,7 @@ export interface VehicleOptions {
   readonly wheelInertia?: number;
   /** Input-shaft inertia (kg m²), reflected through the selected ratio. */
   readonly drivetrainInertia?: number;
-  /** Centre steering limit in radians. */
+  /** Centre steering limit in radians. With a rack this sets full-scale mean yaw at assembly. */
   readonly maxSteer: number;
   /** Combined torque of all four service brakes in N m. */
   readonly maxBrakeTorque: number;
@@ -82,6 +119,8 @@ export interface Vehicle {
   readonly options: VehicleOptions;
   /** Present for a vehicle with physical suspension. Wheel order follows telemetry. */
   readonly struts?: readonly VehicleStrut[];
+  /** The front rack, when physical steering is enabled. */
+  readonly rack?: VehicleSteeringRack;
   /** Present only when an inertial tire model was selected. */
   readonly state?: {
     readonly wheelSpeeds: Float64Array;
@@ -103,7 +142,10 @@ export interface VehicleInput {
 /** Wheel attached to a vehicle. */
 export interface VehicleWheel {
   readonly anchor: readonly number[];
+  /** Entering wheel heading relative to the chassis in radians. */
   readonly steering: number;
+  /** Signed road contact moment about an optional physical kingpin, N m. */
+  readonly roadSteeringTorque?: number;
   /** Estimated signed speed at the tyre in m/s relative to the world. */
   readonly speed: number;
   /** Requested torque before traction clipping in N m. */
@@ -177,7 +219,11 @@ function initialSpeeds(world: World, chassis: BodyHandle, o: VehicleOptions) {
       o.anchorY - (o.suspension?.initialLength ?? o.restLength),
       ((i < 2 ? 1 : -1) * o.wheelbase) / 2,
     ]);
-    return dot(velocityAtPoint(world, chassis, hub), forward) / o.radius;
+    const toe = i < 2 ? (o.suspension?.steering?.toe ?? 0) : 0;
+    const heading = toe
+      ? directionToWorld(pose, [(i === 0 ? 1 : -1) * Math.sin(toe), 0, Math.cos(toe)])
+      : forward;
+    return dot(velocityAtPoint(world, chassis, hub), heading) / o.radius;
   });
 }
 
@@ -221,7 +267,10 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
   for (const name of nonnegative) scalar(name, options[name], 'nonNegative');
   for (const name of fractions) scalar(name, options[name], 'unitInterval');
   scalar('anchorY', options.anchorY, 'finite');
-  if (options.maxSteer >= Math.atan2(2 * options.wheelbase, options.track))
+  if (
+    options.suspension?.steering === undefined &&
+    options.maxSteer >= Math.atan2(2 * options.wheelbase, options.track)
+  )
     throw new RangeError('Steering would turn an inner wheel past 90 degrees');
   if (!Array.isArray(options.gears) || !options.gears.length)
     throw new TypeError('Expected positive gear ratios');
@@ -244,10 +293,12 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
   )
     throw new RangeError('unknown tire contact method');
   if (
-    (options.tireContact === 'envelope' || options.camber !== undefined) &&
+    (options.tireContact === 'envelope' ||
+      options.camber !== undefined ||
+      options.suspension?.wishbone !== undefined) &&
     (options.tire?.model !== 'tmeasy' || options.tire.width === undefined)
   )
-    throw new RangeError('camber and envelope contact require TMeasy tire width');
+    throw new RangeError('camber, wishbone and envelope contact require TMeasy tire width');
   if (options.tireContact === 'envelope') scalar('squared radius', options.radius ** 2);
   if (options.suspension !== undefined && options.tire?.model !== 'tmeasy')
     throw new RangeError('unsprung suspension requires a TMeasy tire');
@@ -284,7 +335,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
         ...(camber && { camber }),
         ...(suspension && { suspension }),
       }),
-      ...(suspension && { struts: mountStruts(world, chassis, options, suspension) }),
+      ...(suspension && mountStruts(world, chassis, options, suspension)),
       state: Object.freeze(state),
     });
   }
@@ -450,10 +501,12 @@ function inertialWheels(
   const down = directionToWorld(pose, [0, -1, 0]);
   const reflected = (o.drivetrainInertia ?? 0) * ratio * ratio;
   const struts = vehicle.struts;
+  const suspension = struts && new Set(struts.flatMap(suspensionBodies));
+  if (vehicle.rack) suspension!.add(vehicle.rack.body);
   const filter: QueryFilter = {
     excludeBody: chassis,
     excludeSensors: true,
-    ...(struts && { predicate: (_, c) => !struts.some((s) => s.body === c.body) }),
+    ...(suspension && { predicate: (_, c) => !suspension.has(c.body) }),
   };
   // Calculate all four contacts before adding loads or changing wheel state.
   const solved = wheels.map((wheel, i) => {
@@ -462,12 +515,17 @@ function inertialWheels(
     const initial = state.wheelSpeeds[i]!;
     const driveTorque = axleTorque * share;
     const service = brake * o.maxBrakeTorque * brakeShare;
-    const heading = directionToWorld(pose, wheel.forward);
-    const tilt = o.camber?.[i] ?? 0;
-    const nominal = cross(heading, down);
-    const axle = tilt ? sub(scale(nominal, Math.cos(tilt)), scale(down, Math.sin(tilt))) : nominal;
-    const mount = pointToWorld(pose, anchor);
     const strut = vehicle.struts?.[i];
+    const upright = strut?.wishbone || strut?.tieRod ? bodyPose(world, strut.body) : pose;
+    const wheelDown =
+      strut?.wishbone || strut?.tieRod ? directionToWorld(upright, [0, -1, 0]) : down;
+    const heading = directionToWorld(upright, wheel.forward);
+    const tilt = o.camber?.[i] ?? 0;
+    const nominal = cross(heading, wheelDown);
+    const axle = tilt
+      ? sub(scale(nominal, Math.cos(tilt)), scale(wheelDown, Math.sin(tilt)))
+      : nominal;
+    const mount = pointToWorld(pose, anchor);
     const loadedBody = strut?.body ?? chassis;
     const hub = strut ? getPosition(world, strut.body) : undefined;
     const useEnvelope = o.tireContact === 'envelope' && model.model === 'tmeasy';
@@ -526,7 +584,7 @@ function inertialWheels(
       const velocity = conveyor ? sub(relative, conveyor) : relative;
       const compression =
         strut && hub
-          ? getJoint(world, strut.joint)!.servo!.target - dot(sub(hub, mount), down)
+          ? strutTarget(world, strut, o.restLength) - dot(sub(hub, mount), down)
           : (sampled?.compression ??
             Math.min(o.restLength, o.radius + o.restLength - hit.distance));
       const depth = envelope?.depth ?? (hub ? Math.max(0, o.radius - hit.distance) : undefined);
@@ -555,7 +613,10 @@ function inertialWheels(
           ...(model.model === 'tmeasy' && model.startup && { time: world.time }),
         };
         // Guide constraints couple carrier and sprung mass transversely.
-        const supported = mass / 4 + (strut ? getMass(world, strut.body) : 0);
+        const supported =
+          mass / 4 +
+          (strut?.tieRod ? getMass(world, vehicle.rack!.body) / 2 : 0) +
+          (strut ? suspensionBodies(strut).reduce((sum, b) => sum + getMass(world, b), 0) : 0);
         const response = dt * (1 / supported + 4 * roadInverse);
         const tm =
           model.model === 'tmeasy'
@@ -611,7 +672,17 @@ function inertialWheels(
       ].every(Number.isFinite)
     )
       throw new RangeError('wheel dynamics overflow');
+    const tie = strut?.tieRod;
+    let roadSteeringTorque = 0;
+    if (tie && contact) {
+      const supports = envelope?.supports ?? [{ hit: contact.hit, weight: 1 }];
+      for (const { hit, weight } of supports)
+        roadSteeringTorque +=
+          weight * steeringMoment(upright, tie, hit.point, contact.force, couple);
+      scalar('kingpin moment', roadSteeringTorque, 'finite');
+    }
     const report = {
+      ...(tie && { roadSteeringTorque }),
       anchor,
       steering,
       speed,
@@ -685,14 +756,21 @@ export function applyVehicle(
     const front = i < 2;
     const x = ((i % 2 === 0 ? -1 : 1) * o.track) / 2;
     const anchor = [x, o.anchorY, ((front ? 1 : -1) * o.wheelbase) / 2];
-    // All wheel axes intersect the rear axle at the same instantaneous turn centre.
-    const angle = front ? Math.atan2(o.wheelbase * curvature, 1 - x * curvature) : 0;
-    const forward = [Math.sin(angle), 0, Math.cos(angle)];
+    // A physical rack steers the upright itself. Keep the tyre aligned
+    // with its carrier even while the servo lags the driver's request.
+    const strut = vehicle.struts?.[i];
+    const frame = strut?.wishbone || strut?.tieRod ? bodyPose(world, strut.body) : pose;
+    const angle = strut?.tieRod
+      ? wheelHeading(pose, frame)
+      : front
+        ? Math.atan2(o.wheelbase * curvature, 1 - x * curvature)
+        : 0;
+    const forward = strut?.tieRod ? [0, 0, 1] : [Math.sin(angle), 0, Math.cos(angle)];
     const hub = pointToWorld(pose, [x, o.anchorY - o.restLength, anchor[2]!]);
     const velocity = vehicle.struts
       ? getLinearVelocity(world, vehicle.struts[i]!.body)
       : velocityAtPoint(world, chassis, hub);
-    const speed = dot(velocity, directionToWorld(pose, forward));
+    const speed = dot(velocity, directionToWorld(frame, forward));
     const share = (front ? o.frontDrive : 1 - o.frontDrive) / 2;
     const brakeShare = (front ? o.frontBrake : 1 - o.frontBrake) / 2;
     return { anchor, steering: angle, forward, speed, share, brakeShare };
@@ -707,13 +785,12 @@ export function applyVehicle(
   );
   const torque = engineTorque(o, rpm) * throttle;
   const axleTorque = scalar('axle torque', torque * ratio * o.efficiency, 'finite');
-  if (vehicle.state)
-    return {
-      rpm,
-      engineTorque: torque,
-      ratio,
-      wheels: inertialWheels(world, vehicle, wheels, mass, ratio, axleTorque, brake, dt),
-    };
+  if (vehicle.state) {
+    const reports = inertialWheels(world, vehicle, wheels, mass, ratio, axleTorque, brake, dt);
+    // Commit the validated rack target only after all wheel loads succeed.
+    if (vehicle.rack) commandRack(world, vehicle.rack, steering);
+    return { rpm, engineTorque: torque, ratio, wheels: reports };
+  }
   const commands = wheels.map((w) => {
     const driveTorque = axleTorque * w.share;
     // Limit the viscous coefficient near rest to avoid reversing a rolling chassis.

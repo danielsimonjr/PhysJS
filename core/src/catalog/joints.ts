@@ -277,6 +277,8 @@ export const JOINT_TYPES = deepFreeze([
     params: {
       restLength: optionalNonNegative,
       ...drive,
+      ...servo,
+      motorTarget: optionalNonNegative,
       ...frequency,
       maxMotorForce: optionalNonNegative,
       lowerSpringForce: drive.motorSpeed,

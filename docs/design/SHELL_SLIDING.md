@@ -1,6 +1,6 @@
 # Sliding and friction after shell delamination
 
-Add `sliding` to a [cohesive interface](COHESIVE_SHELLS.md) to let a failed upper ply slide over the current lower surface, contact another panel and leave a free edge. The material points switch independently at complete damage. An existing interface without this option retains its original paired compression law. Both `spatial-shell` and `sparse-spatial-shell` use the same version 1 JSON and YAML inputs.
+Add `sliding` to a [cohesive interface](COHESIVE_SHELLS.md) to let a failed upper ply slide over the current lower surface, contact another panel and leave a free edge. The material points switch independently at complete damage. By default an interface without this option retains its paired compression law. To find frictionless contact automatically on either side after release, use [shell self-contact](SHELL_CONTACT.md). Both `spatial-shell` and `sparse-spatial-shell` use the same version 1 JSON and YAML inputs.
 
 ## Try a release and a moving brake
 
@@ -79,4 +79,4 @@ Under full support the PhysJS velocity satisfies 4 (v₁ − v₀) / h = −min(
 
 ## Limits
 
-This is one-sided point-to-face contact over explicitly selected panels. Four Gauss points per interface approximate contact area, so force changes in discrete increments at free edges. Refine the mesh and time step near release, changes of support or sharp folds. A local Newton projection from the face center can miss minima on highly warped faces. Back faces, unresolved projections and edge-only contacts are excluded. Elastic shear transport across a sharp normal discontinuity is approximate. A step can miss entry and exit within the same interval. There is no continuous collision detection, global self-contact search, impact restitution, rolling resistance or finite-thickness edge collision. Compression permits penetration, so choose stiffness and step size together.
+This is one-sided point-to-face contact over explicitly selected panels. Four Gauss points per interface approximate contact area, so force changes in discrete increments at free edges. Refine the mesh and time step near release, changes of support or sharp folds. A local Newton projection from the face center can miss minima on highly warped faces. Back faces, unresolved projections and edge-only contacts are excluded. Elastic shear transport across a sharp normal discontinuity is approximate. A step can miss entry and exit within the same interval. The sliding law omits continuous collision detection, global self-contact search, impact restitution, rolling resistance and finite-thickness edge collision. Compression permits penetration, so choose stiffness and step size together.

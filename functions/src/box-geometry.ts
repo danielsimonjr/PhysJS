@@ -189,7 +189,8 @@ function spatial(
   data: DataView,
   kind: number,
   scaleMesh?: number[],
-  instance?: Instance
+  instance?: Instance,
+  heightTriangles?: number[]
 ): Geometry[] {
   const layout = layouts[kind];
   if (!layout) throw new RangeError('invalid geometry kind');
@@ -348,6 +349,12 @@ function spatial(
     for (let x = 0; x < columns - 1; x++) {
       const material = data.getUint8(materials + z * (columns - 1) + x);
       if (material === 255) continue;
+      // Height-field holes consume two native triangle IDs, but no collider.
+      if (heightTriangles) {
+        const first = 2 * (z * (columns - 1) + x);
+        heightTriangles[first] = indices.length / 3;
+        heightTriangles[first + 1] = indices.length / 3 + 1;
+      }
       if (instance) cells.push(material);
       const a = z * columns + x,
         b = a + 1,
@@ -368,7 +375,8 @@ export function boxGeometry(
   op: number,
   registry: readonly BlobEntry[],
   materials: readonly NativeMaterial[],
-  restored = false
+  restored = false,
+  heightTriangles?: number[]
 ): Geometry[] {
   if (op === 0x40)
     return [
@@ -382,6 +390,12 @@ export function boxGeometry(
   const instance = (kind === 3 ? restored && materials.length > 0 : materials.length > 1)
     ? { material: (i: number) => materials[Math.min(i, materials.length - 1)]! }
     : undefined;
-  const parts = spatial(entry.data, kind, kind === 1 ? r.vec() : undefined, instance);
+  const parts = spatial(
+    entry.data,
+    kind,
+    kind === 1 ? r.vec() : undefined,
+    instance,
+    heightTriangles
+  );
   return kind !== 3 && materials.length > 1 ? keepSlotZero(parts, materials[0]!) : parts;
 }

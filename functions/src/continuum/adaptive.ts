@@ -47,7 +47,7 @@ export type AdaptiveMethod = 'sdirk2' | 'backward-euler';
 
 /** Error and step controls for adaptive integration. */
 export interface AdaptiveStepOptions {
-  /** Elastic models default to SDIRK2. Plasticity and cohesive damage require backward Euler. */
+  /** Elastic models default to SDIRK2. Plasticity, cohesive damage and swept shell contact require backward Euler. */
   readonly method?: AdaptiveMethod;
   /** Proposed macro step and limits in seconds. */
   readonly initialStep?: number;
@@ -236,9 +236,13 @@ export function stepAdaptive(
       : []),
     'newton',
   ]);
+  const shellPlastic = isSpatial(s) && 'plasticHistory' in s && s.plasticHistory.length > 0;
+  const selfContact = isSpatial(s) && 'selfContact' in s && !!s.selfContact;
   const cohesive = isSpatial(s) && 'interfaces' in s && s.interfaces.length > 0;
   const {
-    method = plasticModel(s) || cohesive ? 'backward-euler' : 'sdirk2',
+    method = plasticModel(s) || shellPlastic || cohesive || selfContact
+      ? 'backward-euler'
+      : 'sdirk2',
     maxStep = dt,
     minStep = Math.min(dt, maxStep) * 2 ** -24,
     initialStep = Math.min(dt, maxStep),
@@ -251,8 +255,10 @@ export function stepAdaptive(
   } = options;
   if (method !== 'sdirk2' && method !== 'backward-euler')
     throw new RangeError('Unknown adaptive method');
-  if (method === 'sdirk2' && plasticModel(s))
+  if (method === 'sdirk2' && (plasticModel(s) || shellPlastic))
     throw new RangeError('Plastic history requires backward Euler');
+  if (method === 'sdirk2' && selfContact)
+    throw new RangeError('Swept shell contact requires backward Euler');
   if (method === 'sdirk2' && cohesive)
     throw new RangeError('Cohesive history requires backward Euler');
   const sparse =

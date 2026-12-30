@@ -173,7 +173,7 @@ function meshPoint(p: Vec, s: MeshShape, hint?: Vec): Closest {
   const tol = eps * size;
   let inside = !triangle;
   let best: { distance: number; q: Vec; normal: number[]; feature: ShapeFeature } | undefined;
-  for (const [i, { indices, normal }] of faces.entries()) {
+  for (const [i, { indices, normal, featureId }] of faces.entries()) {
     const a = points[indices[0]]!,
       b = points[indices[1]]!,
       c = points[indices[2]]!;
@@ -191,10 +191,10 @@ function meshPoint(p: Vec, s: MeshShape, hint?: Vec): Closest {
       distance: Math.abs(height),
       q,
       normal,
-      feature: { type: 'face', id: i, vertices: [...indices], weights },
+      feature: { type: 'face', id: featureId ?? i, vertices: [...indices], weights },
     };
   }
-  if (best && !triangle) {
+  if (best && !triangle && faces[0]?.featureId === undefined) {
     // The first coplanar triangle identifies the entire supporting face.
     const { normal } = best;
     const id = faces.findIndex(
@@ -202,8 +202,8 @@ function meshPoint(p: Vec, s: MeshShape, hint?: Vec): Closest {
     );
     best.feature = { ...best.feature, id };
   }
-  for (const [index, { i, j, normal }] of edges.entries()) {
-    const id = triangle ? ((i + 1) % 3 === j ? i : j) : index;
+  for (const [index, { i, j, normal, featureId }] of edges.entries()) {
+    const id = triangle ? ((i + 1) % 3 === j ? i : j) : (featureId ?? index);
     const hit = line(p, points[i]!, points[j]!, i, j, { type: 'edge', id });
     const distance = length(sub(p, hit.q));
     if (

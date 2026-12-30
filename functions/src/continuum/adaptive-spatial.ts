@@ -56,6 +56,7 @@ function fork(s: Model): Model {
       previousPressure: s.previousPressure.slice(),
       separationHistory: s.separationHistory.slice(),
       slidingHistory: s.slidingHistory.slice(),
+      plasticHistory: s.plasticHistory.slice(),
     };
   return { ...s, ...motion };
 }
@@ -85,7 +86,7 @@ export function adaptiveSpatial(
   dt: number,
   method: AdaptiveMethod,
   options: AdaptiveStepOptions,
-  tol: { relative: number; displacement: number; velocity: number },
+  tol: { relative: number; displacement: number; velocity: number; strain: number },
   gamma: number
 ) {
   const {
@@ -107,6 +108,7 @@ export function adaptiveSpatial(
     finite(s.pressure);
     finite(s.separationHistory);
     finite(s.slidingHistory);
+    finite(s.plasticHistory);
     if (s.interfaces.some((c) => c.sliding?.memory === 'one-step'))
       throw new RangeError('One-step sliding friction requires fixed time steps');
   }
@@ -159,6 +161,8 @@ export function adaptiveSpatial(
         error = Math.max(error, (divisor * Math.abs(x - y)) / scale);
       }
     }
+    if ('plasticHistory' in a && 'plasticHistory' in b)
+      for (const [i, x] of a.plasticHistory.entries()) measure(x, b.plasticHistory[i]!, tol.strain);
     if (
       'interfaces' in a &&
       'interfaces' in b &&
@@ -188,8 +192,8 @@ export function adaptiveSpatial(
           );
         }
         measure(1 - cohesiveRemaining(law, x), 1 - cohesiveRemaining(law, y), damageTolerance);
-        // A fully released sliding point has no remaining damage to localize.
-        if (law.sliding && y >= law.failure) continue;
+        // A fully released contact point has no remaining damage to localize.
+        if ((law.sliding || a.selfContact) && y >= law.failure) continue;
         // The two endpoint histories can agree while missing a peak between
         // samples. Refine on a concave quadratic estimate, but commit only
         // values attained by a converged solve.
@@ -306,6 +310,7 @@ export function adaptiveSpatial(
       s.previousPressure.set(accepted.previousPressure);
       s.separationHistory.set(accepted.separationHistory);
       s.slidingHistory.set(accepted.slidingHistory);
+      s.plasticHistory.set(accepted.plasticHistory);
     }
   }
   return { difference, integrate, commit };

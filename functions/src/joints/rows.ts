@@ -6,6 +6,7 @@
  * velocity phase instead.
  */
 
+import { WeldPass, weldPass, type WeldResponse } from './weld-pass';
 import { takesImpulse } from '../dynamics/partition';
 import { activeClutch, shaftJoints, shaftDevices } from './shafts';
 import { planetaryMeshRows } from './planetary';
@@ -161,7 +162,7 @@ function radial(
   correction: number,
   rope: boolean
 ): Row[] {
-  const driven = joint.motor || joint.axisSpring || joint.limits;
+  const driven = joint.motor || joint.servo || joint.axisSpring || joint.limits;
   const elastic = rope && joint.stiffness > 0;
   if (!driven && !elastic && joint.restLength === 0)
     return frameRows(joint, a, b, dt, correction, false, true);
@@ -626,6 +627,7 @@ function jointRows(
   loads?: ReadonlyMap<string, ReturnType<typeof converterLoad>>,
   slips?: ReadonlyMap<string, number>
 ) {
+  let welds: WeldPass | undefined;
   const relaxed: { row: Row; mass: number }[] = [];
   const rows: Row[] = [];
   const finish: (() => void)[] = [];
@@ -777,14 +779,15 @@ function jointRows(
       if (joint.reaction) reaction(world, handle, joint, [0, 0, 0], [0, 0, 0]);
       continue;
     }
-    const tuning = response?.get(handle);
+    const tuning: WeldResponse | undefined = response?.get(handle);
+    const weld = tuning?.[weldPass];
     const spring =
       tuning &&
       gains({ hertz: Math.min(tuning.hertz, 0.25 / dt), dampingRatio: tuning.dampingRatio }, dt);
     const beta = spring?.bias ?? correction;
     const linear = LINEAR_ROWS[modes.linear](joint, a, b, dt, beta);
     const angular = ANGULAR_ROWS[modes.angular](joint, a, b, dt, beta);
-    if (spring) {
+    if (spring && !weld) {
       // Only the bilateral locking rows take this compliance. Discard the
       // hard-anchor inverse block because the diagonal has changed.
       for (const group of [linear, angular])
@@ -806,7 +809,8 @@ function jointRows(
           relaxed.push({ row: tuned, mass: row.mass });
         }
     }
-    rows.push(...linear, ...angular);
+    if (weld && spring) (welds ??= new WeldPass()).add([...angular, ...linear], weld, spring.gain);
+    else rows.push(...linear, ...angular);
     finish.push(() => {
       const parts: Partial<
         Record<
@@ -881,13 +885,15 @@ function jointRows(
       reaction(world, handle, state, totalForce, totalTorque, parts, broken);
     });
   }
+  welds?.compress(world.solver.options?.warmStart ?? true);
   rows.push(...couplings);
   return {
     rows,
     // Preserve the positional solve impulse for reaction reports. The
     // second projection removes its bias from the outgoing velocities.
-    ...(relaxed.length && {
+    ...((relaxed.length || welds) && {
       relax() {
+        welds?.relax();
         for (const { row, mass } of relaxed) applyImpulse(row, -mass * rowSpeed(row));
       },
     }),

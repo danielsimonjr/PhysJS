@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 549,
+    "totalFiles": 575,
     "totalModules": 5,
-    "totalExports": 2408
+    "totalExports": 2529
   },
   "modules": {
     "src": {
@@ -1365,6 +1365,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "functions/src/box-patch.ts",
+            "imports": [
+              "meshRestOffset"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/box-mass.ts",
             "imports": [
               "BoxBodyFrame"
@@ -1426,6 +1433,7 @@
           }
         ],
         "exports": [
+          "ContactParts",
           "restoreContacts"
         ]
       },
@@ -1869,6 +1877,14 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/joints/weld-pass.ts",
+            "imports": [
+              "weldPass",
+              "WeldResponse"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/dynamics/sleep.ts",
             "imports": [
               "isSleeping"
@@ -2089,31 +2105,63 @@
         ]
       },
       "functions/src/box-patch.ts": {
-        "externalDependencies": [],
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions"
+        ],
         "nodeDependencies": [],
         "internalDependencies": [
           {
             "file": "core/src/index.ts",
             "imports": [
+              "SOLVER_DEFAULTS",
+              "CachedImpulse",
               "ColliderHandle",
               "ContactManifold",
+              "ContactPoint",
+              "ConvexPolyhedronShape",
               "World"
             ],
-            "typeOnly": true
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/recycle.ts",
+            "imports": [
+              "getContactRecycleDistance"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/bodies.ts",
+            "imports": [
+              "getBodyType"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/narrowphase.ts",
+            "imports": [
+              "clip"
+            ],
+            "typeOnly": false
           },
           {
             "file": "functions/src/collision/pose.ts",
             "imports": [
+              "bodyPose",
               "colliderPose",
-              "directionToWorld"
+              "directionToWorld",
+              "directionToLocal",
+              "pointToWorld"
             ],
             "typeOnly": false
           },
           {
             "file": "functions/src/collision/vector.ts",
             "imports": [
+              "add",
               "cross",
               "dot",
+              "length",
               "scale",
               "sub",
               "unit",
@@ -2124,7 +2172,9 @@
           {
             "file": "functions/src/dynamics/solver.ts",
             "imports": [
+              "pairKey",
               "deferRollingResistance",
+              "retainedMeshPatch",
               "material",
               "tangents",
               "ContactMaterial"
@@ -2147,6 +2197,7 @@
           }
         ],
         "exports": [
+          "meshRestOffset",
           "boxPatchMixer"
         ]
       },
@@ -2748,7 +2799,8 @@
           {
             "file": "functions/src/box-contacts.ts",
             "imports": [
-              "restoreContacts"
+              "restoreContacts",
+              "ContactParts"
             ],
             "typeOnly": false
           },
@@ -3807,6 +3859,9 @@
           {
             "file": "functions/src/collision/vector.ts",
             "imports": [
+              "AXES",
+              "add",
+              "scale",
               "cross",
               "sub",
               "dot",
@@ -3818,6 +3873,9 @@
           }
         ],
         "exports": [
+          "hullTriangles",
+          "checkHullIndices",
+          "hullPerimeter",
           "hullInnerRadius",
           "HULL_KERNEL",
           "frustumHull"
@@ -3993,6 +4051,72 @@
           "KERNELS_2D"
         ]
       },
+      "functions/src/collision/local-ray.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "COLLISION_DEFAULTS",
+              "ShapeDescriptor"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/half-space.ts",
+            "imports": [
+              "halfSpaceNormal",
+              "isHalfSpace"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/shape-kernels.ts",
+            "imports": [
+              "kernelOf"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "directionToLocal",
+              "directionToWorld",
+              "pointToLocal",
+              "Pose"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/projection.ts",
+            "imports": [
+              "rayFeature",
+              "ShapeFeature"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "add",
+              "dot",
+              "length",
+              "neg",
+              "scale",
+              "Vec"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "SurfaceRayOptions",
+          "SurfaceRayHit",
+          "normalizeRay",
+          "checkRayOptions",
+          "rayOnPose"
+        ]
+      },
       "functions/src/collision/narrowphase.ts": {
         "externalDependencies": [
           "@danielsimonjr/mathts-functions"
@@ -4058,6 +4182,7 @@
         "exports": [
           "Proximity",
           "proximity",
+          "clip",
           "manifoldPoints"
         ]
       },
@@ -4370,6 +4495,24 @@
             "typeOnly": true
           },
           {
+            "file": "functions/src/collision/local-ray.ts",
+            "imports": [
+              "checkRayOptions",
+              "normalizeRay",
+              "rayOnPose",
+              "SurfaceRayOptions"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/local-ray.ts",
+            "imports": [
+              "SurfaceRayOptions",
+              "SurfaceRayHit"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "functions/src/collision/interaction.ts",
             "imports": [
               "checkedMask"
@@ -4380,7 +4523,6 @@
             "file": "functions/src/collision/projection.ts",
             "imports": [
               "boundaryProjection",
-              "rayFeature",
               "SurfaceProjection",
               "ShapeFeature"
             ],
@@ -4430,7 +4572,6 @@
           {
             "file": "functions/src/collision/half-space.ts",
             "imports": [
-              "halfSpaceNormal",
               "halfSpaceBounds",
               "isHalfSpace",
               "planeAt",
@@ -4459,8 +4600,7 @@
               "colliderPose",
               "directionToLocal",
               "directionToWorld",
-              "makePose",
-              "pointToLocal"
+              "makePose"
             ],
             "typeOnly": false
           },
@@ -4532,7 +4672,6 @@
             "imports": [
               "add",
               "cross",
-              "dot",
               "scale",
               "length",
               "neg",
@@ -4566,6 +4705,8 @@
           }
         ],
         "exports": [
+          "SurfaceRayOptions",
+          "SurfaceRayHit",
           "ShapeFeature",
           "SurfaceProjection",
           "QueryFilter",
@@ -5046,9 +5187,7 @@
         ]
       },
       "functions/src/collision/rounded-hull.ts": {
-        "externalDependencies": [
-          "@danielsimonjr/mathts-functions"
-        ],
+        "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
           {
@@ -5072,7 +5211,10 @@
           {
             "file": "functions/src/collision/hull.ts",
             "imports": [
-              "HULL_KERNEL"
+              "HULL_KERNEL",
+              "hullPerimeter",
+              "hullTriangles",
+              "checkHullIndices"
             ],
             "typeOnly": false
           },
@@ -5086,8 +5228,6 @@
           {
             "file": "functions/src/collision/vector.ts",
             "imports": [
-              "AXES",
-              "add",
               "cross",
               "dot",
               "length",
@@ -5369,6 +5509,17 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/local-ray.ts",
+            "imports": [
+              "checkRayOptions",
+              "normalizeRay",
+              "rayOnPose",
+              "SurfaceRayHit",
+              "SurfaceRayOptions"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/pose.ts",
             "imports": [
               "makePose"
@@ -5470,6 +5621,8 @@
           "ShapeDistanceOptions",
           "ImpactOptions",
           "ShapeImpact",
+          "ShapeRayHit",
+          "castRayOnShape",
           "projectPointOnShape",
           "shapeDistance",
           "sampleShapeMotion",
@@ -6824,15 +6977,26 @@
               "CohesiveLaw",
               "CohesivePoint",
               "CohesiveResponse",
+              "ReissnerResponse",
+              "ShellContactPoint",
+              "ShellContactResponse",
+              "ShellHillYield",
+              "ShellPlasticPoint",
+              "ShellPlasticity",
+              "ShellSelfContact",
               "ShellSliding",
               "ShellSlidingPoint",
               "SparseSpatialShell",
               "SparseSpatialShellResponse",
               "SpatialShell",
               "SpatialShellElement",
+              "SpatialShellElementResponse",
+              "SpatialShellLayer",
+              "SpatialShellLayerResponse",
               "SpatialShellNode",
               "SpatialShellOptions",
               "SpatialShellResponse",
+              "SpatialShellSection",
               "createSparseSpatialShell",
               "createSpatialShell",
               "solveSparseSpatialShell",
@@ -7965,6 +8129,167 @@
           "tetraFaceForces"
         ]
       },
+      "functions/src/continuum/shell-contact.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields",
+              "scalar"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/cohesive.ts",
+            "imports": [
+              "CohesiveResponse",
+              "Panel"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/nonlinear.ts",
+            "imports": [
+              "InvalidDeformation"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/shell-distance.ts",
+            "imports": [
+              "checkPanelSweep",
+              "closestPanel",
+              "inner",
+              "PanelFoot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/shell.ts",
+            "imports": [
+              "corners",
+              "shape"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/shell-reference.ts",
+            "imports": [
+              "weighted"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/spatial-linear.ts",
+            "imports": [
+              "SpatialAdd"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "ShellSelfContact",
+          "ShellContactPoint",
+          "ShellContactResponse",
+          "readSelfContact",
+          "assembleSelfContact",
+          "validateContactSweep"
+        ]
+      },
+      "functions/src/continuum/shell-distance.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/nonlinear.ts",
+            "imports": [
+              "InvalidDeformation"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/shell-reference.ts",
+            "imports": [
+              "weighted"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "inner",
+          "PanelFoot",
+          "closestPanel",
+          "checkPanelSweep"
+        ]
+      },
+      "functions/src/continuum/shell-plastic.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "dot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields",
+              "scalar"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/nonlinear.ts",
+            "imports": [
+              "InvalidDeformation"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/laminate.ts",
+            "imports": [
+              "ShellLayer",
+              "ShellLayerFace",
+              "ShellLayerResponse"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/shell-reissner.ts",
+            "imports": [
+              "reissnerResponse",
+              "ReissnerResponse"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/shell.ts",
+            "imports": [
+              "resultants",
+              "Facet",
+              "ShellResponse"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "ShellHillYield",
+          "ShellPlasticity",
+          "SpatialShellLayer",
+          "ShellPlasticPoint",
+          "SpatialShellLayerResponse",
+          "SpatialShellSection",
+          "SpatialShellElementResponse",
+          "PlasticSection",
+          "plasticSection",
+          "integrateSection"
+        ]
+      },
       "functions/src/continuum/shell-reference.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -8006,6 +8331,48 @@
           "tangentPlane",
           "ReferencePoint",
           "referencePoint"
+        ]
+      },
+      "functions/src/continuum/shell-reissner.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "dot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/nonlinear.ts",
+            "imports": [
+              "InvalidDeformation"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/shell.ts",
+            "imports": [
+              "Facet",
+              "ShellResponse"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/shell-reference.ts",
+            "imports": [
+              "weighted"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "ReissnerResponse",
+          "chronoOrthotropic",
+          "reissnerStiffness",
+          "reissnerResponse",
+          "reissnerGeometry"
         ]
       },
       "functions/src/continuum/shell-sliding.ts": {
@@ -10422,6 +10789,26 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/continuum/shell-contact.ts",
+            "imports": [
+              "assembleSelfContact",
+              "readSelfContact",
+              "validateContactSweep",
+              "ShellSelfContact",
+              "ShellContactResponse"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/shell-contact.ts",
+            "imports": [
+              "ShellSelfContact",
+              "ShellContactResponse",
+              "ShellContactPoint"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "functions/src/continuum/common.ts",
             "imports": [
               "fields",
@@ -10472,6 +10859,48 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/continuum/shell-plastic.ts",
+            "imports": [
+              "integrateSection",
+              "plasticSection",
+              "PlasticSection",
+              "ShellPlasticity",
+              "SpatialShellLayer",
+              "SpatialShellElementResponse"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/shell-plastic.ts",
+            "imports": [
+              "ShellHillYield",
+              "ShellPlasticity",
+              "ShellPlasticPoint",
+              "SpatialShellLayer",
+              "SpatialShellLayerResponse",
+              "SpatialShellSection",
+              "SpatialShellElementResponse"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/shell-reissner.ts",
+            "imports": [
+              "chronoOrthotropic",
+              "reissnerGeometry",
+              "reissnerResponse",
+              "reissnerStiffness"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/shell-reissner.ts",
+            "imports": [
+              "ReissnerResponse"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "functions/src/continuum/nonlinear.ts",
             "imports": [
               "InvalidDeformation"
@@ -10487,7 +10916,8 @@
               "shape",
               "Facet",
               "ShellOptions",
-              "ShellResponse"
+              "ShellElement",
+              "LayeredShellElement"
             ],
             "typeOnly": false
           },
@@ -10514,12 +10944,23 @@
           }
         ],
         "exports": [
+          "ShellSelfContact",
+          "ShellContactResponse",
+          "ShellContactPoint",
           "ShellSliding",
           "ShellSlidingPoint",
           "CohesiveInterface",
           "CohesiveLaw",
           "CohesivePoint",
           "CohesiveResponse",
+          "ShellHillYield",
+          "ShellPlasticity",
+          "ShellPlasticPoint",
+          "SpatialShellLayer",
+          "SpatialShellLayerResponse",
+          "SpatialShellSection",
+          "SpatialShellElementResponse",
+          "ReissnerResponse",
           "SpatialShellNode",
           "SpatialShellElement",
           "SpatialShellOptions",
@@ -11623,6 +12064,7 @@
           "tangents",
           "pairKey",
           "deferRollingResistance",
+          "retainedMeshPatch",
           "ContactMaterial",
           "SolvedContact",
           "StepProfile",
@@ -12380,6 +12822,8 @@
               "ShapeFeature",
               "ShapeHit",
               "SurfaceProjection",
+              "SurfaceRayHit",
+              "SurfaceRayOptions",
               "collideMover",
               "overlap",
               "pointQuery",
@@ -12401,8 +12845,10 @@
               "ShapeImpact",
               "ShapeMotion",
               "ShapePose",
+              "ShapeRayHit",
               "SimplexCache",
               "SimplexCacheStats",
+              "castRayOnShape",
               "createSimplexCache",
               "projectPointOnShape",
               "sampleShapeMotion",
@@ -12809,15 +13255,22 @@
               "PlasticOptions",
               "PlasticResponse",
               "QuadraticTetraElement",
+              "ReissnerResponse",
               "ResolvedPlasticMaterial",
               "Shell",
+              "ShellContactPoint",
+              "ShellContactResponse",
               "ShellElement",
+              "ShellHillYield",
               "ShellLayer",
               "ShellLayerFace",
               "ShellLayerResponse",
               "ShellNode",
               "ShellOptions",
+              "ShellPlasticPoint",
+              "ShellPlasticity",
               "ShellResponse",
+              "ShellSelfContact",
               "ShellSliding",
               "ShellSlidingPoint",
               "SoftBody",
@@ -12901,9 +13354,13 @@
               "SpatialMemberResult",
               "SpatialShell",
               "SpatialShellElement",
+              "SpatialShellElementResponse",
+              "SpatialShellLayer",
+              "SpatialShellLayerResponse",
               "SpatialShellNode",
               "SpatialShellOptions",
               "SpatialShellResponse",
+              "SpatialShellSection",
               "StructuralElement",
               "StructuralMode",
               "Structure",
@@ -13254,21 +13711,42 @@
             "file": "functions/src/vehicle.ts",
             "imports": [
               "Vehicle",
+              "VehicleAntiRollArm",
+              "VehicleAntiRollArmState",
+              "VehicleAntiRollOptions",
+              "VehicleAntiRollState",
+              "VehicleArm",
+              "VehicleArmOptions",
+              "VehicleArmState",
+              "VehicleAxles",
               "VehicleInput",
               "VehicleOptions",
+              "VehicleShockOptions",
+              "VehicleShockState",
               "VehicleState",
+              "VehicleSteeringOptions",
+              "VehicleSteeringRack",
+              "VehicleSteeringState",
               "VehicleStrut",
               "VehicleSuspensionOptions",
               "VehicleSuspensionState",
               "VehicleTelemetry",
+              "VehicleTieRod",
+              "VehicleTieRodState",
               "VehicleWheel",
+              "VehicleWishbone",
+              "VehicleWishboneOptions",
+              "VehicleWishboneState",
               "applyVehicle",
               "createVehicle",
               "detachVehicleSuspension",
+              "getVehicleAntiRollState",
               "getVehicleState",
+              "getVehicleSteeringState",
               "getVehicleSuspensionState",
               "setVehicleEnabled",
-              "setVehicleState"
+              "setVehicleState",
+              "setVehicleSteering"
             ],
             "typeOnly": false
           },
@@ -14799,6 +15277,15 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "functions/src/joints/weld-pass.ts",
+            "imports": [
+              "WeldPass",
+              "weldPass",
+              "WeldResponse"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/dynamics/partition.ts",
             "imports": [
               "takesImpulse"
@@ -15165,6 +15652,34 @@
         "exports": [
           "ShaftMount",
           "transmissionGeometry"
+        ]
+      },
+      "functions/src/joints/weld-pass.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/dynamics/partition.ts",
+            "imports": [
+              "takesImpulse"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/solver.ts",
+            "imports": [
+              "applyImpulse",
+              "rowSpeed",
+              "JointResponse",
+              "Row"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "weldPass",
+          "WeldResponse",
+          "WeldPass"
         ]
       },
       "functions/src/multibody/acceleration.ts": {
@@ -18944,7 +19459,7 @@
           "urdfCollisionBounds"
         ]
       },
-      "functions/src/vehicle-suspension.ts": {
+      "functions/src/vehicle-axle.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -18962,6 +19477,236 @@
             "imports": [
               "bodyPose",
               "directionToWorld",
+              "pointToWorld",
+              "Pose"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "unit"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields",
+              "scalar",
+              "vector"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/actions.ts",
+            "imports": [
+              "velocityAtPoint"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/joints.ts",
+            "imports": [
+              "addJoint",
+              "getJoint",
+              "getJointAxisCoordinate",
+              "getJointCoordinate",
+              "getJointReaction"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/vehicle.ts",
+            "imports": [
+              "VehicleOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/vehicle-suspension.ts",
+            "imports": [
+              "VehicleStrut",
+              "VehicleSuspensionOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/world/bodies.ts",
+            "imports": [
+              "addBody",
+              "getAngularVelocity",
+              "getBodyType",
+              "isBodyEnabled"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/validate.ts",
+            "imports": [
+              "readValue"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "VehicleShockOptions",
+          "VehicleAntiRollOptions",
+          "VehicleAxles",
+          "VehicleAntiRollArm",
+          "VehicleAntiRollArmState",
+          "VehicleAntiRollState",
+          "VehicleShockState",
+          "checkedAxles",
+          "mountAxles",
+          "checkAxles",
+          "shockState",
+          "barState"
+        ]
+      },
+      "functions/src/vehicle-steering.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BodyHandle",
+              "JointHandle",
+              "World"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "bodyPose",
+              "directionToLocal",
+              "directionToWorld",
+              "pointToLocal",
+              "pointToWorld",
+              "Pose"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "unit",
+              "Vec"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields",
+              "scalar",
+              "vector"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/actions.ts",
+            "imports": [
+              "velocityAtPoint"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/joints.ts",
+            "imports": [
+              "addJoint",
+              "getJoint",
+              "getJointCoordinate",
+              "getJointReaction",
+              "setJointServo"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/vehicle.ts",
+            "imports": [
+              "Vehicle",
+              "VehicleOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/vehicle-suspension.ts",
+            "imports": [
+              "VehicleStrut"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/world/bodies.ts",
+            "imports": [
+              "addBody",
+              "getAngularVelocity",
+              "getBodyType",
+              "isBodyEnabled"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/validate.ts",
+            "imports": [
+              "readValue"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "VehicleSteeringOptions",
+          "VehicleSteeringRack",
+          "VehicleTieRod",
+          "VehicleTieRodState",
+          "VehicleSteeringState",
+          "checkedSteering",
+          "rackTravel",
+          "knucklePose",
+          "mountSteering",
+          "checkSteering",
+          "commandRack",
+          "heading",
+          "steeringMoment",
+          "steeringState"
+        ]
+      },
+      "functions/src/vehicle-suspension.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "JointAxesMask",
+              "BodyHandle",
+              "JointHandle",
+              "World"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "bodyPose",
+              "directionToWorld",
               "pointToWorld"
             ],
             "typeOnly": false
@@ -18969,7 +19714,9 @@
           {
             "file": "functions/src/collision/vector.ts",
             "imports": [
+              "add",
               "dot",
+              "length",
               "scale",
               "sub",
               "unit"
@@ -18996,8 +19743,56 @@
             "imports": [
               "addJoint",
               "getJoint",
+              "getJointAxisCoordinate",
               "getJointCoordinate",
               "getJointReaction"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/vehicle-wishbone.ts",
+            "imports": [
+              "checkedWishbone",
+              "checkWishbone",
+              "mountWishbone",
+              "wishboneState",
+              "VehicleWishboneOptions",
+              "VehicleWishbone",
+              "VehicleWishboneState"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/vehicle-axle.ts",
+            "imports": [
+              "barState",
+              "checkedAxles",
+              "checkAxles",
+              "mountAxles",
+              "shockState",
+              "VehicleAntiRollArm",
+              "VehicleAntiRollOptions",
+              "VehicleAxles",
+              "VehicleAntiRollState",
+              "VehicleShockOptions",
+              "VehicleShockState"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/vehicle-steering.ts",
+            "imports": [
+              "checkSteering",
+              "checkedSteering",
+              "commandRack",
+              "knucklePose",
+              "mountSteering",
+              "rackTravel",
+              "steeringState",
+              "VehicleSteeringOptions",
+              "VehicleSteeringRack",
+              "VehicleSteeringState",
+              "VehicleTieRod"
             ],
             "typeOnly": false
           },
@@ -19046,9 +19841,107 @@
           "checkedSuspension",
           "mountStruts",
           "checkStruts",
+          "strutTarget",
           "getVehicleSuspensionState",
+          "getVehicleAntiRollState",
+          "suspensionBodies",
           "setVehicleEnabled",
-          "detachVehicleSuspension"
+          "detachVehicleSuspension",
+          "getVehicleSteeringState",
+          "setVehicleSteering"
+        ]
+      },
+      "functions/src/vehicle-wishbone.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "JointAxesMask",
+              "BodyHandle",
+              "JointHandle",
+              "World"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "bodyPose",
+              "directionToLocal",
+              "directionToWorld",
+              "pointToWorld",
+              "Pose"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "add",
+              "dot",
+              "length",
+              "scale",
+              "sub"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields",
+              "scalar"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/actions.ts",
+            "imports": [
+              "velocityAtPoint"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/joints.ts",
+            "imports": [
+              "addJoint",
+              "getJoint",
+              "getJointAxisCoordinate",
+              "getJointCoordinate",
+              "getJointReaction"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/bodies.ts",
+            "imports": [
+              "addBody",
+              "getAngularVelocity",
+              "getBodyType",
+              "isBodyEnabled"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/validate.ts",
+            "imports": [
+              "readValue"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "VehicleArmOptions",
+          "VehicleWishboneOptions",
+          "VehicleArm",
+          "VehicleWishbone",
+          "VehicleArmState",
+          "VehicleWishboneState",
+          "checkedWishbone",
+          "mountWishbone",
+          "checkWishbone",
+          "wishboneState"
         ]
       },
       "functions/src/vehicle.ts": {
@@ -19131,6 +20024,16 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/vehicle-steering.ts",
+            "imports": [
+              "commandRack",
+              "heading",
+              "steeringMoment",
+              "VehicleSteeringRack"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/tires.ts",
             "imports": [
               "checkedTire",
@@ -19175,13 +20078,6 @@
             "typeOnly": false
           },
           {
-            "file": "functions/src/joints/joints.ts",
-            "imports": [
-              "getJoint"
-            ],
-            "typeOnly": false
-          },
-          {
             "file": "functions/src/world/validate.ts",
             "imports": [
               "readValue"
@@ -19194,6 +20090,8 @@
               "checkedSuspension",
               "checkStruts",
               "mountStruts",
+              "strutTarget",
+              "suspensionBodies",
               "VehicleStrut",
               "VehicleSuspensionOptions"
             ],
@@ -19203,6 +20101,9 @@
             "file": "functions/src/vehicle-suspension.ts",
             "imports": [
               "getVehicleSuspensionState",
+              "getVehicleAntiRollState",
+              "getVehicleSteeringState",
+              "setVehicleSteering",
               "setVehicleEnabled",
               "detachVehicleSuspension",
               "VehicleStrut",
@@ -19210,15 +20111,72 @@
               "VehicleSuspensionState"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/vehicle-steering.ts",
+            "imports": [
+              "VehicleSteeringOptions",
+              "VehicleSteeringRack",
+              "VehicleSteeringState",
+              "VehicleTieRod",
+              "VehicleTieRodState"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/vehicle-axle.ts",
+            "imports": [
+              "VehicleAntiRollArm",
+              "VehicleAntiRollArmState",
+              "VehicleAntiRollOptions",
+              "VehicleAntiRollState",
+              "VehicleAxles",
+              "VehicleShockOptions",
+              "VehicleShockState"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/vehicle-wishbone.ts",
+            "imports": [
+              "VehicleArmOptions",
+              "VehicleArm",
+              "VehicleArmState",
+              "VehicleWishboneOptions",
+              "VehicleWishbone",
+              "VehicleWishboneState"
+            ],
+            "typeOnly": true
           }
         ],
         "exports": [
           "getVehicleSuspensionState",
+          "getVehicleAntiRollState",
+          "getVehicleSteeringState",
+          "setVehicleSteering",
           "setVehicleEnabled",
           "detachVehicleSuspension",
           "VehicleStrut",
           "VehicleSuspensionOptions",
           "VehicleSuspensionState",
+          "VehicleSteeringOptions",
+          "VehicleSteeringRack",
+          "VehicleSteeringState",
+          "VehicleTieRod",
+          "VehicleTieRodState",
+          "VehicleAntiRollArm",
+          "VehicleAntiRollArmState",
+          "VehicleAntiRollOptions",
+          "VehicleAntiRollState",
+          "VehicleAxles",
+          "VehicleShockOptions",
+          "VehicleShockState",
+          "VehicleArmOptions",
+          "VehicleArm",
+          "VehicleArmState",
+          "VehicleWishboneOptions",
+          "VehicleWishbone",
+          "VehicleWishboneState",
           "VehicleOptions",
           "Vehicle",
           "VehicleInput",
@@ -21937,6 +22895,46 @@
         ],
         "exports": []
       },
+      "functions/tests/box-mesh-anchors.test.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions",
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "checksum",
+              "createWasmStepper",
+              "decodeBoxSnapshot",
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "getPosition",
+              "replayBoxCommands",
+              "replayBoxRecording",
+              "restore",
+              "seekFrame",
+              "setBodyContactRecycling",
+              "snapshot",
+              "step",
+              "ColliderHandle",
+              "SolvedContact"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/solver.ts",
+            "imports": [
+              "tangents"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/box-opcodes.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -21952,6 +22950,36 @@
               "createWasmStepper",
               "inspectBoxRecording",
               "replayBoxRecording"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/box-patch-retention.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "checksum",
+              "createWasmStepper",
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "getPosition",
+              "replayBoxRecording",
+              "restore",
+              "setAxisLocks",
+              "setLinearVelocity",
+              "snapshot",
+              "step",
+              "SolvedContact",
+              "World"
             ],
             "typeOnly": false
           }
@@ -22354,6 +23382,33 @@
               "isBodyContactRecyclingEnabled",
               "isSleeping",
               "replayBoxCommands",
+              "replayBoxRecording",
+              "seekFrame",
+              "step"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/box-weld-threshold.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "checksum",
+              "createWasmStepper",
+              "getAngularVelocity",
+              "getJoint",
+              "getLinearVelocity",
+              "getPosition",
+              "getRotation",
               "replayBoxRecording",
               "seekFrame",
               "step"
@@ -24095,6 +25150,43 @@
         ],
         "exports": []
       },
+      "functions/tests/indexed-hull.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "checksum",
+              "createQueryIndex",
+              "createWasmStepper",
+              "createWorld",
+              "findContacts",
+              "getCollider",
+              "getMass",
+              "loadScenario",
+              "projectPointAndGetFeature",
+              "projectPointOnShape",
+              "raycast",
+              "restore",
+              "serializeScenario",
+              "setColliderShape",
+              "snapshot",
+              "step",
+              "validateShape",
+              "ShapeDescriptor"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/instruments.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -25594,6 +26686,7 @@
               "projectPoint",
               "projectPointAndGetFeature",
               "projectPointOnShape",
+              "castRayOnShape",
               "createQueryIndex",
               "raycast",
               "raycastAll",
@@ -26567,6 +27660,33 @@
         ],
         "exports": []
       },
+      "functions/tests/shape-ray.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createWorld",
+              "addBody",
+              "addCollider",
+              "createQueryIndex",
+              "castRayOnShape",
+              "raycast",
+              "raycastAll",
+              "checksum",
+              "ShapeDescriptor",
+              "ShapePose"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/shapes.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -26578,6 +27698,132 @@
             "imports": [
               "validateShape",
               "ShapeDescriptor"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/shell-contact.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/index.ts",
+            "imports": [
+              "createSpatialShell",
+              "createSparseSpatialShell",
+              "spatialShellResponse",
+              "sparseSpatialShellResponse",
+              "solveSpatialShell",
+              "solveSparseSpatialShell",
+              "stepSpatialShell",
+              "stepSparseSpatialShell",
+              "stepAdaptive",
+              "loadContinuum",
+              "serializeContinuum",
+              "AdaptiveStepError",
+              "SpatialShellOptions",
+              "ShellSelfContact",
+              "SpatialShell",
+              "SparseSpatialShell"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/shell-impact.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/index.ts",
+            "imports": [
+              "createSpatialShell",
+              "spatialShellResponse",
+              "createSparseSpatialShell",
+              "sparseSpatialShellResponse",
+              "stepSpatialShell",
+              "stepSparseSpatialShell",
+              "SpatialShellOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/shell-plastic.test.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions",
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/index.ts",
+            "imports": [
+              "createShell",
+              "createSpatialShell",
+              "createSparseSpatialShell",
+              "solveSpatialShell",
+              "solveSparseSpatialShell",
+              "spatialShellResponse",
+              "sparseSpatialShellResponse",
+              "stepSpatialShell",
+              "stepSparseSpatialShell",
+              "stepAdaptive",
+              "AdaptiveStepError",
+              "loadContinuum",
+              "serializeContinuum",
+              "SpatialShell",
+              "SparseSpatialShell",
+              "ShellPlasticity",
+              "SpatialShellOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/shell-reissner.test.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions",
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/index.ts",
+            "imports": [
+              "createSpatialShell",
+              "createSparseSpatialShell",
+              "solveSpatialShell",
+              "solveSparseSpatialShell",
+              "spatialShellResponse",
+              "sparseSpatialShellResponse",
+              "spatialShellRotation",
+              "stepSpatialShell",
+              "stepSparseSpatialShell",
+              "stepAdaptive",
+              "loadContinuum",
+              "serializeContinuum",
+              "SpatialShell",
+              "SparseSpatialShell",
+              "SpatialShellOptions",
+              "SpatialShellElement"
             ],
             "typeOnly": false
           }
@@ -28385,6 +29631,60 @@
         ],
         "exports": []
       },
+      "functions/tests/vehicle-antiroll.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addJoint",
+              "applyForce",
+              "applyVehicle",
+              "bodyCount",
+              "checksum",
+              "createVehicle",
+              "createWasmStepper",
+              "createWorld",
+              "detachVehicleSuspension",
+              "getAngularVelocity",
+              "getJointCoordinate",
+              "getJointReaction",
+              "getLinearVelocity",
+              "getMass",
+              "getPosition",
+              "getVehicleAntiRollState",
+              "getVehicleState",
+              "getVehicleSuspensionState",
+              "isBodyEnabled",
+              "loadScenario",
+              "removeJoint",
+              "restoreScenario",
+              "serializeScenario",
+              "setAxisLocks",
+              "setBodyEnabled",
+              "setJointAxisMotor",
+              "setJointServo",
+              "setVehicleEnabled",
+              "snapshotScenario",
+              "step",
+              "LoadedScenario",
+              "VehicleOptions",
+              "VehicleStrut",
+              "VehicleSuspensionOptions",
+              "velocityAtPoint"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/vehicle-scenarios.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -28410,6 +29710,90 @@
               "step",
               "LoadedScenario",
               "ScenarioController"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/vehicle-steering-chrono.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createWorld",
+              "addBody",
+              "setAxisLocks",
+              "createVehicle",
+              "createWasmStepper",
+              "setBodyEnabled",
+              "getVehicleSteeringState",
+              "setVehicleSteering",
+              "getPosition",
+              "getLinearVelocity",
+              "applyForce",
+              "applyTorque",
+              "step",
+              "VehicleOptions",
+              "VehicleSuspensionOptions",
+              "VehicleStrut"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/vehicle-steering.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "applyForce",
+              "applyVehicle",
+              "bodyCount",
+              "checksum",
+              "createVehicle",
+              "createWorld",
+              "detachVehicleSuspension",
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "getMass",
+              "getPosition",
+              "getVehicleState",
+              "getVehicleSteeringState",
+              "getVehicleSuspensionState",
+              "isBodyEnabled",
+              "loadScenario",
+              "removeJoint",
+              "restoreScenario",
+              "serializeScenario",
+              "setAxisLocks",
+              "setBodyEnabled",
+              "setJointAxisMotor",
+              "setJointServo",
+              "setPosition",
+              "setRotation",
+              "setVehicleEnabled",
+              "setVehicleState",
+              "setVehicleSteering",
+              "snapshotScenario",
+              "step",
+              "velocityAtPoint",
+              "LoadedScenario",
+              "VehicleOptions",
+              "VehicleSteeringOptions"
             ],
             "typeOnly": false
           }
@@ -28462,6 +29846,57 @@
               "LoadedScenario",
               "TMeasyModel",
               "VehicleOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/vehicle-wishbone.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "applyForce",
+              "applyVehicle",
+              "bodyCount",
+              "checksum",
+              "createVehicle",
+              "createWorld",
+              "createWasmStepper",
+              "detachVehicleSuspension",
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "getMass",
+              "getPosition",
+              "getVehicleState",
+              "getVehicleSuspensionState",
+              "isBodyEnabled",
+              "loadScenario",
+              "removeJoint",
+              "restoreScenario",
+              "serializeScenario",
+              "setAxisLocks",
+              "setBodyEnabled",
+              "setJointAxisMotor",
+              "setVehicleEnabled",
+              "snapshotScenario",
+              "step",
+              "velocityAtPoint",
+              "worldPoint",
+              "LoadedScenario",
+              "VehicleOptions",
+              "VehicleWishboneOptions",
+              "VehicleStrut",
+              "TMeasyModel"
             ],
             "typeOnly": false
           }
@@ -28927,6 +30362,10 @@
               "stepFmiWorld",
               "projectPointAndGetFeature",
               "projectPointOnShape",
+              "castRayOnShape",
+              "getVehicleAntiRollState",
+              "setVehicleSteering",
+              "getVehicleSteeringState",
               "getTorqueConverterState",
               "sparseSpatialShellResponse",
               "Fmi3Instance",
@@ -28945,6 +30384,10 @@
               "Ros2Socket",
               "Vehicle",
               "VehicleSuspensionState",
+              "VehicleWishboneOptions",
+              "ShellContactResponse",
+              "ShellPlasticPoint",
+              "ShellPlasticity",
               "createRos2Bridge",
               "createRos2VelocityController",
               "ros2Clock",
@@ -29100,7 +30543,11 @@
           "shellFace",
           "compareProxyState",
           "cacheScene",
-          "readPlasticState"
+          "readPlasticState",
+          "cornerLoads",
+          "readShellLayer",
+          "readFrontAxle",
+          "castAtTetrahedron"
         ]
       },
       "tests/engine.test.ts": {
@@ -29134,6 +30581,28 @@
               "createWorld",
               "getPosition",
               "step"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "tests/reissner.test.ts": {
+        "externalDependencies": [
+          "vitest"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "loadContinuum",
+              "serializeContinuum",
+              "solveSparseSpatialShell",
+              "spatialShellRotation",
+              "sparseSpatialShellResponse",
+              "ReissnerResponse",
+              "SpatialShellOptions"
             ],
             "typeOnly": false
           }
@@ -29879,6 +31348,25 @@
         ],
         "exports": []
       },
+      "examples/reissner.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSparseSpatialShell",
+              "solveSparseSpatialShell",
+              "sparseSpatialShellResponse",
+              "spatialShellRotation",
+              "SpatialShellLayer",
+              "SpatialShellOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "examples/ros2-live.mjs": {
         "externalDependencies": [],
         "nodeDependencies": [
@@ -29928,6 +31416,43 @@
               "step",
               "streamRos2Mcap",
               "updateSensors"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "examples/shell-contact.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "loadContinuum",
+              "solveSparseSpatialShell",
+              "sparseSpatialShellResponse",
+              "ShellContactResponse"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "examples/shell-plastic.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "loadContinuum",
+              "solveSparseSpatialShell",
+              "sparseSpatialShellResponse"
             ],
             "typeOnly": false
           }
@@ -30423,40 +31948,40 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 549,
-    "totalSourceFiles": 549,
+    "totalTypeScriptFiles": 575,
+    "totalSourceFiles": 575,
     "totalModules": 5,
-    "totalLinesOfCode": 125300,
-    "totalExports": 2408,
+    "totalLinesOfCode": 132802,
+    "totalExports": 2529,
     "entryRoots": 2,
-    "reachableFiles": 259,
+    "reachableFiles": 268,
     "dormantFiles": 5,
     "orphanedFiles": 5,
     "testOnlyFiles": 0,
     "runtimeCircularDeps": 219,
-    "typeOnlyCircularDeps": 105,
-    "totalTypeOnlyImports": 345,
+    "typeOnlyCircularDeps": 115,
+    "totalTypeOnlyImports": 360,
     "noImporterFileCount": 5,
     "unusedExportsCount": 16,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 2,
     "typeOnlyCyclicComponents": 17,
     "runtimeFilesInCycles": 21,
-    "typeOnlyFilesInCycles": 94,
-    "totalClasses": 16,
-    "totalInterfaces": 508,
-    "totalFunctions": 1020,
+    "typeOnlyFilesInCycles": 96,
+    "totalClasses": 17,
+    "totalInterfaces": 543,
+    "totalFunctions": 1067,
     "totalTypeGuards": 9,
     "totalEnums": 0,
-    "totalConstants": 106,
-    "totalReExports": 681
+    "totalConstants": 109,
+    "totalReExports": 715
   },
   "reachability": {
     "roots": [
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 259,
+    "reachableCount": 268,
     "dormantCount": 5,
     "orphaned": [
       "assembly/bench.mjs",

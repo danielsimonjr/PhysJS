@@ -416,7 +416,7 @@ The [regressions](../../functions/tests/chain-corners.test.ts) match all 287 seg
 
 ## Convex solids
 
-A `convexPolyhedron` takes at least four noncoplanar local vertices. MathTS computes the hull and volume moments. Supply vertices centred at the mass centroid. A dynamic body must use its principal frame. Use `principalCompound` to reorient a set of mass-bearing parts.
+A `convexPolyhedron` takes at least four noncoplanar local vertices. MathTS computes volume moments and constructs the hull when no indices are supplied. For imported geometry, [ordered index triples](QUERY_INDEX.md#preserving-convex-mesh-order) preserve the facet and edge identifiers through shape edits, scenario files and snapshots. Supply vertices centred at the mass centroid. A dynamic body must use its principal frame. Use `principalCompound` to reorient a set of mass-bearing parts.
 
 A `cylinder` or `cone` takes `radius` and `halfHeight`. Both extend along local +Y. For half-height h the cylinder extends from −h to +h. The cone's base is at −h/2 and the tip is at 3h/2. This puts its mass centroid at the origin. The engine uses analytic support and ray functions, with a sampled rim for finite cap contact patches. MathTS integrates the inertia of each unit solid on first use. Subsequent shapes scale the cached second moments. Use `frustumHull(bottomRadius, topRadius, height, sides)` for a polygonal frustum.
 

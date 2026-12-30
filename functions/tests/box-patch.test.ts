@@ -13,6 +13,7 @@ import {
 } from '../src/index';
 import { mixContactPatches } from '../src/dynamics/solver';
 import { rollingLength } from '../src/dynamics/rolling';
+import retained from './fixtures/mesh-retention.json';
 import measured from './fixtures/mesh-patch.json';
 
 const load = (name: string) =>
@@ -199,14 +200,13 @@ it('keeps Box3D children separate after a compound material edit', () => {
     const velocities = [...out.bodies.values()]
       .slice(1)
       .map((h) => getLinearVelocity(out.world, h));
-    // Independent simultaneous constraints under a common box. The iterative
-    // solvers differ slightly in the distribution of the normal impulses.
-    expect(Math.abs(velocities[0]![0]! - 0.599996984)).toBeLessThan(4e-6);
-    expect(Math.abs(velocities[0]![1]! - 1.39998472)).toBeLessThan(0.008);
-    expect(velocities[1]![0]).toBeCloseTo(-1, 6);
-    expect(velocities[2]![0]).toBeCloseTo(0.600000024, 6);
-    expect(velocities[1]![1]).toBeCloseTo(1.39999998, 6);
-    expect(velocities[2]![1]).toBeCloseTo(1.39999998, 6);
+    // The first mesh child absorbs almost the full compression load.
+    // The residual determines how far the second belt can change the speed.
+    for (const [i, row] of retained.children.entries()) {
+      for (const [k, value] of velocities[i]!.entries()) {
+        expect(Math.abs(value - row[1 + k]!)).toBeLessThan(6e-8);
+      }
+    }
   }
 });
 

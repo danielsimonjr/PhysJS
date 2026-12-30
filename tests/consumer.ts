@@ -12,6 +12,10 @@ import {
   stepFmiWorld,
   projectPointAndGetFeature,
   projectPointOnShape,
+  castRayOnShape,
+  getVehicleAntiRollState,
+  setVehicleSteering,
+  getVehicleSteeringState,
   getTorqueConverterState,
   sparseSpatialShellResponse,
   type Fmi3Instance,
@@ -30,6 +34,10 @@ import {
   type Ros2Socket,
   type Vehicle,
   type VehicleSuspensionState,
+  type VehicleWishboneOptions,
+  type ShellContactResponse,
+  type ShellPlasticPoint,
+  type ShellPlasticity,
   createRos2Bridge,
   createRos2VelocityController,
   ros2Clock,
@@ -483,6 +491,7 @@ export function compareProxyState(
 ): BoxProxyState | undefined {
   const result = replayBoxRecording(bytes, {
     cornerPolicy,
+    weldSolver: 'box',
     pairDiscovery: 'proxy',
     materialEdits: [edit],
   });
@@ -497,4 +506,60 @@ export function readPlasticState(yaml: string) {
   const mesh = loadContinuum(yaml, 'yaml');
   if (mesh.type !== 'sparse-finite-plastic') throw Error('unexpected model');
   return { mass: mesh.massMatrix, history: mesh.elements[0]?.quadratic?.integration };
+}
+
+export function cornerLoads(world: World, vehicle: Vehicle, geometry: VehicleWishboneOptions) {
+  const corner = getVehicleSuspensionState(world, vehicle)[0]?.linkage;
+  return {
+    damping: geometry.bushing?.damping,
+    camber: corner?.camber,
+    deflection: corner?.lower.deflection,
+  };
+}
+export function readShellLayer(yaml: string, material: ShellPlasticity) {
+  const shell = loadContinuum(yaml, 'yaml');
+  if (shell.type !== 'sparse-spatial-shell') throw Error('expected a sparse shell');
+  const section = sparseSpatialShellResponse(shell);
+  const contact: ShellContactResponse | undefined = section.selfContact;
+  const point: ShellPlasticPoint | undefined = section.elements[0]?.layers[0]?.points?.[0];
+  return {
+    activeStations: contact?.points.length,
+    yieldStress: material.yieldStress,
+    plasticStrain: point?.plasticStrain,
+    loss: section.plasticDissipation,
+  };
+}
+
+export function readFrontAxle(world: World, vehicle: Vehicle, input: number) {
+  setVehicleSteering(world, vehicle, input);
+  return {
+    torque: getVehicleSteeringState(world, vehicle).pinionTorque,
+    bar: getVehicleAntiRollState(world, vehicle).front,
+  };
+}
+
+export function castAtTetrahedron() {
+  return castRayOnShape(
+    {
+      shape: {
+        type: 'convexPolyhedron',
+        vertices: [
+          [0, 0, 0],
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1],
+        ],
+        indices: [
+          [0, 2, 1],
+          [0, 1, 3],
+          [0, 3, 2],
+          [1, 2, 3],
+        ],
+      },
+    },
+    [0.2, 0.2, 2],
+    [0, 0, -3],
+    1,
+    { features: true, rayConvention: 'rapier' }
+  )?.timeOfImpact;
 }

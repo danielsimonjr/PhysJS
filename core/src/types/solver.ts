@@ -14,6 +14,17 @@ export interface CachedImpulse {
   readonly localB?: readonly number[];
   /** Previous world contact normal, used to transport tangential impulses. */
   readonly direction?: readonly number[];
+  /** Optional reference state for a retained Box3D mesh footprint. The
+   * local anchors stay fixed until the next geometric refresh. */
+  readonly meshAnchor?: {
+    readonly index: number;
+    readonly count: number;
+    readonly depth: number;
+    readonly rotationA: readonly number[];
+    readonly rotationB: readonly number[];
+    /** Native single-precision anchors need a wider matching tolerance. */
+    readonly imported?: true;
+  };
   /** Participating reduced-coordinate endpoints and step length, absent on rigid pairs. */
   readonly articulation?: {
     readonly linkA: string | undefined;

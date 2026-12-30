@@ -12,7 +12,7 @@ import type {
 } from '@danielsimonjr/physjs-core';
 import { coefficients, type BoxSurface } from './box-material';
 import { readBoxFilter, projected, type BoxShapeFilter } from './box-filters';
-import { restoreContacts } from './box-contacts';
+import { restoreContacts, type ContactParts } from './box-contacts';
 import type { BoxSubscriptions } from './box-events';
 import { jointImage, type BoxJointState } from './box-joint-image';
 import {
@@ -354,6 +354,7 @@ interface SnapshotShape {
   previous: number;
   next: number;
   parts: (ColliderDescriptor & { surface: BoxSurface })[];
+  contactParts?: ContactParts;
 }
 
 function readShapes(
@@ -440,11 +441,36 @@ function readShapes(
         ...(hits && { hitSpeedThreshold }),
       });
     }
+    const heightTriangles: number[] | undefined = !r.planar && op === 0x44 ? [] : undefined;
     const geometry =
       chain !== -1
         ? []
-        : boxGeometry(r.planar ? r.atOffset(base + 128) : r, op, registry, materials, true);
+        : boxGeometry(
+            r.planar ? r.atOffset(base + 128) : r,
+            op,
+            registry,
+            materials,
+            true,
+            heightTriangles
+          );
+    // Native compound children are ordered capsules, hulls, meshes, spheres.
+    // Each mesh child has its own triangle numbering, even for shared blobs.
+    const contactParts: ContactParts = [];
+    if (!r.planar && op >= 0x43) {
+      for (const [slot, part] of geometry.entries()) {
+        const child =
+          op === 0x45 ? (part.surface?.compoundChild?.ordinal ?? contactParts.length) : 0;
+        const range = (contactParts[child] ??= {
+          first: slot,
+          count: 0,
+          mesh: part.shape.type === 'triangle',
+          ...(heightTriangles && { heightTriangles }),
+        });
+        range.count++;
+      }
+    }
     shapes.set(i, {
+      ...(contactParts.length && { contactParts }),
       id,
       owner,
       previous: r.i32(base + 8),
@@ -909,7 +935,12 @@ function restore(
     readShapes(r, shapePool, worldIndex, registry, config.hitSpeedThreshold);
   if (r.planar) r.array(16, shapePool.size); // Fat shape AABBs.
   const data = tail(r, contactPool, jointPool, chainPool, islandPool, sensors);
-  const shapeIds = new Map([...shapes].map(([i, s]) => [i, { id: s.id, owner: s.owner }] as const));
+  const shapeIds = new Map(
+    [...shapes].map(
+      ([i, { id, owner, contactParts }]) =>
+        [i, { id, owner, ...(contactParts && { contactParts }) }] as const
+    )
+  );
 
   const { gravity, sleeping, warmStart, restitutionThreshold, contactRecycleDistance } = config;
   const world = createWorld({
@@ -1067,6 +1098,7 @@ export function replayBoxRecording(
     | 'preContinuous'
     | 'continuousResponse'
     | 'useContactDefaults'
+    | 'weldSolver'
     | 'cornerPolicy'
     | 'pairDiscovery'
     | 'materialEdits'

@@ -21,7 +21,7 @@ for (let i = 0; i < 120; i++) {
 }
 ```
 
-Call `applyVehicle` once before each fixed step. Supply throttle and brake in [0,1], steering in [−1,1], and an integer gear. Select −1 for reverse, 0 for neutral or a one-based forward gear. Positive steering turns toward +X. Ackermann geometry gives the front inner wheel a sharper steering angle. Reports list front −X, front +X, rear −X and rear +X.
+Call `applyVehicle` once before each fixed step. Supply throttle and brake in [0,1], steering in [−1,1], and an integer gear. Select −1 for reverse, 0 for neutral or a one-based forward gear. Positive steering turns toward +X. By default, Ackermann geometry gives the front inner wheel a sharper steering angle. An optional [physical rack](#physical-steering-rack) lets the steering linkage determine these angles. Reports list front −X, front +X, rear −X and rear +X.
 
 Skip `applyVehicle` and `applyRayWheel` while the [chassis is paused](MOTION.md#pausing-a-body). Both throw a `RangeError` before updating wheel state or applying forces to either body. You can still configure the vehicle, edit its wheel state and preview contacts.
 
@@ -160,13 +160,13 @@ For massless envelope contact, the hub starts at full droop along chassis −Y. 
 
 At a gap or joint between separate road bodies, each body's share of the total overlap weights its velocity, conveyor motion, friction coefficient and opposite contact wrench. The dynamic road term in the wheel response uses the sum of squared shares divided by the respective masses. The largest contributor supplies the common frame. Each body uses the projected point if it lies on that body and its deepest sampled point otherwise. Separate colliders on the same body share one support and use the material at the selected point.
 
-Use this approximation for upward-facing terrain. A longitudinal profile can miss features thinner than the sampling interval, and the model does not resolve tread-width variation, overhangs or tyre sidewall impacts. Centres below the bottom-point surface and overlaps larger than half the disc are outside the supported range. A rolled chassis still uses world-vertical suspension travel with massless envelope contact. Steer and spindle tilt are prescribed. Wheel spin uses the scalar longitudinal traction and rolling torque balance, with no gyroscopic precession. The controller transfers the spin change about the tilted axle and applies the contact couples in the local road frame.
+Use this approximation for upward-facing terrain. A longitudinal profile can miss features thinner than the sampling interval, and the model does not resolve tread-width variation, overhangs or tyre sidewall impacts. Centres below the bottom-point surface and overlaps larger than half the disc are outside the supported range. A rolled chassis still uses world-vertical suspension travel with massless envelope contact. The spindle offset and default steering angle are prescribed. A [double wishbone](#double-wishbone-suspension) also moves the carrier frame. Wheel spin uses the scalar longitudinal traction and rolling torque balance, with no gyroscopic precession. The controller transfers the spin change about the tilted axle and applies the contact couples in the local road frame.
 
 ### Unsprung wheel carriers
 
 [vehicle-suspension.json](../../examples/vehicle-suspension.json) drives over matching 60 mm cleats. It uses four 40 kg carriers and a 1200 kg sprung chassis, for a total of 1360 kg. The example locks chassis rotation and side motion to isolate heave. Remove those locks to let the struts transfer pitch and roll loads.
 
-Add `suspension` to a TMeasy vehicle for either ray or envelope contact. Without this option the suspension remains massless. With it, `createVehicle` adds four ordinary dynamic bodies and four prismatic joints to the world. Each carrier moves independently along chassis −Y. Its initial velocity includes the motion of the chassis about its centre. Supply the sprung mass and inertia on the chassis, excluding the carriers.
+Add `suspension` to a TMeasy vehicle for either ray or envelope contact. Without this option the suspension remains massless. By default, `createVehicle` adds four ordinary dynamic bodies and four prismatic joints to the world. Each carrier moves independently along chassis −Y. Its initial velocity includes the motion of the chassis about its centre. Supply the sprung mass and inertia on the chassis, excluding the carriers.
 
 | Field in `suspension` | Meaning |
 | --- | --- |
@@ -175,6 +175,9 @@ Add `suspension` to a TMeasy vehicle for either ray or envelope contact. Without
 | `initialLength` | Initial mount-to-hub distance in m. Defaults to `restLength`. |
 | `limits` | Minimum and maximum lengths in m. Both must be nonnegative, strictly increasing and include the initial length. Defaults to [0, `restLength`]. |
 | `tireDamping` | Normal damping in N s/m between tyre and road. Defaults to zero. |
+| `wishbone` | Optional [double wishbone](#double-wishbone-suspension) geometry, arm inertias and bearing compliance. |
+| `shock`, `antiRoll` | Optional [offset shocks and axle bars](#anti-roll-bars-and-offset-shocks) for guided or wishbone carriers. |
+| `steering` | Optional [rack, tie rods and front kingpins](#physical-steering-rack) for either type of suspension. |
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -203,11 +206,180 @@ The rigid step solves each strut, its travel stops and the other joint and conta
 
 Read `getVehicleSuspensionState(world, vehicle)` after stepping for length, extension speed, compression, total guide force, combined spring and damper force, and stop force. Positive axial force pushes the wheel away from the chassis. The first call before any step reports zero reactions. Wheel order is the same as `applyVehicle`. Its `contact.compression` is the entering strut compression. `wheel.tire.deflection` is radial tyre deformation.
 
-Each entry of `vehicle.struts` exposes a carrier `body` and a `joint` handle. The prismatic guide uses a force-based servo with an effectively uncapped effort. To change the front-left spring setting, call `setJointServo(world, vehicle.struts![0]!.joint, 0.39, 30000, 1800, 20000)`. This sets the free length to 0.39 m, stiffness to 30000 N/m, damping to 1800 N s/m and caps spring and damper force at 20000 N. The guide locks relative rotation of the carrier. Steering, camber and wheel spin remain controller coordinates. The carriers start without collision shapes. The wheel queries ignore the chassis and all its carriers.
+Each entry of `vehicle.struts` exposes a carrier `body` and a `joint` handle. The prismatic guide uses a force-based servo with an effectively uncapped effort. To change the front-left spring setting, call `setJointServo(world, vehicle.struts![0]!.joint, 0.39, 30000, 1800, 20000)`. This sets the free length to 0.39 m, stiffness to 30000 N/m, damping to 1800 N s/m and caps spring and damper force at 20000 N. The default guide locks relative rotation of the carrier. With a rack, the front uprights can steer around their kingpins. The carriers start without collision shapes. The wheel queries ignore the chassis and all its carriers.
 
 Use `setVehicleEnabled(world, vehicle, false)` to pause the whole assembly and `true` to resume. Disabling only the chassis leaves the other bodies free. Call `detachVehicleSuspension(world, vehicle)` before removing the chassis to retire the controller, carriers and their attached joints. Detaching leaves the chassis in the world. Removing a guide or carrier independently invalidates `applyVehicle` and named scenario checkpoints.
 
-The axial spring is implicit. Radial contact and damping use the sampled hub state once per call. Start with a 1 ms step for this example. Reduce it for lighter carriers, stiffer tyres or sharper road features, and check convergence. A single sliding guide omits control-arm geometry, bushing compliance and camber change through suspension travel.
+The axial spring is implicit. Radial contact and damping use the sampled hub state once per call. Start with a 1 ms step for this example. Reduce it for lighter carriers, stiffer tyres or sharper road features, and check convergence. Use the optional wishbone linkage below for physical control arms and camber change.
+
+### Double wishbone suspension
+
+Use [vehicle-wishbone.json](../../examples/vehicle-wishbone.json) to model changes in camber and track width as the wheel travels. The example drives four physical uprights over 60 mm cleats. The chassis has 1200 kg sprung mass. Each corner adds a 40 kg upright and two 4 kg arms, for a vehicle mass of 1392 kg. The tyre requires TMeasy `width`. Both ray and envelope contact are supported.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { applyVehicle, getVehicleSuspensionState, loadScenario, step } from '@danielsimonjr/physjs';
+
+const { world, controllers } = loadScenario(
+  readFileSync('examples/vehicle-wishbone.json', 'utf8'), 'json'
+);
+const car = controllers.get('controller');
+if (car?.type !== 'wheeled') throw new Error('missing car');
+const coast = { gear: 0, brake: 0, throttle: 0, steering: 0 };
+for (let i = 1; i <= 300; i++) {
+  applyVehicle(world, car.vehicle, coast, 0.001);
+  step(world, 0.001);
+  const right = getVehicleSuspensionState(world, car.vehicle)[1]!;
+  if (i % 50 === 0) {
+    console.log(right.length, right.linkage!.camber, right.linkage!.upper.pivotForce);
+  }
+}
+```
+
+For this run, the right front spring length at 100 ms is about 0.27638 m and the upright angle is +0.01957 rad. Across 300 steps the largest outer ball separation is under 2.4 micrometres with 32 solver iterations. The tolerances depend on the step size, loads and mass ratios.
+
+#### Geometry and forces
+
+Add `suspension.wishbone` to the physical carrier settings. Define the geometry at `initialLength` with the carrier frame aligned to the chassis. Each arm's centre of mass lies halfway between its inboard eye and its outboard ball. The model mirrors the locations across the chassis and uses the same dimensions at each axle.
+
+| Field | Interpretation |
+| --- | --- |
+| `height` | Positive spacing of the outer ball joints in metres. Their local offsets from the hub are [0, ±height/2, 0] |
+| `upper`, `lower` | Each needs positive `span` in metres, positive `mass` in kg and three positive principal moments `inertia` in kg m² about the arm midpoint in the initial chassis axes. Optional signed `rise` defaults to zero |
+| `bushing` | Optional diagonal `stiffness` in N/m and `damping` in N s/m for both inboard bearings. Give three positive stiffnesses and three nonnegative damping coefficients in chassis XYZ order |
+
+With side s = −1 on the left and +1 on the right, the vector from the eye to the ball at assembly is [s × span, rise, 0]. Keep the upper eye above the lower eye. Positive rise puts the ball above its eye. Omit `bushing` for rigid hinges along chassis +Z. With compliant eyes, each arm can also translate against its three spring-damper pairs. For relative pivot displacement d and speed v, the force on the arm in each chassis direction is −k d − c v, evaluated implicitly. The opposite reaction loads the chassis.
+
+Both arms connect to the carrier through spherical joints. A generic joint between chassis and carrier suppresses the remaining steering rotation about chassis Y unless the front upright has a tie rod. By default it also supplies the suspension spring, damper and travel stops along chassis −Y at the moving hub. Thus `length` is the projected mount-to-hub distance. Unequal arms can produce camber without a prescribed curve. With equal horizontal arms of span a, an upward displacement u gives inward travel a − √(a² − u²) and zero camber in the rigid planar case.
+
+The wheel frame now follows the moving upright. The controller applies either the prescribed steering angle or the physical upright yaw, followed by any authored `camber` offset. `wheel.tire.camber` includes those angles and the road normal. Contact speed uses the actual moving hub. Ray direction remains chassis −Y. Envelope profiles remain world-vertical. The tangential response estimate uses one quarter of sprung mass plus the carrier and both arm masses. The full rigid solve transfers each tyre force and moment through the actual joint geometry.
+
+#### Readback, tuning and limits
+
+- Each `vehicle.struts[i].wishbone` has an `upper` and a `lower` arm. Each exposes a rigid `body`, an inboard `pivot` and an outer `ball` joint. Use `setJointAxisMotor(world, strut.joint, 'LinX', { target: 0.4, stiffness: 30000, damping: 1800, maxEffort: 20000 })` to tune the guided spring. This joint's first axis points down. A compliant inboard pivot's `LinX`, `LinY` and `LinZ` instead follow chassis XYZ.
+- `getVehicleSuspensionState(...)[i].linkage.camber` is the angle of upright +X above the chassis XZ plane, in radians before any prescribed steering or spindle tilt. This includes physical steering of the upright. Each arm reports `angle` about chassis +Z in rad, `speed` in rad/s, pivot `deflection` and `deflectionRate` in chassis axes, and `ballGap` in metres. The linear bushing's `elasticEnergy` and `dampingPower` give ½ Σ k d² in J and Σ c v² in W. The figures assume the supplied passive, uncapped force drives.
+- `pivotForce` acts on the arm at its eye. `ballForce` acts on the upright. Both use world axes and newtons. The top-level `force` on the carrier sums the two ball forces, the guide reaction and any direct linkage forces from the latest solve. Compare it with carrier mass times acceleration after accounting for gravity and applied loads.
+- Wheel queries ignore the controller's arms and carriers. `setVehicleEnabled` and `detachVehicleSuspension` include all twelve suspension bodies. A [scenario checkpoint](VEHICLE_SCENARIOS.md#running-and-replaying) saves their poses, bearing settings and reactions. Removing any pivot or ball independently invalidates the controller.
+
+This symmetric linkage uses diagonal translational bushings and a projected hub spring by default. It omits bearing clearance and nonlinear rubber hysteresis. The arms start without colliders. Check clearances and reachable travel throughout the intended stroke. A toggle or incompatible travel limits can jam the linkage. Monitor `ballGap` and refine the step and solver iterations, especially with soft mounts, heavy uprights or strong impacts.
+
+### Anti-roll bars and offset shocks
+
+[vehicle-antiroll.json](../../examples/vehicle-antiroll.json) runs the right wheels over 60 mm cleats with the left wheels on level ground. Both axles have independent anti-roll bars. The sprung body can roll, heave and move forward. Four inclined spring-dampers attach to the lower wishbones. The cranks add 8 kg for a total mass of 1400 kg. Omitting `antiRoll` leaves the corners uncoupled by a bar. Omitting `shock` keeps the vertical spring at each hub. The options work independently on physical TMeasy carriers.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  applyVehicle, getVehicleAntiRollState, getVehicleSuspensionState, loadScenario, step,
+} from '@danielsimonjr/physjs';
+
+const scene = loadScenario(readFileSync('examples/vehicle-antiroll.json', 'utf8'), 'json');
+const car = scene.controllers.get('controller');
+if (car?.type !== 'wheeled') throw new Error('missing car');
+const { world } = scene;
+const coast = { gear: 0, brake: 0, throttle: 0, steering: 0 };
+for (let i = 1; i <= 300; i++) {
+  applyVehicle(world, car.vehicle, coast, 0.001);
+  step(world, 0.001);
+  if (i % 50 === 0) {
+    const { front, rear } = getVehicleAntiRollState(world, car.vehicle);
+    const right = getVehicleSuspensionState(world, car.vehicle)[1]!;
+    console.log(i, front?.torque, rear?.torque, right.length, right.damper?.length);
+  }
+}
+```
+
+At 100 ms, the front and rear torques are about +57.1 and +39.3 N m. The front right hub is 0.27490 m below its travel reference mount and the corresponding damper measures 0.37386 m. By 150 ms both torques have reversed. Over the first 300 steps, the peak drop-link length error is below 1.30 µm with 32 iterations.
+
+#### Mounting the bar
+
+Set `suspension.antiRoll.front`, `suspension.antiRoll.rear` or both. Each axle adds two dynamic cranks with midspan mass centres, two +X chassis bearings, two rigid drop links and one torsional spring-damper. The shaft transmits a pure couple. Both bearings take radial loads. Each massless drop link can carry tension and compression. The joint solver resolves these reactions alongside the suspension, travel stops and contacts.
+
+| Bar field | Meaning |
+| --- | --- |
+| `lever`, `drop` | Positive lengths in metres. At assembly the tip is `drop` above the suspension pickup and `lever` ahead of its bearing along chassis +Z. |
+| `mass`, `inertia` | Mass of each crank in kg and its three positive moments in kg m² at the midpoint, in the initial chassis axes. Exclude those masses from the chassis. |
+| `stiffness`, `damping` | Positive torsional stiffness in N m/rad and nonnegative damping in N m s/rad for the whole axle. |
+| `pickup` | Omit to connect each link to its hub centre. On a wishbone, a value in (0, 1] attaches to the lower arm at this fraction of the distance from inboard pivot to ball. |
+
+A positive crank angle about +X lowers its tip. Define twist q as the right angle minus the left angle, and rate w as its derivative. The torque on the right crank is −k q − c w with an equal opposite torque on the left. Equal wheel travel in symmetric heave produces no torsional load, though the cranks still have inertia. Near the horizontal assembly pose with direct hub pickups and lever length r, the bar resists relative wheel displacement with stiffness k/r². The wheel force depends on actual linkage angles as travel increases.
+
+`getVehicleAntiRollState(world, vehicle)` returns only the installed axles. Each exposes `twist`, `speed`, signed `torque`, `elasticEnergy` = ½ k q² and `dampingPower` = c w². Read `left` and `right` for the crank angles and speeds, world points `tip` and `pickup`, signed `linkError` in m, and the signed `momentArm` in m for unit tensile force. The drop-link `force` acts on the suspension. `pivotForce` and `pivotTorque` act on the crank at its chassis bearing. Reaction vectors use world axes. Each `vehicle.struts[i].antiRoll` exposes the crank `body`, `pivot`, `link` and shared `torsion` joint. To tune stiffness and damping use `setJointAxisMotor(world, arm.torsion, 'AngX', { target: 0, stiffness: 850, damping: 20, maxEffort: 1000 })`.
+
+#### Offset spring and damper
+
+With `suspension.shock`, the guided spring moves to a pair of physical eyes. The guide still enforces vertical travel limits. The shock uses the vehicle's `stiffness` and `damping` along its instantaneous axis. Define the moving eye with optional `pickup` using the bar's convention. Set the three components of `offset` from moving eye to chassis eye in metres, measured outboard, up and forward at assembly. Up must be positive. For example, `{ "offset": [-0.15, 0.36, 0], "pickup": 0.75 }` puts the mount 150 mm inboard and 360 mm above a lower-arm eye. The default free length is the initial separation, here 0.39 m. Set `shock.restLength` explicitly for preload.
+
+The travel coordinate and `contact.compression` still use the vertical projection and the vehicle’s top-level `restLength`. In `getVehicleSuspensionState`, `stopForce` remains axial along the guide and `springForce` is now the signed thrust along the shock. Positive pushes the eyes apart. The optional `damper` returns its own `length`, `speed`, `compression`, `elasticEnergy`, `dampingPower`, both world eyes and the reaction on its moving eye. Above 10⁻⁹ m/s absolute travel speed, `motionRatio` gives shock extension speed divided by guide extension speed. On level, parallel, rigid arms the example starts with ratio 0.75 × 0.36 / 0.39 ≈ 0.692. The local wheel stiffness of an initially unloaded spring scales with the **square** of the motion ratio. The carrier’s total `force` counts direct pickups once. Lower-arm forces reach the carrier through its ball joints.
+
+Each `strut.shock` is a distance joint with a force-based servo. Use `setJointServo(world, strut.shock, 0.4, 30000, 1800, 20000)` after checking the handle is present. In 2D and 3D, a distance servo accepts nonnegative `motorTarget` in metres, positive `motorStiffness`, optional nonnegative `motorDamping`, and a `maxMotorForce` cap. A frequency spring can act independently on ordinary distance joints. Keep the vehicle shock free of extra drives and limits and its travel guide free of additional motors.
+
+#### Operating limits
+
+Force and torque readbacks describe the last solve. Geometry, energy and viscous power use the current state. The energy formulas assume passive, uncapped settings. A nonzero torsion target shifts the spring’s neutral angle. The solver uses entering directions with implicit extension or twist. Keep per-step rotation well below a quarter turn so signed thrust and torque remain unambiguous. Avoid coincident shock eyes, zero lever arms and unreachable geometry. Monitor `linkError`, `momentArm`, and any ball gaps as the suspension approaches full travel. Reduce the timestep or increase iterations for large mass ratios.
+
+The crank bodies start without colliders. Tyre queries exclude them, and the quarter-car tangential response estimate includes each corner’s crank mass. Enabling, disabling and detaching the suspension includes both cranks per installed bar. JSON and YAML recreate the assembly. A scenario checkpoint also retains current joint settings, poses and reactions. Removing a link, bearing, shaft drive or shock invalidates the controller.
+
+This model treats a bar as a linear torsion element with rigid arms. It omits shaft bending, rate-dependent hysteresis, damper blow-off valves and joint play. The ideal distance links have no collision shapes or independent inertia. Check packaging and clearance separately.
+
+### Physical steering rack
+
+Use [vehicle-steering.json](../../examples/vehicle-steering.json) to let the road and suspension steer the front wheels back against a finite actuator force. The example starts at 8 m/s on a level road. It has an 8 kg rack, four wishbone uprights with compliant bearings, two anti-roll bars and four offset shocks. The chassis, suspension and rack total 1408 kg. The driver requests a right turn for 100 ms and then centres the rack.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { applyVehicle, getVehicleSteeringState, loadScenario, step } from '@danielsimonjr/physjs';
+
+const scene = loadScenario(readFileSync('examples/vehicle-steering.json', 'utf8'), 'json');
+const car = scene.controllers.get('controller');
+if (car?.type !== 'wheeled') throw new Error('missing car');
+const { world } = scene;
+for (let i = 1; i <= 200; i++) {
+  const input = { gear: 0, throttle: 0, brake: 0, steering: i <= 100 ? 0.45 : 0 };
+  const report = applyVehicle(world, car.vehicle, input, 0.001);
+  step(world, 0.001);
+  if (i % 50 === 0) {
+    const s = getVehicleSteeringState(world, car.vehicle);
+    console.log(i, s.position, s.left.angle, s.right.angle, s.pinionTorque,
+      report.wheels[1]!.roadSteeringTorque);
+  }
+}
+```
+
+At 100 ms, the rack has moved −15.86 mm along chassis X. The left and right wheels point +0.08738 and +0.14325 rad from the chassis heading. The actuator supplies +8.69 N m at the equivalent pinion, and the road applied −76.43 N m around the right kingpin at the beginning of that step. Over 200 steps with 32 solver iterations the largest tie-rod length error is below 1.29 µm.
+
+#### Geometry and actuator
+
+Add `suspension.steering` to a physical TMeasy suspension. Use the assembled pose at `initialLength` as the reference for every point. Coordinates are in chassis axes, with the outboard component mirrored between left and right. All lengths are in metres.
+
+| Field | Meaning |
+| --- | --- |
+| `span` | Positive distance between the two inner eyes. The rack centre starts on the chassis centreline. |
+| `mount` | [up, forward] of the rack relative to initial hub height and front axle station. |
+| `arm` | [outboard, up, forward] of each outer tie-rod eye relative to its hub. The arm is part of the upright. |
+| `kingpin` | Optional [outboard, forward] offset from hub to steering axis. Defaults to [0, 0]. For example, [−0.03, 0.025] places the pivot 30 mm inboard and 25 mm ahead, producing positive scrub radius and mechanical trail on level ground. |
+| `toe` | Initial toe-in per wheel, in radians. The left wheel starts at +toe and the right at −toe. Defaults to zero. The eyes and pivots above refer to this assembled orientation. |
+| `mass`, `inertia` | Rack mass in kg and three principal moments at the rack centre in kg m², all positive. Exclude the rack mass from the chassis. |
+| `stiffness`, `damping`, `maxForce` | Positive actuator stiffness in N/m, nonnegative damping in N s/m and positive bound on actuator force in N. |
+| `pinionRadius` | Positive pitch radius for converting rack displacement, speed and force to equivalent driver rotation, rate and torque. |
+
+A prismatic joint guides the rack along chassis X. Two rigid distance constraints join its eyes to the moving uprights. In a sliding suspension, the two front guides become cylindrical joints with translation and rotation along the kingpin. On a wishbone, both spherical joints and their arms move by the specified kingpin offset at assembly. The line through the balls is the steering axis. Removing the front yaw locks leaves steering to the tie rods. Rear suspension geometry stays unchanged.
+
+At assembly the solver projects the tie rods and steering arms onto the XZ plane. It follows the triangle containing the initial pose and finds the signed rack displacement that gives the requested **mean** front heading `maxSteer`. Both inner eyes must lie inboard of the matching outer eye and kingpin. Invalid geometry, zero steering leverage, unreachable lock or excessive initial toe raises an error before assembly. The physical rack has symmetric travel stops. For the trailing geometry in the measurements below, 0.5 rad mean heading requires −67.9522 mm of rack travel and gives 0.43183 and 0.56817 rad left and right wheel angles.
+
+Input `steering` in [−1, 1] selects a fraction of this signed displacement. As the suspension moves, the relationship between displacement and wheel angles changes. A difference in height between the rack and an outer eye can steer the wheel even with a constant target. The implicit actuator pulls the rack towards the target with force k × (target − position) − c × speed, clipped to ±`maxForce`. The chassis receives the opposite reaction. Servo lag, road load and compliance can all change the actual wheel heading.
+
+#### Readback and operating limits
+
+- `vehicle.rack` exposes the rack `body`, its prismatic `joint` and signed full-scale `travel`. Each front `strut.tieRod` exposes a distance `joint` and a point on the `kingpin` in upright coordinates. Call `setVehicleSteering(world, vehicle, input)` for a steering-only bench without advancing tyres. The next `applyVehicle` writes its own target after accepting all four wheel loads. To edit the stiffness, damping and cap, use `setJointServo` on the rack joint. Subsequent commands retain these gains.
+- `getVehicleSteeringState(world, vehicle)` gives current rack `position`, `target` and `speed`, and the last actuator `force`, combined rod reaction `tieForce` and `stopForce` along chassis +X. With signed radius r = sign(travel) × pinionRadius, the equivalent `pinionAngle` and `pinionSpeed` are displacement and speed divided by r. The `pinionTorque` is actuator force times r. This preserves power and makes positive pinion angle command a right turn.
+- Each `left` and `right` state includes wheel heading `angle` in radians and relative spin `speed` about the steering axis in rad/s. Read `inner`, `outer`, `pivot` and unit `axis` in world coordinates. The rod's `error` is current length minus imposed length. Its `force` acts at the outer eye in world N. The reported `torque` projects the last force's moment onto the current kingpin in N m. Keep the step small so the change in moment arm during a step remains small.
+- `toe` equals left heading minus right heading. The dimensionless `ackermannError` compares where the two wheel normals meet the nominal rear axle. The solver takes the difference in X, divides by wheelbase and multiplies by both heading sines to avoid a singularity at straight ahead. For nominal hub locations it is sin(right − left) − (track / wheelbase) sin(left) sin(right). Zero indicates ideal closure. A physical linkage generally approximates it over a range of angles.
+- `applyVehicle` reports each front wheel's **entering** heading in `steering` and its signed `roadSteeringTorque` about the kingpin. This includes the patch force at its actual contact point and tyre couples. Envelope contacts weight each support's moment separately. The wheel uses the rotating upright for both speed and tyre frame. The tangential slip estimate assigns half the rack mass to each front wheel. The full rigid solve uses its actual inertia.
+
+The rack and bearings participate in controller enable, detach and checkpoint operations. Tyre queries ignore the rack. Removing a tie rod, replacing the actuator with a velocity drive or locking the front steering freedom invalidates the controller. Both public steering accessors require a physical rack. Omitting `suspension.steering` keeps the original prescribed steering model.
+
+This model has one front rack, rigid massless tie rods, an initially vertical kingpin and an ideal pinion conversion. It omits steering-column inertia and backlash, steering assist maps, independent caster and kingpin inclination settings, and joint play. The nominal geometry check covers the initial suspension height. Verify reachable travel and clearance under combined steering, suspension and bushing motion. Monitor tie-rod errors, avoid linkage toggles and increase solver iterations when transient steering forces matter.
 
 ### Optional TMeasy startup
 
@@ -246,11 +418,66 @@ Across all 305 samples from 1, 2 and 4 kHz runs the maximum absolute differences
 
 The [startup measurements](../../functions/tests/fixtures/chrono-tmeasy-startup.csv) enable Chrono's 0.1 to 0.25 s transition with a 0.305 m hub height, +0.1 rad tilt, linear radial law and no vertical damping. Begin with relaxed tread and advance by 1 ms. Use forward and lateral velocities of 10 and 0.3 m/s at 35 rad/s, then repeat from rest strain at 0.05 and −0.02 m/s at 0.4 rad/s. Across 68 samples, maximum differences were below 9 × 10⁻¹² N for handling forces, 8 × 10⁻¹⁴ N m for moments and 10⁻¹⁶ m for tread deformation.
 
+#### Independent wishbone measurements
+
+The [102 recorded samples](../../functions/tests/fixtures/chrono-wishbone.csv) use a native Chrono 10.0.0 assembly with `ChSystemSMC`, sparse QR and fully implicit Euler. The fixed chassis and initially stationary upright have zero gravity. At the nominal 0.3 m strut length the vertical spring exerts zero force. The 40 kg upright has moments [2, 1.5, 1.2] kg m². The upper and lower ball centres sit 0.16 m above and below the hub. The upper arm's span and rise are 0.34 and 0.06 m. The lower arm's are 0.44 and −0.02 m. Both arms have mass 4 kg and moments [0.02, 0.08, 0.08] kg m².
+
+Use `ChLinkLockSpherical` at the balls and a `ChLinkMateGeneric` Y rotation constraint on the upright. A `ChLoadBodyBodyBushingSpherical` at the hub provides a vertical spring of 30000 N/m and damper of 1800 N s/m. Mode 0 uses `ChLinkLockRevolute` for the two inner pivots. Modes 1 and 2 constrain arm X and Y rotation with generic mates and use native `ChLoadBodyBodyBushingSpherical` elements with stiffness [180000, 150000, 210000] N/m and damping [600, 500, 700] N s/m. Bushing force in the fixture acts on the arm. The rigid pin case has no bushing force.
+
+Apply 2200 N upward at the right hub for 80 ms. Switch to 700 N outward for 80 ms, adding 300 N forward in mode 2. Remove all loads for 160 ms. Sample the first step and every 20 ms through 320 ms. At 80 ms and 1 kHz, the native rigid pins give an upward displacement of 51.66 mm and +0.03928 rad camber. With compliant pivots these change to 51.57 mm and +0.04179 rad.
+
+The [tests](../../functions/tests/vehicle-wishbone.test.ts) use 32 solver iterations and the same applied force history. Maximum absolute component differences across the three cases were below these bounds.
+
+| Rate and stepper | Hub position | Hub speed | Camber | Eye displacement | Bushing force |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 kHz TS | 26.6 µm | 0.55 mm/s | 25.4 µrad | 7.9 µm | 1.13 N |
+| 2 kHz Wasm | 13.7 µm | 0.29 mm/s | 12.9 µrad | 4.1 µm | 0.58 N |
+
+Chrono re-evaluates constraints during a fully implicit step. PhysJS linearizes the linkage at the entering pose and solves the force and constraint rows iteratively. These checks measure an isolated corner, with separate tests for tyre loading on a moving road, steered camber and replay. They exclude a full native Chrono vehicle comparison.
+
+#### Independent anti-roll measurements
+
+The [78 recorded samples](../../functions/tests/fixtures/chrono-antiroll.csv) use Chrono 10.0.0 core, `ChSystemSMC`, sparse QR and fully implicit Euler on a fixed, gravity-free axle. Both 40 kg hubs start 0.8 m from the centreline. Each 2 kg crank has moments [0.025, 0.025, 0.006] kg m², a 0.22 m lever and a 0.17 m drop link. Two `ChLinkLockRevolute` bearings and two `ChLinkDistance` rods locate the cranks. A `ChLinkRSDA` couples them with 950 N m/rad and 24 N m s/rad. Stiff `ChLinkTSDA` shocks use 30 kN/m and 1800 N s/m without preload.
+
+- Mode 0 uses vertical sliders and 0.3 m vertical shocks. Lift both hubs with 1600 N each for 60 ms then 700 N each for 60 ms.
+- Mode 1 uses the same links and shocks. Lift only the right hub with 1600 N for 60 ms. Then apply 700 N up on the left and 700 N down on the right for 60 ms.
+- Mode 2 repeats the one-wheel sequence with parallel horizontal 0.4 m arms separated by 0.32 m. Each 4 kg arm uses moments [0.02, 0.08, 0.08] kg m². The drop link attaches at 65% of the lower arm span and the shock at 75%. The chassis eye starts 0.15 m inboard and 0.36 m above the lower shock eye.
+
+Unload for another 120 ms. Sample after step 1 and every 20 ms through 240 ms. In mode 1 at 1 kHz and 60 ms, Chrono gives 5.359 mm upward travel on the undriven left hub and 23.341 mm on the right. Link forces are +461.84 and −458.47 N vertically. They differ in magnitude because the cranks accelerate. The torque on the right crank is +101.67 N m.
+
+The [tests](../../functions/tests/vehicle-antiroll.test.ts) compare both hubs, cranks, drop links, shocks and shaft using 32 solver iterations. The table bounds maximum absolute differences across all three histories.
+
+| Stepper and rate | Hub height | Hub speed | Vertical link force | Shock length | Shock thrust | Twist | Torque |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| TypeScript 1 kHz | 20.1 µm | 0.478 mm/s | 0.250 N | 14.2 µm | 0.796 N | 43.8 µrad | 0.0563 N m |
+| Wasm 2 kHz | 10.2 µm | 0.242 mm/s | 0.127 N | 7.20 µm | 0.400 N | 22.4 µrad | 0.0286 N m |
+
+A separate first-step check reflects crank inertia J about the bearing as J/r² at each hub and compares common and differential wheel motion. The work balance includes stored spring energy, viscous loss and implicit Euler’s numerical dissipation. Another check balances linear and angular impulse on a free chassis. The native reference covers an axle assembly with prescribed forces and excludes tyre contact and chassis motion.
+
+#### Independent steering measurements
+
+The [96 samples](../../functions/tests/fixtures/chrono-steering.csv) use native Chrono 10.0.0 core dynamics with a fixed chassis, zero gravity, sparse QR and fully implicit Euler. An 8 kg rack with inertia [0.1, 0.45, 0.45] kg m² runs on a `ChLinkLockPrismatic` guide, driven by a stiff `ChLinkTSDA` of 36000 N/m and 2300 N s/m. The inner eyes sit 0.8 m apart and 0.15 m aft of the front axle at hub height. Each outer eye starts 0.055 m inboard and 0.15 m aft of the hub. A `ChLinkDistance` constrains each tie rod to 0.345 m. The two 40 kg uprights start 1.6 m apart with inertia [2, 1.5, 1.2] kg m². A vertical bushing load on each provides suspension stiffness of 30000 N/m and damping of 1800 N s/m.
+
+- Mode 0 uses `ChLinkLockCylindrical` joints through the hubs. Target −40 mm for 100 ms, then +18 mm for 100 ms, then centre for 100 ms.
+- Mode 1 shifts those pivots 30 mm inboard and 25 mm forward, with 0.01 rad toe-in per wheel. Keep the target centred. Apply [1400, 0, −800] N to the right hub for 100 ms, then +25 N m about Y to the left upright for 100 ms. Release for 100 ms. At 100 ms and 1 kHz, Chrono reports +1.2321 mm rack travel and −74.15 N actuator force from the external load.
+- Mode 2 repeats the mode 0 steering command with two horizontal, parallel arms per corner. Each arm has 0.4 m span, 4 kg mass and inertia [0.02, 0.08, 0.08] kg m². The outer balls sit 0.16 m above and below each hub. Apply 1500 N up to the right hub during the first 100 ms.
+
+The [comparison tests](../../functions/tests/vehicle-steering-chrono.test.ts) use 48 solver iterations, 20 mm pinion radius and a 5000 N cap that stays inactive. Sample step 1 and every 20 ms through 300 ms. The table bounds the maximum absolute differences across all three modes.
+
+| Stepper and rate | Rack position | Rack speed | Actuator force | Hub position component | Wheel heading | Tie force component |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TypeScript 1 kHz | 1.97 µm | 0.111 mm/s | 0.268 N | 2.29 µm | 15.9 µrad | 9.50 N |
+| Wasm 2 kHz | 1.02 µm | 0.056 mm/s | 0.136 N | 1.12 µm | 7.89 µrad | 9.42 N |
+
+The largest tie-force differences occur during the initial wishbone load. At 1 kHz, the left rod's first-step X force error falls from 9.491 N at 48 iterations to 0.730 N at 96 and 0.057 N at 160. The two cylindrical cases stay below 0.40 N at 48 iterations. Reducing the step size alone does little to reduce that initial wishbone reaction error.
+
+These measurements cover an isolated axle with an unsaturated actuator. Separate [public API tests](../../functions/tests/vehicle-steering.test.ts) check front and rearward rack placement, reflected inertia, pinion power, saturation, travel stops, contact feedback on moving roads, free-chassis momentum and replay. The native measurements exclude the complete chassis, tyre and road combination.
+
 ### Telemetry and restart
 
 Each wheel reports `angularSpeed` in rad/s, accumulated `angle` in radians, and signed `brakeTorque` and `rollingTorque` in N m. While in contact, `wheel.tire` reports slip ratio, slip angle, longitudinal and lateral forces in N, aligning moment in N m, and grip utilization in [0, 1]. `wheel.contact.force` includes suspension and both tyre forces in world coordinates.
 
-Wheel speeds initialize from the forward hub velocities. To reproduce an inertial controller's trajectory, save and restore its state alongside the world. Wheel speeds and angles use the same order as the telemetry.
+Wheel speeds initialize from each hub’s velocity along its tire heading, including any static toe set by the steering rack. To reproduce an inertial controller's trajectory, save and restore its state alongside the world. Wheel speeds and angles use the same order as the telemetry.
 
 ```ts
 import { getVehicleState, setVehicleState, snapshot, restore } from '@danielsimonjr/physjs';

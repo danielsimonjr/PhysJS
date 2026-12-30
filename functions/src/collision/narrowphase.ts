@@ -181,7 +181,7 @@ export function proximity(A: Proxy, B: Proxy, work?: SimplexWork): Proximity {
  * Keeps the points of a polyline (closed when it has three or more points) on
  * the side of the plane through `origin` that `inward` points to.
  */
-function clip(points: readonly number[][], origin: Vec, inward: Vec): number[][] {
+export function clip(points: readonly number[][], origin: Vec, inward: Vec): number[][] {
   const side = (p: Vec) => dot(sub(p, origin), inward);
   const cut = (p: number[], q: number[]) => {
     const [sp, sq] = [side(p), side(q)];

@@ -19,6 +19,7 @@ import { bodyPose, pointToWorld } from './collision/pose';
 import { localFrame, type BoxBodyFrame } from './box-mass';
 import { buildJointRecord, getJoint, removeJoint, replaceJoint } from './joints/joints';
 
+import { weldPass, type WeldResponse } from './joints/weld-pass';
 import { isSleeping } from './dynamics/sleep';
 import { getBodyType, isBodyEnabled } from './world/bodies';
 import { JointImageReader, type BoxJointSettings, type BoxJointState } from './box-joint-image';
@@ -450,6 +451,7 @@ interface Binding extends Controls {
   control: BoxJointSettings;
   tuned: boolean;
   reported?: number;
+  weldImpulses?: number[];
   handle: JointHandle;
   firstEdit: number;
   bodyA: BodyHandle;
@@ -524,9 +526,23 @@ export class BoxJoints {
   settings() {
     return new Map([...this.definitions].map(([id, b]) => [id, b.control] as const));
   }
-  hooks() {
-    const jointResponse = new Map<JointHandle, BoxJointSettings>();
-    for (const b of this.definitions.values()) if (b.tuned) jointResponse.set(b.handle, b.control);
+  hooks(boxWelds: boolean, commit: boolean) {
+    const jointResponse = new Map<JointHandle, WeldResponse>();
+    for (const b of this.definitions.values()) {
+      if (boxWelds && this.world.joints.byHandle.get(b.handle)?.type === 'fixed') {
+        jointResponse.set(b.handle, {
+          ...b.control,
+          [weldPass]: {
+            ...(b.weldImpulses && { previous: b.weldImpulses }),
+            ...(commit && {
+              remember: (impulses: number[]) => {
+                b.weldImpulses = impulses;
+              },
+            }),
+          },
+        });
+      } else if (b.tuned) jointResponse.set(b.handle, b.control);
+    }
     return jointResponse.size ? { jointResponse } : {};
   }
   /** The native engine raises at most one event per joint and recorded
@@ -561,6 +577,7 @@ export class BoxJoints {
     const changed = new Set<JointHandle>();
     for (const j of this.definitions.values())
       if (j.bodyA === body || j.bodyB === body) {
+        delete j.weldImpulses;
         replaceJoint(this.world, j.handle, record(this.world, j, this.frames));
         changed.add(j.handle);
       }
@@ -691,6 +708,7 @@ export class BoxJoints {
       if (common === 5) j.tuned = true;
       return;
     }
+    delete j.weldImpulses;
     if (common === 4) {
       replaceJoint(this.world, j.handle, getJoint(this.world, j.handle)!);
       return;

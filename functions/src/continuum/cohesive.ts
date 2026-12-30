@@ -61,6 +61,8 @@ export interface CohesivePoint {
 
 /** Computed response of a cohesive interface. */
 export interface CohesiveResponse {
+  /** True after complete release to automatic shell contact. */
+  detached?: boolean;
   lower: number;
   upper: number;
   /** Integrated energies in J. */
@@ -245,7 +247,10 @@ export function cohesiveOpenings(s: {
       )
     );
     for (const [j, { n }] of faces[0]!.gauss.entries()) {
-      if (law.sliding && s.separationHistory[4 * i + j]! >= law.failure) {
+      if (
+        (law.sliding || ('selfContact' in s && s.selfContact)) &&
+        s.separationHistory[4 * i + j]! >= law.failure
+      ) {
         values[4 * i + j] = law.failure;
         continue;
       }
@@ -323,7 +328,8 @@ export function assembleCohesive(
   base: SlidingBase,
   index: number,
   internal: Float64Array,
-  add: SpatialAdd
+  add: SpatialAdd,
+  automatic = false
 ): CohesiveResponse {
   const { lower, upper } = law;
   const faces = [panels[lower]!, panels[upper]!];
@@ -332,8 +338,39 @@ export function assembleCohesive(
   const points: CohesivePoint[] = [];
   let elastic = 0,
     dissipated = 0;
+  // A partly bonded panel retains the matching compression law. Hand over
+  // the entire panel pair to two-sided proximity only at complete release.
+  const detached =
+    automatic &&
+    faces[0]!.gauss.every(({ n }, j) => {
+      if (history[4 * index + j]! >= law.failure) return true;
+      const { gap, mean } = kinematics(faces, axes, u, n);
+      return separation(law, gap, mean).effective >= law.failure;
+    });
   for (const [p, { n, jacobian, reference }] of faces[0]!.gauss.entries()) {
     const area = reference?.upperArea ?? jacobian;
+    if (detached) {
+      // Opposed directors are legal after detachment. The mean normal
+      // is diagnostic only and vanishes when the directors cancel.
+      const { gap, mean } = kinematics(faces, axes, u, n);
+      const size = Math.hypot(...mean);
+      const normal = mean.map((x) => (size > 1e-8 ? x / size : 0)),
+        opening = dot(gap, normal);
+      points.push({
+        area,
+        gap,
+        normal,
+        opening,
+        slip: gap.map((x, k) => x - opening * normal[k]!),
+        traction: [0, 0, 0],
+        peak: Math.max(history[4 * index + p]!, law.failure),
+        damage: 1,
+        elastic: 0,
+        dissipated: law.fractureEnergy,
+      });
+      dissipated += area * law.fractureEnergy;
+      continue;
+    }
     if (law.sliding) {
       const id = 4 * index + p,
         old = history[id]!;
@@ -404,5 +441,5 @@ export function assembleCohesive(
           add(r + k, r + j, d[k]! * force[j]! - (k === j ? projection : 0));
     }
   }
-  return { lower, upper, points, elastic, dissipated };
+  return { lower, upper, points, elastic, dissipated, ...(detached && { detached: true }) };
 }

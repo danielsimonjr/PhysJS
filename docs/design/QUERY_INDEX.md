@@ -57,7 +57,7 @@ console.log(exit?.feature); // { type: 'face', id: 0 }
 
 - `distance` is nonnegative. `signedDistance` is negative inside, zero on the boundary and positive outside. For a boundary projection, the original query point equals `point + signedDistance * normal` up to rounding. A segment or an unrounded triangle has no interior volume. Its normal points toward the sample when off the sheet. As in other scene queries, vectors in the result are xyz triples even in 2D.
 - `point` and `normal` use the world frame. `localPoint` is relative to the shape origin, including the effect of its border. A feature identifies the underlying core. On a rounded shape the projection offsets the core witness by the border radius along the outward normal. For shapes with explicit vertices, `feature.vertices` indexes the descriptor's local vertices. Interpolate them with the corresponding `feature.weights` to recover the core witness.
-- With `features: true`, `raycast` and `raycastAll` add `localPoint` and `feature` on surface hits. A solid ray starting strictly inside returns no feature. A hollow ray finds the exit and retains the usual ray normal facing the origin, opposite the outward normal on exit.
+- With `features: true`, `raycast` and `raycastAll` add `localPoint` and `feature` on surface hits. Under the default convention a solid ray starting strictly inside returns no feature. A hollow ray finds the exit and retains the usual ray normal facing the origin, opposite the outward normal on exit.
 - The optional query flags and ordinary filters apply independently of pair masks, contact skins and solver activity. A projection treats one-sided chain segments as geometric segments. Ray hits still obey their front side. The first projection on a hull builds local face and edge data, shared by later queries on the same immutable shape. Editing the geometry replaces this data. Refresh a captured index to see the edit.
 
 ### Feature numbering
@@ -84,7 +84,52 @@ The [Rapier 0.21.0 captures](../../functions/tests/fixtures/rapier-projections.c
 
 For the largest point difference, the rounded box has unit core half-extents. From (1.85, 1.65, 1.95) m the exact witness lies 0.2 m along the unit direction from the corner (1, 1, 1) toward the sample. PhysJS agrees with this analytical construction within 10⁻¹² m. The native point differs by 16.596 mm.
 
-The two implementations agree on all 168 projection feature kinds and 140 ray feature kinds identified by Rapier. Nine point IDs differ on the octahedral hull because of mesh enumeration. All 28 box and rectangle ray IDs differ. For example, Rapier's positive x face is 0 for projection and 3 for an entering ray. PhysJS uses 0 for both. Rapier reported unknown features in the other samples, including rounded shapes. These bounds refer to the measured poses only.
+The two implementations agree on all 168 projection feature kinds and 140 ray feature kinds identified by Rapier. With vertex-only input, nine point IDs differ on the octahedral hull because of mesh enumeration. Importing the original triangles matches all 17 octahedron samples and all 168 known projection IDs across the original suite. The default IDs differ on all 28 box and rectangle rays. With `rayConvention: 'rapier'`, all 140 known ray IDs agree. For example, Rapier's positive x face is 0 for projection and 3 for an entering ray. PhysJS uses 0 for both by default. Rapier reported unknown features in the other samples, including rounded shapes. These bounds refer to the measured poses only.
+
+### Preserving convex mesh order
+
+Set `indices` on `convexPolyhedron` or `roundedConvexPolyhedron` to preserve an imported triangulation. Supply one triple of zero-based vertex indices per triangle, wound counterclockwise as viewed from outside. Keep the imported vertex order. The triangles must describe a closed, connected, convex surface and reference every vertex. Each edge needs a mate in the opposite direction. Repeated vertices, degenerate triangles, invalid indices and inward faces are rejected. Omit `indices` for an ordinary convex hull of a point cloud.
+
+```ts
+import { projectPointOnShape } from '@danielsimonjr/physjs';
+
+const surface = projectPointOnShape({
+  shape: {
+    type: 'convexPolyhedron',
+    vertices: [[1,0,0], [-1,0,0], [0,1,0], [0,-1,0], [0,0,1], [0,0,-1]],
+    indices: [[5,1,2], [5,2,0], [4,0,2], [4,2,1],
+              [3,4,1], [3,1,5], [3,5,0], [3,0,4]],
+  },
+}, [2,2,2]);
+console.log(surface.feature); // face 2 with the weights of vertices 4, 0, 2
+```
+
+For indexed hulls, vertices retain their input IDs. Each directed triangle walk assigns the next ID to each new undirected edge. An internal diagonal still occupies its slot, but projecting onto it identifies the surrounding face. Coplanar triangles share a facet ID in order of first appearance. Interpolation weights correspond to the returned triangle's vertex list. A different triangle order can change these IDs without changing the surface.
+
+The [ordered hull tests](../../functions/tests/indexed-hull.test.ts) use [208 Rapier 3D measurements](../../functions/tests/fixtures/rapier-hull-features.json) on an octahedron, a tetrahedron, a cuboid and an irregular hull. Each was queried with its original and a reordered triangulation. All feature types and IDs agreed. The largest boundary point difference was below 0.1 µm. The comparison covers sharp convex surfaces. Separate PhysJS tests exercise rounded mass, saved indices and restoration.
+
+### Rays on independent shapes
+
+`castRayOnShape` accepts the same placed geometry as `projectPointOnShape`. It returns the first hit on the ray `origin + direction * t` up to and including the supplied maximum t. It returns `undefined` on a miss. The default limit is positive infinity. Use a displacement and limit 1 for a segment or a velocity and a time limit in seconds for a constant-speed point.
+
+```ts
+import { castRayOnShape } from '@danielsimonjr/physjs';
+
+const hit = castRayOnShape(
+  { shape: { type: 'rectangle', halfExtents: [1, 0.5] }, position: [4, 0] },
+  [0, 0],
+  [6, 0],
+  1,
+  { features: true, rayConvention: 'rapier' }
+);
+console.log(hit?.timeOfImpact, hit?.distance, hit?.feature?.id); // 0.5, 3, 0
+```
+
+`distance` is measured in metres. The scene and index methods `raycast` and `raycastAll` continue to take a distance limit in metres. Multiply the maximum t by the direction length for the equivalent positive distance limit. The direct query also accepts a limit of zero. A nonzero direction with finite components and representable length is required. All returned vectors have three components.
+
+The optional `rayConvention: 'rapier'` applies to direct, scene and indexed rays. On sharp rectangles and boxes, the ray face IDs are 0, 1, 2 for negative x, y, z and 3, 4, 5 for positive x, y, z. This rule also leaves ID 2 unused in 2D. Set `features: true` to include the ID. For a solid ray starting strictly inside, a box reports the first forward exit face with a zero normal and a capsule returns face 0 with a zero normal. A circle or sphere uses the inward radial normal, or zero at its centre. The returned point is still the ray origin. For a boundary witness request `solid: false`. The convention leaves other geometries and point projections unchanged. Exact grazing and tied exits can select different features across engines.
+
+The [direct ray tests](../../functions/tests/shape-ray.test.ts) replay [360 Rapier 0.21.0 queries](../../functions/tests/fixtures/rapier-rays.csv) on boxes, balls and capsules at identity and in transformed frames. Each native world query was also checked by a direct collider cast. All 240 hits, 120 misses and 240 returned feature IDs matched. The largest absolute difference was below 4.63 × 10⁻⁷ in t and 6.51 × 10⁻⁷ in any normal component.
 
 ## Convex pair distance and time of impact
 

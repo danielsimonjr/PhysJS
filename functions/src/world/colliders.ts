@@ -99,7 +99,9 @@ const SHAPE_DIMS = new Map<string, number>(SHAPES.map((row) => [row.type, row.di
 export function copyShape(shape: ShapeDescriptor): ShapeDescriptor {
   const out: Record<string, unknown> = { type: shape.type };
   for (const [name, schema] of Object.entries(PARAMS.get(shape.type)!)) {
-    const values = readParam(name, (shape as unknown as Record<string, unknown>)[name], schema);
+    const raw = (shape as unknown as Record<string, unknown>)[name];
+    if (raw === undefined && 'optional' in schema && schema.optional) continue;
+    const values = readParam(name, raw, schema);
     out[name] = 'scalar' in schema && schema.scalar ? values[0] : values;
   }
   return out as unknown as ShapeDescriptor;

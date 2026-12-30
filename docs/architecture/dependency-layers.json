@@ -1652,6 +1652,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./box-patch",
+            "imports": [
+              "meshRestOffset"
+            ]
+          },
+          {
             "file": "./box-mass",
             "imports": [
               "BoxBodyFrame"
@@ -2200,6 +2206,13 @@
             ]
           },
           {
+            "file": "./joints/weld-pass",
+            "imports": [
+              "weldPass",
+              "WeldResponse"
+            ]
+          },
+          {
             "file": "./dynamics/sleep",
             "imports": [
               "isSleeping"
@@ -2465,22 +2478,55 @@
         ]
       },
       "functions/src/box-patch.ts": {
-        "description": "Use a running mean so large coefficients cannot overflow the sum, and",
-        "externalDependencies": [],
+        "description": "Transport an entire Box3D footprint while the solid moves less than the",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "convexHull3D",
+              "quaternionConjugate",
+              "quaternionMultiply",
+              "quaternionRotate"
+            ]
+          }
+        ],
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./collision/recycle",
+            "imports": [
+              "getContactRecycleDistance"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "getBodyType"
+            ]
+          },
+          {
+            "file": "./collision/narrowphase",
+            "imports": [
+              "clip"
+            ]
+          },
+          {
             "file": "./collision/pose",
             "imports": [
+              "bodyPose",
               "colliderPose",
-              "directionToWorld"
+              "directionToWorld",
+              "directionToLocal",
+              "pointToWorld"
             ]
           },
           {
             "file": "./collision/vector",
             "imports": [
+              "add",
               "cross",
               "dot",
+              "length",
               "scale",
               "sub",
               "unit",
@@ -2490,7 +2536,9 @@
           {
             "file": "./dynamics/solver",
             "imports": [
+              "pairKey",
               "deferRollingResistance",
+              "retainedMeshPatch",
               "material",
               "tangents",
               "ContactMaterial"
@@ -2516,17 +2564,25 @@
             "package": "@danielsimonjr/physjs-core",
             "directory": "core",
             "imports": [
+              "SOLVER_DEFAULTS",
+              "CachedImpulse",
               "ColliderHandle",
               "ContactManifold",
+              "ContactPoint",
+              "ConvexPolyhedronShape",
               "World"
             ]
           }
         ],
         "exports": [
+          "meshRestOffset",
           "boxPatchMixer"
         ],
         "functions": [
           "boxPatchMixer"
+        ],
+        "constants": [
+          "meshRestOffset"
         ]
       },
       "functions/src/box-proxies.ts": {
@@ -3126,7 +3182,8 @@
           {
             "file": "./box-contacts",
             "imports": [
-              "restoreContacts"
+              "restoreContacts",
+              "ContactParts"
             ]
           },
           {
@@ -7534,6 +7591,255 @@
           "urdfCollisionBounds"
         ]
       },
+      "functions/src/vehicle-axle.ts": {
+        "description": "Interpolate along the physical arm so both a raised ball and a displaced eye",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToWorld",
+              "pointToWorld",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "unit"
+            ]
+          },
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./dynamics/actions",
+            "imports": [
+              "velocityAtPoint"
+            ]
+          },
+          {
+            "file": "./joints/joints",
+            "imports": [
+              "addJoint",
+              "getJoint",
+              "getJointAxisCoordinate",
+              "getJointCoordinate",
+              "getJointReaction"
+            ]
+          },
+          {
+            "file": "./vehicle",
+            "imports": [
+              "VehicleOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-suspension",
+            "imports": [
+              "VehicleStrut",
+              "VehicleSuspensionOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "addBody",
+              "getAngularVelocity",
+              "getBodyType",
+              "isBodyEnabled"
+            ]
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "JointHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "checkedAxles",
+          "mountAxles",
+          "checkAxles",
+          "shockState",
+          "barState"
+        ],
+        "interfaces": [
+          "VehicleShockOptions",
+          "VehicleAntiRollOptions",
+          "VehicleAxles",
+          "VehicleAntiRollArm",
+          "VehicleAntiRollArmState",
+          "VehicleAntiRollState",
+          "VehicleShockState"
+        ],
+        "functions": [
+          "checkedAxles",
+          "mountAxles",
+          "checkAxles",
+          "shockState",
+          "barState"
+        ]
+      },
+      "functions/src/vehicle-steering.ts": {
+        "description": "With suspension held at assembly, a rod and steering arm form a triangle",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionFromAxisAngle",
+              "quaternionMultiply"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToLocal",
+              "directionToWorld",
+              "pointToLocal",
+              "pointToWorld",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "unit",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./dynamics/actions",
+            "imports": [
+              "velocityAtPoint"
+            ]
+          },
+          {
+            "file": "./joints/joints",
+            "imports": [
+              "addJoint",
+              "getJoint",
+              "getJointCoordinate",
+              "getJointReaction",
+              "setJointServo"
+            ]
+          },
+          {
+            "file": "./vehicle",
+            "imports": [
+              "Vehicle",
+              "VehicleOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-suspension",
+            "imports": [
+              "VehicleStrut"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "addBody",
+              "getAngularVelocity",
+              "getBodyType",
+              "isBodyEnabled"
+            ]
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "JointHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "checkedSteering",
+          "rackTravel",
+          "knucklePose",
+          "mountSteering",
+          "checkSteering",
+          "commandRack",
+          "heading",
+          "steeringMoment",
+          "steeringState"
+        ],
+        "interfaces": [
+          "VehicleSteeringOptions",
+          "VehicleSteeringRack",
+          "VehicleTieRod",
+          "VehicleTieRodState",
+          "VehicleSteeringState"
+        ],
+        "functions": [
+          "checkedSteering",
+          "rackTravel",
+          "knucklePose",
+          "mountSteering",
+          "checkSteering",
+          "commandRack",
+          "heading",
+          "steeringMoment",
+          "steeringState"
+        ]
+      },
       "functions/src/vehicle-suspension.ts": {
         "description": "vehicle-suspension module",
         "externalDependencies": [],
@@ -7550,7 +7856,9 @@
           {
             "file": "./collision/vector",
             "imports": [
+              "add",
               "dot",
+              "length",
               "scale",
               "sub",
               "unit"
@@ -7574,8 +7882,53 @@
             "imports": [
               "addJoint",
               "getJoint",
+              "getJointAxisCoordinate",
               "getJointCoordinate",
               "getJointReaction"
+            ]
+          },
+          {
+            "file": "./vehicle-wishbone",
+            "imports": [
+              "checkedWishbone",
+              "checkWishbone",
+              "mountWishbone",
+              "wishboneState",
+              "VehicleWishboneOptions",
+              "VehicleWishbone",
+              "VehicleWishboneState"
+            ]
+          },
+          {
+            "file": "./vehicle-axle",
+            "imports": [
+              "barState",
+              "checkedAxles",
+              "checkAxles",
+              "mountAxles",
+              "shockState",
+              "VehicleAntiRollArm",
+              "VehicleAntiRollOptions",
+              "VehicleAxles",
+              "VehicleAntiRollState",
+              "VehicleShockOptions",
+              "VehicleShockState"
+            ]
+          },
+          {
+            "file": "./vehicle-steering",
+            "imports": [
+              "checkSteering",
+              "checkedSteering",
+              "commandRack",
+              "knucklePose",
+              "mountSteering",
+              "rackTravel",
+              "steeringState",
+              "VehicleSteeringOptions",
+              "VehicleSteeringRack",
+              "VehicleSteeringState",
+              "VehicleTieRod"
             ]
           },
           {
@@ -7618,6 +7971,7 @@
             "package": "@danielsimonjr/physjs-core",
             "directory": "core",
             "imports": [
+              "JointAxesMask",
               "BodyHandle",
               "JointHandle",
               "World"
@@ -7628,9 +7982,14 @@
           "checkedSuspension",
           "mountStruts",
           "checkStruts",
+          "strutTarget",
           "getVehicleSuspensionState",
+          "getVehicleAntiRollState",
+          "suspensionBodies",
           "setVehicleEnabled",
-          "detachVehicleSuspension"
+          "detachVehicleSuspension",
+          "getVehicleSteeringState",
+          "setVehicleSteering"
         ],
         "interfaces": [
           "VehicleSuspensionOptions",
@@ -7641,9 +8000,111 @@
           "checkedSuspension",
           "mountStruts",
           "checkStruts",
+          "strutTarget",
           "getVehicleSuspensionState",
+          "getVehicleAntiRollState",
+          "suspensionBodies",
           "setVehicleEnabled",
-          "detachVehicleSuspension"
+          "detachVehicleSuspension",
+          "getVehicleSteeringState",
+          "setVehicleSteering"
+        ]
+      },
+      "functions/src/vehicle-wishbone.ts": {
+        "description": "vehicle-wishbone module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToLocal",
+              "directionToWorld",
+              "pointToWorld",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "dot",
+              "length",
+              "scale",
+              "sub"
+            ]
+          },
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./dynamics/actions",
+            "imports": [
+              "velocityAtPoint"
+            ]
+          },
+          {
+            "file": "./joints/joints",
+            "imports": [
+              "addJoint",
+              "getJoint",
+              "getJointAxisCoordinate",
+              "getJointCoordinate",
+              "getJointReaction"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "addBody",
+              "getAngularVelocity",
+              "getBodyType",
+              "isBodyEnabled"
+            ]
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "JointAxesMask",
+              "BodyHandle",
+              "JointHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "checkedWishbone",
+          "mountWishbone",
+          "checkWishbone",
+          "wishboneState"
+        ],
+        "interfaces": [
+          "VehicleArmOptions",
+          "VehicleWishboneOptions",
+          "VehicleArm",
+          "VehicleWishbone",
+          "VehicleArmState",
+          "VehicleWishboneState"
+        ],
+        "functions": [
+          "checkedWishbone",
+          "mountWishbone",
+          "checkWishbone",
+          "wishboneState"
         ]
       },
       "functions/src/vehicle.ts": {
@@ -7709,6 +8170,15 @@
             ]
           },
           {
+            "file": "./vehicle-steering",
+            "imports": [
+              "commandRack",
+              "heading",
+              "steeringMoment",
+              "VehicleSteeringRack"
+            ]
+          },
+          {
             "file": "./tires",
             "imports": [
               "checkedTire",
@@ -7748,12 +8218,6 @@
             ]
           },
           {
-            "file": "./joints/joints",
-            "imports": [
-              "getJoint"
-            ]
-          },
-          {
             "file": "./world/validate",
             "imports": [
               "readValue"
@@ -7765,6 +8229,8 @@
               "checkedSuspension",
               "checkStruts",
               "mountStruts",
+              "strutTarget",
+              "suspensionBodies",
               "VehicleStrut",
               "VehicleSuspensionOptions"
             ]
@@ -7773,6 +8239,9 @@
             "file": "./vehicle-suspension",
             "imports": [
               "getVehicleSuspensionState",
+              "getVehicleAntiRollState",
+              "getVehicleSteeringState",
+              "setVehicleSteering",
               "setVehicleEnabled",
               "detachVehicleSuspension",
               "VehicleStrut",
@@ -7780,6 +8249,45 @@
               "VehicleSuspensionState"
             ],
             "reExport": true
+          },
+          {
+            "file": "./vehicle-steering",
+            "imports": [
+              "VehicleSteeringOptions",
+              "VehicleSteeringRack",
+              "VehicleSteeringState",
+              "VehicleTieRod",
+              "VehicleTieRodState"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-axle",
+            "imports": [
+              "VehicleAntiRollArm",
+              "VehicleAntiRollArmState",
+              "VehicleAntiRollOptions",
+              "VehicleAntiRollState",
+              "VehicleAxles",
+              "VehicleShockOptions",
+              "VehicleShockState"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-wishbone",
+            "imports": [
+              "VehicleArmOptions",
+              "VehicleArm",
+              "VehicleArmState",
+              "VehicleWishboneOptions",
+              "VehicleWishbone",
+              "VehicleWishboneState"
+            ],
+            "reExport": true,
+            "typeOnly": true
           }
         ],
         "workspaceDependencies": [
@@ -7797,11 +8305,32 @@
         ],
         "exports": [
           "getVehicleSuspensionState",
+          "getVehicleAntiRollState",
+          "getVehicleSteeringState",
+          "setVehicleSteering",
           "setVehicleEnabled",
           "detachVehicleSuspension",
           "VehicleStrut",
           "VehicleSuspensionOptions",
           "VehicleSuspensionState",
+          "VehicleSteeringOptions",
+          "VehicleSteeringRack",
+          "VehicleSteeringState",
+          "VehicleTieRod",
+          "VehicleTieRodState",
+          "VehicleAntiRollArm",
+          "VehicleAntiRollArmState",
+          "VehicleAntiRollOptions",
+          "VehicleAntiRollState",
+          "VehicleAxles",
+          "VehicleShockOptions",
+          "VehicleShockState",
+          "VehicleArmOptions",
+          "VehicleArm",
+          "VehicleArmState",
+          "VehicleWishboneOptions",
+          "VehicleWishbone",
+          "VehicleWishboneState",
           "getVehicleState",
           "setVehicleState",
           "createVehicle",
@@ -7809,11 +8338,32 @@
         ],
         "reExported": [
           "getVehicleSuspensionState",
+          "getVehicleAntiRollState",
+          "getVehicleSteeringState",
+          "setVehicleSteering",
           "setVehicleEnabled",
           "detachVehicleSuspension",
           "VehicleStrut",
           "VehicleSuspensionOptions",
-          "VehicleSuspensionState"
+          "VehicleSuspensionState",
+          "VehicleSteeringOptions",
+          "VehicleSteeringRack",
+          "VehicleSteeringState",
+          "VehicleTieRod",
+          "VehicleTieRodState",
+          "VehicleAntiRollArm",
+          "VehicleAntiRollArmState",
+          "VehicleAntiRollOptions",
+          "VehicleAntiRollState",
+          "VehicleAxles",
+          "VehicleShockOptions",
+          "VehicleShockState",
+          "VehicleArmOptions",
+          "VehicleArm",
+          "VehicleArmState",
+          "VehicleWishboneOptions",
+          "VehicleWishbone",
+          "VehicleWishboneState"
         ],
         "interfaces": [
           "VehicleOptions",
@@ -8709,6 +9259,7 @@
           {
             "package": "@danielsimonjr/mathts-functions",
             "imports": [
+              "convexHull2D",
               "convexHull3D"
             ]
           }
@@ -8725,6 +9276,9 @@
           {
             "file": "./vector",
             "imports": [
+              "AXES",
+              "add",
+              "scale",
               "cross",
               "sub",
               "dot",
@@ -8744,11 +9298,17 @@
           }
         ],
         "exports": [
+          "hullTriangles",
+          "checkHullIndices",
+          "hullPerimeter",
           "hullInnerRadius",
           "HULL_KERNEL",
           "frustumHull"
         ],
         "functions": [
+          "hullTriangles",
+          "checkHullIndices",
+          "hullPerimeter",
           "hullInnerRadius",
           "frustumHull"
         ],
@@ -8956,6 +9516,77 @@
           "KERNELS_2D"
         ]
       },
+      "functions/src/collision/local-ray.ts": {
+        "description": "local-ray module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./half-space",
+            "imports": [
+              "halfSpaceNormal",
+              "isHalfSpace"
+            ]
+          },
+          {
+            "file": "./shape-kernels",
+            "imports": [
+              "kernelOf"
+            ]
+          },
+          {
+            "file": "./pose",
+            "imports": [
+              "directionToLocal",
+              "directionToWorld",
+              "pointToLocal",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./projection",
+            "imports": [
+              "rayFeature",
+              "ShapeFeature"
+            ]
+          },
+          {
+            "file": "./vector",
+            "imports": [
+              "add",
+              "dot",
+              "length",
+              "neg",
+              "scale",
+              "Vec"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "COLLISION_DEFAULTS",
+              "ShapeDescriptor"
+            ]
+          }
+        ],
+        "exports": [
+          "normalizeRay",
+          "checkRayOptions",
+          "rayOnPose"
+        ],
+        "interfaces": [
+          "SurfaceRayOptions",
+          "SurfaceRayHit"
+        ],
+        "functions": [
+          "normalizeRay",
+          "checkRayOptions",
+          "rayOnPose"
+        ]
+      },
       "functions/src/collision/narrowphase.ts": {
         "description": "Narrowphase: the separation of two proxies and their contact manifold. The",
         "externalDependencies": [
@@ -9024,6 +9655,7 @@
         ],
         "exports": [
           "proximity",
+          "clip",
           "manifoldPoints"
         ],
         "interfaces": [
@@ -9031,6 +9663,7 @@
         ],
         "functions": [
           "proximity",
+          "clip",
           "manifoldPoints"
         ]
       },
@@ -9379,6 +10012,24 @@
             ]
           },
           {
+            "file": "./local-ray",
+            "imports": [
+              "checkRayOptions",
+              "normalizeRay",
+              "rayOnPose",
+              "SurfaceRayOptions"
+            ]
+          },
+          {
+            "file": "./local-ray",
+            "imports": [
+              "SurfaceRayOptions",
+              "SurfaceRayHit"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "./interaction",
             "imports": [
               "checkedMask"
@@ -9388,7 +10039,6 @@
             "file": "./projection",
             "imports": [
               "boundaryProjection",
-              "rayFeature",
               "SurfaceProjection",
               "ShapeFeature"
             ]
@@ -9424,7 +10074,6 @@
           {
             "file": "./half-space",
             "imports": [
-              "halfSpaceNormal",
               "halfSpaceBounds",
               "isHalfSpace",
               "planeAt",
@@ -9450,8 +10099,7 @@
               "colliderPose",
               "directionToLocal",
               "directionToWorld",
-              "makePose",
-              "pointToLocal"
+              "makePose"
             ]
           },
           {
@@ -9514,7 +10162,6 @@
             "imports": [
               "add",
               "cross",
-              "dot",
               "scale",
               "length",
               "neg",
@@ -9572,6 +10219,8 @@
           }
         ],
         "exports": [
+          "SurfaceRayOptions",
+          "SurfaceRayHit",
           "ShapeFeature",
           "SurfaceProjection",
           "raycast",
@@ -9585,6 +10234,8 @@
           "shapeCast"
         ],
         "reExported": [
+          "SurfaceRayOptions",
+          "SurfaceRayHit",
           "ShapeFeature",
           "SurfaceProjection"
         ],
@@ -10125,15 +10776,7 @@
       },
       "functions/src/collision/rounded-hull.ts": {
         "description": "Outward facets, real edges and the outward normals along each swept arc.",
-        "externalDependencies": [
-          {
-            "package": "@danielsimonjr/mathts-functions",
-            "imports": [
-              "convexHull2D",
-              "convexHull3D"
-            ]
-          }
-        ],
+        "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
           {
@@ -10146,7 +10789,10 @@
           {
             "file": "./hull",
             "imports": [
-              "HULL_KERNEL"
+              "HULL_KERNEL",
+              "hullPerimeter",
+              "hullTriangles",
+              "checkHullIndices"
             ]
           },
           {
@@ -10158,8 +10804,6 @@
           {
             "file": "./vector",
             "imports": [
-              "AXES",
-              "add",
               "cross",
               "dot",
               "length",
@@ -10452,6 +11096,16 @@
             ]
           },
           {
+            "file": "./local-ray",
+            "imports": [
+              "checkRayOptions",
+              "normalizeRay",
+              "rayOnPose",
+              "SurfaceRayHit",
+              "SurfaceRayOptions"
+            ]
+          },
+          {
             "file": "./pose",
             "imports": [
               "makePose"
@@ -10549,6 +11203,7 @@
           "createSimplexCache",
           "SimplexCache",
           "SimplexCacheStats",
+          "castRayOnShape",
           "projectPointOnShape",
           "shapeDistance",
           "sampleShapeMotion",
@@ -10565,9 +11220,11 @@
           "ShapeDistance",
           "ShapeDistanceOptions",
           "ImpactOptions",
-          "ShapeImpact"
+          "ShapeImpact",
+          "ShapeRayHit"
         ],
         "functions": [
+          "castRayOnShape",
           "projectPointOnShape",
           "shapeDistance",
           "sampleShapeMotion",
@@ -13207,6 +13864,181 @@
           "edges"
         ]
       },
+      "functions/src/continuum/shell-contact.ts": {
+        "description": "Subdivide only contact integration, and only on broadphase candidates.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./cohesive",
+            "imports": [
+              "CohesiveResponse",
+              "Panel"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./shell-distance",
+            "imports": [
+              "checkPanelSweep",
+              "closestPanel",
+              "inner",
+              "PanelFoot"
+            ]
+          },
+          {
+            "file": "./shell",
+            "imports": [
+              "corners",
+              "shape"
+            ]
+          },
+          {
+            "file": "./shell-reference",
+            "imports": [
+              "weighted"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "SpatialAdd"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "readSelfContact",
+          "assembleSelfContact",
+          "validateContactSweep"
+        ],
+        "interfaces": [
+          "ShellSelfContact",
+          "ShellContactPoint",
+          "ShellContactResponse"
+        ],
+        "functions": [
+          "readSelfContact",
+          "assembleSelfContact",
+          "validateContactSweep"
+        ]
+      },
+      "functions/src/continuum/shell-distance.ts": {
+        "description": "Partition at the derivative's roots. Each open interval contains at most",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./shell-reference",
+            "imports": [
+              "weighted"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "inner",
+          "closestPanel",
+          "checkPanelSweep"
+        ],
+        "interfaces": [
+          "PanelFoot"
+        ],
+        "functions": [
+          "inner",
+          "closestPanel",
+          "checkPanelSweep"
+        ]
+      },
+      "functions/src/continuum/shell-plastic.ts": {
+        "description": "Symmetric plane-stress operator with uncoupled shear: 11,12,22,33 entries.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "dot"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./laminate",
+            "imports": [
+              "ShellLayer",
+              "ShellLayerFace",
+              "ShellLayerResponse"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./shell-reissner",
+            "imports": [
+              "reissnerResponse",
+              "ReissnerResponse"
+            ]
+          },
+          {
+            "file": "./shell",
+            "imports": [
+              "resultants",
+              "Facet",
+              "ShellResponse"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "plasticSection",
+          "integrateSection"
+        ],
+        "interfaces": [
+          "ShellHillYield",
+          "ShellPlasticity",
+          "SpatialShellLayer",
+          "ShellPlasticPoint",
+          "SpatialShellLayerResponse",
+          "SpatialShellSection",
+          "SpatialShellElementResponse",
+          "PlasticSection"
+        ],
+        "functions": [
+          "plasticSection",
+          "integrateSection"
+        ]
+      },
       "functions/src/continuum/shell-reference.ts": {
         "description": "shell-reference module",
         "externalDependencies": [],
@@ -13255,6 +14087,55 @@
           "panelReference",
           "tangentPlane",
           "referencePoint"
+        ]
+      },
+      "functions/src/continuum/shell-reissner.ts": {
+        "description": "Chrono 10 ChElasticityReissnerOrthotropic uses twice the transverse",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "dot"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./shell",
+            "imports": [
+              "Facet",
+              "ShellResponse"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./shell-reference",
+            "imports": [
+              "weighted"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "chronoOrthotropic",
+          "reissnerStiffness",
+          "reissnerResponse",
+          "reissnerGeometry"
+        ],
+        "interfaces": [
+          "ReissnerResponse"
+        ],
+        "functions": [
+          "chronoOrthotropic",
+          "reissnerStiffness",
+          "reissnerResponse",
+          "reissnerGeometry"
         ]
       },
       "functions/src/continuum/shell-sliding.ts": {
@@ -15944,6 +16825,26 @@
             ]
           },
           {
+            "file": "./shell-contact",
+            "imports": [
+              "assembleSelfContact",
+              "readSelfContact",
+              "validateContactSweep",
+              "ShellSelfContact",
+              "ShellContactResponse"
+            ]
+          },
+          {
+            "file": "./shell-contact",
+            "imports": [
+              "ShellSelfContact",
+              "ShellContactResponse",
+              "ShellContactPoint"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "./common",
             "imports": [
               "fields",
@@ -15993,6 +16894,48 @@
             ]
           },
           {
+            "file": "./shell-plastic",
+            "imports": [
+              "integrateSection",
+              "plasticSection",
+              "PlasticSection",
+              "ShellPlasticity",
+              "SpatialShellLayer",
+              "SpatialShellElementResponse"
+            ]
+          },
+          {
+            "file": "./shell-plastic",
+            "imports": [
+              "ShellHillYield",
+              "ShellPlasticity",
+              "ShellPlasticPoint",
+              "SpatialShellLayer",
+              "SpatialShellLayerResponse",
+              "SpatialShellSection",
+              "SpatialShellElementResponse"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./shell-reissner",
+            "imports": [
+              "chronoOrthotropic",
+              "reissnerGeometry",
+              "reissnerResponse",
+              "reissnerStiffness"
+            ]
+          },
+          {
+            "file": "./shell-reissner",
+            "imports": [
+              "ReissnerResponse"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "./nonlinear",
             "imports": [
               "InvalidDeformation"
@@ -16007,7 +16950,8 @@
               "shape",
               "Facet",
               "ShellOptions",
-              "ShellResponse"
+              "ShellElement",
+              "LayeredShellElement"
             ]
           },
           {
@@ -16033,12 +16977,23 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "ShellSelfContact",
+          "ShellContactResponse",
+          "ShellContactPoint",
           "ShellSliding",
           "ShellSlidingPoint",
           "CohesiveInterface",
           "CohesiveLaw",
           "CohesivePoint",
           "CohesiveResponse",
+          "ShellHillYield",
+          "ShellPlasticity",
+          "ShellPlasticPoint",
+          "SpatialShellLayer",
+          "SpatialShellLayerResponse",
+          "SpatialShellSection",
+          "SpatialShellElementResponse",
+          "ReissnerResponse",
           "createSpatialShell",
           "createSparseSpatialShell",
           "spatialShellRotation",
@@ -16051,12 +17006,23 @@
           "stepSparseSpatialShell"
         ],
         "reExported": [
+          "ShellSelfContact",
+          "ShellContactResponse",
+          "ShellContactPoint",
           "ShellSliding",
           "ShellSlidingPoint",
           "CohesiveInterface",
           "CohesiveLaw",
           "CohesivePoint",
-          "CohesiveResponse"
+          "CohesiveResponse",
+          "ShellHillYield",
+          "ShellPlasticity",
+          "ShellPlasticPoint",
+          "SpatialShellLayer",
+          "SpatialShellLayerResponse",
+          "SpatialShellSection",
+          "SpatialShellElementResponse",
+          "ReissnerResponse"
         ],
         "interfaces": [
           "SpatialShellOptions",
@@ -17188,6 +18154,7 @@
           "tangents",
           "pairKey",
           "deferRollingResistance",
+          "retainedMeshPatch",
           "cachedConstraintInertia",
           "mixContactPatches",
           "material",
@@ -17225,6 +18192,7 @@
           "COMBINERS",
           "pairKey",
           "deferRollingResistance",
+          "retainedMeshPatch",
           "cachedConstraintInertia",
           "mixContactPatches"
         ]
@@ -18264,6 +19232,14 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./weld-pass",
+            "imports": [
+              "WeldPass",
+              "weldPass",
+              "WeldResponse"
+            ]
+          },
+          {
             "file": "../dynamics/partition",
             "imports": [
               "takesImpulse"
@@ -18665,6 +19641,42 @@
         ],
         "functions": [
           "transmissionGeometry"
+        ]
+      },
+      "functions/src/joints/weld-pass.ts": {
+        "description": "Both reference versions reserve three colours for static endpoints and the",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../dynamics/partition",
+            "imports": [
+              "takesImpulse"
+            ]
+          },
+          {
+            "file": "../dynamics/solver",
+            "imports": [
+              "applyImpulse",
+              "rowSpeed",
+              "JointResponse",
+              "Row"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "weldPass",
+          "WeldPass"
+        ],
+        "classes": [
+          "WeldPass"
+        ],
+        "interfaces": [
+          "WeldResponse"
+        ],
+        "constants": [
+          "weldPass"
         ]
       }
     },
@@ -23084,13 +24096,15 @@
       },
       {
         "members": [
+          "functions/src/vehicle-axle.ts",
+          "functions/src/vehicle-steering.ts",
           "functions/src/vehicle-suspension.ts",
           "functions/src/vehicle.ts"
         ],
         "cycle": [
+          "functions/src/vehicle-axle.ts",
           "functions/src/vehicle-suspension.ts",
-          "functions/src/vehicle.ts",
-          "functions/src/vehicle-suspension.ts"
+          "functions/src/vehicle-axle.ts"
         ]
       }
     ]
@@ -23195,7 +24209,10 @@
         "functions/src/urdf-motor.ts",
         "functions/src/urdf-transmission.ts",
         "functions/src/urdf.ts",
+        "functions/src/vehicle-axle.ts",
+        "functions/src/vehicle-steering.ts",
         "functions/src/vehicle-suspension.ts",
+        "functions/src/vehicle-wishbone.ts",
         "functions/src/vehicle.ts",
         "functions/src/wasm-bytes.ts",
         "functions/src/wasm.ts",
@@ -23222,6 +24239,7 @@
         "functions/src/collision/jobs.ts",
         "functions/src/collision/kernels.ts",
         "functions/src/collision/kernels2d.ts",
+        "functions/src/collision/local-ray.ts",
         "functions/src/collision/narrowphase.ts",
         "functions/src/collision/offset-ray.ts",
         "functions/src/collision/planar.ts",
@@ -23283,7 +24301,11 @@
         "functions/src/continuum/plastic-quadrature.ts",
         "functions/src/continuum/plastic.ts",
         "functions/src/continuum/quadratic-tetra.ts",
+        "functions/src/continuum/shell-contact.ts",
+        "functions/src/continuum/shell-distance.ts",
+        "functions/src/continuum/shell-plastic.ts",
         "functions/src/continuum/shell-reference.ts",
+        "functions/src/continuum/shell-reissner.ts",
         "functions/src/continuum/shell-sliding.ts",
         "functions/src/continuum/shell.ts",
         "functions/src/continuum/soft-axial-overlap.ts",
@@ -23364,7 +24386,8 @@
         "functions/src/joints/settings.ts",
         "functions/src/joints/shafts.ts",
         "functions/src/joints/torque-converter.ts",
-        "functions/src/joints/transmission.ts"
+        "functions/src/joints/transmission.ts",
+        "functions/src/joints/weld-pass.ts"
       ]
     },
     {

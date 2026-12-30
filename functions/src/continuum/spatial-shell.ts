@@ -6,6 +6,14 @@ import {
   type SpatialAdd,
   type SparseSpatialSolverOptions,
 } from './spatial-linear';
+import {
+  assembleSelfContact,
+  readSelfContact,
+  validateContactSweep,
+  type ShellSelfContact,
+  type ShellContactResponse,
+} from './shell-contact';
+export type { ShellSelfContact, ShellContactResponse, ShellContactPoint } from './shell-contact';
 import { fields, finite, scalar } from './common';
 import {
   cohesiveInterfaces,
@@ -24,6 +32,30 @@ import {
   type PanelReference,
   type ReferencePoint,
 } from './shell-reference';
+import {
+  integrateSection,
+  plasticSection,
+  type PlasticSection,
+  type ShellPlasticity,
+  type SpatialShellLayer,
+  type SpatialShellElementResponse,
+} from './shell-plastic';
+export type {
+  ShellHillYield,
+  ShellPlasticity,
+  ShellPlasticPoint,
+  SpatialShellLayer,
+  SpatialShellLayerResponse,
+  SpatialShellSection,
+  SpatialShellElementResponse,
+} from './shell-plastic';
+import {
+  chronoOrthotropic,
+  reissnerGeometry,
+  reissnerResponse,
+  reissnerStiffness,
+} from './shell-reissner';
+export type { ReissnerResponse } from './shell-reissner';
 import { InvalidDeformation } from './nonlinear';
 import {
   corners,
@@ -32,7 +64,8 @@ import {
   shape,
   type Facet,
   type ShellOptions,
-  type ShellResponse,
+  type ShellElement,
+  type LayeredShellElement,
 } from './shell';
 import {
   spatialState,
@@ -49,7 +82,17 @@ import type { SolidSolverOptions } from './solid';
 /** Shell node in three dimensions. */
 export type SpatialShellNode = SpatialNode;
 /** Shell connectivity and optional reference geometry through the thickness. */
-export type SpatialShellElement = ShellOptions['elements'][number] & {
+export type SpatialShellElement = (
+  | (ShellElement & { readonly plasticity?: ShellPlasticity })
+  | (Omit<LayeredShellElement, 'layers'> & { readonly layers: readonly SpatialShellLayer[] })
+) & {
+  /** Finite rotation kinematics. Reissner uses an independent material triad on a flat panel. */
+  readonly formulation?: 'director' | 'reissner';
+  /** Positive modulus factor on the two Reissner drilling curvatures. Defaults to 0.1. */
+  readonly torqueFactor?: number;
+  /** Optional Chrono 10 orthotropic curvature and transverse shear conventions.
+   * Available on elastic Reissner laminates. */
+  readonly sectionConvention?: 'standard' | 'chrono-orthotropic';
   /** Optional stress-free through-thickness directions in global components, in corner order. */
   readonly directors?: readonly (readonly number[])[];
 };
@@ -59,6 +102,8 @@ export interface SpatialShellOptions extends Omit<ShellOptions, 'nodes' | 'eleme
   readonly nodes: readonly SpatialShellNode[];
   /** Optional damageable connections between matching panel faces. */
   readonly interfaces?: readonly CohesiveInterface[];
+  /** Automatic frictionless contact across nonincident thickened midsurfaces. */
+  readonly selfContact?: ShellSelfContact;
 }
 interface Point {
   reference?: ReferencePoint;
@@ -77,6 +122,9 @@ interface Panel {
   corners: Point[];
   ties: { gradient: number[]; values: number[]; initial?: number }[];
   elasticity: number[][];
+  plastic?: PlasticSection;
+  reissner?: true;
+  chronoOrthotropic?: true;
 }
 
 /** State of a three-dimensional shell model. */
@@ -87,25 +135,36 @@ export interface SpatialShell extends SpatialState {
   readonly pressure: Float64Array;
   readonly previousPressure: Float64Array;
   readonly interfaces: readonly CohesiveLaw[];
+  readonly selfContact?: ShellSelfContact;
   /** Accepted peak effective separation in m, four Gauss points per interface. */
   readonly separationHistory: Float64Array;
   /** If finite sliding is enabled, xyz elastic slip in m and cumulative
    * friction loss in J/m², four entries per cohesive Gauss point. */
   readonly slidingHistory: Float64Array;
+  /** Accepted plastic strains 11, 22, engineering 12 and accumulated multiplier, packed
+   * by panel, plastic ply, station (four Gauss then center), then increasing depth. */
+  readonly plasticHistory: Float64Array;
 }
 
 /** Computed response of a spatial shell. */
 export interface SpatialShellResponse {
   elastic: number;
   kinetic: number;
-  /** Cumulative cohesive and sliding dissipation in J including this trial. */
+  /** Stored energy of isotropic hardening in J, separate from elastic energy. */
+  hardening: number;
+  /** Irreversible plastic work in J, included in dissipated. */
+  plasticDissipation: number;
+  /** Trial plastic strains and multipliers without committing them to the shell. */
+  plasticHistory: Float64Array;
+  /** Cumulative plastic, cohesive and sliding dissipation in J including this trial. */
   dissipated: number;
   interfaces: CohesiveResponse[];
+  selfContact?: ShellContactResponse;
   /** Internal forces and moments in global components, before external loads. */
   internal: Float64Array;
   tangent: number[][];
   /** Local section resultants, curvature and ply stresses at the requested natural coordinates. */
-  elements: ShellResponse[];
+  elements: SpatialShellElementResponse[];
 }
 
 function quadrature(e: Facet, r: number, s: number, ref?: PanelReference): Point {
@@ -127,7 +186,7 @@ function quadrature(e: Facet, r: number, s: number, ref?: PanelReference): Point
   };
 }
 
-function panel(e: Facet, ref?: PanelReference): Panel {
+function panel(e: Facet, ref?: PanelReference, torqueFactor?: number, chrono = false): Panel {
   const gauss = corners.map(([r, s]) => quadrature(e, r / Math.sqrt(3), s / Math.sqrt(3), ref));
   const ties: Panel['ties'] = [-1, 1]
     .map((s) => shape(e, 0, s))
@@ -141,7 +200,8 @@ function panel(e: Facet, ref?: PanelReference): Panel {
       const f = weighted(tie.gradient, ref.offsets);
       tie.initial = ref.d.reduce((sum, d, i) => sum + tie.values[i]! * dot(d, f), 0);
     }
-  const elasticity = Array.from({ length: 9 }, () => new Array<number>(9).fill(0));
+  const modes = torqueFactor === undefined ? 9 : 12;
+  const elasticity = Array.from({ length: modes }, () => new Array<number>(modes).fill(0));
   for (let i = 0; i < 3; i++)
     for (let j = 0; j < 3; j++) {
       elasticity[i]![j] = e.membrane[i]![j]!;
@@ -150,9 +210,12 @@ function panel(e: Facet, ref?: PanelReference): Panel {
     }
   for (let i = 0; i < 2; i++)
     for (let j = 0; j < 2; j++) elasticity[6 + i]![6 + j] = e.transverse[i]![j]!;
-  elasticity[8]![8] = e.drilling;
+  if (torqueFactor !== undefined) reissnerStiffness(e, elasticity, torqueFactor, chrono);
+  else elasticity[8]![8] = e.drilling;
   return {
     ...(ref && { reference: ref }),
+    ...(torqueFactor !== undefined && { reissner: true as const }),
+    ...(chrono && { chronoOrthotropic: true as const }),
     section: e,
     nodes: [0, 6, 12, 18].map((i) => e.dofs[i]! / 6),
     gauss,
@@ -173,7 +236,14 @@ export interface SparseSpatialShellResponse extends Omit<SpatialShellResponse, '
 }
 type Model = SpatialShell | SparseSpatialShell;
 function initialize(options: SpatialShellOptions, sparse: boolean) {
-  fields('spatial shell', options, ['nodes', 'elements', 'gravity', 'damping', 'interfaces']);
+  fields('spatial shell', options, [
+    'nodes',
+    'elements',
+    'gravity',
+    'damping',
+    'interfaces',
+    'selfContact',
+  ]);
   const { nodes, elements } = options;
   if (!Array.isArray(nodes) || nodes.length < 4)
     throw new RangeError('Expected at least four spatial shell nodes');
@@ -182,12 +252,60 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
   if (!Array.isArray(elements) || !elements.length)
     throw new RangeError('Expected spatial shell elements');
   const panels: Panel[] = [];
+  let historySize = 0;
   const pressure = new Float64Array(elements.length);
   const state = spatialState(options, (points, mass) => {
     for (const [i, input] of elements.entries()) {
-      const { directors, ...description } = input as SpatialShellElement;
-      const e = facet(description, points, true),
-        part = panel(e, panelReference(e, points, directors));
+      const {
+        directors,
+        formulation = 'director',
+        torqueFactor,
+        sectionConvention,
+        ...description
+      } = input as SpatialShellElement;
+      if (formulation !== 'director' && formulation !== 'reissner')
+        throw new RangeError('Invalid spatial shell formulation');
+      if (formulation === 'director' && torqueFactor !== undefined)
+        throw new RangeError('torqueFactor requires Reissner kinematics');
+      // Keep the elastic facet validator strict in the linear shell model.
+      const materials: (ShellPlasticity | undefined)[] = [];
+      function elastic<T extends { readonly plasticity?: ShellPlasticity }>({
+        plasticity,
+        ...layer
+      }: T) {
+        materials.push(plasticity);
+        return layer;
+      }
+      if ('layers' in description && !Array.isArray(description.layers))
+        throw new RangeError('Expected a nonempty shell layup');
+      const bare =
+        'layers' in description
+          ? { ...description, layers: description.layers.map(elastic) }
+          : elastic(description);
+      const chrono = sectionConvention === 'chrono-orthotropic';
+      if (
+        sectionConvention !== undefined &&
+        (formulation !== 'reissner' || (!chrono && sectionConvention !== 'standard'))
+      )
+        throw new RangeError('Invalid Reissner sectionConvention');
+      if (chrono && (!('layers' in description) || materials.some((m) => m !== undefined)))
+        throw new RangeError('chrono-orthotropic requires an elastic Reissner laminate');
+      const base = facet(bare, points, true);
+      const e = chrono ? chronoOrthotropic(base) : base;
+      if (formulation === 'reissner' && (e.warped || directors !== undefined))
+        throw new RangeError(
+          'Reissner requires a flat panel without prescribed reference directors'
+        );
+      const factor =
+        formulation === 'reissner'
+          ? scalar('torqueFactor', torqueFactor === undefined ? 0.1 : torqueFactor)
+          : undefined;
+      const part = panel(e, panelReference(e, points, directors), factor, chrono);
+      const laws = plasticSection(e, materials, historySize);
+      if (laws) {
+        part.plastic = laws;
+        historySize = laws.end;
+      }
       panels.push(part);
       if (input.pressure !== undefined) pressure[i] = scalar('pressure', input.pressure, 'finite');
       for (const p of part.gauss)
@@ -198,12 +316,21 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
         }
     }
   });
+  const cohesive = cohesiveInterfaces(options.interfaces, panels, state.rest);
+  const contact =
+    options.selfContact === undefined
+      ? undefined
+      : readSelfContact(options.selfContact, panels.length);
+  if (contact && cohesive.interfaces.some((c) => c.sliding))
+    throw new RangeError('Choose either automatic shell selfContact or explicit interface sliding');
   return {
     ...state,
-    ...cohesiveInterfaces(options.interfaces, panels, state.rest),
+    ...cohesive,
+    ...(contact && { selfContact: contact }),
     elements: panels,
     pressure,
     previousPressure: new Float64Array(pressure.length),
+    plasticHistory: new Float64Array(historySize),
   };
 }
 
@@ -318,6 +445,15 @@ function geometry(s: Model, e: Panel, u: Float64Array, q: Float64Array) {
         'Collapsed or inverted spatial shell, or excessive relative director rotation'
       );
   }
+  if (e.reissner)
+    return {
+      x,
+      a,
+      b,
+      d,
+      ties: [],
+      reissner: reissnerGeometry(e.section, e.ties, x, rotations, e.chronoOrthotropic),
+    };
   const ties = e.ties.map((t) => {
     const cov = field();
     director(cov, t.gradient, t.values, weighted(t.gradient, x), d);
@@ -362,7 +498,8 @@ function materialStrains(data: Field[], ref: ReferencePoint) {
   correct(data[5]!, 1, dx);
 }
 
-function strains(p: Point, { x, a, b, d, ties }: ReturnType<typeof geometry>) {
+function strains(p: Point, { x, a, b, d, ties, reissner }: ReturnType<typeof geometry>) {
+  if (reissner) return reissner(p);
   const { dx, dy, n: values } = p;
   const fx = weighted(dx, x),
     fy = weighted(dy, x);
@@ -397,25 +534,48 @@ function element(
   panel: Panel,
   geo: ReturnType<typeof geometry>,
   internal: Float64Array,
-  add: SpatialAdd
+  add: SpatialAdd,
+  old: Float64Array,
+  next: Float64Array
 ) {
   const force = new Float64Array(n),
     k = new Float64Array(n * n);
   const g = new Float64Array(n);
-  let energy = 0;
-  for (const p of panel.gauss) {
+  let energy = 0,
+    hardening = 0,
+    dissipated = 0;
+  const stations: NonNullable<SpatialShellElementResponse['stations']> = [];
+  for (const [station, p] of panel.gauss.entries()) {
     const data = strains(p, geo);
+    const trial =
+      panel.plastic &&
+      integrateSection(
+        panel.section,
+        panel.plastic,
+        panel.elasticity,
+        data.map((c) => c.value),
+        station,
+        old,
+        next
+      );
+    if (trial) {
+      const [r, s] = corners[station]!;
+      stations.push({ ...trial.response, r: r / Math.sqrt(3), s: s / Math.sqrt(3) });
+      energy += p.jacobian * trial.elastic;
+      hardening += p.jacobian * trial.hardening;
+      dissipated += p.jacobian * trial.dissipated;
+    }
     for (const [i, component] of data.entries()) {
       // Stress times the strain Hessian supplies the geometric stiffness.
       g.fill(0);
-      let stress = 0;
+      let stress = trial ? trial.stress[i]! * p.jacobian : 0;
       for (const [j, other] of data.entries()) {
-        const c = p.jacobian * panel.elasticity[i]![j]!;
+        const c = p.jacobian * (trial?.tangent[i]?.[j] ?? panel.elasticity[i]![j]!);
         if (c === 0) continue;
-        stress += c * other.value;
+        if (!trial) stress += c * other.value;
         for (let a = 0; a < n; a++) g[a]! += c * other.g[a]!;
       }
-      energy += 0.5 * component.value * stress;
+      if (!trial) energy += 0.5 * component.value * stress;
       for (let a = 0; a < n; a++) {
         const grad = component.g[a]!;
         force[a]! += stress * grad;
@@ -438,7 +598,7 @@ function element(
     internal[i]! += force[a]!;
     for (const [b, j] of dofs.entries()) add(i, j, k[a * n + b]!);
   }
-  return energy;
+  return { energy, hardening, dissipated, stations };
 }
 
 function assemble(
@@ -454,16 +614,47 @@ function assemble(
     throw new RangeError('Outside spatial shell');
   const size = s.mass.length,
     internal = new Float64Array(size);
+  const plasticHistory = finite(s.plasticHistory).slice();
   let elastic = 0,
-    dissipated = 0;
+    hardening = 0,
+    plasticDissipation = 0;
   const directors: number[][][] = [];
-  const elements = s.elements.map((e) => {
+  const elements = s.elements.map((e): SpatialShellElementResponse => {
     const geo = geometry(s, e, displacement, rotation);
     directors.push(geo.d);
-    elastic += element(e, geo, internal, add);
+    const result = element(e, geo, internal, add, s.plasticHistory, plasticHistory);
+    elastic += result.energy;
+    hardening += result.hardening;
+    plasticDissipation += result.dissipated;
+    if (e.plastic) {
+      const v = strains(e.center, geo).map((c) => c.value);
+      // A separate diagnostic path avoids spatial interpolation of yielded states.
+      const center = integrateSection(
+        e.section,
+        e.plastic,
+        e.elasticity,
+        v,
+        4,
+        s.plasticHistory,
+        plasticHistory
+      );
+      const selected =
+        r === 0 && t === 0
+          ? center.response
+          : result.stations.find((p) => Math.abs(p.r - r) < 1e-14 && Math.abs(p.s - t) < 1e-14);
+      if (!selected)
+        throw new RangeError('Plastic shell response requires the center or a Gauss station');
+      return { ...selected, stations: result.stations };
+    }
     const station = r === 0 && t === 0 ? e.center : quadrature(e.section, r, t, e.reference);
     const v = strains(station, geo).map((c) => c.value);
-    return resultants(e.section, v.slice(0, 3), v.slice(3, 6), v.slice(6, 8));
+    const section = resultants(e.section, v.slice(0, 3), v.slice(3, 6), v.slice(6, 8));
+    if (e.reissner)
+      return {
+        ...section,
+        reissner: reissnerResponse(section, v, e.elasticity, e.chronoOrthotropic),
+      };
+    return section;
   });
   if (!s.separationHistory.every((v) => Number.isFinite(v) && v >= 0))
     throw new RangeError('Invalid cohesive separation history');
@@ -472,6 +663,7 @@ function assemble(
     for (let i = 3; i < s.slidingHistory.length; i += 4)
       if (s.slidingHistory[i]! < 0) throw new RangeError('Invalid friction loss');
   }
+  let dissipated = plasticDissipation;
   const interfaces = s.interfaces.map((law, i) => {
     const response = assembleCohesive(
       law,
@@ -482,20 +674,42 @@ function assemble(
       s,
       i,
       internal,
-      add
+      add,
+      !!s.selfContact
     );
     elastic += response.elastic;
     dissipated += response.dissipated;
     return response;
   });
+  const selfContact =
+    s.selfContact && assembleSelfContact(s, s.selfContact, displacement, interfaces, internal, add);
+  if (selfContact) elastic += selfContact.elastic;
   const kinetic = s.velocity.reduce((sum, v, i) => sum + 0.5 * s.mass[i]! * v * v, 0);
   finite(internal);
-  if (!Number.isFinite(elastic) || !Number.isFinite(kinetic) || !Number.isFinite(dissipated))
+  finite(plasticHistory);
+  if (
+    !Number.isFinite(hardening) ||
+    !Number.isFinite(elastic) ||
+    !Number.isFinite(kinetic) ||
+    !Number.isFinite(dissipated)
+  )
     throw new RangeError('Non-finite spatial shell response');
-  return { elastic, kinetic, dissipated, internal, elements, interfaces };
+  return {
+    elastic,
+    kinetic,
+    hardening,
+    plasticDissipation,
+    plasticHistory,
+    dissipated,
+    internal,
+    elements,
+    interfaces,
+    ...(selfContact && { selfContact }),
+  };
 }
 
-/** Evaluate the shell response for the current state. */
+/** Evaluate the shell response without advancing history. Plastic panels allow the
+ * center and the four Gauss stations (r, t = ±1/√3) as query coordinates. */
 export function spatialShellResponse(
   s: SpatialShell,
   displacement = s.displacement,
@@ -507,7 +721,8 @@ export function spatialShellResponse(
   return { ...assemble(s, displacement, rotation, matrix.add, r, t), tangent: matrix.finish() };
 }
 
-/** Assemble the shell response and sparse tangent matrix. */
+/** Assemble the shell response and sparse tangent matrix without advancing history.
+ * With plastic plies, query the center or one of the four Gauss stations. */
 export function sparseSpatialShellResponse(
   s: SparseSpatialShell,
   displacement = s.displacement,
@@ -557,16 +772,17 @@ export function spatialShellPressure(s: Model, displacement = s.displacement) {
   return pressureLoad(s, displacement, 1);
 }
 
-function law(s: Model): SpatialLaw<ShellResponse> {
+function law(s: Model): SpatialLaw<SpatialShellElementResponse> {
   finite(s.pressure);
   finite(s.previousPressure);
   const active = s.pressure.some(Boolean) || s.previousPressure.some(Boolean);
-  // Trial evaluations use only the last converged substep's damage. Keep the
+  // Trial evaluations use only the last converged substep's history. Keep the
   // working history private until the entire load or time interval succeeds.
   const work = {
     ...s,
     separationHistory: s.separationHistory.slice(),
     slidingHistory: s.slidingHistory.slice(),
+    plasticHistory: s.plasticHistory.slice(),
   };
   return {
     residualOnly: !!s.slidingHistory.length,
@@ -574,7 +790,12 @@ function law(s: Model): SpatialLaw<ShellResponse> {
       const response = assemble(work, u, q, add);
       return {
         ...response,
+        // The incremental potential includes recoverable hardening energy.
+        elastic: response.elastic + response.hardening,
         accept: () => {
+          if (work.selfContact)
+            validateContactSweep(work, work.selfContact, u, response.interfaces);
+          work.plasticHistory.set(response.plasticHistory);
           work.displacement = u;
           work.rotation = q;
           for (const [i, link] of response.interfaces.entries())
@@ -596,6 +817,7 @@ function law(s: Model): SpatialLaw<ShellResponse> {
     commit() {
       s.separationHistory.set(work.separationHistory);
       s.slidingHistory.set(work.slidingHistory);
+      s.plasticHistory.set(work.plasticHistory);
       s.previousPressure.set(s.pressure);
     },
   };

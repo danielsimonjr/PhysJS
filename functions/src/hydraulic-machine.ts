@@ -21,6 +21,8 @@ export interface HydraulicMachineOptions {
 /** Prescribed shaft motion for stepHydraulicNetwork. */
 export interface HydraulicMachineMotion {
   readonly options: HydraulicMachineOptions;
+  /** Metered hose inlet or cylinder rail (default). Coincident without a hose. */
+  readonly port?: 'inlet' | 'rail';
   /** Speed of the rotor relative to its housing in rad/s. */
   readonly speed: number;
 }
@@ -30,6 +32,8 @@ export interface HydraulicMachine {
   /** Continuous hinge or revolute, with body A the housing and B the rotor. */
   readonly shaft: JointHandle;
   readonly options: HydraulicMachineOptions;
+  /** Metered hose inlet or cylinder rail (default). Coincident without a hose. */
+  readonly port?: 'inlet' | 'rail';
 }
 
 /** A machine bound to a named rotary joint in a scenario. */
@@ -37,13 +41,15 @@ export interface ScenarioHydraulicMachine {
   readonly id: string;
   readonly shaft: string;
   readonly options: HydraulicMachineOptions;
+  /** Metered hose inlet or cylinder rail (default). Coincident without a hose. */
+  readonly port?: 'inlet' | 'rail';
 }
 
 export interface HydraulicMachineReport {
   /** Relative angular speed, rad/s, and signed displacement, m³/rad. */
   speed: number;
   displacement: number;
-  /** Rail pressure minus tank pressure, Pa. */
+  /** Local port pressure minus tank pressure, Pa. */
   pressureDrop: number;
   /** Net flow into rail, and internal leakage toward tank, m³/s. */
   flow: number;
@@ -100,12 +106,18 @@ export function hydraulicMachineResponse(
   return report;
 }
 
+function checkPort(port: HydraulicMachine['port']) {
+  if (port !== undefined && port !== 'inlet' && port !== 'rail')
+    throw new RangeError('invalid hydraulic machine port');
+}
+
 /** Absorb the linear leakage into the implicit pressure equation. */
 export function machineInlet(motions: readonly HydraulicMachineMotion[], pressureDrop: number) {
   let inflow = 0,
     conductance = 0;
   for (const motion of motions) {
-    fields('hydraulic machine motion', motion, ['options', 'speed']);
+    fields('hydraulic machine motion', motion, ['options', 'speed', 'port']);
+    checkPort(motion.port);
     const { displacement, leakage } = machineSettings(motion.options);
     conductance += leakage;
     inflow +=
@@ -115,7 +127,8 @@ export function machineInlet(motions: readonly HydraulicMachineMotion[], pressur
 }
 
 export function bindMachine(world: World, machine: HydraulicMachine, active = true) {
-  fields('hydraulic machine', machine, ['shaft', 'options']);
+  fields('hydraulic machine', machine, ['shaft', 'options', 'port']);
+  checkPort(machine.port);
   const { shaft, options } = machine;
   machineSettings(options);
   const { position } = rotaryPort(world, shaft);
@@ -123,7 +136,7 @@ export function bindMachine(world: World, machine: HydraulicMachine, active = tr
   if (active && (!isBodyEnabled(world, bodyA) || !isBodyEnabled(world, bodyB)))
     throw new RangeError('disabled hydraulic machine body');
   const axis = directionToWorld(bodyPose(world, bodyA), localAxisA);
-  return { shaft, options, bodyA, bodyB, axis, position };
+  return { shaft, options, port: machine.port ?? 'rail', bodyA, bodyB, axis, position };
 }
 
 export function resolveMachines(
@@ -136,14 +149,14 @@ export function resolveMachines(
     settings,
     specs.map((s) => s.id)
   );
-  return specs.map(({ id, shaft, options, ...extra }) => {
+  return specs.map(({ id, shaft, options, port = 'rail', ...extra }) => {
     fields('scenario hydraulic machine', extra, []);
     const handle = joints.get(shaft);
     if (handle === undefined) throw new RangeError('unknown hydraulic machine shaft ' + shaft);
     if (Object.hasOwn(settings, id)) {
       const setting = scalar('machine setting', settings[id], 'finite');
-      return { shaft: handle, options: { ...options, setting } };
+      return { shaft: handle, port, options: { ...options, setting } };
     }
-    return { shaft: handle, options };
+    return { shaft: handle, port, options };
   });
 }

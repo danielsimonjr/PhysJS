@@ -401,6 +401,7 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
     throw new RangeError('checkpoint hydraulic rail changed');
   const machines = resolveMachines(scene.joints, scene.scenario.hydraulicMachines);
   for (const m of machines) bindMachine(scene.world, m, false);
+  if (rail?.options.hose && !rail.state.hose) throw new RangeError('missing hydraulic hose state');
   if (rail) checkRail([...scene.hydraulics.values()], rail, machines.length);
   const shellTires = tireStates(scene);
   const fluid = fluidState(scene);
@@ -447,6 +448,8 @@ export function restoreScenario(data: ArrayBuffer | Uint8Array): LoadedScenario 
     throw new RangeError('checkpoint hydraulic rail mismatch');
   if (scene.hydraulicRail) {
     const rail = scene.hydraulicRail;
+    if (rail.options.hose && !saved.hydraulicRail?.hose)
+      throw new RangeError('missing hydraulic hose state');
     const machines = resolveMachines(scene.joints, scene.scenario.hydraulicMachines);
     for (const m of machines) bindMachine(scene.world, m, false);
     checkRail(

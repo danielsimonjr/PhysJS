@@ -612,12 +612,19 @@ function build(scenario: Scenario): LoadedScenario {
       hydraulics.size
     );
   const rail = scenario.hydraulicRail;
+  let hydraulicRail: LoadedScenario['hydraulicRail'];
   if (machines.size && !rail) throw new RangeError('hydraulic machines require a rail');
   for (const m of resolveMachines(joints, scenario.hydraulicMachines)) bindMachine(world, m, false);
   if (rail !== undefined) {
     requireRecord('hydraulic rail', rail);
     rejectUnknownKeys('hydraulic rail', rail, new Set(['options', 'state']));
-    checkRail([...hydraulics.values()], rail, machines.size);
+    const { hose } = checkRail([...hydraulics.values()], rail, machines.size);
+    // Materialize even a quiescent line so a truncated restart cannot
+    // silently reset a travelling pressure wave to uniform conditions.
+    const state = hose
+      ? { ...rail.state, hose: { pressures: hose.p, flows: hose.q } }
+      : structuredClone(rail.state);
+    hydraulicRail = { options: rail.options, state };
   }
   const shellTires = new Map<string, ShellTire>();
   const tireKeys = new Set(['id', 'rim', 'options']);
@@ -707,7 +714,7 @@ function build(scenario: Scenario): LoadedScenario {
     joints,
     controllers,
     hydraulics,
-    ...(rail && { hydraulicRail: { options: rail.options, state: structuredClone(rail.state) } }),
+    ...(hydraulicRail && { hydraulicRail }),
     shellTires,
     softBodies,
     softSkins,

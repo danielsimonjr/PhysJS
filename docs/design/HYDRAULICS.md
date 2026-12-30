@@ -101,7 +101,7 @@ The command is clamped to [−1, 1]. Positive spool connects pump to rail, negat
 
 ### Volume and energy
 
-The rail report gives `pumpFlow` from pump to rail, `drainFlow` from rail to tank, `flow` equal to their difference, `demandFlows` toward each actuator in drive order, their sum `demand` and discharge `reliefFlow`, all in m³/s. Negative demand returns oil. All these rates use the same pressure and spool solution. Chamber `linkInflows` count only explicit cross-links. Check `C × (pEnd − pStart) / dt = flow + machineFlow − demand − reliefFlow`. Use zero for `machineFlow` when no rotary machines are attached. The reported `pressureRate` uses this net inflow and `spoolRate` is the final spool derivative.
+The rail report gives `pumpFlow` from pump to rail, `drainFlow` from rail to tank, `flow` equal to their difference, `demandFlows` toward each actuator in drive order, their sum `demand` and discharge `reliefFlow`, all in m³/s. Negative demand returns oil. All these rates use the same pressure and spool solution. Chamber `linkInflows` count only explicit cross-links. Without a distributed hose check `C × (pEnd − pStart) / dt = flow + machineFlow − demand − reliefFlow`. Use zero for `machineFlow` when no rotary machines are attached. The reported `pressureRate` uses this net inflow and `spoolRate` is the final spool derivative.
 
 Power uses tank pressure as the reference. `pumpPower` is signed input from the fixed supply. Add the hydraulic power of each machine to this input. `deliveryPower` is signed output to the cylinder valves and `valvePower` and `reliefPower` are losses in the inlet and rail relief. These losses exclude the actuator valves and cross-links. For tank-relative pressure P, storage is C P² / 2. Over one backward Euler step, input minus delivery and losses times dt equals the storage change plus C (ΔP)² / 2. This last term is numerical dissipation. The [tests](../../functions/tests/hydraulic-rail.test.ts) check this balance with reverse pump work and simultaneous charge and drain exposure.
 
@@ -125,7 +125,7 @@ At matching implicit steps, PhysJS differed from Chrono by less than 0.0002 Pa a
 | Exact endpoint | < 2e−14 | 38.57 kPa | 65.3 µL | 994 N |
 | Average opening | < 2e−14 | 18.11 kPa | 8.05 µL | 1022 N |
 
-The averaged opening reduced the pressure and volume errors in this case. Peak cylinder force still requires timestep refinement. The model represents a single lumped volume with a fixed-pressure upstream source. The separate shaft ports below add pump torque. The model omits line wave propagation, vapor formation, flow saturation beyond the valve law and thermal feedback. Pressures use a common gauge and can cross the return pressure.
+The averaged opening reduced the pressure and volume errors in this case. Peak cylinder force still requires timestep refinement. This example uses a single lumped volume with a fixed-pressure upstream source. The separate shaft ports below add pump torque. The optional [delivery hose](#pressure-waves-in-a-delivery-hose) adds pressure waves. The model omits vapor formation, flow saturation beyond the valve law and thermal feedback. Pressures use a common gauge and can cross the return pressure.
 
 ## Shaft-driven pumps and motors
 
@@ -161,11 +161,11 @@ Add a `hydraulicMachines` array of `{ id, shaft, options }` to a JSON or YAML sc
 | `leakage` | Nonnegative internal conductance G in m³/(s Pa), default zero. |
 | `damping` | Nonnegative relative shaft drag b in N m s/rad, default zero. |
 
-Let D be displacement times setting, P be rail pressure above tank and ω be rotor speed relative to the housing. Net flow into the rail is `Q = D ω − G P`. Rotor torque is `T = −D P − b ω`. At positive pressure and speed, positive D pumps and negative D drives the shaft. Leakage and drag persist in neutral. Signed `shaftPower = −T ω` equals `hydraulicPower = P Q` plus `leakagePower = G P²` and `dragPower = b ω²`, all in W.
+Let D be displacement times setting, P be local port pressure above tank and ω be rotor speed relative to the housing. Net flow into the rail is `Q = D ω − G P`. Rotor torque is `T = −D P − b ω`. At positive pressure and speed, positive D pumps and negative D drives the shaft. Leakage and drag persist in neutral. Signed `shaftPower = −T ω` equals `hydraulicPower = P Q` plus `leakagePower = G P²` and `dragPower = b ω²`, all in W.
 
 - For a single operating point call `hydraulicMachineResponse(options, speed, pressureDrop)`. For prescribed speeds call `stepHydraulicNetwork(cylinders, links, dt, rail, [{ options, speed }])`. Read `out.rail.machines` in argument order.
 - For coupled dynamics call `stepHydraulicWorld(world, drives, dt, { rail, machines: [{ shaft, options }] })` with a live joint handle created with `continuousAngle: true`. Read `out.machines` in argument order. The scenario call returns a map by machine ID. Each entry includes fluid quantities, scalar `appliedTorque`, world `torqueOnB` in N m and `terminalSpeed` in rad/s. The flow uses the measured angle change divided by dt. This accounts for position targets that end at rest.
-- Every circuit needs a rail. If it has no cylinders, pass empty cylinder and link arrays and specify both `supply` and `tank` in rail options. With cylinders, these pressures default to the common cylinder values and must agree if specified. The machines connect in parallel with the metered inlet. Leave both its initial spool and command at zero for an isolated drive.
+- Every circuit needs a rail. If it has no cylinders, pass empty cylinder and link arrays and specify both `supply` and `tank` in rail options. With cylinders, these pressures default to the common cylinder values and must agree if specified. By default the machines connect in parallel with the metered inlet. Leave both its initial spool and command at zero for an isolated drive.
 - Newton solves cylinder forces and machine torques together. The largest absolute difference between applied and fluid torque is `torqueResidual`, bounded by `torqueTolerance` (default 1e−9 N m). Each extra machine adds a trial rigid step per Newton iteration. Keep relative travel and terminal speed times dt below π radians per step. Shorten dt for rapid changes of axis or drive ratio. Removed joints and disabled bodies prevent a coupled step. Failed steps preserve the previous loads, motion and pressure. The checkpoint stores the shaft states and rail, with no separate rotor state.
 
 ### Chrono shaft control
@@ -176,7 +176,69 @@ A `ChShaftsTorsionSpringDamper` spring from that shaft to a leakage shaft repres
 
 Case 0 holds settings at +1 and −1 with no drag or leakage. Case 1 adds the example losses. Case 2 applies the example settings above. All use the same applied loads for 48 ms. At 1, 4 and 16 kHz, both PhysJS steppers matched the corresponding controls within 0.00258 Pa, 3.55e−8 rad/s, 5.79e−8 N m and 4.26e−13 m³/s. The discrete energy check includes changes in shaft kinetic energy and compressed oil energy, leakage, drag and backward Euler dissipation. Its largest residual was 7.77e−11 J per step. The [tests](../../functions/tests/hydraulic-machine.test.ts) also cover a clutch brake, housing momentum, prescribed rotor motion, linked struts and relief.
 
-The same-step agreement measures the discrete equations. At 48 ms in case 2, rail pressure rose from 5.56063 MPa at 1 kHz to 5.59499 MPa at 4 kHz and 5.60370 MPa at 16 kHz. Refine dt when pressure peaks matter. The control is a mechanical analogue. It cannot validate measured pump efficiency, swashplate servo dynamics or cavitation. The model assumes instantaneous displacement commands, constant leakage and drag coefficients, a single compliant line and a fixed return reservoir.
+The same-step agreement measures the discrete equations. At 48 ms in case 2, rail pressure rose from 5.56063 MPa at 1 kHz to 5.59499 MPa at 4 kHz and 5.60370 MPa at 16 kHz. Refine dt when pressure peaks matter. The control is a mechanical analogue. It cannot validate measured pump efficiency, swashplate servo dynamics or cavitation. The model assumes instantaneous displacement commands, constant leakage and drag coefficients and a fixed return reservoir.
+
+## Pressure waves in a delivery hose
+
+The [8 m hose example](../../examples/hydraulic-hose.yaml) puts the pump at the inlet and the motor at the cylinder rail. A pressure wave takes 8 ms to traverse the line. At 16 ms the pump is turning backwards and its port is below tank pressure, while the motor port is still about 1.94 MPa above tank.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { applyTorque, loadScenario, stepScenarioHydraulics } from '@danielsimonjr/physjs';
+
+const s = loadScenario(readFileSync('examples/hydraulic-hose.yaml', 'utf8'), 'yaml');
+let heat = 0;
+for (let i = 0; i < 256; i++) {
+  const ms = i / 8;
+  applyTorque(s.world, s.bodies.get('input')!, [ms < 4 ? 12 : ms < 20 ? -48 : 30]);
+  applyTorque(s.world, s.bodies.get('output')!, [ms < 16 ? -3 : 5]);
+  const r = stepScenarioHydraulics(s, {}, 1 / 8000, { railCommand: 0 }).rail!;
+  heat += r.hose!.lossPower / 8000;
+  if (i === 127) {
+    console.log(r.hose!.inletPressure / 1e6, r.next.pressure / 1e6); // 4.1523, 6.9406 MPa
+  }
+}
+console.log(heat); // viscous loss in J
+```
+
+Set `hydraulicRail.options.hose` to a `HydraulicHoseOptions` object. The inlet spool now connects the fixed supply and tank to the first hose node. All cylinders and the rail relief valve remain on the last node. Put `port: 'inlet'` or `port: 'rail'` (default) alongside `options` in each machine description, including prescribed motions. Without a hose both ports share the same pressure. A hose can also operate without machines or cylinders. Supply both reservoir pressures on the rail in that case and use `stepHydraulicNetwork([], [], dt, rail)`.
+
+| Hose option | Meaning |
+| --- | --- |
+| `length`, `diameter` | Positive length and internal diameter in m. |
+| `sections` | Integer from 1 to 65536. A single section is a fluid inertance with two compliant ends. |
+| `density`, `bulk` | Fluid density in kg/m³ (default 850), effective bulk modulus K in Pa (default 1.5e9). Include wall compliance in K. |
+| `viscosity` | Dynamic viscosity in Pa s for laminar resistance, default zero. |
+| `inletVolume` | Extra inlet volume in m³ at hose bulk modulus, default zero. The outlet uses rail volume and rail bulk modulus. |
+
+For N sections supply N values in each of `state.hose.pressures` and `state.hose.flows`. Pressure runs from the inlet through the last interior node in Pa. The outlet pressure remains `state.pressure`. Flow is signed toward the outlet in m³/s. Omit the whole hose state to start at uniform rail pressure and zero flow. Direct calls return the new state in `rail.next`. Loaded JSON and YAML scenarios materialize the two arrays and update them together with the world. A checkpoint requires all of them, even during an apparently steady interval.
+
+### Flow and energy balance
+
+`hydraulicHoseProperties(options)` gives wave speed c = √(K/ρ), characteristic impedance Z = ρc/A and transit time length / c, where A is bore area. For section length h the solver uses compliance C = Ah/K, inertance M = ρh/A and viscosity-dependent resistance R = 8πμh/A². At each section, `M ΔQ / dt + R Q = pLeft − pRight`. At each interior node, `C Δp / dt = QLeft − QRight`. Both use backward Euler. Each endpoint adds C/2 to its external volume compliance. The solver eliminates interior nodes by tridiagonal reduction, solves both end pressures with the existing nonlinear valves, links and mechanical loads, then recovers the pressure and flow arrays. Eliminating and recovering the line takes O(N) work per trial.
+
+Use the following balances with `line = rail.hose`. All flows are signed, including reversals. The first and last section flows differ during compression.
+
+- Inlet accumulation equals `rail.flow + line.inletMachineFlow − line.inletFlow` in m³/s.
+- Outlet accumulation equals `line.outletFlow + line.railMachineFlow − rail.demand − rail.reliefFlow` in m³/s.
+- `line.storedEnergy` in J sums kinetic energy M Q²/2 and compression energy Cᵢ Pᵢ²/2 relative to tank, including both terminal volumes. Over a step, pump input plus net hydraulic machine power minus cylinder delivery, inlet valve losses, relief losses and `line.lossPower`, all in W, times dt equals the increase in stored energy plus `line.numericalLoss`. Only `lossPower` counts viscous heat from the line. The numerical term in J uses M (ΔQ)²/2 and Cᵢ (ΔPᵢ)²/2.
+
+### Independent controls and resolution
+
+The [153 recorded samples](../../functions/tests/fixtures/chrono-hydraulic-hose.csv) come from a mechanical analogue in Chrono 10.0.0. Use `ChSystemSMC`, sparse LU and implicit Euler. Place one `ChShaft` of inertia M U² per fluid section between the input and output shafts, with U = 4e−6 m³/rad. Consecutive shafts exchange torque through `ChShaftsTorsionSpringDamper` springs of stiffness U²/Cᵢ. The angular difference times U/Cᵢ gives pressure above tank. Section speed times U gives flow. Each viscous damper of strength R U² acts against an inertial support of 1e8 kg m². The two physical rotor inertias are 0.003 and 0.005 kg m². Use the example torques and initial states. Mode 0 is inviscid at 8 kHz. Mode 1 uses 0.15 Pa s at 8 and 16 kHz. Each has 4, 8 and 16 section runs. Record step 1 and every 2 ms through 32 ms.
+
+Across all nine matched runs, peak absolute sample differences were 0.000784 Pa at any of the three pressure probes, 4.53e−13 m³/s at the flow probes, 2.97e−9 rad/s and 3.15e−9 N m on the two shafts. The largest step energy residual including both shafts was 1.64e−11 J. The [tests](../../functions/tests/hydraulic-hose.test.ts) also eliminate the two shaft inertias analytically and compare all samples. Actual peak delivery pressure in PhysJS for the viscous 16-section run was 7.0362 MPa at 8 kHz and 7.0849 MPa at 16 kHz.
+
+To check propagation independently, use the same geometry without viscosity or extra inlet volume and reduce the rail volume to 1e−12 m³. Place a right-moving pressure pulse of 100 kPa times cos⁴(2π(x/L − 1/4)) on the first half of the tube and zero elsewhere, relative to the 5 MPa tank. Initialize flow at section centers to local pulse pressure divided by Z. Shut both ends and use dt = transit time / N². The incoming pulse and its reflection add to 200 kPa above tank at the outlet at 6 ms. The reflected pulse reaches the midpoint at 10 ms with reversed flow.
+
+| N | Outlet peak above tank | Peak error | Arrival delay | Largest pressure error over 12 ms at outlet |
+| ---: | ---: | ---: | ---: | ---: |
+| 16 | 158.440 kPa | −20.78% | 281.25 µs | 55.014 kPa |
+| 32 | 188.694 kPa | −5.65% | 85.94 µs | 18.705 kPa |
+| 64 | 197.119 kPa | −1.44% | 23.44 µs | 4.962 kPa |
+| 128 | 199.278 kPa | −0.36% | 5.86 µs | 1.260 kPa |
+
+A neutral machine with leakage G provides a resistive termination. The exact pressure reflection coefficient is (1 − G Z)/(1 + G Z). At 128 sections, measured midpoint reflections relative to incident amplitude were +0.99398, −0.00059 and −0.49744 for G Z = 0, 1 and 3, against +1, 0 and −0.5. Coarse cells disperse the wave and backward Euler attenuates high frequencies. Refine both space and time for pressure peaks. The model covers one straight uniform line, small compressibility changes and linear drag. It omits moving pipe walls, branches along the hose, turbulent and frequency-dependent drag, vapor cavities and wave propagation down the tank return.
 
 ## Cross-linked suspension
 

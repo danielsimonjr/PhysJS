@@ -89,7 +89,7 @@ export function stepHydraulicWorld(
   if (!Array.isArray(machines)) throw new TypeError('expected hydraulic machines array');
   if (machines.length && options.rail === undefined)
     throw new RangeError('hydraulic machines require a rail');
-  if (!Array.isArray(drives) || (!drives.length && !machines.length))
+  if (!Array.isArray(drives) || (!drives.length && !machines.length && !options.rail?.options.hose))
     throw new RangeError('expected at least one hydraulic drive');
   // Reject malformed cross-connections before invoking a user stepper.
   if (options.links !== undefined) linkEdges(links, drives.length);
@@ -161,12 +161,12 @@ export function stepHydraulicWorld(
     // The delivered oil volume follows the actual rotation, including
     // position-driven shafts whose terminal velocity is zero.
     const endShafts = shafts.map(({ shaft }) => getJointCoordinate(trial, shaft));
-    const rotating = shafts.map(({ position, options }, i) => {
+    const rotating = shafts.map(({ position, options, port }, i) => {
       const end = endShafts[i]!;
       const angle = end.position - position;
       const roundoff = 32 * Number.EPSILON * (1 + Math.abs(position) + Math.abs(end.position));
       const speed = Math.abs(angle - end.speed * dt) <= roundoff ? end.speed : angle / dt;
-      return { options, speed };
+      return { options, speed, port };
     });
     const network = stepHydraulicNetwork(cylinders, links, dt, options.rail, rotating);
     const results = network.results.map((result, i) => ({
@@ -214,11 +214,12 @@ export function stepHydraulicWorld(
     evaluate([
       ...bindings.map((b) => b.force),
       ...shafts.map(
-        ({ options: machine, shaft }) =>
+        ({ options: machine, shaft, port }) =>
           hydraulicMachineResponse(
             machine,
             getJointCoordinate(world, shaft).speed,
-            options.rail!.state.pressure - connected!.tank
+            ((port === 'inlet' ? connected!.hose?.p[0] : undefined) ??
+              options.rail!.state.pressure) - connected!.tank
           ).torque
       ),
     ]);

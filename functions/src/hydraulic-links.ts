@@ -131,6 +131,8 @@ export interface ChamberEquation {
   valve: Orifice;
   /** An inlet spool can expose both reservoirs in one reversal step. */
   drain?: { head: number; port: Orifice };
+  /** Off-diagonal term retained after eliminating a delivery hose. */
+  peer?: { node: number; reference: number; conductance: number };
   relief: { threshold: number; conductance: number } | undefined;
 }
 
@@ -153,7 +155,7 @@ export function solveLinks(
   function evaluate(p: number[]) {
     const jacobian = nodes.map(() => new Array<number>(nodes.length).fill(0));
     const inflows = p.map(() => 0);
-    const terms = nodes.map(({ base, factor, head, valve, drain, relief }, i) => {
+    const terms = nodes.map(({ base, factor, head, valve, drain, relief, peer }, i) => {
       const pressure = p[i]!,
         dp = pressure - head;
       const open = relief && pressure > relief.threshold;
@@ -168,6 +170,12 @@ export function solveLinks(
         (Math.abs(pressure) + Math.abs(base)) / factor +
         derivative * (Math.abs(pressure) + Math.abs(head)) +
         vent * Math.abs(pressure);
+      if (peer) {
+        const other = p[peer.node]!;
+        jacobian[i]![peer.node]! -= peer.conductance;
+        residual -= peer.conductance * (other - peer.reference);
+        scale += peer.conductance * (Math.abs(other) + Math.abs(peer.reference));
+      }
       if (drain) {
         const drop = pressure - drain.head;
         const gain = slope(drop, drain.port);

@@ -23,6 +23,12 @@ import {
   valveSettings,
   type HydraulicRailDrive,
 } from './hydraulic-rail';
+export {
+  hydraulicHoseProperties,
+  type HydraulicHoseOptions,
+  type HydraulicHoseState,
+  type HydraulicHoseReport,
+} from './hydraulic-hose';
 import type { HydraulicMachineMotion } from './hydraulic-machine';
 export {
   hydraulicMachineResponse,
@@ -368,7 +374,7 @@ export function stepHydraulicNetwork(
   if (!Array.isArray(machines)) throw new TypeError('expected hydraulic machine motions array');
   if (machines.length && rail === undefined)
     throw new RangeError('hydraulic machines require a rail');
-  if (!Array.isArray(cylinders) || (!cylinders.length && !machines.length))
+  if (!Array.isArray(cylinders) || (!cylinders.length && !machines.length && !rail?.options.hose))
     throw new RangeError('expected hydraulic cylinders');
   scalar('hydraulic timestep', dt);
   const edges = linkEdges(links, cylinders.length);
@@ -394,7 +400,7 @@ export function stepHydraulicNetwork(
   // separate even when a chamber is fed from both sources in the same step.
   let supply;
   if (finishRail) {
-    supply = finishRail(p[nodes.length - 1]!, transfers.splice(links.length));
+    supply = finishRail(p[nodes.length - 1]!, transfers.splice(links.length), p[nodes.length - 2]);
     inflows.fill(0);
     for (const [i, l] of transfers.entries()) {
       const { a, b } = edges[i]!;

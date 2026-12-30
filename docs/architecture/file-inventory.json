@@ -1128,7 +1128,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 597
+      "loc": 599
     },
     {
       "file": "functions/src/continuum/fluid-boundary.ts",
@@ -2143,7 +2143,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1368
+      "loc": 1370
     },
     {
       "file": "functions/src/world/continuous.ts",

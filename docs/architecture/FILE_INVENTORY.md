@@ -204,7 +204,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/continuum/corotational.ts` | @danielsimonjr/physjs | src | reachable | 208 |
 | `functions/src/continuum/coupling.ts` | @danielsimonjr/physjs | src | reachable | 91 |
 | `functions/src/continuum/drucker-prager.ts` | @danielsimonjr/physjs | src | reachable | 187 |
-| `functions/src/continuum/finite-plastic.ts` | @danielsimonjr/physjs | src | reachable | 597 |
+| `functions/src/continuum/finite-plastic.ts` | @danielsimonjr/physjs | src | reachable | 599 |
 | `functions/src/continuum/fluid-boundary.ts` | @danielsimonjr/physjs | src | reachable | 328 |
 | `functions/src/continuum/fluid-markers.ts` | @danielsimonjr/physjs | src | reachable | 181 |
 | `functions/src/continuum/fluid.ts` | @danielsimonjr/physjs | src | reachable | 213 |
@@ -349,7 +349,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/world/body-solver.ts` | @danielsimonjr/physjs | src | reachable | 97 |
 | `functions/src/world/chains.ts` | @danielsimonjr/physjs | src | reachable | 304 |
 | `functions/src/world/collider-mass.ts` | @danielsimonjr/physjs | src | reachable | 89 |
-| `functions/src/world/colliders.ts` | @danielsimonjr/physjs | src | reachable | 1368 |
+| `functions/src/world/colliders.ts` | @danielsimonjr/physjs | src | reachable | 1370 |
 | `functions/src/world/continuous.ts` | @danielsimonjr/physjs | src | reachable | 400 |
 | `functions/src/world/create-world.ts` | @danielsimonjr/physjs | src | reachable | 133 |
 | `functions/src/world/events.ts` | @danielsimonjr/physjs | src | reachable | 139 |

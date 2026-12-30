@@ -1607,6 +1607,13 @@
             ]
           },
           {
+            "file": "./joints/pin-bushing",
+            "imports": [
+              "alignment",
+              "pinRates"
+            ]
+          },
+          {
             "file": "./soil",
             "imports": [
               "applySoil",
@@ -1709,6 +1716,7 @@
           "TrackSuspension",
           "TrackBogieOptions",
           "DoublePinTrackOptions",
+          "TrackPinBushingOptions",
           "ArticulatedTrackOptions",
           "TrackWheel",
           "TrackBogie",
@@ -2100,6 +2108,14 @@
             "imports": [
               "boxPadding",
               "containsBox"
+            ]
+          },
+          {
+            "file": "./box-filters",
+            "imports": [
+              "boxContactFilter",
+              "BoxCustomFilter",
+              "BoxShapeFilter"
             ]
           },
           {
@@ -4426,6 +4442,7 @@
           "boxMaterial",
           "checkBoxCorners",
           "checkBoxContactSubscriptions",
+          "checkContactCallbacks",
           "checkSensorTiming",
           "checkSensorMissReplay",
           "checkSweepOrder",
@@ -4446,6 +4463,7 @@
           "inspectBoxRecording",
           "checkBoxCorners",
           "checkBoxContactSubscriptions",
+          "checkContactCallbacks",
           "checkSensorTiming",
           "checkSensorMissReplay",
           "checkSweepOrder",
@@ -5030,6 +5048,7 @@
               "checkSensorMissReplay",
               "checkSweepOrder",
               "checkBoxContactSubscriptions",
+              "checkContactCallbacks",
               "Payload",
               "replayBoxCommands",
               "BoxReplayOptions"
@@ -8973,9 +8992,14 @@
             "reExport": true
           },
           {
+            "file": "./soft-skin-scenario",
+            "imports": [
+              "checkSkinBindings"
+            ]
+          },
+          {
             "file": "./soft-scenario",
             "imports": [
-              "skinNames",
               "packSoftBodies",
               "unpackSoftBodies"
             ]
@@ -9183,9 +9207,14 @@
             ]
           },
           {
+            "file": "./soft-skin-scenario",
+            "imports": [
+              "registerSkin"
+            ]
+          },
+          {
             "file": "./soft-scenario",
             "imports": [
-              "skinNames",
               "instantiateSoftBody",
               "ScenarioSoftBody"
             ]
@@ -9867,6 +9896,21 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./soft-skin-scenario",
+            "imports": [
+              "scenarioCollisionSkins",
+              "ScenarioSkinPiece"
+            ]
+          },
+          {
+            "file": "./soft-skin-scenario",
+            "imports": [
+              "scenarioCollisionSkins",
+              "ScenarioSkinPiece"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./scenario",
             "imports": [
               "LoadedScenario"
@@ -9918,10 +9962,14 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "scenarioCollisionSkins",
+          "ScenarioSkinPiece",
           "ScenarioClusterPiece",
           "stepScenarioSoftBodies"
         ],
         "reExported": [
+          "scenarioCollisionSkins",
+          "ScenarioSkinPiece",
           "ScenarioClusterPiece"
         ],
         "interfaces": [
@@ -9933,7 +9981,7 @@
         ]
       },
       "functions/src/soft-scenario.ts": {
-        "description": "A single owner may have multiple distinct named collision or rendering meshes.",
+        "description": "soft-scenario module",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -10034,13 +10082,6 @@
             "imports": [
               "requireRecord"
             ]
-          },
-          {
-            "file": "./continuum/soft-binding",
-            "imports": [
-              "SoftSkin"
-            ],
-            "typeOnly": true
           }
         ],
         "workspaceDependencies": [
@@ -10056,7 +10097,6 @@
           }
         ],
         "exports": [
-          "skinNames",
           "instantiateSoftBody",
           "packSoftBodies",
           "unpackSoftBodies"
@@ -10069,9 +10109,6 @@
           "instantiateSoftBody",
           "packSoftBodies",
           "unpackSoftBodies"
-        ],
-        "constants": [
-          "skinNames"
         ]
       },
       "functions/src/soft-separation.ts": {
@@ -10079,6 +10116,13 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./soft-skin-scenario",
+            "imports": [
+              "prepareSkinTransfer",
+              "ScenarioSkinPiece"
+            ]
+          },
           {
             "file": "./soft-cluster-scenario",
             "imports": [
@@ -10141,6 +10185,71 @@
           "scenarioSoftOrigin",
           "scenarioSoftPieces",
           "divideAfterStep"
+        ]
+      },
+      "functions/src/soft-skin-scenario.ts": {
+        "description": "Keep a separate identity check for overlapping skins on one body.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./scenario",
+            "imports": [
+              "LoadedScenario",
+              "ScenarioSoftSkin"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./continuum/soft-binding",
+            "imports": [
+              "refineSoftSurface",
+              "SoftSkin"
+            ]
+          },
+          {
+            "file": "./continuum/soft-body",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./continuum/soft-pieces",
+            "imports": [
+              "SoftPiece"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./continuum/soft-cluster-pieces",
+            "imports": [
+              "Copy"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./continuum/soft-mesh-transfer",
+            "imports": [
+              "restrictSkin"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "registerSkin",
+          "checkSkinBindings",
+          "scenarioCollisionSkins",
+          "prepareSkinTransfer"
+        ],
+        "interfaces": [
+          "ScenarioSkinPiece"
+        ],
+        "functions": [
+          "registerSkin",
+          "checkSkinBindings",
+          "scenarioCollisionSkins",
+          "prepareSkinTransfer"
         ]
       },
       "functions/src/soil-flow.ts": {
@@ -21502,6 +21611,13 @@
             ]
           },
           {
+            "file": "./spatial-fpm",
+            "imports": [
+              "fpmStations",
+              "matrixRateRows"
+            ]
+          },
+          {
             "file": "./spline-element",
             "imports": [
               "visitSpline"
@@ -21587,6 +21703,12 @@
             ]
           },
           {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
             "file": "./common",
             "imports": [
               "fields",
@@ -21596,6 +21718,8 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "fpmMaterial",
+          "spatialMaterial",
           "matrixEnd",
           "matrixStation",
           "matrixBlend",
@@ -21608,9 +21732,13 @@
         "interfaces": [
           "FpmBeamSection",
           "FpmBeamElement",
-          "FpmFrameElement"
+          "FpmFrameElement",
+          "FpmSpatialElement",
+          "FpmDynamics"
         ],
         "functions": [
+          "fpmMaterial",
+          "spatialMaterial",
           "matrixEnd",
           "matrixStation",
           "matrixBlend",
@@ -22662,9 +22790,9 @@
           {
             "file": "./beam-fpm",
             "imports": [
+              "fpmMaterial",
               "FpmFrameElement"
-            ],
-            "typeOnly": true
+            ]
           },
           {
             "file": "./beam-fpm",
@@ -27200,9 +27328,11 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "restrictSkin",
           "transferMeshes"
         ],
         "functions": [
+          "restrictSkin",
           "transferMeshes"
         ]
       },
@@ -29155,8 +29285,16 @@
           {
             "file": "./beam-fpm",
             "imports": [
-              "FpmBeamElement"
+              "spatialMaterial",
+              "FpmSpatialElement"
+            ]
+          },
+          {
+            "file": "./beam-fpm",
+            "imports": [
+              "FpmSpatialElement"
             ],
+            "reExport": true,
             "typeOnly": true
           },
           {
@@ -29227,6 +29365,7 @@
           "spatialBeamCheckpoint",
           "restoreSpatialBeam",
           "SpatialBeamCheckpoint",
+          "FpmSpatialElement",
           "SpatialMember",
           "SpatialMemberResult",
           "createSpatialBeam",
@@ -29275,6 +29414,7 @@
           "spatialBeamCheckpoint",
           "restoreSpatialBeam",
           "SpatialBeamCheckpoint",
+          "FpmSpatialElement",
           "SpatialMember",
           "SpatialMemberResult"
         ],
@@ -29353,6 +29493,13 @@
             ]
           },
           {
+            "file": "./beam-fpm",
+            "imports": [
+              "FpmDynamics"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./tapered-beam",
             "imports": [
               "BeamProfile"
@@ -29376,7 +29523,9 @@
         "workspaceDependencies": [],
         "exports": [
           "visitMidpoint",
-          "spatialElement"
+          "spatialElement",
+          "corotatedFields",
+          "transportedFrame"
         ],
         "interfaces": [
           "SpatialMember",
@@ -29384,7 +29533,70 @@
         ],
         "functions": [
           "visitMidpoint",
-          "spatialElement"
+          "spatialElement",
+          "corotatedFields",
+          "transportedFrame"
+        ]
+      },
+      "functions/src/continuum/spatial-fpm.ts": {
+        "description": "Material-section kinematics for a corotating Timoshenko member. A fixed",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./ancf-beam-kinematics",
+            "imports": [
+              "cross"
+            ]
+          },
+          {
+            "file": "./spatial-element",
+            "imports": [
+              "corotatedFields",
+              "transportedFrame",
+              "SpatialMember"
+            ]
+          },
+          {
+            "file": "./spline-rotation",
+            "imports": [
+              "sectionRotations"
+            ]
+          },
+          {
+            "file": "./tapered-beam",
+            "imports": [
+              "massRule",
+              "matrixShapes"
+            ]
+          },
+          {
+            "file": "./beam-differential",
+            "imports": [
+              "Vector"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "scalar"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "fpmStations",
+          "visitMatrixInertia",
+          "matrixRateRows"
+        ],
+        "interfaces": [
+          "MatrixPoint"
+        ],
+        "functions": [
+          "fpmStations",
+          "visitMatrixInertia",
+          "matrixRateRows"
         ]
       },
       "functions/src/continuum/spatial-inertia.ts": {
@@ -30192,6 +30404,13 @@
               "finite",
               "vector"
             ]
+          },
+          {
+            "file": "./spatial-fpm",
+            "imports": [
+              "visitMatrixInertia",
+              "MatrixPoint"
+            ]
           }
         ],
         "workspaceDependencies": [],
@@ -30249,11 +30468,13 @@
         "workspaceDependencies": [],
         "exports": [
           "differential",
-          "splineFrame"
+          "splineFrame",
+          "sectionRotations"
         ],
         "functions": [
           "differential",
-          "splineFrame"
+          "splineFrame",
+          "sectionRotations"
         ]
       },
       "functions/src/continuum/structure.ts": {
@@ -30515,6 +30736,7 @@
           "matrixProfile",
           "profileShapes",
           "matrixShapes",
+          "massRule",
           "profileMatrices",
           "profileLump",
           "addOffsetInertia",
@@ -30528,6 +30750,7 @@
           "matrixProfile",
           "profileShapes",
           "matrixShapes",
+          "massRule",
           "profileMatrices",
           "profileLump",
           "addOffsetInertia",
@@ -34490,6 +34713,59 @@
           "bindMimics"
         ]
       },
+      "functions/src/joints/pin-bushing.ts": {
+        "description": "pin-bushing module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub"
+            ]
+          },
+          {
+            "file": "../dynamics/actions",
+            "imports": [
+              "velocityAtPoint"
+            ]
+          },
+          {
+            "file": "../dynamics/solver",
+            "imports": [
+              "tangents"
+            ]
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getAngularVelocity"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "alignment",
+          "pinRates"
+        ],
+        "functions": [
+          "alignment",
+          "pinRates"
+        ]
+      },
       "functions/src/joints/planetary.ts": {
         "description": "A wheel's own bearing sees only its speed relative to the carrier.",
         "externalDependencies": [],
@@ -34576,6 +34852,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./pin-bushing",
+            "imports": [
+              "alignment",
+              "pinRates"
+            ]
+          },
+          {
             "file": "../dynamics/box-planar",
             "imports": [
               "orderedJoint",
@@ -34586,7 +34869,9 @@
           {
             "file": "../collision/pose",
             "imports": [
-              "bodyPose"
+              "bodyPose",
+              "directionToWorld",
+              "pointToWorld"
             ]
           },
           {
@@ -40502,6 +40787,7 @@
           "functions/src/box-axis-impulse.ts",
           "functions/src/box-contact-events.ts",
           "functions/src/box-drive-impulse.ts",
+          "functions/src/box-filters.ts",
           "functions/src/box-proxies.ts",
           "functions/src/collision/broadphase.ts",
           "functions/src/collision/contacts.ts",
@@ -40655,6 +40941,7 @@
           "functions/src/joints/clutch-thermal.ts",
           "functions/src/joints/clutch.ts",
           "functions/src/joints/joints.ts",
+          "functions/src/joints/pin-bushing.ts",
           "functions/src/joints/planetary.ts",
           "functions/src/joints/rows.ts",
           "functions/src/joints/shaft-engine.ts",
@@ -40798,6 +41085,7 @@
           "functions/src/continuum/soft-surface.ts",
           "functions/src/continuum/spatial-beam.ts",
           "functions/src/continuum/spatial-element.ts",
+          "functions/src/continuum/spatial-fpm.ts",
           "functions/src/continuum/spatial-inertia.ts",
           "functions/src/continuum/spatial-shell.ts",
           "functions/src/continuum/spatial-system.ts",
@@ -40828,6 +41116,7 @@
           "functions/src/shell-tire.ts",
           "functions/src/soft-cluster-scenario.ts",
           "functions/src/soft-scenario.ts",
+          "functions/src/soft-skin-scenario.ts",
           "functions/src/urdf-coupled.ts",
           "functions/src/urdf-motor.ts",
           "functions/src/urdf-transmission.ts",
@@ -41124,6 +41413,7 @@
         "functions/src/soft-scenario-step.ts",
         "functions/src/soft-scenario.ts",
         "functions/src/soft-separation.ts",
+        "functions/src/soft-skin-scenario.ts",
         "functions/src/soil-flow.ts",
         "functions/src/soil-geometry.ts",
         "functions/src/soil-layers.ts",
@@ -41356,6 +41646,7 @@
         "functions/src/continuum/sparse-solver.ts",
         "functions/src/continuum/spatial-beam.ts",
         "functions/src/continuum/spatial-element.ts",
+        "functions/src/continuum/spatial-fpm.ts",
         "functions/src/continuum/spatial-inertia.ts",
         "functions/src/continuum/spatial-linear.ts",
         "functions/src/continuum/spatial-shell.ts",
@@ -41432,6 +41723,7 @@
         "functions/src/joints/coordinates.ts",
         "functions/src/joints/joints.ts",
         "functions/src/joints/mimic.ts",
+        "functions/src/joints/pin-bushing.ts",
         "functions/src/joints/planetary.ts",
         "functions/src/joints/rows.ts",
         "functions/src/joints/settings.ts",

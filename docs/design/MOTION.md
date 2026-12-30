@@ -186,6 +186,8 @@ const hit = shapeCast(w, rotor, [0, 0], [0, 0], {
 });
 ```
 
+For an absolute final orientation, use `endRotation` with normalized interpolation. Scene casts also accept `linearSlop` for the Box core-gap convention and `canEncroach` for translating movers. See [endpoint rotations and sweep tolerances](QUERY_INDEX.md#endpoint-rotations-and-sweep-tolerances) for the interpolation rule, initial-contact behavior and tested limits.
+
 `stepContinuous` sweeps the solved translation and rotation of both bodies, including off-centre colliders and secondary impacts after a bounce. It preserves whole turns from integrated velocities and uses the shortest rotation for position targets. A rotating support-plane bound accounts for changes in the leading vertex. An orbiting ball uses a squared-distance bound to handle narrow, nearly concentric clearances.
 
 Pass a pure `preContinuous(hit)` predicate to `stepContinuous` to ignore selected sweep candidates. A `ContinuousImpact` contains the two bodies and colliders in increasing collider-handle order, a normal pointing from A to B and one world-space witness midpoint. The estimated impact time from the start of this trial is `hit.fraction * hit.duration`. A false result keeps searching for other candidates. Discrete contacts already present still need a step filter if the same pair should pass through. Initial overlap, sensors and candidates ruled out by earlier hits do not require a callback. Trial refinement may repeat calls. A thrown error or non-boolean result restores the starting world. See [Box callback subscriptions](DIAGNOSTICS.md#deferred-impacts) for recorded streams.

@@ -39,6 +39,7 @@ import { contactFaces, acceptSurfaceContact } from './surface-contact';
 import { acceptChainContact, acceptChainRay } from './chain';
 import { sweep } from './sweep';
 import { rigidMotion, castMotion, rigidSweep } from './rigid-sweep';
+import { sweepTarget } from './sweep-target';
 import { add, cross, dot, scale, length, neg, sub, unit } from './vector';
 import { moverSlop, type CollisionPlane } from './planes';
 
@@ -439,6 +440,12 @@ export interface ShapeCastHit extends ShapeHit {
 export interface CastOptions extends QueryFilter {
   /** Total world rotation in radians, [angle] in 2D or axis times angle in 3D. */
   readonly angularDisplacement?: NumericInput;
+  /** Absolute final orientation for normalized linear interpolation. Exclusive with angularDisplacement. */
+  readonly endRotation?: NumericInput;
+  /** Box-style core clearance in metres, typically 0.005. Exclusive with skin. */
+  readonly linearSlop?: number;
+  /** Permit an extra slop of travel from initial contact in a translation with linearSlop. */
+  readonly canEncroach?: boolean;
   /** World centre of rotation at the start. Defaults to the shape origin. */
   readonly pivot?: NumericInput;
   readonly rotation?: NumericInput;
@@ -458,6 +465,9 @@ export function shapeCast(
 ): ShapeCastHit | undefined {
   const { motion, box, skin } = castMotion(world, shape, origin, displacement, options);
   const { shape: local, pose, move: v } = motion;
+  const slop = options.linearSlop;
+  const cast =
+    slop === undefined ? undefined : { linearSlop: slop, canEncroach: !!options.canEncroach };
   const { tolerance } = COLLISION_DEFAULTS;
   let best: ShapeCastHit | undefined;
   const filtered = options.slide ? filteredNeighbours(world, options) : undefined;
@@ -465,15 +475,17 @@ export function shapeCast(
     if (isHalfSpace(local) && isHalfSpace(c.shape))
       throw new RangeError('cannot cast one half-space against another');
     if (!aabbOverlap(box, colliderAabb(world, c))) continue;
+    const target = slop === undefined ? skin : sweepTarget(local, c.shape, slop);
     const hit = motion.angle
       ? rigidSweep(
           motion,
           rigidMotion(c.shape, colliderPose(world, c), [0, 0, 0]),
-          skin,
+          target,
           best?.fraction,
-          options.slide
+          options.slide,
+          slop === undefined ? undefined : slop * 0.25
         )
-      : sweep(local, pose, v, colliderProxy(world, c), skin, best?.fraction);
+      : sweep(local, pose, v, colliderProxy(world, c), target, best?.fraction, undefined, cast);
     if (!hit) continue;
     if (
       options.slide

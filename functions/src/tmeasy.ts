@@ -31,6 +31,8 @@ export interface TMeasyModel {
   readonly bottoming?: { readonly radius: number; readonly stiffness: number };
   /** Tread width (m). Enables the camber-dependent overturning couple. */
   readonly width?: number;
+  /** Optional smooth launch of handling forces and contact moments, in seconds. */
+  readonly startup?: { readonly begin: number; readonly end: number };
   readonly longitudinal: TMeasyCurve;
   readonly lateral: TMeasyCurve;
   /** Trail as a fraction of contact length, its first zero and end of reversal. */
@@ -63,6 +65,7 @@ export function checkedTMeasy(m: TMeasyModel): TMeasyModel {
     'radialQuadratic',
     'bottoming',
     'width',
+    'startup',
     'longitudinal',
     'lateral',
     'trail',
@@ -113,6 +116,13 @@ export function checkedTMeasy(m: TMeasyModel): TMeasyModel {
     return Object.freeze(data);
   };
   const model = { ...m, longitudinal: curve(m.longitudinal), lateral: curve(m.lateral) };
+  if (m.startup !== undefined) {
+    fields('TMeasy startup', m.startup, ['begin', 'end']);
+    const begin = scalar('startup begin', m.startup.begin, 'nonNegative');
+    const end = scalar('startup end', m.startup.end);
+    if (end <= begin) throw new RangeError('startup times must increase');
+    model.startup = Object.freeze({ begin, end });
+  }
   if (m.bottoming !== undefined) {
     fields('TMeasy bottoming', m.bottoming, ['radius', 'stiffness']);
     model.bottoming = Object.freeze({
@@ -223,10 +233,18 @@ function compression(m: TMeasyModel, radius: number, load: number) {
   return (lo + hi) / 2;
 }
 
+/** Integrated raised cosine with zero slope at either endpoint. */
+function sineStep(t: number) {
+  return t <= 0 ? 0 : t >= 1 ? 1 : t - Math.sin(2 * Math.PI * t) / (2 * Math.PI);
+}
+
 /** Cache the load-dependent terms through the wheel's implicit speed search. */
 export function prepareTMeasy(m: TMeasyModel, input: TireInput, bristles: Pair = [0, 0]) {
   const { radius, normalLoad, friction } = input;
   const load = Math.min(normalLoad, m.maxLoad);
+  const startup = m.startup
+    ? sineStep(((input.time ?? 0) - m.startup.begin) / (m.startup.end - m.startup.begin))
+    : 1;
   // The native terrain coefficient is a float in [0.1,1]. Preserve a
   // deliberate frictionless PhysJS surface as a separate zero-grip case.
   const road = friction === 0 ? 0 : Math.fround(Math.max(0.1, Math.min(1, friction)));
@@ -263,8 +281,7 @@ export function prepareTMeasy(m: TMeasyModel, input: TireInput, bristles: Pair =
       aligningMoment = 0;
     if (capacity > 0) {
       // Chrono's transition from Dahl friction uses signed forward speed.
-      const t = Math.min(1, Math.max(0, (u - 1) / 2));
-      const blend = t - Math.sin(2 * Math.PI * t) / (2 * Math.PI);
+      const blend = sineStep((u - 1) / 2);
       if (blend < 1) {
         const bx = -k * bristles[0] - d * rate(bristles[0], u - rolling);
         const by = -k * bristles[1] - d * rate(bristles[1], v);
@@ -292,18 +309,21 @@ export function prepareTMeasy(m: TMeasyModel, input: TireInput, bristles: Pair =
       if (m.trail && u >= 1)
         aligningMoment = -fy * patchLength * trailFraction(m.trail, q, Math.abs(sy));
     }
+    // Launch ramps the output wrench while the tread continues to deform.
+    fx *= startup;
+    fy *= startup;
     return {
       slipRatio: sx,
       slipAngle: Math.atan(-sy),
       longitudinalForce: fx,
       lateralForce: fy,
-      aligningMoment,
+      aligningMoment: startup * aligningMoment,
       effectiveRadius,
       ...((input.deflection !== undefined ||
         m.width !== undefined ||
         m.radialQuadratic !== undefined ||
         m.bottoming !== undefined) && { deflection: depth }),
-      ...(m.width !== undefined && { camber, overturningMoment }),
+      ...(m.width !== undefined && { camber, overturningMoment: startup * overturningMoment }),
       utilization: bound ? Math.min(1, Math.hypot(fx, fy) / bound) : 0,
     };
   }
@@ -315,5 +335,5 @@ export function prepareTMeasy(m: TMeasyModel, input: TireInput, bristles: Pair =
       capacity > 0 ? z + (dt * rate(z, v)) / (1 + (0.5 * dt * k * Math.abs(v)) / capacity) : 0;
     return [move(bristles[0], u - effectiveRadius * w), move(bristles[1], v)];
   }
-  return { evaluate, advance, effectiveRadius, bound };
+  return { evaluate, advance, effectiveRadius, bound: startup * bound, startup };
 }

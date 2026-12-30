@@ -57,9 +57,39 @@ Pass a [shape descriptor](COLLIDERS.md), optional world `position` and optional 
 - `separation` gives a signed gap in metres. A negative value indicates penetration. The unsigned `distance` clamps negative gaps to zero. Up to numerical error, `pointB - pointA = normal * separation`. For an overlap, moving B by `-separation * normal` separates the shapes. Equally close features and coincident shapes can have multiple valid witnesses and normals.
 - `shapeDistance` ignores motion. Its `useRadii: false` option removes the radius swept around each core. A ball becomes a point, a capsule becomes a segment and a rounded box becomes a box. A cylinder retains its core radius. Contact skins never affect these queries.
 
-For `timeOfImpact`, supply total world `displacement` in metres and `angularDisplacement` in radians on either shape. Both default to zero. A planar spin is `[angle]`. A spatial spin is the world axis times the angle. The shape turns at constant angular speed about a translating `pivot`, given in world coordinates at the start and defaulting to the shape position. Angles can span a full turn. With constant velocities, multiply by the interval duration before calling and multiply the returned fraction by that duration to get seconds.
+For `timeOfImpact`, supply total world `displacement` in metres and `angularDisplacement` in radians on either shape. Both default to zero. A planar spin is `[angle]`. A spatial spin is the world axis times the angle. With `angularDisplacement`, the shape turns at constant angular speed about a translating `pivot`, given in world coordinates at the start and defaulting to the shape position. Angles can span a full turn. With constant velocities, multiply by the interval duration before calling and multiply the returned fraction by that duration to get seconds.
 
 The search includes both ends of `[0, maxFraction]`, with `maxFraction` in [0, 1] and defaulting to one. The first approach to within `targetDistance` metres (default zero) returns the fraction and distance fields at that pose. An initial overlap or a gap already within the target gives fraction zero, even for separating motion. `initialOverlap` indicates initial penetration beyond the 1 nm collision tolerance. A miss gives `undefined`. Conservative advancement uses up to 64 iterations for fixed orientations and 256 for rotation. Difficult grazing or many-turn sweeps can exhaust the budget and throw a `RangeError`. Split long intervals to reduce angular travel per call. Large world coordinates can limit precision in the returned world points.
+
+### Endpoint rotations and sweep tolerances
+
+Use `endRotation` on either `ShapeMotion` to supply an absolute final orientation. Live and indexed `shapeCast` calls accept the same option for the moving shape. `sampleShapeMotion(motion, fraction)` returns the world `position` and `rotation` anywhere in [0, 1], including the effect of a moving pivot.
+
+```ts
+import { sampleShapeMotion, timeOfImpact } from '@danielsimonjr/physjs';
+
+const blade = {
+  shape: { type: 'capsule2d', radius: 0.15, halfHeight: 1.2 },
+  endRotation: [-Math.PI / 2],
+} as const;
+const ball = { shape: { type: 'circle', radius: 0.2 }, position: [1, 0] } as const;
+const hit = timeOfImpact(blade, ball, { linearSlop: 0.005 })!;
+console.log(hit.fraction); // approximately 0.731225
+console.log(sampleShapeMotion(blade, hit.fraction).rotation); // approximately [-1.21856]
+```
+
+Each moving shape can use one rotation method.
+
+- `angularDisplacement` supplies constant angular speed. Use this for full turns and for a directed planar half-turn.
+- `endRotation` linearly interpolates the two unit orientations and normalizes the result. This produces a varying angular speed. The planar representation blends (cos θ, sin θ). Opposite orientations make the midpoint undefined, so endpoints within about 2 × 10⁻¹⁰ radians of a planar half-turn throw. Very close to that boundary, divide the path into shorter arcs to avoid losing time resolution. Spatial motion blends unit quaternions, choosing the endpoint sign closest to the start. At an exact half-turn the supplied quaternion sign chooses the direction.
+
+The sweep bounds speed and acceleration over each candidate interval. A supporting plane can move with either rotating body, allowing a long flat face to pass a close obstacle without being limited to the speed of its far end. The iteration limit still applies. A sampled planar orientation represents the angle modulo a full turn.
+
+For the Box tolerance convention pass `linearSlop: 0.005`, in metres. A positive value `s` sets a target **core** gap of `max(s, rA + rB − s)`, where the radii are the amounts swept around the two cores. Two sharp boxes stop 5 mm apart at the standard value. Two ordinary balls can overlap by 5 mm. The returned witnesses describe the actual surfaces. Leave the option out for geometric contact. `linearSlop` is exclusive with `targetDistance` on pair queries and `skin` on scene casts.
+
+- `timeOfImpact` accepts an initial gap within `s / 4` of the target. It searches for the target itself and also accepts a final gap within that band if the exact crossing lies beyond the interval.
+- Translating scene casts with `linearSlop` accept gaps below the target plus `s / 4` during advancement. They exclude a new hit exactly at fraction one. Add `canEncroach: true` to allow a mover that starts inside this band to travel up to one additional slop into the obstacle. This requires an initial core distance greater than `2s`. Tangent or departing travel then misses. Rotating scene casts accept the initial tolerance and use the ordinary closed interval. `canEncroach` requires a translational cast.
+- A zero-time PhysJS scene hit keeps its normal and both surface witnesses. The native cast can report a zero normal and the witness midpoint. Use `initialOverlap` to check actual initial penetration.
 
 ### Reusing a simplex
 
@@ -111,6 +141,19 @@ The [recorded outputs](../../functions/tests/fixtures/shape-pair.json) and [test
 The translational `b2ComputeTimeOfImpact` and `b3TimeOfImpact` probes hit at 5 mm penetration within 0.6 μm when starting apart. Their hit point agrees with the midpoint of the two witnesses there within 1 μm per coordinate. The native angular sweeps normalize a linear interpolation of endpoint rotations, using a planar rotation in Box2D and a quaternion in Box3D. For the rotating capsule the native gaps reach approximately −5 mm. The constant-speed PhysJS solution first touches at `acos(0.35) / (π/2)`. Tests check analytic impact fractions within 10⁻⁸ and include misses, cutoff and initial overlap.
 
 Twenty-six Rapier 2D and 3D 0.21.0 `castRayAndGetNormal` probes with `solid=false` compare balls, capsules, boxes, rounded boxes and half-spaces at identity poses. Both direct and indexed ray hits agree within 0.3 μm in distance and 2 × 10⁻⁷ per normal component. For a unit sphere, origin (0.25, 0.4, −0.2) and direction (0, 0.8, 0.6), `b3RayCastHollowSphere` gives the same 0.6817596 m exit and an outward normal, opposite to the PhysJS and Rapier convention.
+
+### Native endpoint sweep measurements
+
+The [recorded numbers](../../functions/tests/fixtures/box-rotation.json) and [comparison tests](../../functions/tests/endpoint-sweep.test.ts) cover seven transforms, nine time-of-impact probes and eight linear casts per engine. With a translating pivot, `b2GetSweepTransform` and `b3GetSweepTransform` agree with sampled positions within 0.4 μm and rotation components within 3 × 10⁻⁷, accounting for quaternion sign. The spatial probe rotates about a tilted axis with a sign-reversed endpoint quaternion.
+
+| Rotating capsule with 5 mm linear slop | PhysJS | Native |
+| --- | ---: | ---: |
+| Planar, Box2D 3.2.0 | 0.731225 | 0.731242 |
+| Spatial, Box3D 0.1.0 | 0.765601 | 0.765299 |
+
+For the capsule in the example, the first target angle is `acos(0.345)`. Inverting normalized interpolation gives the fraction `sin(a) / (sin(a) + sin(b − a))`, with `a` the target angle and `b` the final angle magnitude. Halve both angles for quaternions. The tests check this solution within 10⁻⁸. In three rotating cases per dimension including a moving pivot and translating target, the largest fraction difference from native time of impact is below 0.00072. The native root search stops within its tolerance band. PhysJS advances more closely to the requested gap. The algorithms can also differ on a path that hits and separates within the interval.
+
+Both engines agreed on all hit and miss decisions in the trace. The native linear cast fractions agree within 5 × 10⁻⁸, including a 5 mm advance from an overlapping pose, tangential and departing motion, and a target at fraction one. The [recording guide](DIAGNOSTICS.md#deferred-impacts) covers the separate test of a rotating bullet after velocity integration.
 
 ### Moving pairs and simplex reuse
 

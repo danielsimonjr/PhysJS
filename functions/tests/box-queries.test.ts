@@ -66,9 +66,9 @@ for (const dims of [2, 3] as const) {
     }
     for (const [i, hit] of cast.evaluated.hits.entries()) {
       const recorded = cast.native.hits.find((h) => h.shapeId === hit.shapeId)!;
-      expect(hit.fraction).toBeCloseTo([0.2125, 0.5125][i]!, 9);
+      expect(hit.fraction).toBeCloseTo([0.213, 0.513][i]!, 9);
       // Native slop allows 5 mm of extra travel on this 10 m sweep.
-      expect((recorded.fraction! - hit.fraction!) * 10).toBeCloseTo(0.005, 6);
+      expect(hit.fraction).toBeCloseTo(recorded.fraction!, 7);
     }
     for (const result of [closest.native, closest.evaluated])
       expect(result.hits.map((h) => h.fraction)).toEqual([0.25]);
@@ -77,7 +77,7 @@ for (const dims of [2, 3] as const) {
     const mover = queries[6]!,
       plane = queries[7]!;
     expect(mover.native.fraction).toBeCloseTo(0.2255, 7);
-    expect(mover.evaluated.fraction).toBeCloseTo(0.225, 10);
+    expect(mover.evaluated.fraction).toBeCloseTo(mover.native.fraction!, 7);
     for (const result of [plane.native, plane.evaluated]) {
       const p = result.hits[0]!.planes![0]!;
       expect(p.normal[0]).toBeCloseTo(-1, 8);
@@ -95,7 +95,7 @@ for (const dims of [2, 3] as const) {
       expect(filtered.tag?.name).toBe('filtered');
       expect(filtered.native.hits.map((h) => h.callback)).toEqual([false, true]);
       expect(filtered.native.fraction).toBeCloseTo(0.5255, 7);
-      expect(filtered.evaluated.fraction).toBeCloseTo(0.525, 10);
+      expect(filtered.evaluated.fraction).toBeCloseTo(filtered.native.fraction!, 7);
       expect(ids(filtered.evaluated.hits)).toEqual([stored(2)]);
     }
   });

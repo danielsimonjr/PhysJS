@@ -5,6 +5,7 @@ import { sparseStructureModes, type SparseModeOptions } from './sparse-modes';
 import { Triplets, type SparseSolverOptions, type SparseSolveReport } from './sparse-solver';
 import { InvalidDeformation, solveNonlinear, solveSparseNonlinear } from './nonlinear';
 import { fields, finite, scalar } from './common';
+import { barycentric, checkQuadraticTrial, tetraGradients } from './quadratic-tetra';
 import {
   createStructure,
   createSparseStructure,
@@ -18,7 +19,7 @@ import {
 export type SolidMaterial = 'neo-hookean' | 'stvk';
 
 /** Mesh and material inputs for a solid. */
-export interface SolidOptions extends StructureOptions {
+export interface SolidOptions extends Omit<StructureOptions, 'quadraticConvention'> {
   /** Compressible neo-Hookean (default) or Saint Venant–Kirchhoff tetrahedra. */
   readonly material?: SolidMaterial;
 }
@@ -57,7 +58,7 @@ export function createSparseSolid(options: SolidOptions): SparseSolid {
   return { ...state, type: 'sparse-solid', material };
 }
 
-/** Local response of one solid element. */
+/** Local response at the parametric center of one solid element. */
 export type SolidElementResponse =
   | { type: 'truss'; strain: number; stress: number; force: number }
   | {
@@ -134,11 +135,13 @@ function tetraResponse(
   element: Extract<StructuralElement, { type: 'tetra' }>,
   u: number[][],
   material: SolidMaterial,
-  result: Assembly
-): void {
-  const { gradients, nodes, lambda, mu, volume } = element;
+  result?: Assembly,
+  gradients = element.gradients,
+  volume = element.volume
+): Extract<SolidElementResponse, { type: 'tetra' }> {
+  const { nodes, lambda, mu } = element;
   const f = tensor((i, j) =>
-    u.reduce((sum, ua, a) => sum + ua[i]! * gradients[a]![j]!, i === j ? 1 : 0)
+    u.reduce((sum, ua, a) => sum + (ua[i]! - u[0]![i]!) * gradients[a]![j]!, i === j ? 1 : 0)
   );
   const jacobian = det(f) as number;
   if (!Number.isFinite(jacobian) || jacobian <= 1e-12)
@@ -151,7 +154,9 @@ function tetraResponse(
     const logJ = Math.log(jacobian);
     const coefficient = lambda * logJ - mu;
     const invariant = f.reduce((sum, row) => sum + dot(row, row), 0);
-    result.elastic += volume * (0.5 * mu * (invariant - 3) - mu * logJ + 0.5 * lambda * logJ ** 2);
+    if (result)
+      result.elastic +=
+        volume * (0.5 * mu * (invariant - 3) - mu * logJ + 0.5 * lambda * logJ ** 2);
     piola = tensor((i, j) => mu * f[i]![j]! + coefficient * inverse[j]![i]!);
     const inverseTranspose = tensor((i, j) => inverse[j]![i]!);
     const spatial = gradients.map((g) => apply(inverseTranspose, g));
@@ -170,7 +175,7 @@ function tetraResponse(
     const strain = tensor((i, j) => 0.5 * (dot(columns[i]!, columns[j]!) - (i === j ? 1 : 0)));
     const trace = axes.reduce((sum, i) => sum + strain[i]![i]!, 0);
     const second = tensor((i, j) => 2 * mu * strain[i]![j]! + (i === j ? lambda * trace : 0));
-    result.elastic += 0.5 * volume * dot(second.flat(), strain.flat());
+    if (result) result.elastic += 0.5 * volume * dot(second.flat(), strain.flat());
     piola = tensor((i, j) => dot(f[i]!, second[j]!));
     const left = tensor((i, j) => dot(f[i]!, f[j]!));
     const transformed = gradients.map((g) => apply(f, g));
@@ -189,7 +194,8 @@ function tetraResponse(
     };
   }
   const stress = tensor((i, j) => dot(piola[i]!, f[j]!) / jacobian);
-  result.elements.push({ type: 'tetra', jacobian, deformation: f, piola, stress });
+  const state = { type: 'tetra', jacobian, deformation: f, piola, stress } as const;
+  if (!result) return state;
   for (const [a, node] of nodes.entries()) {
     const force = apply(piola, gradients[a]!);
     for (const i of axes) result.internal[3 * node + i]! += volume * force[i]!;
@@ -201,6 +207,56 @@ function tetraResponse(
       }
     }
   }
+  return state;
+}
+
+function curvedResponse(
+  element: Extract<StructuralElement, { type: 'tetra' }>,
+  u: number[][],
+  material: SolidMaterial,
+  result: Assembly
+) {
+  const geometry = element.quadratic!;
+  checkQuadraticTrial(geometry, u);
+  // Reduce quadrature contributions before adding the 30² element entries.
+  // This keeps sparse assembly independent of the number of quadrature points.
+  const size = 3 * element.nodes.length;
+  const tangent = new Float64Array(size * size);
+  const local: Assembly = {
+    elastic: 0,
+    internal: new Float64Array(size),
+    elements: [],
+    add: (i, j, v) => {
+      tangent[size * i + j]! += v;
+    },
+  };
+  const cell = { ...element, nodes: element.nodes.map((_, i) => i) };
+  for (const sample of geometry.integration)
+    tetraResponse(cell, u, material, local, sample.gradients, sample.volume);
+  const indices = element.nodes.flatMap((a) => axes.map((i) => 3 * a + i));
+  for (const [a, i] of indices.entries()) {
+    result.internal[i]! += local.internal[a]!;
+    for (const [b, j] of indices.entries()) result.add(i, j, tangent[size * a + b]!);
+  }
+  result.elastic += local.elastic;
+  result.elements.push(tetraResponse(element, u, material));
+}
+
+/** Hyperelastic stress and deformation at the barycentric coordinates of B,C,D. */
+export function solidStressAt(
+  s: Solid | SparseSolid,
+  index: number,
+  coordinates: readonly number[],
+  displacement: Float64Array = s.displacement
+) {
+  const e = s.elements[index];
+  if (!Number.isSafeInteger(index) || e?.type !== 'tetra')
+    throw new RangeError('Expected tetrahedron index');
+  if (displacement.length !== s.rest.length)
+    throw new RangeError('Expected one displacement per degree of freedom');
+  const u = e.nodes.map((i) => Array.from(displacement.subarray(3 * i, 3 * i + 3)));
+  if (e.quadratic) checkQuadraticTrial(e.quadratic, u);
+  return tetraResponse(e, u, s.material, undefined, tetraGradients(e, barycentric(coordinates)));
 }
 
 function assemble(
@@ -220,7 +276,8 @@ function assemble(
   for (const element of s.elements) {
     const local = element.nodes.map((node) => Array.from(u.subarray(3 * node, 3 * node + 3)));
     if (element.type === 'truss') trussResponse(element, local, result);
-    else tetraResponse(element, local, s.material, result);
+    else if (element.quadratic) curvedResponse(element, local, s.material, result);
+    else result.elements.push(tetraResponse(element, local, s.material, result));
   }
   finite(result.internal);
   if (!Number.isFinite(result.elastic)) throw new RangeError('Non-finite hyperelastic response');

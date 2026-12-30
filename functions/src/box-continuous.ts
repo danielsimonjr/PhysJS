@@ -3,6 +3,7 @@
 import {
   quaternionLog,
   quaternionMultiply,
+  quaternionNormalize,
   quaternionSlerp,
 } from '@danielsimonjr/mathts-functions';
 import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
@@ -19,18 +20,22 @@ import { eligiblePair, colliderAabb, groupsMatch } from './collision/broadphase'
 import { bodyPose, colliderPose, pointToLocal, pointToWorld, type Pose } from './collision/pose';
 import { isHalfSpace } from './collision/half-space';
 import { add, length, sub, scale, neg, cross, unit, dot } from './collision/vector';
-import { kernelOf } from './collision/shape-kernels';
-import { rigidMotion, motionBounds, rigidSweep, type Motion } from './collision/rigid-sweep';
+import { BOX_LINEAR_SLOP as slop, sweepTarget } from './collision/sweep-target';
+import { rotationCurve, type RotationCurve } from './collision/rotation-curve';
+import {
+  blendMotion,
+  rigidMotion,
+  motionBounds,
+  rigidSweep,
+  type Motion,
+} from './collision/rigid-sweep';
 import { contactFaces, acceptSurfaceContact } from './collision/surface-contact';
-
-const slop = 0.005;
 
 // The native TOI routines target max(slop, rA + rB - slop) between
 // the two cores. PhysJS sweeps measure the surface gap. Cap positive
 // clearance at the host detection margin for ordinary contacts only.
 function sweep(a: Motion, b: Motion, limit: number, margin: number) {
-  const radii = kernelOf(a.shape).radius(a.shape) + kernelOf(b.shape).radius(b.shape);
-  const target = Math.max(slop - radii, -slop);
+  const target = sweepTarget(a.shape, b.shape, slop);
   const skin = Math.min(margin, target);
   return rigidSweep(a, b, skin, limit, false, target - skin + slop * 0.25);
 }
@@ -95,7 +100,8 @@ function boxImpact(
     mover.spin,
     mover.pivot
   );
-  const hit = sweep(reduced, other, limit, Infinity);
+  const retry = mover.curve?.rotation ? blendMotion(reduced, mover.curve.rotation) : reduced;
+  const hit = sweep(retry, other, limit, Infinity);
   if (hit && hit.fraction > 0 && hit.fraction < limit) return { hit, recoveryRadius };
   return;
 }
@@ -148,7 +154,14 @@ export function deferredSweeps(
   return () => {
     const fast = new Map<
       BodyHandle,
-      { start: Pose; end: Pose; move: number[]; spin: number[]; fraction: number }
+      {
+        start: Pose;
+        end: Pose;
+        move: number[];
+        spin: number[];
+        rotation: RotationCurve | undefined;
+        fraction: number;
+      }
     >();
     for (const [body, start] of initial) {
       const end = bodyPose(world, body);
@@ -160,8 +173,15 @@ export function deferredSweeps(
       const speed =
         Math.hypot(...getLinearVelocity(world, body)) +
         Math.hypot(...getAngularVelocity(world, body)) * extent.max;
-      if (travel && Math.max(travel, seconds * speed) > (factors.get(body) ?? 0.5) * extent.min)
-        fast.set(body, { start, end, move, spin, fraction: 1 });
+      if (travel && Math.max(travel, seconds * speed) > (factors.get(body) ?? 0.5) * extent.min) {
+        // The native blend is singular at opposing planar orientations.
+        // Keep the constant-rate path for that ambiguous half-turn.
+        const rotation =
+          length(spin) && (world.dims === 3 || Math.abs(q[0]!) > 1e-10)
+            ? rotationCurve(start, end.rotation, world.dims === 2)
+            : undefined;
+        fast.set(body, { start, end, move, spin, rotation, fraction: 1 });
+      }
     }
     const crossings: [ColliderHandle, ColliderHandle][] = [];
     if (!fast.size) return crossings;
@@ -188,7 +208,8 @@ export function deferredSweeps(
         const ca = world.colliders.byHandle.get(a)!;
         const track = fast.get(ca.body);
         if (!track || !!bullet(ca.body) !== bullets) continue;
-        const mover = rigidMotion(ca.shape, pose, track.move, track.spin, track.start.position);
+        const base = rigidMotion(ca.shape, pose, track.move, track.spin, track.start.position);
+        const mover = track.rotation ? blendMotion(base, track.rotation) : base;
         const candidates = tree.query(motionBounds(mover, 0));
         const extent = parts.get(a)!;
         const endCenter = pointToWorld(track.end, pointToLocal(track.start, extent.center));
@@ -252,7 +273,7 @@ export function deferredSweeps(
           track.fraction = hit.fraction;
         }
       }
-      for (const [body, { start, end, move, fraction }] of fast) {
+      for (const [body, { start, end, move, fraction, rotation }] of fast) {
         if (!!bullet(body) !== bullets || fraction === 1) continue;
         const slot = requireSlot(world.bodies, body);
         writeColumn(world.bodies, 'position', slot, add(start.position, scale(move, fraction)));
@@ -260,7 +281,9 @@ export function deferredSweeps(
           world.bodies,
           'rotation',
           slot,
-          quaternionSlerp([...start.rotation], [...end.rotation], fraction)
+          rotation
+            ? quaternionNormalize(quaternionMultiply(rotation.turn(fraction), [...start.rotation]))
+            : quaternionSlerp([...start.rotation], [...end.rotation], fraction)
         );
       }
       if (!bullets)

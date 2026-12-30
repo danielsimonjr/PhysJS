@@ -1,0 +1,22 @@
+version: 1
+type: sparse-structure
+options:
+  quadraticConvention: chrono-10
+  nodes:
+    - { position: [0, 0, 0], fixed: [true, true, true] }
+    - { position: [1, 0, 0], fixed: [true, true, true] }
+    - { position: [0, 1, 0], fixed: [true, true, true] }
+    - { position: [0, 0, 1], fixed: [true, true, true] }
+    - { position: [0.5, 0, 0], load: [1, -2, 0.3] }
+    - { position: [0.5, 0.5, 0] }
+    - { position: [0, 0.5, 0] }
+    - { position: [0, 0, 0.5] }
+    - { position: [0.5, 0, 0.5] }
+    - { position: [0, 0.5, 0.5], load: [0, 0.8, -0.7] }
+  elements:
+    - type: tetra
+      order: 2
+      nodes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+      young: 12000
+      poisson: 0.25
+      density: 3

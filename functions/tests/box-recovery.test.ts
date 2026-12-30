@@ -144,7 +144,10 @@ for (const dims of [2, 3] as const) {
     expect(finish()).toEqual([]);
     const angle = Math.asin(0.15 - (dims === 2 ? 0.045 : 0.1));
     expect(hits).toHaveLength(1);
-    expect(hits[0]).toBeCloseTo(angle / 0.5, 7);
+    // Invert the normalized linear blend in planar or quaternion space.
+    const k = dims === 2 ? 1 : 2;
+    const t = Math.sin(angle / k) / (Math.sin(angle / k) + Math.sin((0.5 - angle) / k));
+    expect(hits[0]).toBeCloseTo(t, 7);
     expect(getRotation(world, body)[0]).toBeCloseTo(dims === 2 ? -angle : Math.cos(angle / 2), 7);
   });
   it(`keeps ${dims}D sensor crossings separate from solid clipping during recovery`, () => {

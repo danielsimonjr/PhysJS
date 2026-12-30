@@ -1672,6 +1672,7 @@
             "imports": [
               "quaternionLog",
               "quaternionMultiply",
+              "quaternionNormalize",
               "quaternionSlerp"
             ]
           }
@@ -1772,14 +1773,23 @@
             ]
           },
           {
-            "file": "./collision/shape-kernels",
+            "file": "./collision/sweep-target",
             "imports": [
-              "kernelOf"
+              "BOX_LINEAR_SLOP",
+              "sweepTarget"
+            ]
+          },
+          {
+            "file": "./collision/rotation-curve",
+            "imports": [
+              "rotationCurve",
+              "RotationCurve"
             ]
           },
           {
             "file": "./collision/rigid-sweep",
             "imports": [
+              "blendMotion",
               "rigidMotion",
               "motionBounds",
               "rigidSweep",
@@ -2534,6 +2544,12 @@
             "file": "./collision/sweep",
             "imports": [
               "sweepProxy"
+            ]
+          },
+          {
+            "file": "./collision/sweep-target",
+            "imports": [
+              "BOX_LINEAR_SLOP"
             ]
           },
           {
@@ -4416,6 +4432,20 @@
             "reExport": true
           },
           {
+            "file": "./ros2/bridge",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./ros2/velocity",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./pid",
             "imports": [
               "*"
@@ -5094,6 +5124,8 @@
           "replayBoxRecording",
           "* from ./ros2/messages",
           "* from ./ros2/mcap",
+          "* from ./ros2/bridge",
+          "* from ./ros2/velocity",
           "* from ./pid"
         ],
         "constants": [
@@ -5535,6 +5567,12 @@
               "TrackState"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./vehicle-suspension",
+            "imports": [
+              "checkStruts"
+            ]
           },
           {
             "file": "./soil",
@@ -7127,6 +7165,118 @@
           "urdfCollisionBounds"
         ]
       },
+      "functions/src/vehicle-suspension.ts": {
+        "description": "vehicle-suspension module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToWorld",
+              "pointToWorld"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "dot",
+              "scale",
+              "sub",
+              "unit"
+            ]
+          },
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./dynamics/actions",
+            "imports": [
+              "velocityAtPoint"
+            ]
+          },
+          {
+            "file": "./joints/joints",
+            "imports": [
+              "addJoint",
+              "getJoint",
+              "getJointCoordinate",
+              "getJointReaction"
+            ]
+          },
+          {
+            "file": "./vehicle",
+            "imports": [
+              "Vehicle",
+              "VehicleOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "addBody",
+              "getAngularVelocity",
+              "getBodyType",
+              "getLinearVelocity",
+              "getPosition",
+              "isBodyEnabled",
+              "removeBody",
+              "setBodyEnabled"
+            ]
+          },
+          {
+            "file": "./world/snapshot",
+            "imports": [
+              "restore",
+              "snapshot"
+            ]
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "JointHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "checkedSuspension",
+          "mountStruts",
+          "checkStruts",
+          "getVehicleSuspensionState",
+          "setVehicleEnabled",
+          "detachVehicleSuspension"
+        ],
+        "interfaces": [
+          "VehicleSuspensionOptions",
+          "VehicleStrut",
+          "VehicleSuspensionState"
+        ],
+        "functions": [
+          "checkedSuspension",
+          "mountStruts",
+          "checkStruts",
+          "getVehicleSuspensionState",
+          "setVehicleEnabled",
+          "detachVehicleSuspension"
+        ]
+      },
       "functions/src/vehicle.ts": {
         "description": "Implicit Euler for slip, wheel momentum and a quarter-car estimate of",
         "externalDependencies": [],
@@ -7156,7 +7306,8 @@
           {
             "file": "./collision/queries",
             "imports": [
-              "raycast"
+              "raycast",
+              "QueryFilter"
             ]
           },
           {
@@ -7222,7 +7373,15 @@
             "file": "./world/bodies",
             "imports": [
               "getBodyType",
-              "getMass"
+              "getMass",
+              "getPosition",
+              "getLinearVelocity"
+            ]
+          },
+          {
+            "file": "./joints/joints",
+            "imports": [
+              "getJoint"
             ]
           },
           {
@@ -7230,6 +7389,28 @@
             "imports": [
               "readValue"
             ]
+          },
+          {
+            "file": "./vehicle-suspension",
+            "imports": [
+              "checkedSuspension",
+              "checkStruts",
+              "mountStruts",
+              "VehicleStrut",
+              "VehicleSuspensionOptions"
+            ]
+          },
+          {
+            "file": "./vehicle-suspension",
+            "imports": [
+              "getVehicleSuspensionState",
+              "setVehicleEnabled",
+              "detachVehicleSuspension",
+              "VehicleStrut",
+              "VehicleSuspensionOptions",
+              "VehicleSuspensionState"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [
@@ -7246,10 +7427,24 @@
           }
         ],
         "exports": [
+          "getVehicleSuspensionState",
+          "setVehicleEnabled",
+          "detachVehicleSuspension",
+          "VehicleStrut",
+          "VehicleSuspensionOptions",
+          "VehicleSuspensionState",
           "getVehicleState",
           "setVehicleState",
           "createVehicle",
           "applyVehicle"
+        ],
+        "reExported": [
+          "getVehicleSuspensionState",
+          "setVehicleEnabled",
+          "detachVehicleSuspension",
+          "VehicleStrut",
+          "VehicleSuspensionOptions",
+          "VehicleSuspensionState"
         ],
         "interfaces": [
           "VehicleOptions",
@@ -8659,6 +8854,12 @@
             ]
           },
           {
+            "file": "./sweep-target",
+            "imports": [
+              "sweepTarget"
+            ]
+          },
+          {
             "file": "./vector",
             "imports": [
               "add",
@@ -9001,6 +9202,19 @@
             "typeOnly": true
           },
           {
+            "file": "./rotation-curve",
+            "imports": [
+              "rotationCurve",
+              "RotationCurve"
+            ]
+          },
+          {
+            "file": "./sweep-target",
+            "imports": [
+              "checkLinearSlop"
+            ]
+          },
+          {
             "file": "./vector",
             "imports": [
               "add",
@@ -9031,6 +9245,7 @@
         "exports": [
           "rigidMotion",
           "motionBounds",
+          "blendMotion",
           "castMotion",
           "sample",
           "rigidSweep"
@@ -9038,9 +9253,48 @@
         "functions": [
           "rigidMotion",
           "motionBounds",
+          "blendMotion",
           "castMotion",
           "sample",
           "rigidSweep"
+        ]
+      },
+      "functions/src/collision/rotation-curve.ts": {
+        "description": "rotation-curve module",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionFromAxisAngle",
+              "quaternionMultiply",
+              "quaternionNormalize"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./pose",
+            "imports": [
+              "Pose"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vector",
+            "imports": [
+              "length",
+              "scale",
+              "Vec"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "rotationCurve"
+        ],
+        "functions": [
+          "rotationCurve"
         ]
       },
       "functions/src/collision/round.ts": {
@@ -9534,8 +9788,23 @@
           {
             "file": "./rigid-sweep",
             "imports": [
+              "blendMotion",
               "rigidMotion",
-              "rigidSweep"
+              "rigidSweep",
+              "sample"
+            ]
+          },
+          {
+            "file": "./rotation-curve",
+            "imports": [
+              "rotationCurve"
+            ]
+          },
+          {
+            "file": "./sweep-target",
+            "imports": [
+              "checkLinearSlop",
+              "sweepTarget"
             ]
           },
           {
@@ -9562,6 +9831,7 @@
             "file": "./vector",
             "imports": [
               "add",
+              "length",
               "scale",
               "sub",
               "Vec"
@@ -9594,6 +9864,7 @@
           "SimplexCache",
           "SimplexCacheStats",
           "shapeDistance",
+          "sampleShapeMotion",
           "timeOfImpact"
         ],
         "reExported": [
@@ -9611,6 +9882,7 @@
         ],
         "functions": [
           "shapeDistance",
+          "sampleShapeMotion",
           "timeOfImpact"
         ]
       },
@@ -9864,6 +10136,40 @@
         "constants": [
           "SEGMENT_KERNEL",
           "TRIANGLE_KERNEL"
+        ]
+      },
+      "functions/src/collision/sweep-target.ts": {
+        "description": "sweep-target module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./shape-kernels",
+            "imports": [
+              "kernelOf"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "ShapeDescriptor"
+            ]
+          }
+        ],
+        "exports": [
+          "BOX_LINEAR_SLOP",
+          "checkLinearSlop",
+          "sweepTarget"
+        ],
+        "functions": [
+          "checkLinearSlop",
+          "sweepTarget"
+        ],
+        "constants": [
+          "BOX_LINEAR_SLOP"
         ]
       },
       "functions/src/collision/sweep.ts": {
@@ -12086,6 +12392,73 @@
           "stepSparsePlastic"
         ]
       },
+      "functions/src/continuum/quadratic-tetra.ts": {
+        "description": "A determinant of three linear columns is cubic. Its Bernstein coefficients",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "finite",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./structure",
+            "imports": [
+              "Structure",
+              "StructuralElement"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "edges",
+          "quadraticTetra",
+          "checkQuadraticTrial",
+          "tetraGradients",
+          "barycentric",
+          "tetraVolume",
+          "tetraPoint",
+          "tetraFaceForces"
+        ],
+        "interfaces": [
+          "TetraGeometry"
+        ],
+        "functions": [
+          "quadraticTetra",
+          "checkQuadraticTrial",
+          "tetraGradients",
+          "barycentric",
+          "tetraVolume",
+          "tetraPoint",
+          "tetraFaceForces"
+        ],
+        "constants": [
+          "edges"
+        ]
+      },
       "functions/src/continuum/shell-reference.ts": {
         "description": "shell-reference module",
         "externalDependencies": [],
@@ -14250,6 +14623,14 @@
             ]
           },
           {
+            "file": "./quadratic-tetra",
+            "imports": [
+              "barycentric",
+              "checkQuadraticTrial",
+              "tetraGradients"
+            ]
+          },
+          {
             "file": "./structure",
             "imports": [
               "createStructure",
@@ -14265,6 +14646,7 @@
         "exports": [
           "createSolid",
           "createSparseSolid",
+          "solidStressAt",
           "solidResponse",
           "sparseSolidResponse",
           "solveSolid",
@@ -14288,6 +14670,7 @@
         "functions": [
           "createSolid",
           "createSparseSolid",
+          "solidStressAt",
           "solidResponse",
           "sparseSolidResponse",
           "solveSolid",
@@ -14917,6 +15300,26 @@
             ]
           },
           {
+            "file": "./quadratic-tetra",
+            "imports": [
+              "barycentric",
+              "edges",
+              "quadraticTetra",
+              "tetraGradients",
+              "TetraGeometry"
+            ]
+          },
+          {
+            "file": "./quadratic-tetra",
+            "imports": [
+              "tetraPoint",
+              "tetraVolume",
+              "tetraFaceForces",
+              "TetraGeometry"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./sparse-solver",
             "imports": [
               "Triplets",
@@ -14937,6 +15340,10 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "tetraPoint",
+          "tetraVolume",
+          "tetraFaceForces",
+          "TetraGeometry",
           "SparseSolveError",
           "SparseSolverOptions",
           "SparseSolveReport",
@@ -14948,9 +15355,14 @@
           "stepSparseStructure",
           "structureEnergy",
           "elementStress",
+          "tetraStressAt",
           "structureModes"
         ],
         "reExported": [
+          "tetraPoint",
+          "tetraVolume",
+          "tetraFaceForces",
+          "TetraGeometry",
           "SparseSolveError",
           "SparseSolverOptions",
           "SparseSolveReport"
@@ -14959,6 +15371,7 @@
           "StructureNode",
           "TrussElement",
           "TetraElement",
+          "QuadraticTetraElement",
           "StructureOptions",
           "Structure",
           "SparseStructure",
@@ -14973,6 +15386,7 @@
           "stepSparseStructure",
           "structureEnergy",
           "elementStress",
+          "tetraStressAt",
           "structureModes"
         ]
       },
@@ -18663,6 +19077,45 @@
       }
     },
     "functions/ros2": {
+      "functions/src/ros2/bridge.ts": {
+        "description": "Attach before the first serverInfo frame. Use a dedicated application-owned socket.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./mcap",
+            "imports": [
+              "ros2Definition",
+              "validateRos2Topic",
+              "Ros2Record"
+            ]
+          },
+          {
+            "file": "./messages",
+            "imports": [
+              "Ros2Type"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "ROS2_BRIDGE_PROTOCOLS",
+          "createRos2Bridge"
+        ],
+        "interfaces": [
+          "Ros2Socket",
+          "Ros2Topic",
+          "Ros2Delivery",
+          "Ros2BridgeOptions"
+        ],
+        "functions": [
+          "createRos2Bridge"
+        ],
+        "constants": [
+          "ROS2_BRIDGE_PROTOCOLS"
+        ]
+      },
       "functions/src/ros2/mcap.ts": {
         "description": "mcap module",
         "externalDependencies": [],
@@ -18697,6 +19150,8 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "ros2Definition",
+          "validateRos2Topic",
           "ros2SensorRecord",
           "encodeRos2Mcap"
         ],
@@ -18704,6 +19159,8 @@
           "Ros2Record"
         ],
         "functions": [
+          "ros2Definition",
+          "validateRos2Topic",
           "ros2SensorRecord",
           "encodeRos2Mcap"
         ]
@@ -18787,6 +19244,53 @@
           "ros2JointState",
           "ros2Twist",
           "readRos2Twist"
+        ]
+      },
+      "functions/src/ros2/velocity.ts": {
+        "description": "velocity module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToWorld"
+            ]
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getBodyType",
+              "setLinearVelocity",
+              "setAngularVelocity"
+            ]
+          },
+          {
+            "file": "./messages",
+            "imports": [
+              "readRos2Twist"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "createRos2VelocityController"
+        ],
+        "interfaces": [
+          "Ros2VelocityOptions"
+        ],
+        "functions": [
+          "createRos2VelocityController"
         ]
       },
       "functions/src/ros2/writer.ts": {
@@ -20832,6 +21336,10 @@
       {
         "members": [
           "functions/src/continuum/modes.ts",
+          "functions/src/continuum/nonlinear.ts",
+          "functions/src/continuum/quadratic-tetra.ts",
+          "functions/src/continuum/solid.ts",
+          "functions/src/continuum/sparse-modes.ts",
           "functions/src/continuum/sparse-solver.ts",
           "functions/src/continuum/structure.ts"
         ],
@@ -20839,17 +21347,6 @@
           "functions/src/continuum/modes.ts",
           "functions/src/continuum/structure.ts",
           "functions/src/continuum/modes.ts"
-        ]
-      },
-      {
-        "members": [
-          "functions/src/continuum/nonlinear.ts",
-          "functions/src/continuum/solid.ts"
-        ],
-        "cycle": [
-          "functions/src/continuum/nonlinear.ts",
-          "functions/src/continuum/solid.ts",
-          "functions/src/continuum/nonlinear.ts"
         ]
       },
       {
@@ -20946,6 +21443,17 @@
           "functions/src/urdf-motor.ts",
           "functions/src/urdf.ts",
           "functions/src/urdf-motor.ts"
+        ]
+      },
+      {
+        "members": [
+          "functions/src/vehicle-suspension.ts",
+          "functions/src/vehicle.ts"
+        ],
+        "cycle": [
+          "functions/src/vehicle-suspension.ts",
+          "functions/src/vehicle.ts",
+          "functions/src/vehicle-suspension.ts"
         ]
       }
     ]
@@ -21047,6 +21555,7 @@
         "functions/src/urdf-motor.ts",
         "functions/src/urdf-transmission.ts",
         "functions/src/urdf.ts",
+        "functions/src/vehicle-suspension.ts",
         "functions/src/vehicle.ts",
         "functions/src/wasm-bytes.ts",
         "functions/src/wasm.ts",
@@ -21080,6 +21589,7 @@
         "functions/src/collision/query-index.ts",
         "functions/src/collision/recycle.ts",
         "functions/src/collision/rigid-sweep.ts",
+        "functions/src/collision/rotation-curve.ts",
         "functions/src/collision/round.ts",
         "functions/src/collision/rounded-cone.ts",
         "functions/src/collision/rounded-hull-mass.ts",
@@ -21093,6 +21603,7 @@
         "functions/src/collision/skin.ts",
         "functions/src/collision/surface-contact.ts",
         "functions/src/collision/surface-kernels.ts",
+        "functions/src/collision/sweep-target.ts",
         "functions/src/collision/sweep.ts",
         "functions/src/collision/terrain.ts",
         "functions/src/collision/vector.ts",
@@ -21126,6 +21637,7 @@
         "functions/src/continuum/planar-beam.ts",
         "functions/src/continuum/plastic-linear.ts",
         "functions/src/continuum/plastic.ts",
+        "functions/src/continuum/quadratic-tetra.ts",
         "functions/src/continuum/shell-reference.ts",
         "functions/src/continuum/shell.ts",
         "functions/src/continuum/soft-axial-overlap.ts",
@@ -21219,8 +21731,10 @@
     {
       "name": "Functions/ros2",
       "files": [
+        "functions/src/ros2/bridge.ts",
         "functions/src/ros2/mcap.ts",
         "functions/src/ros2/messages.ts",
+        "functions/src/ros2/velocity.ts",
         "functions/src/ros2/writer.ts"
       ]
     },

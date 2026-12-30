@@ -16,6 +16,7 @@ import {
 } from './soft-cluster-scenario';
 import { getVehicleState, setVehicleState, type VehicleState } from './vehicle';
 import type { TrackState } from './tracks';
+import { checkStruts } from './vehicle-suspension';
 import { validateSoilLoads, type Soil } from './soil';
 import { getBodyType } from './world/bodies';
 import { decodeEnvelope, encodeEnvelope, restore, snapshot } from './world/snapshot';
@@ -297,9 +298,11 @@ function checkBindings(scene: LoadedScenario, chains: LoadedScenario['chains'] |
     validateSoilLoads(scene.world, binding.loads);
   }
   for (const h of scene.bodies.values()) getBodyType(scene.world, h);
-  for (const c of scene.controllers.values())
+  for (const c of scene.controllers.values()) {
+    if (c.type === 'wheeled') checkStruts(scene.world, c.vehicle);
     if (getBodyType(scene.world, c.vehicle.chassis) !== 'dynamic')
       throw new RangeError('checkpoint requires a dynamic chassis');
+  }
 }
 
 function hydraulicStates(scene: LoadedScenario, saved?: Map<string, HydraulicState>) {

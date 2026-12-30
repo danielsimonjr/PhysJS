@@ -1,6 +1,16 @@
 // Compile the public entry points in a consumer without workspace path aliases,
 // ambient Node or Bun types, or skipped declaration checks.
 import {
+  type Ros2Socket,
+  type Vehicle,
+  type VehicleSuspensionState,
+  createRos2Bridge,
+  createRos2VelocityController,
+  ros2Clock,
+  sampleShapeMotion,
+  getVehicleSuspensionState,
+  tetraPoint,
+  tetraStressAt,
   createSimplexCache,
   shapeDistance,
   type ShapeMotion,
@@ -334,4 +344,37 @@ export async function advancePaddle(
   const state: FluidCoupling = createFluidCoupling(world, water, [wall]);
   const advance = device ? await createWebGPUCoupledFluidStepper(device) : stepCoupledFluid;
   return advance(state, 0.001);
+}
+
+export async function attachDrive(socket: Ros2Socket, world: World, body: BodyHandle) {
+  const drive = createRos2VelocityController(world, body, { timeout: 0.25 });
+  const bridge = createRos2Bridge(socket, {
+    publish: [{ topic: '/clock', type: 'rosgraph_msgs/msg/Clock' }],
+    subscribe: [{ topic: '/cmd_vel', type: 'geometry_msgs/msg/Twist' }],
+    onMessage: ({ data }) => drive.receive(data),
+    onError: () => drive.stop(),
+  });
+  await bridge.ready;
+  return {
+    bridge,
+    drive,
+    queued: bridge.publish({ topic: '/clock', message: ros2Clock(world.time) }),
+  };
+}
+
+export function suspensionState(world: World, vehicle: Vehicle): VehicleSuspensionState[] {
+  return getVehicleSuspensionState(world, vehicle);
+}
+
+export function midpoint(motion: ShapeMotion) {
+  return sampleShapeMotion(motion, 0.5);
+}
+
+export function probeEdge(yaml: string) {
+  const linear = loadContinuum(yaml, 'yaml');
+  if (linear.type !== 'sparse-structure') throw Error('Expected a linear structure');
+  return {
+    point: tetraPoint(linear, 0, [0.5, 0, 0]),
+    stress: tetraStressAt(linear, 0, [0.5, 0, 0]),
+  };
 }

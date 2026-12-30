@@ -20,13 +20,13 @@ s.load.fill(0);
 stepSolid(s, 0.001, { steps: 4 });
 ```
 
-`createSolid` takes the same reference nodes, trusses, tetrahedra, point masses, loads, gravity and damping as `createStructure`. A mesh may mix trusses and tetrahedra. The optional `material` selects the common tetrahedral energy law. Young's modulus and Poisson's ratio determine each element's Lamé coefficients λ and μ. The reference volume, mass and four shape gradients stay fixed while the deformation gradient F = I + Σ uₐ ⊗ ∇Nₐ changes with displacement. J = det F is the local volume ratio.
+`createSolid` takes the same reference nodes, trusses, tetrahedra, point masses, loads, gravity and damping as `createStructure`. A mesh may mix trusses and tetrahedra. The optional `material` selects the common tetrahedral energy law. Young's modulus and Poisson's ratio determine each element's Lamé coefficients λ and μ. Tetrahedra use four linear shapes by default or [ten quadratic shapes](QUADRATIC_TETRAHEDRA.md) with `order: 2`. The reference volume, mass and shape gradients at each integration point stay fixed while the deformation gradient F = I + Σ uₐ ⊗ ∇Nₐ changes with displacement. J = det F is the local volume ratio.
 
 - `neo-hookean` is the default. Its energy per reference volume is μ (F ∶ F − 3) / 2 − μ log J + λ (log J)² / 2.
 - `stvk` uses Saint Venant–Kirchhoff elasticity with Green strain E = (FᵀF − I) / 2 and energy μ E ∶ E + λ tr(E)² / 2. This law is objective under finite rotations but can soften unrealistically in compression.
 - Trusses use current length l, reference length L, reference area A and axial strain (l − L) / L. Tension is Young's modulus times A times axial strain. Changes in direction contribute to the tangent.
 
-`solidResponse(s, displacement)` evaluates stored energy in joules, its nodal gradient in N, its analytic tangent in N/m, and element results without advancing time. The optional trial vector defaults to the current displacement. Tetrahedral `piola` is the first Piola–Kirchhoff stress P per reference area. The true stress `stress` is P Fᵀ / J. Both use Pa.
+`solidResponse(s, displacement)` evaluates stored energy in joules, its nodal gradient in N, its analytic tangent in N/m, and element results without advancing time. The optional trial vector defaults to the current displacement. Tetrahedral `piola` is the first Piola–Kirchhoff stress P per reference area. The true stress `stress` is P Fᵀ / J. Both use Pa. Element results describe the parametric center. Use [`solidStressAt`](QUADRATIC_TETRAHEDRA.md#sampling-and-face-loads) to evaluate any point in a tetrahedron.
 
 `solveSolid` solves equilibrium on free axes using pivoted LU and a backtracking Newton iteration. `steps` ramps all applied loads, including gravity, in equal fractions from zero to full load. Fixed components hold their current displacement throughout, so you can impose a support offset before solving. Static convergence clears velocities. `stepSolid(s, dt)` uses backward Euler with lumped masses and mass-proportional damping. In dynamics `steps` divides dt into equal time intervals under full load.
 

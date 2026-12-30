@@ -490,3 +490,24 @@ All 540 graph masks and subscription decisions agreed, including 230 notificatio
 | Pogo impulse | 0.0000003 N·s | 0.0000003 N·s |
 
 The largest differences occurred when the starting gap was an exact multiple of one pass's travel. The 5 mm motor case reached 0.01076 N force error. The 15 mm pogo case reached 21.76 µm of position error. Near those boundaries, small changes in separation can change the corrective impulse. These short trials leave high spin, sleeping transitions, changing step durations and long mechanisms unmeasured. Use PhysJS joint anchors in world coordinates and its initial relative rotation as the angular spring reference.
+
+## Angular inertia and effective point mass
+
+Use `getBodyMassProperties(world, body)` to inspect the current principal moments, their inverses, scalar mass and inverse mass, the per-axis inverse mass and the world angular response. Returned arrays are independent copies. A planar angular matrix is a single row with one entry about z. A spatial matrix uses three rows in x, y, z order. The principal basis follows the mass frame exposed by `getBodyMassFrame`.
+
+A lock projects both the input impulse and the output velocity onto the available world axes. `effectiveWorldInverseInertia` gives the angular velocity change per angular impulse. `effectiveAngularInertia` inverts that map on the mobile subspace. Locked directions have zero rows. In 3D the spectral solve uses the same relative cutoff as the rolling solver, 10⁻¹² after scaling by the largest absolute entry. Extremely small responses can be excluded from this inverse.
+
+```ts
+import { addBody, createWorld, effectiveMassAtPoint } from '@danielsimonjr/physjs';
+
+const world = createWorld({ dims: 2 });
+const body = addBody(world, { type: 'dynamic', mass: 3, inertia: [2] });
+const atCentre = effectiveMassAtPoint(world, body, [0, 0], [0, 1]); // 3 kg
+const atEnd = effectiveMassAtPoint(world, body, [2, 0], [0, 1]); // 3/7 kg
+```
+
+For a unit direction n and the offset r from the live centre of mass, the inverse point mass is nᵀ M⁻¹ n + (r × n)ᵀ I⁻¹ (r × n). The query normalizes a finite nonzero direction. An immobile point returns Infinity. It measures the isolated body's immediate velocity change. Joint reactions and subsequent solver iterations can change the motion.
+
+### Rapier mobility comparison
+
+The [body inertia test](../../functions/tests/body-inertia.test.ts) reads 32 planar and 256 spatial measurements using Rapier 0.21.0. At four orientations, every combination of translation and rotation locks receives an off-centre impulse. The largest component differences in inverse mass, inverse principal moments and world inverse inertia were below 1.2 × 10⁻⁸ in 2D and 1.9 × 10⁻⁷ in 3D. The velocity differences at the centre and impulse point, including angular rates, were below 3.3 × 10⁻⁸ and 1.3 × 10⁻⁶ respectively in SI units. The tests also verify the angular pseudoinverse identity, point response, infinite moments, collider recentering and checkpoint restore. The pseudoinverse and point mass are checked algebraically. Rapier supplied the inverse response and measured velocities.

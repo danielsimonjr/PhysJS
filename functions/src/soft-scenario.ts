@@ -8,6 +8,7 @@ import {
   setSoftMaterial,
   setSoftShapeMatching,
   setSoftVolumeFactor,
+  setSoftVolumePreservation,
   type SoftBody,
   type SoftBodyOptions,
 } from './continuum/soft-body';
@@ -225,6 +226,7 @@ export interface SoftHistory {
   readonly shapeMatching?: SoftSpring | false;
   readonly selfContacts: boolean;
   readonly volumeFactor: number;
+  readonly volumePreservation?: boolean;
   readonly version: number;
   readonly attachments: Map<number, JointHandle>;
   readonly edges: {
@@ -298,6 +300,7 @@ export function packSoftBodies(world: World, bodies: SoftBindings): Map<string, 
       shapeMatching: s.shapeMatching,
       selfContacts: s.selfContacts,
       volumeFactor: s.volumeFactor,
+      ...(s.volumePreservation !== undefined && { volumePreservation: s.volumePreservation }),
       version: s.topologyVersion,
       attachments: s.attachments,
       edges: s.edges.map((e) => ({
@@ -448,6 +451,8 @@ export function unpackSoftBodies(
     if (data.cellFlow !== undefined) restoreCellFlow(s, data.cellFlow);
     if (data.elasticity !== undefined) setSoftElasticity(s, data.elasticity);
     if (data.shapeMatching !== undefined) setSoftShapeMatching(s, data.shapeMatching);
+    if (data.volumePreservation !== undefined)
+      setSoftVolumePreservation(s, data.volumePreservation);
     setSoftVolumeFactor(s, data.volumeFactor);
     setPendingSoftTears(s, data.pendingTears ?? null);
     s.attachments.clear();

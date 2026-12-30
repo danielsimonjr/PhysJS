@@ -84,6 +84,12 @@ export interface SoftBodyOptions extends SoftMesh {
   readonly gravityScale?: number;
   /** Additional global area or volume constraint on a closed oriented boundary. */
   readonly volumeFactor?: number;
+  /** Set independently of the target multiplier. Defaults to whether the multiplier is positive. */
+  readonly volumePreservation?: boolean;
+  /** Limit speeds induced by the global position error alone (m/s). */
+  readonly maxVolumeCorrectionSpeed?: number;
+  /** Set to colored to schedule cells, folds and edges together. Default edges-first. */
+  readonly elementOrder?: 'edges-first' | 'colored';
   readonly collider?: Pick<
     ColliderDescriptor,
     | 'friction'
@@ -163,7 +169,11 @@ export interface SoftBody {
   readonly edgeSurface?: boolean;
   /** Absolute rest measure of the intact closed boundary. */
   restVolume: number;
-  /** Zero disables the additional global constraint. */
+  /** A separate enable flag retains the target while the constraint is inactive. */
+  volumePreservation?: boolean;
+  readonly maxVolumeCorrectionSpeed?: number;
+  readonly elementOrder?: 'edges-first' | 'colored';
+  /** Without the separate flag, zero disables the additional global constraint. */
   volumeFactor: number;
   topologyVersion: number;
 }
@@ -252,6 +262,20 @@ export function setSoftVolumeFactor(s: SoftBody, factor: number) {
   s.volumeFactor = factor;
 }
 
+/** Toggle the global constraint without losing a stored target. */
+export function setSoftVolumePreservation(s: SoftBody, enabled: boolean) {
+  bool('volumePreservation', enabled);
+  if (enabled && !s.restVolume)
+    throw new RangeError('volume preservation requires a closed surface');
+  if (s.volumePreservation === undefined && !s.volumeFactor && s.restVolume) s.volumeFactor = 1;
+  s.volumePreservation = enabled;
+}
+
+/** Read the current global area or volume preservation mode. */
+export function isSoftVolumePreservationEnabled(s: SoftBody) {
+  return s.volumePreservation ?? s.volumeFactor > 0;
+}
+
 function index(n: number, i: number) {
   if (!Number.isInteger(i) || i < 0 || i >= n)
     throw new RangeError('particle index outside soft body');
@@ -327,6 +351,9 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     'linearDamping',
     'gravityScale',
     'volumeFactor',
+    'volumePreservation',
+    'maxVolumeCorrectionSpeed',
+    'elementOrder',
     'shapeMatching',
     'elasticity',
     'collider',
@@ -342,7 +369,7 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     canSleep = false,
     linearDamping = 0,
     gravityScale = 1,
-    volumeFactor = 0,
+    volumeFactor: suppliedFactor,
     collider = {},
   } = options;
   bool('canSleep', canSleep);
@@ -365,7 +392,17 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
   scalar('linearDamping', linearDamping, 'nonNegative');
   scalar('gravityScale', gravityScale, 'finite');
   scalar('particleRadius', particleRadius, 'nonNegative');
-  scalar('volumeFactor', volumeFactor, 'nonNegative');
+  if (suppliedFactor !== undefined) scalar('volumeFactor', suppliedFactor, 'nonNegative');
+  if (
+    options.elementOrder !== undefined &&
+    options.elementOrder !== 'edges-first' &&
+    options.elementOrder !== 'colored'
+  )
+    throw new RangeError('invalid soft element order');
+  if (options.volumePreservation !== undefined)
+    bool('volumePreservation', options.volumePreservation);
+  if (options.maxVolumeCorrectionSpeed !== undefined)
+    scalar('maxVolumeCorrectionSpeed', options.maxVolumeCorrectionSpeed, 'nonNegative');
   const pins = new Set(Array.from(pinned, (i) => index(n, i)));
   if (pins.size !== pinned.length) throw new RangeError('duplicate pin');
   const { particleMass, mass, masses: given } = options;
@@ -475,7 +512,13 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
   const restVolume = isClosed(surface)
     ? scalar('rest volume', Math.abs(enclosed(rest, surface).value), 'nonNegative')
     : 0;
-  if (volumeFactor && !restVolume)
+  const volumeFactor =
+    suppliedFactor === undefined
+      ? options.volumePreservation !== undefined && restVolume
+        ? 1
+        : 0
+      : suppliedFactor;
+  if ((volumeFactor || options.volumePreservation) && !restVolume)
     throw new RangeError('volume preservation requires a closed surface');
   fields('soft collider', collider, [
     'friction',
@@ -534,6 +577,13 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     ...(options.canSleep !== undefined && { canSleep }),
     restVolume,
     volumeFactor,
+    ...(options.elementOrder !== undefined && { elementOrder: options.elementOrder }),
+    ...(options.volumePreservation !== undefined && {
+      volumePreservation: options.volumePreservation,
+    }),
+    ...(options.maxVolumeCorrectionSpeed !== undefined && {
+      maxVolumeCorrectionSpeed: options.maxVolumeCorrectionSpeed,
+    }),
     material: config,
     shapeMatching,
     elasticity: elastic,

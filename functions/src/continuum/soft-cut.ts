@@ -102,7 +102,10 @@ export function tearSoftEdges(s: SoftBody, indices: NumericInput): SoftTear {
       ? exterior(s.cells.filter((c) => c.active).map((c) => c.nodes))
       : s.surface.filter((f) => !touches(f));
     s.restVolume = isClosed(s.surface) ? Math.abs(enclosed([...s.rest], s.surface).value) : 0;
-    if (!s.restVolume) s.volumeFactor = 0;
+    if (!s.restVolume) {
+      s.volumeFactor = 0;
+      delete s.volumePreservation;
+    }
   }
   if (edges.length) s.topologyVersion++;
   return { edges, cells, topologyVersion: s.topologyVersion };

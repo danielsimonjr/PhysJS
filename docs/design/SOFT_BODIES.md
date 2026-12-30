@@ -659,3 +659,25 @@ Use `isSoftParticleOnSurface(body, index)` for membership in an explicit boundar
 `isSoftParticleDamaged(body, index)` records an accepted tear at a structural edge or at the initiating simplex. New copies of a marked particle inherit its damage. An explicit blade marks its seam. Fracture may also copy particles to keep the mesh connected. Those extra copies only inherit the existing state of their source. Requests alone do not mark particles. The history survives separation into independent bodies, a plasticity reset and scenario checkpoints. Older snapshots may lack the initiating cell and cannot recover that information.
 
 The [Rapier 0.21.0 trials](../../functions/tests/soft-particle-flags.test.ts) cover 64 two- and three-dimensional requests on ropes, two-cell solids and filled grids. Each run records membership before and after a tear, including 44 independently owned fragments. Both steppers matched the surface and damage masks before and after another step. The native trials cover isolated requests. Blade cuts and direct removal of structural springs follow the PhysJS rules above.
+
+### Switching global volume correction
+
+The global spring acts on area in 2D and volume in 3D. Use `volumePreservation` to store a target while the spring is off. A factor of zero then requests zero volume. If you omit the switch, the existing convention still applies and a factor of zero turns the spring off. For a closed body, switching on an unconfigured target starts at one. A tear that opens the surface deactivates the spring.
+
+```ts
+const pad = addSoftBody(world, {
+  ...softGrid([0, 0], [1, 0.75], [3, 3]),
+  volumePreservation: false,
+  volumeFactor: 1.25,
+  maxVolumeCorrectionSpeed: 3,
+  elementOrder: 'colored',
+});
+setSoftVolumePreservation(pad, true);
+stepSoftBodies(world, [pad], 1 / 120);
+setSoftVolumePreservation(pad, false);
+setSoftVolumeFactor(pad, 1.125); // Changes the stored target only
+```
+
+`maxVolumeCorrectionSpeed` bounds the speed in m/s that the position error alone would give the most affected free particle in one update. Incoming velocity, damping, contacts and the other springs still contribute. The default leaves the correction uncapped. `elementOrder: 'colored'` schedules structural and bending edges, cells and folds together, greedily assigning a group that touches no already assigned particle in that group. Elements beyond 128 groups run serially. The default groups edges first, then runs folds and cells in their stored order. Both settings cache the groups until the topology changes.
+
+The [pressure tests](../../functions/tests/soft-pressure.test.ts) use 128 Rapier 0.21.0 trials and compare the initial state plus four updates in each. Use one outer step at 120 Hz, one or four internal iterations, unit masses and 12 Hz springs with damping ratio 0.25. Half the trials pin one corner. The [measurements](../../functions/tests/fixtures/rapier-pressure.csv) include 4, 9, 8 and 27 particles. With the 3 m/s cap and shared ordering, both steppers agree within 0.00001 m/s in component speed and 0.000003 in area or volume. These tests cover closed simplex meshes with local volume springs. FEM response and near-inverted cells need separate calibration.

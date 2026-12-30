@@ -17,7 +17,12 @@ import { clusterConstraint, type SoftClusterJointReaction } from './soft-cluster
 import { elasticSweep, type SoftElasticReport } from './soft-elastic';
 import { shapeMatches } from './soft-match';
 import { foldAngle } from './soft-fold';
-import { isSoftBodyEnabled, type SoftBody, type SoftEdge } from './soft-body';
+import {
+  isSoftVolumePreservationEnabled,
+  isSoftBodyEnabled,
+  type SoftBody,
+  type SoftEdge,
+} from './soft-body';
 import { splitSoftRope, strandSides, type SoftRopeSplit } from './soft-rope-split';
 import {
   checkPending,
@@ -136,7 +141,8 @@ function constraint(
   hertz: number,
   damping: number,
   tensionOnly = false,
-  edge?: SoftEdge
+  edge?: SoftEdge,
+  speedLimit?: number
 ) {
   if (!hertz) return;
   let inverse = 0;
@@ -147,7 +153,18 @@ function constraint(
   if (!theta) return;
   const gain = theta * (theta + 2 * damping);
   const strength = 1 / (1 + 1 / gain);
-  const target = -error / (dt * (1 + 2 * (damping / theta)));
+  let target = -error / (dt * (1 + 2 * (damping / theta)));
+  // The scalar spring impulse acts along the volume gradient. Limit only
+  // the bias term, preserving the response to incoming velocity.
+  if (speedLimit !== undefined) {
+    let peak = 0;
+    for (const [i, g] of gradient.entries())
+      peak = Math.max(peak, particles[i]!.inverse * length(g));
+    if (peak > 0) {
+      const max = (speedLimit * inverse) / (peak * strength);
+      target = Math.min(max, Math.max(-max, target));
+    }
+  }
   rows.push({
     particles,
     gradient,
@@ -181,33 +198,37 @@ function sweep(row: Row) {
   }
 }
 
-// Greedy edge coloring puts mutually independent springs in the same sweep
-// group. A long strand then has no preferred end for impulse propagation.
-// Keep original edge IDs for edits, tear events and reported impulses.
-// Renumbering a retained fragment replaces its edges and restarts its
-// version counter. The old body identity alone cannot identify the graph.
-const schedules = new WeakMap<SoftBody['edges'], { version: number; edges: SoftEdge[] }>();
+// Keep original element IDs for edits and reports. Fracture can reuse the
+// body and restart the version counter, but replaces the array of edges.
+type Element = SoftEdge | SoftBody['dihedrals'][number] | SoftBody['cells'][number];
+const schedules = new WeakMap<SoftBody['edges'], { version: number; elements: Element[] }>();
 
-function schedule(s: SoftBody): SoftEdge[] {
+function schedule(s: SoftBody) {
   const cached = schedules.get(s.edges);
-  if (cached?.version === s.topologyVersion) return cached.edges;
+  if (cached?.version === s.topologyVersion) return cached.elements;
   const used = s.particles.map(() => new Set<number>());
-  const groups: SoftEdge[][] = [];
-  for (const edge of s.edges) {
-    if (!edge.active) continue;
-    const a = used[edge.a]!,
-      b = used[edge.b]!;
-    let index = 0;
-    while (a.has(index) || b.has(index)) index++;
-    a.add(index);
-    b.add(index);
-    (groups[index] ??= []).push(edge);
+  const groups: Element[][] = [];
+  function assign(element: Element, indices: readonly number[]) {
+    let color = 0;
+    // In unified mode a final serial group collects overflows.
+    const limit = s.elementOrder === 'colored' ? 128 : Infinity;
+    while (color < limit && indices.some((i) => used[i]!.has(color))) color++;
+    if (color < limit) for (const index of indices) used[index]!.add(color);
+    (groups[color] ??= []).push(element);
   }
-  const edges = groups.flat();
-  schedules.set(s.edges, { version: s.topologyVersion, edges });
-  return edges;
+  for (const edge of s.edges) if (edge.active) assign(edge, [edge.a, edge.b]);
+  if (s.elementOrder === 'colored') {
+    for (const cell of s.cells) if (cell.active) assign(cell, cell.nodes);
+    for (const fold of s.dihedrals) if (fold.active) assign(fold, fold.nodes);
+  }
+  const elements = groups.flat();
+  if (s.elementOrder !== 'colored') {
+    for (const fold of s.dihedrals) if (fold.active) elements.push(fold);
+    for (const cell of s.cells) if (cell.active) elements.push(cell);
+  }
+  schedules.set(s.edges, { version: s.topologyVersion, elements });
+  return elements;
 }
-
 type InitialLoad = { length: number; impulse: number };
 function assemble(
   s: SoftBody,
@@ -217,7 +238,33 @@ function assemble(
   initial: Map<SoftEdge, InitialLoad>
 ) {
   const m = s.material;
-  for (const edge of schedule(s)) {
+  for (const element of schedule(s)) {
+    if ('restAngle' in element) {
+      if (!m.bendHertz) continue;
+      const hinge = element;
+      const local = hinge.nodes.map((i) => nodes[i]!);
+      const fold = foldAngle(local.map((n) => n.position));
+      if (fold?.gradient)
+        constraint(
+          rows,
+          local,
+          fold.gradient,
+          fold.value - hinge.restAngle,
+          dt,
+          m.bendHertz,
+          m.dampingRatio
+        );
+      continue;
+    }
+    if ('restVolume' in element) {
+      if (!m.volumeHertz || s.elasticity) continue;
+      const cell = element;
+      const local = cell.nodes.map((i) => nodes[i]!);
+      const { value, gradient } = simplex(local.map((n) => n.position));
+      constraint(rows, local, gradient, value - cell.restVolume, dt, m.volumeHertz, m.dampingRatio);
+      continue;
+    }
+    const edge = element;
     const a = nodes[edge.a]!,
       b = nodes[edge.b]!;
     const d = sub(b.position, a.position),
@@ -242,30 +289,8 @@ function assemble(
       edge
     );
   }
-  if (m.bendHertz)
-    for (const hinge of s.dihedrals) {
-      if (!hinge.active) continue;
-      const local = hinge.nodes.map((i) => nodes[i]!);
-      const fold = foldAngle(local.map((n) => n.position));
-      if (fold?.gradient)
-        constraint(
-          rows,
-          local,
-          fold.gradient,
-          fold.value - hinge.restAngle,
-          dt,
-          m.bendHertz,
-          m.dampingRatio
-        );
-    }
   if (m.volumeHertz) {
-    for (const cell of s.cells) {
-      if (s.elasticity || !cell.active) continue;
-      const local = cell.nodes.map((i) => nodes[i]!);
-      const { value, gradient } = simplex(local.map((n) => n.position));
-      constraint(rows, local, gradient, value - cell.restVolume, dt, m.volumeHertz, m.dampingRatio);
-    }
-    if (s.volumeFactor) {
+    if (isSoftVolumePreservationEnabled(s)) {
       // A pressure constraint shared across a seam would transmit load
       // between detached pieces. Build one row per closed component.
       const addVolume = (ids: number[], faces: readonly number[][]) => {
@@ -279,7 +304,18 @@ function assemble(
             ids.map((i) => s.rest[i]!),
             faces
           ).value * s.volumeFactor;
-        constraint(rows, local, gradient, value - target, dt, m.volumeHertz, m.dampingRatio);
+        constraint(
+          rows,
+          local,
+          gradient,
+          value - target,
+          dt,
+          m.volumeHertz,
+          m.dampingRatio,
+          false,
+          undefined,
+          s.maxVolumeCorrectionSpeed
+        );
       };
       if (cellSeams.has(s)) {
         const pieces = softPieces(s);

@@ -310,6 +310,25 @@ Use the native stored shape ID as a bigint. Each entry supplies a complete repla
 
 Earlier frame bindings stay unchanged. A dormant slot zero can be updated before a future shape replacement. Edits to an unknown shape, an unbound slot or a position beyond the recording throw. Nonzero slots absent from all child geometry have no retained binding. PhysJS cannot infer the omitted commands from query results.
 
+#### Host-supplied Box3D geometry
+
+Box3D 0.1.0 records sphere and capsule replacements. Its [hull and mesh setters](https://github.com/erincatto/box3d/blob/v0.1.0/src/shape.c#L1568-L1634) leave no commands. To retain them, copy `byteCount` bytes beginning at each `b3HullData` or `b3MeshData` header at the time of the call. Pass these little-endian float assets in `geometryEdits` to either replay function. The binary data includes the native version, byte count and checksum. A mesh also needs the signed scale, with each magnitude clamped to the native minimum 0.01.
+
+```ts
+const run = replayBoxRecording(bytes, {
+  geometryEdits: [
+    { afterFrame: 1, shapeId, kind: 'hull', data: hullBytes },
+    { afterFrame: 3, shapeId, kind: 'mesh', data: meshBytes, scale: [0.75, 0.2, 0.5] },
+  ],
+});
+```
+
+Positions use the same `afterFrame` and optional `afterCommands` as material edits. At one position replay applies geometry in array order before material writes. A replacement preserves the first collider, native shape ID and event subscriptions, retires old children and updates proxy bounds. Mass stays unchanged until a recorded rebuild. For replay starting from frame `i` use `shapeParts: run.shapePartHistory!.get(i)!` alongside that frame’s filters, surfaces, subscriptions, mass and optional ordered state. This extra handle history is retained only when supplying geometry edits. Trim and rebase both edit lists for the remaining stream.
+
+The [controls](../../functions/tests/box-host-geometry.test.ts) compare [Box2D 3.2.0](../../functions/tests/fixtures/host-geometry-b2.csv) and [Box3D 0.1.0](../../functions/tests/fixtures/host-geometry-b3.csv) over nine 10 ms steps from creation and from a loaded contact. At step 3 a repeated planar polygon setter reports one end and one begin. The same shared hull in 3D reports neither. Repeating the mesh at step 6 reports both. A separate dynamic body keeps its old mass at step 2 and changes to 0.75 kg in 2D or 750 kg in 3D at step 3. TypeScript and WASM match the event counts and contact capacities, with errors below 5e-8 in ray fraction and m/s and 0.00005 kg in mass.
+
+PhysJS identifies a shared hull by its ordered vertices and local placement. Native sharing also depends on baked topology. Reordering equivalent geometry or reframing a body can therefore change whether contacts persist. Mesh replacement uses currently bound palette entries, including saved slot zero. A single bound entry at zero applies to every triangle. Nonzero entries that vanished with previous geometry cannot be recovered from the stream. Use a matching native asset and retain those assignments at the host. The checksum detects accidental corruption and does not validate every native topology or acceleration structure.
+
 ### Native opcode coverage
 
 The two pinned `recording_ops.inl` manifests above declare 154 Box2D and 159 Box3D opcodes. The [recording fixtures](../../functions/tests/fixtures/) exercise all 154 and 159 opcodes respectively. To reproduce the count, union the keys of `inspectBoxRecording(bytes).operations` across all `.b2rec` files and separately across all `.b3rec` files. Compare each set with the opcode column in the corresponding manifest. Each distinct command counts once, including metadata, markers and commands with restricted arguments. The counts describe command coverage. They do not measure numerical agreement.

@@ -7,6 +7,7 @@ import {
 } from '@danielsimonjr/mathts-functions';
 import type { Aabb, ColliderDescriptor } from '@danielsimonjr/physjs-core';
 import { chain2d, triangleMesh } from './collision/terrain';
+import type { BoxHostPosition } from './box-host-edits';
 import type { BoxShapeFilter } from './box-filters';
 import {
   boxSurface,
@@ -516,4 +517,47 @@ export function boxGeometry(
     readCompoundOrder(entry.data, compoundOrder ?? [], sensor?.children);
   if (sensor) sensor.bounds = localBounds(entry.data, kind, scale);
   return kind !== 3 && materials.length > 1 ? keepSlotZero(parts, materials[0]!) : parts;
+}
+
+/** A host-only b3Shape_SetHull or b3Shape_SetMesh call. Data contains
+ * byteCount bytes starting at the native geometry header, without pointers. */
+export type BoxGeometryEdit = BoxHostPosition & { readonly data: Uint8Array } & (
+    { readonly kind: 'hull' } | { readonly kind: 'mesh'; readonly scale: readonly number[] }
+  );
+
+// Box3D's data checksum uses little-endian word pairs followed by byte
+// tails. The baked header field at bytes 12..15 was zero during capture.
+function verifyGeometryData(data: DataView) {
+  if (data.byteLength < 16 || data.getInt32(8, true) !== data.byteLength)
+    throw new RangeError('invalid Box3D replacement size');
+  let hash = 5381;
+  const words = data.byteLength - (data.byteLength % 8);
+  for (let i = 0; i < words; i += 4)
+    hash = (hash * 33 + (i === 12 ? 0 : data.getUint32(i, true))) >>> 0;
+  for (let i = words; i < data.byteLength; i++) hash = (hash * 33 + data.getUint8(i)) >>> 0;
+  if ((hash || 1) !== data.getUint32(12, true))
+    throw new RangeError('invalid Box3D replacement checksum');
+}
+
+export function readBoxGeometryEdit(
+  edit: BoxGeometryEdit,
+  material: (index: number) => NativeMaterial
+) {
+  if (!(edit.data instanceof Uint8Array) || (edit.kind !== 'hull' && edit.kind !== 'mesh'))
+    throw new TypeError('invalid Box3D geometry edit');
+  const data = new DataView(edit.data.buffer, edit.data.byteOffset, edit.data.byteLength);
+  verifyGeometryData(data);
+  const kind = edit.kind === 'mesh' ? 1 : 0;
+  let scale: number[] | undefined;
+  if (edit.kind === 'mesh') {
+    if (!Array.isArray(edit.scale) || edit.scale.length !== 3 || !edit.scale.every(Number.isFinite))
+      throw new RangeError('invalid Box3D mesh scale');
+    // b3SafeScale replaces zero with the positive minimum.
+    scale = Array.from(edit.scale, (value: number) => {
+      const x = Math.fround(value);
+      return Math.fround((x < 0 ? -1 : 1) * Math.max(Math.abs(x), 0.01));
+    });
+  }
+  const parts = spatial(data, kind, scale, { material });
+  return { parts: keepSlotZero(parts, material(0)), bounds: localBounds(data, kind, scale) };
 }

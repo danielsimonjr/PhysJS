@@ -406,7 +406,12 @@ function readShapes(
     if (op === undefined || kind !== r.i32(base + l.shapeType))
       throw new RangeError('invalid shape geometry kind');
     const id = storedId(worldIndex, i, generation);
-    nativeFilters.set(id, { ...bits, shapeId: id, enableCustomFiltering });
+    nativeFilters.set(id, {
+      ...bits,
+      shapeId: id,
+      enableCustomFiltering,
+      ...(op === 0x45 && { compound: true }),
+    });
     subscriptions.set(id, { sensor: sensorEvents, contact: contactEvents, preSolve });
     if (!r.planar) {
       const multiplier = r.atOffset(base + l.density + 4).number();

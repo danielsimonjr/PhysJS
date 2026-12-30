@@ -75,6 +75,8 @@ import { getAxisLocks, setAxisLocks, setDamping, setGravity, sleepBody } from '.
 import { step } from './world/step';
 
 export interface BoxContinuousImpact extends ContinuousImpact {
+  /** Radius of the centroid proxy used to recover a deferred zero-time impact. */
+  readonly recoveryRadius?: number;
   /** Native shape IDs when available, in PhysJS collider order. */
   readonly shapeIdA?: bigint;
   readonly shapeIdB?: bigint;
@@ -426,7 +428,12 @@ function newShape(
   if (explosionScale !== 1) scales.set(id, explosionScale);
   parts.set(id, handles);
   for (const [i, h] of handles.entries()) {
-    filters.set(h, { ...bits, enableCustomFiltering, shapeId: id });
+    filters.set(h, {
+      ...bits,
+      enableCustomFiltering,
+      shapeId: id,
+      ...(op === 0x45 && { compound: true }),
+    });
     surfaces.set(h, geometry[i]!.surface ?? properties.surface);
   }
   events.edit(handles, { sensor: sensorEvents, contact: contactEvents, preSolve });
@@ -489,6 +496,11 @@ function shapeCommand(
         const slot = surfaces.get(source);
         if (slot) surfaces.set(first, slot);
         else surfaces.delete(first);
+      }
+      const binding = filters.get(first);
+      if (binding?.compound) {
+        const { compound: _, ...primitive } = binding;
+        filters.set(first, primitive);
       }
       // A native mesh or compound has a single ID. Keep its first handle.
       if (handles.length > 1) {
@@ -566,6 +578,7 @@ function frame(
   accepts: ReturnType<typeof boxContactFilter>,
   response: BoxReplayOptions['continuousResponse'],
   preContinuous: ContinuousOptions['preContinuous'],
+  bindings: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
   sensors?: BoxEvents
 ) {
   if (dt <= 0 || count < 1 || count > 1024)
@@ -573,7 +586,7 @@ function frame(
   const { force, torque } = world.bodies.fields;
   const clip =
     continuous && response === 'deferred'
-      ? deferredSweeps(world, dt, safety, accepts, preContinuous, sensors)
+      ? deferredSweeps(world, dt, safety, accepts, preContinuous, sensors, bindings)
       : undefined;
   const bullets =
     !clip &&
@@ -951,6 +964,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             accepts,
             options.continuousResponse,
             preContinuous,
+            shapeFilters,
             frameSensors ? events : undefined
           );
           if (frameSensors) events.sampleSensors(afterFrame + 1, crossings);

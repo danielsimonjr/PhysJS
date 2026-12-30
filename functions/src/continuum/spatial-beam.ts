@@ -1,4 +1,18 @@
 import {
+  wrenchState,
+  wrenchLaw,
+  type SpatialBeamWrench,
+  type SpatialWrenchState,
+} from './beam-wrench';
+export {
+  setSpatialBeamWrench,
+  spatialBeamWrench,
+  type SpatialBeamWrench,
+  type SpatialWrenchStation,
+  type SpatialWrenchResult,
+  type SpatialWrenchState,
+} from './beam-wrench';
+import {
   faceLaw,
   faceTies,
   type SpatialFaceTie,
@@ -172,6 +186,8 @@ export interface SpatialBeamOptions {
   readonly sliders?: readonly SpatialBeamSlider[];
   /** Attach points at signed offsets from moving triangles. */
   readonly faceTies?: readonly SpatialFaceTie[];
+  /** Point or line wrenches on Cosserat members. */
+  readonly wrenches?: readonly SpatialBeamWrench[];
   readonly nodes: readonly SpatialBeamNode[];
   readonly elements: readonly SpatialBeamElement[];
   /** Optional state transfer from an identical reference model, dense or sparse. */
@@ -196,6 +212,7 @@ export interface SpatialBeam extends SpatialState {
   readonly bushings?: readonly BeamBushingData[];
   readonly sliderState?: BeamSliderData;
   readonly faceState?: SpatialFaceTies;
+  readonly wrenchState?: SpatialWrenchState;
   readonly elements: readonly SpatialMember[];
   /** Signed then accumulated history per plastic station. Six pairs or one pair per fiber. */
   readonly plasticHistory: Float64Array;
@@ -244,6 +261,7 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
     'bushings',
     'sliders',
     'faceTies',
+    'wrenches',
     'checkpoint',
   ]);
   const { massLumping, rotaryRule } = options;
@@ -498,6 +516,7 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
     ...state,
     ...(rotaryRule && { rotaryRule }),
     elements: members,
+    ...(options.wrenches !== undefined && wrenchState(members, options.wrenches, state.free)),
     ...(options.faceTies !== undefined && faceTies(state, options.faceTies)),
     ...(options.sliders !== undefined && sliderState(members, options.sliders, nodes.length)),
     ...(options.bushings !== undefined && { bushings: bushingInput(state.rest, options.bushings) }),
@@ -721,6 +740,7 @@ function law(s: Model): SpatialLaw<SpatialMemberResult> {
   );
   return {
     ...supports,
+    ...(s.wrenchState && { wrenches: wrenchLaw(s, s.wrenchState, scratch) }),
     ...(predicted.length && {
       predict(u: Float64Array, q: Float64Array) {
         // Emulate the extra plastic excursion observed in implicit Chrono
@@ -739,6 +759,7 @@ function law(s: Model): SpatialLaw<SpatialMemberResult> {
       materialDamping: beamDampingLaw(s, scratch),
     }),
     residualOnly:
+      !!s.wrenchState ||
       !!s.lumpedRemainder ||
       s.rotaryRule === 'chrono-10' ||
       s.bushings?.some((b) => b.convention === 'chrono-10') ||
@@ -764,6 +785,10 @@ function law(s: Model): SpatialLaw<SpatialMemberResult> {
     commit: () => {
       s.plasticHistory.set(work.plasticHistory);
       supports.commit?.();
+      if (s.wrenchState) {
+        s.wrenchState.previous.set(s.wrenchState.target);
+        s.wrenchState.previousAt.set(s.wrenchState.at);
+      }
       if (s.sliderState) s.sliderState.previous.set(s.sliderState.target);
     },
     checkBranch(a, b) {

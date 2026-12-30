@@ -299,6 +299,15 @@ export interface SpatialConstraints {
 /** Operations that evaluate the response of a spatial model. */
 export interface SpatialLaw<Result> {
   constraints?: SpatialConstraints;
+  /** Assemble material station loads and the negative spatial load derivative. */
+  wrenches?(
+    u: Float64Array,
+    q: Float64Array,
+    t: number,
+    dynamic: boolean,
+    external: Float64Array,
+    add: SpatialAdd
+  ): void;
   /** A nonconservative contact law has no energy descent criterion. */
   residualOnly?: boolean;
   /** Add material damping and its full Newton derivative at this step. */
@@ -474,6 +483,7 @@ export function solveSpatial<Result>(
         accept,
       } = law.evaluate(trial.u, trial.q, add);
       const external = applied.slice();
+      law.wrenches?.(trial.u, trial.q, t, !!h, external, add);
       const pressure = law.surface?.(trial.u, h ? 1 : t, add);
       if (pressure) for (let k = 0; k < n; k++) external[k]! += pressure[k]!;
 

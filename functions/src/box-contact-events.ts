@@ -127,7 +127,8 @@ export class BoxContactEvents {
       custom: BoxCustomFilter | undefined;
       awakeBodies?: readonly BodyHandle[];
     },
-    recycling = false
+    recycling = false,
+    private readonly planarWakeList = false
   ) {
     this.retainFilters = !!admission && world.dims === 3;
     if (recycling)
@@ -331,6 +332,20 @@ export class BoxContactEvents {
       if (this.bounds.has(p.colliderA) && this.bounds.has(p.colliderB))
         this.pairs.set(pairKey(p), { ...p, enabled: false });
   }
+  private sortPlanar(fresh: Pair[]) {
+    if (fresh.length < 2) return;
+    const ids = new Map<ColliderHandle, number>();
+    for (const [key, handles] of this.parts)
+      for (const h of handles) ids.set(h, Number(key >> 32n));
+    const id = (h: ColliderHandle) => ids.get(h) ?? h;
+    fresh.sort((p, q) => {
+      const a = id(p.colliderA),
+        b = id(p.colliderB),
+        c = id(q.colliderA),
+        d = id(q.colliderB);
+      return Math.min(a, b) - Math.min(c, d) || Math.max(a, b) - Math.max(c, d);
+    });
+  }
   /** Solver snapshots are independent of the event subscription policy. */
   allocation() {
     const graph = this.world.solver.box2D ?? this.world.solver.box3D;
@@ -354,19 +369,7 @@ export class BoxContactEvents {
       if (!kept.has(key)) fresh.push({ colliderA, colliderB });
     const reversed =
       fresh.length && this.world.dims === 3 ? this.discovery?.sort(fresh) : undefined;
-    if (fresh.length > 1 && this.world.dims === 2) {
-      const ids = new Map<ColliderHandle, number>();
-      for (const [key, handles] of this.parts)
-        for (const h of handles) ids.set(h, Number(key >> 32n));
-      const id = (h: ColliderHandle) => ids.get(h) ?? h;
-      fresh.sort((p, q) => {
-        const a = id(p.colliderA),
-          b = id(p.colliderB),
-          c = id(q.colliderA),
-          d = id(q.colliderB);
-        return Math.min(a, b) - Math.min(c, d) || Math.max(a, b) - Math.max(c, d);
-      });
-    }
+    if (this.world.dims === 2) this.sortPlanar(fresh);
     // Broadphase insertions precede geometric separations.
     for (const p of fresh) {
       pairs.push({
@@ -546,7 +549,17 @@ export class BoxContactEvents {
     }
     this.deferred = deferred;
     this.bounds = bounds;
-    this.pairs = pairs;
+    if (this.planarWakeList) {
+      // An invalidated and immediately re-created pair has a new
+      // subscription object even when the two handles did not change.
+      const survivors = new Map<string, Subscription>();
+      for (const [key, previous] of this.pairs)
+        if (pairs.get(key) === previous) survivors.set(key, previous);
+      const fresh = Array.from(pairs.values()).filter((p) => !survivors.has(pairKey(p)));
+      this.sortPlanar(fresh);
+      for (const p of fresh) survivors.set(pairKey(p), p);
+      this.pairs = survivors;
+    } else this.pairs = pairs;
     this.separation?.prepare();
     this.changed.clear();
     this.staged.clear();

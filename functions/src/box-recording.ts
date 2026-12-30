@@ -1458,6 +1458,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         )
       : undefined;
   proxies?.validate(discovery);
+  // b2Body_WakeTouching traverses the allocated body list even if no
+  // contact events are requested. Never sample a per-detection custom
+  // callback on speculative broadphase candidates solely for this list.
+  const wakeList = world.dims === 2 && !!islands && !mixed;
   const contacts =
     options.contactSubscriptions === 'creation'
       ? new BoxContactEvents(
@@ -1474,12 +1478,27 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
                 ...(admissionOrder && { awakeBodies: awake!.order }),
               }
             : undefined,
-          recycling
+          recycling,
+          wakeList
         )
       : undefined;
-  // Ordered playback can retain physical allocations without requesting
-  // any reports. Only stage such an allocation on an actual static edit.
-  let stagedContacts: BoxContactEvents | undefined;
+  // The sleep-only tracker supplies the same proxy lifecycle to edits.
+  // With an ordered graph the solver owns this allocation instead.
+  const wakeContacts =
+    wakeList && !contacts && !custom
+      ? new BoxContactEvents(
+          world,
+          shapeParts,
+          surfaces,
+          accepts,
+          sweepState?.sleep?.wakeContacts,
+          discovery,
+          undefined,
+          false,
+          true
+        )
+      : undefined;
+  let stagedContacts: BoxContactEvents | undefined = wakeContacts;
   const transitions =
     options.reportContactEvents && contacts
       ? new BoxTransitions(world, contacts, shapeFilters, options.contactState)
@@ -1600,6 +1619,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       ? boxPatchMixer(shapeFilters, surfaces, mixed, contacts?.separation)
       : undefined;
   const substep: typeof step = (destination, dt, timing) => {
+    if (destination === world && wakeContacts) wakeContacts.refresh(() => false);
     if (destination === world && (contacts || mixed)) {
       transitions?.prepare(afterFrame + 1);
       events.prepare(afterFrame + 1, mixed);
@@ -1681,7 +1701,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       ...(shapeSlots && { shapeSlots }),
       bodies: new Map(bodies),
       ...motionSettings(),
-      ...(islands && { sleep: islands.checkpoint() }),
+      ...(islands && { sleep: islands.checkpoint(wakeContacts?.checkpoint()) }),
       awakeBodies: [...awake!.order],
     };
     sweepStateHistory.set(index, state);
@@ -2242,7 +2262,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
               : undefined;
           if (
             op === 0x20 &&
-            (contacts || mixed) &&
+            (contacts || mixed || wakeContacts) &&
             (admission || getBodyType(world, body) === 'static')
           ) {
             if (!contacts && !stagedContacts) {

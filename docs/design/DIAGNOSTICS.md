@@ -1174,7 +1174,17 @@ const replay = replayBoxRecording(bytes, {
 });
 ```
 
-Without an ordered constraint graph, this wake command uses retained creation-time pairs when available and otherwise falls back to the touch cache. Default replay keeps its geometric wake query. A custom filter, speculative manifold or missing pre-image pair history can alter the result. When restarting before deletion, save the original body and shape bindings. The final maps omit removed objects.
+For Box2D’s explicit wake command alone, `sleepOrder: 'box'` can also run with the ordinary solver. The recording importer reads each body’s contact links, including allocated pairs that never touched, to recover their age after slot reuse. Newly created pairs follow the survivors. A disabled body or a changed filter can remove a pair before the next detection. Turning the filter back on creates a new allocation only when detection runs.
+
+```ts
+const playback = replayBoxRecording(bytes, { sleepOrder: 'box' });
+const state = playback.sweepStateHistory.get(frame);
+const residentPairs = state?.sleep?.wakeContacts?.pairs;
+```
+
+Keep `state` when restarting. With creation-time subscriptions, `contactHistory` holds these pairs instead. With ordered constraints, the world graph does. A per-detection custom filter cannot authorize a separated broadphase candidate unless contact tracking was requested. In that case use the full settings above for allocation-time filtering. A sleep-only checkpoint from an older version can retain just geometric overlaps before its next detection. Default replay keeps its geometric wake query. When restarting before deletion, save the original body and shape bindings. The final maps omit removed objects.
+
+The [slot-reuse tests](../../functions/tests/box-wake-slots.test.ts) keep four balls 4 cm from a common fixed anchor. A fifth at 30 cm stays unpaired. After disabling and re-enabling body 3, [Box2D reports](../../functions/tests/fixtures/wake-slots.csv) bodies 3, 5, 4 and 2 in that order. Masking body 4 leaves 3, 5 and 2. Restoring the mask leaves the same three bodies for the command immediately preceding detection. The next call wakes 4, 3, 5 and 2. TypeScript and WASM match all 42 move slots, contact capacities and 90 peer speeds within 10⁻⁷ m/s from creation and a loaded image. These checks run with ordered constraints, with creation subscriptions alone and with neither.
 
 The [native controls](../../functions/tests/box-body-wake.test.ts) use a fixed anchor, five distance-jointed pairs and a 0.125 m/s impulse on each remote peer with waking disabled. [Box2D](../../functions/tests/fixtures/body-wake-b2.csv) wakes six bodies on the explicit call, including a pair across a 4 cm gap. Disabling the anchor wakes only four in both engines. Destruction wakes eight, starting with the two sets connected by joints. The final two groups occur in opposite orders in [Box3D](../../functions/tests/fixtures/body-wake-b3.csv) and Box2D after the proxy rebuild. Separately, re-enabling link 2 of a sleeping four-body chain yields move order 2, 1, 4, 3, and destroying it yields 1, 4, 3. In a [second mobile run](../../functions/tests/fixtures/body-wake-parked-b2.csv), disable both middle links and destroy link 2. Bodies 1 and 4 still share their original sleeping set, so both wake, even though no joint path remains. Across 72 frames, TypeScript and WASM match the awake sets and all 238 move slots. Peer speed differences stay under 1.2e-6 m/s in the planar anchor case and 1e-7 m/s elsewhere. The tests also resume across steppers with a link disabled or the anchor still attached.
 

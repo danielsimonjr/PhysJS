@@ -1,3 +1,4 @@
+import { pairKey } from './dynamics/solver';
 import { initialShapeSlots } from './box-chain-slots';
 import type { BoxIslandState } from './box-islands';
 import type { BoxSensorState, BoxSweepState } from './box-sensors';
@@ -1252,7 +1253,9 @@ function restore(
     admission
   );
   const planarBounds = r.planar ? r.array(16, shapePool.size).start : undefined;
-  const trackSubscriptions = contactSubscriptions === 'creation' || constraintOrder === 'box';
+  const wakeList = r.planar && sleepOrder === 'box' && constraintOrder !== 'box';
+  const trackSubscriptions =
+    wakeList || contactSubscriptions === 'creation' || constraintOrder === 'box';
   const data = tail(r, contactPool, jointPool, chainPool, islandPool, sensors, trackSubscriptions);
   const shapeIds = new Map(
     [...shapes].map(
@@ -1400,6 +1403,13 @@ function restore(
     r.planar && (admission || orderedSweeps)
       ? readPlanarDiscovery(r, data.treeOffsets, shapeIds, shapeParts)
       : undefined;
+  // Contact rows are in pool-slot order. Native WakeTouching starts at
+  // the head of a body's list, so recover allocation age from its links.
+  if (wakeList && pairs.length) {
+    const byKey = new Map(pairs.map((p) => [pairKey(p), p]));
+    const sorted = byAge(r, data.contactRows, pairs, world, bodySlots);
+    for (const [i, pair] of sorted.entries()) pairs[i] = byKey.get(pairKey(pair))!;
+  }
   const contactState: BoxContactState | undefined = trackSubscriptions
     ? {
         pairs,
@@ -1467,6 +1477,9 @@ function restore(
         dims: r.dims,
         ...(sleepOrder === 'box' && {
           sleep: {
+            ...(wakeList &&
+              contactState &&
+              contactSubscriptions !== 'creation' && { wakeContacts: contactState }),
             extents,
             ...readIslands(
               r,

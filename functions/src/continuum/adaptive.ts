@@ -1,3 +1,4 @@
+import { stepAncfBeam, stepSparseAncfBeam, type AncfBeam, type SparseAncfBeam } from './ancf-beam';
 import {
   stepAncfCable,
   stepSparseAncfCable,
@@ -40,6 +41,8 @@ import { SparseSolveError } from './sparse-solver';
 /** Model that supports adaptive time steps. */
 export type AdaptiveModel = AdaptiveSpatialModel | VectorModel;
 type VectorModel =
+  | AncfBeam
+  | SparseAncfBeam
   | AncfCable
   | SparseAncfCable
   | Solid
@@ -223,6 +226,8 @@ export function stepAdaptive(
     !isSpatial(s) &&
     s.type !== 'solid' &&
     s.type !== 'sparse-solid' &&
+    s.type !== 'ancf-beam' &&
+    s.type !== 'sparse-ancf-beam' &&
     s.type !== 'ancf-cable' &&
     s.type !== 'sparse-ancf-cable' &&
     s.type !== 'planar-beam' &&
@@ -295,6 +300,7 @@ export function stepAdaptive(
   if (method === 'sdirk2' && cohesive)
     throw new RangeError('Cohesive history requires backward Euler');
   const sparse =
+    s.type === 'sparse-ancf-beam' ||
     s.type === 'sparse-ancf-cable' ||
     s.type === 'sparse-planar-beam' ||
     s.type === 'sparse-spatial-beam' ||
@@ -366,6 +372,8 @@ export function stepAdaptive(
     else if (work.type === 'finite-plastic') stepFinitePlastic(work, h, newton);
     else if (work.type === 'sparse-finite-plastic') stepSparseFinitePlastic(work, h, newton);
     else if (work.type === 'plastic') stepPlastic(work, h, newton);
+    else if (work.type === 'ancf-beam') stepAncfBeam(work, h, newton);
+    else if (work.type === 'sparse-ancf-beam') stepSparseAncfBeam(work, h, newton);
     else if (work.type === 'ancf-cable') stepAncfCable(work, h, newton);
     else if (work.type === 'sparse-ancf-cable') stepSparseAncfCable(work, h, newton);
     else if (work.type === 'sparse-planar-beam') stepSparsePlanarBeam(work, h, newton);

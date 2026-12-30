@@ -1,0 +1,322 @@
+/** A fully parameterized ANCF beam uses eight vector coordinates.
+ * The centerline is cubic and each transverse director is linear. */
+import { shape } from './ancf-shape';
+import { roots, inner } from './shell-distance';
+import { InvalidDeformation, type TrialRate } from './nonlinear';
+import type { SpatialAdd } from './spatial-linear';
+
+type V = number[];
+const xyz = [0, 1, 2],
+  slots = [0, 1, 2, 3, 4, 5, 6, 7];
+const cross = (a: V, b: V) => [
+  a[1]! * b[2]! - a[2]! * b[1]!,
+  a[2]! * b[0]! - a[0]! * b[2]!,
+  a[0]! * b[1]! - a[1]! * b[0]!,
+];
+const unit = (x: V) => {
+  const d = Math.hypot(...x);
+  return x.map((v) => v / d);
+};
+const diff = (a: V, b: V) => xyz.map((i) => a[i]! - b[i]!);
+const blend = (vectors: V[], weights: V) =>
+  xyz.map((k) => {
+    let result = 0;
+    for (let i = 0; i < weights.length; i++) result += vectors[i]![k]! * weights[i]!;
+    return result;
+  });
+
+export interface BeamGeometry {
+  readonly materialFrame: 'section' | 'chrono-10';
+  readonly length: number;
+  readonly width: number;
+  readonly height: number;
+}
+interface Station {
+  readonly N: V;
+  readonly gradients: V[];
+  readonly basis: V[];
+  readonly jacobian: number;
+}
+interface GaussPoint extends Station {
+  readonly weight: number;
+  readonly poisson: boolean;
+}
+
+export interface AncfBeamMember extends BeamGeometry {
+  readonly nodes: readonly number[];
+  readonly dofs: readonly number[];
+  readonly initial: V[];
+  readonly points: GaussPoint[];
+  readonly young: number;
+  readonly lambda: number;
+  readonly shear: number;
+  readonly shearY: number;
+  readonly shearZ: number;
+  readonly density: number;
+  readonly alphaDamp: number;
+}
+
+/** Subtract the translational origin before forming derivatives. */
+export function beamCoordinates(x: Float64Array, dofs: readonly number[]) {
+  return slots.map((i) => xyz.map((k) => x[dofs[3 * i + k]!]! - (i % 4 === 0 ? x[dofs[k]!]! : 0)));
+}
+
+/** The spatial determinant is affine across each section and quartic
+ * axially. Check all extrema on the four longitudinal corner lines. */
+export function checkBeam(e: BeamGeometry, q: V[]) {
+  const { length: L, width, height } = e;
+  const chord = diff(q[4]!, q[0]!).map((x) => x / L);
+  const p = q[1]!,
+    r = q[5]!,
+    a = q[2]!,
+    b = q[3]!;
+  const u = diff(q[6]!, a),
+    v = diff(q[7]!, b);
+  const area = [cross(a, b), blend([cross(u, b), cross(a, v)], [1, 1]), cross(u, v)];
+  const linear = blend([chord, p, r], [6, -4, -2]),
+    quadratic = blend([chord, p, r], [-6, 3, 3]);
+  for (const y of [-width / 2, width / 2])
+    for (const z of [-height / 2, height / 2]) {
+      const tangent = [blend([p, u, v], [1, y / L, z / L]), linear, quadratic];
+      const coeff = Array<number>(5).fill(0);
+      for (const i of xyz) for (const j of xyz) coeff[i + j]! += inner(tangent[i]!, area[j]!);
+      const threshold = 1e-12 * Math.max(1, ...coeff.map(Math.abs));
+      for (const t of [0, 1, ...roots(coeff.slice(1).map((x, i) => x * (i + 1)))]) {
+        const d = coeff.reduceRight((s, c) => s * t + c, 0);
+        if (!(d > threshold))
+          throw new InvalidDeformation('Inverted or collapsed ANCF beam section');
+      }
+    }
+}
+
+function interpolation(e: BeamGeometry, t: number, y: number, z: number) {
+  const { N, T } = shape(t, e.length);
+  const u = 1 - t;
+  return {
+    N: [N[0]!, N[1]!, u * y, u * z, N[2]!, N[3]!, t * y, t * z],
+    derivatives: [
+      [T[0]!, T[1]!, -y / e.length, -z / e.length, T[2]!, T[3]!, y / e.length, z / e.length],
+      [0, 0, u, 0, 0, 0, t, 0],
+      [0, 0, 0, u, 0, 0, 0, t],
+    ],
+  };
+}
+function reference(e: BeamGeometry, q: V[], t: number, y: number, z: number) {
+  const { N, derivatives } = interpolation(e, t, y, z);
+  const J = derivatives.map((w) => blend(q, w));
+  const adj = xyz.map((i) => cross(J[(i + 1) % 3]!, J[(i + 2) % 3]!));
+  const jacobian = inner(J[0]!, adj[0]!);
+  if (!(jacobian > 0)) throw new InvalidDeformation('Invalid ANCF beam reference');
+  return { N, derivatives, J, adj, jacobian };
+}
+function station(e: BeamGeometry, q: V[], t: number, y: number, z: number): Station {
+  const { N, derivatives, J, adj, jacobian } = reference(e, q, t, y, z);
+  const x = unit(J[0]!),
+    zAxis = unit(adj[2]!);
+  // Chrono 10 applies both the shear multipliers and the split of
+  // Poisson stiffness in the fixed reference xyz axes.
+  const basis =
+    e.materialFrame === 'chrono-10'
+      ? [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1],
+        ]
+      : [x, cross(zAxis, x), zAxis];
+  const gradients = slots.map((i) => {
+    const g = blend(
+      adj,
+      derivatives.map((v) => v[i]!)
+    );
+    return basis.map((v) => inner(g, v) / jacobian);
+  });
+  return { N, gradients, basis, jacobian };
+}
+
+const face = [-1 / Math.sqrt(3), 1 / Math.sqrt(3)];
+/** Three axial points and two in each transverse direction. The
+ * Poisson correction uses the center of each section. */
+export function beamPoints(e: BeamGeometry, q: V[]) {
+  const points: GaussPoint[] = [];
+  const volume = e.length * e.width * e.height;
+  for (const xi of [-Math.sqrt(0.6), 0, Math.sqrt(0.6)]) {
+    const t = (xi + 1) / 2,
+      weight = volume * (xi === 0 ? 4 / 9 : 5 / 18);
+    for (const poisson of [false, true]) {
+      const rule = poisson ? [0] : face;
+      for (const eta of rule)
+        for (const zeta of rule) {
+          const p = station(e, q, t, (eta * e.width) / 2, (zeta * e.height) / 2);
+          points.push({ ...p, poisson, weight: (p.jacobian * weight) / (poisson ? 1 : 4) });
+        }
+    }
+  }
+  return points;
+}
+
+/** Six axial Gauss points integrate Nᵀ N det J₀ up to degree ten. */
+export function beamMass(e: AncfBeamMember) {
+  const mass = slots.map(() => Array<number>(8).fill(0));
+  const gravity = Array<number>(8).fill(0);
+  const scale = (e.density * e.length * e.width * e.height) / 8;
+  for (const [x, w] of [
+    [0.9324695142031521, 0.17132449237917036],
+    [0.6612093864662645, 0.3607615730481386],
+    [0.2386191860831969, 0.46791393457269104],
+  ] as const) {
+    for (const t of [(1 - x) / 2, (1 + x) / 2])
+      for (const y of face)
+        for (const z of face) {
+          const { N, jacobian } = reference(e, e.initial, t, (y * e.width) / 2, (z * e.height) / 2);
+          for (const i of slots) {
+            const m = scale * w * jacobian * N[i]!;
+            gravity[i]! += m;
+            for (const j of slots) mass[i]![j]! += m * N[j]!;
+          }
+        }
+  }
+  return { mass, gravity, total: gravity[0]! + gravity[4]! };
+}
+
+// Engineering strain order xx, yy, zz, xy, xz, yz. Actual shear
+// stresses occupy the last three slots, preserving tensor contraction.
+const shear = [
+  [0, 1],
+  [0, 2],
+  [1, 2],
+] as const;
+const components = [0, 1, 2, 3, 4, 5];
+function gradient(p: Station, q: V[]) {
+  return xyz.map((i) =>
+    blend(
+      q,
+      p.gradients.map((g) => g[i]!)
+    )
+  );
+}
+function fields(p: Station, u: V[], v?: V[]) {
+  const U = gradient(p, u);
+  const F = p.basis.map((axis, i) => axis.map((x, k) => x + U[i]![k]!));
+  const strain = xyz.map((i) => inner(p.basis[i]!, U[i]!) + 0.5 * inner(U[i]!, U[i]!));
+  for (const [i, j] of shear) strain.push(inner(p.basis[i]!, U[j]!) + inner(U[i]!, F[j]!));
+  const V = v ? gradient(p, v) : undefined;
+  const rate = xyz.map((i) => (V ? inner(F[i]!, V[i]!) : 0));
+  for (const [i, j] of shear) rate.push(V ? inner(F[i]!, V[j]!) + inner(F[j]!, V[i]!) : 0);
+  return { F, V, strain, rate };
+}
+function stress(e: AncfBeamMember, strain: V, poisson: boolean) {
+  if (poisson) {
+    const tr = e.lambda * (strain[0]! + strain[1]! + strain[2]!);
+    const diag = 2 * e.shear - e.young;
+    return [0, 1, 2].map((i) => tr + diag * strain[i]!).concat(0, 0, 0);
+  }
+  return [
+    e.young * strain[0]!,
+    e.young * strain[1]!,
+    e.young * strain[2]!,
+    e.shearY * strain[3]!,
+    e.shearZ * strain[4]!,
+    e.shear * strain[5]!,
+  ];
+}
+function tensor(v: V, s = 1) {
+  return [
+    [v[0]!, s * v[3]!, s * v[4]!],
+    [s * v[3]!, v[1]!, s * v[5]!],
+    [s * v[4]!, s * v[5]!, v[2]!],
+  ];
+}
+function work(a: V, b: V) {
+  return inner(a, b) + a[3]! * b[3]! + a[4]! * b[4]! + a[5]! * b[5]!;
+}
+function B(p: Station, F: V[]) {
+  const rows: V[] = [];
+  for (const g of p.gradients)
+    for (const i of xyz) {
+      const x = F[0]![i]!,
+        y = F[1]![i]!,
+        z = F[2]![i]!;
+      rows.push([
+        g[0]! * x,
+        g[1]! * y,
+        g[2]! * z,
+        g[0]! * y + g[1]! * x,
+        g[0]! * z + g[2]! * x,
+        g[1]! * z + g[2]! * y,
+      ]);
+    }
+  return rows;
+}
+
+export function beamPoint(e: AncfBeamMember, t: number, y: number, z: number, u: V[], v: V[]) {
+  const p = station(e, e.initial, t, y, z);
+  const { F, strain, rate } = fields(p, u, v);
+  const total = strain.map((x, i) => x + e.alphaDamp * rate[i]!);
+  const reduced = stress(e, total, true);
+  const S = stress(e, total, false).map((x, i) => x + reduced[i]!);
+  const vm = Math.sqrt(
+    0.5 * ((S[0]! - S[1]!) ** 2 + (S[0]! - S[2]!) ** 2 + (S[1]! - S[2]!) ** 2) +
+      3 * (S[3]! ** 2 + S[4]! ** 2 + S[5]! ** 2)
+  );
+  return {
+    weights: p.N,
+    basis: p.basis,
+    deformation: xyz.map((k) => F.map((r) => r[k]!)),
+    strain: tensor(strain, 0.5),
+    strainRate: tensor(rate, 0.5),
+    stress: tensor(S),
+    vonMises: vm,
+  };
+}
+
+/** Add the total Lagrangian element residual, geometric stiffness and
+ * material derivative. During implicit stages δv = inverseStep δu. */
+export function beamElement(
+  e: AncfBeamMember,
+  u: V[],
+  internal: Float64Array,
+  add: SpatialAdd,
+  rate?: TrialRate,
+  D?: SpatialAdd
+) {
+  const q = e.initial.map((r, i) => r.map((x, k) => x + u[i]![k]!));
+  checkBeam(e, q);
+  const v = rate && e.alphaDamp ? beamCoordinates(rate.velocity, e.dofs) : undefined;
+  const beta = v ? e.alphaDamp : 0;
+  const inverse = rate?.inverseStep ?? 0;
+  let energy = 0,
+    power = 0;
+  const K = new Float64Array(576),
+    R = D && beta ? new Float64Array(576) : undefined;
+  for (const p of e.points) {
+    const { F, V, strain, rate: epsDot } = fields(p, u, v);
+    const elastic = stress(e, strain, p.poisson);
+    const viscous = stress(e, epsDot, p.poisson).map((x) => beta * x);
+    const total = elastic.map((x, i) => x + viscous[i]!);
+    energy += 0.5 * p.weight * work(elastic, strain);
+    power += p.weight * work(viscous, epsDot);
+    const S = tensor(total);
+    const G = p.gradients.map((g) => S.map((s) => inner(s, g)));
+    const b = B(p, F),
+      bv = V ? B(p, V) : undefined;
+    for (let j = 0; j < 24; j++) {
+      const mat = stress(e, b[j]!, p.poisson);
+      const d = bv ? stress(e, bv[j]!, p.poisson) : null;
+      const column = d ? components.map((k) => mat[k]! * (1 + beta * inverse) + beta * d[k]!) : mat;
+      const id = e.dofs[j]!;
+      internal[id]! += p.weight * work(b[j]!, total);
+      for (let i = 0; i < 24; i++) {
+        const geo =
+          i % 3 === j % 3 ? inner(p.gradients[Math.floor(i / 3)]!, G[Math.floor(j / 3)]!) : 0;
+        K[24 * i + j]! += p.weight * (work(b[i]!, column) + geo);
+        if (R) R[24 * i + j]! += p.weight * beta * work(b[i]!, mat);
+      }
+    }
+  }
+  for (const [i, row] of e.dofs.entries())
+    for (const [j, col] of e.dofs.entries()) {
+      add(row, col, K[i * 24 + j]!);
+      if (R) D!(row, col, R[i * 24 + j]!);
+    }
+  return { energy, power };
+}

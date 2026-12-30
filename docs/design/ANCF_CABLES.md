@@ -1,6 +1,6 @@
 # Three-dimensional ANCF cables
 
-The absolute nodal coordinate formulation (ANCF) describes a slender elastic cable by its centerline and material slope. This model resolves large bending rotations, extension, compression and inertia on a cubic curve. Use it for a flexible wire or a slender cantilever in space. Choose a spatial beam for section twist or a rope model for tension-only constraints.
+The absolute nodal coordinate formulation (ANCF) describes a slender elastic cable by its centerline and material slope. This model resolves large bending rotations, extension, compression and inertia on a cubic curve. Use it for a flexible wire or a slender cantilever in space. For section twist, use a spatial beam or a [fully parameterized ANCF beam](ANCF_BEAMS.md). A rope model supports tension-only constraints.
 
 Run [the example](../../examples/ancf-cable.ts) with `bun examples/ancf-cable.ts` after building. Its [two-element YAML input](../../examples/ancf-cable.yaml) describes a 1 m cantilever with a (1, −8, 4) N end load. The static tip is approximately (0.960281, −0.241514, 0.120757) m. The example releases the tip, repeats a controlled 20 ms pulse and then applies a point load between nodes.
 

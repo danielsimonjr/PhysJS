@@ -34,7 +34,12 @@ import { colliderPose, type Pose } from './pose';
 import { shapeProxy, type Proxy } from './proxy';
 import { pocketContact, trackPair } from './pocket';
 import { rollerPatch } from './roller-patch';
-import { boxCylinderPair, rollerContactShape, rollerSampling } from './box-cylinder';
+import {
+  boxCylinderPair,
+  rollerContactShape,
+  rollerSampling,
+  rollerSeedValid,
+} from './box-cylinder';
 import { boxPlanePair, envelopeBox, envelopeFeature } from './box-plane';
 
 /** What `findContacts` takes. */
@@ -50,6 +55,9 @@ export interface ContactOptions {
   /** Bounded finite-volume GJK stopping for the Chrono 10 diagnostic.
    * Requires positive boxCylinderMargin. Defaults to the closest pair. */
   readonly boxCylinderSearch?: 'closest' | 'chrono10';
+  /** Explicit unit seed from box toward cylinder, in world axes.
+   * Enables fixed-order radial arithmetic for the chrono10 search. */
+  readonly boxCylinderSeed?: readonly number[];
   /** Preview the retained rolling supports for the selected geometry
    * without advancing their age. Requires positive margin and inward radius. */
   readonly boxCylinderPersistence?: boolean;
@@ -63,6 +71,7 @@ const OPTION_KEYS: ReadonlySet<string> = new Set([
   'boxPlaneEnvelope',
   'boxCylinderMargin',
   'boxCylinderSearch',
+  'boxCylinderSeed',
   'boxCylinderPersistence',
 ]);
 
@@ -107,6 +116,7 @@ export function findContacts(world: World, options?: ContactOptions): ContactMan
     boxPlaneEnvelope: options?.boxPlaneEnvelope,
     boxCylinderMargin: options?.boxCylinderMargin,
     boxCylinderSearch: options?.boxCylinderSearch,
+    boxCylinderSeed: options?.boxCylinderSeed,
     boxCylinderPersistence: options?.boxCylinderPersistence,
   }).finish().manifolds;
 }
@@ -130,6 +140,7 @@ interface ContactShape {
   readonly prediction?: number;
   readonly envelopeFace?: true;
   readonly pointContact?: 'closest' | 'chrono10';
+  readonly seed?: readonly number[];
 }
 
 /** Serializable input. Sharing a shape between pairs avoids cloning it repeatedly per job. */
@@ -261,6 +272,7 @@ export function planContacts(
     boxPlaneEnvelope = 0,
     boxCylinderMargin = 0,
     boxCylinderSearch = 'closest',
+    boxCylinderSeed,
     boxCylinderPersistence = false,
   }: {
     hooks?: PairHooks | undefined;
@@ -269,6 +281,7 @@ export function planContacts(
     boxPlaneEnvelope?: number | undefined;
     boxCylinderMargin?: number | undefined;
     boxCylinderSearch?: 'closest' | 'chrono10' | undefined;
+    boxCylinderSeed?: readonly number[] | undefined;
     boxCylinderPersistence?: boolean | undefined;
   } = {}
 ) {
@@ -287,9 +300,21 @@ export function planContacts(
     throw new RangeError(
       'boxCylinderPersistence requires positive boxCylinderMargin and contact margin'
     );
+  if (
+    boxCylinderSeed !== undefined &&
+    (boxCylinderSearch !== 'chrono10' || !rollerSeedValid(boxCylinderSeed))
+  )
+    throw new RangeError('boxCylinderSeed requires a unit 3-vector and chrono10 search');
+  // Keep worker input and cached profile independent of caller-owned arrays.
+  const seed = boxCylinderSeed && [...boxCylinderSeed];
   const rolling =
     boxCylinderPersistence && world.solver.options?.recycleContacts !== false
-      ? { inward: boxCylinderMargin, search: boxCylinderSearch, range: margin }
+      ? {
+          inward: boxCylinderMargin,
+          search: boxCylinderSearch,
+          range: margin,
+          ...(seed && { seed }),
+        }
       : undefined;
   if (
     !Number.isFinite(boxPlaneEnvelope) ||
@@ -410,8 +435,8 @@ export function planContacts(
       !hasVoxelLinks(world, b.record)
     )
       pending.push([
-        rollerContactShape(a, boxCylinderMargin, boxCylinderSearch),
-        rollerContactShape(b, boxCylinderMargin, boxCylinderSearch),
+        rollerContactShape(a, boxCylinderMargin, boxCylinderSearch, seed),
+        rollerContactShape(b, boxCylinderMargin, boxCylinderSearch, seed),
       ]);
     else pending.push([forPair(a, b), forPair(b, a)]);
   }

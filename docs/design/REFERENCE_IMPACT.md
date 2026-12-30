@@ -307,3 +307,33 @@ The following live tests use only the initial state and externally applied loads
 | Offset, loaded and tilted | 2.234 | 1.749 | 0.424 | 0.789 |
 
 The retained run produced 1,856 points with four on 448 steps. TypeScript and Wasm agreed on every report in this runtime. Changes to support selection, arithmetic or the runtime can change the active set, especially for near-flat patches. The tilted spin result illustrates that retention can increase peak error. The [short fixture](../../functions/tests/fixtures/chrono-roller-patch.csv) contains the first 12 measured steps in each loaded run. Fields are run, step, downward load, Y torque, position, quaternion, world velocity, angular velocity and number of reports.
+
+#### Carrying the search direction across world frames
+
+For explicit control over the finite search, supply `boxCylinderSeed` with `boxCylinderSearch: 'chrono10'`. The seed is a unit three-vector in world axes, pointing from the box toward the cylinder. The solver reverses it for the opposite handle order. For example, a change of coordinates from Chrono's X forward, Y left, Z up to X right, Y up, Z backward sends each vector $(x,y,z)$ to $(-y,z,-x)$. The detector's Y seed therefore becomes $(-1,0,0)$.
+
+```ts
+const settings = {
+  boxCylinderMargin: 0.001,
+  boxCylinderSearch: 'chrono10',
+  boxCylinderSeed: [-1, 0, 0],
+} as const;
+const patch = findContacts(world, { margin: 0.004, ...settings });
+step(world, 0.002, { nscContact: settings });
+```
+
+Rotate all poses, forces and velocities consistently. On an exactly axial seed the cylinder's positive local X rim point resolves the tie. Preserve that local orientation too, even though rotation about the symmetry axis leaves the solid unchanged. A seed change invalidates retained supports, including a change between omitted and explicit world Y. The cached seed is copied, serialized and checked when restoring a snapshot. Workers and local island substeps use the same seed.
+
+**Numerical sensitivity.** An explicit seed selects fixed-order arithmetic for the radial length of each sampled cylinder support. For local radial coordinates $x,z$ and $a=\max(|x|,|z|)$, evaluate $a\sqrt{(x/a)^2+(z/a)^2}$, returning zero when $a=0$. Omitting the seed preserves the previous world Y search and host `Math.hypot`. In the first native stand case, `Math.hypot(0.02629896753631375, -0.1436624233538325)` differed by one unit in the last place between Bun 1.4.2 and Node 24.22.3. This changed the number of radial evaluations and shifted the witness by 1.42 μm.
+
+Across 270 impacts the two runtimes originally differed by over 10⁻⁶ in at least one reported component on 15 rows. Explicit world Y reduced that count to zero, with maximum absolute component difference 1.57 × 10⁻¹⁴. Across 480 single-point rolling steps the corresponding count fell from 53 to zero with peak difference 4.21 × 10⁻⁹. The centred run agreed exactly between runtimes, both reaching 4.183 mm peak position error relative to Chrono. This improves repeatability without guaranteeing bitwise portability or greater physical accuracy.
+
+The next control uses the original 270 native outputs. PhysJS rotates the **entire** stand and transforms its results back into the native frame. The comparison uses a single witness, a 2 ms step, cold starts and 60 sweeps as above. Paired witnesses count when the norm of their concatenated errors is less than 0.1 mm.
+
+| Coordinate convention and explicit seed | Matching witnesses | RMS linear error (m/s) | RMS angular error (rad/s) |
+| --- | ---: | ---: | ---: |
+| Native axes, +Y | 112 | 0.05706 | 0.12271 |
+| Rotated axes, +Y | 0 | 0.10576 | 0.20347 |
+| Rotated axes, −X | 113 | 0.05854 | 0.13270 |
+
+All three yielded 198 points, with 28 disagreement cases on contact presence. TypeScript and Wasm matched within each runtime. The finite search remains sensitive to near ties after a change of coordinates. [The regression](../../functions/tests/box-cylinder.test.ts) rotates every other row of the 54-case fixture and checks measured arms and velocity vectors on both steppers.

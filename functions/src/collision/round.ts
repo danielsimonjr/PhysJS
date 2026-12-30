@@ -47,9 +47,8 @@ export function roundMass(s: Round, density: number) {
   };
 }
 
-function ends(s: Round, d: Vec) {
+function ends(s: Round, d: Vec, norm = Math.hypot(d[0]!, d[2]!)) {
   const { base, top } = profile(s);
-  const norm = Math.hypot(d[0]!, d[2]!);
   const x = norm ? (s.radius * d[0]!) / norm : 0,
     z = norm ? (s.radius * d[2]!) / norm : 0;
   const a = [x, base, z],
@@ -57,8 +56,8 @@ function ends(s: Round, d: Vec) {
   return { a, b, norm };
 }
 
-function support(s: Round, d: Vec) {
-  const { a, b } = ends(s, d);
+export function roundSupport(s: Round, d: Vec, radial?: number) {
+  const { a, b } = ends(s, d, radial);
   return dot(a, d) >= dot(b, d) ? a : b;
 }
 
@@ -98,7 +97,7 @@ function raycast(s: Round, o: Vec, d: Vec): LocalHit | undefined {
 
 export const ROUND_KERNEL: ShapeKernel<Round> = {
   radius: () => 0,
-  support,
+  support: roundSupport,
   /** Select the support feature that faces the given direction. */
   feature(s, d) {
     const { a, b, norm } = ends(s, d);
@@ -112,7 +111,7 @@ export const ROUND_KERNEL: ShapeKernel<Round> = {
       ]);
     }
     if (Math.abs(dot(a, d) - dot(b, d)) < 1e-9) return [a, b];
-    return [support(s, d)];
+    return [roundSupport(s, d)];
   },
   halfExtents: (s) => [s.radius, profile(s).top, s.radius],
   raycast,

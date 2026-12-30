@@ -31,7 +31,13 @@ import { nearest } from './soft-skin-query';
 
 /** Controls for overlap correction and self contact during recovery. */
 export interface SoftRecoveryOptions {
-  /** Include the two surface radii in soft-pair pressure. Default false. */
+  /** Use coupled pressure on closed surfaces. Disable to keep only
+   * feature contacts and self-contact filtering. Default true. */
+  readonly overlapConstraints?: boolean;
+  /** Allow two disconnected regions of the same soft body to recover.
+   * Requires selfContacts and nonadjacent supports. Default true. */
+  readonly overlapSelfRegions?: boolean;
+  /** Include both surface radii or a surface radius and rigid contact skin in patch pressure. Default false. */
   readonly overlapSkinVolume?: boolean;
   /** Fraction of the summed radii left at rest. Default 0. */
   readonly overlapKeptDepth?: number;
@@ -72,6 +78,8 @@ function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
     'correction',
     'selfStandDown',
     'rigid',
+    'overlapConstraints',
+    'overlapSelfRegions',
     'overlapSkinVolume',
     'overlapKeptDepth',
     'overlapPredictionDistance',
@@ -85,10 +93,16 @@ function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
   ]);
   const { pace = 0.5, correction = 0.2, selfStandDown = true, rigid = true } = options;
   const {
+    overlapConstraints = true,
+    overlapSelfRegions = true,
     overlapSkinVolume = false,
     overlapKeptDepth = 0,
     overlapPredictionDistance = 0.02,
   } = options;
+  if (typeof overlapConstraints !== 'boolean')
+    throw new TypeError('expected boolean overlapConstraints');
+  if (typeof overlapSelfRegions !== 'boolean')
+    throw new TypeError('expected boolean overlapSelfRegions');
   if (typeof overlapSkinVolume !== 'boolean')
     throw new TypeError('expected boolean overlapSkinVolume');
   scalar('overlapKeptDepth', overlapKeptDepth, 'nonNegative');
@@ -136,6 +150,8 @@ function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
     selfStandDown,
     rigid,
     pairResponse,
+    overlapConstraints,
+    overlapSelfRegions,
     overlapSkinVolume,
     overlapKeptDepth,
     overlapPredictionDistance,
@@ -612,7 +628,7 @@ export function surfaceHits(
   recovery?: {
     visit(h: ColliderHandle, c: ColliderRecord, motion: Motion, box?: Aabb): void;
     ghost(f: MovingFacet, weights: readonly number[], center: readonly number[]): boolean;
-    response(f: MovingFacet, h: ColliderHandle): 'skip' | number[] | undefined;
+    response(f: MovingFacet, h: ColliderHandle): 'skip' | 'skin' | number[] | undefined;
   }
 ): SurfaceHit[] {
   const hits: SurfaceHit[] = [];
@@ -656,8 +672,9 @@ export function surfaceHits(
     if (!candidates.length) continue;
     for (const collider of candidates) {
       const c = world.colliders.byHandle.get(collider)!;
-      const response = recovery?.response(f, collider);
-      if (response === 'skip' || !eligibleSurface(f, c)) continue;
+      const treatment = recovery?.response(f, collider);
+      if (treatment === 'skip' || !eligibleSurface(f, c)) continue;
+      const response = treatment === 'skin' ? undefined : treatment;
       const skin = f.radius + (c.contactSkin ?? 0);
       for (const sample of samples(
         start,
@@ -681,7 +698,11 @@ export function surfaceHits(
           continue;
         const record = {
           ...location(f, weights, point),
-          ...(response && { velocityOnly: true }),
+          // A pressure row owns penetration correction for closed
+          // shells. Contacts in a stand-off layer only resist approach.
+          ...((response || (treatment === 'skin' && sample.depth <= skin + tolerance)) && {
+            velocityOnly: true,
+          }),
           collider,
           rigidBody: c.body,
           normal,

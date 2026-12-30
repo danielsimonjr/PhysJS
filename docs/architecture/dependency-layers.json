@@ -2182,7 +2182,7 @@
           "withinEmptyTolerance",
           "hasNeighborSupport",
           "orderChainClip",
-          "chainMixer",
+          "planarMixer",
           "updateChainOrder"
         ],
         "functions": [
@@ -2192,7 +2192,7 @@
           "withinEmptyTolerance",
           "hasNeighborSupport",
           "orderChainClip",
-          "chainMixer",
+          "planarMixer",
           "updateChainOrder"
         ]
       },
@@ -2305,6 +2305,14 @@
             "typeOnly": true
           },
           {
+            "file": "./box-round-recycling",
+            "imports": [
+              "roundPair",
+              "checkedEmptyRoundPose",
+              "EmptyRoundPose"
+            ]
+          },
+          {
             "file": "./box-chain-recycling",
             "imports": [
               "chainSupport",
@@ -2369,6 +2377,13 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./box-round-recycling",
+            "imports": [
+              "roundPair",
+              "emptyRoundPoseAt"
+            ]
+          },
           {
             "file": "./box-chain-recycling",
             "imports": [
@@ -2904,7 +2919,7 @@
           {
             "file": "./box-chain-recycling",
             "imports": [
-              "chainMixer"
+              "planarMixer"
             ],
             "typeOnly": true
           },
@@ -4403,7 +4418,7 @@
           {
             "file": "./box-chain-recycling",
             "imports": [
-              "chainMixer"
+              "planarMixer"
             ]
           },
           {
@@ -4842,6 +4857,20 @@
             ]
           },
           {
+            "file": "./box-round-recycling",
+            "imports": [
+              "currentRoundPose",
+              "withinRoundTolerance",
+              "EmptyRoundPose"
+            ]
+          },
+          {
+            "file": "./dynamics/box-spatial",
+            "imports": [
+              "admitSpatial"
+            ]
+          },
+          {
             "file": "./collision/contacts",
             "imports": [
               "testContact"
@@ -4918,6 +4947,51 @@
         "functions": [
           "seedBoxManifold",
           "checkedContactMaterial"
+        ]
+      },
+      "functions/src/box-round-recycling.ts": {
+        "description": "box-round-recycling module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "sub",
+              "Vec"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "ColliderHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "roundPair",
+          "checkedEmptyRoundPose",
+          "emptyRoundPoseAt",
+          "currentRoundPose",
+          "withinRoundTolerance"
+        ],
+        "functions": [
+          "roundPair",
+          "checkedEmptyRoundPose",
+          "emptyRoundPoseAt",
+          "currentRoundPose",
+          "withinRoundTolerance"
         ]
       },
       "functions/src/box-safety.ts": {
@@ -16205,6 +16279,19 @@
               "directionToLocal",
               "pointToWorld"
             ]
+          },
+          {
+            "file": "./round",
+            "imports": [
+              "roundSupport"
+            ]
+          },
+          {
+            "file": "./vector",
+            "imports": [
+              "neg",
+              "Vec"
+            ]
           }
         ],
         "workspaceDependencies": [
@@ -16218,11 +16305,13 @@
           }
         ],
         "exports": [
+          "rollerSeedValid",
           "boxCylinderPair",
           "rollerContactShape",
           "rollerSampling"
         ],
         "functions": [
+          "rollerSeedValid",
           "boxCylinderPair",
           "rollerContactShape",
           "rollerSampling"
@@ -16816,7 +16905,8 @@
             "imports": [
               "boxCylinderPair",
               "rollerContactShape",
-              "rollerSampling"
+              "rollerSampling",
+              "rollerSeedValid"
             ]
           },
           {
@@ -18791,7 +18881,8 @@
           {
             "file": "./box-cylinder",
             "imports": [
-              "boxCylinderPair"
+              "boxCylinderPair",
+              "rollerSeedValid"
             ]
           },
           {
@@ -18932,10 +19023,12 @@
         ],
         "exports": [
           "roundMass",
+          "roundSupport",
           "ROUND_KERNEL"
         ],
         "functions": [
-          "roundMass"
+          "roundMass",
+          "roundSupport"
         ],
         "constants": [
           "ROUND_KERNEL"
@@ -27573,6 +27666,66 @@
           "shearResponse"
         ]
       },
+      "functions/src/continuum/shell-log.ts": {
+        "description": "Finite rotations on a Reissner panel. The logarithms are taken in one",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionFromRotationMatrix",
+              "quaternionMultiply",
+              "quaternionConjugate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./beam-differential",
+            "imports": [
+              "Jet",
+              "Vector"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./spline-rotation",
+            "imports": [
+              "differential",
+              "quaternionDifferential",
+              "sectionRotations",
+              "Differential",
+              "SplineWorkspace"
+            ]
+          },
+          {
+            "file": "./shell",
+            "imports": [
+              "Facet"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "actualOffset",
+          "mixedOffset",
+          "logarithmicShell"
+        ],
+        "functions": [
+          "logarithmicShell"
+        ],
+        "constants": [
+          "actualOffset",
+          "mixedOffset"
+        ]
+      },
       "functions/src/continuum/shell-plastic.ts": {
         "description": "Symmetric plane-stress operator with uncoupled shear: 11,12,22,33 entries.",
         "externalDependencies": [],
@@ -27699,6 +27852,7 @@
             "package": "@danielsimonjr/mathts-functions",
             "imports": [
               "quaternionConjugate",
+              "quaternionFromRotationMatrix",
               "quaternionFromAxisAngle",
               "quaternionMultiply",
               "quaternionNormalize",
@@ -27711,7 +27865,9 @@
           {
             "file": "../collision/vector",
             "imports": [
-              "dot"
+              "dot",
+              "cross",
+              "scale"
             ]
           },
           {
@@ -27723,6 +27879,7 @@
           {
             "file": "./shell",
             "imports": [
+              "corners",
               "shape",
               "Facet",
               "ShellResponse"
@@ -27731,7 +27888,23 @@
           {
             "file": "./shell-reference",
             "imports": [
-              "weighted"
+              "weighted",
+              "PanelReference"
+            ]
+          },
+          {
+            "file": "./spline-rotation",
+            "imports": [
+              "SplineWorkspace"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./shell-log",
+            "imports": [
+              "logarithmicShell",
+              "actualOffset",
+              "mixedOffset"
             ]
           }
         ],
@@ -27740,17 +27913,20 @@
           "chronoOrthotropic",
           "reissnerStiffness",
           "reissnerResponse",
+          "shellField",
           "localSection",
           "tangentRotations",
           "reissnerGeometry"
         ],
         "interfaces": [
-          "ReissnerResponse"
+          "ReissnerResponse",
+          "ShellField"
         ],
         "functions": [
           "chronoOrthotropic",
           "reissnerStiffness",
           "reissnerResponse",
+          "shellField",
           "localSection",
           "tangentRotations",
           "reissnerGeometry"
@@ -30226,7 +30402,7 @@
         ]
       },
       "functions/src/continuum/soft-overlap-patch.ts": {
-        "description": "Length or area fraction where the interpolated depth is positive.",
+        "description": "Direct particles have a common construction radius. A surface",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -30262,14 +30438,23 @@
             "imports": [
               "nearest"
             ]
+          },
+          {
+            "file": "./soft-surface",
+            "imports": [
+              "MovingFacet"
+            ],
+            "typeOnly": true
           }
         ],
         "workspaceDependencies": [],
         "exports": [
+          "pressureRadius",
           "polytopeDepth",
           "overlapPatch"
         ],
         "functions": [
+          "pressureRadius",
           "polytopeDepth",
           "overlapPatch"
         ]
@@ -30771,7 +30956,7 @@
         ]
       },
       "functions/src/continuum/soft-recovery.ts": {
-        "description": "Direct particles have a common construction radius. A surface",
+        "description": "Project the impulse at a common centroid to a minimum mass-norm field",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -30850,7 +31035,8 @@
           {
             "file": "./soft-overlap-patch",
             "imports": [
-              "overlapPatch"
+              "overlapPatch",
+              "pressureRadius"
             ]
           },
           {
@@ -30932,6 +31118,8 @@
           {
             "file": "../collision/vector",
             "imports": [
+              "add",
+              "scale",
               "neg",
               "dot",
               "length",
@@ -30991,7 +31179,8 @@
             "file": "./soft-overlap-patch",
             "imports": [
               "overlapPatch",
-              "polytopeDepth"
+              "polytopeDepth",
+              "pressureRadius"
             ]
           },
           {
@@ -32974,6 +33163,13 @@
             ]
           },
           {
+            "file": "./shell-reference",
+            "imports": [
+              "PanelReference"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./shell-reissner",
             "imports": [
               "localSection"
@@ -33158,6 +33354,13 @@
             "typeOnly": true
           },
           {
+            "file": "./spline-rotation",
+            "imports": [
+              "SplineWorkspace"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./spatial-inertia",
             "imports": [
               "addPanelMass",
@@ -33283,7 +33486,9 @@
               "tangentRotations",
               "reissnerGeometry",
               "reissnerResponse",
-              "reissnerStiffness"
+              "reissnerStiffness",
+              "shellField",
+              "ShellField"
             ]
           },
           {
@@ -33992,11 +34197,13 @@
         "workspaceDependencies": [],
         "exports": [
           "differential",
+          "quaternionDifferential",
           "splineFrame",
           "sectionRotations"
         ],
         "functions": [
           "differential",
+          "quaternionDifferential",
           "splineFrame",
           "sectionRotations"
         ]
@@ -44953,6 +45160,7 @@
           "functions/src/collision/surface-contact.ts",
           "functions/src/collision/voxel-contact.ts",
           "functions/src/dynamics/box-planar.ts",
+          "functions/src/dynamics/box-spatial.ts",
           "functions/src/dynamics/contact-response.ts",
           "functions/src/dynamics/persistent-loads.ts",
           "functions/src/dynamics/sample.ts",
@@ -45244,6 +45452,9 @@
           "functions/src/continuum/cosserat.ts",
           "functions/src/continuum/frame.ts",
           "functions/src/continuum/section-differential.ts",
+          "functions/src/continuum/shell-log.ts",
+          "functions/src/continuum/shell-plastic.ts",
+          "functions/src/continuum/shell-reissner.ts",
           "functions/src/continuum/soft-anchor-transfer.ts",
           "functions/src/continuum/soft-axial-overlap.ts",
           "functions/src/continuum/soft-ball-overlap.ts",
@@ -45582,6 +45793,7 @@
         "functions/src/box-queries.ts",
         "functions/src/box-recording.ts",
         "functions/src/box-recycle.ts",
+        "functions/src/box-round-recycling.ts",
         "functions/src/box-safety.ts",
         "functions/src/box-scene.ts",
         "functions/src/box-sensor-geometry.ts",
@@ -45823,6 +46035,7 @@
         "functions/src/continuum/shell-coupling.ts",
         "functions/src/continuum/shell-distance.ts",
         "functions/src/continuum/shell-friction.ts",
+        "functions/src/continuum/shell-log.ts",
         "functions/src/continuum/shell-plastic.ts",
         "functions/src/continuum/shell-reference.ts",
         "functions/src/continuum/shell-reissner.ts",

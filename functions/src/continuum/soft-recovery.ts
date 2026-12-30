@@ -16,7 +16,7 @@ import type { SoftBody } from './soft-body';
 import { eligible } from './soft-deformable';
 import { components, convexShell, intersection, selfCrossing, type Shell } from './soft-overlap';
 import type { MovingFacet, SurfaceOptions } from './soft-surface';
-import { overlapPatch } from './soft-overlap-patch';
+import { overlapPatch, pressureRadius } from './soft-overlap-patch';
 import { softPair, simplex } from './soft-volume';
 
 /** Soft body and component on one side of an overlap. */
@@ -53,7 +53,9 @@ export interface SoftOverlapContact {
   readonly normalImpulse: number;
 }
 
-/** Overlap between a soft component and a rigid collider. */
+/** Overlap between a soft component and a rigid collider. A skin-only
+ * pressure row has zero measure and depth. Its point is the center of
+ * the positive vertex depths. */
 export interface SoftRigidOverlapContact extends Omit<SoftOverlapContact, 'b'> {
   /** The rigid collider is side B, the soft surface side A. */
   readonly collider: ColliderHandle;
@@ -102,15 +104,6 @@ export interface RigidRecoveryHit extends Omit<RecoveryHit, 'b'> {
   rigidBody: BodyHandle;
 }
 
-// Direct particles have a common construction radius. A surface
-// stand-off or an attached collision mesh takes precedence.
-function pressureRadius(f: MovingFacet) {
-  if (f.radius || f.mesh?.collider) return f.radius;
-  const h = f.s.colliders[f.support[0]!];
-  const shape = h === undefined ? undefined : f.s.world.colliders.byHandle.get(h)?.shape;
-  return shape?.type === 'circle' || shape?.type === 'sphere' ? shape.radius : 0;
-}
-
 /** Find overlaps that require separation and identify regions to exclude from self contact. */
 export function recoveryHits(
   facets: readonly MovingFacet[],
@@ -147,9 +140,12 @@ export function recoveryHits(
       continue;
     }
     const j = stats.shells++;
+    // Detection statistics remain meaningful with pressure switched off.
+    if (!options.overlapConstraints) continue;
     for (const f of group) owner.set(f, j);
     for (const i of tree.query(b.box)) {
       const a = shells[i]!;
+      if (a.source.s === b.source.s && !options.overlapSelfRegions) continue;
       if (!eligible(a.source, b.source, adjacent)) continue;
       const overlap = intersection(a, b);
       if (!overlap) continue;

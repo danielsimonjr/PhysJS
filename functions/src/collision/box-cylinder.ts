@@ -4,6 +4,29 @@ import type { ContactPair } from './contacts';
 import type { GjkSampling } from './gjk';
 import type { Proxy } from './proxy';
 import { directionToLocal, pointToWorld } from './pose';
+import { roundSupport } from './round';
+import { neg, type Vec } from './vector';
+
+export function rollerSeedValid(seed: Vec) {
+  return (
+    Array.isArray(seed) &&
+    seed.length === 3 &&
+    Array.from(seed).every(Number.isFinite) &&
+    Math.abs(Math.hypot(...seed) - 1) <= 1e-9
+  );
+}
+
+/** Fixed order avoids runtime-specific rounding of Math.hypot(x,z). A
+ * single ulp can decide the next feature of a nearly degenerate simplex. */
+function radial(d: Vec) {
+  const x = d[0]!,
+    z = d[2]!;
+  const m = Math.max(Math.abs(x), Math.abs(z));
+  if (!m) return 0;
+  const u = x / m,
+    v = z / m;
+  return m * Math.sqrt(u * u + v * v);
+}
 
 export function boxCylinderPair(a: ColliderRecord, b: ColliderRecord) {
   return (
@@ -46,11 +69,13 @@ function roundedCore(shape: ShapeDescriptor, m: number): ShapeDescriptor {
 export function rollerContactShape(
   part: ContactPair[number],
   m: number,
-  pointContact: 'closest' | 'chrono10'
+  pointContact: 'closest' | 'chrono10',
+  seed?: Vec
 ): ContactPair[number] {
   return {
     ...part,
     pointContact,
+    ...(seed && { seed }),
     record: { ...part.record, shape: roundedCore(part.record.shape, m) },
   };
 }
@@ -71,8 +96,17 @@ export function rollerSampling(
   const box = (first ? b : a).record.shape;
   if (wheel.type !== 'roundedCylinder' || box.type !== 'roundedBox') return;
   const proxy = first ? A : B;
-  const seed = [0, first ? -1 : 1, 0];
-  const local = directionToLocal(roller.pose, [0, -1, 0]);
+  const start = roller.seed ?? [0, 1, 0];
+  const inward = roller.seed ? neg(start) : [0, -1, 0];
+  const seed = first ? inward : start;
+  if (roller.seed) {
+    const core = { type: 'cylinder' as const, radius: wheel.radius, halfHeight: wheel.halfHeight };
+    proxy.support = (d) => {
+      const direction = directionToLocal(roller.pose, d);
+      return pointToWorld(roller.pose, roundSupport(core, direction, radial(direction)));
+    };
+  }
+  const local = directionToLocal(roller.pose, inward);
   if (Math.hypot(local[0]!, local[2]!) <= 16 * Number.EPSILON) {
     const support = proxy.support;
     const edge = pointToWorld(roller.pose, [
@@ -80,7 +114,8 @@ export function rollerSampling(
       Math.sign(local[1]!) * wheel.halfHeight,
       0,
     ]);
-    proxy.support = (d) => (d[0] === 0 && d[1] === -1 && d[2] === 0 ? edge : support(d));
+    proxy.support = (d) =>
+      d[0] === inward[0] && d[1] === inward[1] && d[2] === inward[2] ? edge : support(d);
   }
   return {
     seed,

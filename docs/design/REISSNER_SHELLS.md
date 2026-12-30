@@ -1,6 +1,6 @@
 # Finite-rotation Reissner shells
 
-Use `formulation: 'reissner'` on a flat [spatial shell](SPATIAL_SHELLS.md) element to represent the three translations and three independent material rotations of a six-field shell. This is useful for end couples, twisting laminates and loading paths with large changes of orientation. The existing `director` formulation remains the default. Both dense and sparse meshes use the same kinematics for static, implicit transient and adaptive analysis.
+Use `formulation: 'reissner'` on a [spatial shell](SPATIAL_SHELLS.md) element to represent the three translations and three independent material rotations of a six-field shell. This is useful for end couples, twisting laminates and loading paths with large changes of orientation. The existing `director` formulation remains the default. Both dense and sparse meshes use the same kinematics for static, implicit transient and adaptive analysis.
 
 ## End moment and springback
 
@@ -29,7 +29,7 @@ Use `load` for moments fixed in global axes and `localTorque` for moments follow
 
 ## Formulation
 
-Each reference panel has orthonormal directions X, Y, Z and a bilinear midsurface. Nodal quaternions rotate the reference axes in global coordinates. Align signs to one continuous short-arc representation within each element. At a station let q be the weighted sum of the four aligned nodal quaternions using the bilinear shape functions. The material frame R rotates the reference axes by q/‖q‖. It stays orthonormal at every station. For a reference derivative U along X or V along Y, the axial vector of RᵀR₍ᵢ₎ comes from
+Each reference panel has orthonormal directions X, Y, Z and a bilinear midsurface. Nodal quaternions rotate the reference axes in global coordinates. Align signs to one continuous short-arc representation within each element. With the default interpolation at a station let q be the weighted sum of the four aligned nodal quaternions using the bilinear shape functions. The material frame R rotates the reference axes by q/‖q‖. It stays orthonormal at every station. For a reference derivative U along X or V along Y, the axial vector of RᵀR₍ᵢ₎ comes from
 
 ```text
 kᵢ = 2 Im(conjugate(q) q₍ᵢ₎) / (q · q).
@@ -104,7 +104,7 @@ The following are maxima over all reference panels. The original comparison uses
 | Translation–rotation stiffness difference, N/rad | 17.696 | 0.0991 |
 | Rotational stiffness difference, N m/rad | 5.499 | 0.1642 |
 
-Native ComputeKRMmatricesGlobal and central differences of the native resisting force disagreed in the translation–rotation block by up to 0.04208 N/rad at 1e−6 rad perturbation. PhysJS differentiates its own strain energy, including spatial moment increments. [Tests](../../functions/tests/reissner-axes.test.ts) check every force derivative and the first variation of energy on a tilted orthotropic laminate. They also verify zero strain under rigid rotation, opposite quaternion signs and both scenario formats. Direct rotations and distortions still differ from Chrono. For corner j from zero to three apply rotation vector (0.13j, 0.17 − 0.09j, 0.09j) rad and translation (0.02j, −0.04j, ±0.09) m with positive Z at odd corners. Across the seven panels and their superposed rigid motions, the largest force and moment differences were 0.173 N and 0.447 N m. This comparison covers a prescribed pose outside the small-strain range of many real plates.
+Native ComputeKRMmatricesGlobal and central differences of the native resisting force disagreed in the translation–rotation block by up to 0.04208 N/rad at 1e−6 rad perturbation. PhysJS differentiates its own strain energy, including spatial moment increments. [Tests](../../functions/tests/reissner-axes.test.ts) check every force derivative and the first variation of energy on a tilted orthotropic laminate. They also verify zero strain under rigid rotation, opposite quaternion signs and both scenario formats. With normalized rotation interpolation direct rotations and distortions still differ from Chrono. For corner j from zero to three apply rotation vector (0.13j, 0.17 − 0.09j, 0.09j) rad and translation (0.02j, −0.04j, ±0.09) m with positive Z at odd corners. Across the seven panels and their superposed rigid motions, the largest force and moment differences were 0.173 N and 0.447 N m. This comparison covers a prescribed pose outside the small-strain range of many real plates.
 
 For a motion check, repeat the [native surface load experiment](SPATIAL_SURFACE_LOADS.md#project-chrono-1000-comparison) on the clamped trapezoid. Keep `convention: chrono-10` and four Gauss points per axis in both runs. Use 2 ms steps through 48 ms, with full pressure to 16 ms, release to 32 ms and reversal at half magnitude. The table shows peak absolute component differences at every step and node. The angular errors are shortest rotation angles. Both dense and sparse solvers agree to the precision shown for the new setup.
 
@@ -114,6 +114,81 @@ For a motion check, repeat the [native surface load experiment](SPATIAL_SURFACE_
 | Hydrostatic | 2.4137e−6 | 1.997e−10 | 1.200e−8 | 1.661e−9 | 2.096e−7 |
 
 The [pressure fixture](../../functions/tests/fixtures/chrono-reissner-pressure.csv) records the upper free corner of both trajectories. These are one-element, small-deformation measurements. The orthogonal cells remain a lumped approximation. They reproduce this native inertia choice and do not provide a consistent inter-node mass matrix.
+
+### Logarithmic rotation fields
+
+`rotationInterpolation` controls how a Reissner panel transports its material axes. It works with the dense and sparse solvers, load stepping, backward Euler and version 1 JSON and YAML. Keep the default `'normalized'` for existing models. Choose `'logarithmic'` for an objective interpolation of rotation vectors. Use `'chrono-10'` only when comparing a particular native calculation. [Run the example](../../examples/reissner-log.ts) with `bun examples/reissner-log.ts` to apply a bending and twisting pulse under all three rules.
+
+For either logarithmic rule let Qᵢ denote the four rotated material frames, including the initial orientation at each corner. In a mean frame A, compute
+
+```text
+wᵢ = log(Aᵀ Qᵢ)
+r  = Σ Nᵢ wᵢ
+R  = A exp(r)
+κᵤ = Jᵣ(r) Σ Nᵢ,ᵤ wᵢ
+```
+
+Here log and exp act on SO(3) and Jᵣ is its right Jacobian. Apply the same interpolation to the reference frames. If the initial field is R₀, the rotation of the station is R R₀ᵀ. Subtract the initial curvature before resolving it in the station basis. The four shear tying points use the same rotation field. The solver evaluates the derivatives analytically, with small-angle series for the right Jacobian.
+
+- The physical logarithmic rule uses a normalized, sign-aligned quaternion average for A. Both variations include its motion. A common rigid rotation transports forces and moments together and leaves the stored energy unchanged.
+- For `'chrono-10'` only, form the absolute material frames in native corner order, reversing both in-plane axes. Apply the inverse Rodrigues formulas to the arithmetic mean of the four rotation matrices and exponentiate the resulting vector. The mean matrix need not be orthogonal. The native virtual work holds A fixed, while an actual change of nodal pose moves A. PhysJS retains these two derivatives separately, including their mixed terms, to differentiate the measured force field. Newton iteration therefore uses a generally nonsymmetric tangent and a residual line search.
+
+The native rule depends on the absolute orientation. It can produce nonzero loads during rigid motion and its reported strain energy need not differentiate to the internal force. On the seven panels above a rigid translation and rotation produced up to 9.394 × 10⁻⁵ N and 3.878 × 10⁻⁵ N m in Chrono. This convention can also switch branches near a half turn of the mean or a tie in its largest diagonal entry. Use the physical rules for conservation and keep relative rotations within a common short arc.
+
+#### Finite-rotation measurements
+
+Use the same seven Project Chrono 10.0.0 panels, with tangent axes, material shear and orthogonal panel inertia. The [pose fixture](../../functions/tests/fixtures/chrono-reissner-log.csv) contains the position, scalar-first quaternion and world resisting force and moment at each corner. The eight configurations comprise rest, rigid motion, the two distorted poses described above, a 0.001-scaled distortion and three independent rotation patterns. For the largest rotation-only case the vector in radians is (0.48j − 0.6, 0.56 − 0.19j, 0.3j − 0.5).
+
+| Rule | Peak force difference over all 224 rows, N | Peak moment difference, N m |
+| --- | ---: | ---: |
+| Normalized | 5.879 | 13.22 |
+| Logarithmic | 4.660 | 6.893 |
+| Chrono 10 comparison | 2.69 × 10⁻¹² | 9.10 × 10⁻¹³ |
+
+Additional external checks compared 224 Gauss states. The comparison rule differed by at most 1.56 × 10⁻¹⁵ in strain, 2.00 × 10⁻¹⁵ m⁻¹ in curvature, 5.58 × 10⁻¹² N/m in sectional force and 1.56 × 10⁻¹⁵ N in sectional moment per unit width. Centered differences of the native nodal actions at rest, under distortion and at the largest rotation-only case used perturbations of 10⁻⁶ m or rad. Across 12,096 entries the largest absolute tangent discrepancy was 8.56 × 10⁻⁷ in the corresponding SI units. This control differentiates the returned world loads directly. It makes no assumption that the built-in native stiffness equals that derivative.
+
+For a separate transient check use the skew trapezoid and its cyclic renumbering. Clamp nodes 0 and 3. Apply world forces (−12,5,35) and (14,−5,15) N and node-local moments (2,−1,0.6) and (−0.7,−1.5,−0.8) N m at nodes 1 and 2. Use full magnitude through 24 ms, release through 40 ms and reverse at 40% through 64 ms. In Chrono use zero gravity, ChTimestepperEulerImplicit and sparse LU. The peak native node rotation exceeded 0.56 rad. The table gives maximum absolute component errors for the comparison rule at both free nodes across both meshes. Rotation uses the shortest relative angle.
+
+| Step | Position, mm | Velocity, m/s | Rotation, rad | Spin, rad/s |
+| --- | ---: | ---: | ---: | ---: |
+| 2 ms | 0.303 | 0.01045 | 0.003702 | 0.3113 |
+| 1 ms | 0.250 | 0.01162 | 0.003837 | 0.3865 |
+
+Agreement on prescribed poses does not imply equality of the time integration schemes. In particular halving the step did not remove the spin difference. The [tests](../../functions/tests/reissner-log.test.ts) exercise the dense and sparse solvers on the [2 ms upper-corner records](../../functions/tests/fixtures/chrono-reissner-log-motion.csv), check angular and translational derivatives and verify rollback after a rejected step.
+
+### Warped reference geometry
+
+For a four-corner Reissner panel whose nodes do not lie in one plane, specify `sectionAxes: 'tangent'`. Use either physical rotation field for large rigid rotations. The [saddle example](../../examples/reissner-warp.ts) solves for two joined panels under follower pressure.
+
+```ts
+const shell = createSpatialShell({
+  nodes: [[0,0,0], [1,0,0], [1,0.6,0.06], [0,0.6,0]].map(position => ({ position })),
+  elements: [{
+    nodes: [0,1,2,3], formulation: 'reissner', sectionAxes: 'tangent',
+    rotationInterpolation: 'logarithmic', inertia: 'panel-orthogonal',
+    density: 40, thickness: 0.05, young: 60000, poisson: 0.2,
+  }],
+})
+const corner = spatialShellReferenceFrame(shell, 0, 1, 1)
+```
+
+At each corner, shear tying point and quadrature point, take the actual derivatives U and V of the bilinear reference patch. The local frame has X = U/‖U‖, Z = (U × V)/‖U × V‖ and Y = Z × X. The area factor is ‖U × V‖. The tangent components form a triangular 2 × 2 matrix that maps natural to physical derivatives. The director of each corner follows that corner's normal. Interpolate the initial material rotations as well as the current ones so the initial twist carries no stress. Transverse strain uses the normal at each edge midpoint. The orthogonal panel inertia uses the local normal of the Gauss point nearest each corner.
+
+The [tests](../../functions/tests/reissner-warp.test.ts) include a saddle (a r, b s, c r s) with (a,b,c) = (0.7,0.4,0.16) m. Its area vector is (−b c s, −a c r, a b). Under uniform stretch λ and rotation Q its normal pressure p integrates to Q(0,0,4 a b p λ²). The two membrane extensions equal λ − 1, both curvature changes vanish and a pure rotation produces zero internal load to numerical precision. A second check differentiates the force field of a rotated orthotropic layup. These are analytical and finite-difference checks.
+
+#### Warped Project Chrono 10.0.0 comparison
+
+Use the seven geometries and eight [finite-rotation configurations](#finite-rotation-measurements) above, with noncoplanar corner coordinates in the [warp fixture](../../functions/tests/fixtures/chrono-reissner-warp.csv). For example the skew panel now has Z coordinates (0,−0.03,0.14,0.04) m before cyclic renumbering or tilting. Keep the centered homogeneous layer, tangent axes, material shear, orthogonal cells and `rotationInterpolation: 'chrono-10'`.
+
+| Quantity | Sample count | Maximum absolute difference in SI units |
+| --- | ---: | ---: |
+| Reference axes, gradients and areas | 56 stations | 1.78 × 10⁻¹⁵ |
+| Reference mass matrix | 4,032 entries | 6.11 × 10⁻¹⁶ |
+| World resisting force and moment | 224 corners | 1.38 × 10⁻¹² N and 6.54 × 10⁻¹³ N m |
+| Section strains, curvatures and resultants | 224 stations | 2.78 × 10⁻¹² |
+| Action derivative against native force differences | 12,096 entries | 7.28 × 10⁻⁷ |
+
+The native stiffness matrix differs from the force derivative by up to 3.045 in the corresponding SI units at rest. A superposed rigid motion produced loads up to 0.514 N and 0.236 N m in Chrono. Reserve its orientation convention for comparison work. With the loading, release and reversal history above and the default world momentum balance, the maximum discrepancies over the 384 warped trajectory rows were 0.183 mm, 0.0122 m/s, 0.00387 rad and 0.307 rad/s. The [2 ms records](../../functions/tests/fixtures/chrono-reissner-warp-motion.csv) exercise both scenario formats and solvers.
 
 ### Adaptive rotation with panel inertia
 
@@ -187,4 +262,4 @@ Start a fresh isotropic strip at rest. Apply 1 N m local Y torque for six 1 ms s
 
 ## Scope
 
-Reissner elements currently require a flat initial panel without custom reference directors. Adjacent flat panels may form a folded surface. Use the director model for initially warped elements. The interpolation requires a common short-arc quaternion representation with positive pairwise dot products after sign alignment. Refine the mesh and reduce rotation increments near a relative half turn. The geometric checks at the four corners still apply. This model supports large rigid rotations and assumes small local material strains. The default retains the [spatial shell's diagonal mass and rotary inertia](SPATIAL_SHELLS.md#scope). Finite panel inertia remains a nodal approximation without a consistent inter-node mass matrix. The transient errors above can be appreciably larger than static differences. The orthotropic comparison does not validate plastic bending against a native plastic shell. See the [independent plastic material measurements](SHELL_PLASTICITY.md#project-chrono-1000-measurements).
+Reissner elements accept flat or bilinear warped reference surfaces. The projected panel must be convex. For warped elements use tangent section axes. Only the director model supports prescribed reference directors. Adjacent panels may form a folded surface. The interpolation requires a common short-arc quaternion representation with positive pairwise dot products after sign alignment. Refine the mesh and reduce rotation increments near a relative half turn. The geometric checks at the four corners still apply. This model supports large rigid rotations and assumes small local material strains. The default retains the [spatial shell's diagonal mass and rotary inertia](SPATIAL_SHELLS.md#scope). Finite panel inertia remains a nodal approximation without a consistent inter-node mass matrix. The transient errors above can be appreciably larger than static differences. The orthotropic comparison does not validate plastic bending against a native plastic shell. See the [independent plastic material measurements](SHELL_PLASTICITY.md#project-chrono-1000-measurements).

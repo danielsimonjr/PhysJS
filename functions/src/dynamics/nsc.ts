@@ -46,6 +46,9 @@ export interface NscContactOptions {
   /** The optional Chrono 10 diagnostic uses a bounded finite-volume
    * simplex criterion. Requires a positive boxCylinderMargin. */
   readonly boxCylinderSearch?: 'closest' | 'chrono10';
+  /** Explicit unit seed from box toward cylinder, in world axes.
+   * Enables fixed-order radial arithmetic for the chrono10 search. */
+  readonly boxCylinderSeed?: readonly number[];
   /** Keep up to four local supports across rolling steps. Requires a positive
    * contact margin and boxCylinderMargin. Disabled by recycling opt-outs. */
   readonly boxCylinderPersistence?: boolean;
@@ -64,6 +67,7 @@ const options = new Set([
   'boxPlaneEnvelope',
   'boxCylinderMargin',
   'boxCylinderSearch',
+  'boxCylinderSeed',
   'boxCylinderPersistence',
 ]);
 
@@ -123,7 +127,12 @@ export function validateNsc(world: World, hooks: StepHooks) {
       if (settings.joints !== undefined) validateJoints(world, hooks, settings.joints);
       continue;
     }
-    if (key === 'boxCylinderSearch' || key === 'boxCylinderPersistence') continue; // Validated with geometry in planContacts.
+    if (
+      key === 'boxCylinderSearch' ||
+      key === 'boxCylinderSeed' ||
+      key === 'boxCylinderPersistence'
+    )
+      continue; // Validated with geometry in planContacts.
     if (key === 'spinProjection') {
       if (value !== undefined && value !== 'bounded' && value !== 'chrono10')
         throw new RangeError('invalid nscContact.spinProjection');

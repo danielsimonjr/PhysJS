@@ -748,6 +748,17 @@ With the finite search, points within 1 mm carried 43.07% of native idler impuls
 
 Across all 500 native steps, 38,266 reports repeated the exact world normal of a contact on the same wheel and shoe one step earlier. Those reports carried 49.07% of total normal impulse, including 67.38% on the road wheels. Repeated normals alone do not establish that the same material points survived. Chrono can retain earlier surface anchors while the single-witness profile recomputes the closest geometry. In addition, six loaded reports between adjacent road wheels transmitted 499.72 N s of summed normal impulse on steps 21, 22 and 26 during settling. The wheel–shoe comparison excludes those reports. The earlier live PhysJS drive used `filterWheels: true`, which suppressed such wheel–wheel interactions. Neither geometry control establishes a correction to the live steering impulse.
 
+##### Following rolling supports continuously
+
+Advance the [retained box and cylinder profile](REFERENCE_IMPACT.md#rolling-supports-across-steps) at the measured entering poses on **all 500 steps**, including those between the 50 sampled frames. Keep the default world Y seed for both bounded searches. A step filter records the geometry and returns false to suppress response. Compare the same 6,273 native reports and use the same one-to-one assignment as above. The last three columns give the fraction of native normal impulse on points within 1 mm in the corresponding group.
+
+| Supports | Reports | Within 10 mm | Within 1 mm | All wheels | Idlers | Road wheels |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Recomputed | 2,454 | 2,291 | 1,410 | 36.80% | 43.07% | 25.22% |
+| Retained | 6,623 | 5,567 | 4,603 | 73.24% | 69.21% | 80.68% |
+
+At the 10 mm threshold the matched share of normal impulse changed from 68.44% to 95.88%. Among matches the load-weighted mean absolute gap error changed from 0.253 to 0.111 mm. The retained trial still had 231 matched pairs with opposite signs of clearance. The prescribed motion measures the location of the supports. Live motion must also account for the impulses and their effect on the next poses.
+
 ### Spring-mounted road wheels and idler
 
 The default rigid axles use hinges. Set `roadSuspension` to mount each road wheel on its own spring, or `idlerTensioner` to let the front idler move along the track. These options are independent. Each mount uses a 3D wheel joint with fixed steering and free spin about local +X. Its implicit spring, travel stops and bearing reactions participate in the same solver sweeps as the pins and contacts. No intermediate carrier mass or separate suspension update is needed.

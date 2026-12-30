@@ -434,7 +434,7 @@ it('replays retained rolling slots through workers and independent island subste
   stand(w, 1);
   setLinearVelocity(w, h, [1.02, 0, 0]);
   setAngularVelocity(w, h, [0, 4, 0]);
-  const hooks = { nscContact: retained };
+  const hooks = { nscContact: { ...retained, boxCylinderSeed: [0, 1, 0] } };
   const previous = structuredClone(w);
   const parallel = createParallelStepper([localWorker(), localWorker()], { minPairs: 1 });
   for (let i = 0; i < 3; i++) {
@@ -453,4 +453,141 @@ it('replays retained rolling slots through workers and independent island subste
     for (const get of [getPosition, getRotation, getLinearVelocity, getAngularVelocity])
       expect(get(w, h)).toEqual(get(previous, h));
   }
+});
+
+const fixedSeed = { ...detector, boxCylinderSeed: [0, 1, 0] };
+const frame = [0.5, -0.5, 0.5, 0.5];
+const turn = ([x, y, z]: readonly number[]) => [-y!, z!, -x!];
+
+it('rotates the bounded search seed with the world and fixes roundoff at a near-flat cylinder support', () => {
+  const input = [0, 0.058, 0.269];
+  const poses: [number[], number[]][] = [
+    [[1, 0, 0, 0], input],
+    [frame, turn(input)],
+  ];
+  const inward = 0.0003;
+  const expected = [-2.6612838809086794e-6, 0.04267924528301886, 0.014500000014464436];
+  for (const [rotation, position] of poses) {
+    const w = createWorld({ dims: 3, gravity, solver: { ...solver, contactMargin: 0.002 } });
+    const box = addBody(w, { type: 'static', rotation });
+    addCollider(w, box, { ...material, shape: { type: 'box', halfExtents: [0.05, 0.09, 0.015] } });
+    const h = addBody(w, { type: 'dynamic', mass: 25.76, inertia: [1, 1, 1], position, rotation });
+    addCollider(w, h, {
+      ...material,
+      shape: { type: 'cylinder', radius: 0.255, halfHeight: 0.0325 },
+    });
+    const seed = rotation === frame ? turn(fixedSeed.boxCylinderSeed) : fixedSeed.boxCylinderSeed;
+    const nscContact = { ...fixedSeed, boxCylinderMargin: inward, boxCylinderSeed: seed };
+    const contact = findContacts(w, { margin: 0.002, ...nscContact })[0]!;
+    const target = rotation === frame ? turn(expected) : expected;
+    expect(distance(contact.points[0]!.position, target)).toBeLessThan(
+      rotation === frame ? 1e-5 : 1e-12
+    );
+    const reports: SolvedContact[] = [];
+    const before = snapshot(w);
+    step(w, dt, { nscContact, postSolve: (q) => reports.push(q) });
+    expect(reports[0]!.position).toEqual(contact.points[0]!.position);
+    const end = checksum(w);
+    restore(w, before);
+    wasm(w, dt, { nscContact });
+    expect(checksum(w)).toBe(end);
+  }
+});
+
+it('validates the explicit seed and drops supports when the seed changes or is removed', () => {
+  const w = createWorld({ dims: 3, gravity, solver });
+  const h = stand(w, 0);
+  const settings = { ...retained, boxCylinderSeed: [0, 1, 0] };
+  setLinearVelocity(w, h, [1.02, 0, 0]);
+  setAngularVelocity(w, h, [0, 4, 0]);
+  step(w, dt, { nscContact: settings });
+  const saved = checksum(w);
+  const second = findContacts(w, { margin, ...settings })[0]!;
+  expect(second.points.length).toBeGreaterThan(1);
+  settings.boxCylinderSeed[1] = -1;
+  expect(checksum(w)).toBe(saved);
+  expect(findContacts(w, { margin, ...settings })[0]!.points.length).toBe(1);
+  expect(findContacts(w, { margin, ...retained })[0]!.points.length).toBe(1);
+  const bad = structuredClone(w);
+  const entry = [...bad.solver.manifolds!.values()][0]!;
+  Object.assign(entry.rollerPatch!, { seed: [0, 0, 0] });
+  expect(() => restore(w, snapshot(bad))).toThrow('invalid roller');
+  expect(() => findContacts(w, { ...profile, boxCylinderSeed: [1, 0, 0] })).toThrow(
+    'boxCylinderSeed'
+  );
+  for (const boxCylinderSeed of [
+    [1, 2],
+    [0, 0, 0],
+    [0, NaN, 0],
+    [0, 2, 0],
+    [1, 0, 0, 0],
+    null as never,
+  ]) {
+    const nscContact = { ...retained, boxCylinderSeed };
+    expect(() => findContacts(w, { margin, ...nscContact })).toThrow('boxCylinderSeed');
+    expect(() => step(w, dt, { nscContact })).toThrow('boxCylinderSeed');
+  }
+  expect(checksum(w)).toBe(saved);
+});
+
+it('carries the sampled detector through a change from Z up to Y up on measured rim and guide impacts', () => {
+  const rotate = ([a, b, c, d]: readonly number[]) => [
+    (a! + b! - c! - d!) / 2,
+    (-a! + b! - c! + d!) / 2,
+    (a! + b! + c! + d!) / 2,
+    (a! - b! - c! + d!) / 2,
+  ];
+  let count = 0,
+    near = 0,
+    linear = 0,
+    angular = 0;
+  for (const row of cases.filter((_, i) => i % 2 === 0)) {
+    const e = row[1]!,
+      radius = row[14]!,
+      transverse = (25.76 * (3 * radius ** 2 + 0.065 ** 2)) / 12;
+    const w = createWorld({ dims: 3, gravity, solver: { ...solver, contactMargin: 2 * e } });
+    const box = addBody(w, { type: 'static', rotation: rotate(row.slice(10, 14)) });
+    addCollider(w, box, {
+      ...material,
+      shape: { type: 'box', halfExtents: row.slice(7, 10).map((x) => x / 2) },
+    });
+    const h = addBody(w, {
+      type: 'dynamic',
+      mass: 25.76,
+      inertia: [transverse, (25.76 * radius ** 2) / 2, transverse],
+      position: turn(row.slice(15, 18)),
+      rotation: rotate(row.slice(18, 22)),
+      linearVelocity: turn(row.slice(22, 25)),
+      angularVelocity: turn(row.slice(25, 28)),
+    });
+    addCollider(w, h, { ...material, shape: { type: 'cylinder', radius, halfHeight: 0.0325 } });
+    const nscContact = {
+      ...detector,
+      boxCylinderMargin: row[2]!,
+      boxCylinderSeed: turn([0, 1, 0]),
+    };
+    const reports: SolvedContact[] = [];
+    const initial = snapshot(w);
+    step(w, dt, { nscContact, postSolve: (q) => reports.push(q) });
+    const contact = reports[0];
+    if (
+      contact &&
+      row[28] &&
+      distance(
+        [...contact.pointB!, ...contact.pointA!],
+        [...turn(row.slice(36, 39)), ...turn(row.slice(39, 42))]
+      ) < 0.0001
+    )
+      near++;
+    linear += distance(getLinearVelocity(w, h), turn(row.slice(29, 32))) ** 2;
+    angular += distance(getAngularVelocity(w, h), turn(row.slice(32, 35))) ** 2;
+    count++;
+    const end = checksum(w);
+    restore(w, initial);
+    wasm(w, dt, { nscContact });
+    expect(checksum(w)).toBe(end);
+  }
+  expect(near).toBeGreaterThanOrEqual(14);
+  expect(Math.sqrt(linear / count)).toBeLessThan(0.04);
+  expect(Math.sqrt(angular / count)).toBeLessThan(0.05);
 });

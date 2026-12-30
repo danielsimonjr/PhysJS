@@ -2,6 +2,16 @@ import { pressureGrid, type PressureSample } from './soft-pressure-grid';
 import { add, cross, dot, length, scale, sub, unit } from '../collision/vector';
 import type { Polytope, Shell } from './soft-overlap';
 import { nearest } from './soft-skin-query';
+import type { MovingFacet } from './soft-surface';
+
+// Direct particles have a common construction radius. A surface
+// stand-off or an attached collision mesh takes precedence.
+export function pressureRadius(f: MovingFacet) {
+  if (f.radius || f.mesh?.collider) return f.radius;
+  const h = f.s.colliders[f.support[0]!];
+  const shape = h === undefined ? undefined : f.s.world.colliders.byHandle.get(h)?.shape;
+  return shape?.type === 'circle' || shape?.type === 'sphere' ? shape.radius : 0;
+}
 
 /** Signed vertex depth. Use Euclidean distance to the closest segment or
  * triangle outside the other closed surface, not just plane distance. */
@@ -29,11 +39,38 @@ function fraction(d: number[]) {
   return 1 - inside.reduce((product, b) => (product * a) / (a + b), 1);
 }
 
+// A disconnected region has no independent collision surface. Mark
+// the penetrating vertices and the other region's supporting features.
+// The footprint uses the midpoints between marked and unmarked nodes.
+// Only positive intrusion contributes to the bias.
+function markRegion(a: Shell, b: Shell, left: Set<number>, right: Set<number>, reach: number) {
+  const seen = new Set<number>();
+  for (const face of a.faces)
+    for (const [j, id] of face.vertices.entries()) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const x = face.x[j]!;
+      if (polytopeDepth(x, b) + reach <= 0) continue;
+      left.add(id);
+      let distance = Infinity;
+      let owner: readonly number[] = [];
+      for (const opposite of b.faces) {
+        const d = nearest(opposite.x, x, opposite.n).distance;
+        if (d < distance) {
+          distance = d;
+          owner = opposite.vertices;
+        }
+      }
+      for (const i of owner) right.add(i);
+    }
+}
+
 function gradients(
   shell: Shell,
   depthAt: (x: number[]) => number,
   skin: number,
-  prediction: number
+  prediction: number,
+  marked?: ReadonlySet<number>
 ) {
   const vertices = new Map<number, PressureSample>();
   for (const face of shell.faces) {
@@ -47,7 +84,9 @@ function gradients(
       return item;
     });
     // The prediction band contributes area, without adding closing error.
-    const f = fraction(points.map((v) => v.depth + prediction));
+    const f = marked
+      ? fraction(ids.map((id) => (marked.has(id) ? 1 : -1)))
+      : fraction(points.map((v) => v.depth + prediction));
     if (!f) continue;
     const [a, b, c] = face.x;
     const edge = sub(b!, a!);
@@ -69,16 +108,24 @@ export function overlapPatch(
   skin = 0,
   prediction = 0
 ) {
+  let left: Set<number> | undefined, right: Set<number> | undefined;
+  if (typeof b !== 'function' && a.source.s === b.source.s) {
+    left = new Set();
+    right = new Set();
+    markRegion(a, b, left, right, skin + prediction);
+    markRegion(b, a, right, left, skin + prediction);
+  }
   const first = gradients(
     a,
     typeof b === 'function' ? b : (x) => polytopeDepth(x, b),
     skin,
-    prediction
+    prediction,
+    left
   );
   const second =
     typeof b === 'function'
       ? new Map<number, PressureSample>()
-      : gradients(b, (x) => polytopeDepth(x, a), skin, prediction);
+      : gradients(b, (x) => polytopeDepth(x, a), skin, prediction, right);
   const whole = estimate(first, second);
   const cells =
     split > 1 && typeof b !== 'function' && whole.direction

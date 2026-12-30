@@ -69,6 +69,7 @@ export interface CachedManifold {
   readonly rollerPatch?: {
     readonly inward: number;
     readonly search: 'closest' | 'chrono10';
+    readonly seed?: readonly number[];
     readonly range: number;
   };
   readonly poseA: readonly number[];

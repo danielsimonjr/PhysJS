@@ -17,15 +17,9 @@ export function differential(work: SplineWorkspace, n = 0) {
   return ops;
 }
 
-export function splineFrame(
-  D: Differential,
-  span: SplineSpan,
-  axes: number[][],
-  rotations: number[][],
-  vary: boolean | 'rotations' = false
-) {
-  const { variable, unary, linear, product, combine, scale, dot, cross, values, orientationJet } =
-    D;
+/** Quaternion operations on element-local first and second variations. */
+export function quaternionDifferential(D: Differential, ambiguity: string) {
+  const { variable, unary, linear, product, combine, scale, dot, cross } = D;
   const V = (x: number[]) => x.map((v) => variable(v));
   const conjugate = (a: Vector) => [a[0]!, ...scale(a.slice(1), variable(-1))];
   function multiply(a: Vector, b: Vector) {
@@ -41,7 +35,7 @@ export function splineFrame(
     const w = q[0]!,
       c = Math.abs(w[0]!),
       sign = Math.sign(w[0]!);
-    if (!(c > 1e-7)) throw new InvalidDeformation('Ambiguous half-turn between spline directors');
+    if (!(c > 1e-7)) throw new InvalidDeformation(ambiguity);
     // The principal SO(3) logarithm is 2 acos(c) / sqrt(1-c²) times
     // the imaginary part of the hemisphere-corrected quaternion.
     const u = 1 - c;
@@ -59,6 +53,21 @@ export function splineFrame(
     return scale(q.slice(1), unary(w, 2 * sign * f, 2 * g, 2 * sign * h));
   }
 
+  return { V, conjugate, multiply, log };
+}
+
+export function splineFrame(
+  D: Differential,
+  span: SplineSpan,
+  axes: number[][],
+  rotations: number[][],
+  vary: boolean | 'rotations' = false
+) {
+  const { variable, combine, scale, dot, values, orientationJet } = D;
+  const { V, conjugate, multiply, log } = quaternionDifferential(
+    D,
+    'Ambiguous half-turn between spline directors'
+  );
   const { rotate, exp } = sectionRotations(D);
 
   const controls = rotations.map((v, i) =>

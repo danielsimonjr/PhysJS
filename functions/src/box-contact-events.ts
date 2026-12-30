@@ -19,6 +19,7 @@ import { getBodyType } from './world/bodies';
 import { boxPadding, containsBox } from './box-proxies';
 import { boxContactFilter, type BoxCustomFilter, type BoxShapeFilter } from './box-filters';
 import type { SpatialDiscovery } from './box-discovery';
+import { roundPair, checkedEmptyRoundPose, type EmptyRoundPose } from './box-round-recycling';
 import { chainSupport, type EmptyChainPose } from './box-chain-recycling';
 import { BoxSeparation, checkedContactMaterial, type BoxContactMaterial } from './box-recycle';
 import type { BoxSurface } from './box-material';
@@ -26,6 +27,8 @@ import type { BoxSurface } from './box-material';
 type Pair = { readonly colliderA: ColliderHandle; readonly colliderB: ColliderHandle };
 type Subscription = Pair & {
   readonly enabled: boolean;
+  /** Discrete pre-solve eligibility sampled when allocating the native pair. */
+  readonly preSolve?: boolean;
   /** Subscribed native manifold was active at this frame. Only stored with contact reports. */
   readonly touching?: boolean;
   /** Latched permission at creation and the last effective convex material. */
@@ -33,6 +36,8 @@ type Subscription = Pair & {
   readonly material?: BoxContactMaterial;
   /** Relative translation and both angles at the last empty chain clip. */
   readonly emptyChainPose?: EmptyChainPose;
+  /** Relative translation and both rotations at the last empty ball clip. */
+  readonly emptyRoundPose?: EmptyRoundPose;
   /** Position in the non-touching solver set, even after a veto. */
   readonly emptyChainIndex?: number;
 };
@@ -106,6 +111,7 @@ export class BoxContactEvents {
   private leaders = new Map<ColliderHandle, ColliderHandle>();
   private bounds = new Map<ColliderHandle, Aabb>();
   private pairs = new Map<string, Subscription>();
+  private wantsPreSolve?: (h: ColliderHandle) => boolean;
   private deferred = new Map<string, true>();
   readonly changed = new Set<ColliderHandle>();
   // Per-command proxy refresh may happen more than once between detections.
@@ -142,7 +148,8 @@ export class BoxContactEvents {
         world,
         (key) => this.pairs.get(key)?.recycle,
         (pair) => this.key(pair),
-        admission && world.dims === 2 ? () => this.pairs.values() : undefined
+        admission ? () => this.pairs.values() : undefined,
+        (p) => this.isRound(p)
       );
     this.group();
     if (!initial) return;
@@ -181,6 +188,7 @@ export class BoxContactEvents {
         !this.bounds.has(b) ||
         a >= b ||
         typeof enabled !== 'boolean' ||
+        (p.preSolve !== undefined && (!this.admission || typeof p.preSolve !== 'boolean')) ||
         (p.recycle !== undefined && (!recycling || typeof p.recycle !== 'boolean')) ||
         (p.material !== undefined && (!p.recycle || !p.material)) ||
         (p.touching !== undefined &&
@@ -191,7 +199,7 @@ export class BoxContactEvents {
         throw new RangeError('invalid Box contact subscription');
       const pair = { colliderA: a, colliderB: b };
       const key = pairKey(pair);
-      this.pairs.set(key, this.subscribe(pair, enabled, p.recycle));
+      this.pairs.set(key, this.subscribe(pair, enabled, p.recycle, p.preSolve));
       if (p.emptyChainIndex !== undefined) {
         const k = p.emptyChainIndex;
         if (
@@ -224,13 +232,37 @@ export class BoxContactEvents {
           throw new RangeError('invalid Box empty chain pose');
         this.separation!.empty.set(key, Object.freeze([t[0], t[1], t[2], t[3]] as const));
       }
+      if (p.emptyRoundPose !== undefined) {
+        if (!admission || !p.recycle || p.material || p.touching || !this.isRound(pair))
+          throw new RangeError('invalid Box empty round pose');
+        this.separation!.emptyRound.set(key, checkedEmptyRoundPose(p.emptyRoundPose));
+      }
       if (p.material)
         this.separation!.materials.set(key, checkedContactMaterial(world, p.material));
     }
   }
 
-  private subscribe(pair: Pair, enabled: boolean, prior?: boolean): Subscription {
-    if (!this.separation) return { ...pair, enabled };
+  // A legacy checkpoint has only shape switches. Sample them once
+  // before reading further commands. Sweeps keep using the live switches.
+  bindPreSolve(wants: (h: ColliderHandle) => boolean) {
+    if (!this.admission) return;
+    this.wantsPreSolve = wants;
+    for (const [key, p] of this.pairs)
+      if (p.preSolve === undefined)
+        this.pairs.set(key, { ...p, preSolve: wants(p.colliderA) || wants(p.colliderB) });
+  }
+  preSolve(pair: Pair) {
+    return this.admission ? this.pairs.get(this.key(pair))?.preSolve : undefined;
+  }
+  private subscribe(
+    pair: Pair,
+    enabled: boolean,
+    prior?: boolean,
+    preSolve = this.wantsPreSolve &&
+      (this.wantsPreSolve(pair.colliderA) || this.wantsPreSolve(pair.colliderB))
+  ): Subscription {
+    const sampled = { ...pair, enabled, ...(preSolve !== undefined && { preSolve }) };
+    if (!this.separation) return sampled;
     const bodies = this.world.colliders.byHandle;
     const disabled = this.world.solver.freshContacts;
     const recycle =
@@ -239,7 +271,7 @@ export class BoxContactEvents {
         disabled?.has(bodies.get(pair.colliderA)!.body) ||
         disabled?.has(bodies.get(pair.colliderB)!.body)
       );
-    return { ...pair, enabled, recycle };
+    return { ...sampled, recycle };
   }
 
   private group() {
@@ -266,9 +298,18 @@ export class BoxContactEvents {
   enabled(key: string) {
     return this.pairs.get(key)?.enabled;
   }
-  heldChain(contact: ContactManifold) {
+  private isRound(p: Pair) {
     return (
-      this.admission && this.separation?.projected.has(contact) && chainSupport(this.world, contact)
+      !this.surfaces.get(p.colliderA)?.compoundChild &&
+      !this.surfaces.get(p.colliderB)?.compoundChild &&
+      roundPair(this.world, p)
+    );
+  }
+  heldContact(contact: ContactManifold) {
+    return (
+      this.admission &&
+      this.separation?.projected.has(contact) &&
+      (chainSupport(this.world, contact) || this.isRound(contact))
     );
   }
   invalidate(h: ColliderHandle) {
@@ -440,6 +481,7 @@ export class BoxContactEvents {
       active || this.separation
         ? Array.from(this.pairs, ([key, p]) => {
             const material = this.separation?.materials.get(key);
+            const emptyRoundPose = this.separation?.emptyRound.get(key);
             const emptyChainPose = this.separation?.empty.get(key);
             const emptyChainIndex = this.separation?.emptyOrder.get(key);
             return {
@@ -447,6 +489,7 @@ export class BoxContactEvents {
               ...(active && { touching: active.has(key) }),
               ...(material && { material }),
               ...(emptyChainPose && { emptyChainPose }),
+              ...(emptyRoundPose && { emptyRoundPose }),
               ...(emptyChainIndex !== undefined && { emptyChainIndex }),
             };
           })
@@ -529,8 +572,7 @@ export class BoxContactEvents {
           this.bypass.add(other);
         }
       } else if (!this.accepts(pair)) return;
-      if (!previous && this.admission && world.dims === 2 && world.colliders.chains?.byHandle.size)
-        this.separation?.created.add(key);
+      if (!previous && this.admission && world.dims === 2) this.separation?.created.add(key);
       if (candidates && !previous && this.gated(h, other)) {
         // Rejected candidates have no allocation. The absence of a
         // pair persists until at least one endpoint is queried again.

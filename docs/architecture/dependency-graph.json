@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1168,
+    "totalFiles": 1178,
     "totalModules": 5,
-    "totalExports": 4680
+    "totalExports": 4695
   },
   "modules": {
     "src": {
@@ -1857,7 +1857,7 @@
           "withinEmptyTolerance",
           "hasNeighborSupport",
           "orderChainClip",
-          "chainMixer",
+          "planarMixer",
           "updateChainOrder"
         ]
       },
@@ -1981,6 +1981,15 @@
             "typeOnly": true
           },
           {
+            "file": "functions/src/box-round-recycling.ts",
+            "imports": [
+              "roundPair",
+              "checkedEmptyRoundPose",
+              "EmptyRoundPose"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/box-chain-recycling.ts",
             "imports": [
               "chainSupport",
@@ -2018,6 +2027,14 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/src/box-round-recycling.ts",
+            "imports": [
+              "roundPair",
+              "emptyRoundPoseAt"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/box-chain-recycling.ts",
             "imports": [
@@ -2548,7 +2565,7 @@
           {
             "file": "functions/src/box-chain-recycling.ts",
             "imports": [
-              "chainMixer"
+              "planarMixer"
             ],
             "typeOnly": true
           },
@@ -3889,7 +3906,7 @@
           {
             "file": "functions/src/box-chain-recycling.ts",
             "imports": [
-              "chainMixer"
+              "planarMixer"
             ],
             "typeOnly": false
           },
@@ -4355,6 +4372,22 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/box-round-recycling.ts",
+            "imports": [
+              "currentRoundPose",
+              "withinRoundTolerance",
+              "EmptyRoundPose"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/box-spatial.ts",
+            "imports": [
+              "admitSpatial"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/contacts.ts",
             "imports": [
               "testContact"
@@ -4411,6 +4444,44 @@
           "BoxContactMaterial",
           "checkedContactMaterial",
           "BoxSeparation"
+        ]
+      },
+      "functions/src/box-round-recycling.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "ColliderHandle",
+              "World"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "bodyPose",
+              "Pose"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "sub",
+              "Vec"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "roundPair",
+          "EmptyRoundPose",
+          "checkedEmptyRoundPose",
+          "emptyRoundPoseAt",
+          "currentRoundPose",
+          "withinRoundTolerance"
         ]
       },
       "functions/src/box-safety.ts": {
@@ -5569,9 +5640,25 @@
               "pointToWorld"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/round.ts",
+            "imports": [
+              "roundSupport"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "neg",
+              "Vec"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
+          "rollerSeedValid",
           "boxCylinderPair",
           "rollerContactShape",
           "rollerSampling"
@@ -6145,7 +6232,8 @@
             "imports": [
               "boxCylinderPair",
               "rollerContactShape",
-              "rollerSampling"
+              "rollerSampling",
+              "rollerSeedValid"
             ],
             "typeOnly": false
           },
@@ -7879,7 +7967,8 @@
           {
             "file": "functions/src/collision/box-cylinder.ts",
             "imports": [
-              "boxCylinderPair"
+              "boxCylinderPair",
+              "rollerSeedValid"
             ],
             "typeOnly": false
           },
@@ -7989,6 +8078,7 @@
         ],
         "exports": [
           "roundMass",
+          "roundSupport",
           "ROUND_KERNEL"
         ]
       },
@@ -16231,6 +16321,52 @@
           "shearResponse"
         ]
       },
+      "functions/src/continuum/shell-log.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/continuum/beam-differential.ts",
+            "imports": [
+              "Jet",
+              "Vector"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/spline-rotation.ts",
+            "imports": [
+              "differential",
+              "quaternionDifferential",
+              "sectionRotations",
+              "Differential",
+              "SplineWorkspace"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/shell.ts",
+            "imports": [
+              "Facet"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/nonlinear.ts",
+            "imports": [
+              "InvalidDeformation"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "actualOffset",
+          "mixedOffset",
+          "logarithmicShell"
+        ]
+      },
       "functions/src/continuum/shell-plastic.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -16349,7 +16485,9 @@
           {
             "file": "functions/src/collision/vector.ts",
             "imports": [
-              "dot"
+              "dot",
+              "cross",
+              "scale"
             ],
             "typeOnly": false
           },
@@ -16363,6 +16501,7 @@
           {
             "file": "functions/src/continuum/shell.ts",
             "imports": [
+              "corners",
               "shape",
               "Facet",
               "ShellResponse"
@@ -16372,7 +16511,24 @@
           {
             "file": "functions/src/continuum/shell-reference.ts",
             "imports": [
-              "weighted"
+              "weighted",
+              "PanelReference"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/spline-rotation.ts",
+            "imports": [
+              "SplineWorkspace"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/shell-log.ts",
+            "imports": [
+              "logarithmicShell",
+              "actualOffset",
+              "mixedOffset"
             ],
             "typeOnly": false
           }
@@ -16382,6 +16538,8 @@
           "chronoOrthotropic",
           "reissnerStiffness",
           "reissnerResponse",
+          "ShellField",
+          "shellField",
           "localSection",
           "tangentRotations",
           "reissnerGeometry"
@@ -18634,9 +18792,17 @@
               "nearest"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/soft-surface.ts",
+            "imports": [
+              "MovingFacet"
+            ],
+            "typeOnly": true
           }
         ],
         "exports": [
+          "pressureRadius",
           "polytopeDepth",
           "overlapPatch"
         ]
@@ -19177,7 +19343,8 @@
           {
             "file": "functions/src/continuum/soft-overlap-patch.ts",
             "imports": [
-              "overlapPatch"
+              "overlapPatch",
+              "pressureRadius"
             ],
             "typeOnly": false
           },
@@ -19251,6 +19418,8 @@
           {
             "file": "functions/src/collision/vector.ts",
             "imports": [
+              "add",
+              "scale",
               "neg",
               "dot",
               "length",
@@ -19318,7 +19487,8 @@
             "file": "functions/src/continuum/soft-overlap-patch.ts",
             "imports": [
               "overlapPatch",
-              "polytopeDepth"
+              "polytopeDepth",
+              "pressureRadius"
             ],
             "typeOnly": false
           },
@@ -21126,6 +21296,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/continuum/shell-reference.ts",
+            "imports": [
+              "PanelReference"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "functions/src/continuum/shell-reissner.ts",
             "imports": [
               "localSection"
@@ -21275,6 +21452,13 @@
             "typeOnly": true
           },
           {
+            "file": "functions/src/continuum/spline-rotation.ts",
+            "imports": [
+              "SplineWorkspace"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "functions/src/continuum/spatial-inertia.ts",
             "imports": [
               "addPanelMass",
@@ -21402,7 +21586,9 @@
               "tangentRotations",
               "reissnerGeometry",
               "reissnerResponse",
-              "reissnerStiffness"
+              "reissnerStiffness",
+              "shellField",
+              "ShellField"
             ],
             "typeOnly": false
           },
@@ -22012,6 +22198,7 @@
           "Differential",
           "SplineWorkspace",
           "differential",
+          "quaternionDifferential",
           "splineFrame",
           "sectionRotations"
         ]
@@ -45095,6 +45282,41 @@
         ],
         "exports": []
       },
+      "functions/tests/box-empty-round.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "checksum",
+              "createWasmStepper",
+              "decodeBoxSnapshot",
+              "getLinearVelocity",
+              "replayBoxCommands",
+              "replayBoxRecording",
+              "restore",
+              "seekFrame",
+              "snapshot",
+              "step",
+              "BoxMixCallback"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/box-frame.ts",
+            "imports": [
+              "commandsAfterFrame"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/box-filter-width.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -46119,6 +46341,41 @@
               "SolvedContact",
               "SolverWorker",
               "World"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/box-pre-solve.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "checksum",
+              "createWasmStepper",
+              "decodeBoxSnapshot",
+              "getLinearVelocity",
+              "getPosition",
+              "replayBoxCommands",
+              "replayBoxRecording",
+              "restore",
+              "seekFrame",
+              "snapshot",
+              "step"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/box-frame.ts",
+            "imports": [
+              "commandsAfterFrame"
             ],
             "typeOnly": false
           }
@@ -54105,6 +54362,38 @@
         ],
         "exports": []
       },
+      "functions/tests/reissner-log.test.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions",
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSpatialShell",
+              "createSparseSpatialShell",
+              "spatialShellResponse",
+              "sparseSpatialShellResponse",
+              "solveSpatialShell",
+              "solveSparseSpatialShell",
+              "stepSpatialShell",
+              "stepSparseSpatialShell",
+              "loadContinuum",
+              "serializeContinuum",
+              "SpatialShell",
+              "SparseSpatialShell",
+              "SpatialShellElement",
+              "SpatialShellOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/reissner-panel.test.ts": {
         "externalDependencies": [
           "@danielsimonjr/mathts-functions",
@@ -54124,6 +54413,38 @@
               "stepSparseSpatialShell",
               "SpatialShell",
               "SparseSpatialShell"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/reissner-warp.test.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions",
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSpatialShell",
+              "createSparseSpatialShell",
+              "spatialShellResponse",
+              "sparseSpatialShellResponse",
+              "spatialShellReferenceFrame",
+              "spatialShellPressure",
+              "solveSpatialShell",
+              "solveSparseSpatialShell",
+              "stepSpatialShell",
+              "stepSparseSpatialShell",
+              "loadContinuum",
+              "serializeContinuum",
+              "SpatialShellElement",
+              "SpatialShellOptions"
             ],
             "typeOnly": false
           }
@@ -57026,6 +57347,34 @@
         ],
         "exports": []
       },
+      "functions/tests/soft-rigid-skin.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addSoftBody",
+              "createWorld",
+              "createWasmSoftStepper",
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "setAxisLocks",
+              "softState",
+              "stepSoftBodies",
+              "ShapeDescriptor"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/soft-rope-split.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -57111,6 +57460,32 @@
             "imports": [
               "decodeEnvelope",
               "encodeEnvelope"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/soft-self-regions.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addSoftBody",
+              "addBody",
+              "addCollider",
+              "checksum",
+              "createWorld",
+              "createWasmSoftStepper",
+              "softState",
+              "stepSoftBodies",
+              "SoftRecoveryOptions"
             ],
             "typeOnly": false
           }
@@ -63909,6 +64284,41 @@
         ],
         "exports": []
       },
+      "examples/reissner-log.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSparseSpatialShell",
+              "spatialShellRotation",
+              "stepSparseSpatialShell",
+              "SpatialShellOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "examples/reissner-warp.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createSparseSpatialShell",
+              "solveSparseSpatialShell",
+              "spatialShellReferenceFrame",
+              "sparseSpatialShellResponse",
+              "SpatialShellOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "examples/reissner.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -64824,32 +65234,32 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1168,
-    "totalSourceFiles": 1168,
+    "totalTypeScriptFiles": 1178,
+    "totalSourceFiles": 1178,
     "totalModules": 5,
-    "totalLinesOfCode": 279801,
-    "totalExports": 4680,
+    "totalLinesOfCode": 282047,
+    "totalExports": 4695,
     "entryRoots": 2,
-    "reachableFiles": 479,
+    "reachableFiles": 481,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
-    "runtimeCircularDeps": 1595,
+    "runtimeCircularDeps": 1767,
     "typeOnlyCircularDeps": 799,
-    "totalTypeOnlyImports": 788,
+    "totalTypeOnlyImports": 795,
     "noImporterFileCount": 6,
     "unusedExportsCount": 15,
     "circularDepsTruncated": true,
     "runtimeCyclicComponents": 4,
     "typeOnlyCyclicComponents": 21,
-    "runtimeFilesInCycles": 44,
-    "typeOnlyFilesInCycles": 278,
+    "runtimeFilesInCycles": 45,
+    "typeOnlyFilesInCycles": 281,
     "totalClasses": 33,
-    "totalInterfaces": 1021,
-    "totalFunctions": 2110,
+    "totalInterfaces": 1022,
+    "totalFunctions": 2121,
     "totalTypeGuards": 16,
     "totalEnums": 0,
-    "totalConstants": 156,
+    "totalConstants": 158,
     "totalReExports": 1213
   },
   "reachability": {
@@ -64857,7 +65267,7 @@
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 479,
+    "reachableCount": 481,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",

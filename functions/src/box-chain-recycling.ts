@@ -119,19 +119,19 @@ export function orderChainClip(track: ChainSupport, m: ContactManifold) {
 }
 
 /** b2CreateContact and b2UpdateContact both call the material mixers.
- * Even an empty clip has two surface IDs. The segment always comes first,
+ * Even an empty clip has two surface IDs. The segment or capsule precedes a circle,
  * regardless of the collider handle order after restoring a recording. */
-export function chainMixer(
+export function planarMixer(
+  world: World,
   surfaces: ReadonlyMap<ColliderHandle, BoxSurface>,
   friction?: BoxMixCallback,
   restitution?: BoxMixCallback
 ) {
-  return (
-    { segment, visitor, edge, solid }: ChainSupport,
-    contact?: ContactManifold
-  ): ContactMaterial => {
-    const a = surfaces.get(segment),
-      b = surfaces.get(visitor);
+  return ({ colliderA, colliderB }: ChainPair, contact?: ContactManifold): ContactMaterial => {
+    const a = surfaces.get(colliderA),
+      b = surfaces.get(colliderB);
+    const edge = world.colliders.byHandle.get(colliderA)!,
+      solid = world.colliders.byHandle.get(colliderB)!;
     const ia = a?.userMaterialId ?? 0n,
       ib = b?.userMaterialId ?? 0n;
     const speed = (a?.tangentSpeed ?? 0) + (b?.tangentSpeed ?? 0);
@@ -141,7 +141,11 @@ export function chainMixer(
       (friction && (f === undefined || !Number.isFinite(f) || f < 0)) ||
       (restitution && (r === undefined || !Number.isFinite(r) || r < 0 || r > 1))
     )
-      throw new RangeError('invalid Box chain contact coefficient');
+      throw new RangeError(
+        edge.parentChain !== undefined
+          ? 'invalid Box chain contact coefficient'
+          : 'invalid Box contact coefficient'
+      );
     return {
       ...(f !== undefined && { friction: f }),
       ...(r !== undefined && { restitution: r }),

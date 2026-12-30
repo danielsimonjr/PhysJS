@@ -29,6 +29,7 @@ export type {
   ShellSpherePoint,
   ShellSphereResponse,
 } from './shell-sphere';
+import type { SplineWorkspace } from './spline-rotation';
 import { addPanelMass, shellKinetic } from './spatial-inertia';
 import { quaternionRotate } from '@danielsimonjr/mathts-functions';
 import type { CsrMatrix } from '@danielsimonjr/mathts-functions';
@@ -89,6 +90,8 @@ import {
   reissnerGeometry,
   reissnerResponse,
   reissnerStiffness,
+  shellField as field,
+  type ShellField as Field,
 } from './shell-reissner';
 export type { ReissnerResponse } from './shell-reissner';
 import { InvalidDeformation } from './nonlinear';
@@ -121,7 +124,7 @@ export type SpatialShellElement = (
   | (ShellElement & { readonly plasticity?: ShellPlasticity })
   | (Omit<LayeredShellElement, 'layers'> & { readonly layers: readonly SpatialShellLayer[] })
 ) & {
-  /** Finite rotation kinematics. Reissner uses an independent material triad on a flat panel. */
+  /** Finite rotation kinematics. Reissner uses an independent material triad. */
   readonly formulation?: 'director' | 'reissner';
   /** Positive modulus factor on the two Reissner drilling curvatures. Defaults to 0.1. */
   readonly torqueFactor?: number;
@@ -131,8 +134,11 @@ export type SpatialShellElement = (
   /** Tie shear in covariant coordinates (default) or local material coordinates. Reissner only. */
   readonly shearInterpolation?: 'covariant' | 'material';
   /** Reissner section axes aligned to the first edge (default) or
-   * the first local isoparametric tangent at each station. */
+   * the first local isoparametric tangent at each station. Use tangent for warped panels. */
   readonly sectionAxes?: 'edge' | 'tangent';
+  /** Reissner rotation field. Normalized quaternion blending is the
+   * default. The chrono-10 comparison uses nonconservative virtual work. */
+  readonly rotationInterpolation?: 'normalized' | 'logarithmic' | 'chrono-10';
   /** Reissner nodal masses or rotating cells with skew or orthogonal spans. */
   readonly inertia?: 'point' | 'panel' | 'panel-orthogonal';
   /** Weight pressure by shape functions (default) or share each resultant equally between corners. */
@@ -156,7 +162,7 @@ export interface SpatialShellOptions extends Omit<ShellOptions, 'nodes' | 'eleme
   readonly sphereContact?: ShellSphereContact;
 }
 interface Point {
-  axes?: { x: number[]; y: number[] };
+  axes?: { x: number[]; y: number[]; z: number[] };
   reference?: ReferencePoint;
   n: number[];
   dx: number[];
@@ -171,7 +177,7 @@ interface Panel {
   gauss: Point[];
   center: Point;
   corners: Point[];
-  ties: { gradient: number[]; values: number[]; initial?: number }[];
+  ties: { gradient: number[]; values: number[]; normal?: number[]; initial?: number }[];
   elasticity: number[][];
   plastic?: PlasticSection;
   reissner?: true;
@@ -179,6 +185,7 @@ interface Panel {
   materialShear?: true;
   localAxes?: true;
   initialFrames?: number[][];
+  rotationInterpolation?: 'logarithmic' | 'chrono-10';
   equalPressure?: true;
 }
 
@@ -239,10 +246,10 @@ function quadrature(
   materialShear = false,
   localAxes = false
 ): Point {
-  const local = localAxes ? localSection(e, r, s) : undefined;
+  const local = localAxes ? localSection(e, r, s, ref) : undefined;
   const basis = local ?? shape(e, r, s);
   const { n, dr, ds } = basis;
-  const { xr, yr, xs, ys, jacobian } = ref ? tangentPlane(ref, dr, ds) : basis;
+  const { xr, yr, xs, ys, jacobian } = ref && !local ? tangentPlane(ref, dr, ds) : basis;
   function interpolate(a: number, b: number) {
     return [a * (1 - s), a * (1 + s), b * (1 - r), b * (1 + r)].map((x) => x / (2 * jacobian));
   }
@@ -272,8 +279,11 @@ function panel(
   materialShear = false,
   localAxes = false
 ): Panel {
-  const coordinates = (r: number, s: number) =>
-    localAxes ? localSection(e, r, s) : shape(e, r, s);
+  const coordinates = (r: number, s: number) => {
+    if (!localAxes) return { ...shape(e, r, s), normal: undefined };
+    const point = localSection(e, r, s, ref);
+    return { ...point, normal: point.axes.z };
+  };
   const gauss = corners.map(([r, s]) =>
     quadrature(e, r / Math.sqrt(3), s / Math.sqrt(3), ref, materialShear, localAxes)
   );
@@ -284,6 +294,7 @@ function panel(
         ? p.dr.map((v, i) => (p.ys * v - p.yr * p.ds[i]!) / p.jacobian)
         : p.dr,
       values: p.n,
+      ...(ref && p.normal && { normal: p.normal }),
     }));
   for (const r of [-1, 1]) {
     const p = coordinates(r, 0);
@@ -292,6 +303,7 @@ function panel(
         ? p.ds.map((v, i) => (p.xr * v - p.xs * p.dr[i]!) / p.jacobian)
         : p.ds,
       values: p.n,
+      ...(ref && p.normal && { normal: p.normal }),
     });
   }
   if (ref)
@@ -315,7 +327,7 @@ function panel(
     ...(ref && { reference: ref }),
     ...(torqueFactor !== undefined && { reissner: true as const }),
     ...(materialShear && { materialShear: true as const }),
-    ...(localAxes && { localAxes: true as const, initialFrames: tangentRotations(e) }),
+    ...(localAxes && { localAxes: true as const, initialFrames: tangentRotations(e, ref) }),
     ...(chrono && { chronoOrthotropic: true as const }),
     section: e,
     nodes: [0, 6, 12, 18].map((i) => e.dofs[i]! / 6),
@@ -369,6 +381,7 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
         sectionConvention,
         shearInterpolation,
         sectionAxes,
+        rotationInterpolation,
         pressureDistribution,
         inertia,
         ...description
@@ -382,6 +395,12 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
         (formulation !== 'reissner' || !['covariant', 'material'].includes(shearInterpolation))
       )
         throw new RangeError('Invalid Reissner shear interpolation');
+      if (
+        rotationInterpolation !== undefined &&
+        (formulation !== 'reissner' ||
+          !['normalized', 'logarithmic', 'chrono-10'].includes(rotationInterpolation))
+      )
+        throw new RangeError('Invalid Reissner rotation interpolation');
       if (
         sectionAxes !== undefined &&
         (formulation !== 'reissner' || !['edge', 'tangent'].includes(sectionAxes))
@@ -422,9 +441,12 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
         throw new RangeError('chrono-orthotropic requires an elastic Reissner laminate');
       const base = facet(bare, points, true);
       const e = chrono ? chronoOrthotropic(base) : base;
-      if (formulation === 'reissner' && (e.warped || directors !== undefined))
+      if (
+        formulation === 'reissner' &&
+        ((e.warped && sectionAxes !== 'tangent') || directors !== undefined)
+      )
         throw new RangeError(
-          'Reissner requires a flat panel without prescribed reference directors'
+          'Reissner requires tangent section axes for nonflat panels and no prescribed reference directors'
         );
       const factor =
         formulation === 'reissner'
@@ -438,6 +460,8 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
         shearInterpolation === 'material',
         sectionAxes === 'tangent'
       );
+      if (rotationInterpolation && rotationInterpolation !== 'normalized')
+        part.rotationInterpolation = rotationInterpolation;
       if (pressureDistribution === 'equal') part.equalPressure = true;
       const laws = plasticSection(e, materials, historySize);
       if (laws) {
@@ -453,7 +477,8 @@ function initialize(options: SpatialShellOptions, sparse: boolean) {
           part.gauss.map((p) => p.jacobian),
           mass,
           rotaryProducts,
-          inertia === 'panel-orthogonal'
+          inertia === 'panel-orthogonal',
+          part.reference
         );
         continue;
       }
@@ -525,12 +550,12 @@ export function spatialShellReferenceFrame(
     throw new RangeError('Expected a Reissner panel index');
   if (Math.abs(scalar('r', r, 'finite')) > 1 || Math.abs(scalar('s', t, 'finite')) > 1)
     throw new RangeError('Outside spatial shell');
-  const p = quadrature(e.section, r, t, undefined, e.materialShear, e.localAxes);
+  const p = quadrature(e.section, r, t, e.reference, e.materialShear, e.localAxes);
   const axes = p.axes ?? e.section;
   return {
     x: axes.x.slice(),
     y: axes.y.slice(),
-    z: e.section.z.slice(),
+    z: axes.z.slice(),
     dx: p.dx,
     dy: p.dy,
     jacobian: p.jacobian,
@@ -540,19 +565,13 @@ export function spatialShellReferenceFrame(
 // All gradients and Hessians below act on spatial increments in the element's
 // [ux, uy, uz, rx, ry, rz] order. They are integrated in the reference area.
 const n = 24;
-interface Field {
-  value: number;
-  g: Float64Array;
-  h: Float64Array;
-}
-
 // Gauss stations consume the same nine derivatives sequentially. Keep the
 // tying fields separate because all stations of a panel still reference them.
 // The buffers belong to one assembly and never escape in a shell response.
 function resetField(pool: Field[], index: number): Field {
   const existing = pool[index];
   if (!existing) {
-    const fresh = { value: 0, g: new Float64Array(n), h: new Float64Array(n * n) };
+    const fresh = field();
     pool[index] = fresh;
     return fresh;
   }
@@ -642,7 +661,8 @@ function geometry(
   u: Float64Array,
   q: Float64Array,
   tying: Field[],
-  derivatives: Field[]
+  derivatives: Field[],
+  rotationWork: SplineWorkspace
 ) {
   const x = positions(s, e, u);
   const rotations = e.nodes.map((i) => Array.from(q.subarray(4 * i, 4 * i + 4)));
@@ -675,7 +695,9 @@ function geometry(
         x,
         rotations,
         e.chronoOrthotropic,
-        e.initialFrames
+        e.initialFrames,
+        e.rotationInterpolation,
+        rotationWork
       ),
     };
   const ties = e.ties.map((t, i) => {
@@ -725,7 +747,7 @@ function materialStrains(data: Field[], ref: ReferencePoint, derivatives: Field[
 function strains(
   p: Point,
   { x, a, b, d, ties, reissner, derivatives }: ReturnType<typeof geometry>
-) {
+): Field[] {
   if (reissner) return reissner(p);
   const { dx, dy, n: values } = p;
   const fx = weighted(dx, x),
@@ -800,7 +822,10 @@ function element(
         const c = p.jacobian * (trial?.tangent[i]?.[j] ?? panel.elasticity[i]![j]!);
         if (c === 0) continue;
         if (!trial) stress += c * other.value;
-        for (let a = 0; a < n; a++) g[a]! += c * other.g[a]!;
+        // Native virtual work freezes the mean rotation, while trial
+        // displacements move that frame in the constitutive derivative.
+        const derivative = other.actual ?? other.g;
+        for (let a = 0; a < n; a++) g[a]! += c * derivative[a]!;
       }
       if (!trial) energy += 0.5 * component.value * stress;
       for (let a = 0; a < n; a++) {
@@ -835,7 +860,8 @@ function assemble(
   add: SpatialAdd,
   r = 0,
   t = 0,
-  contactStep?: number
+  contactStep?: number,
+  rotationWork: SplineWorkspace = new Map()
 ) {
   const dt = contactStep === undefined ? 0 : scalar('contactStep', contactStep);
   validateSpatial(s, displacement, rotation);
@@ -851,7 +877,7 @@ function assemble(
   const tying: Field[] = [],
     derivatives: Field[] = [];
   const elements = s.elements.map((e): SpatialShellElementResponse => {
-    const geo = geometry(s, e, displacement, rotation, tying, derivatives);
+    const geo = geometry(s, e, displacement, rotation, tying, derivatives, rotationWork);
     directors.push(geo.d);
     const result = element(e, geo, internal, add, s.plasticHistory, plasticHistory);
     elastic += result.energy;
@@ -1032,6 +1058,9 @@ export function spatialShellPressure(s: Model, displacement = s.displacement) {
 function law(s: Model, contactStep?: number): SpatialLaw<SpatialShellElementResponse> {
   finite(s.pressure);
   finite(s.previousPressure);
+  // Scratch for rotation jets is reused across panels and Newton trials.
+  // Only values and their assembled derivatives leave the element.
+  const rotationWork: SplineWorkspace = new Map();
   const active = s.pressure.some(Boolean) || s.previousPressure.some(Boolean);
   // Trial evaluations use only the last converged substep's history. Keep the
   // working history private until the entire load or time interval succeeds.
@@ -1046,6 +1075,7 @@ function law(s: Model, contactStep?: number): SpatialLaw<SpatialShellElementResp
     ...(s.surfaceState && { wrenches: surfaceLaw(s, s.surfaceState) }),
     residualOnly: !!(
       s.surfaceState ||
+      s.elements.some((e) => e.rotationInterpolation === 'chrono-10') ||
       s.slidingHistory.length ||
       s.selfContact?.friction ||
       s.selfContact?.normalDamping ||
@@ -1053,7 +1083,7 @@ function law(s: Model, contactStep?: number): SpatialLaw<SpatialShellElementResp
       s.sphereContact?.normalDamping
     ),
     evaluate: (u, q, add) => {
-      const response = assemble(work, u, q, add, 0, 0, contactStep);
+      const response = assemble(work, u, q, add, 0, 0, contactStep, rotationWork);
       return {
         ...response,
         // The incremental potential includes recoverable hardening energy.

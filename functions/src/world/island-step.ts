@@ -170,6 +170,7 @@ export function integrateIslands(
               boxPlaneEnvelope: hooks?.nscContact?.boxPlaneEnvelope,
               boxCylinderMargin: hooks?.nscContact?.boxCylinderMargin,
               boxCylinderSearch: hooks?.nscContact?.boxCylinderSearch,
+              boxCylinderSeed: hooks?.nscContact?.boxCylinderSeed,
               boxCylinderPersistence: hooks?.nscContact?.boxCylinderPersistence,
             }).finish();
       const manifolds = refresh?.manifolds ?? contacts;

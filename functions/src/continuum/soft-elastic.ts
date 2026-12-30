@@ -3,6 +3,7 @@ import { getPosition } from '../world/bodies';
 import { dot, sub } from '../collision/vector';
 import type { SoftBody, SoftCell } from './soft-body';
 import { simplex } from './soft-volume';
+import { deformationFilter } from './soft-damping';
 import { neoCell } from './soft-neo';
 import { fit } from './soft-cluster-frame';
 import { fields, scalar } from './common';
@@ -18,6 +19,10 @@ export interface SoftElasticity {
   readonly poissonRatio?: number;
   /** Stiffness-proportional damping coefficient, in seconds. */
   readonly stiffnessDamping?: number;
+  /** Damping ratio using the mean frequency of mobile strain modes. */
+  readonly elasticDampingRatio?: number;
+  /** Exponential decay of the nonrigid velocity in reciprocal seconds. */
+  readonly deformationDamping?: number;
   /** Use a sparse preconditioned conjugate gradient solve above this number of free coordinates. */
   readonly maxDenseDofs?: number;
   /** Maximum sparse iterations per sweep. */
@@ -33,6 +38,8 @@ export function elasticity(value: SoftElasticity | false, cellCount: number) {
     'youngModulus',
     'poissonRatio',
     'stiffnessDamping',
+    'elasticDampingRatio',
+    'deformationDamping',
     'maxDenseDofs',
     'maxIterations',
     'tolerance',
@@ -43,6 +50,8 @@ export function elasticity(value: SoftElasticity | false, cellCount: number) {
     model = 'corotational',
     poissonRatio = 0.3,
     stiffnessDamping = 0,
+    elasticDampingRatio = 0,
+    deformationDamping = 0,
     maxDenseDofs = 600,
     maxIterations = 20,
     tolerance = 1e-5,
@@ -52,6 +61,10 @@ export function elasticity(value: SoftElasticity | false, cellCount: number) {
   scalar('youngModulus', youngModulus);
   scalar('poissonRatio', poissonRatio, 'finite');
   scalar('stiffnessDamping', stiffnessDamping, 'nonNegative');
+  scalar('elasticDampingRatio', elasticDampingRatio, 'nonNegative');
+  if (elasticDampingRatio && stiffnessDamping)
+    throw new RangeError('choose one cell damping convention');
+  scalar('deformationDamping', deformationDamping, 'nonNegative');
   scalar('tolerance', tolerance);
   if (
     poissonRatio <= -1 ||
@@ -72,6 +85,8 @@ export function elasticity(value: SoftElasticity | false, cellCount: number) {
     youngModulus,
     poissonRatio,
     stiffnessDamping,
+    elasticDampingRatio,
+    deformationDamping,
     maxDenseDofs,
     maxIterations,
     tolerance,
@@ -155,6 +170,32 @@ export function softCellResponse(s: SoftBody, index: number) {
   return { model: s.elasticity.model, forces, energy, strain, stress, firstPiola };
 }
 
+// Match the mean natural frequency of the mobile normal and shear
+// strain components. Fixed nodes contribute no inverse mass.
+function damping(c: SoftCell, s: SoftBody, nodes: Node[], m: Required<SoftElasticity>) {
+  if (!m.elasticDampingRatio) return m.stiffnessDamping;
+  const { youngModulus: E, poissonRatio: nu } = m;
+  const mu = E / (2 * (1 + nu)),
+    lambda = (2 * mu * nu) / (1 - 2 * nu);
+  const { gradient } = simplex(c.nodes.map((i) => s.rest[i]!));
+  const axes = gradient[0]!.map(
+    (_, a) =>
+      gradient.reduce((sum, g, j) => sum + g[a]! ** 2 * nodes[c.nodes[j]!]!.inverse, 0) /
+      c.restVolume
+  );
+  let count = 0,
+    total = 0;
+  for (let i = 0; i < axes.length; i++)
+    for (let j = 0; j <= i; j++) {
+      const w = Math.sqrt(i === j ? (lambda + 2 * mu) * axes[i]! : mu * (axes[i]! + axes[j]!));
+      if (w) {
+        total += w;
+        count++;
+      }
+    }
+  return total ? (2 * m.elasticDampingRatio * count) / total : 0;
+}
+
 // Solve (M + h(h+beta)K) dv = h f - h(h+beta)K v for the
 // free coordinates only. Prescribed velocities contribute to the RHS.
 // Remove our last increment on re-entry to retain just the other
@@ -171,7 +212,7 @@ export function elasticSweep(s: SoftBody, nodes: Node[], dt: number, body: numbe
     });
   const n = free.length * d;
   if (!n) return;
-  const factor = dt * (dt + material.stiffnessDamping);
+
   const matrix = new Triplets(n),
     force = new Float64Array(n);
   const masses = free.map((i) => 1 / nodes[i]!.inverse);
@@ -180,6 +221,7 @@ export function elasticSweep(s: SoftBody, nodes: Node[], dt: number, body: numbe
   let energy = 0;
   for (const c of s.cells) {
     if (!c.active) continue;
+    const factor = dt * (dt + damping(c, s, nodes, material));
     const state = element(
       s,
       c,
@@ -203,6 +245,15 @@ export function elasticSweep(s: SoftBody, nodes: Node[], dt: number, body: numbe
   }
   const A = matrix.finish(),
     direct = n <= material.maxDenseDofs ? choFactor(A.toDense()) : undefined;
+  const damp = material.deformationDamping
+    ? deformationFilter(
+        s,
+        nodes.map((n) => n.position),
+        map,
+        material.deformationDamping,
+        dt
+      )
+    : undefined;
   const report = {
     body,
     method: direct ? ('dense' as const) : ('pcg' as const),
@@ -239,11 +290,13 @@ export function elasticSweep(s: SoftBody, nodes: Node[], dt: number, body: numbe
     if (!Number.isFinite(report.relativeResidual))
       throw new RangeError('nonfinite elastic impulse');
     report.converged = report.relativeResidual <= material.tolerance;
+    const output = damp ? v.map((z, i) => z + x[i]!) : undefined;
+    if (output) damp!(output);
     for (const [i, id] of free.entries())
       for (let a = 0; a < d; a++) {
         const k = i * d + a;
-        nodes[id]!.velocity[a] = v[k]! + x[k]!;
-        previous[k] = x[k]!;
+        nodes[id]!.velocity[a] = output ? output[k]! : v[k]! + x[k]!;
+        previous[k] = output ? output[k]! - v[k]! : x[k]!;
       }
   };
   return { sweep, report };

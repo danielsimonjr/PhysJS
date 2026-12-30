@@ -371,3 +371,11 @@ For either model, `softCellResponse` returns the first Piola stress P. For the s
 | Axial stretch −0.25 | 0.948 µm | 422 µm |
 
 The largest observed velocity discrepancy was 4.65 mm/s on the inverted two-tetrahedron control. These measurements cover twelve steps at 60, 120 and 240 Hz. No cell plasticity or material failure law is implied.
+
+### Damping in implicit cells
+
+Choose one stiffness damping convention. Use `stiffnessDamping` to supply β in seconds directly, or `elasticDampingRatio` to estimate β separately in each element. The estimate uses twice the requested ratio divided by the mean angular frequency of the mobile normal and shear strain modes. Pinning and particle masses change that estimate. Both settings default to zero.
+
+For additional damping set `deformationDamping` to a decay rate in reciprocal seconds. The solver projects each connected component onto its allowed rigid velocities and scales the remaining velocity by exp(−rate × dt). A free component retains translation and spin. A stationary pivot admits rotation about the pivot. Two distinct stationary pins in 3D admit spin about their line. The projection uses the mass inner product. Repeated solver sweeps replace the last impulse so the decay applies once per step.
+
+The [reference tests](../../functions/tests/soft-damping.test.ts) compare both laws across 540 Rapier 0.21.0 runs with damping ratios up to 0.5 and deformation rates up to 50 per second. Peak position differences were 6.71 µm in 2D and 53.91 µm in 3D over twelve steps. Peak velocity differences were 0.147 and 0.357 mm/s respectively. These tests isolate damping without gravity or contact. The WASM steppers share the TypeScript element solve.

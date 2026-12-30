@@ -193,10 +193,10 @@ export function deferredSweeps(
     if (!fast.size) return crossings;
     const rank = sweepTree?.sweepOrder();
     const shapeOrder = sweepTree?.movingShapes(starts.keys());
-    const hits = new Map<
-      BodyHandle,
-      { a: ColliderHandle; b: ColliderHandle; fraction: number }[]
-    >();
+    // Keep the native budget per target shape, even when one compound
+    // crossing contains several child pairs in the PhysJS visitor stream.
+    type Crossing = { a: ColliderHandle; b: ColliderHandle; fraction: number };
+    const hits = new Map<BodyHandle, Crossing[][]>();
     // The two native passes finalize non-bullets first. A bullet can then
     // collide with their corrected poses, never with another bullet.
     const tree = createDynamicTree<ColliderHandle>();
@@ -239,6 +239,7 @@ export function deferredSweeps(
           let closest:
             (NonNullable<ReturnType<typeof boxImpact>> & { b: ColliderHandle }) | undefined;
           let sensor: ColliderHandle | undefined;
+          let children: Crossing[] | undefined;
           for (const b of group) {
             const cb = world.colliders.byHandle.get(b)!;
             if (
@@ -249,13 +250,16 @@ export function deferredSweeps(
               !accepts({ colliderA: a, colliderB: b })
             )
               continue;
-            if (cb.sensor) sensor = b;
+            if (cb.sensor) {
+              sensor = b;
+              if (rank && group.length > 1 && bindings?.get(b)?.compound) children ??= [];
+            }
             const other = rigidMotion(cb.shape, colliderPose(world, cb), [0, 0, 0]);
             const impact = boxImpact(
               moving,
               other,
               cb,
-              closest?.hit.fraction ?? track.fraction,
+              children ? track.fraction : (closest?.hit.fraction ?? track.fraction),
               !!bindings?.get(b)?.compound,
               hints?.search(a, b, mover.shape, other.shape)
             );
@@ -266,6 +270,10 @@ export function deferredSweeps(
               !acceptSurfaceContact(contactFaces(world, cb), hit.proxyB, hit.near, false)
             )
               continue;
+            if (children) {
+              children.push({ a, b, fraction: hit.fraction });
+              continue;
+            }
             closest = { ...impact, b };
             if (hit.fraction === 0) break;
           }
@@ -274,11 +282,15 @@ export function deferredSweeps(
             // occupies one of eight slots until clipping after all sweeps.
             const list = hits.get(ca.body) ?? [];
             if (list.length < 8)
-              list.push({
-                a,
-                b: closest?.b ?? sensor,
-                fraction: closest?.hit.fraction ?? track.fraction,
-              });
+              list.push(
+                children ?? [
+                  {
+                    a,
+                    b: closest?.b ?? sensor,
+                    fraction: closest?.hit.fraction ?? track.fraction,
+                  },
+                ]
+              );
             hits.set(ca.body, list);
             continue;
           }
@@ -315,9 +327,10 @@ export function deferredSweeps(
     }
     for (const [body, list] of hits) {
       const stop = fast.get(body)!.fraction;
-      for (const { a, b, fraction } of list)
-        if (rank ? Math.fround(fraction) < Math.fround(stop) : fraction < stop)
-          crossings.push([a, b]);
+      for (const group of list)
+        for (const { a, b, fraction } of group)
+          if (rank ? Math.fround(fraction) < Math.fround(stop) : fraction < stop)
+            crossings.push([a, b]);
     }
     return crossings;
   };

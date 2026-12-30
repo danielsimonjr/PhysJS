@@ -1,6 +1,10 @@
 /** Directional native sensor reports. Unlike PhysJS pairs, both IDs remain
  * meaningful in a removal event even if the shape slots have been reused. */
 import type { BodyHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
+import type { BoxShapeSlots } from './box-chain-slots';
+import { colliderProxy } from './collision/contacts';
+import { proximity } from './collision/narrowphase';
+import { aabbOverlap, contactAabb } from './collision/broadphase';
 import type { BoxIslandState } from './box-islands';
 import type { Discovery } from './box-proxy-tree';
 import { getBodyType, isBodyEnabled } from './world/bodies';
@@ -18,6 +22,8 @@ export interface BoxSweepState {
   readonly dims: 2 | 3;
   /** Component and sleeping set order for frame-wide sleep decisions. */
   readonly sleep?: BoxIslandState;
+  /** Box2D child IDs, generations and reusable slots. */
+  readonly shapeSlots?: BoxShapeSlots;
   /** Native body IDs at the checkpoint, including disabled and sleeping bodies. */
   readonly bodies?: ReadonlyMap<bigint, BodyHandle>;
   /** Motion settings by native body ID for restores after slot reuse. */
@@ -34,6 +40,8 @@ export interface BoxSweepState {
 
 /** Retained directional overlaps and candidate ordering for sensorTiming 'box'. */
 export interface BoxSensorState extends BoxSweepState {
+  /** Exact part-level pairs for multi-collider PhysJS checkpoints, including sweeps. */
+  readonly childVisitors?: ReadonlyMap<ColliderHandle, readonly ColliderHandle[]>;
   /** Sensor array order, including inactive sensors. Lists are sorted by native slot. */
   readonly visitors: ReadonlyMap<bigint, readonly bigint[]>;
 }
@@ -184,17 +192,53 @@ export class OrderedSensors {
   bindings(subscribed: (sensor: ColliderHandle, visitor: ColliderHandle) => boolean) {
     const out = new Map<ColliderHandle, ColliderHandle[]>();
     for (const [id, entries] of this.previous) {
-      const sensor = this.parts.get(id)![0]!;
-      const active = entries
-        .flatMap((v) => this.parts.get(v)?.slice(0, 1) ?? [])
-        .filter((v) => subscribed(sensor, v));
-      if (active.length) out.set(sensor, active);
+      const sensors = this.parts.get(id)!;
+      for (const visitorId of entries) {
+        const visitors = this.parts.get(visitorId);
+        if (!visitors) continue;
+        for (const a of sensors) {
+          for (const b of visitors) {
+            if (!subscribed(a, b)) continue;
+            // Native snapshots retain a single shape ID. Recover current
+            // part ownership geometrically when the ID covers several parts.
+            if (sensors.length > 1 || visitors.length > 1) {
+              const ca = this.world.colliders.byHandle.get(a)!;
+              const cb = this.world.colliders.byHandle.get(b)!;
+              if (
+                !aabbOverlap(contactAabb(this.world, ca), contactAabb(this.world, cb)) ||
+                proximity(colliderProxy(this.world, ca), colliderProxy(this.world, cb)).separation >
+                  0
+              )
+                continue;
+            }
+            const list = out.get(a) ?? [];
+            list.push(b);
+            out.set(a, list);
+          }
+        }
+      }
     }
     return out;
   }
-  checkpoint(sweep: BoxSweepState): BoxSensorState {
+  restoreChildren(state: Overlaps) {
+    if (!(state instanceof Map)) throw invalid();
+    for (const [a, list] of state) {
+      const sensor = this.ids.get(a);
+      const known = sensor !== undefined && this.previous.get(sensor);
+      if (
+        !known ||
+        !Array.isArray(list) ||
+        !list.length ||
+        list.some((h: ColliderHandle) => !known.includes(this.ids.get(h)!))
+      )
+        throw invalid();
+    }
+    return state;
+  }
+  checkpoint(sweep: BoxSweepState, pairs: Overlaps): BoxSensorState {
     return {
       ...sweep,
+      ...(this.ids.size > this.parts.size && { childVisitors: structuredClone(pairs) }),
       visitors: new Map(this.order.map((id) => [id, this.previous.get(id)!])),
     };
   }

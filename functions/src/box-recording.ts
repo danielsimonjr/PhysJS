@@ -6,6 +6,7 @@ import {
   type BoxSensorState,
   type BoxSensorEvent,
 } from './box-sensors';
+import { PlanarShapePool, type BoxShapeSlots } from './box-chain-slots';
 import { SpatialDiscovery } from './box-discovery';
 import { AwakeOrder } from './box-awake';
 import { BoxIslands, type BoxBodyEvent, type BoxSleepEvent } from './box-islands';
@@ -178,6 +179,8 @@ export interface BoxReplayOptions {
   readonly weldSolver?: 'iterative' | 'box';
   /** Corner ownership for Box2D chains created during replay. Existing bindings are unchanged. */
   readonly cornerPolicy?: ChainCornerPolicy;
+  /** Shape allocation and chain bindings for Box2D segment IDs. */
+  readonly shapeSlots?: BoxShapeSlots;
   /** Box3D positive groups honor all overrides by default. Set 'proxy' to model native target pruning. */
   readonly pairDiscovery?: 'groups' | 'proxy';
   /** Optional Box3D broadphase state supplied by a decoded image or a retained frame. */
@@ -565,6 +568,7 @@ function newChain(
     surfaces.set(h, materials[materials.length === 1 ? 0 : i]!.surface);
   }
   events.edit(handles, { sensor });
+  return handles;
 }
 
 function newShape(
@@ -1051,7 +1055,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const joints = new BoxJoints(world, masses.frames);
   masses.onReframe = (body) => joints.refresh(body);
   if (options.jointState) joints.restore(options.jointState, false);
-  const chains = new Map(options.chains);
+  const slots = sweepState?.shapeSlots ?? options.shapeSlots;
+  const chains = new Map(options.chains ?? slots?.chains);
   if (new Set(chains.values()).size !== chains.size)
     throw new RangeError('duplicate chain binding');
   for (const [key, handle] of chains)
@@ -1084,7 +1089,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   let afterFrame = 0;
   const shapeParts = new Map<bigint, ColliderHandle[]>();
   const bound = new Set<ColliderHandle>();
-  for (const [key, handles] of options.shapeParts ?? []) {
+  const initialParts =
+    options.shapeParts ?? (slots && [...slots.live].map(([key, h]) => [key, [h]] as const));
+  for (const [key, handles] of initialParts ?? []) {
     if (!key || !handles.length) throw new RangeError('invalid shape binding');
     const body = world.colliders.byHandle.get(handles[0]!)?.body;
     for (const h of handles) {
@@ -1094,6 +1101,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     }
     shapeParts.set(key, [...handles]);
   }
+  const pool = slots && new PlanarShapePool(world, slots, shapeParts, chains);
   for (const callback of [options.frictionCallback, options.restitutionCallback])
     if (callback !== undefined && typeof callback !== 'function')
       throw new TypeError('expected a Box material callback');
@@ -1151,7 +1159,11 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     ? new OrderedSensors(world, shapeParts, events.visitors(), options.sensorState)
     : undefined;
   if (orderedSensors && options.sensorState && !options.sensorVisitors)
-    events.restoreVisitors(orderedSensors.bindings((a, b) => events.wantsSensor(a, b)));
+    events.restoreVisitors(
+      options.sensorState.childVisitors !== undefined
+        ? orderedSensors.restoreChildren(options.sensorState.childVisitors)
+        : orderedSensors.bindings((a, b) => events.wantsSensor(a, b))
+    );
   if (
     options.continuousResponse !== undefined &&
     options.continuousResponse !== 'deferred' &&
@@ -1257,12 +1269,19 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const sensorHistory = new Map([[0, events.visitors()]]);
   const sensorStateHistory = new Map<number, BoxSensorState>();
   const sweepStateHistory = new Map<number, BoxSweepState>();
+  const shapeSlotHistory = new Map<number, BoxShapeSlots>();
   function recordSweeps(index: number) {
+    const shapeSlots = pool?.checkpoint();
+    if (shapeSlots) {
+      shapeSlotHistory.set(index, shapeSlots);
+      shapeSlotHistory.delete(index - history.capacity);
+    }
     if (!orderedSweeps) return;
     const state: BoxSweepState = {
       dims: world.dims,
       discovery: structuredClone(discovery!.state),
       bodyShapes: discovery!.bodyShapes(),
+      ...(shapeSlots && { shapeSlots }),
       bodies: new Map(bodies),
       ...motionSettings(),
       ...(islands && { sleep: islands.checkpoint() }),
@@ -1271,7 +1290,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     sweepStateHistory.set(index, state);
     sweepStateHistory.delete(index - history.capacity);
     if (orderedSensors) {
-      sensorStateHistory.set(index, orderedSensors.checkpoint(state));
+      sensorStateHistory.set(index, orderedSensors.checkpoint(state, sensorHistory.get(index)!));
       sensorStateHistory.delete(index - history.capacity);
     }
   }
@@ -1390,7 +1409,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             islands
           );
           islands?.finish(frameDuration);
-          if (frameSensors) events.sampleSensors(afterFrame + 1, crossings);
+          if (frameSensors) events.sampleSensors(afterFrame + 1, crossings, ordered);
           discovery?.finish();
           masses.inertia.finishFrame();
           const { index } = recordFrame(world, history);
@@ -1442,6 +1461,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             shapeFilters.delete(h);
             surfaces.delete(h);
           }
+          pool?.drop(id);
           shapeParts.delete(id);
           control.scales.delete(id);
         } else {
@@ -1467,18 +1487,18 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         if (chain === undefined) throw new RangeError('unbound native chain ' + id);
         if (op === 0x71) {
           for (const h of getChainSegments(world, chain)) {
-            // Only segments already present in the image have native shape IDs.
             const key = shapeFilters.get(h)?.shapeId;
-            if (discovery && key !== undefined) {
+            if (key !== undefined) {
+              pool?.drop(key);
               orderedSensors?.detach(key);
-              discovery.detach(shapeParts.get(key)!);
+              discovery?.detach(shapeParts.get(key)!);
             }
             shapeFilters.delete(h);
             surfaces.delete(h);
           }
           removeChain(world, chain);
           chains.delete(id);
-          // An initial chain also has native bindings for its individual segments.
+          // Retire the child shape bindings together with their parent.
           for (const [key, handles] of shapeParts)
             if (!world.colliders.byHandle.has(handles[0]!)) {
               shapeParts.delete(key);
@@ -1505,6 +1525,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
                 if (world.colliders.byHandle.get(handles[0]!)!.body === body)
                   orderedSensors.detach(shapeId);
           }
+          pool?.destroyBody(body);
           islands?.remove(body);
           awake?.remove(body);
           discovery?.body(body, 'destroy');
@@ -1551,10 +1572,11 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             events,
             hitSpeedThreshold
           );
+          pool?.take(handles[0]!, shapeId);
           discovery?.attach(handles, invokeContacts);
           orderedSensors?.attach(shapeId, handles);
         } else if (world.dims === 2 && op === 0x70) {
-          newChain(
+          const handles = newChain(
             masses,
             shapeFilters,
             surfaces,
@@ -1565,6 +1587,15 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             events,
             options.cornerPolicy
           );
+          if (pool)
+            for (const handle of handles) {
+              const key = pool.take(handle);
+              const part = [handle];
+              shapeParts.set(key, part);
+              shapeFilters.set(handle, { ...shapeFilters.get(handle)!, shapeId: key });
+              discovery?.attach(part, false);
+              orderedSensors?.attach(key, part);
+            }
         } else {
           const disable = world.dims === 2 ? 0x36 : 0x34;
           const previous =
@@ -1609,6 +1640,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     bodies,
     shapes,
     shapeParts,
+    shapeSlotHistory,
     shapeFilters,
     filterHistory,
     proxyHistory,

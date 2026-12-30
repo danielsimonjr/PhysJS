@@ -1,3 +1,4 @@
+import { initialShapeSlots } from './box-chain-slots';
 import type { BoxIslandState } from './box-islands';
 import type { BoxSensorState, BoxSweepState } from './box-sensors';
 import { readDiscovery, readPlanarDiscovery } from './box-discovery';
@@ -393,6 +394,7 @@ function readShapes(
   const sensors = new Map<number, number>();
   const subscriptions = new Map<bigint, BoxSubscriptions>();
   const segments = new Map<number, ChainSegment>();
+  const retired = new Map<number, bigint>();
   const count = r.count(l.shapeSize, pool.size);
   for (let i = 0; i < count; i++) {
     const base = r.skip(l.shapeSize);
@@ -400,6 +402,7 @@ function readShapes(
     const palette = r.planar ? undefined : r.array(40);
     const kind = r.planar ? r.i32(base + l.shapeType) : r.int();
     if (!live) {
+      if (r.planar) retired.set(i, storedId(worldIndex, i, r.u16(base + l.generation)));
       if (!r.planar && (palette!.count || kind !== -1)) throw new RangeError('invalid free shape');
       continue;
     }
@@ -508,7 +511,16 @@ function readShapes(
       })),
     });
   }
-  return { shapes, sensors, segments, explosionScales, subscriptions, nativeFilters, proxySlots };
+  return {
+    shapes,
+    sensors,
+    segments,
+    explosionScales,
+    subscriptions,
+    nativeFilters,
+    proxySlots,
+    retired,
+  };
 }
 
 // Check even the arrays that PhysJS regenerates. A corrupt count must never move the
@@ -1141,8 +1153,16 @@ function restore(
     setPool = r.pool();
   const sets = solverSets(r, setPool, bodyPool);
   const rows = r.array(r.layout.bodySize, bodyPool.size);
-  const { shapes, sensors, segments, explosionScales, subscriptions, nativeFilters, proxySlots } =
-    readShapes(r, shapePool, worldIndex, registry, config.hitSpeedThreshold);
+  const {
+    shapes,
+    sensors,
+    segments,
+    explosionScales,
+    subscriptions,
+    nativeFilters,
+    proxySlots,
+    retired,
+  } = readShapes(r, shapePool, worldIndex, registry, config.hitSpeedThreshold);
   const planarBounds = r.planar ? r.array(16, shapePool.size).start : undefined;
   const trackSubscriptions = contactSubscriptions === 'creation' || constraintOrder === 'box';
   const data = tail(r, contactPool, jointPool, chainPool, islandPool, sensors, trackSubscriptions);
@@ -1180,7 +1200,8 @@ function restore(
   const kinematics = new Map<BodyHandle, { canSleep: boolean; threshold: number }>();
   const statics = new Map<BodyHandle, { canSleep: boolean; threshold: number }>();
   const awakeBodies = orderedSweeps ? new Array<BodyHandle>(sets[2]!.sims.count) : undefined;
-  const bodyShapes = orderedSweeps ? new Map<BodyHandle, readonly bigint[]>() : undefined;
+  const bodyShapes =
+    orderedSweeps || r.planar ? new Map<BodyHandle, readonly bigint[]>() : undefined;
   const surfaces = new Map<ColliderHandle, BoxSurface>();
   for (let i = 0; i < rows.count; i++) {
     const base = rows.start + i * r.layout.bodySize;
@@ -1278,7 +1299,16 @@ function restore(
       ? readDiscovery(r, data.treeOffsets, data.moveQueue, proxySlots, shapeParts, proxyState!)
       : undefined;
   if (world.solver.box3D && discovery) world.solver.box3D.discovery = discovery;
-  const sweepState: BoxSweepState | undefined = bodyShapes
+  const shapeSlots = r.planar
+    ? initialShapeSlots(
+        worldIndex,
+        [...shapePool.free].map((i) => retired.get(i)!),
+        shapeParts,
+        chains,
+        bodyShapes!
+      )
+    : undefined;
+  const sweepState: BoxSweepState | undefined = orderedSweeps
     ? {
         dims: r.dims,
         ...(sleepOrder === 'box' && {
@@ -1294,7 +1324,8 @@ function restore(
             pendingSplit
           ),
         }),
-        bodyShapes,
+        bodyShapes: bodyShapes!,
+        ...(shapeSlots && { shapeSlots }),
         bodies: new Map(bodies),
         awakeBodies: awakeBodies!,
         safetyFactors: new Map(safetyFactors),
@@ -1357,6 +1388,7 @@ function restore(
     pendingWorldInertia,
     shapeFilters,
     shapeParts,
+    ...(shapeSlots && { shapeSlots }),
     surfaces,
     ...(proxyState && { proxyState }),
     ...(sleepOrder === 'box' && { sleepOrder: 'box' as const }),
@@ -1474,6 +1506,7 @@ export function replayBoxRecording(
   return replayBoxCommands(source, world, {
     ...options,
     config: initial.config,
+    ...(initial.shapeSlots && { shapeSlots: initial.shapeSlots }),
     ...(initial.proxyState && { proxyState: initial.proxyState }),
     ...(initial.sensorState && { sensorState: initial.sensorState }),
     ...(initial.sweepState && { sweepState: initial.sweepState }),

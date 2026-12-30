@@ -1,6 +1,7 @@
 /** Named cluster definitions and the part of their live state outside the world. */
 import type { BodyHandle, JointAxisControl, NumericInput } from '@danielsimonjr/physjs-core';
 import { fields } from './continuum/common';
+import type { SoftSpring } from './continuum/soft-mesh';
 import type { SoftBody } from './continuum/soft-body';
 import type { DirectSkinOptions, SoftSkinOptions } from './continuum/soft-binding';
 import {
@@ -9,6 +10,8 @@ import {
   removeSoftClusterMesh,
   setSoftClusterMeshEnabled,
   setSoftClusterPinned,
+  setSoftClusterShapeMatching,
+  getSoftClusterShapeMatching,
   softClusterMeshes,
   type SoftCluster,
   type SoftClusterMesh,
@@ -45,6 +48,7 @@ export interface ScenarioSoftCluster {
   readonly particles: NumericInput;
   /** Optional group pin override, applied in declaration order. */
   readonly pinned?: boolean;
+  readonly shapeMatching?: SoftSpring | false;
   /** Initial one-step target of an entirely pinned selection. */
   readonly target?: { readonly position: NumericInput; readonly rotation?: NumericInput };
   readonly meshes?: readonly ScenarioSoftClusterMesh[];
@@ -67,7 +71,15 @@ export function instantiateSoftCluster(
   spec: ScenarioSoftCluster,
   meshes: ReadonlyMap<string, ScenarioSoftClusterMesh>
 ) {
-  fields('soft cluster', spec, ['id', 'body', 'particles', 'meshes', 'pinned', 'target']);
+  fields('soft cluster', spec, [
+    'id',
+    'body',
+    'particles',
+    'shapeMatching',
+    'meshes',
+    'pinned',
+    'target',
+  ]);
   const cluster = addSoftCluster(body, spec.particles);
   const indices = new Map<string, number>();
   for (const { id, binding, ...options } of meshes.values()) {
@@ -75,6 +87,7 @@ export function instantiateSoftCluster(
     const mesh = addSoftClusterMesh(cluster, binding, options);
     indices.set(id, mesh.index);
   }
+  if (spec.shapeMatching !== undefined) setSoftClusterShapeMatching(cluster, spec.shapeMatching);
   if (spec.pinned !== undefined) setSoftClusterPinned(cluster, spec.pinned);
   if (spec.target !== undefined) fields('cluster target', spec.target, ['position', 'rotation']);
   bindings.set(cluster, {
@@ -115,6 +128,7 @@ export function getScenarioSoftClusterMesh(
 
 type MeshState = 'enabled' | 'disabled' | 'removed';
 interface History {
+  readonly shapeMatching?: SoftSpring | false;
   readonly body: string;
   readonly particles: readonly number[];
   readonly meshes: readonly { id: string; state: MeshState }[];
@@ -139,7 +153,12 @@ export function packSoftClusters(scene: LoadedScenario) {
       const mesh = slots[index];
       meshes.push({ id: name, state: !mesh ? 'removed' : mesh.enabled ? 'enabled' : 'disabled' });
     }
-    states.set(id, { body: binding.owner, particles: cluster.particles, meshes });
+    states.set(id, {
+      body: binding.owner,
+      particles: cluster.particles,
+      shapeMatching: getSoftClusterShapeMatching(cluster),
+      meshes,
+    });
   }
   return states;
 }
@@ -164,7 +183,8 @@ export function unpackSoftClusters(scene: LoadedScenario, states?: Map<string, H
       data.meshes.length !== slots.length
     )
       throw new RangeError('invalid soft cluster binding');
-    fields('checkpoint cluster', data, ['body', 'particles', 'meshes']);
+    fields('checkpoint cluster', data, ['body', 'particles', 'meshes', 'shapeMatching']);
+    if (data.shapeMatching !== undefined) setSoftClusterShapeMatching(cluster, data.shapeMatching);
     for (const [name, index] of binding.indices) {
       const entry = data.meshes[index];
       const mesh = slots[index];

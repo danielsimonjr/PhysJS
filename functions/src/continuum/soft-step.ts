@@ -17,6 +17,7 @@ import { length, sub } from '../collision/vector';
 import { fields, scalar } from './common';
 import { prepareClusterJoints, type SoftClusterJoint } from './soft-cluster-joint';
 import { clusterConstraint, type SoftClusterJointReaction } from './soft-cluster-constraint';
+import { shapeMatches } from './soft-match';
 import { foldAngle } from './soft-fold';
 import type { SoftBody, SoftEdge } from './soft-body';
 import { tearSoftEdges, type SoftTear } from './soft-cut';
@@ -455,6 +456,7 @@ function advanceSoft(
   const rigid = rigidSweeps(coupled);
   const iterations = base + extra;
   const rows: Row[] = [];
+  const matches: (() => void)[] = [];
   const initial = new Map<SoftEdge, InitialLoad>();
   const { linearVelocity, inverseMass } = world.bodies.fields;
   for (const s of bodies) {
@@ -467,11 +469,13 @@ function advanceSoft(
       return { position: Array.from(getPosition(world, h)), velocity, inverse: inverseMass[slot]! };
     });
     assemble(s, nodes, dt, rows, initial);
+    for (const match of shapeMatches(s, nodes, dt)) matches.push(match);
   }
   // Every joint measures its initial velocity before any cluster seed.
   for (const c of attachments) c.warm();
   for (let i = 0; i < iterations; i++) {
     for (const row of rows) sweep(row);
+    for (const match of matches) match();
     rigid.sweep();
     for (const c of attachments) c.sweep();
     for (const contact of boundary) contact.sweep();
@@ -483,6 +487,7 @@ function advanceSoft(
   if (rebound.active)
     for (let i = 0; i < iterations; i++) {
       for (const row of rows) sweep(row);
+      for (const match of matches) match();
       rebound.sweep();
       for (const c of attachments) c.sweep();
       for (const contact of boundary) contact.sweep();
@@ -493,7 +498,12 @@ function advanceSoft(
   for (const row of rows) if (row.edge) row.edge.impulse = row.impulse;
   const notify = pending.finish();
   for (const c of attachments) c.commit();
-  const report: SoftStepReport = { iterations, constraints: rows.length, maxStrain: 0, tears: [] };
+  const report: SoftStepReport = {
+    iterations,
+    constraints: rows.length + matches.length,
+    maxStrain: 0,
+    tears: [],
+  };
   if (options.clusterJoints) report.clusterJoints = attachments.map((c) => c.report());
   if (surface) report.surfaceContacts = boundary.map((c) => c.report());
   if (surface?.deformable) report.deformableContacts = deformable.map((c) => c.report());

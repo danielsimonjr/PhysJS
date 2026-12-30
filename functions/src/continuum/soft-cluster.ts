@@ -6,6 +6,8 @@ import { groups } from '../world/colliders';
 import { readWorldRotation, readWorldVector } from '../world/planar';
 import { readValue } from '../world/validate';
 import { getJoint } from '../joints/joints';
+import { registerCluster, setMatching, matchingOf } from './soft-match-set';
+import type { SoftSpring } from './soft-mesh';
 import { fields, scalar } from './common';
 import { setSoftPinned, setSoftTarget, type SoftBody } from './soft-body';
 import {
@@ -80,7 +82,7 @@ function mean(
   return result;
 }
 
-/** A cluster owns no mass or solver rows. Different clusters can share particles. */
+/** A cluster adds no mass. Shape matching is optional. Different clusters can share particles. */
 export function addSoftCluster(body: SoftBody, selection: NumericInput): SoftCluster {
   const ids = readValue('cluster particles', selection, {
     components: selection.length,
@@ -102,6 +104,7 @@ export function addSoftCluster(body: SoftBody, selection: NumericInput): SoftClu
   const origin = Object.freeze(mean(body, particles, mass, (i) => body.rest[i]!));
   const cluster = Object.freeze({ body, particles, mass, origin });
   storage.set(cluster, []);
+  registerCluster(cluster);
   return cluster;
 }
 
@@ -110,7 +113,20 @@ export function removeSoftCluster(cluster: SoftCluster): boolean {
   const list = storage.get(cluster);
   if (!list) return false;
   for (const mesh of list) if (mesh) enabled.delete(mesh);
+  setMatching(cluster, false);
   return storage.delete(cluster);
+}
+
+/** Enable a local shape target, or remove that constraint with false. */
+export function setSoftClusterShapeMatching(cluster: SoftCluster, spring: SoftSpring | false) {
+  slots(cluster);
+  setMatching(cluster, spring);
+}
+
+/** Read the coefficients of the local shape target. */
+export function getSoftClusterShapeMatching(cluster: SoftCluster) {
+  slots(cluster);
+  return matchingOf(cluster);
 }
 
 /** Read the current mass and motion of a particle cluster. */

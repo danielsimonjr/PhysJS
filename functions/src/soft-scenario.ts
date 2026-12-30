@@ -4,6 +4,7 @@ import {
   attachSoftParticle,
   setSoftEdgeProperties,
   setSoftMaterial,
+  setSoftShapeMatching,
   setSoftVolumeFactor,
   type SoftBody,
   type SoftBodyOptions,
@@ -90,7 +91,7 @@ export type ScenarioSoftMesh =
       readonly radius: number;
       readonly particles: number;
     }
-  | ({ readonly type: 'mesh' } & SoftMesh);
+  | ({ readonly type: 'mesh'; readonly shapeMatching?: SoftSpring | false } & SoftMesh);
 
 /** Soft body definition in a scenario. */
 export interface ScenarioSoftBody extends Omit<SoftBodyOptions, keyof SoftMesh> {
@@ -151,6 +152,7 @@ function generate(mesh: ScenarioSoftMesh): SoftMesh & { volumeFactor?: number } 
         'positions',
         'edges',
         'edgeOverrides',
+        'shapeMatching',
         'bendEdges',
         'dihedrals',
         'cells',
@@ -203,6 +205,7 @@ interface SoftHistory {
   readonly particles: SoftBody['particles'];
   readonly colliders: SoftBody['colliders'];
   readonly material: SoftBody['material'];
+  readonly shapeMatching?: SoftSpring | false;
   readonly selfContacts: boolean;
   readonly volumeFactor: number;
   readonly version: number;
@@ -250,6 +253,7 @@ export function packSoftBodies(world: World, bodies: SoftBindings): Map<string, 
       particles: s.particles,
       colliders: s.colliders,
       material: s.material,
+      shapeMatching: s.shapeMatching,
       selfContacts: s.selfContacts,
       volumeFactor: s.volumeFactor,
       version: s.topologyVersion,
@@ -334,6 +338,7 @@ export function unpackSoftBodies(
     s.selfContacts = data.selfContacts;
     requireRecord('soft material', data.material);
     setSoftMaterial(s, data.material);
+    if (data.shapeMatching !== undefined) setSoftShapeMatching(s, data.shapeMatching);
     setSoftVolumeFactor(s, data.volumeFactor);
     s.attachments.clear();
     for (const [i, handle] of data.attachments) s.attachments.set(i, handle);

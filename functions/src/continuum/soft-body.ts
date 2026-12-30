@@ -23,8 +23,9 @@ import { MAX_BODIES } from '../world/handles';
 import { readValue } from '../world/validate';
 import { length, sub } from '../collision/vector';
 import { fields, scalar } from './common';
+import { matchSpring } from './soft-match-set';
 import { foldAngle } from './soft-fold';
-import type { SoftMesh, SoftEdgeOverride } from './soft-mesh';
+import type { SoftMesh, SoftEdgeOverride, SoftSpring } from './soft-mesh';
 import { enclosed, exterior, isClosed, simplex, softPair } from './soft-volume';
 
 /** Material controls for a soft body. */
@@ -57,6 +58,8 @@ export interface SoftBodyOptions extends SoftMesh {
   readonly masses?: NumericInput;
   readonly pinned?: readonly number[];
   readonly material?: SoftMaterial;
+  /** Resist nonrigid motion relative to the best-fit rest shape. */
+  readonly shapeMatching?: SoftSpring | false;
   readonly selfContacts?: boolean;
   readonly linearDamping?: number;
   readonly gravityScale?: number;
@@ -119,6 +122,7 @@ export interface SoftBody {
     active: boolean;
   }[];
   readonly attachments: Map<number, JointHandle>;
+  shapeMatching: SoftSpring | false;
   material: Required<SoftMaterial>;
   selfContacts: boolean;
   surface: readonly number[][];
@@ -181,6 +185,11 @@ function material(input: SoftMaterial): Required<SoftMaterial> {
   if (tearSampling !== 'end' && tearSampling !== 'rapier')
     throw new RangeError('invalid tear sampling');
   return { ...m, tearSampling, tensionOnly: bool('tensionOnly', tensionOnly) };
+}
+
+/** Change whole-body shape matching without resetting the rest pose. */
+export function setSoftShapeMatching(s: SoftBody, spring: SoftSpring | false) {
+  s.shapeMatching = matchSpring(spring);
 }
 
 /** Replace selected material parameters without discarding edge history. */
@@ -268,6 +277,7 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     'linearDamping',
     'gravityScale',
     'volumeFactor',
+    'shapeMatching',
     'collider',
   ]);
   const dims = world.dims;
@@ -291,6 +301,9 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     readValue('position', p, { components: dims, rule: 'finite' })
   );
   const config = material(input);
+  const shapeMatching = matchSpring(
+    options.shapeMatching === undefined ? false : options.shapeMatching
+  );
   bool('selfContacts', selfContacts);
   scalar('linearDamping', linearDamping, 'nonNegative');
   scalar('gravityScale', gravityScale, 'finite');
@@ -448,6 +461,7 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     restVolume,
     volumeFactor,
     material: config,
+    shapeMatching,
     attachments: new Map(),
     topologyVersion: 0,
   };

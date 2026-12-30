@@ -43,7 +43,22 @@ Pin or release the selected group with `setSoftClusterPinned(cluster, pinned)`. 
 - A cluster location in `report.surfaceContacts` or on either side of `report.deformableContacts` supplies `cluster` (index into the step's cluster array), `mesh` (stable slot in that cluster), element `face`, `barycentric` coordinates, and merged parent `nodes` and `weights`. Read the resultant impulse in N s and angular impulse about a world point in N m s with `softClusterReaction(report, clusterIndex, point)`. The sum covers the selected mesh rows, including pin reactions. It excludes spring, particle-collider and joint loads. Predicted contacts use the predicted moment arms.
 - `softClusterMeshes` lists meshes in slot order. Use `setSoftClusterMeshEnabled(mesh, enabled)` to switch one on or off. `removeSoftClusterMesh` leaves a null slot. `removeSoftCluster` unregisters the group and its meshes without altering particle motion, pins or attachments. Omit removed groups from future steps. `isSoftClusterLive` checks registration and particle survival.
 
-Clusters support [joint anchors](#joints-on-selected-particles) without an extra rigid body. Shape matching and automatic splitting are unavailable. Use `mesh.skin` for [ray, projection and rendering operations](SOFT_SKINS.md). Ordinary world queries see the particle colliders. Use [named soft-body clusters](SCENARIOS.md#named-soft-body-clusters) for JSON and YAML definitions and checkpoint replay. Recreate any separate runtime-only groups with the restored body.
+Clusters support [joint anchors](#joints-on-selected-particles) without an extra rigid body. Shape targets follow connected pieces after a cut. Splitting into separate soft bodies remains manual. Use `mesh.skin` for [ray, projection and rendering operations](SOFT_SKINS.md). Ordinary world queries see the particle colliders. Use [named soft-body clusters](SCENARIOS.md#named-soft-body-clusters) for JSON and YAML definitions and checkpoint replay. Recreate any separate runtime-only groups with the restored body.
+
+## Shape matching
+
+Whole-body and local shape matching run in the same velocity sweeps as contacts and joints. The following example stiffens a patch while leaving the rest of the sheet flexible.
+
+```ts
+const corner = addSoftCluster(sheet, [0, 1, 5, 6]);
+setSoftClusterShapeMatching(corner, { hertz: 24, dampingRatio: 0.7 });
+stepSoftBodies(sheet.world, [sheet], 1 / 120);
+setSoftClusterShapeMatching(corner, false);
+```
+
+A matching selection needs no collision mesh or surface settings. Use `getSoftClusterShapeMatching` to inspect its spring, or `setSoftShapeMatching` to control the whole lattice. Both `softBodies` and `softClusters` accept `shapeMatching` in JSON and YAML. Checkpoints preserve runtime edits. Whole-body matching runs first, then active clusters in creation order. Removing a cluster removes its shape target.
+
+For each selection PhysJS computes the mass-weighted proper rotation from rest to current offsets. A collinear rest shape has a direction but no observable twist. If the direction is undefined or the fit collapses, the constraint is skipped. Pin positions contribute to the fit. Only free particles contribute to the mean velocity and angular momentum used to remove rigid motion. The remaining deformation velocities and rotated rest offsets drive an implicit spring with the [same frequency and damping convention as the edges](SOFT_BODIES.md#solver-and-limits). Each participating selection counts as one block in the step report. After a structural cut, matching runs independently on the surviving connected pieces. A selection with fewer than two particles, no free particles or zero frequency adds no block.
 
 ## Joints on selected particles
 

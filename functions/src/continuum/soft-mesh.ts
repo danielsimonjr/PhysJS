@@ -301,7 +301,7 @@ export function softClothTube(
 export function softTriMesh(
   vertices: readonly NumericInput[],
   triangles: readonly NumericInput[]
-): SoftMesh {
+): SoftMesh & { shapeMatching: SoftSpring } {
   count(vertices.length, 3);
   if (!triangles.length) throw new RangeError('expected a nonempty soft surface');
   const positions = vertices.map((p) => point(p, 3));
@@ -343,7 +343,14 @@ export function softTriMesh(
     }
   }
   for (const h of adjacent.values()) if (h.length === 4) dihedrals.push(h);
-  return { positions, edges, dihedrals, surface, particleRadius: perimeter / (2 * edges.length) };
+  return {
+    positions,
+    edges,
+    dihedrals,
+    surface,
+    shapeMatching: { hertz: 10, dampingRatio: 1 },
+    particleRadius: perimeter / (2 * edges.length),
+  };
 }
 
 /** Closed, volume-preserving icosphere. Each level quarters every face,
@@ -416,5 +423,6 @@ export function softSphere(
     faces = next;
   }
   const positions = directions.map((v) => v.map((x, i) => p[i]! + x * r));
-  return { ...softTriMesh(positions, faces), volumeFactor: 1 };
+  const { shapeMatching: _, ...mesh } = softTriMesh(positions, faces);
+  return { ...mesh, volumeFactor: 1 };
 }

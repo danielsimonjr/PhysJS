@@ -191,11 +191,29 @@ addCollider(world, floor, {
 
 This floor occupies every point at or below y = −1 m. [Two crates on a 3D floor](../../examples/half-space.yaml) uses the same convention for a pair of bodies a million metres apart. Both JSON and YAML accept these descriptors.
 
-- A static or kinematic body can own an infinite solid. The usual positive density is required, with zero mass contribution. Attaching one to a dynamic body, requesting mass contribution or converting the owner to dynamic throws before the edit commits.
+- By default a half-space contributes zero mass and requires a static or kinematic owner. A dynamic owner needs an explicit mass and inertia on the half-space collider. The density field remains required in both cases.
 - A finite object contacts the plane at its most deeply projected feature. The contact normal points out of the half-space when the half-space is the first collider. A two-point edge or a four-point face can support a resting crate.
 - `colliderAabb` exposes infinite coordinates. An axis-aligned plane has one finite bound in the active dimensions. The built-in broadphases keep these shapes outside their finite trees and sweeps, checking the most negative corner of each finite candidate's bounding box. The public dynamic tree still expects finite boxes. Debug lines mark the local tangent directions and outward normal.
 - Direct and indexed queries support infinite targets. Both linear casts and rotating casts also accept an infinite probe against finite targets. `stepContinuous` accounts for kinematic planes translating and rotating relative to finite bodies. A rotating plane is bounded for each pair using the distance between the two pivots and the finite body's extent.
 - Two half-spaces can have an unbounded intersection. `overlap` tests it geometrically. The solver skips infinite/infinite pairs, including sensor pairs. Casting one half-space against another throws. Filter out the other plane or restrict the cast to finite targets.
+
+### Moving planes with finite inertia
+
+Use an infinite contact boundary to model the face of a finite mechanism. For example, this planar plate has a mass of 2 kg and a moment of inertia of 0.75 kg m². Its upper face is 0.1 m above its center of mass.
+
+```ts
+const plate = addBody(world, { type: 'dynamic' });
+addCollider(world, plate, {
+  shape: { type: 'halfSpace2d', normal: [0, 1] },
+  offset: [0, 0.1],
+  density: 1,
+  massOverride: { mass: 2, inertia: [0.75], centroid: [0, -0.1] },
+});
+```
+
+The carrier supplies all inertial data for this collider. The geometry only defines the boundary. Specify three principal moments in 3D. A scalar mass alone cannot determine the moments. The override must contribute to the body's mass. The usual compound center and principal-axis rules apply. A normal edit preserves the override. Convert the body to static or kinematic before clearing the override with `setDensity`. A dynamic half-space cannot be reset to density alone.
+
+The [moving plane tests](../../functions/tests/half-space-mass.test.ts) compare [96 impacts](../../functions/tests/fixtures/rapier-plane-mass.csv) with Rapier 0.21.0. A 1 kg ball moves down at 3 m/s against a plane moving up at speed u. At horizontal offset x, with plane mass M, polar inertia I and restitution e, the upward impulse is (1 + e)(3 + u)/(1 + 1/M + x²/I). Both steppers match this impulse and the plane's angular response. The three velocity components agree with the reference within 0.0000003 m/s or rad/s. Position updates differ at 120 Hz by up to 6.113 mm for the plane and 15.281 mm for the ball. In the captured steps, restitution affects the final velocity and leaves the reference positions unchanged.
 
 ### Rapier measurements
 

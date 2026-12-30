@@ -23,9 +23,12 @@ export interface CosseratFiberSection {
   /** One material throughout or one per vertex or triangle. */
   readonly materials: readonly CosseratFiberMaterial[];
   readonly materialRule?: 'vertex' | 'triangle';
-  /** Positive quadrature points per triangle. Defaults to six for varying
-   * vertex materials and three otherwise. */
-  readonly quadrature?: 3 | 6;
+  /** The default engineering law uses small material strains. The finite
+   * law uses Green axial strain and second Piola stress for elasticity and yield. */
+  readonly strainMeasure?: 'engineering' | 'green-lagrange';
+  /** Positive triangle quadrature. Engineering defaults to three points,
+   * six for varying vertex data. Green defaults to six or seven respectively. */
+  readonly quadrature?: 3 | 6 | 7;
 }
 
 export interface CosseratFiber {
@@ -34,14 +37,22 @@ export interface CosseratFiber {
   readonly z: number;
   /** Tributary cross-sectional area, m². */
   readonly area: number;
-  /** Local axial, XY shear and XZ shear components. */
+  /** Axial and two engineering shear components. For the finite law
+   * these are E11, 2 E12, 2 E13 and the stresses are S11, S12, S13. */
   readonly strain: number[];
   readonly stress: number[];
+  /** First column of the deformation gradient in the moving section axes.
+   * Present with the Green law, whose other two columns are unit Y and Z. */
+  readonly gradient?: number[];
+  /** First Piola traction on the positive X face, per unit reference area. */
+  readonly firstPiola?: number[];
+  /** Volume per unit tributary area and reference arc length. */
+  readonly referenceJacobian?: number;
   /** Signed axial plastic strain, accumulated magnitude and current increment magnitude. */
   readonly plasticStrain: number;
   readonly accumulated: number;
   readonly increment: number;
-  /** Axial tangent modulus, Pa. */
+  /** Axial tangent modulus, dS11/dE11 for the finite law, Pa. */
   readonly tangent: number;
 }
 export interface CosseratFiberResponse extends CosseratResponse {
@@ -57,6 +68,8 @@ interface FiberPoint extends Required<CosseratFiberMaterial> {
 }
 export interface CosseratFiberLaw {
   points: FiberPoint[];
+  /** Used triangle vertices for the finite law's determinant check. */
+  greenVertices?: number[][];
   /** Shear part of the six-by-six stiffness. */
   shear: number[][];
   rigidity: number[][];
@@ -74,6 +87,11 @@ const rules = {
   6: [
     [0.1081030181680702, 0.4459484909159649, 0.22338158967801147],
     [0.8168475729804585, 0.09157621350977074, 0.10995174365532187],
+  ],
+  7: [
+    [1 / 3, 1 / 3, 0.225],
+    [0.0597158717897698, 0.4701420641051151, 0.1323941527885062],
+    [0.7974269853530872, 0.1012865073234563, 0.1259391805448272],
   ],
 } as const;
 
@@ -107,6 +125,7 @@ export function fiberLaw(section: CosseratFiberSection, offset: number): Cossera
     'triangles',
     'materials',
     'materialRule',
+    'strainMeasure',
     'quadrature',
   ]);
   const { vertices, triangles, materials, materialRule = 'vertex' } = section;
@@ -120,9 +139,14 @@ export function fiberLaw(section: CosseratFiberSection, offset: number): Cossera
   if (materialRule !== 'vertex' && materialRule !== 'triangle')
     throw new RangeError('Invalid fiber materialRule');
   const varying = materialRule === 'vertex' && materials?.length !== 1;
-  const { quadrature = varying ? 6 : 3 } = section;
-  if (quadrature !== 3 && quadrature !== 6)
-    throw new RangeError('Expected 3 or 6 fiber quadrature points');
+  const { strainMeasure = 'engineering' } = section;
+  if (strainMeasure !== 'engineering' && strainMeasure !== 'green-lagrange')
+    throw new RangeError('Expected engineering or green-lagrange fiber strainMeasure');
+  const green = strainMeasure === 'green-lagrange';
+  const { quadrature = green ? (varying ? 7 : 6) : varying ? 6 : 3 } = section;
+  if (quadrature !== 3 && quadrature !== 6 && quadrature !== 7)
+    throw new RangeError('Expected 3, 6 or 7 fiber quadrature points');
+  const used = new Set<number>();
   const count = materialRule === 'vertex' ? vertices.length : triangles.length;
   if (!Array.isArray(materials) || !(materials.length === 1 || materials.length === count))
     throw new RangeError('Expected one material or one per fiber vertex or triangle');
@@ -146,6 +170,7 @@ export function fiberLaw(section: CosseratFiberSection, offset: number): Cossera
       .join(',');
     if (seen.has(key)) throw new RangeError('Duplicate fiber triangle');
     seen.add(key);
+    if (green) for (const i of ids) used.add(i);
     const vertices = ids.map((i) => xyz[i]!);
     const A = vertices[0]!,
       B = vertices[1]!,
@@ -163,7 +188,7 @@ export function fiberLaw(section: CosseratFiberSection, offset: number): Cossera
     if (mat.some((m) => !!m.yield !== !!mat[0]!.yield))
       throw new RangeError('A fiber triangle must have all elastic or all yielding vertices');
     for (const [a, b, w] of rules[quadrature])
-      for (let j = 0; j < 3; j++) {
+      for (let j = 0; j < (a === b ? 1 : 3); j++) {
         const weights = [b, b, b] as number[];
         weights[j] = a;
         const interpolate = (k: keyof Required<CosseratFiberMaterial>) =>
@@ -194,6 +219,7 @@ export function fiberLaw(section: CosseratFiberSection, offset: number): Cossera
   for (const p of points) addNormal(C, p.y, p.z, p.area * p.young);
   return {
     points,
+    ...(green && { greenVertices: Array.from(used, (i) => xyz[i]!) }),
     shear,
     rigidity: rigidityMatrix(C),
     yielding: points.some((p) => p.yield > 0),
@@ -249,38 +275,103 @@ export function validateFiberHistory(law: CosseratFiberLaw, history: Float64Arra
   for (const [i, point] of law.points.entries()) {
     const p = history[start + i]!,
       a = history[start + n + i]!;
-    if (!Number.isFinite(p) || !Number.isFinite(a) || a < Math.abs(p) || (!point.yield && a !== 0))
+    if (
+      !Number.isFinite(p) ||
+      !Number.isFinite(a) ||
+      a < Math.abs(p) ||
+      (!point.yield && a !== 0) ||
+      (law.greenVertices && p <= -0.5)
+    )
       throw new RangeError('Invalid axial fiber history');
   }
 }
 
-/** Plane cross sections give three independent local strain components.
- * Integrate their energy, stress and tangent with the same positive rule. */
+// v = F[:,0] depends affinely on the six generalized strains. The normal
+// energy contributes dS/dE grad(E) grad(E)^T + S Hess(E). The latter
+// is nonzero even when the axial material is perfectly plastic.
+function addGreen(
+  C: number[][],
+  r: FiberPoint,
+  v: number[],
+  S: number,
+  tangent: number,
+  J: number
+) {
+  const { area, y, z } = r;
+  const a = v[0]!,
+    b = v[1]!,
+    c = v[2]!;
+  const grad = [a, b, c, y * c - z * b, z * a, -y * a];
+  // Columns of dv/d(strain) before dividing by the reference Jacobian.
+  const x = [1, 0, 0, 0, z, -y],
+    u = [0, 1, 0, -z, 0, 0],
+    w = [0, 0, 1, y, 0, 0];
+  for (let i = 0; i < 6; i++)
+    for (let j = 0; j <= i; j++) {
+      const shear = u[i]! * u[j]! + w[i]! * w[j]!;
+      const hessian = x[i]! * x[j]! + shear;
+      C[i]![j]! += (area / J) * (tangent * grad[i]! * grad[j]! + S * hessian + r.shear * shear);
+      if (i !== j) C[j]![i] = C[i]![j]!;
+    }
+}
+
+// The first component of the reference tangent at (y,z) is the
+// determinant of the material-to-reference map in the section frame.
+function jacobian(rest: number[] | undefined, y: number, z: number) {
+  return rest ? rest[0]! + z * rest[4]! - y * rest[5]! : 1;
+}
+export function checkFiberOrientation(vertices: number[][], rest?: number[], strain?: number[]) {
+  // Both determinants are affine on each triangle. Check even the edges
+  // and corners between the interior material points.
+  for (const v of vertices) {
+    const y = v[0]!,
+      z = v[1]!;
+    const J = jacobian(rest, y, z);
+    if (!(J > 1e-12 && Number.isFinite(J)))
+      throw new RangeError('Collapsed or inverted fiber reference section');
+    if (strain) {
+      const det = J + strain[0]! + z * strain[4]! - y * strain[5]!;
+      if (!(det > J * 1e-12 && Number.isFinite(det)))
+        throw new InvalidDeformation('Collapsed or inverted fiber section');
+    }
+  }
+}
+
+/** Integrate section energy, stress and tangent with the same positive rule. */
 export function fiberTrial(
   law: CosseratFiberLaw,
   strain: number[],
   history: Float64Array,
-  station: number
+  station: number,
+  reference?: number[]
 ): CosseratFiberResponse {
   const { points } = law,
     n = points.length,
     start = law.offset + 2 * n * station;
+  const green = law.greenVertices;
+  if (green) checkFiberOrientation(green, reference, strain);
   const stress = zeros(),
     project = zeros();
-  const tangentMatrix = law.shear.map((r) => r.slice());
+  const tangentMatrix = green ? indices.map(zeros) : law.shear.map((r) => r.slice());
   const fibers: CosseratFiber[] = [],
     plasticStrain: number[] = [],
     accumulated: number[] = [],
     increment: number[] = [];
   let elastic = 0,
+    shearElastic = 0,
     hardening = 0,
     dissipation = 0,
     dissipated = 0;
   for (const [i, r] of points.entries()) {
     const { y, z, area, young: E, shear: G, yield: Y, hardening: H, kinematicHardening: B } = r;
-    const e = strain[0]! + z * strain[4]! - y * strain[5]!,
-      gy = strain[1]! - z * strain[3]!,
-      gz = strain[2]! + y * strain[3]!;
+    // Plane directors give F = [v,Y,Z] [v_ref,Y,Z]^-1. The
+    // reference volume factor J cancels in the first variation only.
+    const J = green ? jacobian(reference, y, z) : 1;
+    const axial = (strain[0]! + z * strain[4]! - y * strain[5]!) / J,
+      gy = (strain[1]! - z * strain[3]!) / J,
+      gz = (strain[2]! + y * strain[3]!) / J;
+    // Evaluate (v·v - 1)/2 without cancellation at small strain.
+    const e = green ? axial + 0.5 * (axial * axial + gy * gy + gz * gz) : axial;
     let p = 0,
       a = 0,
       d = 0,
@@ -299,26 +390,35 @@ export function fiberTrial(
         a += d;
         tangent = E * ((H + B) / (E + H + B));
       }
-      hardening += 0.5 * area * (H * a * a + B * p * p);
-      dissipated += area * Y * d;
-      dissipation += area * Y * a;
-      const work = area * E * p;
-      project[0]! += work;
-      project[4]! += z * work;
-      project[5]! -= y * work;
+      hardening += 0.5 * area * J * (H * a * a + B * p * p);
+      dissipated += area * J * Y * d;
+      dissipation += area * J * Y * a;
+      if (!green) {
+        const work = area * E * p;
+        project[0]! += work;
+        project[4]! += z * work;
+        project[5]! -= y * work;
+      }
     }
     const X = E * (e - p),
       Ty = G * gy,
       Tz = G * gz;
-    stress[0]! += area * X;
-    stress[1]! += area * Ty;
-    stress[2]! += area * Tz;
-    stress[3]! += area * (y * Tz - z * Ty);
-    stress[4]! += area * z * X;
-    stress[5]! -= area * y * X;
-    elastic += 0.5 * area * (X * (e - p) + Ty * gy + Tz * gz);
-    addNormal(tangentMatrix, y, z, area * tangent);
-    if (![X, Ty, Tz, e, gy, gz, p, a, d, tangent].every(Number.isFinite))
+    const gradient = green ? [1 + axial, gy, gz] : undefined;
+    const Fx = gradient ? gradient[0]! * X : X,
+      Fy = gradient ? Ty + gy * X : Ty,
+      Fz = gradient ? Tz + gz * X : Tz;
+    stress[0]! += area * Fx;
+    stress[1]! += area * Fy;
+    stress[2]! += area * Fz;
+    stress[3]! += area * (y * Fz - z * Fy);
+    stress[4]! += area * z * Fx;
+    stress[5]! -= area * y * Fx;
+    elastic += 0.5 * area * J * (X * (e - p) + Ty * gy + Tz * gz);
+    if (gradient) {
+      addGreen(tangentMatrix, r, gradient, X, tangent, J);
+      shearElastic += 0.5 * area * J * (Ty * gy + Tz * gz);
+    } else addNormal(tangentMatrix, y, z, area * tangent);
+    if (![X, Ty, Tz, Fx, Fy, Fz, e, gy, gz, p, a, d, tangent].every(Number.isFinite))
       throw new InvalidDeformation('Non-finite fiber material state');
     fibers.push({
       triangle: r.triangle,
@@ -327,6 +427,7 @@ export function fiberTrial(
       z,
       strain: [e, gy, gz],
       stress: [X, Ty, Tz],
+      ...(gradient && { gradient, firstPiola: [Fx, Fy, Fz], referenceJacobian: J }),
       tangent,
       plasticStrain: p,
       accumulated: a,
@@ -339,7 +440,9 @@ export function fiberTrial(
   // Force-equivalent elastic deformation. Residual stresses can carry
   // energy even if all six generalized resultants vanish.
   const plastic = project.some(Boolean) ? principal(law.rigidity, normal)(project) : project;
-  const elasticStrain = strain.map((v, i) => v - plastic[i]!);
+  const elasticStrain = green
+    ? principal(law.rigidity, indices)(stress)
+    : strain.map((v, i) => v - plastic[i]!);
   const tangent = tangentMatrix.map((r, i) => r[i]!);
   if (
     ![
@@ -363,6 +466,7 @@ export function fiberTrial(
     accumulated,
     increment,
     elastic,
+    ...(green && { shearElastic }),
     hardening,
     dissipated,
     dissipation,

@@ -29,6 +29,7 @@ export {
   type CosseratFiber,
   type CosseratFiberLaw,
 } from './cosserat-fiber';
+import { checkFiberOrientation } from './cosserat-fiber';
 import { spanLaw } from './cosserat-matrix';
 import {
   lineInertia,
@@ -306,6 +307,9 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
           rotaryProducts ??= new Float64Array(nodes.length * 3);
           for (const { span, nodes: controls, length: L, shares, massPoints } of spans) {
             span.reference = prepareSpline(span, basis);
+            if (cosserat.fiber?.greenVertices)
+              for (const rest of span.reference)
+                checkFiberOrientation(cosserat.fiber.greenVertices, rest);
             const local = spanLaw(
               cosserat,
               span.interval,
@@ -830,6 +834,7 @@ export function spatialBeamSection(
       moment: stress.slice(3),
       elasticDensity: cosserat.elastic,
       shearDensity:
+        cosserat.shearElastic ??
         0.5 * (stress[1]! * cosserat.elasticStrain[1]! + stress[2]! * cosserat.elasticStrain[2]!),
     };
   }

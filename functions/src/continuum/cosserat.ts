@@ -82,6 +82,8 @@ export interface CosseratResponse extends CosseratHistory {
   /** Full algorithmic derivative for a matrix-based section. */
   readonly tangentMatrix?: number[][];
   readonly elastic: number;
+  /** Stored XY and XZ shear energy, including twist, for finite fibers. */
+  readonly shearElastic?: number;
   readonly hardening: number;
   /** Irreversible energy increment relative to the supplied history. */
   readonly dissipated: number;
@@ -257,9 +259,10 @@ export function cosseratTrial(
   strain: number[],
   history: Float64Array,
   station = 0,
-  t = 0.5
+  t = 0.5,
+  reference?: number[]
 ): CosseratResponse {
-  if (law.fiber) return fiberTrial(law.fiber, strain, history, station);
+  if (law.fiber) return fiberTrial(law.fiber, strain, history, station, reference);
   if (law.rigidityMatrix) return matrixTrial(law, strain, history, station, t);
   const { rigidity, plasticity: m } = law;
   const stress = zeros(),

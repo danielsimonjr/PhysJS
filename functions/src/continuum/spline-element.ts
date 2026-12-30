@@ -165,7 +165,7 @@ export function splineElement(
     D.reset(mark);
     const data = sample(shape);
     measure(data, s.reference[j]!);
-    const section = cosseratTrial(law, D.values(data.strain), history, j, shape.t);
+    const section = cosseratTrial(law, D.values(data.strain), history, j, shape.t, s.reference[j]);
     const w = shape.weight;
     elastic += w * section.elastic;
     length += w * Math.hypot(...D.values(data.dr));
@@ -240,7 +240,14 @@ export function splineSection(
   const data = sample(shape);
   measure(data, rest.strain);
   const axes = data.axes.map(D.values);
-  const cosserat = cosseratTrial(law, D.values(data.strain), history, Math.max(0, j), shape.t);
+  const cosserat = cosseratTrial(
+    law,
+    D.values(data.strain),
+    history,
+    Math.max(0, j),
+    shape.t,
+    rest.strain
+  );
   const d = weighted(shape.basis, changes);
   const a = rotationVector(
     quaternionMultiply(D.values(data.q), quaternionConjugate(rest.rotation))
@@ -257,7 +264,9 @@ export function splineSection(
     force: stress.slice(0, 3),
     moment: stress.slice(3),
     elasticDensity: cosserat.elastic,
-    shearDensity: 0.5 * (stress[1]! * elasticStrain[1]! + stress[2]! * elasticStrain[2]!),
+    shearDensity:
+      cosserat.shearElastic ??
+      0.5 * (stress[1]! * elasticStrain[1]! + stress[2]! * elasticStrain[2]!),
   };
 }
 

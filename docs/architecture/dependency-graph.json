@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1060,
+    "totalFiles": 1071,
     "totalModules": 5,
-    "totalExports": 4415
+    "totalExports": 4462
   },
   "modules": {
     "src": {
@@ -1417,6 +1417,23 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/track-route.ts",
+            "imports": [
+              "trackOptions",
+              "trackRoute",
+              "RoutedTrackOptions"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/track-route.ts",
+            "imports": [
+              "TrackRoute",
+              "RoutedTrackOptions"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "functions/src/track-band.ts",
             "imports": [
               "bandGeometry",
@@ -1472,6 +1489,8 @@
           "TrackDistanceIdler",
           "TrackDistanceIdlerOptions",
           "TrackDistanceIdlerState",
+          "TrackRoute",
+          "RoutedTrackOptions",
           "getTrackIdlerState",
           "setTrackIdlerPreload",
           "TrackIdler",
@@ -4049,7 +4068,7 @@
             "file": "functions/src/world/mobility.ts",
             "imports": [
               "getAxisLocks",
-              "setAxisLocks",
+              "installAxisLocks",
               "setDamping",
               "setGravity",
               "sleepBody"
@@ -4815,7 +4834,7 @@
           {
             "file": "functions/src/world/mobility.ts",
             "imports": [
-              "setAxisLocks"
+              "installAxisLocks"
             ],
             "typeOnly": false
           }
@@ -5142,6 +5161,7 @@
           {
             "file": "functions/src/dynamics/box-settings.ts",
             "imports": [
+              "lateLocks",
               "ordered",
               "pendingTorque",
               "spatial"
@@ -9248,6 +9268,88 @@
           "frameCoordinates"
         ]
       },
+      "functions/src/continuum/ancf-cable-snapshot.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "World"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/world/mass-frame.ts",
+            "imports": [
+              "originPose"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/snapshot.ts",
+            "imports": [
+              "encodeEnvelope",
+              "decodeEnvelope",
+              "snapshot",
+              "restore"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields",
+              "scalar",
+              "finite",
+              "vector"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/ancf-cable.ts",
+            "imports": [
+              "ancfCableSection",
+              "AncfCableFrame",
+              "AncfCableContact"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/ancf-contact.ts",
+            "imports": [
+              "contactInput"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/ancf-cable-frame.ts",
+            "imports": [
+              "frameInput"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/ancf-frame-binding.ts",
+            "imports": [
+              "bindFrames",
+              "BoundCableFrame"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/ancf-coupling.ts",
+            "imports": [
+              "AncfCableCoupling"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "snapshotAncfCableCoupling",
+          "restoreAncfCableCoupling"
+        ]
+      },
       "functions/src/continuum/ancf-cable.ts": {
         "externalDependencies": [
           "@danielsimonjr/mathts-functions"
@@ -9625,6 +9727,41 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/world/step.ts",
+            "imports": [
+              "step"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/ancf-frame-binding.ts",
+            "imports": [
+              "bindFrames",
+              "linkTargets",
+              "AncfCableFrameBinding",
+              "BoundCableFrame",
+              "AncfCableLinkReaction"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/ancf-frame-binding.ts",
+            "imports": [
+              "AncfCableFrameBinding",
+              "BoundCableFrame",
+              "AncfCableLinkReaction"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/ancf-cable-snapshot.ts",
+            "imports": [
+              "snapshotAncfCableCoupling",
+              "restoreAncfCableCoupling"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/ancf-cable.ts",
             "imports": [
               "stepAncfCable",
@@ -9658,11 +9795,17 @@
           }
         ],
         "exports": [
+          "AncfCableFrameBinding",
+          "BoundCableFrame",
+          "AncfCableLinkReaction",
+          "snapshotAncfCableCoupling",
+          "restoreAncfCableCoupling",
           "AncfCableBinding",
           "AncfCableCoupling",
           "AncfCableCouplingOptions",
           "AncfCableCouplingReport",
           "createAncfCableCoupling",
+          "createAncfCableFrameCoupling",
           "stepCoupledAncfCable"
         ]
       },
@@ -9772,6 +9915,96 @@
           "nearerPair",
           "clear",
           "closestAncfCablePair"
+        ]
+      },
+      "functions/src/continuum/ancf-frame-binding.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BodyHandle",
+              "World"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "pointToLocal",
+              "pointToWorld",
+              "directionToLocal",
+              "directionToWorld"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "cross",
+              "sub",
+              "add",
+              "dot",
+              "length"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/mass-frame.ts",
+            "imports": [
+              "originPose"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/bodies.ts",
+            "imports": [
+              "getPosition",
+              "getAngularVelocity"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields",
+              "vector"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/ancf-cable-frame.ts",
+            "imports": [
+              "frameInput",
+              "ancfCableFrameReactions",
+              "AncfCableFrame",
+              "AncfCableFrameReaction"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/ancf-cable.ts",
+            "imports": [
+              "AncfCable",
+              "SparseAncfCable"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/shell-coupling.ts",
+            "imports": [
+              "ShellBodyLoad"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "AncfCableFrameBinding",
+          "BoundCableFrame",
+          "AncfCableLinkReaction",
+          "bindFrames",
+          "linkTargets"
         ]
       },
       "functions/src/continuum/ancf-self.ts": {
@@ -12698,7 +12931,13 @@
               "AncfCableCoupling",
               "AncfCableCouplingOptions",
               "AncfCableCouplingReport",
+              "AncfCableFrameBinding",
+              "AncfCableLinkReaction",
+              "BoundCableFrame",
               "createAncfCableCoupling",
+              "createAncfCableFrameCoupling",
+              "restoreAncfCableCoupling",
+              "snapshotAncfCableCoupling",
               "stepCoupledAncfCable"
             ],
             "typeOnly": false
@@ -13529,6 +13768,16 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/continuum/soft-cluster-proxy.ts",
+            "imports": [
+              "addSoftClusterProxy",
+              "removeSoftClusterProxy",
+              "syncSoftClusterProxy",
+              "getSoftClusterProxy"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/continuum/soft-cluster-frame.ts",
             "imports": [
               "softClusterFrame"
@@ -13711,6 +13960,10 @@
           "setSoftClusterMeshEnabled",
           "removeSoftClusterMesh",
           "softClusterReaction",
+          "addSoftClusterProxy",
+          "removeSoftClusterProxy",
+          "syncSoftClusterProxy",
+          "getSoftClusterProxy",
           "softClusterFrame",
           "softClusterMotion",
           "applySoftClusterImpulse",
@@ -15372,6 +15625,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "functions/src/continuum/soft-proxy-store.ts",
+            "imports": [
+              "removeSoftProxies"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "core/src/index.ts",
             "imports": [
               "BodyHandle",
@@ -15999,6 +16259,111 @@
           "clusterFragments"
         ]
       },
+      "functions/src/continuum/soft-cluster-proxy.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BodyHandle"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "scale",
+              "sub"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/solver.ts",
+            "imports": [
+              "SolverBody",
+              "ProxyInertia"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/world/bodies.ts",
+            "imports": [
+              "addBody",
+              "removeBody",
+              "getBodyType",
+              "setPosition",
+              "setRotation",
+              "setLinearVelocity",
+              "setAngularVelocity"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/handles.ts",
+            "imports": [
+              "requireSlot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/soft-body.ts",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/soft-cluster.ts",
+            "imports": [
+              "SoftCluster"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/soft-cluster-frame.ts",
+            "imports": [
+              "softClusterFrame"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/soft-cluster-load.ts",
+            "imports": [
+              "mobileCluster"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/soft-proxy-store.ts",
+            "imports": [
+              "records",
+              "borrowed",
+              "getSoftClusterProxy"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/soft-proxy-store.ts",
+            "imports": [
+              "getSoftClusterProxy",
+              "removeSoftClusterProxy"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "getSoftClusterProxy",
+          "removeSoftClusterProxy",
+          "bindScenarioProxy",
+          "addSoftClusterProxy",
+          "syncSoftClusterProxy",
+          "prepareClusterProxies"
+        ]
+      },
       "functions/src/continuum/soft-cluster.ts": {
         "externalDependencies": [
           "@danielsimonjr/mathts-functions"
@@ -16067,6 +16432,13 @@
               "SoftSpring"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/soft-proxy-store.ts",
+            "imports": [
+              "removeSoftClusterProxy"
+            ],
+            "typeOnly": false
           },
           {
             "file": "functions/src/continuum/common.ts",
@@ -17006,6 +17378,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "functions/src/continuum/soft-proxy-store.ts",
+            "imports": [
+              "records"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/vector.ts",
             "imports": [
               "cross",
@@ -17125,6 +17504,48 @@
           "restoreCellFlow",
           "cellGradient",
           "trialFlow"
+        ]
+      },
+      "functions/src/continuum/soft-proxy-store.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BodyHandle"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/world/bodies.ts",
+            "imports": [
+              "hasBody",
+              "removeBody"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/soft-cluster.ts",
+            "imports": [
+              "SoftCluster"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/soft-body.ts",
+            "imports": [
+              "SoftBody"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "records",
+          "borrowed",
+          "getSoftClusterProxy",
+          "removeSoftClusterProxy",
+          "removeSoftProxies"
         ]
       },
       "functions/src/continuum/soft-recovery.ts": {
@@ -17564,6 +17985,13 @@
             "file": "functions/src/world/handles.ts",
             "imports": [
               "requireSlot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/soft-cluster-proxy.ts",
+            "imports": [
+              "prepareClusterProxies"
             ],
             "typeOnly": false
           },
@@ -20983,10 +21411,12 @@
         ],
         "exports": [
           "ordered",
+          "lateLocks",
           "pendingTorque",
           "spatial",
           "BoxSettings",
           "boxSubsteps",
+          "projectAfterSolve",
           "currentFrame",
           "framedResponse",
           "isPlanar",
@@ -21094,6 +21524,7 @@
             "imports": [
               "applyImpulse",
               "rowSpeed",
+              "scatterContact",
               "Row"
             ],
             "typeOnly": false
@@ -21357,7 +21788,8 @@
         "exports": [
           "Inertia",
           "jointFactor",
-          "idlerBlock"
+          "idlerBlock",
+          "pinBlock"
         ]
       },
       "functions/src/dynamics/loads.ts": {
@@ -21990,7 +22422,9 @@
           {
             "file": "functions/src/world/mobility.ts",
             "imports": [
-              "locksAt"
+              "locksAt",
+              "projectLockedVelocity",
+              "AxisLocks"
             ],
             "typeOnly": false
           },
@@ -22005,7 +22439,8 @@
           {
             "file": "functions/src/dynamics/joint-block.ts",
             "imports": [
-              "idlerBlock"
+              "idlerBlock",
+              "pinBlock"
             ],
             "typeOnly": false
           },
@@ -22071,7 +22506,8 @@
             "file": "functions/src/dynamics/box-settings.ts",
             "imports": [
               "currentFrame",
-              "isOrdered"
+              "isOrdered",
+              "projectAfterSolve"
             ],
             "typeOnly": false
           },
@@ -22087,6 +22523,7 @@
         "exports": [
           "COMBINERS",
           "SolverBody",
+          "ProxyInertia",
           "Row",
           "responds",
           "dominantView",
@@ -22122,6 +22559,7 @@
           "planarInverse",
           "couplePlanarGuide",
           "PairProjector",
+          "scatterContact",
           "rigidSweeps",
           "solveRows"
         ]
@@ -24436,10 +24874,12 @@
               "AncfCableDiscovery",
               "AncfCableElement",
               "AncfCableFrame",
+              "AncfCableFrameBinding",
               "AncfCableFrameReaction",
               "AncfCableLineContact",
               "AncfCableLineOptions",
               "AncfCableLineReport",
+              "AncfCableLinkReaction",
               "AncfCableNode",
               "AncfCableOptions",
               "AncfCablePair",
@@ -24487,6 +24927,7 @@
               "BeamSectionResult",
               "BeamShear",
               "BeamSpline",
+              "BoundCableFrame",
               "CohesiveInterface",
               "CohesiveLaw",
               "CohesivePoint",
@@ -24762,6 +25203,7 @@
               "addSoftCluster",
               "addSoftClusterJoint",
               "addSoftClusterMesh",
+              "addSoftClusterProxy",
               "ancfBeamLayerPoint",
               "ancfBeamModes",
               "ancfBeamMoment",
@@ -24809,6 +25251,7 @@
               "createAncfBrick",
               "createAncfCable",
               "createAncfCableCoupling",
+              "createAncfCableFrameCoupling",
               "createAncfShell",
               "createAncfShellCoupling",
               "createContinuum",
@@ -24865,6 +25308,7 @@
               "getPendingSoftTears",
               "getSoftClusterJointControl",
               "getSoftClusterJointState",
+              "getSoftClusterProxy",
               "getSoftClusterShapeMatching",
               "hexaCurvature",
               "hexaFaceForces",
@@ -24886,7 +25330,9 @@
               "removeSoftCluster",
               "removeSoftClusterJoint",
               "removeSoftClusterMesh",
+              "removeSoftClusterProxy",
               "resetSoftPlasticity",
+              "restoreAncfCableCoupling",
               "restoreAncfShellCoupling",
               "restoreSoftClusterJointState",
               "restoreSpatialBeam",
@@ -24914,6 +25360,7 @@
               "setWarpingFrameLoads",
               "shellEnergy",
               "shellResponse",
+              "snapshotAncfCableCoupling",
               "snapshotAncfShellCoupling",
               "softBlade",
               "softCellPlasticDeformation",
@@ -25043,6 +25490,7 @@
               "stepWarpingFrame",
               "structureEnergy",
               "structureModes",
+              "syncSoftClusterProxy",
               "tearSoftEdges",
               "tetraFaceForces",
               "tetraPoint",
@@ -25680,6 +26128,8 @@
               "ArticulatedTrackSoilReaction",
               "ArticulatedTrackState",
               "DoublePinTrackOptions",
+              "RoutedTrackDriveOptions",
+              "RoutedTrackOptions",
               "TrackArm",
               "TrackArmOptions",
               "TrackArmState",
@@ -25696,15 +26146,19 @@
               "TrackDistanceIdlerState",
               "TrackDrive",
               "TrackDriveInput",
+              "TrackDriveMotion",
               "TrackDriveOptions",
               "TrackDriveState",
+              "TrackDriveStep",
               "TrackDrivelineOptions",
+              "TrackGroundState",
               "TrackIdler",
               "TrackIdlerOptions",
               "TrackIdlerState",
               "TrackPinBushingOptions",
               "TrackPinPairState",
               "TrackPinState",
+              "TrackRoute",
               "TrackShoePose",
               "TrackSide",
               "TrackSprocketState",
@@ -25730,11 +26184,13 @@
               "getTrackDriveState",
               "getTrackIdlerState",
               "getTrackSuspensionState",
+              "measureTrackDrive",
               "setTrackArmPreload",
               "setTrackBogiePreload",
               "setTrackIdlerDistance",
               "setTrackIdlerPreload",
               "setTrackPreload",
+              "stepTrackDrive",
               "trackBogieHydraulicAttachment",
               "trackDifferential",
               "trackShoePoses"
@@ -31409,6 +31865,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/continuum/soft-cluster-proxy.ts",
+            "imports": [
+              "bindScenarioProxy"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/soft-skin-scenario.ts",
             "imports": [
               "registerSkin"
@@ -32008,6 +32471,13 @@
               "removeSoftClusterJoint",
               "SoftClusterJoint",
               "SoftClusterJointOptions"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/soft-cluster-proxy.ts",
+            "imports": [
+              "getSoftClusterProxy"
             ],
             "typeOnly": false
           },
@@ -33467,6 +33937,14 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/track-route.ts",
+            "imports": [
+              "TrackRoute",
+              "RoutedTrackOptions"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "functions/src/collision/pose.ts",
             "imports": [
               "bodyPose",
@@ -33570,6 +34048,7 @@
         ],
         "exports": [
           "TrackDriveOptions",
+          "RoutedTrackDriveOptions",
           "TrackDrive",
           "TrackDriveInput",
           "TrackSprocketState",
@@ -33577,6 +34056,114 @@
           "createTrackDrive",
           "applyTrackDrive",
           "getTrackDriveState"
+        ]
+      },
+      "functions/src/track-ground.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BodyHandle",
+              "NumericInput",
+              "World"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "bodyPose",
+              "directionToWorld",
+              "pointToWorld"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields",
+              "scalar",
+              "vector"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/actions.ts",
+            "imports": [
+              "velocityAtPoint"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/pending-loads.ts",
+            "imports": [
+              "PendingLoads"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/solver.ts",
+            "imports": [
+              "SolvedContact"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/world/bodies.ts",
+            "imports": [
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "getBodyType",
+              "isBodyEnabled"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/step.ts",
+            "imports": [
+              "step"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/track-drive.ts",
+            "imports": [
+              "applyTrackDrive",
+              "getTrackDriveState",
+              "TrackDrive",
+              "TrackDriveInput",
+              "TrackDriveState"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/articulated-track.ts",
+            "imports": [
+              "ArticulatedTrack"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "TrackGroundState",
+          "TrackDriveMotion",
+          "TrackDriveStep",
+          "measureTrackDrive",
+          "stepTrackDrive"
         ]
       },
       "functions/src/track-idler.ts": {
@@ -33672,6 +34259,54 @@
           "mountTrackIdler",
           "setTrackIdlerPreload",
           "getTrackIdlerState"
+        ]
+      },
+      "functions/src/track-route.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "NumericInput"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/continuum/common.ts",
+            "imports": [
+              "fields",
+              "scalar"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/validate.ts",
+            "imports": [
+              "readValue"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/handles.ts",
+            "imports": [
+              "MAX_BODIES"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/articulated-track.ts",
+            "imports": [
+              "ArticulatedTrackOptions"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "TrackRoute",
+          "RoutedTrackOptions",
+          "trackOptions",
+          "trackRoute"
         ]
       },
       "functions/src/tracks.ts": {
@@ -33799,6 +34434,7 @@
               "ArticulatedTrackSoilReaction",
               "ArticulatedTrackState",
               "DoublePinTrackOptions",
+              "RoutedTrackOptions",
               "TrackArm",
               "TrackArmOptions",
               "TrackArmState",
@@ -33816,6 +34452,7 @@
               "TrackPinBushingOptions",
               "TrackPinPairState",
               "TrackPinState",
+              "TrackRoute",
               "TrackSuspension",
               "TrackSuspensionState",
               "TrackWheel",
@@ -33839,6 +34476,7 @@
           {
             "file": "functions/src/track-drive.ts",
             "imports": [
+              "RoutedTrackDriveOptions",
               "TrackDrive",
               "TrackDriveInput",
               "TrackDriveOptions",
@@ -33857,6 +34495,17 @@
               "TrackDifferentialTelemetry",
               "TrackDrivelineOptions",
               "trackDifferential"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/track-ground.ts",
+            "imports": [
+              "TrackDriveMotion",
+              "TrackDriveStep",
+              "TrackGroundState",
+              "measureTrackDrive",
+              "stepTrackDrive"
             ],
             "typeOnly": false
           }
@@ -38503,8 +39152,10 @@
         "exports": [
           "AxisLocks",
           "setAxisLocks",
+          "installAxisLocks",
           "getAxisLocks",
           "constrainVelocity",
+          "projectLockedVelocity",
           "setGravity",
           "sleepBody",
           "setBodyType",
@@ -38847,6 +39498,7 @@
               "boxSubsteps",
               "currentFrame",
               "isOrdered",
+              "projectAfterSolve",
               "validateSpatial"
             ],
             "typeOnly": false
@@ -38904,6 +39556,7 @@
               "solveRows",
               "StepHooks",
               "PairProjector",
+              "ProxyInertia",
               "SolvedContact",
               "ContactMaterial"
             ],
@@ -39801,6 +40454,49 @@
             "file": "functions/src/continuum/ancf-contact.ts",
             "imports": [
               "cableContact"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/ancf-frame-coupling.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createWorld",
+              "addBody",
+              "addCollider",
+              "step",
+              "createWasmStepper",
+              "setBodyEnabled",
+              "setKinematicTarget",
+              "removeBody",
+              "getPosition",
+              "getBodyOriginPose",
+              "getRotation",
+              "getLinearVelocity",
+              "getAngularVelocity",
+              "applyForce",
+              "checksum",
+              "createAncfCable",
+              "createSparseAncfCable",
+              "setAncfCableFrames",
+              "createAncfCableFrameCoupling",
+              "createAncfCableCoupling",
+              "stepCoupledAncfCable",
+              "snapshotAncfCableCoupling",
+              "restoreAncfCableCoupling",
+              "AncfCableFrameBinding",
+              "AncfCableCouplingOptions",
+              "AncfCableOptions"
             ],
             "typeOnly": false
           }
@@ -41914,6 +42610,48 @@
               "seekFrame",
               "step",
               "BoxJointState"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/box-frame.ts",
+            "imports": [
+              "commandsAfterFrame"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/box-locks.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "checksum",
+              "createWasmStepper",
+              "decodeBoxSnapshot",
+              "getAngularVelocity",
+              "getAxisLocks",
+              "getBodyType",
+              "getJoint",
+              "getLinearVelocity",
+              "getPosition",
+              "isBodyEnabled",
+              "replayBoxCommands",
+              "replayBoxRecording",
+              "restore",
+              "seekFrame",
+              "setAxisLocks",
+              "snapshot",
+              "step",
+              "AxisLocks"
             ],
             "typeOnly": false
           },
@@ -51545,6 +52283,53 @@
         ],
         "exports": []
       },
+      "functions/tests/soft-cluster-proxy.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createWorld",
+              "createScenario",
+              "setBodyEnabled",
+              "addBody",
+              "addCollider",
+              "addSoftBody",
+              "removeSoftBody",
+              "separateSoftPieces",
+              "addSoftCluster",
+              "addSoftClusterProxy",
+              "stepSoftBodies",
+              "createWasmSoftStepper",
+              "setLinearVelocity",
+              "getLinearVelocity",
+              "getPosition",
+              "getColliderPose",
+              "ShapeDescriptor",
+              "getSoftClusterProxy",
+              "removeSoftClusterProxy",
+              "removeSoftCluster",
+              "softClusterMotion",
+              "applySoftClusterImpulse",
+              "hasBody",
+              "syncSoftClusterProxy",
+              "raycast",
+              "addJoint",
+              "serializeScenario",
+              "loadScenario",
+              "restoreScenario",
+              "snapshotScenario",
+              "stepScenarioSoftBodies",
+              "Scenario"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/soft-cluster-scenario.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -54151,6 +54936,46 @@
               "step",
               "velocityAtPoint",
               "ArticulatedTrackOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/track-route.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "applyForce",
+              "applyTrackDrive",
+              "checksum",
+              "createArticulatedTrack",
+              "createTrackDrive",
+              "createWasmStepper",
+              "createWorld",
+              "getArticulatedTrackState",
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "getMass",
+              "getPosition",
+              "measureTrackDrive",
+              "removeBody",
+              "restore",
+              "snapshot",
+              "step",
+              "stepTrackDrive",
+              "worldPoint",
+              "SolvedContact",
+              "TrackRoute"
             ],
             "typeOnly": false
           }
@@ -57158,6 +57983,31 @@
         ],
         "exports": []
       },
+      "examples/ancf-frame-coupling.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "createWorld",
+              "addBody",
+              "createSparseAncfCable",
+              "createAncfCableFrameCoupling",
+              "stepCoupledAncfCable",
+              "snapshotAncfCableCoupling",
+              "restoreAncfCableCoupling",
+              "getPosition",
+              "createWasmStepper",
+              "AncfCableOptions",
+              "AncfCableFrameBinding",
+              "AncfCableCouplingOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "examples/ancf-impact.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -59330,40 +60180,40 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1060,
-    "totalSourceFiles": 1060,
+    "totalTypeScriptFiles": 1071,
+    "totalSourceFiles": 1071,
     "totalModules": 5,
-    "totalLinesOfCode": 256219,
-    "totalExports": 4415,
+    "totalLinesOfCode": 258765,
+    "totalExports": 4462,
     "entryRoots": 2,
-    "reachableFiles": 446,
+    "reachableFiles": 452,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
     "runtimeCircularDeps": 1365,
-    "typeOnlyCircularDeps": 984,
-    "totalTypeOnlyImports": 713,
+    "typeOnlyCircularDeps": 985,
+    "totalTypeOnlyImports": 734,
     "noImporterFileCount": 6,
-    "unusedExportsCount": 17,
+    "unusedExportsCount": 16,
     "circularDepsTruncated": true,
     "runtimeCyclicComponents": 4,
-    "typeOnlyCyclicComponents": 20,
+    "typeOnlyCyclicComponents": 21,
     "runtimeFilesInCycles": 43,
-    "typeOnlyFilesInCycles": 251,
+    "typeOnlyFilesInCycles": 257,
     "totalClasses": 32,
-    "totalInterfaces": 968,
-    "totalFunctions": 1966,
+    "totalInterfaces": 978,
+    "totalFunctions": 1987,
     "totalTypeGuards": 11,
     "totalEnums": 0,
-    "totalConstants": 152,
-    "totalReExports": 1153
+    "totalConstants": 155,
+    "totalReExports": 1167
   },
   "reachability": {
     "roots": [
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 446,
+    "reachableCount": 452,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",
@@ -59376,6 +60226,6 @@
     "testOnly": []
   },
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 984 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 985 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

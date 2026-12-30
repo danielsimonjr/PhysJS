@@ -7,9 +7,9 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 17,
+    "unusedExportCount": 16,
     "unreferencedAnywhereCount": 4,
-    "referencedInModuleCount": 13,
+    "referencedInModuleCount": 12,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 6
   },
@@ -36,9 +36,6 @@
     ],
     "functions/src/collision/shape-kernels.ts": [
       "SHAPE_KERNELS"
-    ],
-    "functions/src/continuum/soft-cluster-load.ts": [
-      "mobileCluster"
     ],
     "functions/src/continuum/soft-overlap.ts": [
       "Face"

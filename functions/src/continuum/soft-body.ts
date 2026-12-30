@@ -24,6 +24,7 @@ import { readValue } from '../world/validate';
 import { length, sub } from '../collision/vector';
 import { fields, scalar } from './common';
 import { matchSpring } from './soft-match-set';
+import { elasticity, type SoftElasticity } from './soft-elastic';
 import { foldAngle } from './soft-fold';
 import type { SoftMesh, SoftEdgeOverride, SoftSpring } from './soft-mesh';
 import { enclosed, exterior, isClosed, simplex, softPair } from './soft-volume';
@@ -62,6 +63,8 @@ export interface SoftBodyOptions extends SoftMesh {
   readonly masses?: NumericInput;
   readonly pinned?: readonly number[];
   readonly material?: SoftMaterial;
+  /** Replace structural and local volume springs with an implicit simplex solve. */
+  readonly elasticity?: SoftElasticity | false;
   /** Resist nonrigid motion relative to the best-fit rest shape. */
   readonly shapeMatching?: SoftSpring | false;
   readonly selfContacts?: boolean;
@@ -130,6 +133,7 @@ export interface SoftBody {
   readonly attachments: Map<number, JointHandle>;
   shapeMatching: SoftSpring | false;
   material: Required<SoftMaterial>;
+  elasticity: Required<SoftElasticity> | false;
   selfContacts: boolean;
   surface: readonly number[][];
   /** A strand keeps using its active structural edges. A torn sheet never becomes a strand. */
@@ -298,6 +302,7 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     'gravityScale',
     'volumeFactor',
     'shapeMatching',
+    'elasticity',
     'collider',
   ]);
   const dims = world.dims;
@@ -453,6 +458,10 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     const scratch = createWorld({ dims });
     addCollider(scratch, addBody(scratch, { type: 'static' }), descriptor);
   }
+  const elastic = elasticity(
+    options.elasticity === undefined ? false : options.elasticity,
+    cells.length
+  );
   const colliders: ColliderHandle[] = [];
   const particles = rest.map((position, i) => {
     const body = addBody(world, {
@@ -483,6 +492,7 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     volumeFactor,
     material: config,
     shapeMatching,
+    elasticity: elastic,
     attachments: new Map(),
     topologyVersion: 0,
   };

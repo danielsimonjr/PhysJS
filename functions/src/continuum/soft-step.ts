@@ -17,6 +17,7 @@ import { length, sub } from '../collision/vector';
 import { fields, scalar } from './common';
 import { prepareClusterJoints, type SoftClusterJoint } from './soft-cluster-joint';
 import { clusterConstraint, type SoftClusterJointReaction } from './soft-cluster-constraint';
+import { elasticSweep, type SoftElasticReport } from './soft-elastic';
 import { shapeMatches } from './soft-match';
 import { foldAngle } from './soft-fold';
 import type { SoftBody, SoftEdge } from './soft-body';
@@ -66,6 +67,8 @@ export interface SoftStepOptions {
 
 /** Measurements returned by the soft body step. */
 export interface SoftStepReport {
+  /** Last finite-element solve per participating body, in caller order. */
+  elastic?: SoftElasticReport[];
   /** Coupled cluster joint reactions in the same order as the step options. */
   clusterJoints?: SoftClusterJointReaction[];
   /** One record per boundary reaction row, only when surfaceContacts is enabled. */
@@ -199,6 +202,7 @@ function assemble(
       initial.set(edge, { length: l, impulse: edge.retainedImpulse });
     edge.impulse = 0;
     edge.retainedImpulse = 0;
+    if (s.elasticity && !edge.bend) continue;
     const axis = l
       ? d.map((x) => x / l)
       : sub(s.rest[edge.b]!, s.rest[edge.a]!).map((x) => x / edge.originalLength);
@@ -232,7 +236,7 @@ function assemble(
     }
   if (m.volumeHertz) {
     for (const cell of s.cells) {
-      if (!cell.active) continue;
+      if (s.elasticity || !cell.active) continue;
       const local = cell.nodes.map((i) => nodes[i]!);
       const { value, gradient } = simplex(local.map((n) => n.position));
       constraint(rows, local, gradient, value - cell.restVolume, dt, m.volumeHertz, m.dampingRatio);
@@ -467,10 +471,11 @@ function advanceSoft(
   const rigid = rigidSweeps(coupled);
   const iterations = base + extra;
   const rows: Row[] = [];
+  const elastic: SoftElasticReport[] = [];
   const matches: (() => void)[] = [];
   const initial = new Map<SoftEdge, InitialLoad>();
   const { linearVelocity, inverseMass } = world.bodies.fields;
-  for (const s of bodies) {
+  for (const [index, s] of bodies.entries()) {
     const nodes = s.particles.map((h) => {
       const slot = requireSlot(world.bodies, h);
       // Contact and joint participants have staged velocities. Use those very
@@ -480,6 +485,11 @@ function advanceSoft(
       return { position: Array.from(getPosition(world, h)), velocity, inverse: inverseMass[slot]! };
     });
     assemble(s, nodes, dt, rows, initial);
+    const block = elasticSweep(s, nodes, dt, index);
+    if (block) {
+      elastic.push(block.report);
+      matches.push(block.sweep);
+    }
     for (const match of shapeMatches(s, nodes, dt)) matches.push(match);
   }
   // Every joint measures its initial velocity before any cluster seed.
@@ -519,6 +529,7 @@ function advanceSoft(
     maxStrain: 0,
     tears: [],
   };
+  if (elastic.length) report.elastic = elastic;
   if (options.clusterJoints) report.clusterJoints = attachments.map((c) => c.report());
   if (surface) report.surfaceContacts = boundary.map((c) => c.report());
   if (surface?.deformable) report.deformableContacts = deformable.map((c) => c.report());

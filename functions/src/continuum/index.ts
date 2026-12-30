@@ -280,6 +280,12 @@ export function serializeContinuum(
 
 export * from './soft-mesh';
 export * from './soft-body';
+export {
+  setSoftElasticity,
+  softCellResponse,
+  type SoftElasticity,
+  type SoftElasticReport,
+} from './soft-elastic';
 export * from './soft-cut';
 export { splitSoftRope, type SoftRopeSplit } from './soft-rope-split';
 export * from './soft-step';

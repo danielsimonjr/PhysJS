@@ -1,0 +1,235 @@
+import { choFactor, choSolve, pcg, quaternionRotate } from '@danielsimonjr/mathts-functions';
+import { getPosition } from '../world/bodies';
+import { dot, sub } from '../collision/vector';
+import type { SoftBody, SoftCell } from './soft-body';
+import { simplex } from './soft-volume';
+import { fit } from './soft-cluster-frame';
+import { fields, scalar } from './common';
+import { Triplets } from './sparse-solver';
+
+/** Small-strain isotropic elasticity measured in the rotating frame of each simplex. */
+export interface SoftElasticity {
+  /** Young's modulus in Pa. Planar triangles have unit thickness. */
+  readonly youngModulus: number;
+  /** Plane strain in two dimensions. Default 0.3. */
+  readonly poissonRatio?: number;
+  /** Stiffness-proportional damping coefficient, in seconds. */
+  readonly stiffnessDamping?: number;
+  /** Use a sparse preconditioned conjugate gradient solve above this number of free coordinates. */
+  readonly maxDenseDofs?: number;
+  /** Maximum sparse iterations per sweep. */
+  readonly maxIterations?: number;
+  /** Relative residual for the iterative solve. */
+  readonly tolerance?: number;
+}
+
+export function elasticity(value: SoftElasticity | false, cellCount: number) {
+  if (value === false) return false as const;
+  fields('soft elasticity', value, [
+    'youngModulus',
+    'poissonRatio',
+    'stiffnessDamping',
+    'maxDenseDofs',
+    'maxIterations',
+    'tolerance',
+  ]);
+  if (!cellCount) throw new RangeError('soft elasticity requires cells');
+  const {
+    youngModulus,
+    poissonRatio = 0.3,
+    stiffnessDamping = 0,
+    maxDenseDofs = 600,
+    maxIterations = 20,
+    tolerance = 1e-5,
+  } = value;
+  scalar('youngModulus', youngModulus);
+  scalar('poissonRatio', poissonRatio, 'finite');
+  scalar('stiffnessDamping', stiffnessDamping, 'nonNegative');
+  scalar('tolerance', tolerance);
+  if (
+    poissonRatio <= -1 ||
+    poissonRatio >= 0.5 ||
+    !Number.isFinite(youngModulus / ((1 + poissonRatio) * (1 - 2 * poissonRatio)))
+  )
+    throw new RangeError('invalid Poisson ratio or modulus');
+  if (
+    tolerance >= 1 ||
+    !Number.isSafeInteger(maxDenseDofs) ||
+    maxDenseDofs < 0 ||
+    !Number.isSafeInteger(maxIterations) ||
+    maxIterations < 1
+  )
+    throw new RangeError('invalid soft linear solver settings');
+  return Object.freeze({
+    youngModulus,
+    poissonRatio,
+    stiffnessDamping,
+    maxDenseDofs,
+    maxIterations,
+    tolerance,
+  });
+}
+
+/** Enable or replace the finite-element solve. False restores the original edge and cell springs. */
+export function setSoftElasticity(s: SoftBody, value: SoftElasticity | false) {
+  s.elasticity = elasticity(value, s.cells.length);
+}
+
+/** Results of the last coupled finite-element sweep. */
+export interface SoftElasticReport {
+  readonly body: number;
+  readonly method: 'dense' | 'pcg';
+  readonly freeDofs: number;
+  readonly iterations: number;
+  readonly relativeResidual: number;
+  readonly converged: boolean;
+  /** Elastic energy at the beginning of the step in J. */
+  readonly energy: number;
+}
+
+interface Node {
+  position: number[];
+  velocity: Float64Array | number[];
+  inverse: number;
+}
+function element(s: SoftBody, c: SoftCell, x: number[][], options: SoftElasticity) {
+  const d = s.world.dims;
+  const { youngModulus: E, poissonRatio: nu = 0.3 } = options,
+    mu = E / (2 * (1 + nu)),
+    lambda = (2 * mu * nu) / (1 - 2 * nu);
+  const axes = Array.from({ length: d }, (_, i) => i);
+  const V = c.restVolume;
+  const G = simplex(c.nodes.map((i) => s.rest[i]!)).gradient.map((a) => a.map((v) => v / V));
+  const u = x.map((v) => sub(v, x[0]!));
+  const F = axes.map((a) => axes.map((b) => u.reduce((sum, p, k) => sum + p[a]! * G[k]![b]!, 0)));
+  const rotation = fit(F, d === 2)?.rotation;
+  // Freeze the polar frame within each time step. Rotated shape gradients
+  // give the isotropic material tangent without differentiating the spin.
+  const g = G.map((v) =>
+    rotation ? quaternionRotate(rotation, [v[0]!, v[1]!, v[2] ?? 0]).slice(0, d) : v
+  );
+  const H = axes.map((a) =>
+    axes.map((b) => u.reduce((sum, p, k) => sum + p[a]! * g[k]![b]!, 0) - Number(a === b))
+  );
+  const strain = H.map((row, i) => row.map((v, j) => (v + H[j]![i]!) / 2));
+  const trace = strain.reduce((sum, row, i) => sum + row[i]!, 0);
+  const stress = strain.map((row, i) =>
+    row.map((e, j) => 2 * mu * e + (i === j ? lambda * trace : 0))
+  );
+  const energy = 0.5 * V * dot(strain.flat(), stress.flat());
+  const forces = g.map((a) => stress.map((row) => -V * dot(a, row)));
+  const stiffness = (i: number, a: number, j: number, b: number) => {
+    const p = g[i]!,
+      q = g[j]!;
+    return V * (lambda * p[a]! * q[b]! + mu * (p[b]! * q[a]! + (a === b ? dot(p, q) : 0)));
+  };
+  return { strain, stress, energy, forces, stiffness };
+}
+
+/** Spatial strain and stress in the rotated reference configuration, nodal elastic forces and energy. */
+export function softCellResponse(s: SoftBody, index: number) {
+  const c = s.cells[index];
+  if (!s.elasticity || !Number.isInteger(index) || !c?.active)
+    throw new RangeError('expected active elastic cell');
+  const { forces, energy, strain, stress } = element(
+    s,
+    c,
+    c.nodes.map((i) => Array.from(getPosition(s.world, s.particles[i]!))),
+    s.elasticity
+  );
+  return { forces, energy, strain, stress };
+}
+
+// Solve (M + h(h+beta)K) dv = h f - h(h+beta)K v for the
+// free coordinates only. Prescribed velocities contribute to the RHS.
+// Remove our last increment on re-entry to retain just the other
+// constraints' changes. Repeated sweeps never reapply an elastic load.
+export function elasticSweep(s: SoftBody, nodes: Node[], dt: number, body: number) {
+  const material = s.elasticity;
+  if (!material || !s.cells.some((c) => c.active)) return;
+  const d = s.world.dims;
+  const free: number[] = [],
+    map = nodes.map((node, i) => {
+      if (!node.inverse) return -1;
+      free.push(i);
+      return (free.length - 1) * d;
+    });
+  const n = free.length * d;
+  if (!n) return;
+  const factor = dt * (dt + material.stiffnessDamping);
+  const matrix = new Triplets(n),
+    force = new Float64Array(n);
+  const masses = free.map((i) => 1 / nodes[i]!.inverse);
+  for (const [j, m] of masses.entries())
+    for (let a = 0; a < d; a++) matrix.add(j * d + a, j * d + a, m);
+  let energy = 0;
+  for (const c of s.cells) {
+    if (!c.active) continue;
+    const state = element(
+      s,
+      c,
+      c.nodes.map((i) => nodes[i]!.position),
+      material
+    );
+    energy += state.energy;
+    for (const [i, id] of c.nodes.entries()) {
+      if (map[id]! < 0) continue;
+      for (let a = 0; a < d; a++) {
+        const row = map[id]! + a;
+        force[row]! += dt * state.forces[i]![a]!;
+        for (const [j, other] of c.nodes.entries())
+          for (let b = 0; b < d; b++) {
+            const value = factor * state.stiffness(i, a, j, b);
+            if (map[other]! < 0) force[row]! -= value * nodes[other]!.velocity[b]!;
+            else matrix.add(row, map[other]! + b, value);
+          }
+      }
+    }
+  }
+  const A = matrix.finish(),
+    direct = n <= material.maxDenseDofs ? choFactor(A.toDense()) : undefined;
+  const report = {
+    body,
+    method: direct ? ('dense' as const) : ('pcg' as const),
+    freeDofs: n,
+    iterations: 0,
+    relativeResidual: 0,
+    converged: true,
+    energy,
+  };
+  const v = new Array<number>(n),
+    previous = new Float64Array(n);
+  const sweep = () => {
+    for (const [i, id] of free.entries())
+      for (let a = 0; a < d; a++) v[i * d + a] = nodes[id]!.velocity[a]! - previous[i * d + a]!;
+    const Av = A.matvec(v);
+    const rhs = Array.from(force, (f, i) => f - Av[i]! + masses[Math.floor(i / d)]! * v[i]!);
+    const norm = Math.sqrt(dot(rhs, rhs));
+    const result =
+      norm === 0
+        ? { x: rhs, iterations: 0 }
+        : direct
+          ? { x: choSolve(direct, rhs) as number[], iterations: 1 }
+          : pcg(A, rhs, {
+              preconditioner: 'jacobi',
+              maxIter: material.maxIterations,
+              tol: material.tolerance,
+            });
+    const { x } = result;
+    const Ax = A.matvec(x);
+    report.iterations = result.iterations;
+    report.relativeResidual = norm
+      ? Math.sqrt(rhs.reduce((r, z, i) => r + (z - Ax[i]!) ** 2, 0)) / norm
+      : 0;
+    if (!Number.isFinite(report.relativeResidual))
+      throw new RangeError('nonfinite elastic impulse');
+    report.converged = report.relativeResidual <= material.tolerance;
+    for (const [i, id] of free.entries())
+      for (let a = 0; a < d; a++) {
+        const k = i * d + a;
+        nodes[id]!.velocity[a] = v[k]! + x[k]!;
+        previous[k] = x[k]!;
+      }
+  };
+  return { sweep, report };
+}

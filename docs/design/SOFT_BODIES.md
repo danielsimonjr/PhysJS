@@ -333,3 +333,19 @@ A split preserves both structural links at the seam. It appends a particle at th
 The pieces stay in one soft body and share its material and self-contact policy. Each piece gets an independent shape fit. Explicit clusters and skin bindings keep their original indices. External forces and joints stay on the original handles. To load both new ends, apply forces after splitting. Checkpoints restore copies, pins, cuts and original handles for JSON and YAML scenarios. Automatic overload cuts continue to delete edges.
 
 Across [704 Rapier 2D and 3D trials](../../functions/tests/soft-rope-split.test.ts) with pinned particles, unequal masses and minimum sizes from one to four, 372 splits succeeded. Connectivity, piece maps, mass, position and velocity matched at the split. With one world iteration and Rapier's three extra rope iterations, peak errors after 1/120 s were 0.239 µm and 0.633 µm/s on TypeScript, scalar WASM and SIMD WASM. The comparison disables contacts. The native engine gives each piece its own soft body handle.
+
+### Implicit simplex elasticity
+
+Set `elasticity: { youngModulus: 1200, poissonRatio: 0.25 }` on a body with triangles in 2D or tetrahedra in 3D. Each cell measures linear strain in its current polar frame. A planar element assumes plane strain and unit thickness. Particle masses remain explicit. `softCellResponse(body, index)` reports dimensionless strain, stress in Pa, nodal elastic forces in N and energy in J. The strain and stress components use world axes in the rotated reference configuration.
+
+At each step PhysJS assembles a symmetric system on the free coordinates. For time step h, mass M, stiffness K, elastic force f and optional stiffness-proportional damping coefficient β in seconds, solve
+
+```text
+(M + h(h + β)K) Δv = h f − h(h + β)K v
+```
+
+The right side includes moving pins. The rotation stays fixed for all sweeps in one step. Other coupled constraints can change the velocity presented to the elastic solve. Each sweep replaces its previous increment. Bending, whole-body volume targets, shape matching, particle contacts and attachments remain available. The implicit law replaces structural springs and local volume rows. Tearing removes incident cells. Spring plasticity changes spring lengths only. `setSoftElasticity(body, false)` restores the spring solver. Settings round-trip in JSON, YAML and scenario checkpoints.
+
+MathTS factors systems with at most `maxDenseDofs` free coordinates by Cholesky. Larger systems use diagonally preconditioned conjugate gradients. Defaults are 600 coordinates, 20 iterations and a relative residual of 10⁻⁵. Set `maxDenseDofs: 0` to force iteration. Read the step report's `elastic` entries for method, last iteration count, measured residual, convergence and pre-step energy. A finite iteration-limited result is applied and reported as unconverged.
+
+[180 Rapier 0.21.0 controls](../../functions/tests/soft-elastic.test.ts) cover one and two cells, unequal masses, compression, rotation, shear, free motion, pins, three time steps and both linear solvers. Across 12 steps peak differences were 0.254 µm and 8.36 µm/s in 2D, and 54.43 µm and 0.363 mm/s in 3D. The largest spatial discrepancy arose on the rotated and stretched two-cell mesh. Analytical tests check rigid translation, force and moment balance, rotating energy gradients, moving boundaries and repeated sweeps. The native comparison disables damping and contact. This is a small-strain law with large rotations. It uses the identity frame if the polar rotation is indeterminate.

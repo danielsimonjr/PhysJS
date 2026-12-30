@@ -50,7 +50,12 @@ export {
 export type { MultibodyContinuousOptions } from './continuous';
 export type { MultibodyCableGuide, MultibodyCableState } from './scene-cable';
 export type { MultibodyContact } from './contact';
-export { multibodyMimicState, multibodyLoopState, type MultibodyLoopState } from './loops';
+export {
+  multibodyPlanetaryState,
+  multibodyMimicState,
+  multibodyLoopState,
+  type MultibodyLoopState,
+} from './loops';
 
 export {
   createMultibodySceneJoint,

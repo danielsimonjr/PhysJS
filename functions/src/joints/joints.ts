@@ -48,6 +48,7 @@ import {
   type SphericalLimits,
   type SteeringDrive,
 } from './settings';
+import { removePlanetary } from './planetary';
 import { transmissionGeometry } from './transmission';
 import { sphereCoordinates, wheelCoordinates, hingeAngle } from './coordinates';
 import {
@@ -272,7 +273,10 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
   return record;
 }
 
-function detachMimics(world: World) {
+function detachCouplings(world: World) {
+  for (const [id, p] of world.joints.planetaries ?? [])
+    if (p.ports.some((h) => h !== false && !world.joints.byHandle.has(h)))
+      removePlanetary(world, id);
   for (const [id, joint] of world.joints.byHandle)
     if (joint.mimic && !world.joints.byHandle.has(joint.mimic.joint)) {
       const { mimic: _, ...free } = joint;
@@ -288,7 +292,7 @@ export function removeJoint(world: World, handle: JointHandle): void {
   if (record === undefined)
     throw new RangeError(`joint handle ${handle} is not live in this world`);
   world.joints.byHandle.delete(handle);
-  detachMimics(world);
+  detachCouplings(world);
   for (const body of [record.bodyA, record.bodyB]) {
     const slot = requireSlot(world.bodies, body);
     wakeSlot(world, slot);
@@ -737,14 +741,15 @@ export function setJointLimits(world: World, handle: JointHandle, limits?: Numer
 export function getJointReaction(
   world: World,
   handle: JointHandle,
-  source?: 'motor' | 'spring' | 'steering' | 'mimic'
+  source?: 'motor' | 'spring' | 'steering' | 'mimic' | 'planetary'
 ): { force: number[]; torque: number[] } {
   if (
     source !== undefined &&
     source !== 'motor' &&
     source !== 'spring' &&
     source !== 'steering' &&
-    source !== 'mimic'
+    source !== 'mimic' &&
+    source !== 'planetary'
   )
     throw new RangeError('unknown joint reaction source');
   const total = liveJoint(world, handle).reaction;
@@ -761,7 +766,7 @@ export function removeBodyJoints(world: World, body: BodyHandle): void {
   for (const [handle, joint] of world.joints.byHandle) {
     if (joint.bodyA === body || joint.bodyB === body) world.joints.byHandle.delete(handle);
   }
-  detachMimics(world);
+  detachCouplings(world);
 }
 
 /** Whether a joint without `collideConnected` links the two bodies. */

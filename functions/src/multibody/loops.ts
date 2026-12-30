@@ -1,5 +1,7 @@
 /** Bilateral point and fixed-length constraints on a reduced-coordinate tree. */
 import { quaternionRotate, svd } from '@danielsimonjr/mathts-functions';
+import type { PlanetaryRecord } from '@danielsimonjr/physjs-core';
+import { planetaryState } from '../joints/planetary';
 import { AXES, add, cross, dot, length, scale, sub, type Vec } from '../collision/vector';
 import { finite, scalar } from '../continuum/common';
 import { columns, forwardKinematics, type MultibodyFrame } from './dynamics';
@@ -159,17 +161,42 @@ export function multibodyMimicState(m: Multibody, follower: string) {
   };
 }
 
+/** The three coefficients act on relative angular coordinates. Their
+ * Jacobian is constant, so the acceleration bias is identically zero. */
+export function planetaryGeometry(m: Multibody, loop: PlanetaryRecord<number>): ProjectionRow {
+  const jac = new Array<number>(m.velocity.length).fill(0);
+  let phase = 0;
+  for (const [i, port] of loop.ports.entries()) {
+    if (port === false) continue;
+    const link = m.links[port]!;
+    const k = loop.coefficients[i]!;
+    jac[link.dof] = k;
+    phase += k * m.position[link.qIndex]!;
+  }
+  return { loop, jac, direction: loop.coefficients, error: phase - loop.phase, bias: 0 };
+}
+
+export function multibodyPlanetaryState(m: Multibody, id: string) {
+  const p = m.planetaries?.find((p) => p.id === id);
+  if (!p) throw new RangeError('unknown planetary ' + id);
+  return planetaryState(p, (port) => {
+    const link = m.links[port]!;
+    return { position: m.position[link.qIndex]!, speed: m.velocity[link.dof]! };
+  });
+}
+
 export function loopProjection(
   m: Multibody,
   frames: MultibodyFrame[],
   inverse: (j: number[]) => number[],
   extra: readonly ProjectionRow[] = []
 ) {
-  if (!m.loops?.length && !m.mimics?.length && !extra.length) return;
+  if (!m.loops?.length && !m.mimics?.length && !m.planetaries?.length && !extra.length) return;
   const rows: ProjectionRow[] = (m.loops ?? []).flatMap(
     (loop) => loopGeometry(m, frames, loop).rows
   );
   for (const l of m.mimics ?? []) rows.push(mimicGeometry(m, l));
+  for (const p of m.planetaries ?? []) rows.push(planetaryGeometry(m, p));
   rows.push(...extra);
   const columns = rows.map((r) => inverse(r.jac));
   const product = (a: number[], b: ArrayLike<number>) =>

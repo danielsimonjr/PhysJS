@@ -180,6 +180,13 @@ export {
   getJoint,
   removeJoint,
 } from './joints/joints';
+export {
+  addPlanetary,
+  removePlanetary,
+  getPlanetaryState,
+  type PlanetaryDescriptor,
+  type PlanetaryState,
+} from './joints/planetary';
 export { createWorld } from './world/create-world';
 export { drainEvents } from './world/events';
 export * from './world/observations';

@@ -27,6 +27,7 @@ A document is a single JSON object or YAML mapping. The root accepts only the fo
 | `instances` | Array of objects with `id`, an `asset` ID and optional initial state overrides |
 | `voxelLinks` | Optional [voxel grid links](#named-voxel-grids) between named instances |
 | `joints` | Optional array of joint descriptors with an `id` and instance IDs in `bodyA` and `bodyB` |
+| `planetaries` | Optional [three-shaft differentials or reducers](TRANSMISSIONS.md#planetary-gears-and-open-differentials) with an `id` and three rotary joint IDs in `ports`. One port may be `{ fixed: true }` |
 | `hydraulics` | Optional [hydraulic actuators](HYDRAULICS.md) with an ID, two instance names, local anchors, reference length, circuit options and initial state |
 | `soils` | Optional [named soil beds](#named-soil-beds) with terrain options and loads attached to instances |
 | `softBodies` | Optional [named deformable bodies](#named-deformable-bodies) with meshes, material and particle attachments |

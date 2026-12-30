@@ -29,7 +29,10 @@ export function partition(batch: SolverBatch) {
     const a = row.a.source ?? row.a;
     const b = row.b.source ?? row.b;
     if (row.coupled) {
-      const active = [a, b, row.coupled.a, row.coupled.b].filter(takesImpulse);
+      const parts = [a, b];
+      for (let pair: Row | undefined = row.coupled; pair; pair = pair.coupled)
+        parts.push(pair.a, pair.b);
+      const active = parts.filter(takesImpulse);
       if (active.length) {
         const x = root(active[0]!);
         for (const other of active.slice(1)) {
@@ -50,27 +53,19 @@ export function partition(batch: SolverBatch) {
   function group(row: Row) {
     const a = row.a.source ?? row.a;
     const b = row.b.source ?? row.b;
-    const key = root(
-      takesImpulse(a)
-        ? a
-        : takesImpulse(b) || !row.coupled
-          ? b
-          : takesImpulse(row.coupled.a)
-            ? row.coupled.a
-            : row.coupled.b
-    );
+    let owner = takesImpulse(a) ? a : b;
+    let extra = Math.max(a.extra ?? 0, b.extra ?? 0);
+    for (let pair = row.coupled; pair; pair = pair.coupled) {
+      if (!takesImpulse(owner)) owner = takesImpulse(pair.a) ? pair.a : pair.b;
+      extra = Math.max(extra, pair.a.extra ?? 0, pair.b.extra ?? 0);
+    }
+    const key = root(owner);
     let item = islands.get(key);
     if (!item) {
       item = { joints: [], points: [], iterations: batch.iterations, cost: 0, extra: 0 };
       islands.set(key, item);
     }
-    item.extra = Math.max(
-      item.extra,
-      a.extra ?? 0,
-      b.extra ?? 0,
-      row.coupled?.a.extra ?? 0,
-      row.coupled?.b.extra ?? 0
-    );
+    item.extra = Math.max(item.extra, extra);
     return item;
   }
   for (const row of batch.joints) {

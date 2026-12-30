@@ -20,6 +20,7 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { constrainVelocity } from './mobility';
 import { wakeSlot } from '../dynamics/sleep';
+import { resetBodyPlanetaries } from '../joints/planetary';
 import { removeBodyJoints } from '../joints/joints';
 import { detachVoxelNeighbors } from './voxels';
 import { refreshBodyCollisions, removeBodyColliders } from './colliders';
@@ -160,6 +161,7 @@ export function setBodyEnabled(world: World, body: BodyHandle, enabled: boolean)
   if (enabled) forgetDisabled(world, body);
   else (world.bodies.disabled ??= new Map()).set(body, true);
   wakeSlot(world, requireSlot(world.bodies, body));
+  if (world.joints.planetaries) resetBodyPlanetaries(world, body);
   for (const [id, joint] of world.joints.byHandle) {
     if (joint.bodyA !== body && joint.bodyB !== body) continue;
     const other = joint.bodyA === body ? joint.bodyB : joint.bodyA;

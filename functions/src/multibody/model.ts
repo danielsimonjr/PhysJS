@@ -1,7 +1,13 @@
-import { JOINT_TYPES, type JointTypeName, type NumericInput } from '@danielsimonjr/physjs-core';
+import {
+  JOINT_TYPES,
+  type JointTypeName,
+  type PlanetaryRecord,
+  type NumericInput,
+} from '@danielsimonjr/physjs-core';
 import { unit } from '../collision/vector';
 import { fields, gravity, scalar, vector } from '../continuum/common';
 import { readValue } from '../world/validate';
+import { compilePlanetary, type PlanetaryDescriptor } from '../joints/planetary';
 import { mimicGraph, type JointMimic } from '../joints/mimic';
 import { swingTwist } from './spherical';
 
@@ -105,6 +111,8 @@ export interface MultibodyDescriptor {
   readonly floatingBase?: MultibodyBase;
   readonly links: readonly MultibodyLink[];
   readonly loops?: readonly MultibodyLoop[];
+  /** Three rotary link IDs, with at most one grounded port. */
+  readonly planetaries?: readonly PlanetaryDescriptor[];
 }
 
 export interface MultibodyNode {
@@ -147,6 +155,7 @@ export interface MultibodyMimic {
 
 export interface Multibody {
   readonly mimics?: readonly MultibodyMimic[];
+  readonly planetaries?: readonly PlanetaryRecord<number>[];
   readonly links: readonly MultibodyNode[];
   readonly loops?: readonly MultibodyClosure[];
   readonly gravity: number[];
@@ -296,7 +305,7 @@ export function compileClosure(
 
 /** Compile a parent-before-child tree and copy all inputs. */
 export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
-  fields('multibody', descriptor, ['links', 'gravity', 'floatingBase', 'loops']);
+  fields('multibody', descriptor, ['links', 'gravity', 'floatingBase', 'loops', 'planetaries']);
   const root = descriptor.floatingBase;
   if (!Array.isArray(descriptor.links) || (!descriptor.links.length && root === undefined))
     throw new TypeError('expected a links array and at least one body');
@@ -477,11 +486,30 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
       force: new Float64Array(1),
     });
   }
+  const planetaries: PlanetaryRecord<number>[] = [];
+  if (descriptor.planetaries !== undefined) {
+    if (!Array.isArray(descriptor.planetaries))
+      throw new TypeError('expected an array of planetaries');
+    const known = new Set<string>();
+    for (const spec of descriptor.planetaries as readonly PlanetaryDescriptor[]) {
+      const p = compilePlanetary(spec, (id) => {
+        const port = indices.get(id);
+        const link = port === undefined ? undefined : links[port];
+        if (port === undefined || !link?.rotary || link.spherical || link.floating)
+          throw new RangeError('planetary requires rotary link ports');
+        return { port, position: position[link.qIndex]! };
+      });
+      if (known.has(p.id)) throw new RangeError('duplicate planetary id');
+      known.add(p.id);
+      planetaries.push(p);
+    }
+  }
   const loops = descriptor.loops === undefined ? [] : compileLoops(descriptor.loops, indices);
   return {
     links,
     ...(loops.length > 0 && { loops }),
     ...(mimics.length > 0 && { mimics }),
+    ...(planetaries.length > 0 && { planetaries }),
     gravity: gravity(descriptor.gravity),
     position: Float64Array.from(position),
     velocity: Float64Array.from(velocity),

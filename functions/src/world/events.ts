@@ -99,6 +99,11 @@ export function queueContactReports(world: World, points: readonly ReportPoint[]
       i += count;
       continue;
     }
+    // Rolling supports retain distinct world normals within one pair.
+    const components: [number, number, number] | undefined = contact.points[0]?.roller
+      ? [0, 0, 0]
+      : undefined;
+    let peakDirection = normal;
     let fastest: typeof first | undefined,
       total = 0,
       peak = 0;
@@ -108,6 +113,13 @@ export function queueContactReports(world: World, points: readonly ReportPoint[]
       if (impulse <= 0) continue;
       if (point.approachSpeed > (fastest?.approachSpeed ?? speed)) fastest = point;
       total += impulse;
+      if (components) {
+        const n = point.contact.normal;
+        components[0] += (n[0] * impulse) / dt;
+        components[1] += (n[1] * impulse) / dt;
+        components[2] += (n[2] * impulse) / dt;
+        if (impulse > peak) peakDirection = n;
+      }
       peak = Math.max(peak, impulse);
     }
     if (fastest)
@@ -117,7 +129,7 @@ export function queueContactReports(world: World, points: readonly ReportPoint[]
         colliderB,
         bodyA,
         bodyB,
-        normal: [...normal],
+        normal: [...fastest.contact.normal],
         point: [...fastest.position],
         approachSpeed: fastest.approachSpeed,
         normalImpulse: fastest.normal.impulse,
@@ -130,9 +142,9 @@ export function queueContactReports(world: World, points: readonly ReportPoint[]
         colliderB,
         bodyA,
         bodyB,
-        totalForce: [normal[0] * force, normal[1] * force, normal[2] * force],
+        totalForce: components ?? [normal[0] * force, normal[1] * force, normal[2] * force],
         totalForceMagnitude: force,
-        maxForceDirection: [...normal],
+        maxForceDirection: [...peakDirection],
         maxForceMagnitude: peak / dt,
         pointCount: count,
       });

@@ -125,7 +125,7 @@ export function readCollisionResult(
     if (job.simplices) unpackSimplex(job, values, i);
     let k = i * stride;
     const count = values[k]!;
-    if (!Number.isInteger(count) || count < 0 || count > capacity)
+    if (!Number.isInteger(count) || count < 0 || count > (a.pointContact ? 1 : capacity))
       throw new RangeError('invalid contact count');
     // A separated pair has no normal. Every unused field must still be
     // zero, including points hidden by a corrupted or truncated count.

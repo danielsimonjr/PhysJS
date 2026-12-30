@@ -22,6 +22,18 @@ export interface ContactPoint {
   /** Penetration including both contact skins, metres. A negative value
    * denotes separation. A Box2D chain patch may clip beyond the pair margin. */
   readonly depth: number;
+  /** Optional rolling support. Each point keeps its own A-to-B world normal
+   * and lever arms on the effective surfaces. Local anchors include the
+   * contact envelope and are in the collider frames. */
+  readonly roller?: {
+    readonly normal: readonly [number, number, number];
+    readonly pointA: readonly [number, number, number];
+    readonly pointB: readonly [number, number, number];
+    readonly localA: readonly [number, number, number];
+    readonly localB: readonly [number, number, number];
+    /** Number of successful transports of this point since its last refresh. */
+    readonly age: number;
+  };
 }
 
 /** The contact between two colliders. */
@@ -34,9 +46,9 @@ export interface ContactManifold {
   readonly bodyA: BodyHandle;
   /** Body of `colliderB`. */
   readonly bodyB: BodyHandle;
-  /** Unit normal pointing from A to B. */
+  /** Unit normal pointing from A to B. Rolling patches use the first point's normal. */
   readonly normal: readonly [number, number, number];
-  /** Contact points, deepest first; at most `COLLISION_DEFAULTS.maxManifoldPoints`. */
+  /** Contact points, deepest first except for persistent rolling slots. At most `COLLISION_DEFAULTS.maxManifoldPoints`. */
   readonly points: readonly ContactPoint[];
 }
 

@@ -9,6 +9,7 @@
  */
 
 import { BODY_FIELDS, type World } from '@danielsimonjr/physjs-core';
+import { validateRollerPatches } from '../collision/roller-patch';
 
 const MAGIC = 'PHYSJS-SNAPSHOT';
 /** Snapshot format version; bump it when the encoding or the world shape changes. */
@@ -281,6 +282,7 @@ export function restore(world: World, data: ArrayBuffer | Uint8Array): void {
   }
   const state = read(r) as Record<string, unknown>;
   if (!r.done) throw new RangeError('snapshot has trailing bytes');
+  validateRollerPatches(state as unknown as World);
   delete world.targets;
   delete world.locks;
   Object.assign(world, state);

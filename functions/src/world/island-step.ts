@@ -163,14 +163,26 @@ export function integrateIslands(
       bodies.fields.force.set(trial.bodies.fields.force);
       bodies.fields.torque.set(trial.bodies.fields.torque);
       targetsAt(trial, view, (i + 1) / count, count);
-      const manifolds =
+      const refresh =
         i === 0
-          ? contacts
+          ? undefined
           : planContacts(view, margin, false, undefined, true, pairs, {
               boxPlaneEnvelope: hooks?.nscContact?.boxPlaneEnvelope,
               boxCylinderMargin: hooks?.nscContact?.boxCylinderMargin,
               boxCylinderSearch: hooks?.nscContact?.boxCylinderSearch,
-            }).finish().manifolds;
+              boxCylinderPersistence: hooks?.nscContact?.boxCylinderPersistence,
+            }).finish();
+      const manifolds = refresh?.manifolds ?? contacts;
+      // The view shares only the private trial's geometry map. Update
+      // each island's moving supports without evicting other groups.
+      if (refresh?.next && hooks?.nscContact?.boxCylinderPersistence && trial.solver.manifolds) {
+        for (const [a, b] of pairs) {
+          const key = a + ':' + b;
+          const current = refresh.next.get(key);
+          if (current?.rollerPatch) trial.solver.manifolds.set(key, current);
+          else if (trial.solver.manifolds.get(key)?.rollerPatch) trial.solver.manifolds.delete(key);
+        }
+      }
       const overrides = new Map<ContactManifold, ContactMaterial>();
       for (const m of manifolds) {
         const mix = materials.get(pairKey(m));

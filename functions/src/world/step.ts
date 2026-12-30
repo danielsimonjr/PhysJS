@@ -269,6 +269,7 @@ function collisionPlan(world: World, hooks?: StepHooks, initiators?: ReadonlySet
       held: hooks?.[allocatedContacts]?.(world),
       boxCylinderMargin: hooks?.nscContact?.boxCylinderMargin,
       boxCylinderSearch: hooks?.nscContact?.boxCylinderSearch,
+      boxCylinderPersistence: hooks?.nscContact?.boxCylinderPersistence,
     }
   );
   return { start, plan };

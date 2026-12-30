@@ -33,6 +33,7 @@ import { manifoldPoints, proximity, witnessPoint } from './narrowphase';
 import { colliderPose, type Pose } from './pose';
 import { shapeProxy, type Proxy } from './proxy';
 import { pocketContact, trackPair } from './pocket';
+import { rollerPatch } from './roller-patch';
 import { boxCylinderPair, rollerContactShape, rollerSampling } from './box-cylinder';
 import { boxPlanePair, envelopeBox, envelopeFeature } from './box-plane';
 
@@ -49,6 +50,9 @@ export interface ContactOptions {
   /** Bounded finite-volume GJK stopping for the Chrono 10 diagnostic.
    * Requires positive boxCylinderMargin. Defaults to the closest pair. */
   readonly boxCylinderSearch?: 'closest' | 'chrono10';
+  /** Preview the retained rolling supports for the selected geometry
+   * without advancing their age. Requires positive margin and inward radius. */
+  readonly boxCylinderPersistence?: boolean;
   /** Optional independent search hints. Leaves the stepper cache unchanged. */
   readonly simplexCache?: ContactSimplexCache;
 }
@@ -59,6 +63,7 @@ const OPTION_KEYS: ReadonlySet<string> = new Set([
   'boxPlaneEnvelope',
   'boxCylinderMargin',
   'boxCylinderSearch',
+  'boxCylinderPersistence',
 ]);
 
 /** The proxy of a collider in its body's current pose. */
@@ -102,6 +107,7 @@ export function findContacts(world: World, options?: ContactOptions): ContactMan
     boxPlaneEnvelope: options?.boxPlaneEnvelope,
     boxCylinderMargin: options?.boxCylinderMargin,
     boxCylinderSearch: options?.boxCylinderSearch,
+    boxCylinderPersistence: options?.boxCylinderPersistence,
   }).finish().manifolds;
 }
 
@@ -255,6 +261,7 @@ export function planContacts(
     boxPlaneEnvelope = 0,
     boxCylinderMargin = 0,
     boxCylinderSearch = 'closest',
+    boxCylinderPersistence = false,
   }: {
     hooks?: PairHooks | undefined;
     held?: RetainedPairs | undefined;
@@ -262,6 +269,7 @@ export function planContacts(
     boxPlaneEnvelope?: number | undefined;
     boxCylinderMargin?: number | undefined;
     boxCylinderSearch?: 'closest' | 'chrono10' | undefined;
+    boxCylinderPersistence?: boolean | undefined;
   } = {}
 ) {
   if (
@@ -272,6 +280,17 @@ export function planContacts(
     throw new RangeError('boxCylinderMargin requires a nonnegative distance in a 3D world');
   if (boxCylinderSearch !== 'closest' && (boxCylinderSearch !== 'chrono10' || !boxCylinderMargin))
     throw new RangeError('boxCylinderSearch requires a positive boxCylinderMargin for chrono10');
+  if (
+    typeof boxCylinderPersistence !== 'boolean' ||
+    (boxCylinderPersistence && !(boxCylinderMargin && margin > 0))
+  )
+    throw new RangeError(
+      'boxCylinderPersistence requires positive boxCylinderMargin and contact margin'
+    );
+  const rolling =
+    boxCylinderPersistence && world.solver.options?.recycleContacts !== false
+      ? { inward: boxCylinderMargin, search: boxCylinderSearch, range: margin }
+      : undefined;
   if (
     !Number.isFinite(boxPlaneEnvelope) ||
     boxPlaneEnvelope < 0 ||
@@ -362,7 +381,12 @@ export function planContacts(
   for (let index = 0; index < candidates.length; index++) {
     const [ha, hb] = candidates[index]!;
     const old = recycle && world.solver.manifolds?.get(ha + ':' + hb);
-    if (old && old.margin === pairMargin(input(ha), input(hb), margin) && eligible(ha, hb)) {
+    if (
+      old &&
+      !old.rollerPatch &&
+      old.margin === pairMargin(input(ha), input(hb), margin) &&
+      eligible(ha, hb)
+    ) {
       const a = byHandle.get(ha)!,
         b = byHandle.get(hb)!;
       const nowA = transform(world, a),
@@ -396,16 +420,23 @@ export function planContacts(
   return { pending, margin, planar, finish, simplices };
 
   function finish(results?: readonly (ContactManifold | undefined)[]) {
-    // A Box world can resume recycling on the very next step, using
-    // the last fresh witnesses even while the global distance was zero.
-    const next = recycle || held?.separation ? new Map<string, CachedManifold>() : undefined;
+    // Retain fresh Box witnesses even at zero distance. An ordinary
+    // solve must also expire optional roller history. Queries do not
+    // publish this map.
+    const next =
+      recycle ||
+      held?.separation ||
+      (predict && (rolling || (!selected && world.solver.manifolds?.size)))
+        ? new Map<string, CachedManifold>()
+        : undefined;
     const manifolds: ContactManifold[] = [];
     const passive = observe && new Set<ContactManifold>();
     let slot = 0;
     for (let index = 0; index < candidates.length; index++) {
       const old = hits.get(index);
       const simplex = old ? undefined : simplices?.[slot];
-      const manifold = old
+      const pair = rolling && !old ? pending[slot] : undefined;
+      let manifold = old
         ? old.current
         : results
           ? results[slot++]
@@ -414,10 +445,38 @@ export function planContacts(
         const [a, b] = candidates[index]!;
         cache.record(a, b, !!old, simplex);
       }
+      if (
+        pair?.[0].pointContact &&
+        rolling &&
+        !excluded?.has(pair[0].record.body) &&
+        !excluded?.has(pair[1].record.body)
+      ) {
+        const [a, b] = pair;
+        const key = a.handle + ':' + b.handle;
+        const previous = world.solver.manifolds?.get(key);
+        const distance = pairMargin(a, b, margin);
+        manifold = rollerPatch(
+          pair,
+          rolling,
+          manifold,
+          previous?.margin === distance ? previous : undefined
+        );
+        if (manifold) {
+          manifolds.push(manifold);
+          next?.set(key, {
+            manifold: structuredClone(manifold),
+            poseA: transform(world, a.record),
+            poseB: transform(world, b.record),
+            rollerPatch: rolling,
+            margin: distance,
+          });
+        }
+        continue;
+      }
       if (!manifold) continue;
       if (observe?.has(index)) passive!.add(manifold);
       manifolds.push(manifold);
-      if (next) {
+      if (next && recycle) {
         const [ha, hb] = candidates[index]!;
         if (!eligible(ha, hb)) continue;
         next.set(

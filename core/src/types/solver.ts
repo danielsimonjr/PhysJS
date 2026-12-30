@@ -65,6 +65,12 @@ export interface TouchingPair {
 /** Immutable geometry and reference poses from the last full narrowphase test. */
 export interface CachedManifold {
   readonly manifold: ContactManifold;
+  /** Optional moving box/cylinder supports, distinct from ordinary geometry recycling. */
+  readonly rollerPatch?: {
+    readonly inward: number;
+    readonly search: 'closest' | 'chrono10';
+    readonly range: number;
+  };
   readonly poseA: readonly number[];
   readonly poseB: readonly number[];
   readonly margin: number;

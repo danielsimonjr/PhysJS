@@ -268,3 +268,42 @@ Of the 182 cases with a point in both single-witness profiles and Chrono, 26 ord
 The [public tests](../../functions/tests/box-cylinder.test.ts) run [54 measured cases](../../functions/tests/fixtures/chrono-box-cylinder.csv) on both steppers. They cycle the offset index through all combinations of station, envelope and requested margin. Fixture fields are case ID, envelope, requested margin, station, offset, native box and cylinder model margins, box lengths and quaternion, cylinder radius, position and quaternion, incoming velocity and spin, native count and outgoing velocity and spin. A detected point appends gap, cylinder and box witnesses, normal toward the cylinder, scalar normal impulse and impulse on the cylinder. The native collision model reported a reduced 1.14 mm margin on 20 narrow-guide cases. Reading the actual child dimensions showed that those cores had already used the requested 2 mm.
 
 For a rolling control use the example above and run 120 steps. Add 800 N downward and torque about world Y of 0, +140 and −140 N m over three 40-step intervals. With initial tilt −0.01 rad about X, peak errors changed from 2.89 to 2.23 mm in position and from 1.46 to 0.424 rad/s in spin when switching from closest to sampled. In a second control centred at Y = 0 with zero tilt, load and drive torque, the position error **increased** from 0.46 to 3.98 mm. Chrono retained four surface points on 447 of 480 steps across four rolling trajectories. The single-witness profiles recompute one point per pair and do not reproduce that persistence. All 270 stand trials and all four rolling controls repeated exactly between the TypeScript and Wasm steppers.
+
+#### Rolling supports across steps
+
+To keep a moving patch, turn on `boxCylinderPersistence` in the previous example. The option works with either rounded search. It needs a positive `boxCylinderMargin` and a positive world contact margin. Use the same margin when previewing the next patch.
+
+```ts
+const rolling = {
+  boxCylinderMargin: 0.001,
+  boxCylinderSearch: 'chrono10',
+  boxCylinderPersistence: true,
+} as const;
+for (let i = 0; i < 120; i++) {
+  applyForce(world, wheel, [0, 0, -800]);
+  applyTorque(world, wheel, [0, i < 40 ? 0 : i < 80 ? 140 : -140, 0]);
+  step(world, 0.002, { nscContact: rolling });
+}
+const preview = findContacts(world, { margin: 0.004, ...rolling });
+```
+
+Each step still computes one new support. Before inserting it, PhysJS transports the previous supports in each collider frame. Each pair keeps its original **world normal**. Two local anchors include half the contact margin per side. Their separation along the normal, plus the contact margin and minus both contact skins, gives the effective gap. Undoing the extra envelope gives the individual force application points. Each NSC block uses its own normal, tangent frame and two moment arms.
+
+- A support expires when either the effective gap exceeds the regular contact margin by more than the breaking distance or the transverse displacement exceeds that distance. The breaking distance is 0.3 times the sum of the inward radius and half the regular contact margin. It is capped by the margin and each remaining core half-size. For the example it is 0.9 mm. Soft CCD prediction does not enlarge it.
+- To avoid ghost loads, old points with normals opposing the fresh normal or over one margin deeper than the fresh support are discarded. Without a fresh point, only separated supports beyond the nominal range can remain. Fast motion, large pose changes and large margin-to-feature ratios can therefore break history earlier than in Chrono.
+- Refresh the nearest local cylinder anchor within the breaking distance. Otherwise append until four points are present. For a fifth point keep the deepest support and favour the widest quadrilateral using the cross product of two local chords. Expired slots are backfilled from the end. Finite sweep budgets make slot order observable.
+- For this option `manifold.points` uses slot order, and `manifold.normal` in queries and filters describes the first slot. Read each `point.roller` for its own normal, local anchors, effective world points and number of successful transports since the latest refresh. In `postSolve`, `contact.normal`, `pointA` and `pointB` describe that report's impulse. Force events sum individual normal vectors weighted by force. Their scalar magnitude still sums the individual force magnitudes. Hit events use the fastest approaching support's direction. Equal and opposite impulses preserve linear momentum. Distinct arms can transmit a couple, with the transverse lever bounded by the breaking distance.
+- Snapshots include the moving supports. Supply the options again after restoring. Queries leave history unchanged. An ordinary step, a profile change, removal of the pair or disabling recycling clears its history. Explicit `recycleContacts: false` or `setBodyContactRecycling(world, body, false)` selects fresh supports. Impulse warm starting is independent. History also works with cold starts, worker collision jobs and island substeps.
+
+**Independent rolling measurements.** Chrono 10's Bullet manifolds gave the relative breaking distance above across 36 combinations of size, envelope and inward radius and four overrides of the global breaking threshold. The reference recorded each fresh candidate before comparing it with retained local anchors. Replaying the recorded local candidates in a separate double-precision calculation recovered all 1,856 ordered pairs within 1 μm. Reconstructing local candidates in PhysJS from the recorded world midpoints, gaps and poses matched all slots on 476 of 480 steps. One changed slot persisted over the last four centred steps.
+
+The following live tests use only the initial state and externally applied loads. They use Bun 1.4.2, the bounded finite search and the example's inertia and solver. Peak errors against the native trace are Euclidean norms. Offset is 58 mm along Y, tilt is −0.01 rad about X. Loaded runs apply the force and reversing torque above.
+
+| Run | Position, fresh (mm) | Position, retained (mm) | Spin, fresh (rad/s) | Spin, retained (rad/s) |
+| --- | ---: | ---: | ---: | ---: |
+| Centred, unloaded | 3.980 | 1.829 | 0.158 | 0.150 |
+| Offset, unloaded | 0.877 | 0.947 | 0.124 | 0.049 |
+| Offset, loaded | 2.067 | 1.720 | 0.819 | 0.627 |
+| Offset, loaded and tilted | 2.234 | 1.749 | 0.424 | 0.789 |
+
+The retained run produced 1,856 points with four on 448 steps. TypeScript and Wasm agreed on every report in this runtime. Changes to support selection, arithmetic or the runtime can change the active set, especially for near-flat patches. The tilted spin result illustrates that retention can increase peak error. The [short fixture](../../functions/tests/fixtures/chrono-roller-patch.csv) contains the first 12 measured steps in each loaded run. Fields are run, step, downward load, Y torque, position, quaternion, world velocity, angular velocity and number of reports.

@@ -6,6 +6,9 @@ import {
   createScenario,
   createWasmSoftStepper,
   getLinearVelocity,
+  getSoftClusterJointControl,
+  setSoftClusterJointMotor,
+  setSoftClusterJointLimits,
   isSoftClusterJointLive,
   loadScenario,
   removeSoftCluster,
@@ -174,4 +177,101 @@ it('rejects malformed joint state and permits older v1 checkpoints without joint
   const plain = snapshotScenario(load('cluster-press'));
   expect(decodeEnvelope(plain)).not.toHaveProperty('softClusterJoints');
   expect(restoreScenario(plain).softClusterJoints.size).toBe(0);
+});
+
+it('restarts a driven 3D stage with changed motor, stops and explicit control removals', () => {
+  const stage = load('cluster-stage');
+  const initial = loadScenario(serializeScenario(stage.scenario));
+  expect(snapshotScenario(stage)).toEqual(snapshotScenario(initial));
+  const spin = stage.softClusterJoints.get('spin')!;
+  const slide = stage.softClusterJoints.get('slide')!;
+  for (let i = 0; i < 12; i++) {
+    const r = step(stage);
+    expect(r[0]!.axis!.speed).toBeGreaterThan(0);
+    expect(r[1]!.axis!.speed).toBeGreaterThan(0);
+    expect(r).toEqual(step(initial, scalar));
+  }
+  const servo = {
+    target: -0.15,
+    stiffness: 100,
+    damping: 12,
+    model: 'acceleration',
+    maxEffort: 60,
+  } as const;
+  setSoftClusterJointMotor(slide, servo);
+  setSoftClusterJointLimits(slide, new Float32Array([-0.125, 0.125]));
+  setSoftClusterJointMotor(spin);
+  setSoftClusterJointLimits(spin);
+  const saved = snapshotScenario(stage);
+  const resumed = restoreScenario(saved);
+  expect(snapshotScenario(resumed)).toEqual(saved);
+  const resumedSpin = resumed.softClusterJoints.get('spin')!;
+  expect(getSoftClusterJointControl(resumedSpin)).toEqual({});
+  expect(getSoftClusterJointControl(resumed.softClusterJoints.get('slide')!)).toEqual({
+    motor: servo,
+    limits: [-0.125, 0.125],
+  });
+  expect(getSoftClusterJointControl(initial.softClusterJoints.get('spin')!)).toEqual({
+    limits: [-0.5, 0.5],
+    motor: { speed: 2, maxEffort: 20 },
+  });
+  for (let i = 0; i < 18; i++) {
+    const expected = step(stage);
+    expect(expected[1]!.axis!.motorEffort).toBe(0);
+    expect(step(resumed, i % 2 ? scalar : simd)).toEqual(expected);
+  }
+  expect(snapshotScenario(resumed)).toEqual(snapshotScenario(stage));
+  setSoftClusterJointMotor(resumedSpin, { speed: -1, maxEffort: 5 });
+  expect(getSoftClusterJointControl(spin)).toEqual({});
+  removeSoftClusterJoint(resumedSpin);
+  expect(
+    isSoftClusterJointLive(
+      restoreScenario(snapshotScenario(resumed)).softClusterJoints.get('spin')!
+    )
+  ).toBe(false);
+});
+
+it('restores controls added at runtime to an initially free revolute joint', () => {
+  const scene = load();
+  const hook = scene.softClusterJoints.get('hook')!;
+  setSoftClusterJointMotor(hook, { speed: -2, maxEffort: 2 });
+  setSoftClusterJointLimits(hook, [-1, 0.5]);
+  const copy = restoreScenario(snapshotScenario(scene));
+  expect(getSoftClusterJointControl(copy.softClusterJoints.get('hook')!)).toEqual({
+    motor: { speed: -2, maxEffort: 2 },
+    limits: [-1, 0.5],
+  });
+  const report = step(scene);
+  expect(report[2]!.axis!.motorEffort).toBeCloseTo(-2, 9);
+  expect(step(copy, scalar)).toEqual(report);
+  expect(snapshotScenario(scene)).toEqual(snapshotScenario(copy));
+});
+
+it('rejects malformed active controls, inappropriate joint types and orphaned command states', () => {
+  const bytes = snapshotScenario(load('cluster-stage'));
+  const read = (snapshot = bytes) =>
+    decodeEnvelope(snapshot) as {
+      softClusterJoints: Map<string, { control?: unknown; active: boolean }>;
+    };
+  for (const control of [
+    null,
+    [],
+    { limits: [1, 0] },
+    { motor: { speed: 1 } },
+    { motor: { speed: 2, maxEffort: -1 } },
+    { foo: 1 },
+  ]) {
+    const bad = read();
+    bad.softClusterJoints.get('slide')!.control = control;
+    expect(() => restoreScenario(encodeEnvelope(bad))).toThrow();
+  }
+  const missing = read();
+  delete missing.softClusterJoints.get('spin')!.control;
+  expect(() => restoreScenario(encodeEnvelope(missing))).toThrow();
+  const orphan = read();
+  orphan.softClusterJoints.get('spin')!.active = false;
+  expect(() => restoreScenario(encodeEnvelope(orphan))).toThrow();
+  const spring = read(snapshotScenario(load()));
+  spring.softClusterJoints.get('left')!.control = { limits: [0, 1] };
+  expect(() => restoreScenario(encodeEnvelope(spring))).toThrow();
 });

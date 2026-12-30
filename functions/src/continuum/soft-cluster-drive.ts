@@ -81,14 +81,14 @@ export function axisDrive(o: Options, axis: Coordinate, dt: number, inverseMass:
   let powered = 0;
   let stop = 0;
   function solve(freeSpeed: number) {
-    if (inverseMass <= 0) return 0;
-    powered = clipped((target - freeSpeed) / (inverseMass + softness));
+    if (inverseMass <= 0 || (!cap && !limits)) return 0;
+    powered = cap ? clipped((target - freeSpeed) / (inverseMass + softness)) : 0;
     stop = 0;
     const predicted = freeSpeed + inverseMass * powered;
     const allowed = Math.max(lower, Math.min(upper, predicted));
     if (predicted !== allowed) {
-      if (softness > 0) powered = clipped((target - allowed) / softness);
-      else if (target !== allowed) powered = Math.sign(target - allowed) * cap;
+      if (cap && softness > 0) powered = clipped((target - allowed) / softness);
+      else if (cap && target !== allowed) powered = Math.sign(target - allowed) * cap;
       const total = (allowed - freeSpeed) / inverseMass;
       stop = total - powered;
       // Avoid subtracting a very large stalled motor and stop to integrate.

@@ -125,6 +125,29 @@ For selected joints, `importUrdf(doc, { chronoMotors: ['drive'] })` adopts the a
 
 [Native motor samples](../../functions/tests/fixtures/chrono-urdf-motors.json) use the tool below with zero initial speeds. ChParserURDF's `SetJointActuationType` and `SetMotorFunction` prescribe a ramp of slope 1.25, constant speed 1.25 or constant force or torque 4. Both PhysJS steppers use an effort cap of 800 and compare displacement and velocity at steps 1, 12 and 60. All 27 observations agree within 1e-9 per component. This comparison covers an isolated tool under a constant or ramp input. In contact or under changing loads, a capped discrete drive can depart from Chrono's prescribed motion.
 
+## Single-actuator transmissions
+
+A [reversing gearbox](../../examples/gearbox.urdf) connects one actuator to a revolute joint using ROS Control's `transmission_interface/SimpleTransmission`. The same mapping works for continuous and prismatic joints. For transmission elements a DOM adapter must supply `textContent` on leaf elements. The reduction is required, finite and nonzero. The optional joint offset defaults to zero. The importer rejects duplicate transmission names or actuators and a second drive for the same joint. A transmission uses authored URDF axes and cannot share its joint with `chronoMotors`.
+
+```ts
+import {
+  commandUrdfActuator, getUrdfActuatorCoordinate, importUrdf, step
+} from '@danielsimonjr/physjs';
+
+const text = await (await fetch('/examples/gearbox.urdf')).text();
+const robot = importUrdf(new DOMParser().parseFromString(text, 'application/xml'));
+commandUrdfActuator(robot, 'drive', { mode: 'position', target: 1.25, dt: 0.25 });
+step(robot.world, 0.25);
+console.log(getUrdfActuatorCoordinate(robot, 'drive')); // position 1.25, speed -1
+commandUrdfActuator(robot, 'drive'); // release
+```
+
+For signed reduction n, joint position equals actuator position divided by n plus offset. Divide actuator speed by n and multiply actuator effort by n. This preserves instantaneous power. Effort caps use the absolute reduction. The robot's joint ratings and position stops still apply. `commandUrdfActuator` accepts the same commands as `commandUrdfMotor`, expressed entirely in actuator units. It returns the limited actuator speed or effort. Position requests set a speed for the given interval. Release or update the motor before the next interval.
+
+`robot.transmissions` maps actuator names to bindings. Hardware interface names are metadata. The mapping adds no rotor inertia, backlash, compliance or loss. It is separate from mechanical gear constraints. A serialized rigid scenario retains the physical joint and omits the XML bindings. Retain the bindings separately for controller use. `transmissionToJoint` and `transmissionToActuator` accept a plain `{ reduction, offset }` object and a `{ position, speed, effort }` state.
+
+The [tests](../../functions/tests/urdf.test.ts) use the [ROS Control 0.20.0 C++ implementation](https://github.com/ros-controls/ros_control/blob/0.20.0/transmission_interface/include/transmission_interface/simple_transmission.h) and the [loader convention](https://github.com/ros-controls/ros_control/blob/0.20.0/transmission_interface/src/simple_transmission_loader.cpp). For each reduction 2.5, −4 and 0.2, set the joint offset to 0.375. Transform actuator (1.25, 1.875, −3.25) to joint space and separately transform joint (0.55, −0.75, 1.5) to actuator space. All 18 components match the double-precision samples. Both rigid steppers also exercise speed limits, position tracking and the effort cap on a slider and a hinge. These measurements cover ROS transmission semantics independently of the Chrono motor comparisons below.
+
 ## Reference checks
 
 [Native measurements](../../functions/tests/fixtures/chrono-urdf.json) use [ChParserURDF 10.0.0](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono_parsers/ChParserURDF.cpp) with urdfdom 6.0.1 and ChSystemNSC. Gravity and sleeping were disabled. A 2 kg tool with unit principal moments starts 1 m along local X, with velocity (1, −2, 3) m/s and spin of 1 rad/s about world Z or X. Tests cover the six joint types and an extra continuous joint on a welded adapter. The joint axis is local Z. Slider and hinge stops are −4.5 and 5.
@@ -133,4 +156,4 @@ The [tests](../../functions/tests/urdf.test.ts) compare body and joint counts, p
 
 With the example mesh, Chrono's local collision bounds run from (3, 5, 6) to (4, 6, 7) for both triangles and hulls. Its eight point spheres span −0.002 to 1.002 on each axis. Set `meshPlacement: 'chrono10'` to omit collision mesh scaling and skip the collision origin for point clouds, reproducing these placements. This comparison checks bounds only. Chrono's triangle mesh contact margin, contact manifolds and solver are distinct.
 
-XML visual elements and their rendering materials are ignored. Mimic joints, joint dynamics, transmissions and simulator-specific extensions raise errors. The importer does not expand Xacro or load a controller.
+XML visual elements and their rendering materials are ignored. Mimic joints, joint dynamics, other transmission families and simulator-specific extensions raise errors. The importer does not expand Xacro or load a controller.

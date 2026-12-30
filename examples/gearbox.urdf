@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<robot name="reversing-drive">
+  <link name="base"/>
+  <link name="rotor">
+    <inertial>
+      <mass value="2"/>
+      <inertia ixx="1" ixy="0" ixz="0" iyy="1" iyz="0" izz="1"/>
+    </inertial>
+  </link>
+  <joint name="pivot" type="revolute">
+    <parent link="base"/>
+    <child link="rotor"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-4.5" upper="5" effort="80" velocity="12"/>
+  </joint>
+  <transmission name="gearbox">
+    <type>transmission_interface/SimpleTransmission</type>
+    <joint name="pivot">
+      <hardwareInterface>hardware_interface/PositionJointInterface</hardwareInterface>
+      <offset>0.375</offset>
+    </joint>
+    <actuator name="drive">
+      <mechanicalReduction>-4</mechanicalReduction>
+    </actuator>
+  </transmission>
+</robot>

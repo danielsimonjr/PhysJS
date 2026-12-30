@@ -59,7 +59,11 @@ import type {
   ContactManifold,
   World,
 } from '@danielsimonjr/physjs-core';
-import { setBodyContactRecycling, setContactRecycleDistance } from './collision/recycle';
+import {
+  setBodyContactRecycling,
+  changeBodyRecycling,
+  setContactRecycleDistance,
+} from './collision/recycle';
 import { createRecording, recordFrame } from './diagnostics';
 import { applyAngularImpulse, applyForceAtPoint } from './dynamics/actions';
 import { applyForce, applyTorque } from './dynamics/loads';
@@ -1137,6 +1141,7 @@ function bodyCommand(
   hitSpeedThreshold: number,
   mixed: boolean,
   orderedSweeps: boolean,
+  recycling: boolean,
   islands?: BoxIslands
 ) {
   const planar = world.dims === 2;
@@ -1180,7 +1185,7 @@ function bodyCommand(
     if (islands) return islands.configure(body, undefined, value);
     return setBodySolverOptions(world, body, { sleepLinearSpeed: value, sleepAngularSpeed: value });
   }
-  if (op === (planar ? 0x3a : 0x38)) return setBodyContactRecycling(world, body, r.flag());
+  if (op === (planar ? 0x3a : 0x38)) return changeBodyRecycling(world, body, r.flag(), recycling);
   if (op === 0x20) {
     const pose = massPose(masses.frames.get(body), r.vec(), r.rotation());
     masses.inertia.pending.delete(body);
@@ -1535,7 +1540,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const advance = options.advance ?? step;
   const patches =
     world.dims === 3
-      ? boxPatchMixer(shapeFilters, surfaces, mixed, contacts?.separation?.projected)
+      ? boxPatchMixer(shapeFilters, surfaces, mixed, contacts?.separation)
       : undefined;
   const substep: typeof step = (destination, dt, timing) => {
     if (destination === world && (contacts || mixed)) {
@@ -1544,6 +1549,13 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     }
     if (dt > 0 && (!mixed || passes === 1)) masses.inertia.beforeSubstep(destination, dt);
     const run = dt === 0 ? refreshBoxContacts : advance;
+    const mix = boxMixer(
+      destination,
+      masses.frames,
+      surfaces,
+      options.frictionCallback,
+      options.restitutionCallback
+    );
     run(destination, dt, {
       ...timing,
       ...control.hooks(options.useContactDefaults, mixed ? passes : undefined),
@@ -1581,13 +1593,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         afterFrame + 1,
         mixed
       ),
-      preSolve: boxMixer(
-        destination,
-        masses.frames,
-        surfaces,
-        options.frictionCallback,
-        options.restitutionCallback
-      ),
+      preSolve: contacts?.separation?.mixer(mix) ?? mix,
     });
     if (destination === world) {
       if (mixed && dt > 0) joints.disabledReactions(passes / dt);
@@ -1982,7 +1988,18 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             }
             (contacts ?? stagedContacts)!.beforeTransform(body);
           }
-          bodyCommand(masses, world, body, op, r, hitSpeedThreshold, mixed, orderedSweeps, islands);
+          bodyCommand(
+            masses,
+            world,
+            body,
+            op,
+            r,
+            hitSpeedThreshold,
+            mixed,
+            orderedSweeps,
+            recycling,
+            islands
+          );
           islands?.observe(body, id);
           awake?.update(body);
           if (op === 0x20) discovery?.body(body, 'shift');

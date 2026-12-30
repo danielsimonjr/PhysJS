@@ -39,11 +39,22 @@ export function getContactRecycleDistance(world: World): number {
 
 /** Per-body permission, independent of the global threshold. Applies on the next detection. */
 export function setBodyContactRecycling(world: World, body: BodyHandle, enabled: boolean) {
+  changeBodyRecycling(world, body, enabled, false);
+}
+
+/** A recorded body switch can affect only future broadphase allocations. */
+export function changeBodyRecycling(
+  world: World,
+  body: BodyHandle,
+  enabled: boolean,
+  retain: boolean
+) {
   requireSlot(world.bodies, body);
   if (typeof enabled !== 'boolean') throw new TypeError('expected a boolean recycling flag');
   if (enabled) world.solver.freshContacts?.delete(body);
   else {
     (world.solver.freshContacts ??= new Map()).set(body, true);
+    if (retain) return;
     for (const [key, entry] of world.solver.manifolds ?? [])
       if (entry.manifold.bodyA === body || entry.manifold.bodyB === body)
         world.solver.manifolds!.delete(key);

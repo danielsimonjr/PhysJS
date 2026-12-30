@@ -164,6 +164,7 @@ export function sweepAndPrune(
 export interface RetainedPairs {
   /** Optional ordered replay of solved contacts beyond the ordinary margin. */
   readonly separation?: {
+    enabled(a: ColliderHandle, b: ColliderHandle): boolean | undefined;
     update(contacts: ContactManifold[], next: Map<string, CachedManifold>): number;
   };
   policy(a: ColliderHandle, b: ColliderHandle): boolean | undefined;

@@ -3,6 +3,7 @@
 import {
   SOLVER_DEFAULTS,
   type CachedImpulse,
+  type ColliderHandle,
   type CachedManifold,
   type ColliderRecord,
   type ContactManifold,
@@ -12,7 +13,7 @@ import {
 import { bodyPose, directionToWorld, type Pose } from './collision/pose';
 import { getContactRecycleDistance } from './collision/recycle';
 import { add, dot, length, scale, sub, type Vec } from './collision/vector';
-import { pairKey } from './dynamics/solver';
+import { pairKey, material, type ContactMaterial } from './dynamics/solver';
 
 function convex(c: ColliderRecord) {
   if (c.sensor || c.oneSided || c.fixInternalEdges || c.voxel || c.contactSkin) return false;
@@ -44,9 +45,6 @@ export function seedBoxManifold(
   baseDepth: (index: number) => number
 ) {
   if (
-    !getContactRecycleDistance(world) ||
-    world.solver.freshContacts?.has(pair.bodyA) ||
-    world.solver.freshContacts?.has(pair.bodyB) ||
     !convex(world.colliders.byHandle.get(pair.colliderA)!) ||
     !convex(world.colliders.byHandle.get(pair.colliderB)!)
   )
@@ -82,19 +80,23 @@ function translation(pose: Pose, old: Vec) {
 
 // Require axial separation. A turn or a sideways slide can change the
 // supporting face of a thin solid and must use the fresh geometry.
-function project(world: World, cached: CachedManifold, limit: number): ContactManifold | undefined {
+function project(
+  world: World,
+  cached: CachedManifold,
+  limit: number,
+  fresh?: ContactManifold
+): ContactManifold | undefined {
   const m = cached.manifold;
   const a = translation(bodyPose(world, m.bodyA), cached.poseA);
   const b = translation(bodyPose(world, m.bodyB), cached.poseB);
   if (!a || !b) return;
   const delta = sub(b, a);
   const travel = dot(delta, m.normal);
-  if (
-    length(delta) >= limit ||
-    length(sub(delta, scale(m.normal, travel))) > 1e-7 ||
-    m.points.some((p) => p.depth >= travel)
-  )
-    return;
+  if (length(delta) >= limit || length(sub(delta, scale(m.normal, travel))) > 1e-7) return;
+  // Inside the usual margin use freshly computed positions. Only the
+  // material and reference poses need to persist through small motion.
+  if (fresh) return dot(fresh.normal, m.normal) > 0.999999 ? fresh : undefined;
+  if (m.points.some((p) => p.depth >= travel)) return;
   const shift = scale(add(a, b), 0.5);
   return {
     ...m,
@@ -105,13 +107,100 @@ function project(world: World, cached: CachedManifold, limit: number): ContactMa
   };
 }
 
+/** Effective, mixed coefficients at the last narrowphase refresh.
+ * A native image stores rolling friction as a length, already scaled by radius. */
+export interface BoxContactMaterial {
+  readonly friction: number;
+  readonly restitution: number;
+  readonly rollingFriction?: number;
+  readonly rollingResistance?: number;
+  readonly relativeSurfaceVelocity?: readonly number[];
+}
+
+export function checkedContactMaterial(
+  world: World,
+  value: BoxContactMaterial
+): BoxContactMaterial {
+  const {
+    friction,
+    restitution,
+    rollingResistance,
+    rollingFriction,
+    relativeSurfaceVelocity: velocity,
+  } = value;
+  const rolling = rollingFriction ?? rollingResistance;
+  if (
+    !Number.isFinite(friction) ||
+    friction < 0 ||
+    !Number.isFinite(restitution) ||
+    restitution < 0 ||
+    restitution > 1 ||
+    rolling === undefined ||
+    !Number.isFinite(rolling) ||
+    rolling < 0 ||
+    (rollingFriction !== undefined && rollingResistance !== undefined) ||
+    (velocity !== undefined &&
+      (!Array.isArray(velocity) ||
+        velocity.length !== world.dims ||
+        !Array.from(velocity).every(Number.isFinite)))
+  )
+    throw new RangeError('invalid Box contact material');
+  return Object.freeze({
+    friction,
+    restitution,
+    ...(rollingFriction !== undefined ? { rollingFriction } : { rollingResistance: rolling }),
+    ...(velocity && { relativeSurfaceVelocity: Object.freeze([...velocity]) }),
+  });
+}
+
 /** Keep a previously solved convex contact during a short separation.
  * No unallocated or rejected pair is allowed into the narrowphase. */
 export class BoxSeparation {
   readonly surviving = new Set<string>();
   readonly projected = new Set<ContactManifold>();
 
-  constructor(private readonly world: World) {}
+  readonly materials = new Map<string, BoxContactMaterial>();
+  constructor(
+    private readonly world: World,
+    private readonly permission: (key: string) => boolean | undefined
+  ) {}
+
+  enabled(a: ColliderHandle, b: ColliderHandle) {
+    return this.permission(a + ':' + b);
+  }
+  prepare() {
+    this.projected.clear();
+    for (const key of this.materials.keys())
+      if (!this.surviving.has(key)) this.materials.delete(key);
+  }
+  mixer(mix: (m: ContactManifold) => ContactMaterial | undefined) {
+    const { world } = this;
+    return (m: ContactManifold) => {
+      const key = pairKey(m);
+      if (this.projected.has(m)) {
+        const held = this.materials.get(key);
+        if (held) return held;
+      }
+      const next = mix(m);
+      if (
+        this.permission(key) &&
+        convex(world.colliders.byHandle.get(m.colliderA)!) &&
+        convex(world.colliders.byHandle.get(m.colliderB)!)
+      )
+        this.materials.set(
+          key,
+          checkedContactMaterial(world, {
+            friction: material(world, m, 'friction', next),
+            restitution: material(world, m, 'restitution', next),
+            rollingResistance: material(world, m, 'rollingResistance', next),
+            ...(next?.relativeSurfaceVelocity && {
+              relativeSurfaceVelocity: next.relativeSurfaceVelocity,
+            }),
+          })
+        );
+      return next;
+    };
+  }
 
   update(contacts: ContactManifold[], next: Map<string, CachedManifold>) {
     const { world } = this;
@@ -125,25 +214,21 @@ export class BoxSeparation {
     const byPair = new Map(contacts.map((m) => [pairKey(m), m]));
     let added = 0;
     for (const [key, old] of solver.manifolds) {
-      const { colliderA: a, colliderB: b, bodyA, bodyB } = old.manifold;
+      const { colliderA: a, colliderB: b } = old.manifold;
       if (
         !this.surviving.has(key) ||
         !graph.colors.has('c' + a + ',' + b) ||
-        solver.freshContacts?.has(bodyA) ||
-        solver.freshContacts?.has(bodyB) ||
         !convex(colliders.byHandle.get(a)!) ||
         !convex(colliders.byHandle.get(b)!)
       )
         continue;
       const current = byPair.get(key);
-      if (current?.points.some((p) => p.depth >= 0)) continue;
-      const held = project(world, old, limit);
+      const held = project(world, old, limit, current);
       if (!held) continue;
-      if (current && dot(current.normal, held.normal) < 0.999999) continue;
       // Keep the last clip as reference. Replacing it on every frame
       // would allow unbounded drift through a series of small moves.
       next.set(key, old);
-      this.projected.add(current ?? held);
+      this.projected.add(held);
       if (!current) {
         contacts.push(held);
         added++;

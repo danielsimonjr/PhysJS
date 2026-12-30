@@ -4,6 +4,8 @@ A clamp that prevents the flanges of an I-beam moving axially can make the beam 
 
 Run [the steel I-beam example](../../examples/warping-frame.ts) with `bun examples/warping-frame.ts` after building. For a 2 m beam with 100 N m at the tip, free warping gives 0.03045809 rad. Restraining root warping gives 0.01943208 rad with twelve elements. The closed-form value is 0.01943210 rad. At the root the equilibrated bimoment is 72.40 N m². The interpolated warping stress at the selected flange tip is 21.63 MPa. Refine near the restraint when local stress matters.
 
+For axial shortening and nonlinear torsional stiffening with a restrained sectorial mode, see [Wagner frames](WAGNER_FRAMES.md).
+
 See [coupled warping](FPM_WARPING.md) for general tapered six-channel stiffness and inertia matrices and their interaction with restrained torsion.
 
 ## Defining the model

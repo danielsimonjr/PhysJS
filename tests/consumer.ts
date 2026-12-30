@@ -107,6 +107,16 @@ import {
   type SoftSpring,
   type SoftMesh,
   type SoftBody,
+  type SoftCluster,
+  type SoftClusterMaterial,
+  setSoftClusterMaterial,
+  softCellPlasticDeformation,
+  type BoxContinuousImpact,
+  type VehicleMacPhersonOptions,
+  type VehiclePitmanOptions,
+  createSparseAncfShell,
+  ancfShellPoint,
+  ancfShellResultant,
   type SoftElasticity,
   type SoftElasticReport,
   type BoxContactEvent,
@@ -1015,3 +1025,13 @@ export function inspectElasticity(
 export type OrderedTransition = BoxContactEvent;
 export const loadedShell = triangleShellLoadResponse;
 export type ThreeLinkRear = VehicleThreeLinkAxleOptions;
+
+export function assignRegion(c: SoftCluster, material: SoftClusterMaterial, index: number) {
+  setSoftClusterMaterial(c, material);
+  return softCellPlasticDeformation(c.body, index);
+}
+export function impactIndices(hit: BoxContinuousImpact) {
+  return [hit.childIndexA, hit.childIndexB, hit.triangleIndexA, hit.triangleIndexB];
+}
+export type FrontAssembly = [VehicleMacPhersonOptions, VehiclePitmanOptions];
+export const laminatedPanel = { createSparseAncfShell, ancfShellPoint, ancfShellResultant };

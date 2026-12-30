@@ -538,6 +538,22 @@ for (const child of scenarioSoftPieces(scene, 'line')) {
 
 `bodyNames` maps indices in the step report to the names at entry. Each entry of `divisions` contains a parent and the pieces it produced. The piece with the greatest original segment length, triangle area or tetrahedral volume keeps the original name. The lowest original particle index breaks ties. Disconnected regions outside the fracture stay with the parent. The remaining names have the form `line#1`, `line#2` and so on, skipping names already in use. The names, local index maps in the report and the original particle handles allow loads to follow the detached material. Checkpoints preserve the immediate parent and the order of the children across repeated splits. Existing calls to `separateScenarioSoftBody` keep their explicit names and descending mass order.
 
-The wrapper promotes material-preserving tears. Destructive spring removal and cuts performed between steps still need explicit separation. A named skin or cluster keeps the old indexing and shared owner. Such bodies appear in `retained`. Avoid reusing external particle indices or unnamed bindings across a division.
+The wrapper promotes material-preserving tears. Destructive spring removal and cuts performed between steps still need explicit separation. By default, bodies with named skins or clusters keep the previous indexing and a shared owner. See [cluster transfer](#transferring-named-clusters) for an optional mode. Such bodies appear in `retained`. Avoid reusing external particle indices or unnamed bindings across a division.
 
 [Rapier 0.21.0 ownership tests](../../functions/tests/soft-owners.test.ts) use 576 strands in two and three dimensions. Both steppers matched the owner and particle order of all 1,512 pieces. Ordering by mass would select a different owner in 140 cases. Unequal incident lengths also change the mass split at a torn vertex. The largest mass difference after length weighting was 2.73 × 10⁻⁷ kg. Separate tests exercise untouched regions, an attached cluster, repeated transfers and a binary restart after a child separates.
+
+### Transferring named clusters
+
+Pass `splitClusters: true` to `stepScenarioSoftBodies` to move named particle selections with disconnected fragments. All copies inherit the source particle's membership, including overlapping selections. The solver separates the connected regions of each selection reached by the tear and then partitions any remaining selection that spans multiple bodies. The heaviest part keeps the cluster name. The original body can keep a different part because its name follows rest measure.
+
+```ts
+const result = stepScenarioSoftBodies(scene, 1 / 120, { splitClusters: true });
+for (const { source, id, owner, particles } of result.clusterPieces) {
+  const cluster = scene.softClusters.get(id)!;
+  console.log(source, id, owner, particles, cluster.mass);
+}
+```
+
+Reacquire the selection by name after a transfer. The original frozen cluster object is retired, even if its name stays in use. A new selection inherits the live shape-matching coefficients. Its center and mass are evaluated on its own material. Checkpoints reconstruct the transfers in sequence. A bound skin, mesh slots or a named cluster joint still keeps the body on the shared path, listed in `retained`. When the option is absent, all bodies with named clusters use that path.
+
+The [cluster ownership tests](../../functions/tests/soft-cluster-owners.test.ts) exercise 288 Rapier 0.21.0 strand fractures in both dimensions. They include overlapping selections, disconnected tips, pins, four mass distributions and multiple simultaneous marks. Across 4,288 resulting selections the two steppers matched every owner and local particle set. The retained selection moved to a child in 644 cases. The comparison follows identities through the native proxy report. PhysJS uses scenario names and allocates no independent rigid proxy for a selection.

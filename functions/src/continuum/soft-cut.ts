@@ -12,7 +12,7 @@ export interface SoftTear {
   readonly topologyVersion: number;
 }
 
-function components(s: SoftBody) {
+function components(s: SoftBody, selection?: ReadonlySet<number>) {
   const id = s.particles.map((_, i) => i);
   function root(i: number) {
     while (id[i] !== i) {
@@ -21,15 +21,21 @@ function components(s: SoftBody) {
     }
     return i;
   }
-  for (const e of s.edges) if (e.active && !e.bend) id[root(e.b)] = root(e.a);
+  for (const e of s.edges)
+    if (e.active && !e.bend && (!selection || (selection.has(e.a) && selection.has(e.b))))
+      id[root(e.b)] = root(e.a);
   return root;
 }
 
 /** Structural components as particle indices. Cuts preserve all original handles and masses. */
 export function softPieces(s: SoftBody): number[][] {
-  const root = components(s),
+  return selectionComponents(s);
+}
+export function selectionComponents(s: SoftBody, selection?: ReadonlySet<number>) {
+  const root = components(s, selection),
     groups = new Map<number, number[]>();
   for (let i = 0; i < s.particles.length; i++) {
+    if (selection && !selection.has(i)) continue;
     const key = root(i);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(i);

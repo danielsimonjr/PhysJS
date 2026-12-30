@@ -2,10 +2,12 @@
 import type { BodyHandle, JointAxisControl, NumericInput } from '@danielsimonjr/physjs-core';
 import { fields } from './continuum/common';
 import type { SoftSpring } from './continuum/soft-mesh';
+import { clusterFragments, type Copy } from './continuum/soft-cluster-pieces';
 import type { SoftBody } from './continuum/soft-body';
 import type { DirectSkinOptions, SoftSkinOptions } from './continuum/soft-binding';
 import {
   addSoftCluster,
+  removeSoftCluster,
   addSoftClusterMesh,
   removeSoftClusterMesh,
   setSoftClusterMeshEnabled,
@@ -67,6 +69,86 @@ interface Binding {
 // A body can own several selections and a selection can own multiple
 // indistinguishable meshes. Check identity independently of the slot count.
 const bindings = new WeakMap<SoftCluster, Binding>();
+const children = new WeakMap<LoadedScenario, string[]>();
+
+export interface ScenarioClusterPiece {
+  readonly source: string;
+  readonly id: string;
+  readonly owner: string;
+  readonly particles: readonly number[];
+}
+
+export function mayTransferClusters(scene: LoadedScenario, body: SoftBody) {
+  for (const cluster of scene.softClusters.values()) {
+    if (cluster.body !== body) continue;
+    if (softClusterMeshes(cluster).length) return false;
+    for (const joint of scene.softClusterJoints.values())
+      if (joint.cluster === cluster || joint.target === cluster) return false;
+  }
+  return true;
+}
+
+export function planClusterTransfer(
+  scene: LoadedScenario,
+  body: SoftBody,
+  owners: string[],
+  groups: number[][],
+  copies: readonly Copy[]
+) {
+  if (
+    !Array.isArray(copies) ||
+    !copies.length ||
+    copies.length >= body.particles.length ||
+    copies.some(
+      (pair, i) =>
+        !Array.isArray(pair) ||
+        pair.length !== 2 ||
+        !Number.isSafeInteger(pair[0]) ||
+        pair[0] < 0 ||
+        pair[0] >= pair[1] ||
+        pair[1] !== body.particles.length - copies.length + i
+    )
+  )
+    throw new RangeError('invalid cluster copy history');
+  const reserved = new Set(scene.softClusters.keys());
+  const fragments: ScenarioClusterPiece[] = [];
+  const assignments = [...scene.softClusters].flatMap(([source, old]) => {
+    if (old.body !== body) return [];
+    const { binding } = named(scene, source);
+    const spring = getSoftClusterShapeMatching(old);
+    let n = 1;
+    const pieces = clusterFragments(body, old.particles, copies, groups).map(
+      ({ owner, particles }, k) => {
+        let id = source;
+        if (k) {
+          while (reserved.has(source + '#' + n)) n++;
+          id = source + '#' + n++;
+          reserved.add(id);
+        }
+        const row = { source, id, owner: owners[owner]!, particles };
+        fragments.push(row);
+        return row;
+      }
+    );
+    return [{ old, binding, spring, pieces } as const];
+  });
+  return () => {
+    const list = children.get(scene) ?? [];
+    for (const { old, binding, spring, pieces } of assignments) {
+      removeSoftCluster(old);
+      for (const { source, id, owner, particles } of pieces) {
+        const cluster = addSoftCluster(scene.softBodies.get(owner)!, particles);
+        if (spring) setSoftClusterShapeMatching(cluster, spring);
+        const definition = source === id ? binding.definition : JSON.stringify(id);
+        bindings.set(cluster, { id, owner, definition, indices: new Map() });
+        if (id !== source) list.push(id);
+        if (scene.softClusters instanceof Map) scene.softClusters.set(id, cluster);
+      }
+    }
+    children.set(scene, list);
+    return fragments;
+  };
+}
 
 /** Create the cluster and its meshes on the specified soft body. */
 export function instantiateSoftCluster(
@@ -142,14 +224,18 @@ interface History {
 /** Collect cluster state for a scenario checkpoint. */
 export function packSoftClusters(scene: LoadedScenario) {
   const specs = scene.scenario.softClusters ?? [];
-  if (specs.length !== scene.softClusters.size)
+  const generated = children.get(scene) ?? [];
+  if (specs.length + generated.length !== scene.softClusters.size)
     throw new RangeError('checkpoint soft cluster count mismatch');
   const states = new Map<string, History>();
   for (const [id, cluster] of scene.softClusters) {
     const { binding, slots } = named(scene, id);
     // Stable order matters for the contact report's cluster and mesh indices.
     if (
-      binding.definition !== JSON.stringify(specs[states.size]) ||
+      binding.definition !==
+        JSON.stringify(
+          states.size < specs.length ? specs[states.size] : generated[states.size - specs.length]
+        ) ||
       slots.length !== binding.indices.size
     )
       throw new RangeError('checkpoint soft cluster bindings changed');

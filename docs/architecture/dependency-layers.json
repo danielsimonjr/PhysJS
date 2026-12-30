@@ -3203,6 +3203,19 @@
             "typeOnly": true
           },
           {
+            "file": "./dynamics/box-topology",
+            "imports": [
+              "orderedBoxJoints"
+            ]
+          },
+          {
+            "file": "./box-contact-events",
+            "imports": [
+              "BoxContactEvents"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./dynamics/solver",
             "imports": [
               "pairKey"
@@ -24754,7 +24767,7 @@
         ]
       },
       "functions/src/continuum/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 153 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 154 symbols)",
         "externalDependencies": [
           {
             "package": "yaml",
@@ -25149,6 +25162,23 @@
           },
           {
             "file": "./warping-frame",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./wagner-frame",
+            "imports": [
+              "createWagnerFrame",
+              "createSparseWagnerFrame",
+              "WagnerFrame",
+              "SparseWagnerFrame",
+              "WagnerFrameOptions"
+            ]
+          },
+          {
+            "file": "./wagner-frame",
             "imports": [
               "*"
             ],
@@ -25612,6 +25642,7 @@
           "SparseModeOptions",
           "SparseModeReport",
           "* from ./warping-frame",
+          "* from ./wagner-frame",
           "createFluid",
           "stepFluid",
           "fluidTimeStep",
@@ -29581,6 +29612,7 @@
           {
             "file": "./soft-overlap",
             "imports": [
+              "Polytope",
               "Shell"
             ],
             "typeOnly": true
@@ -29594,9 +29626,11 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "polytopeDepth",
           "overlapPatch"
         ],
         "functions": [
+          "polytopeDepth",
           "overlapPatch"
         ]
       },
@@ -30236,6 +30270,7 @@
             "imports": [
               "neg",
               "dot",
+              "length",
               "sub",
               "unit"
             ]
@@ -30279,6 +30314,13 @@
               "planeIntersection",
               "Polytope",
               "Shell"
+            ]
+          },
+          {
+            "file": "./soft-overlap-patch",
+            "imports": [
+              "overlapPatch",
+              "polytopeDepth"
             ]
           },
           {
@@ -33707,6 +33749,120 @@
           "sparseTriangleShellModes"
         ]
       },
+      "functions/src/continuum/wagner-frame.ts": {
+        "description": "Restrained torsion with Wagner stretching. The ordinary Vlasov operator",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "finite",
+              "scalar"
+            ]
+          },
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./linear",
+            "imports": [
+              "product"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "denseTangent",
+              "sparseTangent",
+              "SpatialAdd",
+              "SparseSpatialSolverOptions"
+            ]
+          },
+          {
+            "file": "./sparse-lu",
+            "imports": [
+              "solveSparseLU"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "solveNonlinear",
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./solid",
+            "imports": [
+              "SolidSolverOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./warping-fpm",
+            "imports": [
+              "shapes",
+              "torsion"
+            ]
+          },
+          {
+            "file": "./warping-frame",
+            "imports": [
+              "createSparseWarpingFrame",
+              "warpingFrameSection",
+              "setWarpingFrameLoads",
+              "WarpingBeamElement",
+              "WarpingFrameNode",
+              "WarpingFrameOptions",
+              "WarpingLineLoads",
+              "SparseWarpingFrame",
+              "WarpingSectionResult"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "createWagnerFrame",
+          "createSparseWagnerFrame",
+          "wagnerFrameResponse",
+          "sparseWagnerFrameResponse",
+          "wagnerFrameEnergy",
+          "solveWagnerFrame",
+          "solveSparseWagnerFrame",
+          "stepWagnerFrame",
+          "stepSparseWagnerFrame",
+          "setWagnerFrameLoads",
+          "wagnerFrameForces",
+          "wagnerFrameSection"
+        ],
+        "interfaces": [
+          "WagnerBeamElement",
+          "WagnerFrameNode",
+          "WagnerFrameOptions",
+          "WagnerFrame",
+          "SparseWagnerFrame",
+          "WagnerSectionResult"
+        ],
+        "functions": [
+          "createWagnerFrame",
+          "createSparseWagnerFrame",
+          "wagnerFrameResponse",
+          "sparseWagnerFrameResponse",
+          "wagnerFrameEnergy",
+          "solveWagnerFrame",
+          "solveSparseWagnerFrame",
+          "stepWagnerFrame",
+          "stepSparseWagnerFrame",
+          "setWagnerFrameLoads",
+          "wagnerFrameForces",
+          "wagnerFrameSection"
+        ]
+      },
       "functions/src/continuum/warping-fpm.ts": {
         "description": "Mixed Vlasov\u2013Timoshenko element. For prescribed cubic twist, equilibrate",
         "externalDependencies": [
@@ -34399,6 +34555,7 @@
           "dropBoxProxies",
           "removeBoxConnection",
           "editBoxConnection",
+          "orderedBoxJoints",
           "reconnectBoxJoints"
         ],
         "functions": [
@@ -34407,6 +34564,7 @@
           "dropBoxProxies",
           "removeBoxConnection",
           "editBoxConnection",
+          "orderedBoxJoints",
           "reconnectBoxJoints"
         ],
         "constants": [
@@ -44551,6 +44709,7 @@
         "functions/src/continuum/triangle-boundary.ts",
         "functions/src/continuum/triangle-curvature.ts",
         "functions/src/continuum/triangle-shell.ts",
+        "functions/src/continuum/wagner-frame.ts",
         "functions/src/continuum/warping-fpm.ts",
         "functions/src/continuum/warping-frame.ts",
         "functions/src/continuum/webgpu.ts"

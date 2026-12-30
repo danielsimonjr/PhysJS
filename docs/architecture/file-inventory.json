@@ -1,27 +1,27 @@
 {
-  "totalFiles": 1121,
+  "totalFiles": 1126,
   "byDisposition": {
-    "reachable": 464,
+    "reachable": 465,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 523,
+    "test": 526,
     "tool": 4,
     "config": 5,
     "bench": 0,
-    "example": 117
+    "example": 118
   },
   "byArea": {
-    "src": 472,
-    "tests": 523,
+    "src": 473,
+    "tests": 526,
     "config": 5,
-    "examples": 117,
+    "examples": 118,
     "tools": 4
   },
   "byPackage": {
-    "(root)": 134,
+    "(root)": 135,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 960
+    "@danielsimonjr/physjs": 964
   },
   "files": [
     {
@@ -1033,6 +1033,13 @@
       "loc": 71
     },
     {
+      "file": "examples/wagner-frame.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 49
+    },
+    {
       "file": "examples/warping-frame.ts",
       "package": "(root)",
       "area": "examples",
@@ -1191,7 +1198,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 668
+      "loc": 730
     },
     {
       "file": "functions/src/box-joint-image.ts",
@@ -1275,7 +1282,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 2368
+      "loc": 2375
     },
     {
       "file": "functions/src/box-recycle.ts",
@@ -2150,7 +2157,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 442
+      "loc": 460
     },
     {
       "file": "functions/src/continuum/laminate.ts",
@@ -2444,7 +2451,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 215
+      "loc": 216
     },
     {
       "file": "functions/src/continuum/soft-cut.ts",
@@ -2549,7 +2556,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 97
+      "loc": 106
     },
     {
       "file": "functions/src/continuum/soft-overlap.ts",
@@ -2605,14 +2612,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 394
+      "loc": 379
     },
     {
       "file": "functions/src/continuum/soft-rigid-overlap.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 142
+      "loc": 179
     },
     {
       "file": "functions/src/continuum/soft-rope-split.ts",
@@ -2647,14 +2654,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 765
+      "loc": 766
     },
     {
       "file": "functions/src/continuum/soft-surface.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 605
+      "loc": 648
     },
     {
       "file": "functions/src/continuum/soft-volume.ts",
@@ -2825,6 +2832,13 @@
       "loc": 740
     },
     {
+      "file": "functions/src/continuum/wagner-frame.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 366
+    },
+    {
       "file": "functions/src/continuum/warping-fpm.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
@@ -2892,7 +2906,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 204
+      "loc": 210
     },
     {
       "file": "functions/src/dynamics/contact-response.ts",
@@ -4587,6 +4601,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 294
+    },
+    {
+      "file": "functions/tests/box-body-wake.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 134
     },
     {
       "file": "functions/tests/box-body.test.ts",
@@ -6955,6 +6976,13 @@
       "loc": 195
     },
     {
+      "file": "functions/tests/soft-rigid-patch.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 197
+    },
+    {
       "file": "functions/tests/soft-rope-split.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -7702,6 +7730,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 485
+    },
+    {
+      "file": "functions/tests/wagner-frame.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 302
     },
     {
       "file": "functions/tests/warping-frame.test.ts",

@@ -44,7 +44,7 @@ The codebase is organized into the following modules:
 - **core/types**: 9 files
 - **functions**: 124 files
 - **functions/collision**: 54 files
-- **functions/continuum**: 158 files
+- **functions/continuum**: 159 files
 - **functions/dynamics**: 24 files
 - **functions/fmi**: 16 files
 - **functions/joints**: 16 files
@@ -1019,6 +1019,8 @@ The codebase is organized into the following modules:
 | File | Imports | Type |
 |------|---------|------|
 | `./box-awake` | `AwakeOrder` | Import (type-only) |
+| `./dynamics/box-topology` | `orderedBoxJoints` | Import |
+| `./box-contact-events` | `BoxContactEvents` | Import (type-only) |
 | `./dynamics/solver` | `pairKey` | Import |
 | `./box-mass` | `getBoxBodyPose, BoxBodyFrame` | Import |
 | `./box-sleep-motion` | `BoxSleepMotion` | Import |
@@ -6576,7 +6578,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/continuum/index.ts` - Package entry point for @danielsimonjr/physjs (re-exports 153 symbols)
+### `functions/src/continuum/index.ts` - Package entry point for @danielsimonjr/physjs (re-exports 154 symbols)
 
 **External Dependencies:**
 | Package | Import |
@@ -6631,6 +6633,8 @@ The codebase is organized into the following modules:
 | `./sparse-modes` | `sparseStructureModes, SparseModeError, SparseModeOptions, SparseModeReport` | Re-export |
 | `./warping-frame` | `createWarpingFrame, createSparseWarpingFrame, WarpingFrame, SparseWarpingFrame, WarpingFrameInput` | Import |
 | `./warping-frame` | `*` | Re-export |
+| `./wagner-frame` | `createWagnerFrame, createSparseWagnerFrame, WagnerFrame, SparseWagnerFrame, WagnerFrameOptions` | Import |
+| `./wagner-frame` | `*` | Re-export |
 | `./fluid` | `createFluid, stepFluid, fluidTimeStep, Fluid, FluidOptions, FluidBounds` | Re-export |
 | `./coupling` | `coupleFluid` | Re-export |
 | `./soft-mesh` | `*` | Re-export |
@@ -6676,29 +6680,29 @@ The codebase is organized into the following modules:
   ShellResponse, LayeredShellElement, ShellLayer, ShellLayerFace, ShellLayerResponse,
   * from ./granular, * from ./peridynamics, * from ./solid, * from ./frame, * from ./structure,
   * from ./thermal, * from ./electrostatic, * from ./thermoelastic, sparseStructureModes,
-  SparseModeError, SparseModeOptions, SparseModeReport, * from ./warping-frame, createFluid,
-  stepFluid, fluidTimeStep, Fluid, FluidOptions, FluidBounds, coupleFluid, * from ./soft-mesh,
-  * from ./soft-body, * from ./soft-particle-loads, isSoftBodySleeping, wakeSoftBody,
-  softCellPlasticDeformation, setSoftElasticity, softCellResponse, SoftElasticity, SoftElasticReport,
-  SoftTear, softPieces, tearSoftEdges, cutSoftBody, softBlade, separateSoftPieces, SoftPiece,
-  fractureSoftCell, SoftFractureOptions, splitSoftCells, SoftCellSplit, setPendingSoftTears,
-  getPendingSoftTears, SoftTearRequest, SoftRopeFractureOptions, splitSoftRope, SoftRopeSplit,
-  * from ./soft-step, bindSoftSkin, refineSoftSurface, SoftSkin, SoftSkinOptions, DirectSkinOptions,
-  updateSoftSkin, sampleSoftSkin, softSkinVertex, applySoftSkinImpulse, applySoftSkinForce,
-  SoftSkinPoint, SoftSkinBuffers, raycastSoftSkin, projectSoftSkin, SoftSkinHit, SoftSkinProjection,
-  SoftCluster, SoftClusterMeshOptions, SoftClusterMesh, isSoftClusterLive, addSoftCluster,
-  removeSoftCluster, SoftClusterMaterial, setSoftClusterMaterial, setSoftClusterShapeMatching,
-  getSoftClusterShapeMatching, softClusterState, setSoftClusterPinned, setSoftClusterTarget,
-  addSoftClusterMesh, softClusterMeshes, setSoftClusterMeshEnabled, removeSoftClusterMesh,
-  softClusterReaction, addSoftClusterProxy, removeSoftClusterProxy, syncSoftClusterProxy,
-  getSoftClusterProxy, softClusterFrame, softClusterMotion, applySoftClusterImpulse,
-  applySoftClusterAngularImpulse, applySoftClusterForce, applySoftClusterTorque, addSoftClusterJoint,
-  getSoftClusterJointControl, getSoftClusterJointState, restoreSoftClusterJointState,
-  SoftClusterJointState, setSoftClusterJointMotor, setSoftClusterJointLimits, removeSoftClusterJoint,
-  isSoftClusterJointLive, SoftClusterJoint, SoftClusterJointOptions, SoftClusterAxisReaction,
-  SoftClusterJointReaction, SoftClusterJointSide, createFluidMarkers, FluidMarkerShape,
-  createFluidCoupling, stepCoupledFluid, FluidCoupling, FluidBoundary, FluidCouplingReport,
-  FluidBoundaryLoad, * from ./shell-coupling
+  SparseModeError, SparseModeOptions, SparseModeReport, * from ./warping-frame, * from ./wagner-frame,
+  createFluid, stepFluid, fluidTimeStep, Fluid, FluidOptions, FluidBounds, coupleFluid,
+  * from ./soft-mesh, * from ./soft-body, * from ./soft-particle-loads, isSoftBodySleeping,
+  wakeSoftBody, softCellPlasticDeformation, setSoftElasticity, softCellResponse, SoftElasticity,
+  SoftElasticReport, SoftTear, softPieces, tearSoftEdges, cutSoftBody, softBlade, separateSoftPieces,
+  SoftPiece, fractureSoftCell, SoftFractureOptions, splitSoftCells, SoftCellSplit,
+  setPendingSoftTears, getPendingSoftTears, SoftTearRequest, SoftRopeFractureOptions, splitSoftRope,
+  SoftRopeSplit, * from ./soft-step, bindSoftSkin, refineSoftSurface, SoftSkin, SoftSkinOptions,
+  DirectSkinOptions, updateSoftSkin, sampleSoftSkin, softSkinVertex, applySoftSkinImpulse,
+  applySoftSkinForce, SoftSkinPoint, SoftSkinBuffers, raycastSoftSkin, projectSoftSkin, SoftSkinHit,
+  SoftSkinProjection, SoftCluster, SoftClusterMeshOptions, SoftClusterMesh, isSoftClusterLive,
+  addSoftCluster, removeSoftCluster, SoftClusterMaterial, setSoftClusterMaterial,
+  setSoftClusterShapeMatching, getSoftClusterShapeMatching, softClusterState, setSoftClusterPinned,
+  setSoftClusterTarget, addSoftClusterMesh, softClusterMeshes, setSoftClusterMeshEnabled,
+  removeSoftClusterMesh, softClusterReaction, addSoftClusterProxy, removeSoftClusterProxy,
+  syncSoftClusterProxy, getSoftClusterProxy, softClusterFrame, softClusterMotion,
+  applySoftClusterImpulse, applySoftClusterAngularImpulse, applySoftClusterForce,
+  applySoftClusterTorque, addSoftClusterJoint, getSoftClusterJointControl, getSoftClusterJointState,
+  restoreSoftClusterJointState, SoftClusterJointState, setSoftClusterJointMotor,
+  setSoftClusterJointLimits, removeSoftClusterJoint, isSoftClusterJointLive, SoftClusterJoint,
+  SoftClusterJointOptions, SoftClusterAxisReaction, SoftClusterJointReaction, SoftClusterJointSide,
+  createFluidMarkers, FluidMarkerShape, createFluidCoupling, stepCoupledFluid, FluidCoupling,
+  FluidBoundary, FluidCouplingReport, FluidBoundaryLoad, * from ./shell-coupling
   ```
 
 
@@ -7903,11 +7907,11 @@ The codebase is organized into the following modules:
 | File | Imports | Type |
 |------|---------|------|
 | `../collision/vector` | `add, cross, dot, length, scale, sub, unit` | Import |
-| `./soft-overlap` | `Shell` | Import (type-only) |
+| `./soft-overlap` | `Polytope, Shell` | Import (type-only) |
 | `./soft-skin-query` | `nearest` | Import |
 
 **Exports:**
-- Functions: `overlapPatch`
+- Functions: `polytopeDepth`, `overlapPatch`
 
 ---
 
@@ -8103,13 +8107,14 @@ The codebase is organized into the following modules:
 | `../collision/half-space` | `isHalfSpace, planeAt, touchesPlane` | Import |
 | `../collision/pose` | `pointToWorld, Pose` | Import |
 | `../collision/proxy` | `shapeProxy` | Import |
-| `../collision/vector` | `neg, dot, sub, unit` | Import |
+| `../collision/vector` | `neg, dot, length, sub, unit` | Import |
 | `../dynamics/sleep` | `wakeBody` | Import |
 | `./soft-axial-overlap` | `axialIntersection` | Import |
 | `./soft-ball-overlap` | `ballIntersection` | Import |
 | `./soft-skin` | `facetNormal` | Import |
 | `./soft-surface` | `eligibleSurface, MovingFacet, SurfaceOptions` | Import |
 | `./soft-overlap` | `intersection, planeIntersection, Polytope, Shell` | Import |
+| `./soft-overlap-patch` | `overlapPatch, polytopeDepth` | Import |
 | `./soft-recovery` | `RigidRecoveryHit` | Import (type-only) |
 
 **Exports:**
@@ -8984,6 +8989,34 @@ The codebase is organized into the following modules:
 
 ---
 
+### `functions/src/continuum/wagner-frame.ts` - Restrained torsion with Wagner stretching. The ordinary Vlasov operator
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./common` | `fields, finite, scalar` | Import |
+| `../world/validate` | `readValue` | Import |
+| `./linear` | `product` | Import |
+| `./spatial-linear` | `denseTangent, sparseTangent, SpatialAdd, SparseSpatialSolverOptions` | Import |
+| `./sparse-lu` | `solveSparseLU` | Import |
+| `./nonlinear` | `solveNonlinear, InvalidDeformation` | Import |
+| `./solid` | `SolidSolverOptions` | Import (type-only) |
+| `./warping-fpm` | `shapes, torsion` | Import |
+| `./warping-frame` | `createSparseWarpingFrame, warpingFrameSection, setWarpingFrameLoads, WarpingBeamElement, WarpingFrameNode, WarpingFrameOptions, WarpingLineLoads, SparseWarpingFrame, WarpingSectionResult` | Import |
+
+**Exports:**
+- Interfaces: `WagnerBeamElement`, `WagnerFrameNode`, `WagnerFrameOptions`, `WagnerFrame`, `SparseWagnerFrame`, `WagnerSectionResult`
+- Functions:
+
+  ```text
+  createWagnerFrame, createSparseWagnerFrame, wagnerFrameResponse, sparseWagnerFrameResponse,
+  wagnerFrameEnergy, solveWagnerFrame, solveSparseWagnerFrame, stepWagnerFrame, stepSparseWagnerFrame,
+  setWagnerFrameLoads, wagnerFrameForces, wagnerFrameSection
+  ```
+
+
+---
+
 ### `functions/src/continuum/warping-fpm.ts` - Mixed Vlasov–Timoshenko element. For prescribed cubic twist, equilibrate
 
 **External Dependencies:**
@@ -9191,7 +9224,7 @@ The codebase is organized into the following modules:
 | `../world/handles` | `requireSlot` | Import |
 
 **Exports:**
-- Functions: `removeSerial`, `bodyPairKey`, `dropBoxProxies`, `removeBoxConnection`, `editBoxConnection`, `reconnectBoxJoints`
+- Functions: `removeSerial`, `bodyPairKey`, `dropBoxProxies`, `removeBoxConnection`, `editBoxConnection`, `orderedBoxJoints`, `reconnectBoxJoints`
 - Constants: `overflow`
 
 ---
@@ -11836,17 +11869,17 @@ The codebase is organized into the following modules:
 | File | Imports From | Exports To |
 |------|--------------|------------|
 | `functions/src/collision/vector` | 0 files | 222 files |
-| `functions/src/continuum/common` | 1 file | 179 files |
+| `functions/src/continuum/common` | 1 file | 180 files |
 | `functions/src/world/bodies` | 11 files | 106 files |
 | `functions/src/collision/pose` | 3 files | 113 files |
-| `functions/src/world/validate` | 0 files | 113 files |
+| `functions/src/world/validate` | 0 files | 114 files |
 | `functions/src/index` | 109 files | 0 files |
 | `functions/src/world/handles` | 0 files | 81 files |
 | `functions/src/dynamics/solver` | 17 files | 49 files |
 | `functions/src/joints/joints` | 17 files | 44 files |
-| `functions/src/continuum/index` | 54 files | 1 file |
+| `functions/src/continuum/index` | 55 files | 1 file |
+| `functions/src/continuum/nonlinear` | 4 files | 51 files |
 | `functions/src/vehicle` | 40 files | 15 files |
-| `functions/src/continuum/nonlinear` | 4 files | 50 files |
 | `functions/src/continuum/soft-body` | 19 files | 33 files |
 | `functions/src/scenario` | 37 files | 15 files |
 | `functions/src/world/colliders` | 24 files | 27 files |
@@ -11854,15 +11887,15 @@ The codebase is organized into the following modules:
 | `functions/src/box-recording` | 39 files | 6 files |
 | `functions/src/world/step` | 23 files | 19 files |
 | `functions/src/collision/queries` | 24 files | 16 files |
-| `functions/src/continuum/spatial-linear` | 4 files | 34 files |
+| `functions/src/continuum/spatial-linear` | 4 files | 35 files |
 | `functions/src/world/planar` | 2 files | 36 files |
 | `functions/src/collision/contacts` | 16 files | 21 files |
 | `functions/src/dynamics/sleep` | 3 files | 33 files |
 | `functions/src/collision/broadphase` | 10 files | 25 files |
 | `functions/src/continuum/spatial-beam` | 25 files | 8 files |
+| `functions/src/continuum/solid` | 14 files | 18 files |
 | `functions/src/multibody/model` | 10 files | 22 files |
 | `functions/src/continuum/soft-step` | 28 files | 3 files |
-| `functions/src/continuum/solid` | 14 files | 17 files |
 | `functions/src/continuum/structure` | 8 files | 22 files |
 | `functions/src/continuum/ancf-cable` | 17 files | 12 files |
 | `functions/src/box-snapshot` | 25 files | 3 files |
@@ -11871,10 +11904,10 @@ The codebase is organized into the following modules:
 | `functions/src/multibody/scene` | 20 files | 7 files |
 | `functions/src/continuum/soft-cluster` | 13 files | 13 files |
 | `functions/src/continuum/soft-surface` | 19 files | 7 files |
+| `functions/src/box-contact-events` | 13 files | 12 files |
 | `functions/src/box-mass` | 12 files | 13 files |
 | `functions/src/collision/rigid-sweep` | 15 files | 10 files |
 | `functions/src/multibody/step` | 14 files | 11 files |
-| `functions/src/world/mobility` | 7 files | 18 files |
 
 ---
 
@@ -12010,7 +12043,7 @@ graph TD
         N56[ancf-brick]
         N57[ancf-cable-frame]
         N58[ancf-cable-snapshot]
-        N59[...148 more]
+        N59[...149 more]
     end
 
     subgraph Functions/dynamics
@@ -12181,17 +12214,17 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1121 |
+| Total Source Files | 1126 |
 | Subsystems | 13 |
-| Total Lines of Code | 268718 |
-| Total Exports | 4557 |
-| Total Re-exports | 1185 |
+| Total Lines of Code | 269935 |
+| Total Exports | 4577 |
+| Total Re-exports | 1186 |
 | Total Classes | 33 |
-| Total Interfaces | 993 |
-| Total Functions | 2047 |
+| Total Interfaces | 999 |
+| Total Functions | 2061 |
 | Total Type Guards | 16 |
 | Total Enums | 0 |
-| Type-only Imports | 761 |
+| Type-only Imports | 763 |
 | Runtime Cyclic Components | 4 |
 | Type-only Cyclic Components | 21 |
 | Files in Runtime Cycles | 43 |

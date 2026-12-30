@@ -34,7 +34,10 @@ function sync(cluster: SoftCluster, h: BodyHandle, state: Motion) {
   const fit = softClusterFrame(cluster);
   setPosition(world, h, state.mass ? state.center.slice(0, world.dims) : fit.position);
   if (fit.rotation) setRotation(world, h, fit.rotation);
-  if (state.mass) setVelocity(cluster, h, state);
+  if (world.bodies.disabled?.has(cluster.body.particles[0]!)) {
+    setLinearVelocity(world, h, Array(world.dims).fill(0));
+    setAngularVelocity(world, h, world.dims === 2 ? [0] : [0, 0, 0]);
+  } else if (state.mass) setVelocity(cluster, h, state);
   else {
     setLinearVelocity(world, h, fit.velocity);
     setAngularVelocity(world, h, fit.angularVelocity ?? (world.dims === 2 ? [0] : [0, 0, 0]));
@@ -187,7 +190,8 @@ export function prepareClusterProxies(bodies: readonly SoftBody[]) {
   const initiators = new Set<BodyHandle>();
   for (const { cluster, h, state } of entries) {
     sync(cluster, h, state);
-    if (!state.mass) continue;
+    if (!state.mass || cluster.body.world.bodies.disabled?.has(cluster.body.particles[0]!))
+      continue;
     inertia.set(h, { inverseMass: 1 / state.mass, worldTensor: state.inverse.flat() });
     initiators.add(h);
   }
@@ -195,14 +199,14 @@ export function prepareClusterProxies(bodies: readonly SoftBody[]) {
     // Velocity integration has just advanced the particles. Keep a copy
     // of the unconstrained velocity for extracting the warm start.
     for (const e of entries)
-      if (e.state.mass) {
+      if (inertia.has(e.h)) {
         e.state = mobileCluster(e.cluster);
         setVelocity(e.cluster, e.h, e.state);
       }
   }
   function bind(bodyOf: BodyOf) {
     const constraints = entries.flatMap((e) =>
-      e.state.mass ? [couple(e.state, e.h, bodyOf)] : []
+      inertia.has(e.h) ? [couple(e.state, e.h, bodyOf)] : []
     );
     const transfer = () => {
       for (const c of constraints) c.transfer();

@@ -58,6 +58,14 @@ Custom meshes accept `positions`, pairs in `edges` and `bendEdges`, and optional
 - `volumeHertz` controls both local simplex preservation and any global pressure constraint. Inflation can oppose local volume and edge constraints. For a freely inflating 3D bladder use a closed triangle surface with no cells. `setSoftVolumeFactor` changes its target during motion.
 - `softState` copies positions, velocities, mass, center, absolute enclosed measure and indices of inverted or collapsed cells. Open surfaces report zero volume. The ordinary world snapshot covers particle motion and joint records. Use [named JSON or YAML scenarios](SCENARIOS.md#named-deformable-bodies) and `snapshotScenario` to preserve topology, plastic history and attachments alongside the world.
 
+## Pausing one body
+
+Use `enabled: false` in a soft body descriptor to begin paused, including in JSON or YAML. Change the whole lattice with `setSoftBodyEnabled(body, false)` and query it with `isSoftBodyEnabled(body)`. Keep passing the lattice to the soft stepper so that other bodies retain their report indices. A mixture of enabled and disabled particles is rejected. The setter checks for missing handles first and can restore a consistent state after direct particle edits.
+
+A paused body keeps its stored velocities. Its particles and deformable surfaces do not participate in contact, internal constraints, plastic flow or automatic stress damage. Ordinary proxy handles stay enabled with zero velocity during a coupled step. Soft cluster joints with a paused end skip their solve. Explicit requests such as `setPendingSoftTears` still run. New particles inherit the state of the torn material. Use `setSoftBodyEnabled(body, true)` to resume an individual fragment after separation.
+
+The [pause tests](../../functions/tests/soft-activation.test.ts) compare 352 states from 32 Rapier JS 0.21.0 trajectories on each backend. Both dimensions include gravity, velocity edits, a pending tear, optional cluster handles and restart during the pause. The native motion cases use free strands. Contact with an external rigid proxy during the pause needs separate measurements.
+
 ## Surface contacts
 
 Set `surfaceContacts: true` in the step options to solve rigid contact anywhere along a segment or across a triangle. This works with both `stepSoftBodies` and the function returned by `createWasmSoftStepper`. Use `surfaceContacts: { skins: [skin] }` to replace one lattice boundary with a [bound mesh](SOFT_SKINS.md#collision-with-rigid-bodies). Use [collision clusters](SOFT_CLUSTERS.md) for multiple collision meshes on selected particle groups. The default remains particle-only collision. To use the boundary alone, set `particleRadius: 0` when building the lattice. With a positive particle radius both collision geometries are active.

@@ -13,6 +13,8 @@ import {
   getPosition,
   getLinearVelocity,
   hasBody,
+  isBodyEnabled,
+  setBodyEnabled,
   removeBody,
 } from '../world/bodies';
 import { createWorld } from '../world/create-world';
@@ -69,6 +71,8 @@ export interface SoftBodyOptions extends SoftMesh {
   readonly elasticity?: SoftElasticity | false;
   /** Resist nonrigid motion relative to the best-fit rest shape. */
   readonly shapeMatching?: SoftSpring | false;
+  /** Pause all particles together, including pinned targets. */
+  readonly enabled?: boolean;
   readonly selfContacts?: boolean;
   readonly linearDamping?: number;
   readonly gravityScale?: number;
@@ -306,6 +310,7 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     'pinned',
     'material',
     'selfContacts',
+    'enabled',
     'linearDamping',
     'gravityScale',
     'volumeFactor',
@@ -320,11 +325,13 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
     pinned = [],
     particleRadius = 0,
     selfContacts = false,
+    enabled = true,
     linearDamping = 0,
     gravityScale = 1,
     volumeFactor = 0,
     collider = {},
   } = options;
+  if (typeof enabled !== 'boolean') throw new TypeError('soft enabled must be boolean');
   if (!Array.isArray(positions) || positions.length === 0)
     throw new RangeError('expected particles');
   const n = positions.length;
@@ -483,6 +490,7 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
       type: pins.has(i) ? 'kinematic-position' : 'dynamic',
       position,
       mass: masses[i]!,
+      enabled,
       linearDamping,
       gravityScale,
     });
@@ -603,4 +611,21 @@ export function softEdgePlasticStrain(s: SoftBody, i: number) {
 export function resetSoftPlasticity(s: SoftBody) {
   clearCellFlow(s);
   for (const e of s.edges) e.restLength = e.originalLength;
+}
+
+/** Check the shared particle activation state. Partial disabling is unsupported. */
+export function isSoftBodyEnabled(s: SoftBody) {
+  const first = isBodyEnabled(s.world, s.particles[0]!);
+  for (const h of s.particles)
+    if (isBodyEnabled(s.world, h) !== first)
+      throw new RangeError('disabled soft particle in an active lattice');
+  return first;
+}
+
+/** Pause or resume all particles as a unit. Velocities and queued tears survive the change. */
+export function setSoftBodyEnabled(s: SoftBody, enabled: boolean) {
+  if (typeof enabled !== 'boolean') throw new TypeError('soft enabled must be boolean');
+  // A stale handle must fail before any other particle has been changed.
+  for (const h of s.particles) isBodyEnabled(s.world, h);
+  for (const h of s.particles) setBodyEnabled(s.world, h, enabled);
 }

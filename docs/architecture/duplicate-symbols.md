@@ -17,21 +17,21 @@ A name is listed here when two or more distinct files across the monorepo define
 
 | Category | Count |
 | --- | --: |
-| **TRUE_DUPLICATE** (actionable) | 7 |
+| **TRUE_DUPLICATE** (actionable) | 8 |
 | DISPATCH_VARIANT | 0 |
 | ALIAS_DELEGATION | 0 |
 | ALLOWLISTED | 0 |
-| _Total flagged names_ | 7 |
+| _Total flagged names_ | 8 |
 
 ## Summary — types (interface/type/enum)
 
 | Category | Count |
 | --- | --: |
-| **TRUE_DUPLICATE** (actionable) | 2 |
+| **TRUE_DUPLICATE** (actionable) | 3 |
 | DISPATCH_VARIANT | 0 |
 | ALIAS_DELEGATION | 0 |
 | ALLOWLISTED | 0 |
-| _Total flagged names_ | 2 |
+| _Total flagged names_ | 3 |
 
 ## Runtime duplicates
 
@@ -44,6 +44,7 @@ A name is listed here when two or more distinct files across the monorepo define
 | `applyImpulse` | function | `functions/src/dynamics/actions.ts` (@danielsimonjr/physjs, public, PLAIN)<br>`functions/src/dynamics/solver.ts` (@danielsimonjr/physjs, internal, PLAIN) | `functions/src/dynamics/actions.ts` |
 | `checkedMask` | function | `functions/src/collision/interaction.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/joints/axes.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 | `coefficients` | constant+function | `functions/src/box-material.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/wmm2025.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
+| `isPlanar` | constant+function | `functions/src/dynamics/box-planar.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/world/planar.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 | `readValue` | function | `functions/src/fmi/instance.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/world/validate.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 | `sample` | function | `functions/src/collision/rigid-sweep.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/continuum/fluid.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 
@@ -65,6 +66,7 @@ _None._
 
 | Name | Category | Defining files (package, public?, sub-tag) | Canonical hint |
 | --- | --- | --- | --- |
+| `Face` | interface | `functions/src/box-patch.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/continuum/soft-overlap.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 | `Shell` | interface | `functions/src/continuum/shell.ts` (@danielsimonjr/physjs, public, PLAIN)<br>`functions/src/continuum/soft-overlap.ts` (@danielsimonjr/physjs, internal, PLAIN) | `functions/src/continuum/shell.ts` |
 | `SurfaceOptions` | type | `functions/src/collision/terrain.ts` (@danielsimonjr/physjs, public, PLAIN)<br>`functions/src/continuum/soft-surface.ts` (@danielsimonjr/physjs, internal, PLAIN) | `functions/src/collision/terrain.ts` |
 

@@ -1258,6 +1258,13 @@
               "ColliderHandle"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./joint",
+            "imports": [
+              "JointHandle"
+            ],
+            "typeOnly": true
           }
         ],
         "workspaceDependencies": [],
@@ -1787,6 +1794,20 @@
             "imports": [
               "writeColumn"
             ]
+          },
+          {
+            "file": "./collision/contact-simplex",
+            "imports": [
+              "SweepPass"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./collision/simplex-cache",
+            "imports": [
+              "SimplexWork"
+            ],
+            "typeOnly": true
           },
           {
             "file": "./collision/dynamic-tree",
@@ -2477,6 +2498,55 @@
           "boxMaterialEdits"
         ]
       },
+      "functions/src/box-mesh-edges.ts": {
+        "description": "Reconstructed triangle endpoints can differ slightly because their",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./box-patch",
+            "imports": [
+              "Face"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "colliderPose",
+              "pointToWorld"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "unit",
+              "Vec"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "activeFaces"
+        ],
+        "functions": [
+          "activeFaces"
+        ]
+      },
       "functions/src/box-patch.ts": {
         "description": "Transport an entire Box3D footprint while the solid moves less than the",
         "externalDependencies": [
@@ -2492,6 +2562,12 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./box-mesh-edges",
+            "imports": [
+              "activeFaces"
+            ]
+          },
           {
             "file": "./collision/recycle",
             "imports": [
@@ -2517,7 +2593,8 @@
               "colliderPose",
               "directionToWorld",
               "directionToLocal",
-              "pointToWorld"
+              "pointToWorld",
+              "pointToLocal"
             ]
           },
           {
@@ -2537,11 +2614,20 @@
             "file": "./dynamics/solver",
             "imports": [
               "pairKey",
+              "conveyor",
               "deferRollingResistance",
-              "retainedMeshPatch",
+              "retainedContactPatch",
+              "mixContactPatches",
+              "StepHooks",
               "material",
               "tangents",
               "ContactMaterial"
+            ]
+          },
+          {
+            "file": "./dynamics/contact-response",
+            "imports": [
+              "validateResponse"
             ]
           },
           {
@@ -2565,7 +2651,9 @@
             "directory": "core",
             "imports": [
               "SOLVER_DEFAULTS",
+              "BoxShape",
               "CachedImpulse",
+              "ColliderRecord",
               "ColliderHandle",
               "ContactManifold",
               "ContactPoint",
@@ -2576,10 +2664,16 @@
         ],
         "exports": [
           "meshRestOffset",
-          "boxPatchMixer"
+          "boxPatchMixer",
+          "box3DContactHooks"
+        ],
+        "interfaces": [
+          "Face",
+          "Box3DContactOptions"
         ],
         "functions": [
-          "boxPatchMixer"
+          "boxPatchMixer",
+          "box3DContactHooks"
         ],
         "constants": [
           "meshRestOffset"
@@ -2792,6 +2886,7 @@
           {
             "file": "./dynamics/solver",
             "imports": [
+              "normalizedRotation",
               "cachedConstraintInertia",
               "mixContactPatches"
             ]
@@ -2839,6 +2934,13 @@
             "imports": [
               "BoxEvents",
               "BoxSubscriptions"
+            ]
+          },
+          {
+            "file": "./collision/contact-simplex",
+            "imports": [
+              "sweepPass",
+              "SweepPass"
             ]
           },
           {
@@ -4401,6 +4503,13 @@
             "reExport": true
           },
           {
+            "file": "./shell-tire",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./joints/joints",
             "imports": [
               "setJointServo",
@@ -4614,6 +4723,25 @@
             ],
             "reExport": true,
             "typeOnly": true
+          },
+          {
+            "file": "./dynamics/box-planar",
+            "imports": [
+              "box2DContactHooks",
+              "box2DJointEvents",
+              "Box2DContactOptions",
+              "Box2DJointEvent",
+              "Box2DJointThreshold"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./box-patch",
+            "imports": [
+              "box3DContactHooks",
+              "Box3DContactOptions"
+            ],
+            "reExport": true
           },
           {
             "file": "./dynamics/contact-response",
@@ -5098,6 +5226,13 @@
           "BoxCustomFilter",
           "BoxSubscriptions",
           "BoxWorldSettings",
+          "box2DContactHooks",
+          "box2DJointEvents",
+          "Box2DContactOptions",
+          "Box2DJointEvent",
+          "Box2DJointThreshold",
+          "box3DContactHooks",
+          "Box3DContactOptions",
           "ContactResponse",
           "BoxQuery",
           "BoxQueryTag",
@@ -5364,6 +5499,7 @@
           "* from ./world/voxels",
           "* from ./diagnostics",
           "* from ./vehicle",
+          "* from ./shell-tire",
           "setJointServo",
           "setWheelSteering",
           "* from ./instruments",
@@ -5425,6 +5561,13 @@
           "BoxCustomFilter",
           "BoxSubscriptions",
           "BoxWorldSettings",
+          "box2DContactHooks",
+          "box2DJointEvents",
+          "Box2DContactOptions",
+          "Box2DJointEvent",
+          "Box2DJointThreshold",
+          "box3DContactHooks",
+          "Box3DContactOptions",
           "ContactResponse",
           "BoxQuery",
           "BoxQueryTag",
@@ -5910,6 +6053,14 @@
             ]
           },
           {
+            "file": "./shell-tire",
+            "imports": [
+              "getShellTireState",
+              "setShellTireState",
+              "ShellTireState"
+            ]
+          },
+          {
             "file": "./hydraulics",
             "imports": [
               "hydraulicResponse",
@@ -5940,6 +6091,14 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./shell-tire",
+            "imports": [
+              "createShellTire",
+              "ShellTire",
+              "ShellTireOptions"
+            ]
+          },
           {
             "file": "./continuum/fluid",
             "imports": [
@@ -6208,6 +6367,7 @@
           "ScenarioVoxelGrid",
           "ScenarioAsset",
           "ScenarioInstance",
+          "ScenarioShellTire",
           "ScenarioHydraulic",
           "LoadedHydraulic",
           "ScenarioJoint",
@@ -6268,6 +6428,146 @@
         "functions": [
           "channel",
           "errors"
+        ]
+      },
+      "functions/src/shell-tire.ts": {
+        "description": "Preserve the circular reference profile between coarse crown nodes. Add",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionMultiply",
+              "quaternionNormalize",
+              "quaternionRotate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "colliderPose",
+              "directionToLocal",
+              "directionToWorld",
+              "pointToLocal",
+              "pointToWorld"
+            ]
+          },
+          {
+            "file": "./collision/queries",
+            "imports": [
+              "projectPointAndGetFeature",
+              "QueryFilter"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "neg",
+              "scale",
+              "sub"
+            ]
+          },
+          {
+            "file": "./continuum/spatial-inertia",
+            "imports": [
+              "rotaryMomentum"
+            ]
+          },
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./continuum/spatial-shell",
+            "imports": [
+              "createSparseSpatialShell",
+              "stepSparseSpatialShell",
+              "SparseSpatialShell",
+              "SpatialShellElement"
+            ]
+          },
+          {
+            "file": "./continuum/spatial-linear",
+            "imports": [
+              "SparseSpatialSolverOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./dynamics/actions",
+            "imports": [
+              "velocityAtPoint"
+            ]
+          },
+          {
+            "file": "./dynamics/pending-loads",
+            "imports": [
+              "PendingLoads"
+            ]
+          },
+          {
+            "file": "./multibody/spherical",
+            "imports": [
+              "advanceOrientation",
+              "rotationVector"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "getAngularVelocity",
+              "getBodyType",
+              "getLinearVelocity",
+              "isBodyEnabled"
+            ]
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "ColliderHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "createShellTire",
+          "getShellTireState",
+          "setShellTireState",
+          "applyShellTire"
+        ],
+        "interfaces": [
+          "ShellTireOptions",
+          "ShellTireState",
+          "ShellTire",
+          "ShellTireInput",
+          "ShellTireContact"
+        ],
+        "functions": [
+          "createShellTire",
+          "getShellTireState",
+          "setShellTireState",
+          "applyShellTire"
         ]
       },
       "functions/src/soft-cluster-scenario.ts": {
@@ -7707,6 +8007,116 @@
           "barState"
         ]
       },
+      "functions/src/vehicle-column.ts": {
+        "description": "vehicle-column module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToWorld",
+              "pointToWorld",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "add",
+              "dot"
+            ]
+          },
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./dynamics/actions",
+            "imports": [
+              "velocityAtPoint"
+            ]
+          },
+          {
+            "file": "./joints/joints",
+            "imports": [
+              "addJoint",
+              "getJoint",
+              "getJointAxisCoordinate",
+              "getJointCoordinate",
+              "getJointReaction",
+              "replaceJoint",
+              "setJointMotor",
+              "setJointServo"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "addBody",
+              "getAngularVelocity",
+              "getBodyType",
+              "getLinearVelocity",
+              "isBodyEnabled"
+            ]
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./vehicle",
+            "imports": [
+              "Vehicle"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-steering",
+            "imports": [
+              "VehicleSteeringOptions"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "JointHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "checkedColumn",
+          "mountColumn",
+          "checkColumn",
+          "commandColumn",
+          "columnState"
+        ],
+        "interfaces": [
+          "VehicleSteeringRotor",
+          "VehicleColumnOptions",
+          "VehicleSteeringColumn",
+          "VehicleColumnState"
+        ],
+        "functions": [
+          "checkedColumn",
+          "mountColumn",
+          "checkColumn",
+          "commandColumn",
+          "columnState"
+        ]
+      },
       "functions/src/vehicle-steering.ts": {
         "description": "With suspension held at assembly, a rod and steering arm form a triangle",
         "externalDependencies": [
@@ -7766,6 +8176,19 @@
               "getJointCoordinate",
               "getJointReaction",
               "setJointServo"
+            ]
+          },
+          {
+            "file": "./vehicle-column",
+            "imports": [
+              "checkedColumn",
+              "checkColumn",
+              "mountColumn",
+              "commandColumn",
+              "columnState",
+              "VehicleSteeringColumn",
+              "VehicleColumnOptions",
+              "VehicleColumnState"
             ]
           },
           {
@@ -8251,6 +8674,17 @@
             "reExport": true
           },
           {
+            "file": "./vehicle-column",
+            "imports": [
+              "VehicleColumnOptions",
+              "VehicleSteeringColumn",
+              "VehicleColumnState",
+              "VehicleSteeringRotor"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "./vehicle-steering",
             "imports": [
               "VehicleSteeringOptions",
@@ -8313,6 +8747,10 @@
           "VehicleStrut",
           "VehicleSuspensionOptions",
           "VehicleSuspensionState",
+          "VehicleColumnOptions",
+          "VehicleSteeringColumn",
+          "VehicleColumnState",
+          "VehicleSteeringRotor",
           "VehicleSteeringOptions",
           "VehicleSteeringRack",
           "VehicleSteeringState",
@@ -8346,6 +8784,10 @@
           "VehicleStrut",
           "VehicleSuspensionOptions",
           "VehicleSuspensionState",
+          "VehicleColumnOptions",
+          "VehicleSteeringColumn",
+          "VehicleColumnState",
+          "VehicleSteeringRotor",
           "VehicleSteeringOptions",
           "VehicleSteeringRack",
           "VehicleSteeringState",
@@ -8796,7 +9238,8 @@
           "validSimplex",
           "startContactSearch",
           "endContactSearch",
-          "simplexPass"
+          "simplexPass",
+          "sweepPass"
         ],
         "interfaces": [
           "ContactSimplexStats",
@@ -8812,7 +9255,8 @@
           "validSimplex",
           "startContactSearch",
           "endContactSearch",
-          "simplexPass"
+          "simplexPass",
+          "sweepPass"
         ]
       },
       "functions/src/collision/contacts.ts": {
@@ -8952,6 +9396,78 @@
         ],
         "constants": [
           "colliderProxy"
+        ]
+      },
+      "functions/src/collision/cubic-motion.ts": {
+        "description": "The left Jacobian of the exponential map converts the derivative of",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionExp",
+              "quaternionMultiply",
+              "quaternionRotate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./prescribed-motion",
+            "imports": [
+              "prescribedSegment",
+              "checkTrajectory",
+              "MotionTrajectory"
+            ]
+          },
+          {
+            "file": "./pose",
+            "imports": [
+              "makePose"
+            ]
+          },
+          {
+            "file": "./rigid-sweep",
+            "imports": [
+              "Motion"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vector",
+            "imports": [
+              "add",
+              "cross",
+              "length",
+              "scale",
+              "sub",
+              "Vec"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "NumericInput"
+            ]
+          }
+        ],
+        "exports": [
+          "curvedMotion"
+        ],
+        "interfaces": [
+          "MotionTangents"
+        ],
+        "functions": [
+          "curvedMotion"
         ]
       },
       "functions/src/collision/decompose-planar.ts": {
@@ -9865,6 +10381,52 @@
           "pointToLocal"
         ]
       },
+      "functions/src/collision/prescribed-motion.ts": {
+        "description": "prescribed-motion module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue",
+              "rejectUnknownKeys",
+              "requireRecord"
+            ]
+          },
+          {
+            "file": "./vector",
+            "imports": [
+              "add",
+              "length",
+              "scale",
+              "sub",
+              "Vec"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "NumericInput"
+            ]
+          }
+        ],
+        "exports": [
+          "checkTrajectory",
+          "prescribedSegment"
+        ],
+        "interfaces": [
+          "MotionProfile",
+          "MotionTrajectory"
+        ],
+        "functions": [
+          "checkTrajectory",
+          "prescribedSegment"
+        ]
+      },
       "functions/src/collision/projection.ts": {
         "description": "The closest core point q determines the surface witness q + radius*n.",
         "externalDependencies": [],
@@ -10190,6 +10752,20 @@
             ],
             "reExport": true,
             "typeOnly": true
+          },
+          {
+            "file": "./prescribed-motion",
+            "imports": [
+              "MotionTrajectory"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./cubic-motion",
+            "imports": [
+              "MotionTangents"
+            ],
+            "typeOnly": true
           }
         ],
         "workspaceDependencies": [
@@ -10456,6 +11032,12 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./cubic-motion",
+            "imports": [
+              "curvedMotion"
+            ]
+          },
           {
             "file": "./queries",
             "imports": [
@@ -11065,6 +11647,37 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./cubic-motion",
+            "imports": [
+              "curvedMotion",
+              "MotionTangents"
+            ]
+          },
+          {
+            "file": "./prescribed-motion",
+            "imports": [
+              "MotionTrajectory"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./prescribed-motion",
+            "imports": [
+              "MotionProfile",
+              "MotionTrajectory"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./cubic-motion",
+            "imports": [
+              "MotionTangents"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "../world/colliders",
             "imports": [
               "copyShape"
@@ -11200,6 +11813,9 @@
           }
         ],
         "exports": [
+          "MotionProfile",
+          "MotionTrajectory",
+          "MotionTangents",
           "createSimplexCache",
           "SimplexCache",
           "SimplexCacheStats",
@@ -11210,6 +11826,9 @@
           "timeOfImpact"
         ],
         "reExported": [
+          "MotionProfile",
+          "MotionTrajectory",
+          "MotionTangents",
           "createSimplexCache",
           "SimplexCache",
           "SimplexCacheStats"
@@ -12718,7 +13337,7 @@
         ]
       },
       "functions/src/continuum/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 81 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 82 symbols)",
         "externalDependencies": [
           {
             "package": "yaml",
@@ -13109,6 +13728,13 @@
               "FluidBoundaryLoad"
             ],
             "reExport": true
+          },
+          {
+            "file": "./shell-coupling",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
           }
         ],
         "workspaceDependencies": [],
@@ -13262,7 +13888,8 @@
           "FluidCoupling",
           "FluidBoundary",
           "FluidCouplingReport",
-          "FluidBoundaryLoad"
+          "FluidBoundaryLoad",
+          "* from ./shell-coupling"
         ],
         "functions": [
           "createContinuum",
@@ -13864,11 +14491,87 @@
           "edges"
         ]
       },
+      "functions/src/continuum/shell-capsule.ts": {
+        "description": "shell-capsule module",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionConjugate",
+              "quaternionMultiply",
+              "quaternionRotate",
+              "quaternionSlerp"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "sub",
+              "scale",
+              "cross",
+              "length"
+            ]
+          },
+          {
+            "file": "./nonlinear",
+            "imports": [
+              "InvalidDeformation"
+            ]
+          },
+          {
+            "file": "./shell-reference",
+            "imports": [
+              "weighted"
+            ]
+          },
+          {
+            "file": "./shell-distance",
+            "imports": [
+              "closestPanel",
+              "closestTriangles",
+              "inner",
+              "PanelFoot"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "closestCapsule",
+          "checkCapsuleSweep",
+          "capsuleMotion"
+        ],
+        "interfaces": [
+          "CapsuleFoot",
+          "CapsuleWitness"
+        ],
+        "functions": [
+          "closestCapsule",
+          "checkCapsuleSweep",
+          "capsuleMotion"
+        ]
+      },
       "functions/src/continuum/shell-contact.ts": {
         "description": "Subdivide only contact integration, and only on broadphase candidates.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "cross"
+            ]
+          },
+          {
+            "file": "./shell-capsule",
+            "imports": [
+              "capsuleMotion",
+              "CapsuleWitness"
+            ]
+          },
           {
             "file": "./common",
             "imports": [
@@ -13895,6 +14598,7 @@
             "imports": [
               "checkPanelSweep",
               "closestPanel",
+              "closestTriangles",
               "inner",
               "PanelFoot"
             ]
@@ -13904,6 +14608,14 @@
             "imports": [
               "corners",
               "shape"
+            ]
+          },
+          {
+            "file": "./shell-friction",
+            "imports": [
+              "normalResponse",
+              "shearResponse",
+              "ShellContactShear"
             ]
           },
           {
@@ -13923,18 +14635,144 @@
         "workspaceDependencies": [],
         "exports": [
           "readSelfContact",
+          "relative",
+          "contactBox",
+          "contactStation",
           "assembleSelfContact",
           "validateContactSweep"
         ],
         "interfaces": [
           "ShellSelfContact",
           "ShellContactPoint",
-          "ShellContactResponse"
+          "ShellContactResponse",
+          "Hit"
         ],
         "functions": [
           "readSelfContact",
+          "relative",
+          "contactBox",
+          "contactStation",
           "assembleSelfContact",
           "validateContactSweep"
+        ]
+      },
+      "functions/src/continuum/shell-coupling.ts": {
+        "description": "shell-coupling module",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionMultiply"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/pose",
+            "imports": [
+              "pointToLocal",
+              "pointToWorld"
+            ]
+          },
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "sub",
+              "length"
+            ]
+          },
+          {
+            "file": "../dynamics/loads",
+            "imports": [
+              "applyForce",
+              "applyTorque"
+            ]
+          },
+          {
+            "file": "../multibody/spherical",
+            "imports": [
+              "rotationVector"
+            ]
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getAngularVelocity",
+              "getBodyType",
+              "getPosition",
+              "isBodyEnabled"
+            ]
+          },
+          {
+            "file": "../world/mass-frame",
+            "imports": [
+              "originPose"
+            ]
+          },
+          {
+            "file": "../world/snapshot",
+            "imports": [
+              "snapshot",
+              "restore"
+            ]
+          },
+          {
+            "file": "../world/step",
+            "imports": [
+              "step"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./spatial-shell",
+            "imports": [
+              "stepSparseSpatialShell",
+              "stepSpatialShell",
+              "SpatialShell",
+              "SparseSpatialShell"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "SparseSpatialSolverOptions"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "createShellCoupling",
+          "stepCoupledShell"
+        ],
+        "interfaces": [
+          "ShellBinding",
+          "ShellCoupling",
+          "ShellCouplingOptions",
+          "ShellBodyLoad",
+          "ShellCouplingReport"
+        ],
+        "functions": [
+          "createShellCoupling",
+          "stepCoupledShell"
         ]
       },
       "functions/src/continuum/shell-distance.ts": {
@@ -13959,6 +14797,7 @@
         "exports": [
           "inner",
           "closestPanel",
+          "closestTriangles",
           "checkPanelSweep"
         ],
         "interfaces": [
@@ -13967,7 +14806,70 @@
         "functions": [
           "inner",
           "closestPanel",
+          "closestTriangles",
           "checkPanelSweep"
+        ]
+      },
+      "functions/src/continuum/shell-friction.ts": {
+        "description": "shell-friction module",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionConjugate",
+              "quaternionMultiply",
+              "quaternionRotate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./shell-contact",
+            "imports": [
+              "ShellSelfContact",
+              "ShellContactPoint"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./shell-distance",
+            "imports": [
+              "inner"
+            ]
+          },
+          {
+            "file": "./shell-reference",
+            "imports": [
+              "weighted"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "SpatialAdd"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./shell-capsule",
+            "imports": [
+              "capsuleMotion"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "normalResponse",
+          "shearResponse"
+        ],
+        "interfaces": [
+          "ShellContactShear"
+        ],
+        "functions": [
+          "normalResponse",
+          "shearResponse"
         ]
       },
       "functions/src/continuum/shell-plastic.ts": {
@@ -14199,6 +15101,90 @@
         "functions": [
           "readSliding",
           "slidingPoint"
+        ]
+      },
+      "functions/src/continuum/shell-sphere.ts": {
+        "description": "The generic station kernel accepts a single source node and the unit",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionRotate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./common",
+            "imports": [
+              "fields",
+              "scalar",
+              "vector"
+            ]
+          },
+          {
+            "file": "./shell-capsule",
+            "imports": [
+              "closestCapsule",
+              "checkCapsuleSweep",
+              "CapsuleFoot"
+            ]
+          },
+          {
+            "file": "./shell-contact",
+            "imports": [
+              "contactBox",
+              "contactStation",
+              "relative",
+              "readSelfContact",
+              "ShellContactPoint",
+              "ShellContactResponse",
+              "Hit",
+              "ShellSelfContact"
+            ]
+          },
+          {
+            "file": "./shell-distance",
+            "imports": [
+              "checkPanelSweep",
+              "closestPanel",
+              "closestTriangles"
+            ]
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "SpatialAdd"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./cohesive",
+            "imports": [
+              "Panel"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "readSphereContact",
+          "initializeSpheres",
+          "assembleSphereContact",
+          "validateSphereSweep"
+        ],
+        "interfaces": [
+          "ShellSphere",
+          "ShellSphereContact",
+          "ShellSpherePoint",
+          "ShellSphereResponse"
+        ],
+        "functions": [
+          "readSphereContact",
+          "initializeSpheres",
+          "assembleSphereContact",
+          "validateSphereSweep"
         ]
       },
       "functions/src/continuum/shell.ts": {
@@ -16730,6 +17716,63 @@
           "spatialElement"
         ]
       },
+      "functions/src/continuum/spatial-inertia.ts": {
+        "description": "One Gauss cell per corner, using the element center tangents for the",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionConjugate",
+              "quaternionRotate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "cross",
+              "dot",
+              "sub"
+            ]
+          },
+          {
+            "file": "./shell",
+            "imports": [
+              "shape",
+              "Facet"
+            ]
+          },
+          {
+            "file": "./spatial-system",
+            "imports": [
+              "SpatialState"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./spatial-linear",
+            "imports": [
+              "SpatialAdd"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "addPanelMass",
+          "rotaryMomentum",
+          "shellKinetic",
+          "addRotaryInertia"
+        ],
+        "functions": [
+          "addPanelMass",
+          "rotaryMomentum",
+          "shellKinetic",
+          "addRotaryInertia"
+        ]
+      },
       "functions/src/continuum/spatial-linear.ts": {
         "description": "The physical moment tangent, follower loads and angular inertia need a",
         "externalDependencies": [
@@ -16816,6 +17859,35 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./shell-sphere",
+            "imports": [
+              "readSphereContact",
+              "initializeSpheres",
+              "assembleSphereContact",
+              "validateSphereSweep",
+              "ShellSphereContact",
+              "ShellSphereResponse"
+            ]
+          },
+          {
+            "file": "./shell-sphere",
+            "imports": [
+              "ShellSphere",
+              "ShellSphereContact",
+              "ShellSpherePoint",
+              "ShellSphereResponse"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./spatial-inertia",
+            "imports": [
+              "addPanelMass",
+              "shellKinetic"
+            ]
+          },
+          {
             "file": "./spatial-linear",
             "imports": [
               "denseTangent",
@@ -16833,6 +17905,14 @@
               "ShellSelfContact",
               "ShellContactResponse"
             ]
+          },
+          {
+            "file": "./shell-friction",
+            "imports": [
+              "ShellContactShear"
+            ],
+            "reExport": true,
+            "typeOnly": true
           },
           {
             "file": "./shell-contact",
@@ -16977,6 +18057,11 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "ShellSphere",
+          "ShellSphereContact",
+          "ShellSpherePoint",
+          "ShellSphereResponse",
+          "ShellContactShear",
           "ShellSelfContact",
           "ShellContactResponse",
           "ShellContactPoint",
@@ -17006,6 +18091,11 @@
           "stepSparseSpatialShell"
         ],
         "reExported": [
+          "ShellSphere",
+          "ShellSphereContact",
+          "ShellSpherePoint",
+          "ShellSphereResponse",
+          "ShellContactShear",
           "ShellSelfContact",
           "ShellContactResponse",
           "ShellContactPoint",
@@ -17058,6 +18148,13 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./spatial-inertia",
+            "imports": [
+              "addRotaryInertia",
+              "rotaryMomentum"
+            ]
+          },
           {
             "file": "../multibody/spherical",
             "imports": [
@@ -17444,6 +18541,67 @@
           "bodyHandles",
           "applyDrag",
           "applyBuoyancy"
+        ]
+      },
+      "functions/src/dynamics/box-planar.ts": {
+        "description": "box-planar module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./contact-response",
+            "imports": [
+              "validateResponse",
+              "ContactResponse"
+            ]
+          },
+          {
+            "file": "./solver",
+            "imports": [
+              "JointResponse",
+              "Row",
+              "SolverBatch",
+              "SolverBody",
+              "StepHooks"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BODY_TYPES",
+              "JointRecord",
+              "JointHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "isPlanar",
+          "box2DContactHooks",
+          "validatePlanar",
+          "box2DJointEvents",
+          "planarJoint",
+          "PlanarGraph"
+        ],
+        "classes": [
+          "PlanarGraph"
+        ],
+        "interfaces": [
+          "Box2DJointThreshold",
+          "Box2DJointEvent"
+        ],
+        "functions": [
+          "isPlanar",
+          "box2DContactHooks",
+          "validatePlanar",
+          "box2DJointEvents"
+        ],
+        "constants": [
+          "planarJoint"
         ]
       },
       "functions/src/dynamics/contact-response.ts": {
@@ -18113,6 +19271,13 @@
             ]
           },
           {
+            "file": "./box-planar",
+            "imports": [
+              "isPlanar",
+              "PlanarGraph"
+            ]
+          },
+          {
             "file": "./contact-response",
             "imports": [
               "NormalResponse",
@@ -18154,10 +19319,12 @@
           "tangents",
           "pairKey",
           "deferRollingResistance",
-          "retainedMeshPatch",
+          "retainedContactPatch",
+          "normalizedRotation",
           "cachedConstraintInertia",
           "mixContactPatches",
           "material",
+          "conveyor",
           "cachedFor",
           "prepareConstraints",
           "rigidSweeps",
@@ -18183,6 +19350,7 @@
           "pointRow",
           "tangents",
           "material",
+          "conveyor",
           "cachedFor",
           "prepareConstraints",
           "rigidSweeps",
@@ -18192,7 +19360,8 @@
           "COMBINERS",
           "pairKey",
           "deferRollingResistance",
-          "retainedMeshPatch",
+          "retainedContactPatch",
+          "normalizedRotation",
           "cachedConstraintInertia",
           "mixContactPatches"
         ]
@@ -19232,6 +20401,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "../dynamics/box-planar",
+            "imports": [
+              "planarJoint",
+              "PlanarResponse"
+            ]
+          },
+          {
             "file": "./weld-pass",
             "imports": [
               "WeldPass",
@@ -19973,6 +21149,13 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "../collision/contact-simplex",
+            "imports": [
+              "sweepPass",
+              "SweepPass"
+            ]
+          },
           {
             "file": "../collision/pose",
             "imports": [
@@ -21202,6 +22385,13 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "../collision/contact-simplex",
+            "imports": [
+              "SweepPass"
+            ],
+            "typeOnly": true
+          },
           {
             "file": "../continuum/common",
             "imports": [
@@ -22516,6 +23706,12 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "../collision/hull",
+            "imports": [
+              "hullInnerRadius"
+            ]
+          },
+          {
             "file": "../collision/half-space",
             "imports": [
               "isHalfSpace"
@@ -22587,6 +23783,14 @@
             "typeOnly": true
           },
           {
+            "file": "../collision/contact-simplex",
+            "imports": [
+              "sweepPass",
+              "SweepPass",
+              "ContactSimplexCache"
+            ]
+          },
+          {
             "file": "../collision/sweep",
             "imports": [
               "sweep"
@@ -22654,6 +23858,7 @@
             "imports": [
               "BODY_TYPES",
               "COLLISION_DEFAULTS",
+              "SOLVER_DEFAULTS",
               "BodyHandle",
               "ColliderHandle",
               "ColliderRecord",
@@ -23406,7 +24611,8 @@
           {
             "file": "./handles",
             "imports": [
-              "disabledSlot"
+              "disabledSlot",
+              "packHandle"
             ]
           },
           {
@@ -23419,6 +24625,12 @@
             "file": "../dynamics/islands",
             "imports": [
               "partition"
+            ]
+          },
+          {
+            "file": "../dynamics/box-planar",
+            "imports": [
+              "validatePlanar"
             ]
           },
           {
@@ -23458,6 +24670,7 @@
             "file": "../dynamics/solver",
             "imports": [
               "prepareConstraints",
+              "normalizedRotation",
               "cachedConstraintInertia",
               "mixContactPatches",
               "solveRows",
@@ -23807,6 +25020,7 @@
           "functions/src/collision/broadphase.ts",
           "functions/src/collision/surface-contact.ts",
           "functions/src/collision/voxel-contact.ts",
+          "functions/src/dynamics/box-planar.ts",
           "functions/src/dynamics/contact-response.ts",
           "functions/src/dynamics/sample.ts",
           "functions/src/dynamics/sleep.ts",
@@ -23864,6 +25078,7 @@
           "functions/src/box-filters.ts",
           "functions/src/box-geometry.ts",
           "functions/src/box-material.ts",
+          "functions/src/box-mesh-edges.ts",
           "functions/src/box-patch.ts",
           "functions/src/box-proxies.ts",
           "functions/src/box-queries.ts",
@@ -23883,6 +25098,7 @@
           "functions/src/collision/broadphase.ts",
           "functions/src/collision/surface-contact.ts",
           "functions/src/collision/voxel-contact.ts",
+          "functions/src/dynamics/box-planar.ts",
           "functions/src/dynamics/contact-response.ts",
           "functions/src/dynamics/partition.ts",
           "functions/src/dynamics/sample.ts",
@@ -23924,13 +25140,14 @@
       },
       {
         "members": [
+          "functions/src/collision/cubic-motion.ts",
           "functions/src/collision/queries.ts",
           "functions/src/collision/rigid-sweep.ts"
         ],
         "cycle": [
-          "functions/src/collision/queries.ts",
+          "functions/src/collision/cubic-motion.ts",
           "functions/src/collision/rigid-sweep.ts",
-          "functions/src/collision/queries.ts"
+          "functions/src/collision/cubic-motion.ts"
         ]
       },
       {
@@ -23999,6 +25216,17 @@
       },
       {
         "members": [
+          "functions/src/continuum/shell-contact.ts",
+          "functions/src/continuum/shell-friction.ts"
+        ],
+        "cycle": [
+          "functions/src/continuum/shell-contact.ts",
+          "functions/src/continuum/shell-friction.ts",
+          "functions/src/continuum/shell-contact.ts"
+        ]
+      },
+      {
+        "members": [
           "functions/src/continuum/soft-axial-overlap.ts",
           "functions/src/continuum/soft-ball-overlap.ts",
           "functions/src/continuum/soft-cluster-constraint.ts",
@@ -24013,12 +25241,16 @@
           "functions/src/continuum/soft-rigid-overlap.ts",
           "functions/src/continuum/soft-step.ts",
           "functions/src/continuum/soft-surface.ts",
+          "functions/src/continuum/spatial-inertia.ts",
+          "functions/src/continuum/spatial-shell.ts",
+          "functions/src/continuum/spatial-system.ts",
           "functions/src/joints/mimic.ts",
           "functions/src/multibody/dynamics.ts",
           "functions/src/multibody/loops.ts",
           "functions/src/multibody/model.ts",
           "functions/src/multibody/spherical.ts",
           "functions/src/scenario.ts",
+          "functions/src/shell-tire.ts",
           "functions/src/soft-cluster-scenario.ts"
         ],
         "cycle": [
@@ -24097,6 +25329,7 @@
       {
         "members": [
           "functions/src/vehicle-axle.ts",
+          "functions/src/vehicle-column.ts",
           "functions/src/vehicle-steering.ts",
           "functions/src/vehicle-suspension.ts",
           "functions/src/vehicle.ts"
@@ -24172,6 +25405,7 @@
         "functions/src/box-joints.ts",
         "functions/src/box-mass.ts",
         "functions/src/box-material.ts",
+        "functions/src/box-mesh-edges.ts",
         "functions/src/box-patch.ts",
         "functions/src/box-proxies.ts",
         "functions/src/box-queries.ts",
@@ -24193,6 +25427,7 @@
         "functions/src/scenario-snapshot.ts",
         "functions/src/scenario.ts",
         "functions/src/sensor-noise.ts",
+        "functions/src/shell-tire.ts",
         "functions/src/soft-cluster-scenario.ts",
         "functions/src/soft-scenario.ts",
         "functions/src/soil-flow.ts",
@@ -24210,6 +25445,7 @@
         "functions/src/urdf-transmission.ts",
         "functions/src/urdf.ts",
         "functions/src/vehicle-axle.ts",
+        "functions/src/vehicle-column.ts",
         "functions/src/vehicle-steering.ts",
         "functions/src/vehicle-suspension.ts",
         "functions/src/vehicle-wishbone.ts",
@@ -24228,6 +25464,7 @@
         "functions/src/collision/compound-faces.ts",
         "functions/src/collision/contact-simplex.ts",
         "functions/src/collision/contacts.ts",
+        "functions/src/collision/cubic-motion.ts",
         "functions/src/collision/decompose-planar.ts",
         "functions/src/collision/decompose-volume.ts",
         "functions/src/collision/decomposition.ts",
@@ -24245,6 +25482,7 @@
         "functions/src/collision/planar.ts",
         "functions/src/collision/planes.ts",
         "functions/src/collision/pose.ts",
+        "functions/src/collision/prescribed-motion.ts",
         "functions/src/collision/projection.ts",
         "functions/src/collision/proxy.ts",
         "functions/src/collision/queries.ts",
@@ -24301,12 +25539,16 @@
         "functions/src/continuum/plastic-quadrature.ts",
         "functions/src/continuum/plastic.ts",
         "functions/src/continuum/quadratic-tetra.ts",
+        "functions/src/continuum/shell-capsule.ts",
         "functions/src/continuum/shell-contact.ts",
+        "functions/src/continuum/shell-coupling.ts",
         "functions/src/continuum/shell-distance.ts",
+        "functions/src/continuum/shell-friction.ts",
         "functions/src/continuum/shell-plastic.ts",
         "functions/src/continuum/shell-reference.ts",
         "functions/src/continuum/shell-reissner.ts",
         "functions/src/continuum/shell-sliding.ts",
+        "functions/src/continuum/shell-sphere.ts",
         "functions/src/continuum/shell.ts",
         "functions/src/continuum/soft-axial-overlap.ts",
         "functions/src/continuum/soft-ball-overlap.ts",
@@ -24335,6 +25577,7 @@
         "functions/src/continuum/sparse-solver.ts",
         "functions/src/continuum/spatial-beam.ts",
         "functions/src/continuum/spatial-element.ts",
+        "functions/src/continuum/spatial-inertia.ts",
         "functions/src/continuum/spatial-linear.ts",
         "functions/src/continuum/spatial-shell.ts",
         "functions/src/continuum/spatial-system.ts",
@@ -24346,6 +25589,7 @@
       "name": "Functions/dynamics",
       "files": [
         "functions/src/dynamics/actions.ts",
+        "functions/src/dynamics/box-planar.ts",
         "functions/src/dynamics/contact-response.ts",
         "functions/src/dynamics/controller.ts",
         "functions/src/dynamics/friction-cone.ts",

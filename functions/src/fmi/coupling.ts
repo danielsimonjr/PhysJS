@@ -1,4 +1,6 @@
 import type { BodyHandle, World } from '@danielsimonjr/physjs-core';
+import { applyForceAtPoint } from '../dynamics/actions';
+import { chronoFmiFrameValues, fmiBodyFrame, type FmiMarker } from './frames';
 import { applyForce, applyTorque } from '../dynamics/loads';
 import {
   getPosition,
@@ -22,6 +24,8 @@ export type Fmi3Port =
   | { readonly array: string; readonly scale?: number; readonly offset?: number };
 export interface Fmi3BodyPort {
   readonly body: BodyHandle;
+  /** Send the authored marker's frame and apply any returned force at that point. */
+  readonly chronoFrame?: FmiMarker & { readonly name: string; readonly moving?: boolean };
   readonly position?: Fmi3Port;
   readonly rotation?: Fmi3Port;
   readonly linearVelocity?: Fmi3Port;
@@ -86,6 +90,15 @@ function prepare(world: World, { session, bodies, inputs }: Fmi3Coupling) {
           values[name] = transform(axis, data[i]!);
         }
     }
+    const marker = port.chronoFrame;
+    const frame = marker && fmiBodyFrame(world, body, marker);
+    if (marker && frame) {
+      const data = chronoFmiFrameValues(
+        marker.name,
+        marker.moving === false ? { position: frame.position, rotation: frame.rotation } : frame
+      );
+      for (const [name, x] of Object.entries(data)) expose([name], [x]);
+    }
     expose(port.position, getPosition(world, body));
     expose(port.rotation, getRotation(world, body));
     expose(port.linearVelocity, getLinearVelocity(world, body));
@@ -114,7 +127,8 @@ function prepare(world: World, { session, bodies, inputs }: Fmi3Coupling) {
     return () => {
       const f = force?.(),
         m = torque?.();
-      if (f) applyForce(world, body, f);
+      if (f && frame) applyForceAtPoint(world, body, f, frame.position.slice(0, world.dims));
+      else if (f) applyForce(world, body, f);
       if (m) applyTorque(world, body, m);
       return { body, force: f, torque: m };
     };

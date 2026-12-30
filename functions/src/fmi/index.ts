@@ -39,3 +39,4 @@ export {
   type Fmi3IntermediateResponse,
   type Fmi3IntermediateUpdate,
 } from './intermediate';
+export * from './frames';

@@ -260,6 +260,38 @@ Parameter assignments precede entry into initialization mode. Initial inputs are
 
 Use `read(name)` for typed values and `real(name)` for finite floating-point values. The adapter supports both float widths, signed and unsigned 8-, 16-, 32- and 64-bit integers, enumerations, Boolean, string and binary scalar values on bindings that implement the corresponding accessors. Use bigint for 64-bit integers and enumerations. The [v0.0.42 WebAssembly implementation](https://github.com/modelica/Reference-FMUs/blob/v0.0.42/Wasm/fmu_wasm.c) implements Float64 accessors and returns errors for the other scalar types. The [typed binding tests](../../functions/tests/fmi3.test.ts) check the remaining conversions with an in-process host.
 
+## Project Chrono body frames
+
+When a component uses the [Chrono 10 FMI 2 naming convention](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono_fmi/fmi2/ChFmuToolsImport.h) or [FMI 3 convention](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono_fmi/fmi3/ChFmuToolsImport.h), the port names identify the components of a vector or frame. For example, a wheel assembly can send its moving spindle frame and receive a world-space wrench. For a 3D world with body handle `wheel` and an initialized session, use
+
+```ts
+const link = {
+  session,
+  bodies: [
+    {
+      body: wheel,
+      chronoFrame: { name: 'spindle', position: [0, 0.15, 0] },
+      force: chronoFmiVector('tire_force'),
+      torque: chronoFmiVector('tire_moment'),
+    },
+  ],
+};
+stepFmiWorld(world, 0.001, [link]);
+```
+
+Specify the marker’s position and rotation relative to the **authored body origin**. Both default to the identity transform. The coupling sends the initial world pose, point velocity and quaternion derivative before advancing the unit. It applies any returned force at the marker, including its moment about the center of mass. A separately returned torque adds to that moment. To use a force already reduced to the center of mass, omit the marker and supply frame data through `inputs`. Ordinary position and rotation ports continue to describe the solver frame. Avoid assigning the same component twice.
+
+- A vector uses `.x`, `.y`, `.z` and a quaternion uses `.e0`, `.e1`, `.e2`, `.e3` in scalar-first order. Use `chronoFmiVector(name)` and `chronoFmiQuaternion(name)` for the ordered names.
+- A frame uses `.pos` and `.rot`. A moving frame adds `.pos_dt` and `.rot_dt`. Use `moving: false` to send pose only. All numbers use SI units. The angular velocity ω is expressed in parent axes, so q̇ = ½ (0, ω) q. Readback uses twice the vector part of q̇ q* and checks that q̇ is tangent to the unit sphere.
+- In 2D supply a two-component local position and a single angle in radians. World frame fields remain three-dimensional. Map a planar force to two scalar names and a planar torque to one. Prescribed position targets report their last accepted velocity.
+- Call `fmiBodyFrame(world, body, marker)` to sample a marker independently. `chronoFmiFrameValues(name, frame)` accepts a pose or a complete moving frame and returns named scalar inputs. Read scalar outputs with `readChronoFmiFrame(session, name)` or `readChronoFmiMovingFrame(session, name)`.
+
+### Chrono moving frame measurements
+
+The [public tests](../../functions/tests/fmi-frames.test.ts) compare [96 compositions](../../functions/tests/fixtures/chrono-fmi-frames.csv) to Project Chrono 10.0.0 `ChFrameMoving`. Each row contains dimension, parent position, orientation, linear and parent-space angular velocity, local marker position and orientation, followed by the expected world position, orientation, linear velocity, quaternion derivative and angular velocity. Use three entries per vector and four per quaternion. The controls cover 32 planar and 64 spatial poses, sign reversals and non-aligned axes.
+
+Peak component differences were 8.89 × 10⁻¹⁶ m, 4.58 × 10⁻¹⁶ in orientation, 7.11 × 10⁻¹⁵ m/s, 1.78 × 10⁻¹⁵ s⁻¹ and 4.45 × 10⁻¹⁵ rad/s. The reference measures frame operations directly. A separate host test applies 6 N at a 2 m lever arm and exercises duplicate assignments and rollback on the TypeScript and WebAssembly steppers. A full Chrono tire FMU still needs an end-to-end co-simulation comparison.
+
 ## Force exchange with a rigid world
 
 Give `stepFmiWorld(world, dt, couplings, advance)` (also exported as `stepFmi3World`) one entry per session. The optional last argument defaults to `step` and also accepts a synchronous WASM stepper. The [damper example](../../examples/fmi3.mjs) uses this coupling with the Feedthrough model on a 2 kg body moving at 1 m/s.

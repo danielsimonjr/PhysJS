@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1168
+  totalFiles: 1173
   totalModules: 5
-  totalExports: 4680
+  totalExports: 4687
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -11211,6 +11211,36 @@ modules:
         - ShellContactShear
         - normalResponse
         - shearResponse
+    functions/src/continuum/shell-log.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/beam-differential.ts
+          imports:
+            - Jet
+            - Vector
+          typeOnly: true
+        - file: functions/src/continuum/spline-rotation.ts
+          imports:
+            - differential
+            - quaternionDifferential
+            - sectionRotations
+            - Differential
+            - SplineWorkspace
+          typeOnly: false
+        - file: functions/src/continuum/shell.ts
+          imports:
+            - Facet
+          typeOnly: true
+        - file: functions/src/continuum/nonlinear.ts
+          imports:
+            - InvalidDeformation
+          typeOnly: false
+      exports:
+        - actualOffset
+        - mixedOffset
+        - logarithmicShell
     functions/src/continuum/shell-plastic.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -11310,11 +11340,23 @@ modules:
           imports:
             - weighted
           typeOnly: false
+        - file: functions/src/continuum/spline-rotation.ts
+          imports:
+            - SplineWorkspace
+          typeOnly: true
+        - file: functions/src/continuum/shell-log.ts
+          imports:
+            - logarithmicShell
+            - actualOffset
+            - mixedOffset
+          typeOnly: false
       exports:
         - ReissnerResponse
         - chronoOrthotropic
         - reissnerStiffness
         - reissnerResponse
+        - ShellField
+        - shellField
         - localSection
         - tangentRotations
         - reissnerGeometry
@@ -12806,7 +12848,12 @@ modules:
           imports:
             - nearest
           typeOnly: false
+        - file: functions/src/continuum/soft-surface.ts
+          imports:
+            - MovingFacet
+          typeOnly: true
       exports:
+        - pressureRadius
         - polytopeDepth
         - overlapPatch
     functions/src/continuum/soft-overlap.ts:
@@ -13158,6 +13205,7 @@ modules:
         - file: functions/src/continuum/soft-overlap-patch.ts
           imports:
             - overlapPatch
+            - pressureRadius
           typeOnly: false
         - file: functions/src/continuum/soft-volume.ts
           imports:
@@ -13206,6 +13254,8 @@ modules:
           typeOnly: false
         - file: functions/src/collision/vector.ts
           imports:
+            - add
+            - scale
             - neg
             - dot
             - length
@@ -13250,6 +13300,7 @@ modules:
           imports:
             - overlapPatch
             - polytopeDepth
+            - pressureRadius
           typeOnly: false
         - file: functions/src/continuum/soft-recovery.ts
           imports:
@@ -14583,6 +14634,10 @@ modules:
             - ShellSpherePoint
             - ShellSphereResponse
           typeOnly: true
+        - file: functions/src/continuum/spline-rotation.ts
+          imports:
+            - SplineWorkspace
+          typeOnly: true
         - file: functions/src/continuum/spatial-inertia.ts
           imports:
             - addPanelMass
@@ -14675,6 +14730,8 @@ modules:
             - reissnerGeometry
             - reissnerResponse
             - reissnerStiffness
+            - shellField
+            - ShellField
           typeOnly: false
         - file: functions/src/continuum/shell-reissner.ts
           imports:
@@ -15096,6 +15153,7 @@ modules:
         - Differential
         - SplineWorkspace
         - differential
+        - quaternionDifferential
         - splineFrame
         - sectionRotations
     functions/src/continuum/structure.ts:
@@ -32655,6 +32713,31 @@ modules:
             - World
           typeOnly: false
       exports: []
+    functions/tests/box-pre-solve.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - getLinearVelocity
+            - getPosition
+            - replayBoxCommands
+            - replayBoxRecording
+            - restore
+            - seekFrame
+            - snapshot
+            - step
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
+          typeOnly: false
+      exports: []
     functions/tests/box-proxies.test.ts:
       externalDependencies:
         - bun:test
@@ -38887,6 +38970,31 @@ modules:
             - SpatialShellElement
           typeOnly: false
       exports: []
+    functions/tests/reissner-log.test.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSpatialShell
+            - createSparseSpatialShell
+            - spatialShellResponse
+            - sparseSpatialShellResponse
+            - solveSpatialShell
+            - solveSparseSpatialShell
+            - stepSpatialShell
+            - stepSparseSpatialShell
+            - loadContinuum
+            - serializeContinuum
+            - SpatialShell
+            - SparseSpatialShell
+            - SpatialShellElement
+            - SpatialShellOptions
+          typeOnly: false
+      exports: []
     functions/tests/reissner-panel.test.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -41188,6 +41296,27 @@ modules:
             - getLinearVelocity
             - getAngularVelocity
             - checksum
+          typeOnly: false
+      exports: []
+    functions/tests/soft-rigid-skin.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addSoftBody
+            - createWorld
+            - createWasmSoftStepper
+            - getAngularVelocity
+            - getLinearVelocity
+            - setAxisLocks
+            - softState
+            - stepSoftBodies
+            - ShapeDescriptor
           typeOnly: false
       exports: []
     functions/tests/soft-rope-split.test.ts:
@@ -46668,6 +46797,18 @@ modules:
             - SpatialShellOptions
           typeOnly: false
       exports: []
+    examples/reissner-log.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSparseSpatialShell
+            - spatialShellRotation
+            - stepSparseSpatialShell
+            - SpatialShellOptions
+          typeOnly: false
+      exports: []
     examples/reissner.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -47335,38 +47476,38 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 1168
-  totalSourceFiles: 1168
+  totalTypeScriptFiles: 1173
+  totalSourceFiles: 1173
   totalModules: 5
-  totalLinesOfCode: 279801
-  totalExports: 4680
+  totalLinesOfCode: 280882
+  totalExports: 4687
   entryRoots: 2
-  reachableFiles: 479
+  reachableFiles: 480
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
   runtimeCircularDeps: 1595
   typeOnlyCircularDeps: 799
-  totalTypeOnlyImports: 788
+  totalTypeOnlyImports: 793
   noImporterFileCount: 6
   unusedExportsCount: 15
   circularDepsTruncated: true
   runtimeCyclicComponents: 4
   typeOnlyCyclicComponents: 21
   runtimeFilesInCycles: 44
-  typeOnlyFilesInCycles: 278
+  typeOnlyFilesInCycles: 281
   totalClasses: 33
-  totalInterfaces: 1021
-  totalFunctions: 2110
+  totalInterfaces: 1022
+  totalFunctions: 2114
   totalTypeGuards: 16
   totalEnums: 0
-  totalConstants: 156
+  totalConstants: 158
   totalReExports: 1213
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 479
+  reachableCount: 480
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs

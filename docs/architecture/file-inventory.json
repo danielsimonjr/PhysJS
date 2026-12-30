@@ -1,27 +1,27 @@
 {
-  "totalFiles": 1168,
+  "totalFiles": 1173,
   "byDisposition": {
-    "reachable": 477,
+    "reachable": 478,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 549,
+    "test": 552,
     "tool": 4,
     "config": 5,
     "bench": 0,
-    "example": 125
+    "example": 126
   },
   "byArea": {
-    "src": 485,
-    "tests": 549,
+    "src": 486,
+    "tests": 552,
     "config": 5,
-    "examples": 125,
+    "examples": 126,
     "tools": 4
   },
   "byPackage": {
-    "(root)": 142,
+    "(root)": 143,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 999
+    "@danielsimonjr/physjs": 1003
   },
   "files": [
     {
@@ -830,6 +830,13 @@
       "loc": 51
     },
     {
+      "file": "examples/reissner-log.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 56
+    },
+    {
       "file": "examples/reissner.ts",
       "package": "(root)",
       "area": "examples",
@@ -1177,14 +1184,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 638
+      "loc": 661
     },
     {
       "file": "functions/src/box-contacts.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 427
+      "loc": 426
     },
     {
       "file": "functions/src/box-continuous.ts",
@@ -1212,7 +1219,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 346
+      "loc": 345
     },
     {
       "file": "functions/src/box-filters.ts",
@@ -1338,7 +1345,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 2425
+      "loc": 2426
     },
     {
       "file": "functions/src/box-recycle.ts",
@@ -2398,6 +2405,13 @@
       "loc": 240
     },
     {
+      "file": "functions/src/continuum/shell-log.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 227
+    },
+    {
       "file": "functions/src/continuum/shell-plastic.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
@@ -2416,7 +2430,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 358
+      "loc": 391
     },
     {
       "file": "functions/src/continuum/shell-sliding.ts",
@@ -2654,7 +2668,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 143
+      "loc": 153
     },
     {
       "file": "functions/src/continuum/soft-overlap.ts",
@@ -2717,14 +2731,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 452
+      "loc": 445
     },
     {
       "file": "functions/src/continuum/soft-rigid-overlap.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 205
+      "loc": 258
     },
     {
       "file": "functions/src/continuum/soft-rope-split.ts",
@@ -2766,7 +2780,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 754
+      "loc": 759
     },
     {
       "file": "functions/src/continuum/soft-volume.ts",
@@ -2850,7 +2864,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1103
+      "loc": 1154
     },
     {
       "file": "functions/src/continuum/spatial-surface.ts",
@@ -2892,7 +2906,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 132
+      "loc": 141
     },
     {
       "file": "functions/src/continuum/structure.ts",
@@ -5065,6 +5079,13 @@
       "loc": 197
     },
     {
+      "file": "functions/tests/box-pre-solve.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 192
+    },
+    {
       "file": "functions/tests/box-proxies.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -6647,6 +6668,13 @@
       "loc": 314
     },
     {
+      "file": "functions/tests/reissner-log.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 275
+    },
+    {
       "file": "functions/tests/reissner-panel.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -7247,6 +7275,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 268
+    },
+    {
+      "file": "functions/tests/soft-rigid-skin.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 155
     },
     {
       "file": "functions/tests/soft-rope-split.test.ts",

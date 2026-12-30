@@ -7,7 +7,7 @@ import type {
 } from '@danielsimonjr/physjs-core';
 import { admitSpatial } from './dynamics/box-spatial';
 import { pairKey, type StepHooks, type ContactMaterial } from './dynamics/solver';
-import type { chainMixer } from './box-chain-recycling';
+import type { planarMixer } from './box-chain-recycling';
 import type { BoxContactEvents } from './box-contact-events';
 import { colliderProxy } from './collision/contacts';
 import { proximity } from './collision/narrowphase';
@@ -74,25 +74,18 @@ export class BoxEvents {
   hooks(
     spatialMix?: (contact: ContactManifold) => ContactMaterial | undefined,
     meshMotion?: (contact: ContactManifold) => ContactMaterial | undefined,
-    chain?: ReturnType<typeof chainMixer>
+    planar?: ReturnType<typeof planarMixer>
   ): StepHooks {
     const callback = this.preSolve;
     const separation = this.contacts?.separation;
     // The solver's manifold list is in collider order. Sample each
     // subscribed clip earlier, in the Box2D graph's contact order.
-    const votes = chain && callback && new Map<ContactManifold, boolean>();
-    if (chain && separation) {
-      separation.chainCallback = (support, contact) => {
-        const { segment, visitor, reverse } = support;
-        if (
-          !this.accepts(
-            reverse
-              ? { colliderA: visitor, colliderB: segment }
-              : { colliderA: segment, colliderB: visitor }
-          )
-        )
-          return;
-        const mixed = chain(support, contact);
+    const votes = planar && callback && new Map<ContactManifold, boolean>();
+    if (planar && separation) {
+      separation.planarCallback = (p, contact) => {
+        const { colliderA: a, colliderB: b } = p;
+        if (!this.accepts(a < b ? p : { colliderA: b, colliderB: a })) return;
+        const mixed = planar(p, contact);
         if (contact && callback && votes && this.wantsPreSolve(contact)) {
           const accepted = callback(contact);
           if (!accepted) separation.materials.delete(pairKey(contact));
@@ -134,9 +127,11 @@ export class BoxEvents {
           }
           if (!admitted) return true;
         }
-        if (!callback || this.contacts?.heldChain(contact) || !this.wantsPreSolve(contact))
+        if (!callback || this.contacts?.heldContact(contact) || !this.wantsPreSolve(contact))
           return true;
-        return callback(contact);
+        const accepted = callback(contact);
+        if (!accepted) separation?.rejectRound(contact);
+        return accepted;
       },
     };
   }

@@ -28,6 +28,8 @@ import {
   type ChainPair,
   type ChainSupport,
 } from './box-chain-recycling';
+import { currentRoundPose, withinRoundTolerance, type EmptyRoundPose } from './box-round-recycling';
+import { admitSpatial } from './dynamics/box-spatial';
 import { testContact } from './collision/contacts';
 import { overflow } from './dynamics/box-topology';
 import { getBodyType } from './world/bodies';
@@ -288,15 +290,17 @@ export class BoxSeparation {
 
   readonly created = new Set<string>();
   readonly emptyOrder = new Map<string, number>();
-  chainCallback?: (support: ChainSupport, contact?: ContactManifold) => ContactMaterial | undefined;
+  planarCallback?: (pair: ChainPair, contact?: ContactManifold) => ContactMaterial | undefined;
   private readonly sampled = new Map<ContactManifold, ContactMaterial>();
+  readonly emptyRound = new Map<string, EmptyRoundPose>();
   readonly empty = new Map<string, EmptyChainPose>();
   readonly materials = new Map<string, BoxContactMaterial>();
   constructor(
     private readonly world: World,
     private readonly permission: (key: string) => boolean | undefined,
     private readonly allocation: (contact: ContactManifold) => string,
-    private readonly pairs?: () => Iterable<ChainPair>
+    private readonly pairs: (() => Iterable<ChainPair>) | undefined,
+    private readonly isRound: (p: ChainPair) => boolean
   ) {}
 
   /** All triangles of one native mesh child share a single allocation. */
@@ -310,9 +314,19 @@ export class BoxSeparation {
   prepare() {
     this.projected.clear();
     this.sampled.clear();
+    for (const key of this.emptyRound.keys())
+      if (!this.surviving.has(key)) this.emptyRound.delete(key);
     for (const key of this.empty.keys()) if (!this.surviving.has(key)) this.empty.delete(key);
     for (const key of this.materials.keys())
       if (!this.surviving.has(key)) this.materials.delete(key);
+  }
+  // A Box3D veto empties the manifold but preserves its pose. Box2D
+  // invalidates the pose and always re-evaluates the next frame.
+  rejectRound(m: ContactManifold) {
+    if (!this.pairs || this.world.dims !== 3 || !this.isRound(m)) return;
+    const key = pairKey(m);
+    this.materials.delete(key);
+    if (this.permission(key)) this.emptyRound.set(key, currentRoundPose(this.world, m));
   }
   finishChains() {
     if (this.pairs) updateChainOrder(this.world, this.emptyOrder, this.created);
@@ -368,7 +382,7 @@ export class BoxSeparation {
     const chains = world.dims === 2 && colliders.chains?.byHandle.size ? this.pairs : undefined;
     const previous =
       limit && graph?.step === world.steps && this.surviving.size ? solver.manifolds : undefined;
-    if (!previous?.size && !chains) return 0;
+    if (!previous?.size && !this.pairs) return 0;
     const byPair = new Map(contacts.map((m, i) => [pairKey(m), i]));
     if (chains)
       for (const [key, index] of byPair) {
@@ -420,20 +434,20 @@ export class BoxSeparation {
         added++;
       }
     }
-    if (chains) {
+    if (this.pairs) {
       const held = new Map<string, CachedManifold>();
       for (const contact of this.projected.keys()) {
         const key = pairKey(contact);
         held.set(key, next.get(key)!);
       }
       const omitted: number[] = [];
-      const callback = this.chainCallback;
+      const callback = this.planarCallback;
       const refreshed: {
-        support: ChainSupport;
+        support: ChainPair;
         position: number;
         contact: ContactManifold | undefined;
       }[] = [];
-      const schedule = (support: ChainSupport, p: ChainPair, index?: number) => {
+      const schedule = (support: ChainPair, p: ChainPair, index?: number) => {
         if (!callback) return;
         const contact = index === undefined ? undefined : contacts[index];
         if (held.has(pairKey(p))) return;
@@ -444,19 +458,49 @@ export class BoxSeparation {
           : (row ?? overflow + 1 + (this.emptyOrder.get(key) ?? Number.MAX_SAFE_INTEGER));
         refreshed.push({ support, position, contact });
       };
-      for (const p of chains()) {
+      for (const p of this.pairs()) {
         const key = pairKey(p);
-        const track = chainSupport(world, p);
-        if (!track) {
+        const track = chains && chainSupport(world, p);
+        const index = byPair.get(key);
+        if (!track && !this.isRound(p)) {
           this.empty.delete(key);
+          this.emptyRound.delete(key);
           continue;
         }
         // b2CreateContact mixes once before b2Collide updates the pair.
-        if (callback && this.created.has(key)) callback(track);
-        const index = byPair.get(key);
+        // Segments and capsules are the primary shape for circles.
+        const support = track
+          ? { colliderA: track.segment, colliderB: track.visitor }
+          : world.dims === 2 && colliders.byHandle.get(p.colliderB)!.shape.type === 'capsule2d'
+            ? { colliderA: p.colliderB, colliderB: p.colliderA }
+            : p;
+        if (callback && this.created.has(key)) callback(support);
+        if (!track) {
+          if (held.has(key)) continue;
+          const m = index === undefined ? undefined : contacts[index];
+          const permission = this.permission(key);
+          const old = permission ? this.emptyRound.get(key) : undefined;
+          const fresh = m && (world.dims === 2 || admitSpatial(world, m));
+          const pose = permission && (old || !fresh) ? currentRoundPose(world, p) : undefined;
+          // A native empty clip keeps its original reference across
+          // small approaches, including a move into actual overlap.
+          const reused = !!old && withinRoundTolerance(old, pose!, limit);
+          if (reused || !fresh) {
+            if (index !== undefined) omitted.push(index);
+            next.delete(key);
+            this.materials.delete(key);
+            if (reused) continue;
+            if (pose) this.emptyRound.set(key, pose);
+            schedule(support, p);
+          } else {
+            this.emptyRound.delete(key);
+            schedule(support, p, index);
+          }
+          continue;
+        }
         if (!this.permission(key)) {
           this.empty.delete(key);
-          schedule(track, p, index);
+          schedule(support, p, index);
           continue;
         }
         const contact = next.get(key)?.manifold;
@@ -472,7 +516,7 @@ export class BoxSeparation {
             continue;
           }
         }
-        schedule(track, p, index);
+        schedule(support, p, index);
         if (contact) this.empty.delete(key);
         else {
           this.materials.delete(key);

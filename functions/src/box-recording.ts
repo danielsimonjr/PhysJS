@@ -1,5 +1,5 @@
 /** Decode the framed command sections of local Box2D and Box3D recordings. */
-import { chainMixer } from './box-chain-recycling';
+import { planarMixer } from './box-chain-recycling';
 import {
   OrderedSensors,
   sweepDiscovery,
@@ -271,9 +271,10 @@ export interface BoxReplayOptions {
   readonly contactSubscriptions?: 'detection' | 'creation';
   /** 'box' samples the custom filter and discrete preSolve subscriptions once
    * when allocating a solid contact. Sweeps retain the current switches.
-   * With Box contact recycling and box2d corners, supported chains mix
-   * materials on allocation and fresh clips. Retained contacts skip preSolve
-   * until a full clip, including seam crossings and shallow bends.
+   * With Box contact recycling, translating ball pairs can keep empty
+   * manifolds across a short approach. Retained ball and supported chain
+   * pairs skip preSolve until a full clip. Box2D mixes those pairs at
+   * allocation and on fresh clips. Chains require box2d corners.
    * Box3D samples material before preSolve and skips fresh round gaps.
    * Its discrete mesh and height-field contacts mix per retained point
    * and bypass preSolve. Use detection mode to keep a per-triangle veto.
@@ -1629,12 +1630,12 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     (options.preSolve || options.frictionCallback || options.restitutionCallback)
       ? meshCallbacks(shapeFilters, surfaces, options.frictionCallback, options.restitutionCallback)
       : undefined;
-  const chain =
+  const planar =
     admission &&
     recycling &&
     world.dims === 2 &&
     (options.preSolve || options.frictionCallback || options.restitutionCallback)
-      ? chainMixer(surfaces, options.frictionCallback, options.restitutionCallback)
+      ? planarMixer(world, surfaces, options.frictionCallback, options.restitutionCallback)
       : undefined;
   const patches =
     world.dims === 3
@@ -1662,7 +1663,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       nativeMesh && motion
         ? (m) => (nativeMesh.handles(destination, m) ? (motion(m) ?? {}) : undefined)
         : undefined,
-      destination === world ? chain : undefined
+      destination === world ? planar : undefined
     );
     run(destination, dt, {
       ...timing,

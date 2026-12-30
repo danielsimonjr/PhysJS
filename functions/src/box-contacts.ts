@@ -1,5 +1,6 @@
 /** Restore ongoing pairs and solver impulses from trusted native Box snapshots. */
 import { quaternionMultiply } from '@danielsimonjr/mathts-functions';
+import { roundPair, emptyRoundPoseAt } from './box-round-recycling';
 import { chainSupport, emptyChainPoseAt } from './box-chain-recycling';
 import { seedBoxManifold, checkedContactMaterial } from './box-recycle';
 import { meshRestOffset } from './box-patch';
@@ -223,6 +224,12 @@ export function restoreContacts(
     const pair = { colliderA, colliderB, bodyA: ca.body, bodyB: cb.body };
     return { pair, reverse };
   }
+  function axes(native: ReturnType<typeof makePose>, body: BodyHandle) {
+    const f = bodyFrames.get(body);
+    return f
+      ? makePose(native.position, quaternionMultiply([...native.rotation], [...f.rotation]))
+      : native;
+  }
   for (const c of data.contactRows) {
     const id = c.base + (r.planar ? 44 : 36),
       edge = c.base + (r.planar ? 0 : 12);
@@ -254,31 +261,39 @@ export function restoreContacts(
         : undefined;
     if (trackSubscriptions) {
       const { colliderA, colliderB } = ordered(left[slots?.first ?? 0]!, right[0]!, false).pair;
-      let emptyChainPose, emptyChainIndex;
-      if (nativeCallbacks && recycling && r.planar && !(flags & 1)) {
-        const track = chainSupport(world, { colliderA, colliderB });
-        if (track) {
-          const sim = savedSim!;
-          if (r.i32(c.base + 32) === 2) emptyChainIndex = r.i32(c.base + 40);
-          // b2ContactSim.cachedRelativePose is the transform of the
-          // original second body in the first body's local axes.
-          if (recycle && r.i32(sim + 44) & 0x400000) {
-            const [qa, qb] = savedFrames(r, sim + 4);
-            const first = world.colliders.byHandle.get(left[0]!)!.body;
-            const second = world.colliders.byHandle.get(right[0]!)!.body;
-            const center = (h: BodyHandle) => bodyFrames.get(h)?.center ?? [0, 0, 0];
-            const delta = add(
-              directionToWorld(qa, sub(vector(r, sim + 20), center(first))),
-              directionToWorld(qb, center(second))
-            );
+      let emptyChainPose, emptyChainIndex, emptyRoundPose;
+      if (nativeCallbacks && recycling && !(flags & 1)) {
+        const pair = { colliderA, colliderB };
+        const track = chainSupport(world, pair);
+        const round = !slots && roundPair(world, pair);
+        if (track && r.i32(c.base + 32) === 2) emptyChainIndex = r.i32(c.base + 40);
+        const valid = r.planar ? r.i32(savedSim! + 44) & 0x400000 : flags & 0x800000;
+        if ((track || round) && recycle && valid) {
+          // Both engines store B's original body origin in A's axes.
+          // Convert to relative centre of mass and the solver's body order.
+          const at = r.planar ? savedSim! + 4 : c.base + 84;
+          const [qa, qb] = savedFrames(r, at);
+          const first = world.colliders.byHandle.get(left[0]!)!.body;
+          const second = world.colliders.byHandle.get(right[0]!)!.body;
+          const center = (h: BodyHandle) => bodyFrames.get(h)?.center ?? [0, 0, 0];
+          const delta = add(
+            directionToWorld(qa, sub(vector(r, at + (r.planar ? 16 : 32)), center(first))),
+            directionToWorld(qb, center(second))
+          );
+          if (track)
             emptyChainPose =
               track.edge.body === first
                 ? emptyChainPoseAt(delta, qa, qb)
                 : emptyChainPoseAt(scale(delta, -1), qb, qa);
-          }
+          else
+            emptyRoundPose =
+              left[0] === colliderA
+                ? emptyRoundPoseAt(delta, axes(qa, first), axes(qb, second))
+                : emptyRoundPoseAt(scale(delta, -1), axes(qb, second), axes(qa, first));
         }
       }
       pairs.push({
+        ...(emptyRoundPose && { emptyRoundPose }),
         ...(emptyChainPose && { emptyChainPose }),
         ...(emptyChainIndex !== undefined && { emptyChainIndex }),
         colliderA,
@@ -330,16 +345,9 @@ export function restoreContacts(
         if (mesh) meshPairs?.set(key, [pair.colliderA, pair.colliderB]);
       }
     }
-    const axes = (index: 0 | 1, body: BodyHandle) => {
-      const f = bodyFrames.get(body);
-      const native = saved[index];
-      return f
-        ? makePose(native.position, quaternionMultiply([...native.rotation], [...f.rotation]))
-        : native;
-    };
     const frames = [
-      axes(0, reverse ? pair.bodyB : pair.bodyA),
-      axes(1, reverse ? pair.bodyA : pair.bodyB),
+      axes(saved[0], reverse ? pair.bodyB : pair.bodyA),
+      axes(saved[1], reverse ? pair.bodyA : pair.bodyB),
     ] as const;
     for (let m = 0; m < c.count; m++) {
       const offset = start + 268 * m;

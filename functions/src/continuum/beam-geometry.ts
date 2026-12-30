@@ -72,7 +72,7 @@ function reference(beam: BeamElement | FpmBeamElement, points: number[][]) {
   return { ids, edge, length: l, basis };
 }
 
-/** FPM belongs to ordinary frame and spatial members, not warping beams. */
+/** Shared reference basis and constitutive data for conventional or FPM input. */
 export function memberGeometry(beam: BeamElement | FpmBeamElement, points: number[][]) {
   if (beam && typeof beam === 'object' && 'rigidityMatrix' in beam) {
     const geometry = reference(beam, points);

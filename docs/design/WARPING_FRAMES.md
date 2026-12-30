@@ -4,6 +4,8 @@ A clamp that prevents the flanges of an I-beam moving axially can make the beam 
 
 Run [the steel I-beam example](../../examples/warping-frame.ts) with `bun examples/warping-frame.ts` after building. For a 2 m beam with 100 N m at the tip, free warping gives 0.03045809 rad. Restraining root warping gives 0.01943208 rad with twelve elements. The closed-form value is 0.01943210 rad. At the root the equilibrated bimoment is 72.40 N m². The interpolated warping stress at the selected flange tip is 21.63 MPa. Refine near the restraint when local stress matters.
 
+See [coupled warping](FPM_WARPING.md) for general tapered six-channel stiffness and inertia matrices and their interaction with restrained torsion.
+
 ## Defining the model
 
 For version 1 JSON and YAML use `warping-frame` or `sparse-warping-frame`. This example models a one-metre cantilever under a positive torque and a negative end bimoment.
@@ -132,4 +134,4 @@ The comparison used the PhysJS velocity formulation with dense Cholesky and spar
 
 Use straight prismatic members and small displacements, rotations and strains. The normalized sectorial function must have zero area mean and zero first moments so that warping is independent of extension and bending. Its geometry and Cw are supplied by the user. Every connected member shares the node's seventh coordinate. Use a common compatible section and normalization along a member chain, or restrain warping at a rigid diaphragm. This scalar continuity law does not model transfer through arbitrary joints between dissimilar sections.
 
-Section data are constant within a member. Omit `endSection`. [Rotated section axes and signed products](BEAM_AXES.md), [offset centers and loads](WARPING_OFFSETS.md), elastic-center offsets with shear flexibility and nodal mass or inertia are supported. There is no cross-section distortion, local plate buckling, plasticity or large-rotation warping. For large rotations without warping use [spatial beams](SPATIAL_BEAMS.md).
+For ordinary `WarpingBeamElement` members, section data are constant within a member. Omit `endSection` there. [FPM members](FPM_WARPING.md) can vary both line matrices along the member. [Rotated section axes and signed products](BEAM_AXES.md), [offset centers and loads](WARPING_OFFSETS.md), elastic-center offsets with shear flexibility and nodal mass or inertia are supported. There is no cross-section distortion, local plate buckling, plasticity or large-rotation warping. For large rotations without warping use [spatial beams](SPATIAL_BEAMS.md).

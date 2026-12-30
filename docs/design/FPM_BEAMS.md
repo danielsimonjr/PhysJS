@@ -121,4 +121,4 @@ For the [motion controls](../../functions/tests/fixtures/chrono-fpm-spatial-moti
 
 These pulse runs use `formulation: 'chrono-10'` and `massRule: 'consistent'` throughout. The differences shrink approximately quadratically at low amplitudes. Matching the two instantaneous operators still leaves differences in the nonlinear motion. PhysJS differentiates the corotating elastic energy and advances station momenta, retaining its own nonlinear equilibrium and time stepping.
 
-Straight two-node sections default to linear elasticity and rigid cross sections. Spatial members support [station plasticity](FPM_PLASTICITY.md) and retain the [local rotation limits](SPATIAL_BEAMS.md). Use [warping frames](WARPING_FRAMES.md) for independent warping.
+Straight two-node sections default to linear elasticity and rigid cross sections. Spatial members support [station plasticity](FPM_PLASTICITY.md) and retain the [local rotation limits](SPATIAL_BEAMS.md). Use [coupled warping frames](FPM_WARPING.md) for independent warping with the six-channel line matrices.

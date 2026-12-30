@@ -1494,7 +1494,16 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     throw new RangeError('sweep state requires Box sweep order without Box sensor timing');
   const frameSensors = ordered || options.sensorTiming === 'frame-end';
   checkBoxContactSubscriptions(options.contactSubscriptions);
-  const awake = orderedSweeps ? new AwakeOrder(world, bodies, sweepState) : undefined;
+  // Body integration buffers Box3D moves in solver order even with CCD
+  // turned off. Sharing the awake list does not change the sweep mode.
+  const admissionOrder = admission && world.dims === 3;
+  const savedOrder = options.contactState?.awakeBodies;
+  if (savedOrder !== undefined && !admissionOrder)
+    throw new RangeError('unexpected Box contact awake order');
+  const awake =
+    orderedSweeps || admissionOrder
+      ? new AwakeOrder(world, bodies, sweepState, savedOrder)
+      : undefined;
   const islands =
     options.sleepOrder === 'box'
       ? new BoxIslands(world, bodies, awake!, masses.frames, sweepState?.sleep)
@@ -1529,7 +1538,13 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           accepts,
           options.contactState,
           discovery,
-          admission ? { filters: shapeFilters, custom } : undefined,
+          admission
+            ? {
+                filters: shapeFilters,
+                custom,
+                ...(admissionOrder && { awakeBodies: awake!.order }),
+              }
+            : undefined,
           recycling
         )
       : undefined;

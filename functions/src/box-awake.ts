@@ -1,4 +1,4 @@
-/** Box's single-worker CCD passes follow the dense awake solver array. The
+/** Box's single-worker CCD and proxy updates follow the dense awake solver array. The
  * array contains kinematic targets and bodies without colliders as well as
  * projectiles. Removing any one of them can move a bullet into its slot. */
 import type { BodyHandle, World } from '@danielsimonjr/physjs-core';
@@ -12,7 +12,8 @@ export class AwakeOrder {
   constructor(
     private readonly world: World,
     private readonly bodies: ReadonlyMap<bigint, BodyHandle>,
-    state?: BoxSweepState
+    state?: BoxSweepState,
+    contacts?: readonly BodyHandle[]
   ) {
     const invalid = () => new RangeError('invalid Box awake body order or bindings');
     if (state?.bodies && (!(state.bodies instanceof Map) || state.bodies.size !== bodies.size))
@@ -29,7 +30,12 @@ export class AwakeOrder {
       seen.add(body);
       if (this.active(body)) eligible.add(body);
     }
-    const entries = state?.awakeBodies;
+    const entries = state?.awakeBodies ?? contacts;
+    // When both histories are restored they refer to the same dense array.
+    if (contacts !== undefined) {
+      if (!Array.isArray(contacts) || contacts.length !== eligible.size) throw invalid();
+      for (let i = 0; i < contacts.length; i++) if (contacts[i] !== entries?.[i]) throw invalid();
+    }
     if (entries !== undefined && (!Array.isArray(entries) || entries.length !== eligible.size))
       throw invalid();
     for (const body of entries ?? [...eligible]) {

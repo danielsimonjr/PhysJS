@@ -1288,7 +1288,9 @@ function restore(
   const orderedSweeps = sensorTiming === 'box' || sweepOrder === 'box' || sleepOrder === 'box';
   const kinematics = new Map<BodyHandle, { canSleep: boolean; threshold: number }>();
   const statics = new Map<BodyHandle, { canSleep: boolean; threshold: number }>();
-  const awakeBodies = orderedSweeps ? new Array<BodyHandle>(sets[2]!.sims.count) : undefined;
+  const admissionOrder = admission && !r.planar;
+  const awakeBodies =
+    orderedSweeps || admissionOrder ? new Array<BodyHandle>(sets[2]!.sims.count) : undefined;
   const bodyShapes =
     orderedSweeps || proxyTraversal || r.planar
       ? new Map<BodyHandle, readonly bigint[]>()
@@ -1402,6 +1404,7 @@ function restore(
     ? {
         pairs,
         bounds: contactBounds(r, world, planarBounds, proxyState, shapeIds, shapeParts),
+        ...(admissionOrder && { awakeBodies: awakeBodies! }),
         ...(recycling && { contactRecycling: 'box' as const }),
       }
     : undefined;

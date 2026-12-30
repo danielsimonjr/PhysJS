@@ -1,10 +1,30 @@
 /** Unsprung carriers and suspension readback for the four-wheel driveline. */
-import type { BodyHandle, JointHandle, World } from '@danielsimonjr/physjs-core';
+import {
+  JointAxesMask,
+  type BodyHandle,
+  type JointHandle,
+  type World,
+} from '@danielsimonjr/physjs-core';
 import { bodyPose, directionToWorld, pointToWorld } from './collision/pose';
-import { dot, scale, sub, unit } from './collision/vector';
+import { add, dot, scale, sub, unit } from './collision/vector';
 import { fields, scalar } from './continuum/common';
 import { velocityAtPoint } from './dynamics/actions';
-import { addJoint, getJoint, getJointCoordinate, getJointReaction } from './joints/joints';
+import {
+  addJoint,
+  getJoint,
+  getJointAxisCoordinate,
+  getJointCoordinate,
+  getJointReaction,
+} from './joints/joints';
+import {
+  checkedWishbone,
+  checkWishbone,
+  mountWishbone,
+  wishboneState,
+  type VehicleWishboneOptions,
+  type VehicleWishbone,
+  type VehicleWishboneState,
+} from './vehicle-wishbone';
 import type { Vehicle, VehicleOptions } from './vehicle';
 import {
   addBody,
@@ -19,7 +39,7 @@ import {
 import { restore, snapshot } from './world/snapshot';
 import { readValue } from './world/validate';
 
-/** A chassis-local prismatic strut per wheel. The chassis mass excludes the four carriers. */
+/** One sprung carrier per wheel. The chassis mass excludes carriers and any arms. */
 export interface VehicleSuspensionOptions {
   /** Mass per carrier including the wheel and upright, kg. */
   readonly unsprungMass: number;
@@ -31,12 +51,15 @@ export interface VehicleSuspensionOptions {
   readonly initialLength?: number;
   /** Minimum and maximum strut length in m. Defaults to [0, restLength]. */
   readonly limits?: readonly number[];
+  /** Two physical control arms and an upright in place of a sliding guide. */
+  readonly wishbone?: VehicleWishboneOptions;
 }
 
 /** Live rigid-body and joint handles, owned by the world. */
 export interface VehicleStrut {
   readonly body: BodyHandle;
   readonly joint: JointHandle;
+  readonly wishbone?: VehicleWishbone;
 }
 
 /** Geometry now and reaction on the carrier from the last rigid solve. */
@@ -51,8 +74,10 @@ export interface VehicleSuspensionState extends VehicleStrut {
   /** Spring plus damper and end-stop forces in N, positive away from chassis. */
   readonly springForce: number;
   readonly stopForce: number;
-  /** Total guide force, including transverse loads, in world axes. */
+  /** Total suspension force on the carrier from the guide and optional arms, in world axes. */
   readonly force: readonly number[];
+  /** Link deflections and loads for an optional double-wishbone assembly. */
+  readonly linkage?: VehicleWishboneState;
 }
 
 export function checkedSuspension(input: VehicleSuspensionOptions, restLength: number) {
@@ -62,6 +87,7 @@ export function checkedSuspension(input: VehicleSuspensionOptions, restLength: n
     'tireDamping',
     'initialLength',
     'limits',
+    'wishbone',
   ]);
   const inertia = Object.freeze(
     readValue('carrier inertia', input.inertia, { components: 3, rule: 'positive' })
@@ -89,6 +115,7 @@ export function checkedSuspension(input: VehicleSuspensionOptions, restLength: n
     inertia,
     initialLength,
     limits,
+    ...(input.wishbone !== undefined && { wishbone: checkedWishbone(input.wishbone) }),
   });
 }
 
@@ -108,7 +135,8 @@ export function mountStruts(
       Array.from({ length: 4 }, (_, i) => {
         const x = ((i % 2 === 0 ? -1 : 1) * o.track) / 2,
           z = ((i < 2 ? 1 : -1) * o.wheelbase) / 2;
-        const position = pointToWorld(pose, [x, o.anchorY - s.initialLength, z]);
+        const localHub = [x, o.anchorY - s.initialLength, z];
+        const position = pointToWorld(pose, localHub);
         const body = addBody(world, {
           type: 'dynamic',
           mass: s.unsprungMass,
@@ -119,6 +147,33 @@ export function mountStruts(
           linearVelocity: velocityAtPoint(world, chassis, position),
           angularVelocity,
         });
+        if (s.wishbone) {
+          // The two outer balls locate the upright. Remove its remaining
+          // steering freedom and apply a spring along chassis -Y at the hub.
+          const joint = addJoint(world, {
+            type: 'generic',
+            bodyA: chassis,
+            bodyB: body,
+            axis,
+            secondaryAxis: directionToWorld(pose, [0, 0, 1]),
+            anchorA: pointToWorld(pose, [x, o.anchorY, z]),
+            anchorB: position,
+            lockedAxes: JointAxesMask.AngX,
+            axisControls: {
+              LinX: {
+                limits: s.limits,
+                motor: {
+                  target: o.restLength,
+                  stiffness: o.stiffness,
+                  damping: o.damping,
+                  maxEffort: Number.MAX_VALUE,
+                },
+              },
+            },
+          });
+          const wishbone = mountWishbone(world, chassis, body, pose, localHub, s.wishbone);
+          return Object.freeze({ body, joint, wishbone });
+        }
         // A force-based position drive is an implicit spring-damper. Lock the
         // carrier frame to the chassis. Spin is already integrated by the tire.
         const joint = addJoint(world, {
@@ -146,18 +201,33 @@ export function mountStruts(
 /** Reject removed, reused or detached carriers before a load or checkpoint. */
 export function checkStruts(world: World, vehicle: Vehicle, active = false) {
   if (!vehicle.struts) return;
-  for (const { body, joint } of vehicle.struts) {
+  for (const { body, joint, wishbone } of vehicle.struts) {
     const record = getJoint(world, joint);
     if (
-      record?.type !== 'prismatic' ||
+      record?.type !== (wishbone ? 'generic' : 'prismatic') ||
       record.bodyA !== vehicle.chassis ||
       record.bodyB !== body ||
-      !record.servo ||
+      (wishbone ? record.axisControls?.LinX?.motor?.target === undefined : !record.servo) ||
       getBodyType(world, body) !== 'dynamic'
     )
       throw new RangeError('vehicle strut is missing or detached');
+    if (wishbone)
+      checkWishbone(
+        world,
+        vehicle.chassis,
+        body,
+        wishbone,
+        !!vehicle.options.suspension?.wishbone?.bushing,
+        active
+      );
     if (active && !isBodyEnabled(world, body)) throw new RangeError('disabled vehicle carrier');
   }
+}
+
+/** Current motor setpoint, including edits made after assembly. */
+export function strutTarget(world: World, strut: VehicleStrut) {
+  const record = getJoint(world, strut.joint)!;
+  return strut.wishbone ? record.axisControls!.LinX!.motor!.target! : record.servo!.target;
 }
 
 /** Read four suspension states in the same order as applyVehicle(). */
@@ -168,8 +238,12 @@ export function getVehicleSuspensionState(
   if (!vehicle.struts) throw new RangeError('vehicle has no unsprung carriers');
   checkStruts(world, vehicle);
   const pose = bodyPose(world, vehicle.chassis);
-  return vehicle.struts.map(({ body, joint }) => {
-    const { position, speed } = getJointCoordinate(world, joint);
+  return vehicle.struts.map((strut) => {
+    const { body, joint, wishbone } = strut;
+    const linkage = wishbone ? wishboneState(world, pose, body, wishbone) : undefined;
+    const { position, speed } = wishbone
+      ? getJointAxisCoordinate(world, joint, 'LinX')
+      : getJointCoordinate(world, joint);
     const record = getJoint(world, joint)!;
     const axis = directionToWorld(pose, record.localAxisA);
     const { force } = getJointReaction(world, joint);
@@ -185,24 +259,31 @@ export function getVehicleSuspensionState(
       velocity: getLinearVelocity(world, body),
       length: position,
       speed,
-      compression: record.servo!.target - position,
+      compression: strutTarget(world, strut) - position,
       springForce: dot(spring, direction),
       stopForce: dot(sub(force, spring), direction),
-      force,
+      force: linkage ? add(force, add(linkage.upper.ballForce, linkage.lower.ballForce)) : force,
+      ...(linkage && { wishbone: wishbone!, linkage }),
     };
   });
+}
+
+export function suspensionBodies({ body, wishbone }: VehicleStrut) {
+  return wishbone ? [body, wishbone.upper.body, wishbone.lower.body] : [body];
 }
 
 /** Pause or resume the chassis and all attached suspension carriers together. */
 export function setVehicleEnabled(world: World, vehicle: Vehicle, enabled: boolean) {
   checkStruts(world, vehicle);
   setBodyEnabled(world, vehicle.chassis, enabled);
-  for (const strut of vehicle.struts ?? []) setBodyEnabled(world, strut.body, enabled);
+  for (const strut of vehicle.struts ?? [])
+    for (const body of suspensionBodies(strut)) setBodyEnabled(world, body, enabled);
 }
 
-/** Retire the controller's four suspension bodies and their joints, keeping the chassis. */
+/** Retire the controller's suspension bodies and their joints, keeping the chassis. */
 export function detachVehicleSuspension(world: World, vehicle: Vehicle) {
   if (!vehicle.struts) throw new RangeError('vehicle has no unsprung carriers');
   checkStruts(world, vehicle);
-  for (const strut of vehicle.struts) removeBody(world, strut.body);
+  for (const strut of vehicle.struts)
+    for (const body of suspensionBodies(strut)) removeBody(world, body);
 }

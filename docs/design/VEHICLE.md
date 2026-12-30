@@ -160,13 +160,13 @@ For massless envelope contact, the hub starts at full droop along chassis −Y. 
 
 At a gap or joint between separate road bodies, each body's share of the total overlap weights its velocity, conveyor motion, friction coefficient and opposite contact wrench. The dynamic road term in the wheel response uses the sum of squared shares divided by the respective masses. The largest contributor supplies the common frame. Each body uses the projected point if it lies on that body and its deepest sampled point otherwise. Separate colliders on the same body share one support and use the material at the selected point.
 
-Use this approximation for upward-facing terrain. A longitudinal profile can miss features thinner than the sampling interval, and the model does not resolve tread-width variation, overhangs or tyre sidewall impacts. Centres below the bottom-point surface and overlaps larger than half the disc are outside the supported range. A rolled chassis still uses world-vertical suspension travel with massless envelope contact. Steer and spindle tilt are prescribed. Wheel spin uses the scalar longitudinal traction and rolling torque balance, with no gyroscopic precession. The controller transfers the spin change about the tilted axle and applies the contact couples in the local road frame.
+Use this approximation for upward-facing terrain. A longitudinal profile can miss features thinner than the sampling interval, and the model does not resolve tread-width variation, overhangs or tyre sidewall impacts. Centres below the bottom-point surface and overlaps larger than half the disc are outside the supported range. A rolled chassis still uses world-vertical suspension travel with massless envelope contact. Steering and the spindle offset are prescribed. A [double wishbone](#double-wishbone-suspension) also moves the carrier frame. Wheel spin uses the scalar longitudinal traction and rolling torque balance, with no gyroscopic precession. The controller transfers the spin change about the tilted axle and applies the contact couples in the local road frame.
 
 ### Unsprung wheel carriers
 
 [vehicle-suspension.json](../../examples/vehicle-suspension.json) drives over matching 60 mm cleats. It uses four 40 kg carriers and a 1200 kg sprung chassis, for a total of 1360 kg. The example locks chassis rotation and side motion to isolate heave. Remove those locks to let the struts transfer pitch and roll loads.
 
-Add `suspension` to a TMeasy vehicle for either ray or envelope contact. Without this option the suspension remains massless. With it, `createVehicle` adds four ordinary dynamic bodies and four prismatic joints to the world. Each carrier moves independently along chassis −Y. Its initial velocity includes the motion of the chassis about its centre. Supply the sprung mass and inertia on the chassis, excluding the carriers.
+Add `suspension` to a TMeasy vehicle for either ray or envelope contact. Without this option the suspension remains massless. By default, `createVehicle` adds four ordinary dynamic bodies and four prismatic joints to the world. Each carrier moves independently along chassis −Y. Its initial velocity includes the motion of the chassis about its centre. Supply the sprung mass and inertia on the chassis, excluding the carriers.
 
 | Field in `suspension` | Meaning |
 | --- | --- |
@@ -207,7 +207,58 @@ Each entry of `vehicle.struts` exposes a carrier `body` and a `joint` handle. Th
 
 Use `setVehicleEnabled(world, vehicle, false)` to pause the whole assembly and `true` to resume. Disabling only the chassis leaves the other bodies free. Call `detachVehicleSuspension(world, vehicle)` before removing the chassis to retire the controller, carriers and their attached joints. Detaching leaves the chassis in the world. Removing a guide or carrier independently invalidates `applyVehicle` and named scenario checkpoints.
 
-The axial spring is implicit. Radial contact and damping use the sampled hub state once per call. Start with a 1 ms step for this example. Reduce it for lighter carriers, stiffer tyres or sharper road features, and check convergence. A single sliding guide omits control-arm geometry, bushing compliance and camber change through suspension travel.
+The axial spring is implicit. Radial contact and damping use the sampled hub state once per call. Start with a 1 ms step for this example. Reduce it for lighter carriers, stiffer tyres or sharper road features, and check convergence. Use the optional wishbone linkage below for physical control arms and camber change.
+
+### Double wishbone suspension
+
+Use [vehicle-wishbone.json](../../examples/vehicle-wishbone.json) to model changes in camber and track width as the wheel travels. The example drives four physical uprights over 60 mm cleats. The chassis has 1200 kg sprung mass. Each corner adds a 40 kg upright and two 4 kg arms, for a vehicle mass of 1392 kg. The tyre requires TMeasy `width`. Both ray and envelope contact are supported.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { applyVehicle, getVehicleSuspensionState, loadScenario, step } from '@danielsimonjr/physjs';
+
+const { world, controllers } = loadScenario(
+  readFileSync('examples/vehicle-wishbone.json', 'utf8'), 'json'
+);
+const car = controllers.get('controller');
+if (car?.type !== 'wheeled') throw new Error('missing car');
+const coast = { gear: 0, brake: 0, throttle: 0, steering: 0 };
+for (let i = 1; i <= 300; i++) {
+  applyVehicle(world, car.vehicle, coast, 0.001);
+  step(world, 0.001);
+  const right = getVehicleSuspensionState(world, car.vehicle)[1]!;
+  if (i % 50 === 0) {
+    console.log(right.length, right.linkage!.camber, right.linkage!.upper.pivotForce);
+  }
+}
+```
+
+For this run, the right front spring length at 100 ms is about 0.27638 m and the upright angle is +0.01957 rad. Across 300 steps the largest outer ball separation is under 2.4 micrometres with 32 solver iterations. The tolerances depend on the step size, loads and mass ratios.
+
+#### Geometry and forces
+
+Add `suspension.wishbone` to the physical carrier settings. Define the geometry at `initialLength` with the carrier frame aligned to the chassis. Each arm's centre of mass lies halfway between its inboard eye and its outboard ball. The model mirrors the locations across the chassis and uses the same dimensions at each axle.
+
+| Field | Interpretation |
+| --- | --- |
+| `height` | Positive spacing of the outer ball joints in metres. Their local offsets from the hub are [0, ±height/2, 0] |
+| `upper`, `lower` | Each needs positive `span` in metres, positive `mass` in kg and three positive principal moments `inertia` in kg m² about the arm midpoint in the initial chassis axes. Optional signed `rise` defaults to zero |
+| `bushing` | Optional diagonal `stiffness` in N/m and `damping` in N s/m for both inboard bearings. Give three positive stiffnesses and three nonnegative damping coefficients in chassis XYZ order |
+
+With side s = −1 on the left and +1 on the right, the vector from the eye to the ball at assembly is [s × span, rise, 0]. Keep the upper eye above the lower eye. Positive rise puts the ball above its eye. Omit `bushing` for rigid hinges along chassis +Z. With compliant eyes, each arm can also translate against its three spring-damper pairs. For relative pivot displacement d and speed v, the force on the arm in each chassis direction is −k d − c v, evaluated implicitly. The opposite reaction loads the chassis.
+
+Both arms connect to the carrier through spherical joints. A generic joint between chassis and carrier suppresses the remaining steering rotation about chassis Y. It also supplies the existing suspension spring, damper and travel stops along chassis −Y at the moving hub. Thus `length` is the projected mount-to-hub distance. Unequal arms can produce camber without a prescribed curve. With equal horizontal arms of span a, an upward displacement u gives inward travel a − √(a² − u²) and zero camber in the rigid planar case.
+
+The wheel frame now follows the moving upright. The controller steers around the upright's local Y axis and then applies any authored `camber` offset. `wheel.tire.camber` includes those angles and the road normal. Contact speed uses the actual moving hub. Ray direction remains chassis −Y. Envelope profiles remain world-vertical. The tangential response estimate uses one quarter of sprung mass plus the carrier and both arm masses. The full rigid solve transfers each tyre force and moment through the actual joint geometry.
+
+#### Readback, tuning and limits
+
+- Each `vehicle.struts[i].wishbone` has an `upper` and a `lower` arm. Each exposes a rigid `body`, an inboard `pivot` and an outer `ball` joint. Use `setJointAxisMotor(world, strut.joint, 'LinX', { target: 0.4, stiffness: 30000, damping: 1800, maxEffort: 20000 })` to tune the guided spring. This joint's first axis points down. A compliant inboard pivot's `LinX`, `LinY` and `LinZ` instead follow chassis XYZ.
+- `getVehicleSuspensionState(...)[i].linkage.camber` is the angle of upright +X above the chassis XZ plane, in radians before steering and spindle tilt. Each arm reports `angle` about chassis +Z in rad, `speed` in rad/s, pivot `deflection` and `deflectionRate` in chassis axes, and `ballGap` in metres. The linear bushing's `elasticEnergy` and `dampingPower` give ½ Σ k d² in J and Σ c v² in W. The figures assume the supplied passive, uncapped force drives.
+- `pivotForce` acts on the arm at its eye. `ballForce` acts on the upright. Both use world axes and newtons. The top-level `force` on the carrier sums the two ball forces and the guide reaction from the latest solve. Compare it with carrier mass times acceleration after accounting for gravity and applied loads.
+- Wheel queries ignore the controller's arms and carriers. `setVehicleEnabled` and `detachVehicleSuspension` include all twelve suspension bodies. A [scenario checkpoint](VEHICLE_SCENARIOS.md#running-and-replaying) saves their poses, bearing settings and reactions. Removing any pivot or ball independently invalidates the controller.
+
+This is a symmetric linkage with diagonal translational bushings and a projected spring at the hub. It omits a physical steering rack, off-centre shock attachments, anti-roll bars, bearing clearance and nonlinear rubber hysteresis. The arms start without colliders. Check clearances and reachable travel throughout the intended stroke. A toggle or incompatible travel limits can jam the linkage. Monitor `ballGap` and refine the step and solver iterations, especially with soft mounts, heavy uprights or strong impacts.
 
 ### Optional TMeasy startup
 
@@ -245,6 +296,23 @@ Move the hub forward at 4 m/s from 0.3103 m before the step edge or cleat centre
 Across all 305 samples from 1, 2 and 4 kHz runs the maximum absolute differences were below 2.8 × 10⁻¹³ m for height, 2 × 10⁻¹¹ m/s for vertical speed, 3.4 × 10⁻⁸ N for spring reaction and 4 × 10⁻⁸ N for tyre load. Both solvers released and regained contact on cleat steps 129 and 141 at 1 kHz, 257 and 280 at 2 kHz, and 513 and 559 at 4 kHz. These figures compare the same contact sampling and implicit spring discretization. The [regression tests](../../functions/tests/vehicle-suspension.test.ts) check the full 1 kHz runs and the first 160 ms at the two higher rates, including each transition.
 
 The [startup measurements](../../functions/tests/fixtures/chrono-tmeasy-startup.csv) enable Chrono's 0.1 to 0.25 s transition with a 0.305 m hub height, +0.1 rad tilt, linear radial law and no vertical damping. Begin with relaxed tread and advance by 1 ms. Use forward and lateral velocities of 10 and 0.3 m/s at 35 rad/s, then repeat from rest strain at 0.05 and −0.02 m/s at 0.4 rad/s. Across 68 samples, maximum differences were below 9 × 10⁻¹² N for handling forces, 8 × 10⁻¹⁴ N m for moments and 10⁻¹⁶ m for tread deformation.
+
+#### Independent wishbone measurements
+
+The [102 recorded samples](../../functions/tests/fixtures/chrono-wishbone.csv) use a native Chrono 10.0.0 assembly with `ChSystemSMC`, sparse QR and fully implicit Euler. The fixed chassis and initially stationary upright have zero gravity. At the nominal 0.3 m strut length the vertical spring exerts zero force. The 40 kg upright has moments [2, 1.5, 1.2] kg m². The upper and lower ball centres sit 0.16 m above and below the hub. The upper arm's span and rise are 0.34 and 0.06 m. The lower arm's are 0.44 and −0.02 m. Both arms have mass 4 kg and moments [0.02, 0.08, 0.08] kg m².
+
+Use `ChLinkLockSpherical` at the balls and a `ChLinkMateGeneric` Y rotation constraint on the upright. A `ChLoadBodyBodyBushingSpherical` at the hub provides a vertical spring of 30000 N/m and damper of 1800 N s/m. Mode 0 uses `ChLinkLockRevolute` for the two inner pivots. Modes 1 and 2 constrain arm X and Y rotation with generic mates and use native `ChLoadBodyBodyBushingSpherical` elements with stiffness [180000, 150000, 210000] N/m and damping [600, 500, 700] N s/m. Bushing force in the fixture acts on the arm. The rigid pin case has no bushing force.
+
+Apply 2200 N upward at the right hub for 80 ms. Switch to 700 N outward for 80 ms, adding 300 N forward in mode 2. Remove all loads for 160 ms. Sample the first step and every 20 ms through 320 ms. At 80 ms and 1 kHz, the native rigid pins give an upward displacement of 51.66 mm and +0.03928 rad camber. With compliant pivots these change to 51.57 mm and +0.04179 rad.
+
+The [tests](../../functions/tests/vehicle-wishbone.test.ts) use 32 solver iterations and the same applied force history. Maximum absolute component differences across the three cases were below these bounds.
+
+| Rate and stepper | Hub position | Hub speed | Camber | Eye displacement | Bushing force |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 kHz TS | 26.6 µm | 0.55 mm/s | 25.4 µrad | 7.9 µm | 1.13 N |
+| 2 kHz Wasm | 13.7 µm | 0.29 mm/s | 12.9 µrad | 4.1 µm | 0.58 N |
+
+Chrono re-evaluates constraints during a fully implicit step. PhysJS linearizes the linkage at the entering pose and solves the force and constraint rows iteratively. These checks measure an isolated corner, with separate tests for tyre loading on a moving road, steered camber and replay. They exclude a full native Chrono vehicle comparison.
 
 ### Telemetry and restart
 

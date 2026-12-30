@@ -46,6 +46,8 @@ The [scenario document](SCENARIOS.md) accepts an optional top-level `controllers
 
 Chassis references resolve after instance overrides and mass properties. To reuse a body template for multiple vehicles, give each instance a distinct name and use that instance name as its controller's `chassis`. Put configuration values directly in `options`. The loader never reads a path from this field.
 
+Use `options.suspension` for physical wheel carriers. The [wishbone example](../../examples/vehicle-wishbone.json) adds [two control arms per upright](VEHICLE.md#double-wishbone-suspension) through `options.suspension.wishbone`. The controller builds its own bearings, arms and carriers. Keep those bodies out of the chassis mass and the instance list. To pause the assembly, call `setVehicleEnabled(world, car.vehicle, false)`.
+
 ## Running and replaying
 
 `createScenario` and `loadScenario` return a `controllers` map in document order. Each entry has a `type` discriminator and a `vehicle`. A tracked entry can also have `soil`. Omitting the grid uses rigid ray contacts alone. Documents without controllers load with an empty map and retain their original fields on serialization.

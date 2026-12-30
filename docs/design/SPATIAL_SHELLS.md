@@ -51,7 +51,7 @@ Run `bun examples/curved-shell.ts` after building for a [warped panel under pres
 
 Use the optional [cohesive interfaces](COHESIVE_SHELLS.md) to transfer loads between independently meshed stacks. The four quadrature points on each paired face carry irreversible damage. They can lose tensile and shear strength and still resist compression. Layers within one element remain perfectly bonded.
 
-Add [two-sided shell contact](SHELL_CONTACT.md) for frictionless interactions between nonincident panels. This option also handles recontact on either face after complete delamination. For dry friction at individually released stations use [interface sliding](SHELL_SLIDING.md).
+Add [two-sided shell contact](SHELL_CONTACT.md) for interactions between nonincident panels. This option handles recontact on either face after complete delamination and optional [friction and damping](SHELL_FRICTION.md). For dry friction at individually released stations use [interface sliding](SHELL_SLIDING.md).
 
 ## Reading results
 

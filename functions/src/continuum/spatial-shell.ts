@@ -13,6 +13,7 @@ import {
   type ShellSelfContact,
   type ShellContactResponse,
 } from './shell-contact';
+export type { ShellContactShear } from './shell-friction';
 export type { ShellSelfContact, ShellContactResponse, ShellContactPoint } from './shell-contact';
 import { fields, finite, scalar } from './common';
 import {
@@ -102,7 +103,7 @@ export interface SpatialShellOptions extends Omit<ShellOptions, 'nodes' | 'eleme
   readonly nodes: readonly SpatialShellNode[];
   /** Optional damageable connections between matching panel faces. */
   readonly interfaces?: readonly CohesiveInterface[];
-  /** Automatic frictionless contact across nonincident thickened midsurfaces. */
+  /** Automatic contact across nonincident thickened midsurfaces, frictionless by default. */
   readonly selfContact?: ShellSelfContact;
 }
 interface Point {
@@ -135,6 +136,8 @@ export interface SpatialShell extends SpatialState {
   readonly pressure: Float64Array;
   readonly previousPressure: Float64Array;
   readonly interfaces: readonly CohesiveLaw[];
+  /** Last accepted contact forces, shear memory and losses for friction or damping. */
+  lastContact?: ShellContactResponse;
   readonly selfContact?: ShellSelfContact;
   /** Accepted peak effective separation in m, four Gauss points per interface. */
   readonly separationHistory: Float64Array;
@@ -156,7 +159,7 @@ export interface SpatialShellResponse {
   plasticDissipation: number;
   /** Trial plastic strains and multipliers without committing them to the shell. */
   plasticHistory: Float64Array;
-  /** Cumulative plastic, cohesive and sliding dissipation in J including this trial. */
+  /** Cumulative material and contact dissipation in J including this trial. */
   dissipated: number;
   interfaces: CohesiveResponse[];
   selfContact?: ShellContactResponse;
@@ -607,8 +610,10 @@ function assemble(
   rotation: Float64Array,
   add: SpatialAdd,
   r = 0,
-  t = 0
+  t = 0,
+  contactStep?: number
 ) {
+  const dt = contactStep === undefined ? 0 : scalar('contactStep', contactStep);
   validateSpatial(s, displacement, rotation);
   if (Math.abs(scalar('r', r, 'finite')) > 1 || Math.abs(scalar('s', t, 'finite')) > 1)
     throw new RangeError('Outside spatial shell');
@@ -682,8 +687,12 @@ function assemble(
     return response;
   });
   const selfContact =
-    s.selfContact && assembleSelfContact(s, s.selfContact, displacement, interfaces, internal, add);
-  if (selfContact) elastic += selfContact.elastic;
+    s.selfContact &&
+    assembleSelfContact(s, s.selfContact, displacement, interfaces, rotation, dt, internal, add);
+  if (selfContact) {
+    elastic += selfContact.elastic;
+    dissipated += selfContact.frictionDissipation + selfContact.dampingDissipation;
+  }
   const kinetic = s.velocity.reduce((sum, v, i) => sum + 0.5 * s.mass[i]! * v * v, 0);
   finite(internal);
   finite(plasticHistory);
@@ -709,29 +718,40 @@ function assemble(
 }
 
 /** Evaluate the shell response without advancing history. Plastic panels allow the
- * center and the four Gauss stations (r, t = ±1/√3) as query coordinates. */
+ * center and the four Gauss stations (r, t = ±1/√3) as query coordinates.
+ * Pass contactStep in seconds to evaluate contact damping from the accepted
+ * state to a trial pose. Omission gives a static increment. */
 export function spatialShellResponse(
   s: SpatialShell,
   displacement = s.displacement,
   rotation = s.rotation,
   r = 0,
-  t = 0
+  t = 0,
+  contactStep?: number
 ): SpatialShellResponse {
   const matrix = denseTangent(s.mass.length);
-  return { ...assemble(s, displacement, rotation, matrix.add, r, t), tangent: matrix.finish() };
+  return {
+    ...assemble(s, displacement, rotation, matrix.add, r, t, contactStep),
+    tangent: matrix.finish(),
+  };
 }
 
 /** Assemble the shell response and sparse tangent matrix without advancing history.
- * With plastic plies, query the center or one of the four Gauss stations. */
+ * With plastic plies, query the center or one of the four Gauss stations.
+ * Optional contactStep in seconds enables contact damping for this trial. */
 export function sparseSpatialShellResponse(
   s: SparseSpatialShell,
   displacement = s.displacement,
   rotation = s.rotation,
   r = 0,
-  t = 0
+  t = 0,
+  contactStep?: number
 ): SparseSpatialShellResponse {
   const matrix = sparseTangent(s.mass.length);
-  return { ...assemble(s, displacement, rotation, matrix.add, r, t), tangent: matrix.finish() };
+  return {
+    ...assemble(s, displacement, rotation, matrix.add, r, t, contactStep),
+    tangent: matrix.finish(),
+  };
 }
 
 // Current pressure traction times area equals p (F_x × F_y) per reference
@@ -772,7 +792,7 @@ export function spatialShellPressure(s: Model, displacement = s.displacement) {
   return pressureLoad(s, displacement, 1);
 }
 
-function law(s: Model): SpatialLaw<SpatialShellElementResponse> {
+function law(s: Model, contactStep?: number): SpatialLaw<SpatialShellElementResponse> {
   finite(s.pressure);
   finite(s.previousPressure);
   const active = s.pressure.some(Boolean) || s.previousPressure.some(Boolean);
@@ -785,9 +805,13 @@ function law(s: Model): SpatialLaw<SpatialShellElementResponse> {
     plasticHistory: s.plasticHistory.slice(),
   };
   return {
-    residualOnly: !!s.slidingHistory.length,
+    residualOnly: !!(
+      s.slidingHistory.length ||
+      s.selfContact?.friction ||
+      s.selfContact?.normalDamping
+    ),
     evaluate: (u, q, add) => {
-      const response = assemble(work, u, q, add);
+      const response = assemble(work, u, q, add, 0, 0, contactStep);
       return {
         ...response,
         // The incremental potential includes recoverable hardening energy.
@@ -795,6 +819,11 @@ function law(s: Model): SpatialLaw<SpatialShellElementResponse> {
         accept: () => {
           if (work.selfContact)
             validateContactSweep(work, work.selfContact, u, response.interfaces);
+          if (
+            response.selfContact &&
+            (work.selfContact?.friction || work.selfContact?.normalDamping)
+          )
+            work.lastContact = response.selfContact;
           work.plasticHistory.set(response.plasticHistory);
           work.displacement = u;
           work.rotation = q;
@@ -818,6 +847,7 @@ function law(s: Model): SpatialLaw<SpatialShellElementResponse> {
       s.separationHistory.set(work.separationHistory);
       s.slidingHistory.set(work.slidingHistory);
       s.plasticHistory.set(work.plasticHistory);
+      if (work.lastContact) s.lastContact = work.lastContact;
       s.previousPressure.set(s.pressure);
     },
   };
@@ -832,7 +862,7 @@ export function solveSpatialShell(s: SpatialShell, options: SolidSolverOptions =
 export function stepSpatialShell(s: SpatialShell, dt: number, options: SolidSolverOptions = {}) {
   scalar('dt', dt);
   scalar('time', s.time + dt);
-  return solveSpatial(s, options, law(s), dt);
+  return solveSpatial(s, options, law(s, dt / (options.steps ?? 1)), dt);
 }
 
 /** Solve for equilibrium of a sparse spatial shell. */
@@ -851,5 +881,5 @@ export function stepSparseSpatialShell(
 ) {
   scalar('dt', dt);
   scalar('time', s.time + dt);
-  return solveSparseSpatial(s, options, law(s), dt);
+  return solveSparseSpatial(s, options, law(s, dt / (options.steps ?? 1)), dt);
 }

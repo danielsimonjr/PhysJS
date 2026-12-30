@@ -1,6 +1,8 @@
 # Two-sided contact between flexible shells
 
-Use `selfContact` on a [spatial shell](SPATIAL_SHELLS.md) for frictionless contact on either side of a fold, between separate meshes in the same model, or after [delamination](COHESIVE_SHELLS.md). Both panels deform. A panel can move past a free edge, turn over and recontact the other side. Dense and sparse solvers support the same version 1 JSON and YAML options.
+Use `selfContact` on a [spatial shell](SPATIAL_SHELLS.md) for contact on either side of a fold, between separate meshes in the same model, or after [delamination](COHESIVE_SHELLS.md). Both panels deform. A panel can move past a free edge, turn over and recontact the other side. Dense and sparse solvers support the same version 1 JSON and YAML options.
+
+The default law is linear and frictionless. See [friction and impact damping](SHELL_FRICTION.md) for two-sided Coulomb friction, shear memory, normal and tangential damping and the nonlinear Hertz law.
 
 ## Try two cantilevers
 
@@ -28,7 +30,7 @@ selfContact:
   exclude: []
 ```
 
-- `normalStiffness` is the positive slope of normal pressure with respect to penetration in Pa/m. Choose it from the acceptable penetration at the expected pressure. Increasing stiffness raises the frequencies that a transient solve needs to resolve.
+- `normalStiffness` in the default law is the positive slope of normal pressure with respect to penetration in Pa/m. Choose it from the acceptable penetration at the expected pressure. Increasing stiffness raises the frequencies that a transient solve needs to resolve.
 - `subdivisions` is an integer from 1 to 32. The default of 1 uses the four standard Gauss stations. A value of n applies a 2 × 2 Gauss rule on each of n × n subcells in the panel's natural coordinates, for both contact and sweep checks. It leaves the structural degrees of freedom and material integration unchanged.
 - `maxPenetrationFraction` is strictly between zero and one and defaults to 0.9. It sets a rejection threshold on accepted increments. It does not clip the pressure law.
 - `exclude` lists additional unordered pairs of zero-based element indices to ignore, for example `[[0, 7], [2, 5]]`. Pairs sharing any node are always skipped. Exclude nearby material neighbors if the panel spacing is small compared with the thickness.
@@ -37,7 +39,7 @@ For a [cohesive interface](COHESIVE_SHELLS.md), the original compression law app
 
 For dry friction on a prescribed support use [interface sliding](SHELL_SLIDING.md). It releases individual stations and uses different geometry and tangential history. The loader rejects combining `sliding` and `selfContact` in the same model.
 
-## Forces, energy and tangent
+## Forces, energy and tangent for the default law
 
 A sweep along the longest extent of the model compares axis-aligned panel boxes expanded by half the respective thicknesses. Each eligible pair is integrated in both directions, using half the source reference area per pass. This gives the correct area for full flat overlap without making the result depend on which panel is listed first. On a seam, a station takes the deepest hit and suppresses other targets sharing nodes with that target. It can still receive simultaneous hits from distinct sheets.
 
@@ -90,4 +92,4 @@ The time of force evaluation explains the differences. For relative velocity v, 
 
 ## Limits
 
-The model thickens the bilinear midsurface by a fixed radius. Sharp physical corners, director offsets in shear, thickness stretch, tangential friction and impact restitution require other models. Contact is sampled. A crossing between stations or pure edge-to-edge strike can be missed. The sweep bounds apply to nodal chords, so use small increments during fast rotations. They provide neither an exact impact time nor a global nonintersection guarantee. Coincident midsurfaces, singular projections and excessive overlaps can fail a solve. Reduce increments around changes of contact, and check mesh, quadrature, stiffness and time-step convergence independently.
+The model thickens the bilinear midsurface by a fixed radius. Sharp physical corners, exact director offsets, thickness stretch and a prescribed coefficient of restitution require other models. Contact is sampled. A crossing between stations or pure edge-to-edge strike can be missed. The sweep bounds apply to nodal chords, so use small increments during fast rotations. They provide neither an exact impact time nor a global nonintersection guarantee. Coincident midsurfaces, singular projections and excessive overlaps can fail a solve. Reduce increments around changes of contact, and check mesh, quadrature, stiffness and time-step convergence independently.

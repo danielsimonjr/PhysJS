@@ -109,6 +109,8 @@ export function adaptiveSpatial(
     finite(s.separationHistory);
     finite(s.slidingHistory);
     finite(s.plasticHistory);
+    if (s.selfContact?.memory === 'one-step' && s.selfContact.shearStiffness)
+      throw new RangeError('One-step shell shear stiffness requires fixed time steps');
     if (s.interfaces.some((c) => c.sliding?.memory === 'one-step'))
       throw new RangeError('One-step sliding friction requires fixed time steps');
   }
@@ -163,6 +165,32 @@ export function adaptiveSpatial(
     }
     if ('plasticHistory' in a && 'plasticHistory' in b)
       for (const [i, x] of a.plasticHistory.entries()) measure(x, b.plasticHistory[i]!, tol.strain);
+    if (
+      'interfaces' in a &&
+      'interfaces' in b &&
+      a.selfContact &&
+      (a.selfContact.friction || a.selfContact.normalDamping)
+    ) {
+      const floor = options.contactEnergyTolerance ?? 1e-6;
+      for (const key of ['dampingDissipation', 'frictionDissipation', 'elastic'] as const)
+        measure(a.lastContact?.[key] ?? 0, b.lastContact?.[key] ?? 0, floor);
+      // A shear reversal can leave total stored energy unchanged.
+      // Compare vectors at common stations on the same panel pair.
+      if (a.selfContact.memory === 'elastic' && a.lastContact && b.lastContact) {
+        const fine = new Map(
+          b.lastContact.points.map((p) => [
+            [p.source, p.station, p.target].join('/'),
+            p.shear?.elasticSlip,
+          ])
+        );
+        for (const p of a.lastContact.points) {
+          const other = fine.get([p.source, p.station, p.target].join('/'));
+          if (p.shear && other)
+            for (let k = 0; k < 3; k++)
+              measure(p.shear.elasticSlip[k]!, other[k]!, tol.displacement);
+        }
+      }
+    }
     if (
       'interfaces' in a &&
       'interfaces' in b &&
@@ -311,6 +339,7 @@ export function adaptiveSpatial(
       s.separationHistory.set(accepted.separationHistory);
       s.slidingHistory.set(accepted.slidingHistory);
       s.plasticHistory.set(accepted.plasticHistory);
+      if (accepted.lastContact) s.lastContact = accepted.lastContact;
     }
   }
   return { difference, integrate, commit };

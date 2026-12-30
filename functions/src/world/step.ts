@@ -121,7 +121,8 @@ export function stepWithPhases(
       pending.finish()();
     }
     report = plan.finish();
-  } else if (localRates) report = beginIslandStep(trial, dt, velocity, position, hooks, undefined, pair);
+  } else if (localRates)
+    report = beginIslandStep(trial, dt, velocity, position, hooks, undefined, pair);
   else {
     const pending = beginStep(trial, dt, velocity, position, hooks, initiators);
     solveRows(pending.batch, pair);

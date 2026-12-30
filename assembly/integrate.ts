@@ -60,7 +60,9 @@ export function projectPair(): void {
   const p = __heap_base;
   if (ASC_FEATURE_SIMD) {
     const zero = f64x2.splat(0.0);
-    let linear = zero, a = zero, b = zero;
+    let linear = zero,
+      a = zero,
+      b = zero;
     for (let k: usize = 0; k < 48; k += 16) {
       const q = p + k;
       const dv = f64x2.sub(v128.load(q, 288), v128.load(q, 240));
@@ -78,7 +80,9 @@ export function projectPair(): void {
     v128.store(p, f64x2.min(v128.load(p, 80), f64x2.max(v128.load(p, 64), next)), 16);
   } else {
     for (let r = p; r < p + 16; r += 8) {
-      let linear = 0.0, a = 0.0, b = 0.0;
+      let linear = 0.0,
+        a = 0.0,
+        b = 0.0;
       for (let k: usize = 0; k < 48; k += 16) {
         const q = r + k;
         linear += load<f64>(q, 96) * (load<f64>(q, 288) - load<f64>(q, 240));

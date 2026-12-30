@@ -1,5 +1,5 @@
 /** Native surface state lives alongside replay. A Box2D speed follows
- * the contact normal. A Box3D velocity follows the original body frame. */
+ * the contact normal. Box3D velocities follow native body and child frames. */
 import { quaternionRotate } from '@danielsimonjr/mathts-functions';
 import type {
   BodyHandle,
@@ -18,10 +18,12 @@ export interface BoxSurface {
   readonly userMaterialId: bigint;
   /** Box2D speed along the right perpendicular to the contact normal, m/s. */
   readonly tangentSpeed?: number;
-  /** Box3D velocity in the native body frame, m/s. */
+  /** Box3D velocity in the compound child frame, or native body frame otherwise, m/s. */
   readonly tangentVelocity?: readonly number[];
   /** Slot in a Box3D mesh, height field or compound palette. Defaults to zero. */
   readonly materialIndex?: number;
+  /** Compound hull or mesh ordinal and rotation relative to the native body frame. */
+  readonly compoundChild?: { readonly ordinal: number; readonly rotation: readonly number[] };
   /** Box3D palette entry retained on the first part when no part uses slot zero.
    * It becomes active on replacement by a sphere or capsule. */
   readonly unusedSlotZero?: Readonly<NativeMaterial>;
@@ -73,6 +75,7 @@ export function withUnusedSlotZero(active: BoxSurface, material: NativeMaterial)
     !source ||
     (source.materialIndex !== undefined && source.materialIndex !== 0) ||
     source.unusedSlotZero !== undefined ||
+    source.compoundChild !== undefined ||
     source.tangentSpeed !== undefined ||
     !Array.isArray(source.tangentVelocity) ||
     source.tangentVelocity.length !== 3
@@ -98,6 +101,7 @@ export function bindSurfaces(
     if (world.dims === 2) {
       if (
         s.unusedSlotZero !== undefined ||
+        s.compoundChild !== undefined ||
         tangentVelocity !== undefined ||
         (materialIndex !== undefined && materialIndex !== 0)
       )
@@ -110,7 +114,26 @@ export function bindSurfaces(
           (!Array.isArray(tangentVelocity) || tangentVelocity.length !== 3))
       )
         throw new RangeError('invalid spatial surface');
-      const active = boxSurface(userMaterialId, tangentVelocity ?? [0, 0, 0], materialIndex);
+      let active = boxSurface(userMaterialId, tangentVelocity ?? [0, 0, 0], materialIndex);
+      if (s.compoundChild !== undefined) {
+        const child = s.compoundChild;
+        if (
+          !child ||
+          !['triangle', 'convexPolyhedron'].includes(world.colliders.byHandle.get(h)!.shape.type) ||
+          !Number.isSafeInteger(child.ordinal) ||
+          child.ordinal < 0 ||
+          !Array.isArray(child.rotation) ||
+          child.rotation.length !== 4 ||
+          !Array.from(child.rotation).every(Number.isFinite) ||
+          Math.abs(Math.hypot(...child.rotation) - 1) > 1e-8
+        )
+          throw new RangeError('invalid compound child binding');
+        const compoundChild = Object.freeze({
+          ordinal: child.ordinal,
+          rotation: Object.freeze([...child.rotation]),
+        });
+        active = Object.freeze({ ...active, compoundChild });
+      }
       map.set(
         h,
         s.unusedSlotZero === undefined ? active : withUnusedSlotZero(active, s.unusedSlotZero)
@@ -143,9 +166,11 @@ export function boxMixer(
 ) {
   const velocity = (body: BodyHandle, s?: BoxSurface) => {
     const v = s?.tangentVelocity;
-    return v?.some(Boolean)
-      ? quaternionRotate(getBoxBodyPose(world, body, frames).rotation, [...v])
-      : zero;
+    if (!v?.some(Boolean)) return zero;
+    const local = s?.compoundChild
+      ? quaternionRotate([...s.compoundChild.rotation], [...v])
+      : [...v];
+    return quaternionRotate(getBoxBodyPose(world, body, frames).rotation, local);
   };
   return (c: ContactManifold): ContactMaterial | undefined => {
     const a = surfaces.get(c.colliderA),

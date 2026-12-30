@@ -1,5 +1,6 @@
 /** Decode the framed command sections of local Box2D and Box3D recordings. */
-import { cachedConstraintInertia } from './dynamics/solver';
+import { boxPatchMixer } from './box-patch';
+import { cachedConstraintInertia, mixContactPatches } from './dynamics/solver';
 import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
 import { quaternionConjugate, quaternionMultiply } from '@danielsimonjr/mathts-functions';
 import { getBodySolverOptions, setBodySolverOptions } from './world/body-solver';
@@ -507,6 +508,11 @@ function shapeCommand(
           else surfaces.delete(first);
         }
       }
+      const primary = surfaces.get(first);
+      if (primary?.compoundChild) {
+        const { compoundChild: _, ...surface } = primary;
+        surfaces.set(first, Object.freeze(surface));
+      }
       const binding = filters.get(first);
       if (binding?.compound) {
         const { compound: _, ...primitive } = binding;
@@ -564,7 +570,11 @@ function shapeCommand(
     for (const h of handles) {
       if (surfaces.get(h)?.materialIndex) continue;
       setColliderMaterial(world, h, coefficients(settings));
-      surfaces.set(h, settings.surface);
+      const child = surfaces.get(h)?.compoundChild;
+      surfaces.set(
+        h,
+        child ? Object.freeze({ ...settings.surface, compoundChild: child }) : settings.surface
+      );
     }
   } else if (op === (planar ? 0x55 : 0x54)) {
     const filter = readBoxFilter(r);
@@ -877,12 +887,14 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.explosionScales
   );
   const advance = options.advance ?? step;
+  const patches = world.dims === 3 ? boxPatchMixer(shapeFilters, surfaces) : undefined;
   const substep: typeof step = (destination, dt) => {
     masses.inertia.beforeSubstep(destination, dt);
     advance(destination, dt, {
       ...control.hooks(options.useContactDefaults),
       ...(masses.inertia.pending.size && { [cachedConstraintInertia]: masses.inertia.pending }),
       ...events.hooks(),
+      ...(patches && { [mixContactPatches]: patches }),
       ...joints.hooks(),
       preSolve: boxMixer(
         destination,

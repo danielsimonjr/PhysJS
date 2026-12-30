@@ -114,6 +114,7 @@ interface PointRows {
   rebound?: number;
   cone?: ConeMetric;
   frictionAfterMotion?: boolean;
+  rollingAfterMotion?: boolean;
   readonly resistance: RollingBlock<Row>[];
   /** One block shared across the manifold, solved after the last point. */
   rolling?: RollingBlock<Row>;
@@ -353,8 +354,12 @@ export function tangents(n: Vec): [number[], number[]] {
 export const pairKey = (m: { colliderA: number; colliderB: number }): string =>
   `${m.colliderA}:${m.colliderB}`;
 
+/** Internal marker for a rolling limit evaluated on the relaxed normal load. */
+export const deferRollingResistance = Symbol('defer rolling resistance');
+
 /** The material value of a contact, combined from its colliders by the field's rule. */
 export type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
+  [deferRollingResistance]?: true;
   /** Additional world surface velocity of A relative to B, in m/s. Only the
    * tangent component contributes, alongside collider-local conveyor speeds. */
   readonly relativeSurfaceVelocity?: readonly number[];
@@ -398,8 +403,16 @@ export interface JointResponse {
   readonly dampingRatio: number;
 }
 export const cachedConstraintInertia = Symbol('cached world inverse inertia');
+/** Internal contact pass for imported shapes split across multiple colliders. */
+export const mixContactPatches = Symbol('mix contact patches');
 /** Callbacks for the phases of a simulation step. */
 export interface StepHooks {
+  /** Runs on accepted solid contacts after validating per-pair overrides. */
+  readonly [mixContactPatches]?: (
+    world: World,
+    contacts: readonly ContactManifold[],
+    overrides: Map<ContactManifold, ContactMaterial>
+  ) => void;
   /** Internal frame-scoped inverse tensors for native replay. */
   readonly [cachedConstraintInertia]?: ReadonlyMap<BodyHandle, readonly number[]>;
   /** Implicit recovery and post-motion velocity relaxation on selected rigid joint axes. */
@@ -418,7 +431,8 @@ export interface StepHooks {
   readonly postSolve?: (result: SolvedContact) => void;
 }
 
-function material(
+/** Resolve the material rule and any validated per-contact override. */
+export function material(
   world: World,
   m: ContactManifold,
   name: MaterialFieldName,
@@ -666,7 +680,15 @@ export function prepareConstraints(
           angular,
           coupling
         );
-        for (const point of rows) point.rolling = block;
+        for (const point of rows) {
+          point.rolling = block;
+          if (
+            mix?.[deferRollingResistance] &&
+            point.frictionAfterMotion &&
+            !point.resistance.length
+          )
+            point.rollingAfterMotion = true;
+        }
       }
     }
     if (matched) {
@@ -715,7 +737,10 @@ export function prepareConstraints(
       relaxation?.relax(
         response?.frictionAfterMotion
           ? () => {
-              for (const p of points) if (p.frictionAfterMotion) solveTangents(p);
+              for (const p of points) {
+                if (p.frictionAfterMotion) solveTangents(p);
+                if (p.rollingAfterMotion) sweepResistance(p, rowSpeed, applyResistance);
+              }
             }
           : undefined
       );
@@ -888,7 +913,8 @@ export function rigidSweeps({ joints, points }: SolverBatch) {
         project(p.normal, 0, Infinity);
         if (!p.frictionAfterMotion) solveTangents(p);
       }
-      if (p.rolling || p.resistance.length) sweepResistance(p, rowSpeed, applyResistance);
+      if (!p.rollingAfterMotion && (p.rolling || p.resistance.length))
+        sweepResistance(p, rowSpeed, applyResistance);
     }
   }
   // Freeze the friction budget at the end of compression. When a link

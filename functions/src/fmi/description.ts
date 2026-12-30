@@ -33,7 +33,12 @@ export interface Fmi3Variable {
   readonly variability: string;
   readonly initial: string | null;
   readonly unit: string | null;
-  /** The scalar accessors reject array variables, including those with computed dimensions. */
+  /** Array extents in declaration order, after resolving structural parameters. */
+  readonly dimensions?: readonly number[];
+  /** A null entry denotes a fixed dimension. */
+  readonly dimensionReferences?: readonly (number | null)[];
+  /** Initial value and inclusive range of a scalar UInt64 structural parameter. */
+  readonly extent?: { readonly start: bigint; readonly min: bigint; readonly max: bigint };
   readonly array: boolean;
 }
 
@@ -70,12 +75,106 @@ export function flag(node: FmiXmlNode, name: string) {
   throw new TypeError('invalid FMI ' + name);
 }
 
+function unsigned(text: string) {
+  if (!/^\d+$/.test(text) || BigInt(text) > 0xffffffffffffffffn)
+    throw new RangeError('invalid FMI UInt64 extent');
+  return BigInt(text);
+}
+
+/** Count flattened values without allocating an array of the declared size. */
+export function valueCount(v: Fmi3Variable) {
+  if (!v.array) return 1;
+  if (!v.dimensions?.length) throw new TypeError('missing FMI dimensions for ' + v.name);
+  let count = 1;
+  for (const d of v.dimensions) {
+    count *= d;
+    if (!Number.isSafeInteger(d) || d < 0 || !Number.isSafeInteger(count) || count > 0xffffffff)
+      throw new RangeError('invalid FMI array size for ' + v.name);
+  }
+  return count;
+}
+
+function resolve(variables: readonly Fmi3Variable[]) {
+  const refs = new Map(variables.map((v) => [v.reference, v]));
+  return Object.freeze(
+    variables.map((v) => {
+      if (!v.dimensionReferences) return v;
+      const dimensions = v.dimensionReferences.map((ref, i) => {
+        if (ref === null) return v.dimensions![i]!;
+        const parameter = refs.get(ref);
+        if (!parameter?.extent)
+          throw new TypeError('expected scalar UInt64 structural parameter for ' + v.name);
+        return Number(parameter.extent.start);
+      });
+      const item = Object.freeze({ ...v, dimensions: Object.freeze(dimensions) });
+      valueCount(item);
+      return item;
+    })
+  );
+}
+
+function exchangeLayout(
+  variables: readonly Fmi3Variable[],
+  states: readonly string[],
+  indicators: readonly string[]
+) {
+  const map = new Map(variables.map((v) => [v.name, v]));
+  function total(names: readonly string[]) {
+    let n = 0;
+    for (const name of names) {
+      n += valueCount(map.get(name)!);
+      if (n > 0xffffffff) throw new RangeError('invalid FMI vector size');
+    }
+    return n;
+  }
+  return { continuousStateCount: total(states), eventIndicators: total(indicators) };
+}
+
+/** Resolve the session layout before writing parameters or allocating native buffers. */
+export function configureLayout<T extends Fmi3Description>(
+  model: T,
+  requested: Readonly<Record<string, bigint>> | undefined
+): T {
+  const entries = new Map(Object.entries(requested ?? {}));
+  if (!entries.size) return model;
+  const variables = resolve(
+    model.variables.map((v) => {
+      if (!entries.has(v.name)) return v;
+      const x = entries.get(v.name)!;
+      entries.delete(v.name);
+      if (
+        !v.extent ||
+        v.causality !== 'structuralParameter' ||
+        (v.variability !== 'fixed' && v.variability !== 'tunable')
+      )
+        throw new TypeError('expected writable UInt64 structural parameter ' + v.name);
+      if (typeof x !== 'bigint' || x < v.extent.min || x > v.extent.max)
+        throw new RangeError('invalid FMI structural parameter ' + v.name);
+      return Object.freeze({ ...v, extent: Object.freeze({ ...v.extent, start: x }) });
+    })
+  );
+  if (entries.size)
+    throw new RangeError('unknown FMI structural parameter ' + entries.keys().next().value);
+  const layout =
+    'indicatorVariables' in model && 'continuousStates' in model
+      ? exchangeLayout(
+          variables,
+          model.continuousStates as readonly string[],
+          model.indicatorVariables as readonly string[]
+        )
+      : {};
+  return Object.freeze({ ...model, variables, ...layout });
+}
+
 /** Extract the FMI 3 co-simulation declaration, without loading code or reading files. */
 export function parseFmi3Description(root: FmiXmlNode): Fmi3Description {
   return parseFmi3(root, 'CoSimulation');
 }
 
-function parseFmi3(root: FmiXmlNode, mode: 'CoSimulation' | 'ModelExchange'): Fmi3Description {
+export function parseFmi3(
+  root: FmiXmlNode,
+  mode: 'CoSimulation' | 'ModelExchange' | 'ScheduledExecution'
+): Fmi3Description {
   if (root.nodeName !== 'fmiModelDescription' || field(root, 'fmiVersion') !== '3.0')
     throw new TypeError('expected an FMI 3.0 model description element');
   const co = element(root, mode);
@@ -99,6 +198,28 @@ function parseFmi3(root: FmiXmlNode, mode: 'CoSimulation' | 'ModelExchange'): Fm
     const variability =
       v.getAttribute?.('variability') ??
       (type === 'Float32' || type === 'Float64' ? 'continuous' : 'discrete');
+    const sizes = children(v, 'Dimension');
+    const dimensions: number[] = [];
+    const dimensionReferences: (number | null)[] = [];
+    for (const d of sizes) {
+      const fixed = d.getAttribute?.('start'),
+        ref = d.getAttribute?.('valueReference');
+      if ((fixed == null) === (ref == null) || type === 'Clock')
+        throw new TypeError('invalid FMI dimension');
+      if (ref != null && (!/^\d+$/.test(ref) || Number(ref) > 0xffffffff))
+        throw new RangeError('invalid FMI dimension reference');
+      dimensions.push(fixed == null ? 0 : Number(unsigned(fixed)));
+      dimensionReferences.push(ref == null ? null : Number(ref));
+    }
+    let extent;
+    if (causality === 'structuralParameter' && type === 'UInt64' && sizes.length === 0) {
+      const start = unsigned(field(v, 'start')),
+        min = unsigned(v.getAttribute?.('min') ?? '0'),
+        max = unsigned(v.getAttribute?.('max') ?? '18446744073709551615');
+      if (start < min || start > max)
+        throw new RangeError('invalid FMI structural parameter range');
+      extent = Object.freeze({ start, min, max });
+    }
     return Object.freeze({
       name,
       reference,
@@ -107,7 +228,12 @@ function parseFmi3(root: FmiXmlNode, mode: 'CoSimulation' | 'ModelExchange'): Fm
       variability,
       unit: v.getAttribute?.('unit') ?? null,
       initial: v.getAttribute?.('initial') ?? null,
-      array: children(v, 'Dimension').length > 0,
+      array: sizes.length > 0,
+      ...(extent && { extent }),
+      ...(sizes.length && {
+        dimensions: Object.freeze(dimensions),
+        dimensionReferences: Object.freeze(dimensionReferences),
+      }),
     });
   });
   const internal = co.getAttribute?.('fixedInternalStepSize');
@@ -126,18 +252,21 @@ function parseFmi3(root: FmiXmlNode, mode: 'CoSimulation' | 'ModelExchange'): Fm
     serializedState,
     variableStep: mode === 'ModelExchange' || flag(co, 'canHandleVariableCommunicationStepSize'),
     ...(internal == null ? {} : { fixedInternalStepSize: h }),
-    variables: Object.freeze(variables),
+    variables: resolve(variables),
   });
 }
 
 export interface Fmi3ExchangeDescription extends Fmi3Description {
   readonly mode: 'ModelExchange';
   readonly continuousStates: readonly string[];
+  /** Total scalar width in the continuous state vector. */
+  readonly continuousStateCount?: number;
+  readonly indicatorVariables?: readonly string[];
   readonly eventIndicators: number;
   readonly needsCompletedStep: boolean;
 }
 
-/** Resolve scalar states by value reference in the order of ModelStructure. */
+/** Resolve states by value reference in the order of ModelStructure. */
 export function parseFmi3ModelExchangeDescription(root: FmiXmlNode): Fmi3ExchangeDescription {
   const model = parseFmi3(root, 'ModelExchange');
   const structure = element(root, 'ModelStructure');
@@ -148,23 +277,38 @@ export function parseFmi3ModelExchangeDescription(root: FmiXmlNode): Fmi3Exchang
     const i = indices.get(Number(value));
     if (!/^\d+$/.test(value) || i === undefined) throw new TypeError('invalid FMI 3 ' + key);
     const variable = model.variables[i]!;
-    if (variable.type !== 'Float64' || variable.array || variable.variability !== 'continuous')
-      throw new TypeError('expected continuous scalar Float64');
+    if (variable.type !== 'Float64' || variable.variability !== 'continuous')
+      throw new TypeError('expected continuous Float64');
     return i;
   }
   const states = children(structure, 'ContinuousStateDerivative').map((d) => {
-    const derivative = variables[index(d)]!;
-    return model.variables[index(derivative, 'derivative')]!.name;
+    const i = index(d);
+    const state = model.variables[index(variables[i]!, 'derivative')]!;
+    const derivative = model.variables[i]!;
+    const dims = state.dimensions ?? [];
+    if (
+      dims.length !== (derivative.dimensions?.length ?? 0) ||
+      dims.some(
+        (v, j) =>
+          v !== derivative.dimensions![j] ||
+          state.dimensionReferences![j] !== derivative.dimensionReferences![j]
+      )
+    )
+      throw new TypeError('different FMI state and derivative dimensions');
+    return state.name;
   });
   if (new Set(states).size !== states.length) throw new TypeError('duplicate FMI 3 state');
-  const indicators = children(structure, 'EventIndicator').map((i) => index(i));
+  const indicators = children(structure, 'EventIndicator').map(
+    (i) => model.variables[index(i)]!.name
+  );
   if (new Set(indicators).size !== indicators.length)
     throw new TypeError('duplicate FMI 3 event indicator');
   return Object.freeze({
     ...model,
     mode: 'ModelExchange' as const,
     continuousStates: Object.freeze(states),
-    eventIndicators: indicators.length,
+    indicatorVariables: Object.freeze(indicators),
+    ...exchangeLayout(model.variables, states, indicators),
     needsCompletedStep: flag(element(root, 'ModelExchange'), 'needsCompletedIntegratorStep'),
   });
 }

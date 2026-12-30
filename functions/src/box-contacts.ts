@@ -1,6 +1,7 @@
 /** Restore ongoing pairs and solver impulses from trusted native Box snapshots. */
 import { quaternionMultiply } from '@danielsimonjr/mathts-functions';
 import { meshRestOffset } from './box-patch';
+import type { BoxContactState } from './box-contact-events';
 import type { BoxBodyFrame } from './box-mass';
 import type {
   BodyHandle,
@@ -174,8 +175,10 @@ export function restoreContacts(
   data: ContactData,
   inverseSubstep: number,
   shapeSlots: number,
-  bodyFrames: ReadonlyMap<BodyHandle, BoxBodyFrame>
+  bodyFrames: ReadonlyMap<BodyHandle, BoxBodyFrame>,
+  trackSubscriptions = false
 ) {
+  const pairs: BoxContactState['pairs'][number][] = [];
   const split = new Map<bigint, Set<bigint>>();
   function register(a: bigint, b: bigint, sensor: boolean) {
     const left = parts.get(a),
@@ -210,12 +213,10 @@ export function restoreContacts(
       b = shapes.get(j);
     if (!a || !b || a.owner === b.owner || a.owner !== r.i32(edge) || b.owner !== r.i32(edge + 12))
       throw new RangeError('invalid contact ownership');
-    const { frames: saved, start } = source(r, c, sets, data.contactColors, i, j);
-    const single = register(a.id, b.id, false);
     const left = parts.get(a.id)!;
     const right = parts.get(b.id)!;
-    const flags = r.planar ? 0 : r.i32(c.base + 68);
-    const mesh = !!(flags & 0x400000);
+    const flags = r.i32(c.base + (r.planar ? 56 : 68));
+    const mesh = !r.planar && !!(flags & 0x400000);
     const child = r.planar ? 0 : r.i32(c.base + 44);
     const slots = a.contactParts?.[child];
     if (
@@ -225,6 +226,15 @@ export function restoreContacts(
     )
       throw new RangeError('invalid contact child');
     if (mesh !== !!slots?.mesh) throw new RangeError('inconsistent mesh contact');
+    if (trackSubscriptions) {
+      const { colliderA, colliderB } = ordered(left[slots?.first ?? 0]!, right[0]!, false).pair;
+      pairs.push({ colliderA, colliderB, enabled: !!(flags & 4) });
+    }
+    // Non-touching contacts have a creation-time subscription, but no
+    // active transition or solver impulse to seed.
+    if (!(flags & 1)) continue;
+    const { frames: saved, start } = source(r, c, sets, data.contactColors, i, j);
+    const single = register(a.id, b.id, false);
     function target(at: number) {
       if (!slots) {
         if (!single) throw new RangeError('missing contact binding');
@@ -291,4 +301,5 @@ export function restoreContacts(
       world.solver.touching.set((sensor ? 'sensor:' : '') + pairKey(pair), pair);
     }
   }
+  return pairs;
 }

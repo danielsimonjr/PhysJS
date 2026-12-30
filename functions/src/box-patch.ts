@@ -341,9 +341,15 @@ function meshExtent(world: World, handles: readonly ColliderHandle[]) {
  * current separation. With a moving support, measure translation in its
  * local frame. See Box3D 0.1.0, physics_world.c, contact recycling.
  */
-function recycle(world: World, faces: Face[], supportExtent?: Vec, cluster?: Vec) {
+function recycle(
+  world: World,
+  faces: Face[],
+  cache: Footprints,
+  supportExtent?: Vec,
+  cluster?: Vec
+) {
   const distance = getContactRecycleDistance(world);
-  if (!(distance > 0) || world.solver.options?.warmStart === false) return;
+  if (!(distance > 0)) return;
   const { contact, sign } = faces[0]!;
   const mesh = sign === 1 ? contact.bodyA : contact.bodyB;
   const body = sign === 1 ? contact.bodyB : contact.bodyA;
@@ -363,7 +369,7 @@ function recycle(world: World, faces: Face[], supportExtent?: Vec, cluster?: Vec
   // after filtering one triangle) must force a new geometric clip.
   const cached: { entry: CachedImpulse; face: Face }[] = [];
   for (const face of faces) {
-    for (const entry of world.solver.cache.get(pairKey(face.contact)) ?? []) {
+    for (const entry of cache.get(pairKey(face.contact)) ?? []) {
       if (!entry.meshAnchor || cached.length === 4) return;
       cached.push({ entry, face });
     }
@@ -492,16 +498,19 @@ function transportPatch<T extends { entry: CachedImpulse }>(
   return { normal, points };
 }
 
+type Footprints = ReadonlyMap<string, readonly CachedImpulse[]>;
+
 function samples(
   world: World,
   faces: Face[],
   order: boolean,
   live: boolean,
+  cache: Footprints | undefined,
   supportExtent?: Vec,
   admitted = faces
 ) {
-  if (order && !supportExtent) {
-    const previous = recycle(world, faces);
+  if (order && cache && !supportExtent) {
+    const previous = recycle(world, faces, cache);
     if (previous) return previous;
   }
   const clusters: Cluster[] = [];
@@ -561,13 +570,13 @@ function samples(
       });
     }
   }
-  if (supportExtent) {
+  if (supportExtent && cache) {
     // An admitted face can lose a corner to its coplanar neighbor during
     // the current clip. A short transport keeps the previous owner until
     // the next refresh, but never revives a filtered or removed triangle.
     const activeSet = new Set(faces);
     const extras = admitted.filter(
-      (face) => !activeSet.has(face) && world.solver.cache.has(pairKey(face.contact))
+      (face) => !activeSet.has(face) && cache.has(pairKey(face.contact))
     );
     const claimed = new Set<Face>();
     const retained = clusters.map((g) => {
@@ -584,7 +593,7 @@ function samples(
           members.push(face);
         }
       }
-      return recycle(world, members, supportExtent, scale(g.normal, g.sign))?.[0];
+      return recycle(world, members, cache, supportExtent, scale(g.normal, g.sign))?.[0];
     });
     if (retained.every((p) => p !== undefined)) return retained;
   }
@@ -672,10 +681,10 @@ export function boxPatchMixer(
 
 // Bound the rotation of the entire nonstatic body, even when the active
 // collider is a small part near its origin. One scan per detection pass.
-function solidExtents(world: World, contacts: readonly ContactManifold[]) {
+function solidExtents(world: World, contacts: readonly ContactManifold[], cache: Footprints) {
   const bounds = new Map<BodyHandle, number[]>();
   for (const contact of contacts) {
-    const previous = world.solver.cache.get(pairKey(contact));
+    const previous = cache.get(pairKey(contact));
     if (
       !previous?.[0]?.meshAnchor ||
       !solidRank(world.colliders.byHandle.get(contact.colliderA)!.shape) ||
@@ -708,13 +717,14 @@ function recycleSolid(
   world: World,
   contact: ContactManifold,
   bounds: ReadonlyMap<BodyHandle, Vec>,
+  cache: Footprints,
   priority: number
 ) {
   const { bodyA: a, bodyB: b } = contact;
   if (world.solver.freshContacts?.has(a) || world.solver.freshContacts?.has(b)) return;
   const left = bounds.get(a),
     right = bounds.get(b);
-  const old = world.solver.cache.get(pairKey(contact));
+  const old = cache.get(pairKey(contact));
   const direction = old?.[0]?.direction;
   // Avoid retaining a patch across a sharp change of geometric normal,
   // even when the bodies themselves have turned less than ten degrees.
@@ -754,7 +764,8 @@ function patchMixer(
   identifyEdges = false,
   oneSided = false,
   movingGroups?: ReadonlyMap<string, readonly ColliderHandle[]>,
-  recycleSolids = false
+  recycleSolids = false,
+  orderedJoints = false
 ) {
   return (
     world: World,
@@ -765,11 +776,15 @@ function patchMixer(
     if (live && (world.dims !== 3 || !solve))
       throw new RangeError('expected a live 3D sequential contact response');
     const patches = new Map<string, Face[]>();
-    const solidBounds =
-      recycleSolids &&
-      getContactRecycleDistance(world) > 0 &&
+    const cache =
       world.solver.options?.warmStart !== false
-        ? solidExtents(world, contacts)
+        ? world.solver.cache
+        : orderedJoints && world.solver.box3D?.step === world.steps
+          ? world.solver.box3D.footprints
+          : undefined;
+    const solidBounds =
+      recycleSolids && getContactRecycleDistance(world) > 0 && cache
+        ? solidExtents(world, contacts, cache)
         : undefined;
     for (const contact of contacts) {
       const { colliderA: a, colliderB: b } = contact;
@@ -786,11 +801,12 @@ function patchMixer(
       if (live && solve && (solids || (isHull(left.shape) && isHull(right.shape)))) {
         const material = overrides.get(contact) ?? {};
         const held =
-          solids && solidBounds
+          solids && solidBounds && cache
             ? recycleSolid(
                 world,
                 contact,
                 solidBounds,
+                cache,
                 solidRank(left.shape) - solidRank(right.shape)
               )
             : undefined;
@@ -872,12 +888,7 @@ function patchMixer(
         ? activeFaces(world, group, identifyEdges, oneSided)
         : { active: group, admitted: group };
       let extent: Vec | undefined;
-      if (
-        active.length &&
-        movingGroups &&
-        getContactRecycleDistance(world) > 0 &&
-        world.solver.options?.warmStart !== false
-      ) {
+      if (active.length && movingGroups && getContactRecycleDistance(world) > 0 && cache) {
         const first = active[0]!;
         const key = owner(first.mesh)!;
         const handles = movingGroups.get(key);
@@ -890,7 +901,9 @@ function patchMixer(
         }
         extent = bounds.get(key);
       }
-      const clusters = active.length ? samples(world, active, solve, live, extent, admitted) : [];
+      const clusters = active.length
+        ? samples(world, active, solve, live, cache, extent, admitted)
+        : [];
       if (solve) retain(group, clusters, overrides, live, !!movingGroups, 'mesh:' + key);
       if (uniform || !clusters.length) continue;
       const points = clusters.flatMap((group) => group.points);
@@ -1099,7 +1112,8 @@ export function box3DContactHooks(world: World, options: Box3DContactOptions = {
       options.identifyEdges ?? true,
       options.oneSided ?? false,
       movingGroups,
-      options.recycleSolids
+      options.recycleSolids,
+      options.orderedJoints
     ),
   };
 }

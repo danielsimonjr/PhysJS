@@ -1,0 +1,54 @@
+{
+  "wheelbase": 2.6,
+  "track": 1.6,
+  "anchorY": 0,
+  "radius": 0.32,
+  "restLength": 0.4,
+  "stiffness": 30000,
+  "damping": 3000,
+  "friction": 1,
+  "cornering": 6000,
+  "maxSteer": 0.5,
+  "maxBrakeTorque": 75,
+  "frontBrake": 0.5,
+  "frontDrive": 0.5,
+  "torqueCurve": [
+    [0.0, 95],
+    [763.9437268410977, 145],
+    [2291.831180523293, 165],
+    [3628.732702495214, 130],
+    [4583.662361046586, -5]
+  ],
+  "gears": [4, 2, 1],
+  "reverseRatio": 5,
+  "finalDrive": 1,
+  "efficiency": 1,
+  "wheelInertia": 0.3,
+  "drivetrainInertia": 0.2,
+  "tire": {
+    "model": "fiala",
+    "longitudinalStiffness": 80000,
+    "lateralStiffness": 60000,
+    "rollingResistance": 0.012,
+    "slipSpeed": 0.5,
+    "width": 0.2,
+    "slidingFraction": 0.85
+  },
+  "automatic": {
+    "closedThrottle": [
+      [0.0, 0],
+      [381.97186342054886, -4],
+      [1909.8593171027442, -24],
+      [4583.662361046586, -80]
+    ],
+    "shiftBands": [
+      [0.0, 2673.803043943842],
+      [1050.4226244065094, 3055.774907364391],
+      [1145.9155902616465, 4774.64829275686]
+    ],
+    "maxRpm": 4583.662361046586,
+    "clutchTorque": 190,
+    "initialSpeed": 65,
+    "shiftTime": 0.0425
+  }
+}

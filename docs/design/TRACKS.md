@@ -127,6 +127,64 @@ The assembly has a total mass of 47 kg including the chassis. Over 60 steps at 2
 
 The free axle check uses the same end rims, 0.6 m axle spacing, no road wheel, zero gravity and a 1 ms step. A −6 N m drive torque acts before tooth engagement. With axial inertia `I = wheelMass × rimRadius² / 2`, the predicted absolute spin is −0.08158700264 rad/s. PhysJS and an independent Chrono 10.0.0 run agree within 10⁻¹⁰ rad/s. The Chrono reference isolated the wheels and 20 kg chassis using `ChSystemNSC`, a rear `ChLinkMotorRotationTorque`, a front `ChLinkLockRevolute` and PSOR with 300 iterations and tolerance 10⁻¹². It omitted the shoe chain. Its chassis pitch rate was 0.001083 rad/s compared with 0.000989 rad/s with the belt in PhysJS. This comparison covers the unloaded drive inertia only.
 
+### Differential drive and individual brakes
+
+Build a [pair of driven belts](../../examples/articulated-track-drive.json) with one input shaft, a differential lock and two steering brakes. All three clutches, the wheels, the pins and their contact reactions share the world solver. The driver commands a torque and three fractions of the available clutch capacities. The wheel speeds then follow from inertia, ground load and tooth engagement.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  addBody, addCollider, applyTrackDrive, createTrackDrive, createWorld,
+  getPosition, getTrackDriveState, setAxisLocks, step,
+} from '@danielsimonjr/physjs';
+
+const cfg = JSON.parse(readFileSync('examples/articulated-track-drive.json', 'utf8'));
+const world = createWorld(cfg.world);
+const chassis = addBody(world, cfg.chassis);
+// For the reference experiment, allow translation and yaw. Omit for free pitch and roll.
+setAxisLocks(world, chassis, { rotation: [true, false, true] });
+const { position, halfExtents, friction } = cfg.ground;
+const ground = addBody(world, { type: 'static', position });
+addCollider(world, ground, { shape: { type: 'box', halfExtents }, density: 1, friction });
+const drive = createTrackDrive(world, chassis, cfg.drive);
+for (const { command, steps } of cfg.controls) {
+  for (let i = 0; i < steps; i++) {
+    applyTrackDrive(world, drive, command);
+    step(world, cfg.dt);
+  }
+  const state = getTrackDriveState(world, drive);
+  console.log(getPosition(world, chassis), state.left, state.right, state.slipPower);
+}
+```
+
+The two assemblies use the same `track` geometry. Measure `track.center` at the midpoint of their four end axles. The left belt lies at −`gauge`/2 and the right at +`gauge`/2 relative to that point along local X. Give the gauge in metres, strictly greater than the tread width. The collision-free `carrier` body adds its own mass and three principal moments of inertia at this midpoint. Its hinge and the two sprocket bearings turn about chassis +X. All start at zero relative speed even on a moving chassis. The carrier hinge is exposed as `drive.input` for an external shaft or motor. To build a custom transmission on a single `createArticulatedTrack` sprocket, set `continuousDrive: true` to retain its unwrapped angle. The pair enables this automatically.
+
+- Positive `torque` in N m drives both lower runs toward −Z and reacts on the chassis about −X. Each call accumulates load for the next step. Call once per integration step. The control leaves the chassis free to react in pitch unless explicitly constrained.
+- With the lock released, each axle receives half of the torque transmitted by the differential. The carrier accelerates under the difference between applied and transmitted torque. Shaft angles follow `2θᶜ = θᴸ + θᴿ`. Each speed is measured relative to the chassis. A stalled side can still carry torque.
+- `lock` transfers up to `lock × lockTorque` N m from the faster axle to the slower one. Full modulation still permits slip under overload. `leftBrake` and `rightBrake` resist their respective shafts relative to the chassis, each up to the commanded fraction of `brakeTorque`. They can hold an axle at rest. All three controls take values in [0,1], stay active between commands, and release when omitted from a new command.
+- `lockThermal` and `brakeThermal` use the [clutch heat and wear settings](TRANSMISSIONS.md). The two brakes have separate temperature and wear histories even with identical parameters. For a configuration ID of `crawler`, the differential uses that ID and the three packs use `crawler.lock`, `crawler.leftBrake` and `crawler.rightBrake` respectively. The returned handles include these IDs.
+
+Read `getTrackDriveState` after the step. The differential exposes carrier, left and right shaft angles, speeds, impulses and torques in that order. Its carrier reaction opposes the transmitted input. `left.torque` and `right.torque` add each differential output, lock reaction and brake torque. Multiplying each by its relative axle speed gives signed shaft power. `slipPower` sums nonnegative resisting power in the three packs at the measured final slip speeds. Integrated heat is available separately on each thermal pack. The single-belt `getArticulatedTrackState(...).driveTorque` still reports only the optional bearing motor. Contact, inertia and external motor reactions are separate from transmission torque.
+
+Keep the returned handles across a world snapshot and restore. The world records pending loads, unwrapped angles, clutch capacities, reactions and any heat histories. Construction rolls back the pair on failure. Invalid commands, missing couplings and disabled driven shafts reject the whole input before loading any body. A disabled chassis alone does not freeze all connected parts. For deformable terrain, omit the floor and call `applyArticulatedTrackSoil(world, soil, [drive.left, drive.right], cfg.dt)` before each step. Save the terrain state as well.
+
+#### Measured response
+
+The [Chrono 10.0.0 trajectories](../../functions/tests/fixtures/chrono-track-drive.csv) use `ChShaftsPlanetary` with ratios [−2, 1, 1] and three `ChShaftsClutch` packs. The input inertia is 0.08 kg m² and the two sprockets each have axial inertia `3 × rimRadius² / 2`. The lock is rated at 12 N m and the brakes at 28 N m. At 240 Hz the six 20-step segments apply +36, +36, +36, 0, −16 and 0 N m. Apply 70% right brake in segments two and three, 25% lock in segment three, full lock in segment four and both brakes at full capacity in the final segment. The straight control instead uses full lock throughout, releasing both brakes until the final segment. Each record samples step 1 and every fifth step through 0.5 s.
+
+Mode 0 isolates the three shafts on a fixed base. With open packs and equal side inertias, initial acceleration is `36 / (0.08 + 3 × rimRadius²)` rad/s². Through slip and the final right brake hold, the maximum absolute differences across 25 samples are below 4 × 10⁻¹⁴ rad, 2.4 × 10⁻¹³ rad/s and 6.5 × 10⁻¹² N m. The right side stops while the left still turns at 2.67262 rad/s.
+
+The loaded comparisons use two closed 14-shoe loops with 0.2 m pitch, 0.36 m width, eight teeth and 1.2 m gauge. The 61 kg guided vehicle rolls on a rigid box with tread and ground friction 0.8. Chrono uses revolute pins, split cylindrical rims and spherical teeth and lugs. A `ChShaftBodyRotation` couples each driven sprocket to its shaft. Each carries half the axial inertia. The carrier's mass and transverse inertia are included in the guided chassis. Chrono uses Bullet collision detection and NSC with 80 PSOR iterations. PhysJS uses 80 sweeps. The chassis cannot pitch or roll in this comparison, so axial speeds relative to the chassis coincide with absolute axial speeds.
+
+| Control | PhysJS final travel | Chrono final travel | Peak travel difference | Peak yaw difference | Peak PhysJS pin gap |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1, full lock, TypeScript | 147.620 mm | 147.434 mm | 0.446 mm | 0.909 mrad | 0.516 mm |
+| 2, individual braking, Wasm | 125.303 mm | 125.870 mm | 1.467 mm | 1.370 mrad | 0.451 mm |
+
+The maximum absolute speed discrepancy at either sprocket was 0.887 rad/s with full lock and 1.192 rad/s with individual braking. The corresponding differential torque discrepancies at each sprocket reached 9.343 and 9.075 N m. The lock reactions reached opposite 12 N m limits at one sampled instant in the full-lock case. The actual differential phase residual stayed below 0.071 mrad in PhysJS across both runs. The small net yaw on this high-grip floor does not validate steering radius. Peak differences compare all recorded samples. Pin gap and phase use every step.
+
+The [short regressions](../../functions/tests/track-drive.test.ts) exercise the shaft schedule, reaction balance, checkpoints and initial ground contact. These are measured controls for the specified geometries. The solvers use different contact manifolds, margins, stabilization and friction projection. Chrono filters all shoe pairs in this comparison. PhysJS filters adjacent shoes and permits contact between separated links. Peak tooth loads and instantaneous slip are sensitive to contact order and resolution. A brake-steered differential cannot prescribe independent belt speeds or actively counter-rotate from rest with zero carrier torque. The model omits a dedicated steering motor, final reduction, bearing drag and a hydraulic pressure circuit.
+
 ### Spring-mounted road wheels and idler
 
 The default rigid axles use hinges. Set `roadSuspension` to mount each road wheel on its own spring, or `idlerTensioner` to let the front idler move along the track. These options are independent. Each mount uses a 3D wheel joint with fixed steering and free spin about local +X. Its implicit spring, travel stops and bearing reactions participate in the same solver sweeps as the pins and contacts. No intermediate carrier mass or separate suspension update is needed.
@@ -146,7 +204,7 @@ Call `setTrackPreload(world, track.idler, 120)` to adjust the rest offset betwee
 
 ### Paired road wheels on rocker bogies
 
-Add `bogie` to the track options to pair consecutive road wheels on rigid walking beams. The [example](../../examples/articulated-track-bogie.json) has two wheels and one 3 kg beam. Each pivot uses a hinge at the midpoint between the wheel centres. The beam starts parallel to chassis +Z. Its centre of mass lies on the pivot. Give the principal `inertia` in kg m² about local X, Y and Z and the angular `limits` in radians, including zero and within ±π/2. Positive rotation raises the rear end. The beam supplies inertia without a collision surface.
+Add `bogie` to the track options to pair consecutive road wheels on rigid walking beams. The [example](../../examples/articulated-track-bogie.json) has two wheels and one 3 kg beam. By default each pivot uses a hinge at the midpoint between the wheel centres. The beam starts parallel to chassis +Z. Its centre of mass lies on the pivot. Give the principal `inertia` in kg m² about local X, Y and Z and the angular `limits` in radians, including zero and within ±π/2. Positive rotation raises the rear end. The beam supplies inertia without a collision surface.
 
 ```ts
 const track = createArticulatedTrack(world, chassis, input.track);
@@ -161,6 +219,64 @@ const { angle, speed, force, torque } = getTrackBogieState(world, pair);
 The [Chrono 10 measurements](../../functions/tests/fixtures/chrono-bogie.json) isolate one beam by removing the shoes and fixing the chassis. The [regression](../../functions/tests/track-bogie.test.ts) uses two 3 kg wheels at ±0.3 m, a pivot inertia of 0.1 kg m², zero gravity and 120 solver iterations. Chrono used `ChSystemNSC` and three `ChLinkLockRevolute` hinges. Vertical forces at the rear and front centres are (12, 12), (12, −12), (12, 0) and (0, 12) N. Compare after one step and after 0.1 s at 240 Hz and 960 Hz.
 
 The initial effective inertia about X is 0.1 + 2 × 3 × 0.3² = 0.64 kg m². Opposing loads of ±12 N produce 7.2 N m and a first-step angular speed of 0.046875 rad/s at 240 Hz. Equal upward loads give zero rotation and −24 N pivot reaction. Across all 16 samples the maximum angular speed difference from Chrono was 0.000011 rad/s and the angle difference was below 0.0000003 rad. On soil, the complete 61 kg example with 40 sweeps travelled 6.05 mm in 15 steps at 240 Hz. Its maximum connected pin gap was 0.2382 mm. The test balances soil impulses and gravity against the momentum of the chassis, beam, wheels and shoes.
+
+### Sprung and offset bogies
+
+Use [articulated-track-sprung.json](../../examples/articulated-track-sprung.json) for a beam with a shared vertical spring and a torsion spring at an offset pivot. The beam can translate and rock at the same time. Pressing one road wheel upward can move the other wheel and load the chassis. The shoes, wheels and beam each have mass. A single joint constrains the pivot so the guide adds no extra carrier inertia.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  addBody, applyArticulatedTrackSoil, createArticulatedTrack, createSoil,
+  createWorld, getTrackBogieState, setJointMotor, setTrackBogiePreload, step,
+} from '@danielsimonjr/physjs';
+
+const input = JSON.parse(readFileSync('examples/articulated-track-sprung.json', 'utf8'));
+const world = createWorld(input.world);
+const chassis = addBody(world, input.chassis);
+const track = createArticulatedTrack(world, chassis, input.track);
+const soil = createSoil(input.soil);
+const beam = track.bogies![0]!;
+setJointMotor(world, track.sprocket.axle, input.speed, input.maxTorque);
+for (let j = 0; j < input.steps; j++) {
+  applyArticulatedTrackSoil(world, soil, [track], input.dt);
+  step(world, input.dt);
+}
+const s = getTrackBogieState(world, beam);
+console.log(s.angle, s.suspension?.travel, s.torsion?.springTorque);
+setTrackBogiePreload(world, beam, { force: 10, torque: 2.8 });
+```
+
+All three options on `bogie` are independent.
+
+| Option | Meaning |
+| --- | --- |
+| `pivotOffset` | Signed distance from the wheel midpoint to the beam centre of mass and pivot in m. Positive moves the pivot forward. It must lie strictly between wheel centres. Default zero. |
+| `suspension` | Common mount for the whole pair. Uses the same `stiffness`, `damping`, `limits` and optional nonnegative `preload` as a road wheel. Travel is positive along chassis −Y. Omit to fix the pivot height. |
+| `torsion` | Positive `stiffness` in N m/rad, optional nonnegative `damping` in N m s/rad and optional signed `preload` in N m. Both optional values default to zero. Positive torque raises the rear wheel. With no torsion spring the beam rocks freely between its angular limits. |
+
+The assembly geometry preserves the lower tangent by reducing road wheel radius and lowering the axles. It reserves space for the larger of the two end rises, plus full compression of both the pivot and any individual `roadSuspension`. Those wheel springs still act relative to the rotating beam, so they can move differently from the common pivot. Check fit and positive wheel radius after changing limits or offset.
+
+The pivot uses a generic joint if either spring is present. Its `AngX` axis is pitch about chassis +X. Its `LinY` axis is translation along chassis −Y. Both spring and damping loads use the predicted end of the step and compete with the limit impulses. The chassis receives the opposite wrench. For either spring, the load is preload − stiffness × displacement − damping × speed. The vertical spring can pull when extended. Call `setTrackBogiePreload` to change `force` in N, `torque` in N m or both, without resetting the assembly. This shifts the spring rest position and can change stored energy. A missing spring or invalid value rejects the entire update.
+
+- `getTrackBogieState` retains the relative angle, angular speed and total world reaction at the pivot. Its optional `suspension` state reports `travel`, `speed`, `preload`, `springForce` and `stopForce`. The optional `torsion` state reports signed `preload`, `springTorque` and `stopTorque`. The spring components include damping. Stop values are the remaining projected reactions and can include small constraint residuals.
+- Each spring reports `elasticEnergy` in J as half the stiffness times squared deflection from its unloaded position. `dampingPower` in W is damping times the squared relative speed. Static settings, live preloads, positions and last reactions survive a world checkpoint. Keep the handles and soil grid alongside the world.
+- Beams have no collision surface. This model assumes a rigid beam with lumped inertia at the pivot, linear springs and dashpots, and a frictionless chassis guide. It omits distributed beam flexibility, elastic bearing clearances and cross-connected hydraulics.
+
+#### Independent sprung bogie measurements
+
+The [78 samples](../../functions/tests/fixtures/chrono-sprung-bogie.csv) use a separate Chrono 10.0.0 assembly with a fixed chassis, zero gravity, a 3 kg beam with 0.1 kg m² pitch inertia and two freely spinning 3 kg wheels 0.6 m apart. A `ChLinkMateGeneric` with its second frame on the chassis leaves Y translation and X rotation free. Two `ChLinkLockRevolute` joints support the wheels. A stiff `ChLinkTSDA` acts between the pivot and a point 0.3 m above the initial pivot, and a `ChLinkRSDA` acts about X. Use the example coefficients, sparse LU and fully implicit Euler. PhysJS uses 96 iterations with the shoes removed. These runs stay clear of the hard limits.
+
+Modes 0, 1 and 2 place the pivot at the centre, 80 mm forward and 80 mm rearward respectively. Apply vertical forces of [70, 70], [42, −42] and [−25, 60] N to the rear and front wheels in consecutive 50 ms periods. Change the initial 35 N and −1.4 N m preloads to 10 N and +2.8 N m at 100 ms. Remove the wheel forces at 150 ms. Sample step one and every 25 ms through 300 ms. At 50 ms and 240 Hz, the same equal wheel loads produce native pitch angles of −0.002202, +0.010999 and −0.015269 rad.
+
+If the rear and front lever lengths are a and b, the wheel heights relative to assembly are −q + a sin(θ) and −q − b sin(θ), with downward travel q and pitch θ. The initial mass matrix has diagonal terms 9 kg and 0.1 + 3(a² + b²) kg m². Its off-diagonal term 3(b − a) kg m couples heave and pitch. Solving the linearized first step with implicit spring and damping forces reproduces the native heave speed to 4 × 10⁻¹¹ m/s and angular speed to 5 × 10⁻¹⁰ rad/s.
+
+| Rate and stepper | Pivot travel | Pitch | Vertical spring | Spring torque | Axle height | Vertical bearing load |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 240 Hz, TS | 0.616 µm | 18.35 µrad | 0.00766 N | 0.00599 N m | 7.55 µm | 0.0140 N |
+| 960 Hz, Wasm | 0.190 µm | 4.93 µrad | 0.00233 N | 0.00152 N m | 1.93 µm | 0.00367 N |
+
+The table bounds maximum absolute component differences across all modes and sample times. The [regressions](../../functions/tests/track-sprung-bogie.test.ts) verify the reference spring laws and axle geometry, replay short trajectories and exercise stops, preload changes, checkpoints and independent wheel mounts. Separately, the full 61 kg PhysJS soil example travels 6.118 mm in 15 steps at 240 Hz. The pivot compresses by 8.153 mm and reaches 0.01132 rad pitch. Maximum connected pin gap is 0.272 mm. The difference between total momentum and accumulated gravity and soil impulses is below 8 × 10⁻¹⁵ N s per component. This soil result checks the assembled PhysJS mechanism only.
 
 ### Articulated shoes on deformable soil
 
@@ -209,4 +325,4 @@ The 47 kg suspended example ran for 24 steps at 240 Hz with 25 solver sweeps. Me
 
 ### Numerical limits
 
-The links use single pins, rounded teeth and rigid rims. The paired bogies use centred pivots and symmetric arms. For a pressure-driven idler, add a [hydraulic cylinder](HYDRAULICS.md#control-and-attachment) between the chassis and the sprung axle. The bearings omit compliant bushings. Soil loads use start-of-step geometry and can oscillate for stiff ground or coarse steps. Check terrain resolution and time-step convergence separately. Pins can separate under load and shoes can lose engagement. Check `maxPinGap`, reduce the step and increase solver sweeps before interpreting a failure. Fast motion can skip tooth contact. Many contact points and coupled hinges make this model considerably more expensive than distributed belts. Use one representation per physical belt to avoid applying traction twice.
+The links use single pins, rounded teeth and rigid rims. Each pair shares one rigid rocker with an optional sprung pivot. For a pressure-driven idler, add a [hydraulic cylinder](HYDRAULICS.md#control-and-attachment) between the chassis and the sprung axle. The bearings omit compliant bushings. Soil loads use start-of-step geometry and can oscillate for stiff ground or coarse steps. Check terrain resolution and time-step convergence separately. Pins can separate under load and shoes can lose engagement. Check `maxPinGap`, reduce the step and increase solver sweeps before interpreting a failure. Fast motion can skip tooth contact. Many contact points and coupled hinges make this model considerably more expensive than distributed belts. Use one representation per physical belt to avoid applying traction twice.

@@ -571,6 +571,20 @@ const relaxed = getJointReaction(world, guide);
 - The solver couples the three components of an anchor or velocity motor. Each motor cap bounds the magnitude of its vector impulse divided by the pass duration. Hinges and parallel joints use two perpendicular components of relative rotation. If the axes are exactly opposite, a deterministic tangent supplies a recovery direction. A spatial slide landing on its stop to within floating-point roundoff gets a hard velocity projection. Actual penetration uses the selected recovery rate.
 - Surviving constraints retain their colours. Compatible relaxed impulses warm start the next pass. With `warmStart: false` impulses carry only within the frame. Snapshots preserve the graph and samples. Reapply the hooks on each step, including after restore. An ordinary step clears the graph and reports. Native insertion order, sleep, contact recycling and overflow can change colour assignments.
 
+### Cold-start contact lifetime
+
+With `orderedJoints: true` and `warmStart: false`, the solver can track a solid or mesh contact across frames while starting each frame with zero impulses. Enable `recycleSolids` for convex pairs and supply `meshes` for triangle groups. Use `movingSupports` for moving meshes. A positive recycling distance and a sufficient detection margin let a separating pair keep its graph entry until it leaves the motion bounds. Both bodies must permit reuse. No new separated sphere pair enters the solve.
+
+A `postSolve` point with `recycled` used the earlier local anchors. A `persisted` point matched a previous point, which can also happen after a fresh clip. These flags report geometry. The inter-frame impulse cache stays empty. Shape or skin edits discard the affected anchors. Filtering out a pair or removing its collider ends the match. Snapshots preserve the anchors. Ordinary stepping and the default spatial hooks keep their existing cold-start behavior.
+
+### Steering and rotation
+
+Run `bun examples/box3d-wheel.ts` after building to [steer a spinning hub with initial camber](../../examples/box3d-wheel.ts). It reverses the steering command after 120 ms and reports the spin and steering torques separately. With the ordered hooks the wheel solves spin, suspension, steering, travel stops, bearing alignment and the transverse guide in sequence.
+
+- With no steering controls the bearing aligns the two axles as a coupled pair of angular constraints. Spin remains free. Set a steering frequency of zero for passive steering or give a nonzero frequency and a damping ratio to track `steeringAngle`. Use `setWheelSteering` to change the target.
+- Steering follows the azimuth of the wheel axle around the suspension axis. For unit suspension axis **u** and axle **v**, its angular derivative is `(u − (u·v)v) / (1 − (u·v)²)`. This keeps steering orthogonal to spin while camber is being corrected. Near parallel axes, steering azimuth becomes undefined. A bounded tangent and angle-based camber correction return the wheel to the regular range. The steering drive's actual torque magnitude is bounded by `maxSteeringTorque`. Spin has its own `maxMotorTorque`.
+- With the default semi-implicit integrator, a one-pass ordered step uses the same implicit gyroscopic correction, solved speed limit π/(4 × frame duration) and normalized Euler rotation as a multi-pass frame. The explicit `angular-momentum` integrator retains its own update.
+
 ### Reading spatial joint loads
 
 `box3DJointEvents(world, limits)` reads the latest completed frame, in joint handle order. Each record contains `joint`, `step`, `force` and `torque`, with a one-based `substep` for multiple passes. Either finite nonnegative threshold can trigger the record, including equality. The solver keeps one compression sample per joint per pass. A query returns the first matching sample per joint. Omit the map to see every solved joint or pass an empty map to select none. Querying does not consume events or break joints.
@@ -583,7 +597,7 @@ To reproduce Box3D 0.1.0's threshold decisions for parallel and hinge joints, ca
 
 The [native capture](../../functions/tests/fixtures/box3d-graph.txt) covers all nine families with touching spheres of radius 0.5 m and density 1 kg/m³. Each of [20 setups](../../functions/tests/fixtures/box3d-graph.ts) uses ten 10 ms frames with one, four or eight passes, zero gravity and sleeping and CCD off. The [regression](../../functions/tests/box3d-graph.test.ts) compares every frame in TypeScript, scalar WASM and SIMD WASM, including a mid-run restore.
 
-All 94 native joint IDs on 88 frames matched with `nativeTorque: true`, including six frames with both joints. Physical thresholds differed only on frame five of the parallel joint trial at 2.1 N·m. The public native event API exposes frame membership only. The graph colour masks matched on 192 of 200 frames. In the cold-start distance trial PhysJS released two separating contacts after frame two. Native retained both colours.
+All 94 native joint IDs on 88 frames matched with `nativeTorque: true`, including six frames with both joints. Physical thresholds differed only on frame five of the parallel joint trial at 2.1 N·m. The public native event API exposes frame membership only. The graph colour masks matched on all 200 frames. In the cold-start distance trial both separating contacts kept their colours through frame ten.
 
 | Maximum absolute component difference | Position | Linear velocity | Angular velocity |
 | --- | ---: | ---: | ---: |
@@ -592,3 +606,18 @@ All 94 native joint IDs on 88 frames matched with `nativeTorque: true`, includin
 | Wheel suspension and spin motor | 7 mm | 0.182 m/s | 1.26 rad/s |
 
 The [native prismatic getter](https://github.com/erincatto/box3d/blob/v0.1.0/src/prismatic_joint.c) places axial force last for these +X guides and adds both stop magnitudes. At the upper stop, 35 N from the drive and −35 N from the stop give 70 N in that getter and zero net force in PhysJS. The [native revolute getter](https://github.com/erincatto/box3d/blob/v0.1.0/src/revolute_joint.c) returns 6 N·m for the pure 3 N·m motor. The tests account for these conventions only when comparing readback. With that conversion the 18 trials without wheel or prismatic stops stayed within 0.00036 N and 0.007 N·m. The [non-steering wheel warm start](https://github.com/erincatto/box3d/blob/v0.1.0/src/wheel_joint.c) applies the previous spin contribution twice in the pinned version. PhysJS applies it once and keeps the physical cap. Expect differences with active stops, steering, large swings, asymmetric inertias and longer chains.
+
+### Box3D 0.1.0 wheel, travel and rotation measurements
+
+An [independent capture](../../functions/tests/fixtures/box3d-axles.txt) records 24 frames from each of [22 trials](../../functions/tests/fixtures/box3d-axles.ts). Every 10 ms frame has one or four passes. Gravity, sleep and continuous detection are off. The [tests](../../functions/tests/box3d-axles.test.ts) use the TypeScript and both WASM steppers. They compare the entire motion, readback and joint event history, including a restart after frame twelve.
+
+| Trials | Observations over the full interval |
+| --- | --- |
+| Steering enabled, initial camber zero | Steering angle within 0.000021 rad and spin speed within 0.000005 rad/s, including a ±0.1 rad stop |
+| Initial camber 0.32 rad | Spin speed within 0.000005 rad/s from rest and 0.0086 rad/s with initial angular velocity (−1.5, 2.5, 4) rad/s and target reversal. Steering differed by up to 0.0027 rad. |
+| Cold sphere contacts | All 120 contact lifetime decisions matched, including 102 occupied frames and 97 persisted points. Position differed by less than 1.5 µm. |
+| Free asymmetric box and high-speed sphere | Angular velocity components within 0.0000034 rad/s, quaternion components within 0.00000013. The 120 rad/s sphere was limited to 78.54 rad/s. |
+
+The test sphere's mass is π/6 kg and its inertia is π/60 kg·m². A 3 N·m motor can increase spin by at most 0.572958 rad/s in a 10 ms frame. In the fixed-steering warm trial, Box3D's second frame advances from 0.572958 to 1.718873 rad/s. That implies 6 N·m while the getter reports 3 N·m. PhysJS applies the physical cap, reaching 1.145916 rad/s. The acceleration difference also occurs within a multi-pass frame when inter-frame warm starting is off. Peak spin differences reached 4.84 rad/s on the way to the 10 rad/s target. This changed 25 of 528 event decisions. The other 503 decisions agreed. All 528 occupied-colour masks agreed.
+
+The [Box3D prismatic stop](https://github.com/erincatto/box3d/blob/v0.1.0/src/prismatic_joint.c) begins prediction within a quarter of the allowed travel. In the one-pass 5 m/s trial with a 35 N drive, the body moved 43.31553 mm on frame one against a 35 mm upper stop. PhysJS predicts over the entire pass and stopped at 35 mm. In the four-pass trials the largest positional difference stayed below 0.48 mm and the largest speed difference below 0.000015 m/s. These observations apply to the specified unloaded guides. Impacts and moving supports can change stop behavior.

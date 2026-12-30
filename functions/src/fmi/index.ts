@@ -5,6 +5,7 @@ export type {
   Fmi3Step,
   Fmi3Values,
   Fmi3Value,
+  Fmi3Array,
 } from './instance';
 export {
   parseFmi3Description,
@@ -27,3 +28,4 @@ export {
 } from './fmi2';
 export * from './exchange';
 export { stepFmi3World as stepFmiWorld } from './coupling';
+export * from './schedule';

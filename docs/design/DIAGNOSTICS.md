@@ -312,7 +312,7 @@ The [2D](../../functions/tests/fixtures/wind.b2rec) and [3D](../../functions/tes
 
 The captures use a 5 m/s X and 3 m/s Y wind, drag 0.5, lift 0.35 and a 3 m/s speed cap in 3D. They include a ball, capsule, box and a resting ball explicitly woken on frame two. Both steppers matched the [native samples](../../functions/tests/fixtures/box-shapes.json) of X and Y position, velocity and Z spin to 4 × 10⁻⁷ in the respective SI units.
 
-`subscriptions` maps native shape IDs to their final `sensor`, `contact` and `preSolve` switches. `pairEvents` gives the subscribed overlap transitions, each with a one-based recorded frame number and a PhysJS event. For a sensor overlap, both shapes must opt into sensor reports. For a solid contact, either shape can opt in. The ordinary PhysJS event queue remains available, including unsubscribed overlaps and hit reports. The initial overlap list seeds both queues without reporting a new event. Subscriptions are evaluated on each committed PhysJS detection, so switches during an existing overlap or near a fast crossing may produce different transitions from the native solvers.
+`subscriptions` maps native shape IDs to their final `sensor`, `contact` and `preSolve` switches. `pairEvents` gives the subscribed overlap transitions, each with a one-based recorded frame number and a PhysJS event. For a sensor overlap, both shapes must opt into sensor reports. For a solid contact, either shape can opt in. The ordinary PhysJS event queue remains available, including unsubscribed overlaps and hit reports. The initial overlap list seeds both queues without reporting a new event. By default, subscriptions are evaluated on each committed PhysJS detection, so switches during an existing overlap or near a fast crossing may produce different transitions from the native solvers.
 
 ```ts
 const { pairEvents } = replayBoxRecording(data, {
@@ -322,6 +322,27 @@ for (const { frame, event } of pairEvents) console.log(frame, event.type);
 ```
 
 The optional `preSolve` predicate can veto a solid contact when either shape has enabled the switch. Keep it pure because continuous collision detection can run trial steps. Native callback code is absent from the recording. PhysJS cannot recreate native manifold edits. The [planar](../../functions/tests/fixtures/subscriptions.b2rec) and [spatial](../../functions/tests/fixtures/subscriptions.b3rec) captures enter and leave a solid contact and a sensor simultaneously, then return with different subscriptions. The [tests](../../functions/tests/box-shapes.test.ts) match native begin and end counts and verify that a veto leaves the sensor report intact. Box2D body-wide contact edits affect the shapes attached at that command. Wake-touching uses current solid contact manifolds, so the set of neighbors may differ from a retained native contact list.
+
+### Contact subscriptions across steps
+
+Set `contactSubscriptions: 'creation'` to use the Box2D 3.2.0 and Box3D 0.1.0 begin/end policy. A pair samples both shapes’ contact switches when the padded bounds first overlap and the pair passes filtering. Either switch enables reports for the life of that contact. This can happen before the first touch. A small separation can end a touch while leaving the contact allocated. Changing a switch affects the next allocation. Sensors, hit thresholds, pre-solve predicates and the ordinary PhysJS event queue keep their independent behavior.
+
+```ts
+const replay = replayBoxRecording(data, { contactSubscriptions: 'creation' });
+for (const { frame, event, retained } of replay.pairEvents) {
+  if (event.type === 'contactEnd') {
+    console.log(frame, event.colliderA, event.colliderB, retained);
+  }
+}
+```
+
+On a subscribed end, `retained` indicates whether the original broadphase contact survived that detection. Disabling and immediately enabling a body can retire a contact and begin another in the same frame. Replacing a shape, changing body type and replacing a filter with contact invalidation can also retire an active pair. A native mesh reports once per child, even when several triangles touch. The event names one participating PhysJS collider pair.
+
+Pass the same mode to `decodeBoxSnapshot` to recover `contactState` from a populated image. Pass the decoded result through to `replayBoxCommands`. To resume at retained frame `i`, restore the world, native bindings and other histories at `i`, then supply both `subscriptions: replay.subscriptionHistory.get(i)` and `contactState: replay.contactHistory.get(i)`. The first holds current shape switches. The second holds padded bounds and allocated pairs, including inactive and unsubscribed contacts, keyed by PhysJS handles. A mesh uses its first collider per child. History follows recording capacity. The default `'detection'` mode leaves `contactHistory` empty.
+
+The [planar](../../functions/tests/fixtures/contact-switch.b2rec) and [spatial](../../functions/tests/fixtures/contact-switch.b3rec) recordings use four lanes of radius 0.5 m balls at 60 Hz with zero gravity. Two lanes begin touching and two start with a 6 cm gap. Switches reverse after frame 1. Both native engines report no transitions on frame 2. On frame 3, a 6 cm separation ends one touch and its contact remains valid. A 50 cm separation on frame 5 retires both reported contacts. On frame 10, disabling and re-enabling the bodies produces two ends and two begins. The [native masks](../../functions/tests/fixtures/contact-switch.txt) encode frame, begins, ends and valid ended contacts, one bit per lane starting at the low bit. The [tests](../../functions/tests/box-contact-events.test.ts) match every mask on both steppers, including [2D](../../functions/tests/fixtures/contact-switch-initial.b2rec) and [3D](../../functions/tests/fixtures/contact-switch-initial.b3rec) images captured after reversing the switches. A separate [mesh capture](../../functions/tests/fixtures/contact-switch-mesh.b3rec) crosses a diagonal seam without an extra transition, leaves by 6 cm, returns and then separates by 1.5 m.
+
+Creation mode adds a private spatial index for finite Box shapes. It evaluates the padded bounds at committed PhysJS detections and can call the pure custom filter on separated candidates. It uses the native default length scale, a 2 cm speculative margin and shape-dependent padding up to 5 cm. Compound child bounds are reconstructed in world space. Different detection times, rotated compound bounds, simultaneous joint edits, sleeping pairs, deferred filter updates and floating-point thresholds can change contact lifetimes. No native contact IDs are synthesized.
 
 ### Shape and query filters
 

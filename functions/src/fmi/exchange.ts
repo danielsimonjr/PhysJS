@@ -1,5 +1,5 @@
 import { fmi2Accessors, type Fmi2Component, type Fmi2Description } from './fmi2';
-import type { Fmi3ExchangeDescription } from './description';
+import { configureLayout, type Fmi3ExchangeDescription } from './description';
 import { status, type Fmi3Component, type Fmi3Status } from './instance';
 import { createSession, type Fmi3Experiment } from './session';
 
@@ -26,13 +26,13 @@ interface Integrator {
 
 export interface Fmi2ModelExchange extends Fmi2Component, Integrator {}
 
-/** Scalar FMI 3 Model Exchange functions, using the Reference FMU WIT names. */
+/** FMI 3 Model Exchange functions, using the Reference FMU WIT names. */
 export interface Fmi3ModelExchange extends Fmi3Component {
   setTime(time: number): Fmi3Status;
-  getContinuousStates(): Float64Array;
+  getContinuousStates(count?: number): Float64Array;
   setContinuousStates(x: Float64Array): Fmi3Status;
-  getContinuousStateDerivatives(): Float64Array;
-  getEventIndicators(): Float64Array;
+  getContinuousStateDerivatives(count?: number): Float64Array;
+  getEventIndicators(count?: number): Float64Array;
   enterEventMode(): Fmi3Status;
   updateDiscreteStates(): FmiEventUpdate & { nextEventTimeDefined: boolean };
   enterContinuousTimeMode(): Fmi3Status;
@@ -81,14 +81,14 @@ export function startFmi3ModelExchange(
 ) {
   if (model.mode !== 'ModelExchange') throw new TypeError('expected FMI 3 model exchange');
   return integrate(
-    model,
+    configureLayout(model, settings.structuralParameters),
     unit,
     {
       setTime: (t) => unit.setTime(t),
       setContinuousStates: (x) => unit.setContinuousStates(x),
-      getContinuousStates: () => unit.getContinuousStates(),
-      getDerivatives: () => unit.getContinuousStateDerivatives(),
-      getEventIndicators: () => unit.getEventIndicators(),
+      getContinuousStates: (n) => unit.getContinuousStates(n),
+      getDerivatives: (n) => unit.getContinuousStateDerivatives(n),
+      getEventIndicators: (n) => unit.getEventIndicators(n),
       enterEventMode: () => unit.enterEventMode(),
       enterContinuousTimeMode: () => unit.enterContinuousTimeMode(),
       newDiscreteStates() {
@@ -134,7 +134,9 @@ function integrate<T extends Fmi2Description | Fmi3ExchangeDescription>(
     throw new RangeError('invalid FMI integration settings');
   if (model.needsCompletedStep && !unit.completedIntegratorStep)
     throw new TypeError('missing completedIntegratorStep');
-  const n = model.continuousStates.length,
+  const n =
+      ('continuousStateCount' in model ? model.continuousStateCount : undefined) ??
+      model.continuousStates.length,
     nz = model.eventIndicators;
   let next = Infinity,
     pending = false;

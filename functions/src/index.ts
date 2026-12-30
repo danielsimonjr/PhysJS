@@ -373,6 +373,7 @@ export {
   type BoxFilterShape,
   type BoxCustomFilter,
 } from './box-filters';
+export type { BoxContactState } from './box-contact-events';
 export type { BoxSubscriptions } from './box-events';
 export type { BoxWorldSettings } from './box-world';
 export {

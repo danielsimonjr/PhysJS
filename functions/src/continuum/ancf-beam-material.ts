@@ -20,6 +20,7 @@ export interface AncfBeamOrthotropy {
 
 export interface AncfBeamElement {
   readonly nodes: readonly number[];
+  readonly layers?: never;
   /** Nominal material length, defaulting to the initial chord. */
   readonly length?: number;
   /** Nominal full section dimensions along material Y and Z in m. */
@@ -53,7 +54,49 @@ export interface AncfOrthotropicBeamElement extends Omit<
   readonly poisson?: never;
 }
 
-export function materialAxes(rotation: readonly number[]) {
+type GeometryKeys = 'nodes' | 'length' | 'width' | 'materialFrame' | 'integration';
+type MaterialKeys = Exclude<keyof AncfBeamElement, GeometryKeys | 'height' | 'layers'>;
+type Material =
+  Pick<AncfBeamElement, MaterialKeys> | Pick<AncfOrthotropicBeamElement, MaterialKeys>;
+
+/** Material, density and thickness in metres for one perfectly bonded ply. */
+export type AncfBeamLayer = Material & { readonly thickness: number };
+/** Plies stack along reference Z. Height is the sum of their thicknesses. */
+export interface AncfLayeredBeamElement extends Pick<AncfBeamElement, GeometryKeys> {
+  readonly layers: readonly AncfBeamLayer[];
+  readonly height?: never;
+  readonly young?: never;
+  readonly poisson?: never;
+  readonly density?: never;
+  readonly orthotropic?: never;
+}
+export type AncfBeamDefinition =
+  AncfBeamElement | AncfOrthotropicBeamElement | AncfLayeredBeamElement;
+
+/** Prepared properties of a single beam material. */
+export interface BeamConstitutive {
+  readonly orthotropic?: AncfBeamOrthotropy & { readonly normalStiffness: number[][] };
+  readonly materialAxes?: number[][];
+  /** E1, C12, G23, corrected G12 and corrected G13 in the orthotropic case. */
+  readonly young: number;
+  readonly lambda: number;
+  readonly shear: number;
+  readonly shearY: number;
+  readonly shearZ: number;
+  readonly density: number;
+  readonly alphaDamp: number;
+}
+export interface AncfBeamLayerState extends BeamConstitutive {
+  /** Zero-based index from the negative Z face. */
+  readonly index: number;
+  readonly thickness: number;
+  /** Signed Z coordinates of the ply faces and center in metres. */
+  readonly bottom: number;
+  readonly top: number;
+  readonly offset: number;
+}
+
+function materialAxes(rotation: readonly number[]) {
   const q = readValue('materialRotation', rotation, { components: 4, rule: 'finite' });
   const length = Math.hypot(...q);
   if (Math.abs(length - 1) > 1e-8)
@@ -110,7 +153,7 @@ function orthotropy(input: AncfBeamOrthotropy) {
   };
 }
 
-export function beamMaterial(input: AncfBeamElement | AncfOrthotropicBeamElement) {
+function beamMaterial(input: Material) {
   const { shearFactorY = 1, shearFactorZ = 1 } = input;
   const ky = scalar('shearFactorY', shearFactorY),
     kz = scalar('shearFactorZ', shearFactorZ);
@@ -139,4 +182,63 @@ export function beamMaterial(input: AncfBeamElement | AncfOrthotropicBeamElement
     shearY: scalar('xy shear', shear * ky),
     shearZ: scalar('xz shear', shear * kz),
   };
+}
+
+const properties = [
+  'young',
+  'poisson',
+  'orthotropic',
+  'density',
+  'shearFactorY',
+  'shearFactorZ',
+  'materialRotation',
+  'alphaDamp',
+];
+const geometry = ['nodes', 'length', 'width', 'materialFrame', 'integration'];
+
+/** At an interface the global point query chooses the ply on its +Z side. */
+export function layerAt(layers: readonly AncfBeamLayerState[], z: number) {
+  const last = layers[layers.length - 1]!;
+  const roundoff = 8 * Number.EPSILON * last.top;
+  return layers.find((l) => z < l.top - roundoff) ?? last;
+}
+
+export function prepareLayers(input: AncfBeamDefinition) {
+  const data: { material: Material; thickness: number }[] = [];
+  if ('layers' in input) {
+    fields('layered ANCF beam', input, [...geometry, 'layers']);
+    if (!Array.isArray(input.layers) || !input.layers.length)
+      throw new RangeError('Expected one or more ANCF beam layers');
+    for (const layer of input.layers as readonly AncfBeamLayer[]) {
+      fields('ANCF beam layer', layer, [...properties, 'thickness']);
+      data.push({ material: layer, thickness: scalar('thickness', layer.thickness) });
+    }
+  } else {
+    fields('ANCF beam element', input, [...geometry, ...properties, 'height']);
+    data.push({ material: input, thickness: scalar('height', input.height) });
+  }
+  const height = scalar(
+    'beam height',
+    data.reduce((sum, p) => sum + p.thickness, 0)
+  );
+  let face = -height / 2;
+  const layers = data.map(({ material, thickness }, index): AncfBeamLayerState => {
+    const bottom = face;
+    face = index === data.length - 1 ? height / 2 : bottom + thickness;
+    if (!(face > bottom && thickness > 16 * Number.EPSILON * height))
+      throw new RangeError('ANCF beam layers must have resolvable thickness');
+    const { alphaDamp = 0, materialRotation } = material;
+    return {
+      index,
+      thickness,
+      bottom,
+      top: face,
+      offset: (bottom + face) / 2,
+      ...(materialRotation === undefined ? {} : { materialAxes: materialAxes(materialRotation) }),
+      ...beamMaterial(material),
+      density: scalar('density', material.density),
+      alphaDamp: scalar('alphaDamp', alphaDamp, 'nonNegative'),
+    };
+  });
+  return { height, layers };
 }

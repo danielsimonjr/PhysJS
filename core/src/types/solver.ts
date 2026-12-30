@@ -154,8 +154,11 @@ export interface SolverState {
       }
     >;
   };
-  /** Spatial Box graph history. Uses the same shape as planar graph state. */
-  box3D?: SolverState['box2D'];
+  /** Spatial Box graph history. Cold steps can retain clipped geometry
+   * without retaining the forces from the previous integration interval. */
+  box3D?: NonNullable<SolverState['box2D']> & {
+    readonly footprints?: Map<string, CachedImpulse[]>;
+  };
   /** Impulses of the last step, keyed by collider pair. */
   cache: Map<string, CachedImpulse[]>;
   /** Pairs touching at the end of the last step, keyed by collider pair. */

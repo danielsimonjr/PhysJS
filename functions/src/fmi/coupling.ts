@@ -11,19 +11,23 @@ import {
 import { snapshot, restore } from '../world/snapshot';
 import { step } from '../world/step';
 import type { Fmi3Session } from './session';
-import type { Fmi3Value, Fmi3Values } from './instance';
+import type { Fmi3Values } from './instance';
 
 /** y = scale * x + offset. A null axis is unconnected. */
 export type Fmi3Axis =
   null | string | { readonly name: string; readonly scale?: number; readonly offset?: number };
+/** Connect a complete rank-one variable using a shared scale and offset. */
+export type Fmi3Port =
+  | readonly Fmi3Axis[]
+  | { readonly array: string; readonly scale?: number; readonly offset?: number };
 export interface Fmi3BodyPort {
   readonly body: BodyHandle;
-  readonly position?: readonly Fmi3Axis[];
-  readonly rotation?: readonly Fmi3Axis[];
-  readonly linearVelocity?: readonly Fmi3Axis[];
-  readonly angularVelocity?: readonly Fmi3Axis[];
-  readonly force?: readonly Fmi3Axis[];
-  readonly torque?: readonly Fmi3Axis[];
+  readonly position?: Fmi3Port;
+  readonly rotation?: Fmi3Port;
+  readonly linearVelocity?: Fmi3Port;
+  readonly angularVelocity?: Fmi3Port;
+  readonly force?: Fmi3Port;
+  readonly torque?: Fmi3Port;
 }
 export interface Fmi3Coupling {
   readonly session: Fmi3Session;
@@ -31,7 +35,10 @@ export interface Fmi3Coupling {
   readonly inputs?: Fmi3Values;
 }
 
-function transform(axis: Exclude<Fmi3Axis, null>, x: number) {
+function transform(
+  axis: Exclude<Fmi3Axis, null> | Extract<Fmi3Port, { array: string }>,
+  x: number
+) {
   const y = typeof axis === 'string' ? x : x * (axis.scale ?? 1) + (axis.offset ?? 0);
   if (!Number.isFinite(y)) throw new RangeError('non-finite FMI port value');
   return y;
@@ -43,14 +50,32 @@ function prepare(world: World, { session, bodies, inputs }: Fmi3Coupling) {
     8 * Number.EPSILON * Math.max(1, Math.abs(world.time)) * Math.max(1, world.steps);
   if (Math.abs(session.time - world.time) > rounding)
     throw new RangeError('FMI and rigid times differ');
-  const values: Record<string, Fmi3Value> = Object.assign(Object.create(null), inputs);
+  const values: Record<string, Fmi3Values[string]> = Object.assign(Object.create(null), inputs);
+  function checkArray(name: string, kind: 'input' | 'output', width: number) {
+    const v = session.description.variables.find((v) => v.name === name);
+    if (
+      !v ||
+      v.causality !== kind ||
+      !(v.type === 'Float32' || v.type === 'Float64') ||
+      v.dimensions?.length !== 1 ||
+      v.dimensions[0] !== width
+    )
+      throw new TypeError('expected FMI real vector ' + kind + ' ' + name);
+  }
   const actions = bodies.map((port) => {
     const { body } = port;
     if (!isBodyEnabled(world, body)) throw new RangeError('disabled FMI body');
     if ((port.force || port.torque) && getBodyType(world, body) !== 'dynamic')
       throw new TypeError('FMI loads require a dynamic body');
-    function expose(axes: readonly Fmi3Axis[] | undefined, data: ArrayLike<number>) {
+    function expose(axes: Fmi3Port | undefined, data: ArrayLike<number>) {
       if (!axes) return;
+      if ('array' in axes) {
+        checkArray(axes.array, 'input', data.length);
+        if (Object.hasOwn(values, axes.array))
+          throw new RangeError('duplicate FMI input ' + axes.array);
+        values[axes.array] = Array.from(data, (x) => transform(axes, x));
+        return;
+      }
       if (axes.length !== data.length)
         throw new RangeError('invalid FMI pose or velocity port length');
       for (const [i, axis] of axes.entries())
@@ -65,8 +90,16 @@ function prepare(world: World, { session, bodies, inputs }: Fmi3Coupling) {
     expose(port.rotation, getRotation(world, body));
     expose(port.linearVelocity, getLinearVelocity(world, body));
     expose(port.angularVelocity, getAngularVelocity(world, body));
-    function load(axes: readonly Fmi3Axis[] | undefined, size: number) {
+    function load(axes: Fmi3Port | undefined, size: number) {
       if (!axes) return;
+      if ('array' in axes) {
+        checkArray(axes.array, 'output', size);
+        return () =>
+          session.readArray(axes.array).map((x) => {
+            if (typeof x !== 'number') throw new TypeError('invalid FMI numeric output');
+            return transform(axes, x);
+          });
+      }
       if (axes.length !== size) throw new RangeError('invalid FMI force or moment port length');
       const read = Array.from(axes, (a) => {
         if (a === null) return () => 0;

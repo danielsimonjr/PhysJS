@@ -37,6 +37,9 @@ import {
   stepCoupledAncfCable,
   solveSparseAncfCable,
   type Fmi3Instance,
+  type Fmi3ScheduledExecution,
+  parseFmi3ScheduledExecutionDescription,
+  startFmi3ScheduledExecution,
   type FmiXmlNode,
   type Fmi3BodyPort,
   type UrdfRobot,
@@ -715,4 +718,32 @@ export function advanceCable(world: World, body: BodyHandle, source: string) {
   if (cable.type !== 'ancf-cable') return;
   const binding = createAncfCableCoupling(world, cable, [{ body, sphere: 0 }]);
   return stepCoupledAncfCable(binding, 0.001).loads[0]?.force;
+}
+
+export function vectorExperiment(
+  root: FmiXmlNode,
+  instance: Fmi3Instance,
+  world: World,
+  body: BodyHandle
+) {
+  const n = BigInt(world.dims);
+  const session = startFmi3(parseFmi3Description(root), instance, {
+    structuralParameters: { m: n, n, r: n },
+    inputs: { u: new Float64Array(world.dims) },
+  });
+  const port: Fmi3BodyPort = {
+    body,
+    linearVelocity: { array: 'u', scale: -0.5 },
+    force: { array: 'y' },
+  };
+  stepFmiWorld(world, 0.01, [{ session, bodies: [port] }]);
+  return { dimensions: session.dimensions('y'), values: session.readArray('y') };
+}
+
+export function activateController(root: FmiXmlNode, unit: Fmi3ScheduledExecution) {
+  const model = parseFmi3ScheduledExecutionDescription(root);
+  const session = startFmi3ScheduledExecution(model, unit, { observe: ['result2'] });
+  const trace = session.runUntil(2, [{ time: 1, clock: 'inClock2', inputs: { input2: 2 } }]);
+  session.terminate();
+  return trace.map((a) => [a.time, a.clock, a.outputs, a.values.result2]);
 }

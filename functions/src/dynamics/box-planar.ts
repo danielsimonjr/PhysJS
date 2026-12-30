@@ -292,6 +292,7 @@ export class OrderedGraph {
       const onSlideStop =
         this.world.dims === 3 &&
         (joint.type === 'prismatic' || joint.type === 'wheel') &&
+        row.linear.some(Boolean) &&
         (row.lower === 0 || row.upper === 0) &&
         Math.abs(row.target * this.dt) <=
           8 *

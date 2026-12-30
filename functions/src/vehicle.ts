@@ -9,6 +9,15 @@ import { bodyPose, colliderPose, directionToWorld, pointToWorld } from './collis
 import { add, cross, dot, neg, scale, sub, unit } from './collision/vector';
 import { raycast, type QueryFilter } from './collision/queries';
 import { COMBINERS } from './dynamics/solver';
+import {
+  createMappedPowertrain,
+  previewPowertrain,
+  setPowertrainState,
+  type AutomaticTransmissionOptions,
+  type MappedPowertrain,
+  type PowertrainState,
+  type PowertrainTelemetry,
+} from './vehicle-powertrain';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
 import { checkTireRadius, prepareTMeasy, radialForce } from './tmeasy';
 import { fourPointContact, type TireFourPointContact } from './tire-four-point';
@@ -54,6 +63,8 @@ export {
   type VehicleSuspensionOptions,
   type VehicleSuspensionState,
 } from './vehicle-suspension';
+
+export * from './vehicle-powertrain';
 
 export type {
   VehicleTelescope,
@@ -125,8 +136,10 @@ export interface VehicleOptions {
   readonly frictionRule?: CombineRule;
   /** Inertia of each wheel (kg m²), required with tire. */
   readonly wheelInertia?: number;
-  /** Input-shaft inertia (kg m²), reflected through the selected ratio. */
+  /** Input-shaft inertia in kg m², reflected through the ratio or carried by a physical flywheel. */
   readonly drivetrainInertia?: number;
+  /** Optional two-map engine, automatic shift schedule and physical flywheel. Requires wheel inertia. */
+  readonly automatic?: AutomaticTransmissionOptions;
   /** Centre steering limit in radians. With a rack this sets full-scale mean yaw at assembly. */
   readonly maxSteer: number;
   /** Combined torque of all four service brakes in N m. */
@@ -146,6 +159,8 @@ export interface VehicleOptions {
 export interface Vehicle {
   readonly chassis: BodyHandle;
   readonly options: VehicleOptions;
+  /** Present for a vehicle with a mapped engine and automatic transmission. */
+  readonly powertrain?: MappedPowertrain;
   /** Present for a vehicle with physical suspension. Wheel order follows telemetry. */
   readonly struts?: readonly VehicleStrut[];
   /** The front rack, when physical steering is enabled. */
@@ -164,8 +179,10 @@ export interface VehicleInput {
   readonly brake: number;
   /** Signed steering in [-1,1]. Positive steers toward +X. */
   readonly steering: number;
-  /** -1 reverse, 0 neutral, 1 through gears.length forward. */
-  readonly gear: number;
+  /** -1 reverse, 0 neutral, 1 through gears.length forward, or 'auto' for automatic shifting. */
+  readonly gear: number | 'auto';
+  /** Engagement fraction for a physical engine clutch. Defaults to one. */
+  readonly clutch?: number;
 }
 
 /** Wheel attached to a vehicle. */
@@ -201,12 +218,16 @@ export interface VehicleTelemetry {
   readonly rpm: number;
   readonly engineTorque: number;
   readonly ratio: number;
+  /** Updated engine and transmission state, including output torque and shift timing. */
+  readonly powertrain?: PowertrainTelemetry;
   /** Front -X, front +X, rear -X, rear +X. */
   readonly wheels: readonly VehicleWheel[];
 }
 
 /** A detached, JSON-serializable controller checkpoint. Save alongside the world snapshot. */
 export interface VehicleState {
+  /** Previous map exchange and optional flywheel and clutch state. */
+  readonly powertrain?: PowertrainState;
   readonly wheelSpeeds: readonly number[];
   readonly wheelAngles: readonly number[];
   /** TMeasy only. One longitudinal/lateral displacement pair (m) per wheel and strip, wheel first. */
@@ -217,6 +238,7 @@ export interface VehicleState {
 export function getVehicleState(vehicle: Vehicle): VehicleState {
   if (!vehicle.state) throw new RangeError('wheel state requires an inertial vehicle');
   return {
+    ...(vehicle.powertrain && { powertrain: { ...vehicle.powertrain.state } }),
     wheelSpeeds: Array.from(vehicle.state.wheelSpeeds),
     wheelAngles: Array.from(vehicle.state.wheelAngles),
     ...(vehicle.state.bristles && { bristles: Array.from(vehicle.state.bristles) }),
@@ -230,6 +252,7 @@ export function setVehicleState(vehicle: Vehicle, state: VehicleState): void {
     'wheelSpeeds',
     'wheelAngles',
     ...(vehicle.state.bristles ? ['bristles'] : []),
+    ...(vehicle.powertrain ? ['powertrain'] : []),
   ]);
   const bristles = vehicle.state.bristles
     ? readValue('bristles', state.bristles, {
@@ -241,6 +264,7 @@ export function setVehicleState(vehicle: Vehicle, state: VehicleState): void {
     readValue(key, state[key], { components: 4, rule: 'finite' });
   const speeds = vector('wheelSpeeds'),
     angles = vector('wheelAngles');
+  if (vehicle.powertrain) setPowertrainState(vehicle.powertrain, state.powertrain!);
   vehicle.state.wheelSpeeds.set(speeds);
   vehicle.state.wheelAngles.set(angles);
   if (bristles) vehicle.state.bristles!.set(bristles);
@@ -300,6 +324,7 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     'frictionRule',
     'wheelInertia',
     'drivetrainInertia',
+    'automatic',
   ]);
   for (const name of positive) scalar(name, options[name]);
   for (const name of nonnegative) scalar(name, options[name], 'nonNegative');
@@ -310,6 +335,8 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     options.maxSteer >= Math.atan2(2 * options.wheelbase, options.track)
   )
     throw new RangeError('Steering would turn an inner wheel past 90 degrees');
+  if (options.automatic !== undefined && !options.tire)
+    throw new RangeError('automatic transmission requires an inertial tire model');
   if (!Array.isArray(options.gears) || !options.gears.length)
     throw new TypeError('Expected positive gear ratios');
   const gears = Object.freeze(Array.from(options.gears, (ratio) => scalar('gear ratio', ratio)));
@@ -318,7 +345,10 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
   let last = -1;
   const torqueCurve = Object.freeze(
     Array.from(options.torqueCurve, (pair) => {
-      const sample = readValue('torqueCurve', pair, { components: 2, rule: 'nonNegative' });
+      const sample = readValue('torqueCurve', pair, {
+        components: 2,
+        rule: options.automatic === undefined ? 'nonNegative' : 'finite',
+      });
       if (sample[0]! <= last) throw new RangeError('Engine rpm must increase strictly');
       last = sample[0]!;
       return Object.freeze(sample);
@@ -372,6 +402,26 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
     scalar('wheelInertia', options.wheelInertia);
     if (options.drivetrainInertia !== undefined)
       scalar('drivetrainInertia', options.drivetrainInertia, 'nonNegative');
+    // A weighted wheel speed sees sum(share^2 / I) under a common output impulse.
+    const powertrain =
+      options.automatic === undefined
+        ? undefined
+        : createMappedPowertrain({
+            automatic: options.automatic,
+            gears,
+            torqueCurve,
+            reverseRatio: options.reverseRatio,
+            finalDrive: options.finalDrive,
+            efficiency: options.efficiency,
+            ...(options.drivetrainInertia !== undefined && {
+              drivetrainInertia: options.drivetrainInertia,
+            }),
+            ...(options.automatic?.clutchTorque !== undefined && {
+              outputInertia:
+                (2 * options.wheelInertia!) /
+                (options.frontDrive ** 2 + (1 - options.frontDrive) ** 2),
+            }),
+          });
     const suspension =
       options.suspension === undefined
         ? undefined
@@ -389,10 +439,12 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
         ...options,
         gears,
         torqueCurve,
+        ...(powertrain && { automatic: powertrain.options.automatic }),
         tire,
         ...(camber && { camber }),
         ...(suspension && { suspension }),
       }),
+      ...(powertrain && { powertrain }),
       ...(suspension && mountStruts(world, chassis, options, suspension)),
       state: Object.freeze(state),
     });
@@ -562,7 +614,8 @@ function inertialWheels(
   ratio: number,
   axleTorque: number,
   brake: number,
-  dt: number
+  dt: number,
+  rotorSpeed?: number
 ): VehicleWheel[] {
   const { options: o, chassis } = vehicle;
   const state = vehicle.state!,
@@ -570,7 +623,8 @@ function inertialWheels(
   const pose = bodyPose(world, chassis);
   const down = directionToWorld(pose, [0, -1, 0]);
   const explicit = o.tireIntegration === 'explicit';
-  const reflected = (o.drivetrainInertia ?? 0) * ratio * ratio;
+  // A physical rotor is advanced by the clutch impulse and must not be counted twice.
+  const reflected = vehicle.powertrain ? 0 : (o.drivetrainInertia ?? 0) * ratio * ratio;
   const struts = vehicle.struts;
   const suspension = struts && new Set(struts.flatMap(suspensionBodies));
   if (vehicle.rack) suspension!.add(vehicle.rack.body);
@@ -867,6 +921,13 @@ function inertialWheels(
     }
     loads.add(loadedBody, [0, 0, 0], reaction);
   }
+  if (rotorSpeed !== undefined) {
+    // A transverse engine stores spin angular momentum independently of
+    // the driven wheels. React only its net speed change on the chassis.
+    const change = rotorSpeed - vehicle.powertrain!.state.rotorSpeed!;
+    const torque = scalar('flywheel reaction', (-o.drivetrainInertia! * change) / dt, 'finite');
+    loads.add(chassis, [0, 0, 0], directionToWorld(pose, [torque, 0, 0]));
+  }
   loads.commit();
   return solved.map(({ report, bristles }, i) => {
     const { angle, angularSpeed } = report;
@@ -889,19 +950,30 @@ export function applyVehicle(
   const mass = chassisMass(world, chassis);
   checkStruts(world, vehicle, true);
   scalar('dt', dt);
-  fields('vehicle input', input, ['throttle', 'brake', 'steering', 'gear']);
+  fields('vehicle input', input, [
+    'throttle',
+    'brake',
+    'steering',
+    'gear',
+    ...(vehicle.powertrain ? ['clutch'] : []),
+  ]);
   const { throttle, brake, steering, gear } = input;
   scalar('throttle', throttle, 'unitInterval');
   scalar('brake', brake, 'unitInterval');
   scalar('steering', steering, 'finite');
   if (Math.abs(steering) > 1) throw new RangeError('Steering outside [-1,1]');
-  if (!Number.isInteger(gear) || gear < -1 || gear > o.gears.length)
+  if (gear === 'auto' && !vehicle.powertrain)
+    throw new RangeError('automatic shifting requires a mapped powertrain');
+  if (gear !== 'auto' && (!Number.isInteger(gear) || gear < -1 || gear > o.gears.length))
     throw new RangeError('Unavailable gear');
-  const ratio = scalar(
-    'drive ratio',
-    o.finalDrive * (gear === -1 ? -o.reverseRatio : gear === 0 ? 0 : o.gears[gear - 1]!),
-    'finite'
-  );
+  const manualRatio =
+    gear === 'auto'
+      ? 0
+      : scalar(
+          'drive ratio',
+          o.finalDrive * (gear === -1 ? -o.reverseRatio : gear === 0 ? 0 : o.gears[gear - 1]!),
+          'finite'
+        );
   const pose = bodyPose(world, chassis);
   const curvature = Math.tan(o.maxSteer * steering) / o.wheelbase;
   const wheels = Array.from({ length: 4 }, (_, i) => {
@@ -930,18 +1002,45 @@ export function applyVehicle(
   const road = vehicle.state
     ? wheels.reduce((speed, w, i) => speed + vehicle.state!.wheelSpeeds[i]! * o.radius * w.share, 0)
     : wheels.reduce((speed, w) => speed + w.speed * w.share, 0);
-  const rpm = scalar(
-    'engine rpm',
-    Math.max(o.torqueCurve[0]![0]!, (Math.abs(road * ratio) * 30) / (Math.PI * o.radius)),
-    'nonNegative'
-  );
-  const torque = engineTorque(o, rpm) * throttle;
-  const axleTorque = scalar('axle torque', torque * ratio * o.efficiency, 'finite');
+  const powertrain =
+    vehicle.powertrain &&
+    previewPowertrain(
+      vehicle.powertrain,
+      {
+        gear,
+        throttle,
+        speed: road / o.radius,
+        ...(input.clutch !== undefined && { clutch: input.clutch }),
+      },
+      dt
+    );
+  const ratio = powertrain?.ratio ?? manualRatio;
+  const rpm =
+    powertrain?.rpm ??
+    scalar(
+      'engine rpm',
+      Math.max(o.torqueCurve[0]![0]!, (Math.abs(road * ratio) * 30) / (Math.PI * o.radius)),
+      'nonNegative'
+    );
+  const torque = powertrain?.engineTorque ?? engineTorque(o, rpm) * throttle;
+  const axleTorque =
+    powertrain?.outputTorque ?? scalar('axle torque', torque * ratio * o.efficiency, 'finite');
   if (vehicle.state) {
-    const reports = inertialWheels(world, vehicle, wheels, mass, ratio, axleTorque, brake, dt);
+    const reports = inertialWheels(
+      world,
+      vehicle,
+      wheels,
+      mass,
+      ratio,
+      axleTorque,
+      brake,
+      dt,
+      powertrain?.state.rotorSpeed
+    );
     // Commit the validated rack target only after all wheel loads succeed.
     if (vehicle.rack) commandRack(world, vehicle, steering);
-    return { rpm, engineTorque: torque, ratio, wheels: reports };
+    if (powertrain) vehicle.powertrain!.state = powertrain.state;
+    return { rpm, engineTorque: torque, ratio, wheels: reports, ...(powertrain && { powertrain }) };
   }
   const commands = wheels.map((w) => {
     const driveTorque = axleTorque * w.share;

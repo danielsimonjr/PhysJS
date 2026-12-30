@@ -21,7 +21,7 @@ import {
   type SurfaceRayHit,
   type SurfaceRayOptions,
 } from './local-ray';
-import { makePose } from './pose';
+import { makePose, pointToLocal, directionToLocal } from './pose';
 import { boundaryProjection, type SurfaceProjection } from './projection';
 import { shapeProxy, type Proxy } from './proxy';
 import { blendMotion, rigidMotion, rigidSweep, sample } from './rigid-sweep';
@@ -30,7 +30,7 @@ import { checkLinearSlop, sweepTarget } from './sweep-target';
 import { validateShape } from './shapes';
 import { sweep } from './sweep';
 import { beginSimplex, finishSimplex, type SimplexCache } from './simplex-cache';
-import { add, length, scale, sub, type Vec } from './vector';
+import { add, length, neg, scale, sub, type Vec } from './vector';
 
 export { createSimplexCache, type SimplexCache, type SimplexCacheStats } from './simplex-cache';
 
@@ -83,6 +83,8 @@ export interface ShapeDistanceOptions {
 
 /** Bounds and tolerances for a search for first contact. */
 export interface ImpactOptions {
+  /** Return an initial touch or penetration even when stationary or separating. Default true. */
+  readonly stopAtPenetration?: boolean;
   /** Reuse a separating simplex across samples and successive queries. */
   readonly cache?: SimplexCache;
   /** End of the search interval in [0,1]. Defaults to one. */
@@ -224,6 +226,110 @@ export function shapeDistance(
   return result;
 }
 
+/** A placed shape translating at a fixed world velocity in metres per second. */
+export interface TranslatingShape extends ShapePose {
+  /** Defaults to zero. */
+  readonly velocity?: NumericInput;
+}
+
+export interface PairCastOptions extends Pick<
+  ImpactOptions,
+  'cache' | 'targetDistance' | 'stopAtPenetration'
+> {
+  /** End of the closed search interval in seconds. Defaults to one. */
+  readonly maxTimeOfImpact?: number;
+  /** Control stationary casts and local witness lengths in initial ball overlaps.
+   * Default surface preserves geometric witnesses and unit normals. */
+  readonly convention?: 'surface' | 'rapier';
+}
+
+/** World contact and the two local surface points and outward normals at impact. */
+export interface PairCastHit extends ShapeDistance {
+  readonly timeOfImpact: number;
+  readonly initialOverlap: boolean;
+  readonly localPointA: number[];
+  readonly localPointB: number[];
+  readonly localNormalA: number[];
+  readonly localNormalB: number[];
+}
+
+function initialStop(value: boolean | undefined) {
+  if (value !== undefined && typeof value !== 'boolean')
+    throw new TypeError('stopAtPenetration must be boolean');
+  return value ?? true;
+}
+
+/**
+ * Sweep two fixed-orientation shapes with independent velocities. The sweep
+ * parameter is seconds, so a long horizon does not scale the velocities.
+ * Compute local witnesses in B's translating frame before adding a large
+ * world offset, preserving sub-coordinate features on distant bodies.
+ */
+export function castShapePair(
+  a: TranslatingShape,
+  b: TranslatingShape,
+  options: PairCastOptions = {}
+): PairCastHit | undefined {
+  const { maxTimeOfImpact: limit = 1, targetDistance: margin = 0 } = options;
+  if (!Number.isFinite(limit) || limit < 0)
+    throw new RangeError('maxTimeOfImpact must be non-negative and finite');
+  if (!Number.isFinite(margin) || margin < 0)
+    throw new RangeError('targetDistance must be non-negative and finite');
+  const stop = initialStop(options.stopAtPenetration);
+  const { left, right, dims, origin } = pair(a, b);
+  const convention = options.convention === undefined ? 'surface' : options.convention;
+  if (convention !== 'surface' && convention !== 'rapier')
+    throw new TypeError('unknown pair cast convention');
+  const vb = vector(dims, 'velocity', b.velocity);
+  const relative = finite(sub(vector(dims, 'velocity', a.velocity), vb));
+  const work = beginSimplex(options.cache, left.shape, right.shape);
+  const hit = sweep(
+    left.shape,
+    left.pose,
+    relative,
+    shapeProxy(right.shape, right.pose),
+    margin,
+    limit,
+    work
+  );
+  const ball = (s: ShapeDescriptor) => s.type === 'circle' || s.type === 'sphere';
+  const radii =
+    ball(left.shape) && ball(right.shape) ? left.shape.radius + right.shape.radius : undefined;
+  // A stationary support-map cast in Rapier does not test overlap. The
+  // dedicated ball solver does. Shape distance always tests geometry.
+  const stationary =
+    convention === 'rapier' &&
+    radii === undefined &&
+    !isHalfSpace(left.shape) &&
+    !isHalfSpace(right.shape) &&
+    !relative.some(Boolean);
+  if (!hit || stationary || (!stop && hit.fraction === 0 && hit.closing <= 0)) {
+    finishSimplex(work);
+    return;
+  }
+  const { near, fraction: time } = hit;
+  const placed = { ...left.pose, position: scale(relative, time) };
+  // The analytic ball cast reports the centre displacement divided by
+  // the requested centre distance, even inside the initial exclusion zone.
+  // Limit this convention to the local fields. World values stay geometric.
+  const ratio =
+    convention === 'rapier' && time === 0 && radii !== undefined
+      ? length(right.pose.position) / (radii + margin)
+      : 1;
+  const trim = (p: number[]) => finite((ratio === 1 ? p : scale(p, ratio)).slice(0, dims));
+  const result = {
+    ...report(near, add(origin, scale(vb, time)), dims),
+    timeOfImpact: time,
+    initialOverlap: time === 0 && near.separation < -COLLISION_DEFAULTS.tolerance,
+    localPointA: trim(pointToLocal(placed, near.pointA)),
+    localPointB: trim(pointToLocal(right.pose, near.pointB)),
+    localNormalA: trim(directionToLocal(left.pose, near.normal)),
+    localNormalB: trim(directionToLocal(right.pose, neg(near.normal))),
+  };
+  finishSimplex(work);
+  return result;
+}
+
 function motion(
   m: ShapeMotion,
   { shape, pose }: ReturnType<typeof pair>['left'],
@@ -285,6 +391,7 @@ export function timeOfImpact(
   b: ShapeMotion,
   options: ImpactOptions = {}
 ): ShapeImpact | undefined {
+  const stop = initialStop(options.stopAtPenetration);
   const limit = options.maxFraction === undefined ? 1 : options.maxFraction;
   const margin = options.targetDistance === undefined ? 0 : options.targetDistance;
   if (!Number.isFinite(limit) || limit < 0 || limit > 1)
@@ -307,8 +414,8 @@ export function timeOfImpact(
     b.trajectory !== undefined ||
     a.tangents !== undefined ||
     b.tangents !== undefined;
-  let hit: { near: Proximity; fraction: number } | undefined = worldFrame
-    ? rigidSweep(A, B, target, limit, false, slop === undefined ? undefined : slop * 0.25, work)
+  let hit: { near: Proximity; fraction: number; closing?: number } | undefined = worldFrame
+    ? rigidSweep(A, B, target, limit, !stop, slop === undefined ? undefined : slop * 0.25, work)
     : sweep(
         A.shape,
         A.pose,
@@ -318,7 +425,13 @@ export function timeOfImpact(
         limit,
         work
       );
-  if (!hit && slop !== undefined && limit > 0) {
+  if (!stop && !worldFrame && hit?.fraction === 0 && hit.closing! <= 0) hit = undefined;
+  if (
+    !hit &&
+    slop !== undefined &&
+    limit > 0 &&
+    (stop || proximity(sample(A, 0).proxy, sample(B, 0).proxy).separation > target + slop * 0.25)
+  ) {
     // A final pose still within the TOI root tolerance counts as a hit,
     // even when the exact target lies just beyond the search interval.
     const near = proximity(sample(A, limit).proxy, sample(B, limit).proxy, work);

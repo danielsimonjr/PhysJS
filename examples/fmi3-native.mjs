@@ -26,7 +26,14 @@ function definitions(model, exchange) {
   function add(method, args = [], returns = I) {
     defs['fmi3' + method] = { args: [P, ...args], returns };
   }
-  if (exchange) {
+  if (model.mode === 'ScheduledExecution') {
+    add('InstantiateScheduledExecution', [P, P, B, B, P, P, P, P, P], P);
+    add('ActivateModelPartition', ['u32', D]);
+    add('GetClock', [P, N, P]);
+    add('GetIntervalDecimal', [P, N, P, P]);
+    add('GetShiftDecimal', [P, N, P]);
+    add('SetIntervalDecimal', [P, N, P]);
+  } else if (exchange) {
     add('InstantiateModelExchange', [P, P, B, B, P, P], P);
     add('EnterEventMode');
     add('EnterContinuousTimeMode');
@@ -43,6 +50,10 @@ function definitions(model, exchange) {
   } else {
     add('InstantiateCoSimulation', [P, P, B, B, B, B, P, N, P, P, P], P);
     add('DoStep', [D, D, B, P, P, P, P]);
+  }
+  if (model.variables.some((v) => v.causality === 'structuralParameter')) {
+    add('EnterConfigurationMode');
+    add('ExitConfigurationMode');
   }
   add('EnterInitializationMode', [B, D, D, B, D]);
   add('ExitInitializationMode');
@@ -71,31 +82,59 @@ export function openFmi3Library(model, path, { name = 'trial', resourcePath } = 
     resources = resourcePath === undefined ? null : cString(resourcePath);
   const lib = dlopen(path, definitions(model, exchange)),
     s = lib.symbols;
-  let component, log;
+  let component, log, clock, update, failure;
   function close() {
     if (component) s.fmi3FreeInstance(component);
     component = null;
+    clock?.close();
     log?.close();
     lib.close();
   }
   try {
     log = new JSCallback(() => {}, { args: [P, I, P, P], returns: 'void' });
-    component = exchange
-      ? s.fmi3InstantiateModelExchange(title, token, resources, false, false, null, log.ptr)
-      : s.fmi3InstantiateCoSimulation(
-          title,
-          token,
-          resources,
-          false,
-          false,
-          false,
-          false,
-          null,
-          0,
-          null,
-          log.ptr,
-          null
-        );
+    if (model.mode === 'ScheduledExecution') {
+      // Synchronous, non-preemptive execution. Drain clock data before
+      // returning to the FMU and keep JS errors on this side of the ABI.
+      clock = new JSCallback(
+        () => {
+          try {
+            if (!update) throw new Error('unexpected clock notification');
+            update();
+          } catch (error) {
+            failure = { error };
+          }
+        },
+        { args: [P], returns: 'void' }
+      );
+      component = s.fmi3InstantiateScheduledExecution(
+        title,
+        token,
+        resources,
+        false,
+        false,
+        null,
+        log.ptr,
+        clock.ptr,
+        null,
+        null
+      );
+    } else
+      component = exchange
+        ? s.fmi3InstantiateModelExchange(title, token, resources, false, false, null, log.ptr)
+        : s.fmi3InstantiateCoSimulation(
+            title,
+            token,
+            resources,
+            false,
+            false,
+            false,
+            false,
+            null,
+            0,
+            null,
+            log.ptr,
+            null
+          );
     if (!component) throw new Error('FMI 3 instantiation failed');
   } catch (err) {
     close();
@@ -112,21 +151,22 @@ export function openFmi3Library(model, path, { name = 'trial', resourcePath } = 
     return out;
   }
   function set(type, r, values) {
-    if (r.length !== values.length) throw new RangeError('expected scalar values');
     return r.length ? call('Set' + type, r, r.length, values, values.length) : 'ok';
   }
   const instance = {
+    ...(s.fmi3EnterConfigurationMode && {
+      enterConfigurationMode: () => call('EnterConfigurationMode'),
+      exitConfigurationMode: () => call('ExitConfigurationMode'),
+    }),
     enterInitializationMode: (tol, t, end) =>
       call('EnterInitializationMode', tol !== undefined, tol ?? 0, t, end !== undefined, end ?? 0),
     exitInitializationMode: () => call('ExitInitializationMode'),
     terminate: () => call('Terminate'),
     reset: () => call('Reset'),
-    getBoolean: (r) => Array.from(get('Boolean', r, new Uint8Array(r.length)), Boolean),
+    getBoolean: (r, n = r.length) => Array.from(get('Boolean', r, new Uint8Array(n)), Boolean),
     setBoolean: (r, v) => set('Boolean', r, Uint8Array.from(v, Number)),
-    getString: (r) =>
-      Array.from(get('String', r, new BigUint64Array(r.length)), (p) =>
-        String(new CString(Number(p)))
-      ),
+    getString: (r, n = r.length) =>
+      Array.from(get('String', r, new BigUint64Array(n)), (p) => String(new CString(Number(p)))),
     setString(r, v) {
       const strings = v.map(cString);
       const result = set(
@@ -137,10 +177,10 @@ export function openFmi3Library(model, path, { name = 'trial', resourcePath } = 
       for (const b of strings) b.fill(0);
       return result;
     },
-    getBinary(r) {
-      const sizes = new BigUint64Array(r.length),
-        pointers = new BigUint64Array(r.length);
-      if (r.length) call('GetBinary', r, r.length, sizes, pointers, r.length);
+    getBinary(r, n = r.length) {
+      const sizes = new BigUint64Array(n),
+        pointers = new BigUint64Array(n);
+      if (r.length) call('GetBinary', r, r.length, sizes, pointers, n);
       return Array.from(sizes, (n, i) =>
         n
           ? new Uint8Array(toArrayBuffer(Number(pointers[i]), 0, Number(n))).slice()
@@ -148,7 +188,6 @@ export function openFmi3Library(model, path, { name = 'trial', resourcePath } = 
       );
     },
     setBinary(r, v) {
-      if (r.length !== v.length) throw new RangeError('expected scalar binary values');
       const data = v.map((bytes) => (bytes.length ? bytes.slice() : new Uint8Array(1)));
       const result = r.length
         ? call(
@@ -157,7 +196,7 @@ export function openFmi3Library(model, path, { name = 'trial', resourcePath } = 
             r.length,
             BigUint64Array.from(v, (b) => BigInt(b.length)),
             BigUint64Array.from(data, (b) => BigInt(ptr(b))),
-            r.length
+            v.length
           )
         : 'ok';
       for (const b of data) b.fill(0);
@@ -166,7 +205,7 @@ export function openFmi3Library(model, path, { name = 'trial', resourcePath } = 
   };
   for (const [name, ArrayType] of Object.entries(types)) {
     const suffix = name.replace('UInt', 'Uint');
-    instance['get' + suffix] = (r) => get(name, r, new ArrayType(r.length));
+    instance['get' + suffix] = (r, n = r.length) => get(name, r, new ArrayType(n));
     instance['set' + suffix] = (r, v) => set(name, r, v);
   }
   function vector(name, n) {
@@ -174,14 +213,48 @@ export function openFmi3Library(model, path, { name = 'trial', resourcePath } = 
     if (n) call(name, data, n);
     return data;
   }
-  if (exchange) {
-    const n = model.continuousStates.length;
+  if (model.mode === 'ScheduledExecution') {
+    Object.assign(instance, {
+      activateModelPartition(reference, t, callback) {
+        if (update) throw new Error('recursive activation');
+        failure = undefined;
+        update = callback;
+        try {
+          const result = call('ActivateModelPartition', reference, t);
+          if (failure) throw failure.error;
+          return result;
+        } finally {
+          update = undefined;
+        }
+      },
+      getClock(refs) {
+        const data = new Uint8Array(refs.length);
+        if (refs.length) call('GetClock', refs, refs.length, data);
+        return Array.from(data, Boolean);
+      },
+      getIntervalDecimal(ref) {
+        const value = new Float64Array(1),
+          code = new Int32Array(1);
+        call('GetIntervalDecimal', Uint32Array.of(ref), 1, value, code);
+        return { interval: value[0], qualifier: ['unknown', 'unchanged', 'changed'][code[0]] };
+      },
+      getShiftDecimal(ref) {
+        const value = new Float64Array(1);
+        call('GetShiftDecimal', Uint32Array.of(ref), 1, value);
+        return value[0];
+      },
+      setIntervalDecimal: (ref, h) =>
+        call('SetIntervalDecimal', Uint32Array.of(ref), 1, Float64Array.of(h)),
+    });
+  } else if (exchange) {
+    const initialCount = model.continuousStateCount ?? model.continuousStates.length;
     Object.assign(instance, {
       setTime: (t) => call('SetTime', t),
       setContinuousStates: (x) => call('SetContinuousStates', x, x.length),
-      getContinuousStates: () => vector('GetContinuousStates', n),
-      getContinuousStateDerivatives: () => vector('GetContinuousStateDerivatives', n),
-      getEventIndicators: () => vector('GetEventIndicators', model.eventIndicators),
+      getContinuousStates: (n = initialCount) => vector('GetContinuousStates', n),
+      getContinuousStateDerivatives: (n = initialCount) =>
+        vector('GetContinuousStateDerivatives', n),
+      getEventIndicators: (n = model.eventIndicators) => vector('GetEventIndicators', n),
       enterEventMode: () => call('EnterEventMode'),
       enterContinuousTimeMode: () => call('EnterContinuousTimeMode'),
       updateDiscreteStates() {

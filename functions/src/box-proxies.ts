@@ -29,11 +29,19 @@ function insert(pairs: Pairs, a: bigint, b: bigint) {
 function has(pairs: BoxProxyState['pairs'], a: bigint, b: bigint) {
   return a < b ? !!pairs.get(a)?.has(b) : !!pairs.get(b)?.has(a);
 }
-function padding(c: ColliderRecord) {
+/** Additional dynamic proxy margin for a Box shape. */
+export function boxPadding(c: ColliderRecord) {
   const shape = c.shape;
-  if (shape.type === 'sphere') return Math.min(0.05, 0.125 * shape.radius);
-  if (shape.type === 'capsule') return Math.min(0.05, 0.125 * (shape.radius + shape.halfHeight));
-  if (shape.type === 'convexPolyhedron')
+  if (shape.type === 'sphere' || shape.type === 'circle')
+    return Math.min(0.05, 0.125 * shape.radius);
+  if (shape.type === 'capsule' || shape.type === 'capsule2d')
+    return Math.min(0.05, 0.125 * (shape.radius + shape.halfHeight));
+  if (
+    shape.type === 'convexPolyhedron' ||
+    shape.type === 'polygon' ||
+    shape.type === 'roundedPolygon' ||
+    shape.type === 'segment2d'
+  )
     return Math.min(
       0.05,
       0.125 * shape.vertices.reduce((r, v) => Math.max(r, Math.hypot(...Array.from(v))), 0)
@@ -52,7 +60,8 @@ function box(world: World, handles: readonly ColliderHandle[], margin: number): 
   }
   return { min, max };
 }
-function contains(a: Aabb, b: Aabb) {
+/** Whether a retained native proxy contains a new speculative bound. */
+export function containsBox(a: Aabb, b: Aabb) {
   return b.min.every((x, i) => x >= a.min[i]! - 1e-7 && b.max[i]! <= a.max[i]! + 1e-7);
 }
 
@@ -142,8 +151,8 @@ export function proxyDiscovery(
       const type = getBodyType(world, c.body);
       const old = state.shapes.get(id);
       const reset = !old || changed.has(id);
-      const margin = reset ? (type === 'static' ? 0.02 : padding(c)) : old.margin;
-      const moved = reset || old.moved || !contains(old.bounds, box(world, handles, 0.02));
+      const margin = reset ? (type === 'static' ? 0.02 : boxPadding(c)) : old.margin;
+      const moved = reset || old.moved || !containsBox(old.bounds, box(world, handles, 0.02));
       const proxy = {
         order: old?.order ?? next++,
         moved: false,

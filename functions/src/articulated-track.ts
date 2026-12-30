@@ -1,12 +1,13 @@
 /** Pin-connected single-shoe tracks built from ordinary world bodies, colliders and hinges. */
 import { quaternionMultiply } from '@danielsimonjr/mathts-functions';
-import type {
-  BodyHandle,
-  ColliderDescriptor,
-  ColliderHandle,
-  JointHandle,
-  NumericInput,
-  World,
+import {
+  JointAxesMask,
+  type BodyHandle,
+  type ColliderDescriptor,
+  type ColliderHandle,
+  type JointHandle,
+  type NumericInput,
+  type World,
 } from '@danielsimonjr/physjs-core';
 import { bodyPose, directionToWorld, pointToWorld } from './collision/pose';
 import { add, cross, dot, length, scale, sub, unit } from './collision/vector';
@@ -17,6 +18,7 @@ import {
   addJoint,
   getJoint,
   getJointCoordinate,
+  getJointAxisCoordinate,
   getJointReaction,
   getWheelState,
   replaceJoint,
@@ -46,6 +48,19 @@ export interface TrackBogieOptions {
   readonly mass: number;
   /** Principal moments about the pivot in the initial chassis frame, kg m². */
   readonly inertia: NumericInput;
+  /** Pivot position forward of the midpoint between wheel centres in m. Default zero. */
+  readonly pivotOffset?: number;
+  /** Common suspension of the beam along chassis −Y. Default fixed pivot height. */
+  readonly suspension?: TrackSuspension;
+  /** Optional torsion spring between beam and chassis. */
+  readonly torsion?: {
+    /** Rate about +X, N m/rad. */
+    readonly stiffness: number;
+    /** Viscous damping, N m s/rad. Default zero. */
+    readonly damping?: number;
+    /** Signed torque at zero angle, N m. Positive raises the rear axle. */
+    readonly preload?: number;
+  };
   /** Rear-up rotation about +X, radians. Must include zero and stay within ±π/2. */
   readonly limits: NumericInput;
 }
@@ -78,6 +93,8 @@ export interface ArticulatedTrackOptions {
   readonly friction: number;
   /** Friction on the free-running idler and road wheels. Defaults to 0.45. */
   readonly rollerFriction?: number;
+  /** Record unwrapped rotation for coupling the sprocket to shafts. Default false. */
+  readonly continuousDrive?: boolean;
   /** Optional force threshold (N) at which a shoe pin separates. */
   readonly pinBreakForce?: number;
 }
@@ -94,6 +111,7 @@ export interface TrackWheel {
 /** Pivoting support for a pair of track wheels. */
 export interface TrackBogie {
   readonly body: BodyHandle;
+  /** Hinge by default, or a generic joint with pitch and optional vertical travel. */
   readonly pivot: JointHandle;
   /** Rear and front wheel of this pair, respectively. */
   readonly wheels: readonly [TrackWheel, TrackWheel];
@@ -138,13 +156,13 @@ export interface ArticulatedTrackState {
   readonly maxPinGap: number;
 }
 
-function restLength(preload: number, stiffness: number) {
+function restLength(preload: number, stiffness: number, signed = false) {
   const offset = scalar(
     'spring offset',
-    scalar('preload', preload, 'nonNegative') / stiffness,
+    scalar('preload', preload, signed ? 'finite' : 'nonNegative') / stiffness,
     'finite'
   );
-  if ((preload > 0 && !offset) || !Number.isFinite(offset * stiffness))
+  if ((preload !== 0 && !offset) || !Number.isFinite(offset * stiffness))
     throw new RangeError('unrepresentable suspension preload');
   return offset;
 }
@@ -168,14 +186,44 @@ function suspension(input: TrackSuspension | undefined) {
 function beam(input: TrackBogieOptions | undefined, count: number) {
   if (input === undefined) return;
   if (!count || count % 2) throw new RangeError('a bogie needs an even positive road wheel count');
-  fields('track bogie', input, ['mass', 'inertia', 'limits']);
+  fields('track bogie', input, [
+    'mass',
+    'inertia',
+    'limits',
+    'pivotOffset',
+    'suspension',
+    'torsion',
+  ]);
   const mass = scalar('bogie mass', input.mass);
   const inertia = readValue('bogie inertia', input.inertia, { components: 3, rule: 'positive' });
   const limits = readValue('bogie limits', input.limits, { components: 2, rule: 'finite' });
   const [lo, hi] = limits;
   if (lo! < -Math.PI / 2 || hi! > Math.PI / 2 || lo! > 0 || hi! < 0 || lo === hi)
     throw new RangeError('expected a bogie interval containing zero within ±π/2');
-  return { mass, inertia, limits };
+  const pivotOffset = scalar(
+    'bogie pivot offset',
+    input.pivotOffset === undefined ? 0 : input.pivotOffset,
+    'finite'
+  );
+  const heave = suspension(input.suspension);
+  const t = input.torsion;
+  if (t === undefined) return { mass, inertia, limits, pivotOffset, heave };
+  fields('bogie torsion', t, ['stiffness', 'damping', 'preload']);
+  const stiffness = scalar('torsion stiffness', t.stiffness);
+  const damping = scalar('torsion damping', t.damping === undefined ? 0 : t.damping, 'nonNegative');
+  return {
+    mass,
+    inertia,
+    limits,
+    pivotOffset,
+    heave,
+    torsion: {
+      stiffness,
+      damping,
+      maxEffort: Number.MAX_VALUE,
+      target: restLength(t.preload === undefined ? 0 : t.preload, stiffness, true),
+    },
+  };
 }
 
 function geometry(o: ArticulatedTrackOptions) {
@@ -192,10 +240,13 @@ function geometry(o: ArticulatedTrackOptions) {
     'friction',
     'rollerFriction',
     'pinBreakForce',
+    'continuousDrive',
   ]);
   for (const key of dimensions) scalar(key, o[key]);
   scalar('friction', o.friction, 'nonNegative');
   if (o.rollerFriction !== undefined) scalar('roller friction', o.rollerFriction, 'nonNegative');
+  if (o.continuousDrive !== undefined && typeof o.continuousDrive !== 'boolean')
+    throw new TypeError('expected a boolean continuousDrive');
   if (o.pinBreakForce !== undefined) scalar('pin break force', o.pinBreakForce);
   const center = vector('center', o.center);
   const { pitch, teeth, straightShoes, roadWheels = 0 } = o;
@@ -228,10 +279,19 @@ function geometry(o: ArticulatedTrackOptions) {
   // Lowering the centre and reducing the radius by the same amount
   // preserves the lower tangent and opens room for the compression stroke.
   const spacing = wheelbase / (roadWheels + 1);
-  // At full tilt one end rises half the axle spacing times sin(tilt).
-  // Allow for the spring compression in addition to that excursion.
+  // The pivot must stay between the axles. Each end rises by the
+  // length of its own lever arm times the sine of its maximum tilt.
+  if (bogie && Math.abs(bogie.pivotOffset) >= spacing / 2)
+    throw new RangeError('bogie pivot must lie strictly between wheel centres');
   const tilt = bogie ? Math.max(-bogie.limits[0]!, bogie.limits[1]!) : 0;
-  const drop = ((road ? -road.limits[0]! : 0) + (spacing / 2) * Math.sin(tilt)) / 2;
+  const rise = bogie
+    ? Math.max(
+        (spacing / 2 + bogie.pivotOffset) * Math.sin(bogie.limits[1]!),
+        (spacing / 2 - bogie.pivotOffset) * Math.sin(-bogie.limits[0]!)
+      )
+    : 0;
+  // Common compression and the individual wheel stroke can coincide.
+  const drop = (rise - (road?.limits[0] ?? 0) - (bogie?.heave?.limits[0] ?? 0)) / 2;
   const roadRadius = scalar('road wheel radius', pitchRadius - o.thickness / 2 - drop);
   // A rounded tooth occupies the gap between adjacent lugs. Use the
   // actual centre separation at half a tooth angle, with backlash.
@@ -340,7 +400,12 @@ export function createArticulatedTrack(
           axis: kind === 'road' ? scale(up, -1) : forward,
           axle: axis,
         })
-      : addJoint(world, { ...bearing, type: 'hinge', axis });
+      : addJoint(world, {
+          ...bearing,
+          type: 'hinge',
+          axis,
+          ...(drive && options.continuousDrive && { continuousAngle: true }),
+        });
     return { body: handle, axle, radius };
   };
   const pin = (i: number) => {
@@ -368,7 +433,7 @@ export function createArticulatedTrack(
         roadWheels.push(wheel(rear, g.roadRadius, 'road'));
         continue;
       }
-      const position = point(-g.drop, rear + g.spacing / 2);
+      const position = point(-g.drop, rear + g.spacing / 2 + g.bogie.pivotOffset);
       const beam = addBody(world, {
         type: 'dynamic',
         position,
@@ -378,14 +443,34 @@ export function createArticulatedTrack(
         mass: g.bogie.mass,
         inertia: g.bogie.inertia,
       });
-      const pivot = addJoint(world, {
-        type: 'hinge',
-        bodyA: chassis,
-        bodyB: beam,
-        anchorA: position,
-        axis,
-        limits: g.bogie.limits,
-      });
+      const base = { bodyA: chassis, bodyB: beam, anchorA: position, axis };
+      const { heave, torsion, limits } = g.bogie;
+      // A single joint keeps both DOFs coupled through the actual beam
+      // and wheel inertia, without introducing a massless slider body.
+      const pivot =
+        heave || torsion
+          ? addJoint(world, {
+              ...base,
+              type: 'generic',
+              secondaryAxis: scale(up, -1),
+              lockedAxes: beamLock | (heave ? 0 : JointAxesMask.LinY),
+              continuousAxis: 'AngX',
+              axisControls: {
+                AngX: { limits, ...(torsion && { motor: torsion }) },
+                ...(heave && {
+                  LinY: {
+                    limits: heave.limits,
+                    motor: {
+                      target: heave.restLength,
+                      stiffness: heave.stiffness,
+                      damping: heave.damping,
+                      maxEffort: Number.MAX_VALUE,
+                    },
+                  },
+                }),
+              },
+            })
+          : addJoint(world, { ...base, type: 'hinge', limits });
       const wheels = [
         wheel(rear, g.roadRadius, 'road', beam),
         wheel(rear + g.spacing, g.roadRadius, 'road', beam),
@@ -481,13 +566,150 @@ export function getArticulatedTrackState(
   return { angularVelocity, driveTorque, speed: speed / shoes.length, pins: state, maxPinGap };
 }
 
-/** Motion relative to the chassis and the previous pivot reaction on the beam in world axes. */
-export function getTrackBogieState(world: World, bogie: TrackBogie) {
+const beamLock = JointAxesMask.LinX | JointAxesMask.LinZ | JointAxesMask.AngY | JointAxesMask.AngZ;
+
+function bogiePivot(world: World, bogie: TrackBogie) {
   const joint = getJoint(world, bogie.pivot);
-  if (joint?.type !== 'hinge' || joint.bodyB !== bogie.body)
+  if (!joint || joint.bodyB !== bogie.body)
     throw new RangeError('expected a live track bogie pivot');
-  const { position: angle, speed } = getJointCoordinate(world, bogie.pivot);
-  return { angle, speed, ...getJointReaction(world, bogie.pivot) };
+  if (joint.type === 'hinge') return joint;
+  const tilt = joint.axisControls?.AngX,
+    slide = joint.axisControls?.LinY;
+  if (
+    joint.type !== 'generic' ||
+    joint.continuousAxis !== 'AngX' ||
+    joint.lockedAxes !== (beamLock | (slide ? 0 : JointAxesMask.LinY)) ||
+    !tilt?.limits ||
+    (slide && (!slide.limits || !slide.motor)) ||
+    !(tilt.motor || slide?.motor)
+  )
+    throw new RangeError('expected a live sprung bogie pivot');
+  for (const m of [tilt.motor, slide?.motor])
+    if (
+      m &&
+      (m.target === undefined ||
+        m.speed !== undefined ||
+        m.stiffness === undefined ||
+        m.maxEffort !== Number.MAX_VALUE ||
+        m.model === 'acceleration')
+    )
+      throw new RangeError('expected passive bogie springs');
+  return joint;
+}
+
+/** Adjust the spring loads at the assembled pose without moving the pivot.
+ * Force acts downward (N), signed torque about chassis +X (N m). */
+export function setTrackBogiePreload(
+  world: World,
+  bogie: TrackBogie,
+  input: { readonly force?: number; readonly torque?: number }
+) {
+  fields('bogie preload', input, ['force', 'torque']);
+  const joint = bogiePivot(world, bogie);
+  const controls = { ...joint.axisControls };
+  let changed = false;
+  if (input.force === undefined && input.torque === undefined)
+    throw new RangeError('expected force or torque');
+  for (const [name, load] of [
+    ['LinY', input.force],
+    ['AngX', input.torque],
+  ] as const) {
+    if (load === undefined) continue;
+    const control = controls[name],
+      motor = control?.motor;
+    if (!motor) throw new RangeError('missing bogie spring for ' + name);
+    const target = restLength(load, motor.stiffness!, name === 'AngX');
+    if (motor.target !== target) {
+      controls[name] = { ...control, motor: { ...motor, target } };
+      changed = true;
+    }
+  }
+  if (changed) replaceJoint(world, bogie.pivot, { ...joint, axisControls: controls });
+}
+
+/** Measured pivot motion and the last reaction on the beam. */
+export interface TrackBogieState {
+  /** Relative pitch about chassis +X (rad) and angular rate (rad/s). */
+  angle: number;
+  speed: number;
+  /** Total pivot force and couple in world components (N and N m). */
+  force: number[];
+  torque: number[];
+  /** Common suspension along chassis −Y, in m, m/s, N, J and W. */
+  readonly suspension?: {
+    readonly travel: number;
+    readonly speed: number;
+    readonly preload: number;
+    readonly springForce: number;
+    readonly stopForce: number;
+    readonly elasticEnergy: number;
+    readonly dampingPower: number;
+  };
+  /** Pitch spring loads about chassis +X (N m), energy (J) and dissipation (W). */
+  readonly torsion?: {
+    readonly preload: number;
+    readonly springTorque: number;
+    readonly stopTorque: number;
+    readonly elasticEnergy: number;
+    readonly dampingPower: number;
+  };
+}
+
+/** Motion relative to the chassis and the previous pivot reaction on the beam in world axes. */
+export function getTrackBogieState(world: World, bogie: TrackBogie): TrackBogieState {
+  const joint = bogiePivot(world, bogie);
+  const handle = bogie.pivot;
+  const { position: angle, speed } =
+    joint.type === 'hinge'
+      ? getJointCoordinate(world, handle)
+      : getJointAxisCoordinate(world, handle, 'AngX');
+  const { force, torque } = getJointReaction(world, handle);
+  if (joint.type === 'hinge') return { angle, speed, force, torque };
+  const slide = joint.axisControls?.LinY?.motor,
+    pitch = joint.axisControls?.AngX?.motor;
+  const spring = getJointReaction(world, handle, 'motor');
+  const frame = bodyPose(world, joint.bodyA);
+  // Recover the solve direction from each motor impulse when available.
+  function state(axis: readonly number[], reaction: readonly number[], total: readonly number[]) {
+    const dir = unit(reaction, 1e-12);
+    const d = dir ? (dot(dir, axis) < 0 ? scale(dir, -1) : dir) : axis;
+    return { load: dot(reaction, d), stop: dot(sub(total, reaction), d) };
+  }
+  function heaveState() {
+    const { position: travel, speed } = getJointAxisCoordinate(world, handle, 'LinY');
+    const { load, stop } = state(
+      directionToWorld(frame, joint.localSecondaryA!),
+      spring.force,
+      force
+    );
+    return {
+      travel,
+      speed,
+      preload: slide!.target! * slide!.stiffness!,
+      springForce: load,
+      stopForce: stop,
+      elasticEnergy: 0.5 * slide!.stiffness! * (travel - slide!.target!) ** 2,
+      dampingPower: (slide!.damping ?? 0) * speed ** 2,
+    };
+  }
+  function pitchState() {
+    const { load, stop } = state(directionToWorld(frame, joint.localAxisA), spring.torque, torque);
+    return {
+      preload: pitch!.target! * pitch!.stiffness!,
+      springTorque: load,
+      stopTorque: stop,
+      elasticEnergy: 0.5 * pitch!.stiffness! * (angle - pitch!.target!) ** 2,
+      dampingPower: (pitch!.damping ?? 0) * speed ** 2,
+    };
+  }
+  return {
+    angle,
+    speed,
+    force,
+    torque,
+    ...(slide && { suspension: heaveState() }),
+    ...(pitch && { torsion: pitchState() }),
+  };
 }
 
 function mountedJoint(world: World, wheel: TrackWheel) {

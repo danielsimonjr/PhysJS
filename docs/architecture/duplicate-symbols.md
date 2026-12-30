@@ -17,11 +17,11 @@ A name is listed here when two or more distinct files across the monorepo define
 
 | Category | Count |
 | --- | --: |
-| **TRUE_DUPLICATE** (actionable) | 18 |
+| **TRUE_DUPLICATE** (actionable) | 19 |
 | DISPATCH_VARIANT | 0 |
 | ALIAS_DELEGATION | 0 |
 | ALLOWLISTED | 0 |
-| _Total flagged names_ | 18 |
+| _Total flagged names_ | 19 |
 
 ## Summary — types (interface/type/enum)
 
@@ -43,6 +43,7 @@ A name is listed here when two or more distinct files across the monorepo define
 | `VERSION` | constant | `core/src/index.ts` (@danielsimonjr/physjs-core, public, PLAIN)<br>`functions/src/index.ts` (@danielsimonjr/physjs, public, PLAIN) | **AMBIGUOUS** |
 | `applyImpulse` | function | `functions/src/dynamics/actions.ts` (@danielsimonjr/physjs, public, PLAIN)<br>`functions/src/dynamics/solver.ts` (@danielsimonjr/physjs, internal, PLAIN) | `functions/src/dynamics/actions.ts` |
 | `blend` | constant+function | `functions/src/continuum/ancf-beam-kinematics.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/continuum/ancf-shape.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
+| `boundary` | function | `functions/src/collision/decompose-planar.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/continuum/ancf-brick-shape.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 | `checkedMask` | function | `functions/src/collision/interaction.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/joints/axes.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 | `coefficients` | constant+function | `functions/src/box-material.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/wmm2025.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 | `corners` | constant | `functions/src/continuum/shell.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/vehicle-halfshaft.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |

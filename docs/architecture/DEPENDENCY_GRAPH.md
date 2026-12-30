@@ -44,7 +44,7 @@ The codebase is organized into the following modules:
 - **core/types**: 9 files
 - **functions**: 115 files
 - **functions/collision**: 53 files
-- **functions/continuum**: 132 files
+- **functions/continuum**: 135 files
 - **functions/dynamics**: 21 files
 - **functions/fmi**: 16 files
 - **functions/joints**: 15 files
@@ -778,6 +778,7 @@ The codebase is organized into the following modules:
 | `./collision/surface-contact` | `contactFaces, acceptSurfaceContact` | Import |
 
 **Exports:**
+- Interfaces: `SweepCallbacks`
 - Functions: `deferredSweeps`
 
 ---
@@ -1318,7 +1319,7 @@ The codebase is organized into the following modules:
 | `./box-transitions` | `BoxTransitions, BoxContactEvent` | Import |
 | `./box-events` | `BoxEvents, BoxSubscriptions` | Import |
 | `./collision/contact-simplex` | `sweepPass, SweepPass` | Import |
-| `./box-continuous` | `deferredSweeps` | Import |
+| `./box-continuous` | `deferredSweeps, SweepCallbacks` | Import |
 | `./world/continuous` | `stepSelected, ContinuousImpact, ContinuousOptions` | Import |
 | `./dynamics/sleep` | `wakeSlot` | Import |
 | `./world/chains` | `addChain, getChainSegments, hasChain, removeChain, setChainMaterial` | Import |
@@ -1341,7 +1342,13 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Interfaces: `BoxContinuousImpact`, `BoxContactImpulse`, `BoxReplayOptions`
-- Functions: `inspectBoxRecording`, `checkBoxCorners`, `checkBoxContactSubscriptions`, `checkSensorTiming`, `checkSweepOrder`, `checkBoxOrder`, `checkBoxWeldSolver`, `replayBoxCommands`
+- Functions:
+
+  ```text
+  inspectBoxRecording, checkBoxCorners, checkBoxContactSubscriptions, checkSensorTiming,
+  checkSensorMissReplay, checkSweepOrder, checkBoxOrder, checkBoxWeldSolver, replayBoxCommands
+  ```
+
 - Re-exports: `BoxProxy`, `BoxProxyState`
 
 ---
@@ -1493,7 +1500,7 @@ The codebase is organized into the following modules:
 | `./box-joints` | `BoxJoints` | Import |
 | `./world/chains` | `addChain, getChainSegments` | Import |
 | `./box-geometry` | `boxGeometry, boxPartFilters, boxRegistry, BoxSensorGeometry` | Import |
-| `./box-recording` | `boxMaterial, openBoxFile, checkBoxCorners, checkBoxWeldSolver, checkBoxOrder, checkSensorTiming, checkSweepOrder, checkBoxContactSubscriptions, Payload, replayBoxCommands, BoxReplayOptions` | Import |
+| `./box-recording` | `boxMaterial, openBoxFile, checkBoxCorners, checkBoxWeldSolver, checkBoxOrder, checkSensorTiming, checkSensorMissReplay, checkSweepOrder, checkBoxContactSubscriptions, Payload, replayBoxCommands, BoxReplayOptions` | Import |
 | `./collision/recycle` | `setBodyContactRecycling` | Import |
 | `./world/bodies` | `addBody, isBodyEnabled, refreshDerived, writeMassProperties` | Import |
 | `./world/body-solver` | `setBodySolverOptions` | Import |
@@ -2445,6 +2452,7 @@ The codebase is organized into the following modules:
 | `./continuum/common` | `fields` | Import |
 | `./continuum/soft-mesh` | `SoftSpring` | Import (type-only) |
 | `./continuum/soft-cluster-pieces` | `clusterFragments, Copy` | Import |
+| `./continuum/soft-anchor-transfer` | `transferAnchor, SelectionPiece, AnchorTransfer` | Import |
 | `./continuum/soft-body` | `SoftBody` | Import (type-only) |
 | `./continuum/soft-binding` | `DirectSkinOptions, SoftSkinOptions` | Import (type-only) |
 | `./continuum/soft-cluster` | `addSoftCluster, removeSoftCluster, addSoftClusterMesh, removeSoftClusterMesh, setSoftClusterMeshEnabled, setSoftClusterPinned, setSoftClusterMaterial, SoftClusterMaterial, setSoftClusterShapeMatching, getSoftClusterShapeMatching, softClusterMeshes, SoftCluster, SoftClusterMesh, SoftClusterMeshOptions` | Import |
@@ -2453,7 +2461,7 @@ The codebase is organized into the following modules:
 | `./world/validate` | `requireRecord` | Import |
 
 **Exports:**
-- Interfaces: `ScenarioSoftClusterMesh`, `ScenarioSoftCluster`, `ScenarioClusterPiece`
+- Interfaces: `ScenarioSoftClusterMesh`, `ScenarioSoftCluster`, `ScenarioClusterPiece`, `JointTransfer`
 - Types: `ScenarioSoftClusterJoint`
 - Functions:
 
@@ -2476,6 +2484,7 @@ The codebase is organized into the following modules:
 | `./continuum/soft-pieces` | `SoftPiece` | Import (type-only) |
 | `./soft-cluster-scenario` | `ScenarioClusterPiece` | Import (type-only) |
 | `./soft-cluster-scenario` | `ScenarioClusterPiece` | Re-export (type-only) |
+| `./continuum/soft-cluster-joint` | `isSoftClusterJointLive` | Import |
 | `./soft-separation` | `divideAfterStep` | Import |
 
 **Exports:**
@@ -2522,7 +2531,7 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
-| `./soft-cluster-scenario` | `mayTransferClusters, planClusterTransfer, ScenarioClusterPiece` | Import |
+| `./soft-cluster-scenario` | `mayTransferClusters, planClusterTransfer, ScenarioClusterPiece, JointTransfer` | Import |
 | `./continuum/soft-cluster-pieces` | `Copy` | Import (type-only) |
 | `./scenario` | `LoadedScenario` | Import (type-only) |
 | `./soft-scenario` | `packSoftBodies, unpackSoftBodies, SoftHistory` | Import |
@@ -5108,6 +5117,46 @@ The codebase is organized into the following modules:
 
 ---
 
+### `functions/src/continuum/ancf-brick-shape.ts` - ancf-brick-shape module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./ancf-shape` | `shape` | Import |
+| `./ancf-shell-element` | `ShellGeometry` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `AncfBrickBoundary`
+- Types: `BrickDimensions`
+- Functions: `boundary`, `brickParameters`, `brickShape`, `brickInterpolation`
+
+---
+
+### `functions/src/continuum/ancf-brick.ts` - ancf-brick module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./ancf-shell` | `AncfShellOptions, AncfShellNode, AncfShell, SparseAncfShell` | Import (type-only) |
+| `./common` | `fields, scalar, finite, vector` | Import |
+| `./ancf-system` | `absoluteNodes` | Import |
+| `./ancf-beam-kinematics` | `cross, blend` | Import |
+| `./shell-distance` | `inner` | Import |
+| `./ancf-beam-material` | `prepareLayers, AncfBeamOrthotropy` | Import |
+| `./ancf-shell-element` | `shellCoordinates, shellJacobian, shellInertia, shellPoints, shellStation, AncfShellPanel, ShellGeometry` | Import |
+| `./ancf-brick-shape` | `boundary, AncfBrickBoundary, BrickDimensions, brickShape` | Import |
+| `./ancf-shell-contact` | `prepareShellContact, attachShellPatches` | Import |
+| `./ancf-shell-surface` | `prepareShellSurfaces` | Import |
+| `./ancf-brick-shape` | `AncfBrickBoundary` | Re-export (type-only) |
+
+**Exports:**
+- Interfaces: `AncfBrickOptions`, `AncfBrickCell`
+- Types: `AncfBrickNode`, `AncfBrickElement`, `AncfBrick`, `SparseAncfBrick`
+- Functions: `initializeBrick`, `brickLocation`, `ancfBrickFace`, `ancfBrickPointLoad`
+- Re-exports: `AncfBrickBoundary`
+
+---
+
 ### `functions/src/continuum/ancf-cable.ts` - A vanishing tangent makes curvature undefined even between quadrature
 
 **External Dependencies:**
@@ -5302,6 +5351,7 @@ The codebase is organized into the following modules:
 | `./common` | `fields, finite, scalar, vector` | Import |
 | `./ancf-beam-kinematics` | `blend, cross` | Import |
 | `./ancf-contact` | `cableLaw, subset, AncfCableContact` | Import |
+| `./ancf-brick-shape` | `brickInterpolation` | Import |
 | `./ancf-shell-3833` | `serendipity` | Import |
 | `./ancf-shell-element` | `interpolation, shellCoordinates, shellJacobian, AncfShellPanel` | Import |
 | `./ancf-shell-projection` | `shellNet, projectShell, projectionShape, AncfShellGeometry, Projection` | Import |
@@ -5366,6 +5416,7 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `./ancf-brick-shape` | `brickInterpolation, brickShape, AncfBrickBoundary` | Import |
 | `./ancf-shell-3833` | `serendipity` | Import |
 | `./ancf-shape` | `shape` | Import |
 | `./ancf-beam-kinematics` | `blend, cross, unit` | Import |
@@ -5435,6 +5486,7 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `./ancf-brick-shape` | `brickInterpolation` | Import |
 | `./ancf-shell-3833` | `serendipity` | Import |
 | `./ancf-contact` | `cubic` | Import |
 | `./ancf-beam-kinematics` | `blend` | Import |
@@ -5480,6 +5532,9 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `./ancf-brick` | `initializeBrick, brickLocation, AncfBrickCell, AncfBrickOptions, AncfBrick, SparseAncfBrick` | Import |
+| `./ancf-brick-shape` | `brickParameters` | Import |
+| `./ancf-brick` | `ancfBrickFace, ancfBrickPointLoad, AncfBrickCell, AncfBrickNode, AncfBrickElement, AncfBrickOptions, AncfBrickBoundary, AncfBrick, SparseAncfBrick` | Re-export |
 | `./common` | `fields, finite, scalar, vector` | Import |
 | `./ancf-beam-material` | `layerAt, prepareLayers, AncfBeamOrthotropy` | Import |
 | `./ancf-beam-element` | `ancfMaterialAssembly, ancfPointState` | Import |
@@ -5504,18 +5559,20 @@ The codebase is organized into the following modules:
 - Functions:
 
   ```text
-  createAncfShell, createSparseAncfShell, ancfShellResponse, sparseAncfShellResponse, ancfShellPoint,
-  ancfShellLayerPoint, ancfShellPointLoad, ancfShellMoment, ancfShellLoadResponse,
-  sparseAncfShellLoadResponse, ancfShellResultant, ancfShellContactResponse,
-  sparseAncfShellContactResponse, solveAncfShell, solveSparseAncfShell, stepAncfShell,
-  stepSparseAncfShell, ancfShellModes, sparseAncfShellModes
+  createAncfShell, createSparseAncfShell, createAncfBrick, createSparseAncfBrick, ancfShellResponse,
+  sparseAncfShellResponse, ancfBrickPoint, ancfShellPoint, ancfShellLayerPoint, ancfShellPointLoad,
+  ancfShellMoment, ancfShellLoadResponse, sparseAncfShellLoadResponse, ancfShellResultant,
+  ancfShellContactResponse, sparseAncfShellContactResponse, solveAncfShell, solveSparseAncfShell,
+  stepAncfShell, stepSparseAncfShell, ancfShellModes, sparseAncfShellModes
   ```
 
 - Re-exports:
 
   ```text
-  AncfShellSurfaceLoad, AncfShellLoadOrder, closestAncfShell, AncfShellSphereContact, AncfShellSphere,
-  AncfShellGeometry, AncfShellPatches, AncfShellContactPoint, AncfShellPanel
+  ancfBrickFace, ancfBrickPointLoad, AncfBrickCell, AncfBrickNode, AncfBrickElement, AncfBrickOptions,
+  AncfBrickBoundary, AncfBrick, SparseAncfBrick, AncfShellSurfaceLoad, AncfShellLoadOrder,
+  closestAncfShell, AncfShellSphereContact, AncfShellSphere, AncfShellGeometry, AncfShellPatches,
+  AncfShellContactPoint, AncfShellPanel
   ```
 
 
@@ -6618,6 +6675,34 @@ The codebase is organized into the following modules:
 
 ---
 
+### `functions/src/continuum/soft-anchor-transfer.ts` - Use the current post-tear mass on both sides of a cut. An original
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionRotate` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `NumericInput` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./soft-skin-query` | `nearest` | Import |
+| `./soft-skin` | `facetNormal` | Import |
+| `../collision/vector` | `add, sub, dot, unit, length, scale` | Import |
+| `./soft-cluster` | `SoftCluster` | Import (type-only) |
+| `./soft-cluster-frame` | `selectionFrame` | Import |
+| `./common` | `fields` | Import |
+
+**Exports:**
+- Interfaces: `AnchorTransfer`, `SelectionPiece`
+- Functions: `transferAnchor`
+
+---
+
 ### `functions/src/continuum/soft-axial-overlap.ts` - Coordinates are in units of radius. On each interval the section radius
 
 **Workspace Dependencies:**
@@ -6805,10 +6890,11 @@ The codebase is organized into the following modules:
 |------|---------|------|
 | `../collision/vector` | `add, cross, dot, scale, sub, Vec` | Import |
 | `../world/bodies` | `getPosition, getLinearVelocity` | Import |
+| `./soft-volume` | `simplex` | Import |
 | `./soft-cluster` | `isSoftClusterLive, SoftCluster` | Import |
 
 **Exports:**
-- Functions: `fit`, `clusterFrame`, `softClusterFrame`
+- Functions: `fit`, `clusterFrame`, `selectionFrame`, `softClusterFrame`
 
 ---
 
@@ -10828,8 +10914,8 @@ The codebase is organized into the following modules:
 
 | File | Imports From | Exports To |
 |------|--------------|------------|
-| `functions/src/collision/vector` | 0 files | 204 files |
-| `functions/src/continuum/common` | 1 file | 161 files |
+| `functions/src/collision/vector` | 0 files | 205 files |
+| `functions/src/continuum/common` | 1 file | 163 files |
 | `functions/src/collision/pose` | 3 files | 105 files |
 | `functions/src/index` | 108 files | 0 files |
 | `functions/src/world/validate` | 0 files | 106 files |
@@ -10877,7 +10963,7 @@ The codebase is organized into the following modules:
 **26 cyclic components detected** (strongly connected components of the import graph):
 
 - **Runtime components**: 4 (41 files; require attention)
-- **Type-only components**: 22 (232 files; a type-only import closes each cycle)
+- **Type-only components**: 22 (235 files; a type-only import closes each cycle)
 
 ### Runtime Cyclic Components
 
@@ -10904,12 +10990,12 @@ Each component needs a type-only import to close its cycle. Type imports are era
   - Members (6): `functions/src/chrono-fiala.ts`, `functions/src/pac02.ts`, `functions/src/pac89.ts`, `functions/src/tires.ts`, `functions/src/tmeasy.ts`, `functions/src/tread-state.ts`
 - functions/src/continuum/adaptive-spatial.ts -> functions/src/continuum/adaptive.ts -> functions/src/continuum/adaptive-spatial.ts
   - Members (2): `functions/src/continuum/adaptive-spatial.ts`, `functions/src/continuum/adaptive.ts`
+- functions/src/continuum/ancf-brick-shape.ts -> functions/src/continuum/ancf-shell-element.ts -> functions/src/continuum/ancf-brick-shape.ts
+  - Members (3): `functions/src/continuum/ancf-brick-shape.ts`, `functions/src/continuum/ancf-shell-3833.ts`, `functions/src/continuum/ancf-shell-element.ts`
+- functions/src/continuum/ancf-brick.ts -> functions/src/continuum/ancf-shell.ts -> functions/src/continuum/ancf-brick.ts
+  - Members (4): `functions/src/continuum/ancf-brick.ts`, `functions/src/continuum/ancf-shell-contact.ts`, `functions/src/continuum/ancf-shell-surface.ts`, `functions/src/continuum/ancf-shell.ts`
 - functions/src/continuum/ancf-cable.ts -> functions/src/continuum/ancf-contact.ts -> functions/src/continuum/ancf-cable.ts
   - Members (5): `functions/src/continuum/ancf-cable.ts`, `functions/src/continuum/ancf-contact.ts`, `functions/src/continuum/ancf-discovery.ts`, `functions/src/continuum/ancf-distance.ts`, `functions/src/continuum/ancf-self.ts`
-- functions/src/continuum/ancf-shell-3833.ts -> functions/src/continuum/ancf-shell-element.ts -> functions/src/continuum/ancf-shell-3833.ts
-  - Members (2): `functions/src/continuum/ancf-shell-3833.ts`, `functions/src/continuum/ancf-shell-element.ts`
-- functions/src/continuum/ancf-shell-contact.ts -> functions/src/continuum/ancf-shell.ts -> functions/src/continuum/ancf-shell-contact.ts
-  - Members (3): `functions/src/continuum/ancf-shell-contact.ts`, `functions/src/continuum/ancf-shell-surface.ts`, `functions/src/continuum/ancf-shell.ts`
 - functions/src/continuum/beam-checkpoint.ts -> functions/src/continuum/spatial-beam.ts -> functions/src/continuum/beam-checkpoint.ts
   - Members (12): `functions/src/continuum/beam-checkpoint.ts`, `functions/src/continuum/beam-damping.ts`, `functions/src/continuum/cosserat-fiber.ts`, `functions/src/continuum/cosserat-matrix.ts`, `functions/src/continuum/cosserat.ts`, `functions/src/continuum/section-differential.ts`, `functions/src/continuum/spatial-beam.ts`, `functions/src/continuum/spatial-element.ts`, `functions/src/continuum/spline-element.ts`, `functions/src/continuum/spline-geometry.ts`, `functions/src/continuum/spline-inertia.ts`, `functions/src/continuum/spline-rotation.ts`
 - functions/src/continuum/beam-geometry.ts -> functions/src/continuum/frame.ts -> functions/src/continuum/beam-geometry.ts
@@ -10999,11 +11085,11 @@ graph TD
         N52[ancf-beam-kinematics]
         N53[ancf-beam-material]
         N54[ancf-beam]
-        N55[ancf-cable]
-        N56[ancf-contact]
-        N57[ancf-coupling]
-        N58[ancf-discovery]
-        N59[...122 more]
+        N55[ancf-brick-shape]
+        N56[ancf-brick]
+        N57[ancf-cable]
+        N58[ancf-contact]
+        N59[...125 more]
     end
 
     subgraph Functions/dynamics
@@ -11174,21 +11260,21 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1002 |
+| Total Source Files | 1012 |
 | Subsystems | 13 |
-| Total Lines of Code | 242067 |
-| Total Exports | 4208 |
-| Total Re-exports | 1097 |
+| Total Lines of Code | 244615 |
+| Total Exports | 4244 |
+| Total Re-exports | 1107 |
 | Total Classes | 31 |
-| Total Interfaces | 928 |
-| Total Functions | 1868 |
+| Total Interfaces | 935 |
+| Total Functions | 1882 |
 | Total Type Guards | 11 |
 | Total Enums | 0 |
-| Type-only Imports | 673 |
+| Type-only Imports | 678 |
 | Runtime Cyclic Components | 4 |
 | Type-only Cyclic Components | 22 |
 | Files in Runtime Cycles | 41 |
-| Files in Type-only Cycles | 232 |
+| Files in Type-only Cycles | 235 |
 
 ---
 

@@ -21,17 +21,20 @@ import {
   loadScenario,
   overlap,
   removeBody,
+  restore,
   restoreScenario,
   runPhysicsJob,
   separateVoxelStates,
   serializeScenario,
   setBodyEnabled,
+  setBodyType,
   setPosition,
   setLinearVelocity,
   setRotation,
   setVoxel,
   setVoxelGridSettings,
   shapeCast,
+  snapshot,
   snapshotScenario,
   step,
   stepContinuous,
@@ -126,6 +129,55 @@ for (const dims of [2, 3] as const) {
     addCollider(w, moving, { shape: ball, density: 1 });
     return { w, left, right, attach, a, b, moving };
   }
+  it(
+    'resolves moving ' + dims + 'D voxel links from snapshots without empty face lists',
+    async () => {
+      const { w, left, right, a, b, moving } = pair();
+      setPosition(w, left, v(-2, 0));
+      combineVoxelStates(w, a, b);
+      // The original format-one publisher omitted adjacent when the rest
+      // lattice left a gap, even though both grids stored the reciprocal link.
+      // Verified byte-for-byte against the older writer (2D ec5f9e4e, 3D c64161ce).
+      for (const [h, c] of w.colliders.byHandle) {
+        if (!c.voxel) continue;
+        expect(c.voxel.adjacent).toEqual([]);
+        const { adjacent: _empty, ...voxel } = c.voxel;
+        w.colliders.byHandle.set(h, { ...c, voxel });
+      }
+      const legacy = snapshot(w);
+      restore(w, legacy);
+      expect(snapshot(w)).toEqual(legacy);
+      const cast = [ball, v(-0.4, 0.23), v(0.8, 0), { slide: true, excludeBody: moving }] as const;
+      expect(shapeCast(w, ...cast)).toBeDefined();
+      setPosition(w, left, v(-1, 0));
+      expect(shapeCast(w, ...cast)).toBeUndefined();
+      expect(createQueryIndex(w).shapeCast(...cast)).toBeUndefined();
+      const contacts = findContacts(w);
+      expect(contacts).toHaveLength(1);
+      expect(contacts[0]!.normal[0]).toBeCloseTo(0, 10);
+
+      const serial = structuredClone(w);
+      step(serial, 0.01);
+      const parallel = createParallelStepper([worker(), worker()], { minPairs: 1 });
+      const report = await parallel(w, 0.01);
+      expect(report.collisionJobs).toBe(2);
+      expect(checksum(w)).toBe(checksum(serial));
+      expect(w.solver.manifolds?.size ?? 0).toBe(0);
+
+      for (const advance of [step, createWasmStepper()]) {
+        restore(w, legacy);
+        for (const owner of [left, right]) {
+          setBodyType(w, owner, 'kinematic-velocity');
+          setLinearVelocity(w, owner, v(5, 0));
+        }
+        setPosition(w, left, v(-1, 0));
+        setPosition(w, moving, v(-0.4, 0.25));
+        setLinearVelocity(w, moving, v(85, 0));
+        expect(stepContinuous(w, 0.01, { advance })).toBe(1);
+        expect(getPosition(w, moving)[0]).toBeCloseTo(0.45, 7);
+      }
+    }
+  );
   it('sweeps over a covered ' + dims + 'D seam and detects the exposed edge', () => {
     const { w, left, a, b, moving } = pair();
     combineVoxelStates(w, a, b);

@@ -22,6 +22,17 @@ export function parallelFrames(a: Pose, b: Pose) {
 
 export type VoxelPoseAtImpact = (body: BodyHandle) => Pose | undefined;
 
+/** Older snapshots omit the adjacent array on boxes with no shared face at
+ * the rest offset. Consult the grid links without changing their saved bytes. */
+export function hasVoxelLinks(world: World, c: ColliderRecord) {
+  const v = c.voxel;
+  return (
+    !!v &&
+    (v.adjacent !== undefined ||
+      !!world.colliders.voxels?.byHandle.get(v.grid)?.neighborShifts?.size)
+  );
+}
+
 /** Translation between lattice origins in cells. Never snap an offset that
  * is resolvably fractional, even far from the world origin. */
 export function latticeShift(a: VoxelGridRecord, b: VoxelGridRecord, A?: Pose, B?: Pose) {
@@ -79,12 +90,12 @@ export function voxelFaces(
   selected?: ReadonlyMap<ColliderHandle, ColliderRecord>
 ): ColliderRecord {
   const v = c.voxel;
-  if (!v?.adjacent) return c;
-  const owner = atImpact ? atImpact(c.body) : originPose(world, c.body);
-  if (!owner) return c;
+  if (!v) return c;
   const grids = world.colliders.voxels?.byHandle;
   const grid = grids?.get(v.grid);
-  if (!grid?.neighborShifts) return c;
+  if (!grid?.neighborShifts?.size) return c;
+  const owner = atImpact ? atImpact(c.body) : originPose(world, c.body);
+  if (!owner) return c;
   const hidden = [...v.hidden];
   for (const [id, rest] of grid.neighborShifts) {
     const peer = grids!.get(id);
@@ -95,7 +106,7 @@ export function voxelFaces(
     const shift = latticeShift(grid, peer, owner, neighbor);
     if (!shift) continue;
     if (shift.every((n, k) => n === rest[k])) {
-      for (const link of v.adjacent) {
+      for (const link of v.adjacent ?? []) {
         if (
           (!selected || selected.has(link.collider)) &&
           world.colliders.byHandle.get(link.collider)?.voxel?.grid === id

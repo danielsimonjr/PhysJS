@@ -7,6 +7,7 @@ import {
   type BoxSensorEvent,
 } from './box-sensors';
 import { SpatialDiscovery } from './box-discovery';
+import { AwakeOrder } from './box-awake';
 import { proxyDiscovery, type BoxProxyState } from './box-proxies';
 export type { BoxProxy, BoxProxyState } from './box-proxies';
 import { boxPatchMixer } from './box-patch';
@@ -92,7 +93,14 @@ import {
   type BoxSurface,
   type BoxMixCallback,
 } from './box-material';
-import { BoxMass, chainTranslation, massPose, localGeometry, type BoxBodyFrame } from './box-mass';
+import {
+  BoxMass,
+  chainTranslation,
+  massPose,
+  moveSleepingBody,
+  localGeometry,
+  type BoxBodyFrame,
+} from './box-mass';
 import { BoxJoints } from './box-joints';
 import { requireSlot } from './world/handles';
 import { getAxisLocks, setAxisLocks, setDamping, setGravity, sleepBody } from './world/mobility';
@@ -882,7 +890,8 @@ function bodyCommand(
   op: number,
   r: Payload,
   hitSpeedThreshold: number,
-  mixed: boolean
+  mixed: boolean,
+  orderedSweeps: boolean
 ) {
   const planar = world.dims === 2;
   const slot = requireSlot(world.bodies, body);
@@ -925,19 +934,22 @@ function bodyCommand(
   if (op === 0x20) {
     const pose = massPose(masses.frames.get(body), r.vec(), r.rotation());
     masses.inertia.pending.delete(body);
+    if (orderedSweeps && isSleeping(world, body)) return moveSleepingBody(world, slot, pose);
     setPosition(world, body, pose.position);
     return setRotation(world, body, pose.rotation);
   }
   if (op === 0x21) {
     const velocity = r.vec();
-    if (enabled) setLinearVelocity(world, body, velocity);
+    if (enabled && !(orderedSweeps && isSleeping(world, body) && !velocity.some(Boolean)))
+      setLinearVelocity(world, body, velocity);
     return;
   }
   if (op === 0x22) return masses.type(body, r.bodyType());
   if (op === 0x23) return r.skipName();
   if (op === 0x24) {
     const velocity = r.angular();
-    if (enabled) setAngularVelocity(world, body, velocity);
+    if (enabled && !(orderedSweeps && isSleeping(world, body) && !velocity.some(Boolean)))
+      setAngularVelocity(world, body, velocity);
     return;
   }
   if (op === 0x25) return targetTransform(world, body, r, masses);
@@ -989,7 +1001,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const file = open(source);
   if (file.dims !== initial.dims) throw new RangeError('wrong Box recording dimension');
   const world = structuredClone(initial);
-  const bodies = new Map(options.bodies);
+  const sweepState = options.sensorState ?? options.sweepState;
+  const bodies = new Map(options.bodies ?? sweepState?.bodies);
   const masses = new BoxMass(
     world,
     options.bodyFrames,
@@ -1074,11 +1087,11 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     throw new RangeError('sweep state requires Box sweep order without Box sensor timing');
   const frameSensors = ordered || options.sensorTiming === 'frame-end';
   checkBoxContactSubscriptions(options.contactSubscriptions);
-  const sweepState = options.sensorState ?? options.sweepState;
+  const awake = orderedSweeps ? new AwakeOrder(world, bodies, sweepState) : undefined;
   const tree = sweepState && sweepDiscovery(world, shapeParts, sweepState);
   const discovery =
     orderedSweeps || (mixed && world.dims === 3)
-      ? new SpatialDiscovery(world, shapeParts, tree, sweepState?.bodyShapes)
+      ? new SpatialDiscovery(world, shapeParts, tree, sweepState?.bodyShapes, awake)
       : undefined;
   const contacts =
     options.contactSubscriptions === 'creation'
@@ -1126,7 +1139,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       return accept;
     });
   const fastRotation = new Set<BodyHandle>();
-  for (const id of options.fastRotation ?? []) {
+  for (const id of options.fastRotation ?? sweepState?.fastRotation ?? []) {
     const handle = bodies.get(id);
     if (handle === undefined) throw new RangeError('invalid fast rotation binding');
     fastRotation.add(handle);
@@ -1134,11 +1147,22 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   let frameDuration = 0,
     passes = 1;
   const safety = new Map<BodyHandle, number>();
-  for (const [id, factor] of options.safetyFactors ?? []) {
-    const body = bodies.get(id);
-    if (world.dims !== 2 || body === undefined || !Number.isFinite(factor) || factor < 0)
-      throw new RangeError('invalid safety factor binding');
-    safety.set(body, factor);
+  for (const source of [sweepState?.safetyFactors, options.safetyFactors])
+    for (const [id, factor] of source ?? []) {
+      const body = bodies.get(id);
+      if (world.dims !== 2 || body === undefined || !Number.isFinite(factor) || factor < 0)
+        throw new RangeError('invalid safety factor binding');
+      safety.set(body, factor);
+    }
+  function motionSettings() {
+    const rotated = new Set<bigint>();
+    const factors = new Map<bigint, number>();
+    for (const [id, body] of bodies) {
+      if (fastRotation.has(body)) rotated.add(id);
+      const factor = safety.get(body);
+      if (factor !== undefined) factors.set(id, factor);
+    }
+    return { fastRotation: rotated, safetyFactors: factors };
   }
   const control = new BoxWorldControl(
     world,
@@ -1198,6 +1222,9 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       dims: world.dims,
       discovery: structuredClone(discovery!.state),
       bodyShapes: discovery!.bodyShapes(),
+      bodies: new Map(bodies),
+      ...motionSettings(),
+      awakeBodies: [...awake!.order],
     };
     sweepStateHistory.set(index, state);
     sweepStateHistory.delete(index - history.capacity);
@@ -1289,8 +1316,11 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           }
         } else if (op === 0x06) setGravity(world, r.vec());
         else if (op === 0x09) setContactRecycleDistance(world, r.number());
-        else if (op === 0x10) masses.sync(newBody(world, r, bodies, safety, fastRotation));
-        else if (joints.creates(op)) joints.create(op, r, bodies);
+        else if (op === 0x10) {
+          const body = newBody(world, r, bodies, safety, fastRotation);
+          masses.sync(body);
+          awake?.update(body);
+        } else if (joints.creates(op)) joints.create(op, r, bodies);
         else if (op === 0x80) {
           proxies?.refresh();
           discovery?.prepare();
@@ -1429,6 +1459,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
                 if (world.colliders.byHandle.get(handles[0]!)!.body === body)
                   orderedSensors.detach(shapeId);
           }
+          awake?.remove(body);
           discovery?.body(body, 'destroy');
           removeBody(world, body);
           for (const h of shapeFilters.keys())
@@ -1439,6 +1470,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           masses.inertia.pending.delete(body);
           masses.prune();
           fastRotation.delete(body);
+          safety.delete(body);
           bodies.delete(id);
           joints.prune();
           for (const [key, h] of chains) if (!hasChain(world, h)) chains.delete(key);
@@ -1493,7 +1525,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             (op === 0x22 || op === disable || op === disable + 1)
               ? [isBodyEnabled(world, body), getBodyType(world, body)]
               : undefined;
-          bodyCommand(masses, world, body, op, r, hitSpeedThreshold, mixed);
+          bodyCommand(masses, world, body, op, r, hitSpeedThreshold, mixed, orderedSweeps);
+          awake?.update(body);
           if (op === 0x20) discovery?.body(body, 'shift');
           if (
             previous &&
@@ -1563,14 +1596,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     sensorStateHistory,
     sweepStateHistory,
     sensorEvents: orderedSensors?.events ?? ([] as BoxSensorEvent[]),
-    fastRotation: new Set(
-      [...bodies].filter(([, body]) => fastRotation.has(body)).map(([id]) => id)
-    ),
-    safetyFactors: new Map(
-      [...bodies].flatMap(([id, body]) =>
-        safety.has(body) ? [[id, safety.get(body)!] as const] : []
-      )
-    ),
+    ...motionSettings(),
     explosionScales: control.scales,
     continuous,
   };

@@ -338,6 +338,7 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
     sleepTimer,
     safetyFactor,
     asleep: setIndex >= 3,
+    awakeIndex: setIndex === 2 ? local : undefined,
     fastRotation: !!(flags & (r.planar ? 0x80 : 0x400)),
     bullet: !!(flags & (r.planar ? 0x10 : 0x80)),
     recycle: !!(flags & (r.planar ? 0x1000 : 0x4000)),
@@ -1086,6 +1087,7 @@ function restore(
   const sleepStates: { slot: number; timer: number; asleep: boolean }[] = [];
   const shapeParts = new Map<bigint, ColliderHandle[]>();
   const orderedSweeps = sensorTiming === 'box' || sweepOrder === 'box';
+  const awakeBodies = orderedSweeps ? new Array<BodyHandle>(sets[2]!.sims.count) : undefined;
   const bodyShapes = orderedSweeps ? new Map<BodyHandle, readonly bigint[]>() : undefined;
   const surfaces = new Map<ColliderHandle, BoxSurface>();
   for (let i = 0; i < rows.count; i++) {
@@ -1095,6 +1097,7 @@ function restore(
     const body = bodyState(r, sets, i, base);
     const handle = addBody(world, body.descriptor);
     bodySlots.set(i, handle);
+    if (awakeBodies && body.awakeIndex !== undefined) awakeBodies[body.awakeIndex] = handle;
     if (body.descriptor.type === 'dynamic')
       sleepStates.push({
         slot: requireSlot(world.bodies, handle),
@@ -1182,6 +1185,10 @@ function restore(
     ? {
         dims: r.dims,
         bodyShapes,
+        bodies: new Map(bodies),
+        awakeBodies: awakeBodies!,
+        safetyFactors: new Map(safetyFactors),
+        fastRotation: new Set(fastRotation),
         discovery: discovery ?? readPlanarDiscovery(r, data.treeOffsets, shapeIds, shapeParts),
       }
     : undefined;

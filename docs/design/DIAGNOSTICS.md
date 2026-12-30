@@ -624,6 +624,27 @@ The [native readings](../../functions/tests/fixtures/bullet-order.txt) use one b
 
 The [tests](../../functions/tests/box-bullet-order.test.ts) cover creation from an empty world, populated images, body reactivation, geometry edits, early stops and generation reuse in both engines. Across 48 sampled frames the callback IDs and decisions matched all 80 native calls in order. The measured maximum errors were 0.217 µm in stopping position and 0.133 µm per witness coordinate. The speed and X normal matched. Switching between TypeScript and WASM with reversed binding insertion order preserved the remaining trace and final checksums. Box2D forbids simultaneous recording and callback registration, so its commands and callback measurements were captured in separate runs with identical inputs.
 
+#### Multiple projectiles and moving targets
+
+For single-worker Box replay, use `sweepOrder: 'box'` and `rotationIntegration: 'box'` together to reproduce the order and endpoint rotation of moving targets. `constraintOrder: 'box'` already selects Box rotation. The sweep option alone leaves the integration method unchanged.
+
+The native solver first clips ordinary fast bodies against stationary obstacles. It then processes bullets against the final poses of stationary, kinematic and non-bullet dynamic targets. A target can cross the path of a bullet midway through the step, finish clear and generate no impact. Each pass follows the awake solver array. Disabling, sleeping or removing a body moves the last awake body into the vacant slot. Reawakening or enabling a non-static body appends it. This makes even a kinematic target's removal capable of changing the order of bullet callbacks. A transform and zero velocity leave a sleeping body asleep in ordered replay. Nonzero velocity wakes it.
+
+Ordered sweeps rebuild moving target trees after the discrete contact pass. Box2D retains adjacent siblings as it collects the moved branches. Box3D partitions enlarged branches in depth-first order. The new traversal applies before clipping bullets in the same frame.
+
+`BoxSweepState` now includes `awakeBodies` in PhysJS handles, a native ID to handle map named `bodies`, the IDs allowed fast rotation and the planar safety factors. On restart, the sweep state or combined sensor state supplies these bindings. When passing `bodies`, `fastRotation` or `safetyFactors` explicitly, use the matching frame. Recycled IDs in the original image or the final bindings can refer to a different generation. Older checkpoints without `awakeBodies` fall back to the supplied body binding order.
+
+The [native readings](../../functions/tests/fixtures/ccd-bodies.txt) use seven projectile lanes, one kinematic and one dynamic capsule rotating at ±32 rad/s, and two kinematic balls moving into or through the path. Six extra translating and rotating capsules compete on a single lane in the last layout. The [tests](../../functions/tests/box-ccd-bodies.test.ts) exercise loaded images and recorded creation, velocity and type changes, body removal, sleep, reactivation, vetoes and slot reuse. Both steppers preserve the callback trace and final checksum when changing backend at a checkpoint before removal or with a projectile disabled.
+
+| Sample 1, layout 0 | Box2D 3.2.0 final X in m | Box3D 0.1.0 final X in m |
+| --- | ---: | ---: |
+| Kinematic ball ending on the path | 1.545000 | 1.545000 |
+| Kinematic capsule turning at +32 rad/s | 2.303681 | 2.272212 |
+| Dynamic capsule turning at +32 rad/s | 2.303681 | 2.272213 |
+| Kinematic ball ending 0.5 m beyond the path | 4.000000 | 4.000000 |
+
+Across 64 sampled frames all 464 callback IDs and decisions matched in order. All 784 reported awake slots and 448 projectile speeds matched. Maximum position errors were 0.551 µm for a projectile, 0.177 µm per coordinate for the 352 target poses and 0.399 µm per witness coordinate. The largest normal component error was below 8 × 10⁻⁸. The native runs used one worker. Callback interleaving with several native workers and the transfer order of entire sleeping islands can differ. These traces cover rotating targets with poses taken at the frame endpoint. They do not bound error for arbitrary rotations, compound children or mesh traversal.
+
 ### Frame-end sensors
 
 Use `sensorTiming: 'frame-end'` with `replayBoxRecording` or `replayBoxCommands` to update subscribed sensor pairs after each recorded frame. The default `'detection'` samples them during each PhysJS contact pass. Contact reports and the ordinary event queue keep their previous timing in both modes. For every retained frame, `sensorHistory.get(frame)?.get(sensorHandle)` lists subscribed PhysJS visitor handles in ascending order. A missing entry for a retained frame means there are no reported visitors for that sensor.
@@ -671,7 +692,7 @@ The [tests](../../functions/tests/box-sensor-order.test.ts) compare every entry,
 
 The [multi-shape sweeps](#sweep-order-on-multi-shape-bodies) share eight candidate slots across all tips. A sensor test that returns the current sweep limit can fill a slot even though final clipping discards it. This matters when a solid obstacle shortens the sweep before later tips are tested. All 164 entries and 100 exits matched the native IDs and order in these captures.
 
-The measured bounds cover circular and spherical shapes. Relative order between different fast bodies, dynamic tree rebuilding near a tie, conservative bounds around near misses, rotating targets and mesh or compound child traversal can change the selected hits. A segment created inside a chain command lacks a stored shape ID. Such visitors remain available through the handle-based history. The directional list only includes bound shapes.
+The measured bounds cover circular and spherical shapes. The [multiple-projectile tests](#multiple-projectiles-and-moving-targets) also cover ordered physical hits on moving capsules. Dynamic tree rebuilding near a tie, conservative bounds around near misses and mesh or compound child traversal can change the selected sensor hits. A segment created inside a chain command lacks a stored shape ID. Such visitors remain available through the handle-based history. The directional list only includes bound shapes.
 
 ### Joint recordings
 

@@ -15,6 +15,13 @@ export interface BoxSensorEvent {
 /** Native sweep traversal for deferred continuous collision detection. */
 export interface BoxSweepState {
   readonly dims: 2 | 3;
+  /** Native body IDs at the checkpoint, including disabled and sleeping bodies. */
+  readonly bodies?: ReadonlyMap<bigint, BodyHandle>;
+  /** Motion settings by native body ID for restores after slot reuse. */
+  readonly safetyFactors?: ReadonlyMap<bigint, number>;
+  readonly fastRotation?: ReadonlySet<bigint>;
+  /** Bound PhysJS handles in dense native awake-set order, including kinematic targets. */
+  readonly awakeBodies?: readonly BodyHandle[];
   /** Source shape IDs, newest first. Only bodies with multiple bound shapes
    * appear here. Older sensor checkpoints use binding insertion order. */
   readonly bodyShapes?: ReadonlyMap<BodyHandle, readonly bigint[]>;

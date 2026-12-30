@@ -55,6 +55,7 @@ import {
   type ScenarioSoftClusterJoint,
 } from './soft-cluster-scenario';
 import { bindMimics, mimicGraph, type JointMimic } from './joints/mimic';
+import { addShaftGearbox, type ShaftGearboxDescriptor } from './joints/shaft-gearbox';
 import { addShaftEngine, type ShaftEngineDescriptor } from './joints/shaft-engine';
 import { addTorqueConverter, type TorqueConverterDescriptor } from './joints/torque-converter';
 import { addClutch, type ClutchDescriptor } from './joints/clutch';
@@ -280,6 +281,7 @@ export interface Scenario {
   /** Ports refer to named rotary joints. */
   readonly planetaries?: readonly PlanetaryDescriptor[];
   readonly clutches?: readonly ClutchDescriptor[];
+  readonly shaftGearboxes?: readonly ShaftGearboxDescriptor[];
   readonly shaftEngines?: readonly ShaftEngineDescriptor[];
   readonly torqueConverters?: readonly TorqueConverterDescriptor[];
   readonly controllers?: readonly ScenarioController[];
@@ -344,6 +346,7 @@ const rootKeys = new Set([
   'clutches',
   'torqueConverters',
   'shaftEngines',
+  'shaftGearboxes',
   'controllers',
   'hydraulics',
   'hydraulicLinks',
@@ -549,6 +552,10 @@ function build(scenario: Scenario): LoadedScenario {
   const graph = mimicGraph(specs);
   const planetaries = rows('planetaries', scenario.planetaries ?? []);
   const clutches = rows('clutches', scenario.clutches ?? []);
+  const gearboxes = rows(
+    'shaftGearboxes',
+    scenario.shaftGearboxes === undefined ? [] : scenario.shaftGearboxes
+  );
   const engines = rows(
     'shaftEngines',
     scenario.shaftEngines === undefined ? [] : scenario.shaftEngines
@@ -564,6 +571,7 @@ function build(scenario: Scenario): LoadedScenario {
       ...clutches.values(),
       ...converters.values(),
       ...engines.values(),
+      ...gearboxes.values(),
     ].flatMap((p) => p.ports)
   );
   for (const spec of machines.values()) shafts.add(spec.shaft);
@@ -590,6 +598,15 @@ function build(scenario: Scenario): LoadedScenario {
       ...spec,
       ports: spec.ports.map((name) =>
         typeof name === 'object' ? name : resolve(joints, name, 'planetary joint')
+      ),
+    });
+  }
+  for (const spec of gearboxes.values()) {
+    if (!Array.isArray(spec.ports)) throw new TypeError('expected shaft gearbox ports array');
+    addShaftGearbox(world, {
+      ...spec,
+      ports: spec.ports.map((name) =>
+        typeof name === 'object' ? name : resolve(joints, name, 'shaft gearbox joint')
       ),
     });
   }

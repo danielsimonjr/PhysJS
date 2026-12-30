@@ -356,6 +356,7 @@ function advanceOnce(
         l.force,
         ...(l.thermal ? [l.thermal.state] : []),
       ]),
+      ...(m.shaftGearboxes ?? []).flatMap((p) => [p.impulse, p.force, p.state]),
       ...(m.shaftEngines ?? []).flatMap((e) => [
         e.impulse,
         e.force,

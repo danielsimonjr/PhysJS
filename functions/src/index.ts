@@ -226,6 +226,15 @@ export {
 } from './joints/clutch';
 export type { ClutchThermalOptions, ClutchThermalState } from './joints/clutch-thermal';
 export {
+  addShaftGearbox,
+  setShaftGearbox,
+  removeShaftGearbox,
+  getShaftGearboxState,
+  type ShaftGearboxDescriptor,
+  type ShaftGearSelector,
+  type ShaftGearboxState,
+} from './joints/shaft-gearbox';
+export {
   addShaftEngine,
   setShaftEngine,
   removeShaftEngine,

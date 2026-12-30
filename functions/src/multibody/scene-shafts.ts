@@ -4,6 +4,7 @@ import { fields } from '../continuum/common';
 import { planetaryState } from '../joints/planetary';
 import { adjustClutch, clutchState, type ClutchSettings } from '../joints/clutch';
 import { adjustShaftEngine, engineState, type ShaftEngineCommand } from '../joints/shaft-engine';
+import { adjustGearbox, gearboxState, type ShaftGearSelector } from '../joints/shaft-gearbox';
 import { converterState } from '../joints/torque-converter';
 import { compileShafts, type Multibody, type MultibodyShaftDevices } from './model';
 import type { MultibodyScene } from './scene';
@@ -25,7 +26,13 @@ export function createMultibodyShaftNetwork(
   ports: Readonly<Record<string, { readonly scene: MultibodyScene; readonly link: string }>>,
   devices: MultibodyShaftDevices
 ): MultibodyShaftNetwork {
-  fields('shaft network', devices, ['planetaries', 'clutches', 'torqueConverters', 'shaftEngines']);
+  fields('shaft network', devices, [
+    'planetaries',
+    'clutches',
+    'torqueConverters',
+    'shaftEngines',
+    'shaftGearboxes',
+  ]);
   const refs: Port[] = [];
   const byName = new Map<string, number>();
   let world: MultibodyScene['world'] | undefined;
@@ -82,6 +89,15 @@ export function setMultibodyShaftNetworkEngine(
   if (!e) throw new RangeError('unknown shaft engine ' + id);
   adjustShaftEngine(e, command);
 }
+export function setMultibodyShaftNetworkGearbox(
+  network: MultibodyShaftNetwork,
+  id: string,
+  selector: ShaftGearSelector
+) {
+  const b = shaftBinding(network).devices.shaftGearboxes.find((c) => c.id === id);
+  if (!b) throw new RangeError('unknown shaft gearbox ' + id);
+  adjustGearbox(b, selector);
+}
 /** Device states, summed network reactions on each named link, and instantaneous
  * mesh and bearing losses. Converter and clutch states report separately. */
 export function multibodyShaftNetworkState(network: MultibodyShaftNetwork) {
@@ -112,6 +128,7 @@ export function multibodyShaftNetworkState(network: MultibodyShaftNetwork) {
   }
   const planetaries = states(devices.planetaries, planetaryState<number>);
   const clutches = states(devices.clutches, clutchState<number>);
+  const shaftGearboxes = states(devices.shaftGearboxes, gearboxState<number>);
   const shaftEngines = states(devices.shaftEngines, engineState<number>);
   const torqueConverters = states(devices.torqueConverters, converterState<number>);
   let elasticEnergy = 0,
@@ -129,6 +146,7 @@ export function multibodyShaftNetworkState(network: MultibodyShaftNetwork) {
     clutches,
     torqueConverters,
     shaftEngines,
+    shaftGearboxes,
     elasticEnergy,
     bearingPower,
     meshDampingPower,
@@ -159,6 +177,7 @@ export function shaftTrial(
       return {
         planetaries: trial.planetaries!.map((p) => ({ ...p, ports: p.ports.map(port) })),
         clutches: trial.clutches!.map((p) => ({ ...p, ports: p.ports.map(port) })),
+        shaftGearboxes: trial.shaftGearboxes!.map((p) => ({ ...p, ports: p.ports.map(port) })),
         shaftEngines: trial.shaftEngines!.map((p) => ({ ...p, ports: p.ports.map(port) })),
         torqueConverters: trial.torqueConverters!.map((p) => ({ ...p, ports: p.ports.map(port) })),
       };

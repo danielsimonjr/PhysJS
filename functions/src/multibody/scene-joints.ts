@@ -4,6 +4,7 @@ import type {
   ClutchRecord,
   TorqueConverterRecord,
   ShaftEngineRecord,
+  ShaftGearboxRecord,
 } from '@danielsimonjr/physjs-core';
 import { cross } from '../collision/vector';
 import { fields, finite } from '../continuum/common';
@@ -160,6 +161,7 @@ function assemble(
     clutches: ClutchRecord<number>[] = [],
     torqueConverters: TorqueConverterRecord<number>[] = [],
     shaftEngines: ShaftEngineRecord<number>[] = [],
+    shaftGearboxes: ShaftGearboxRecord<number>[] = [],
     planetaries: PlanetaryRecord<number>[] = [];
   const size = parts.reduce((sum, p) => sum + p.model.velocity.length, 0);
   const model: Multibody = {
@@ -170,6 +172,7 @@ function assemble(
     clutches,
     torqueConverters,
     shaftEngines,
+    shaftGearboxes,
     gravity: [0, 0, 0],
     time: 0,
     position: new Float64Array(parts.reduce((sum, p) => sum + p.model.position.length, 0)),
@@ -192,6 +195,8 @@ function assemble(
     for (const l of part.loops ?? [])
       loops.push({ ...l, a: l.a + first, b: l.b < 0 ? -1 : l.b + first });
     for (const l of part.mimics ?? []) mimics.push({ ...l, a: l.a + first, b: l.b + first });
+    for (const p of part.shaftGearboxes ?? [])
+      shaftGearboxes.push({ ...p, ports: p.ports.map((i) => (i === false ? false : i + first)) });
     for (const p of part.shaftEngines ?? [])
       shaftEngines.push({ ...p, ports: p.ports.map((i) => (i === false ? false : i + first)) });
     for (const p of part.torqueConverters ?? [])
@@ -211,6 +216,7 @@ function assemble(
     clutches.push(...extra.clutches);
     torqueConverters.push(...extra.torqueConverters);
     shaftEngines.push(...extra.shaftEngines);
+    shaftGearboxes.push(...extra.shaftGearboxes);
   }
   for (const { a, b, closure } of edges) {
     const trial = {

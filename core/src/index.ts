@@ -110,6 +110,7 @@ export type {
   ClutchRecord,
   TorqueConverterRecord,
   ShaftEngineRecord,
+  ShaftGearboxRecord,
   JointStore,
 } from './types/joint';
 export type { NumericInput, NumericOutput } from './types/numeric';

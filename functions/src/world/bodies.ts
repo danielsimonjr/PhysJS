@@ -190,7 +190,8 @@ export function changeBodyEnabled(
     world.joints.planetaries ||
     world.joints.clutches ||
     world.joints.torqueConverters ||
-    world.joints.shaftEngines
+    world.joints.shaftEngines ||
+    world.joints.shaftGearboxes
   )
     resetBodyShafts(world, body);
   for (const [id, joint] of world.joints.byHandle) {

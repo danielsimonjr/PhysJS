@@ -1,6 +1,7 @@
 /** Exact checkpoints for a shared world and its live reduced-coordinate bindings. */
 import type { BodyHandle, ClutchRecord, World } from '@danielsimonjr/physjs-core';
 import { fields, scalar, finite } from '../continuum/common';
+import { checkGearboxHistory } from '../joints/shaft-gearbox';
 import { engineCommand } from '../joints/shaft-engine';
 import { adjustClutch } from '../joints/clutch';
 import { getBodyType } from '../world/bodies';
@@ -67,6 +68,7 @@ function rigidTopology({ dims, integrator, bodies, colliders, joints }: World) {
       planetaries: devices(joints.planetaries),
       clutches: devices(joints.clutches),
       converters: devices(joints.torqueConverters),
+      ...(joints.shaftGearboxes?.size && { gearboxes: devices(joints.shaftGearboxes) }),
       ...(joints.shaftEngines?.size && { engines: devices(joints.shaftEngines) }),
     })
   );
@@ -141,7 +143,10 @@ export function reducedCheckpoint(
     return { ...definition, thermal: properties };
   }
   function devices(
-    d: Pick<Multibody, 'planetaries' | 'clutches' | 'torqueConverters' | 'shaftEngines'>
+    d: Pick<
+      Multibody,
+      'planetaries' | 'clutches' | 'torqueConverters' | 'shaftEngines' | 'shaftGearboxes'
+    >
   ) {
     return {
       planetaries: d.planetaries?.map((p) => {
@@ -150,6 +155,18 @@ export function reducedCheckpoint(
       }),
       clutches: d.clutches?.map(pack),
       torqueConverters: d.torqueConverters?.map(reaction),
+      ...(d.shaftGearboxes?.length && {
+        shaftGearboxes: d.shaftGearboxes.map((b) => {
+          const { selector, state, ...definition } = reaction(b);
+          const current = value(selector);
+          checkGearboxHistory(b, current, array(state));
+          if (saved)
+            writes.push(() => {
+              b.selector = current;
+            });
+          return definition;
+        }),
+      }),
       ...(d.shaftEngines?.length && {
         shaftEngines: d.shaftEngines.map((e) => {
           const { command, state, loads, ...definition } = reaction(e);

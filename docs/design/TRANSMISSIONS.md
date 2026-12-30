@@ -152,6 +152,8 @@ The [regressions](../../functions/tests/shaft-network.test.ts) replay the 240 Hz
 
 ## Shaft clutches and brakes
 
+For ratio selection and finite-torque synchronization between gears see the [stepped shaft gearbox](POWERTRAIN.md#stepped-shaft-gearboxes).
+
 The [limited-slip differential example](../../examples/clutch.yaml) adds a clutch between the two outputs. With the pack released, a 12 N m carrier input accelerates the lighter shaft faster. As the pack engages, it transfers torque from the faster shaft to the slower one. Once they synchronize it supplies just the torque required to keep their speeds equal.
 
 ```ts

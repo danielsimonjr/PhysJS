@@ -49,6 +49,7 @@ import {
   type SphericalLimits,
   type SteeringDrive,
 } from './settings';
+import { removeShaftGearbox } from './shaft-gearbox';
 import { removeShaftEngine } from './shaft-engine';
 import { removeTorqueConverter } from './torque-converter';
 import { removeClutch } from './clutch';
@@ -283,6 +284,9 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
 }
 
 function detachCouplings(world: World) {
+  for (const [id, t] of world.joints.shaftGearboxes ?? [])
+    if (t.ports.some((h) => h !== false && !world.joints.byHandle.has(h)))
+      removeShaftGearbox(world, id);
   for (const [id, t] of world.joints.shaftEngines ?? [])
     if (t.ports.some((h) => h !== false && !world.joints.byHandle.has(h)))
       removeShaftEngine(world, id);
@@ -833,6 +837,7 @@ export function getJointReaction(
     | 'clutch'
     | 'torqueConverter'
     | 'shaftEngine'
+    | 'shaftGearbox'
 ): { force: number[]; torque: number[] } {
   if (
     source !== undefined &&
@@ -843,6 +848,7 @@ export function getJointReaction(
     source !== 'clutch' &&
     source !== 'torqueConverter' &&
     source !== 'shaftEngine' &&
+    source !== 'shaftGearbox' &&
     source !== 'planetary'
   )
     throw new RangeError('unknown joint reaction source');

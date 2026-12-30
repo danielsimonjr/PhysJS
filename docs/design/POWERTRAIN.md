@@ -175,3 +175,77 @@ Peak absolute differences over every frame of the external traces, across rigid 
 | Moving block, converter | 648 | 0.00281 | 0.00828 | 0.00454 | 0.387 | 0.327 |
 
 All firing decisions agreed. The maximum opening difference was 0.000031. Differences grow near brake-induced overrun, where PhysJS releases fluid torque at synchronism. With the crank locked to a rotating block, PhysJS suppresses flow at zero relative pump speed. The native moving-block run still produced a 0.1171 N m pump load at frame 477. The model resolves mean shaft torques. Cylinder firing pulses, fuel and thermal dynamics, electrical starter supply and hydraulic shift control remain outside its scope. The wheel controller's `automatic` path is separate.
+
+## Stepped shaft gearboxes
+
+The [rigid automatic example](../../examples/shaft-gearbox.yaml) drives a three-speed transmission with a 44 N m engine. The [reduced example](../../examples/reduced-gearbox.json) puts the input and output on different mechanisms. Both let the input accelerate independently while the transmission opens, exchange angular momentum through a synchronizer and transmit the case reaction. They use the shaft solver and can share bearings with a converter, differential, engine or brake.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  applyTorque, getShaftGearboxState, loadScenario, setShaftEngine, step,
+} from '@danielsimonjr/physjs';
+
+const { world, bodies } = loadScenario(
+  readFileSync('examples/shaft-gearbox.yaml', 'utf8'), 'yaml'
+);
+for (let i = 0; i < 720; i++) {
+  const b = getShaftGearboxState(world, 'box');
+  setShaftEngine(world, 'motor', { throttle: i < 390 ? 1 : 0 });
+  const load = i >= 390 && i < 600 ? 105 : 0;
+  applyTorque(world, bodies.get('input')!, [-0.04 * b.speeds[0]!]);
+  applyTorque(world, bodies.get('output')!, [-0.45 * b.speeds[1]! - load]);
+  step(world, 1 / 120);
+  const next = getShaftGearboxState(world, 'box');
+  if (next.phase !== b.phase) console.log(i + 1, next.gear, next.target, next.phase);
+}
+```
+
+The example starts opening for upshifts at frames 81 and 202, and for downshifts at frames 483 and 534. The test load is a signed torque. It can drive the shafts backward through zero. For a passive service brake, connect a [clutch](TRANSMISSIONS.md#shaft-clutches-and-brakes) to ground instead.
+
+### Configuration and control
+
+Provide `shaftGearboxes` in a named scenario, in a multibody model or in a shared [shaft network](MULTIBODY.md#shaft-networks-across-mechanisms). Each entry requires an `id` and three distinct `ports` in **input, output, case** order. For a fixed case use `{ fixed: true }` on the last port. Each speed is relative to its own bearing support. Choose consistent axis directions and assign the inertias to the shafts.
+
+| Setting | Meaning |
+| --- | --- |
+| `gears` | Strictly decreasing positive input/output speed reductions for forward gears 1 through N. A reduction of 3.5 multiplies output torque by 3.5. |
+| `reverseRatio` | Optional positive magnitude for reverse. The internal reduction is negative. |
+| `selector` | `'auto'`, a forward gear number, 0 for neutral or −1 for reverse. Initially engaged in the selected gear or first for auto. Defaults to auto with shift bands and first otherwise. |
+| `shiftBands` | Required for automatic operation. One nonnegative [downshift, upshift] pair per forward gear in rad/s of input speed relative to the case. |
+| `torqueLimit`, `synchronizerTorque` | Positive input-referred capacities in N m. The synchronizer capacity cannot exceed the fully applied limit. |
+| `syncTolerance` | Speed mismatch allowed for handoff in rad/s, default 10⁻⁶. A small floating-point tolerance applies near zero. |
+| `releaseTime`, `neutralTime`, `engageTime` | Nonnegative opening, open and closing durations in seconds. Default zero. |
+| `minimumHold` | Minimum time in seconds after full engagement before an automatic selection. Default zero. |
+
+Control a rigid transmission with `setShaftGearbox(world, 'box', 2)` to request second gear, or `setShaftGearbox(world, 'box', 'auto')` to resume automatic operation. Named scenarios enable winding on the referenced joints. For programmatic assembly pass continuous-angle hinge or revolute handles to `addShaftGearbox`. Use `removeShaftGearbox` to detach a transmission. Removing a bearing detaches affected transmissions. Disabling a body suspends the shift and clears applied reactions.
+
+For one tree use `setMultibodyShaftGearbox(model, id, selector)` and `multibodyShaftGearboxState(model, id)`. Across trees use `setMultibodyShaftNetworkGearbox(network, id, selector)` and `multibodyShaftNetworkState(network).shaftGearboxes.get(id)`. Advance the reduced example with `stepScenarioReduced(scene, dt)`. Both JSON and YAML support the same settings.
+
+An automatic shift needs the current gear fully applied, the hold timer satisfied and slip inside the synchronization tolerance. A speed strictly above the upper band requests one higher gear. A speed strictly below the lower band requests one lower gear. For adjacent gears i and j the next downshift point divided by gⱼ must be lower than the previous upshift point divided by gᵢ. This preserves hysteresis at the output after the ratio changes.
+
+### What the phases do
+
+1. **Releasing** lowers the old gear's torque capacity linearly to zero.
+2. **Selecting** leaves the input and output uncoupled. No angular offset is saved.
+3. **Synchronizing** applies at most `synchronizerTorque` through the target reduction. It stays active until actual relative slip falls inside the tolerance. Opposing loads can prevent completion indefinitely.
+4. **Engaging** raises capacity from the synchronizer limit to the full limit. **Engaged** holds full capacity. The pack can still slip under overload.
+
+Each substep selects at most one ratio. Linear ramps use the exact mean capacity over the substep including any interval at the end of the ramp. The next phase begins at a sample boundary, so a timed phase can overrun by less than a substep. A neutral request releases immediately on the next solve. A new manual gear request during release or selection retargets that phase. During synchronization or engagement it opens the pack and returns to selection. Reverse can be requested while moving. Provide a direction interlock at the controls if needed.
+
+For reduction g, the friction row measures slip s = (ωᵢₙ − ωcase) − g (ωₒᵤₜ − ωcase). Its impulse λ is bounded by the current capacity times the step duration. It applies λ × [1, −g, g − 1] to the three ports. These impulses sum to zero including the case. The friction row uses the same constrained response as other loads and stops. In a free assembly with independent inertias the inverse effective inertia is 1/Iᵢₙ + g²/Iₒᵤₜ + (g − 1)²/Icase. A grounded port contributes zero inverse inertia.
+
+Read the sampled `gear`, pending `target`, signed `ratio`, `phase`, `phaseTime`, `selector`, `capacity`, `shiftCount`, `slipSpeed` and `slipWork` alongside port positions, speeds, torques and impulses. Gear 0 and slip 0 denote an open transmission. The counter counts changes of target, including neutral requests. The work estimate accumulates max(0, −λ (s₀ + s₁) / 2) in joules. It equals the kinetic energy lost in an isolated synchronization. Under applied loads or a change of slip direction within one step it is a trapezoidal estimate. There is no pack heating or wear feedback. A rigid reaction covers the last solver substep. A reduced reaction covers the complete accepted step. On a shared bearing `getJointReaction(world, handle, 'shaftGearbox')` isolates gearbox loads. As with a shaft engine, a rigid step uses a private world copy. Checkpoints preserve pending selections, phase time, slip work and reactions, including a partially completed shift.
+
+### Independent gearbox measurements
+
+The [native samples](../../functions/tests/fixtures/chrono-shaft-gearbox.csv) and [regressions](../../functions/tests/shaft-gearbox.test.ts) use Chrono 10.0.0 with one `ChShaftsThermalEngine`, four permanent `ChShaftsGearbox` idlers on a fixed support and four separate `ChShaftsClutch` packs. An independent host selector commands one pack at a time. The phase logic is a control experiment assembled from native components. The solver uses NSC, PSOR relaxation 1, tolerance 10⁻¹², at most 1600 iterations and 120 Hz integration.
+
+The native input inertia is 0.22 kg m². Four 0.04 kg m² idlers rotate at [3.5, 2, 1.2, −3] times output speed even with their packs open. The output inertia in the compact model is 2.4 + Σ Iₖ gₖ² = 3.4676 kg m². With output acceleration α, add α Σ Iₖ gₖ² to the raw native output torque and α Σ Iₖ gₖ (1 − gₖ) to the raw native case torque to compare the three-port readback. The tests also reconstruct the raw native reactions. This scalar inertia reduction assumes a stationary case. For a moving case, the model treats each supplied port inertia directly and omits the cross-inertia of separate idlers.
+
+| Native trajectory | Steps | Peak shaft speed error | Peak port torque error | Peak work error |
+| --- | ---: | ---: | ---: | ---: |
+| First to second, neutral, reverse and back to first | 320 | 2.54 × 10⁻¹² rad/s | 2.62 × 10⁻¹⁰ N m | 1.76 × 10⁻¹⁰ J |
+| Engine launch, two upshifts and two loaded downshifts | 720 | 1.68 × 10⁻¹² rad/s | 7.96 × 10⁻¹¹ N m | 1.04 × 10⁻¹⁰ J |
+
+These bounds cover every frame in separate TypeScript, Wasm and reduced runs. The selected gear, target and phase agreed throughout. The native manual and automatic runs accumulated 3568.12 and 343.38 J by the same work estimate. Separate analytical checks cover angular momentum, kinetic energy, direct drive, reversed torque and a free case. This lumped model omits tooth impacts, overlapping power shifts, hydraulic actuation and production shift calibration. The wheel controller's `automatic` settings remain independent.

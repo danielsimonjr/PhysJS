@@ -127,6 +127,7 @@ export function buildReduced(world: World, spec: ScenarioReduced): LoadedReduced
     'clutches',
     'torqueConverters',
     'shaftEngines',
+    'shaftGearboxes',
   ]);
   const { ports, ...devices } = s;
   const links = Object.fromEntries(

@@ -4,6 +4,7 @@ import type {
   ClutchRecord,
   TorqueConverterRecord,
   ShaftEngineRecord,
+  ShaftGearboxRecord,
   JointHandle,
   JointRecord,
   PlanetaryRecord,
@@ -14,10 +15,11 @@ import { wakeSlot } from '../dynamics/sleep';
 import { requireSlot } from '../world/handles';
 import { getJointCoordinate } from './joints';
 
-type Device = PlanetaryRecord | ClutchRecord | TorqueConverterRecord | ShaftEngineRecord;
+type Device =
+  PlanetaryRecord | ClutchRecord | TorqueConverterRecord | ShaftEngineRecord | ShaftGearboxRecord;
 
 export function shaftPorts<T extends string | number, P extends string | number>(
-  kind: 'planetary' | 'clutch' | 'torque converter' | 'shaft engine',
+  kind: 'planetary' | 'clutch' | 'torque converter' | 'shaft engine' | 'shaft gearbox',
   spec: { id: string; ports: readonly (T | { readonly fixed: true })[] },
   resolve: (id: T) => { port: P; position: number }
 ) {
@@ -72,6 +74,7 @@ export function activeClutch(c: ClutchRecord<unknown>) {
 }
 
 export function* shaftDevices(world: World) {
+  if (world.joints.shaftGearboxes) yield* world.joints.shaftGearboxes.values();
   if (world.joints.shaftEngines) yield* world.joints.shaftEngines.values();
   if (world.joints.torqueConverters) yield* world.joints.torqueConverters.values();
   if (world.joints.planetaries) yield* world.joints.planetaries.values();
@@ -101,29 +104,37 @@ export function resetBodyShafts(world: World, body: BodyHandle) {
   }
 }
 
+/** Channel names are part of saved bearing reactions. Keep each device's
+ * contribution separately so releasing it preserves the remaining loads. */
+export const shaftChannels = {
+  planetary: 'gears',
+  clutch: 'packs',
+  torqueConverter: 'converters',
+  shaftEngine: 'engines',
+  shaftGearbox: 'gearboxes',
+} as const;
+export type ShaftKind = keyof typeof shaftChannels;
+export type ShaftContributions<T> = Partial<Record<(typeof shaftChannels)[ShaftKind], T>>;
+
+function shaftKind(p: Device): ShaftKind {
+  if ('gears' in p) return 'shaftGearbox';
+  if ('torqueCurve' in p) return 'shaftEngine';
+  if ('limits' in p) return 'clutch';
+  if ('capacityFactor' in p) return 'torqueConverter';
+  return 'planetary';
+}
+
 export function wakeShafts(world: World, p: Device) {
-  const kind =
-    'torqueCurve' in p
-      ? 'shaftEngine'
-      : 'limits' in p
-        ? 'clutch'
-        : 'capacityFactor' in p
-          ? 'torqueConverter'
-          : 'planetary';
+  const kind = shaftKind(p),
+    key = shaftChannels[kind];
   for (const handle of p.ports) {
     const joint = handle === false ? undefined : world.joints.byHandle.get(handle);
     if (handle === false || !joint) continue;
     // Preserve independent bearing, motor and other transmission channels.
     const channel = joint.reaction?.[kind];
     if (joint.reaction && channel) {
-      const devices =
-        kind === 'shaftEngine'
-          ? joint.reaction.shaftEngine?.engines
-          : kind === 'clutch'
-            ? joint.reaction.clutch?.packs
-            : kind === 'torqueConverter'
-              ? joint.reaction.torqueConverter?.converters
-              : joint.reaction.planetary?.gears;
+      const map: ShaftContributions<ReadonlyMap<string, readonly number[]>> = channel;
+      const devices = map[key];
       const contribution = devices ? devices.get(p.id) : channel.torque;
       if (contribution) {
         const { [kind]: _, ...reaction } = joint.reaction;
@@ -140,13 +151,7 @@ export function wakeShafts(world: World, p: Device) {
               [kind]: {
                 ...channel,
                 torque: channel.torque.map(subtract),
-                ...(kind === 'shaftEngine'
-                  ? { engines: remaining }
-                  : kind === 'clutch'
-                    ? { packs: remaining }
-                    : kind === 'torqueConverter'
-                      ? { converters: remaining }
-                      : { gears: remaining }),
+                [key]: remaining,
               },
             },
           });

@@ -19,6 +19,7 @@ import { advanceOrientation, projectOrientation, sphericalError, swingTwist } fr
 import { cross, dot, unit } from '../collision/vector';
 import { tangents } from '../dynamics/solver';
 import { activeClutch } from '../joints/shafts';
+import { gearboxLoad, recordGearbox } from '../joints/shaft-gearbox';
 import { engineLoad, recordEngine } from '../joints/shaft-engine';
 import { converterLoad } from '../joints/torque-converter';
 import { clutchSlip, exchangeHeat } from '../joints/clutch-thermal';
@@ -231,6 +232,24 @@ function constraints(m: Multibody, h: number, accelerated: boolean) {
       upper: Math.max(0, -nominal),
       record(impulse) {
         for (const [i, factor] of coefficients.entries()) c.impulse[i]! += factor * impulse;
+      },
+    });
+  }
+  for (const b of m.shaftGearboxes ?? []) {
+    const load = gearboxLoad(b, (port) => m.velocity[m.links[port]!.dof]!, h);
+    const direction = new Array<number>(m.velocity.length).fill(0);
+    for (const [i, port] of b.ports.entries())
+      if (port !== false) direction[m.links[port]!.dof] = load.coefficients[i]!;
+    rows.push({
+      dof: 0,
+      direction,
+      compliance: 0,
+      target: 0,
+      lower: -load.bound,
+      upper: load.bound,
+      record(amount, velocity) {
+        const final = direction.reduce((s, x, i) => s + x * velocity[i]!, 0);
+        recordGearbox(b, load, amount, final);
       },
     });
   }
@@ -491,6 +510,7 @@ export function prepareGroupMotion(
           !!m.clutches?.some(activeClutch) ||
           !!m.torqueConverters?.length ||
           !!m.shaftEngines?.length ||
+          !!m.shaftGearboxes?.length ||
           !!m.planetaries?.length ||
           !!m.mimics?.length
       );
@@ -681,7 +701,13 @@ function trialReaction<T extends { impulse: Float64Array; force: Float64Array }>
 
 type Devices = Pick<
   Multibody,
-  'planetaries' | 'clutches' | 'torqueConverters' | 'shaftEngines' | 'mimics' | 'loops'
+  | 'planetaries'
+  | 'clutches'
+  | 'torqueConverters'
+  | 'shaftEngines'
+  | 'shaftGearboxes'
+  | 'mimics'
+  | 'loops'
 >;
 export function reactions(m: Devices) {
   return [
@@ -690,6 +716,7 @@ export function reactions(m: Devices) {
     ...(m.planetaries ?? []).flatMap((p) => (p.bearings ? [p, p.bearings] : [p])),
     ...(m.clutches ?? []),
     ...(m.torqueConverters ?? []),
+    ...(m.shaftGearboxes ?? []),
     ...(m.shaftEngines ?? []).flatMap((e) => [e, e.loads]),
   ];
 }
@@ -706,6 +733,12 @@ export function trialDevices(m: Devices) {
       clutches: m.clutches.map((c) => ({
         ...trialReaction(c),
         ...(c.thermal && { thermal: { ...c.thermal, state: c.thermal.state.slice() } }),
+      })),
+    }),
+    ...(m.shaftGearboxes && {
+      shaftGearboxes: m.shaftGearboxes.map((b) => ({
+        ...trialReaction(b),
+        state: b.state.slice(),
       })),
     }),
     ...(m.shaftEngines && {
@@ -761,6 +794,7 @@ export function prepareReactions(m: Devices, trial: Devices, dt: number) {
       loop.impulse.set(accepted[i]!.impulse);
       loop.force.set(accepted[i]!.force);
     }
+    m.shaftGearboxes?.forEach((b, i) => b.state.set(trial.shaftGearboxes![i]!.state));
     m.shaftEngines?.forEach((e, i) => e.state.set(trial.shaftEngines![i]!.state));
     m.clutches?.forEach((c, i) => {
       if (c.thermal) c.thermal.state.set(trial.clutches![i]!.thermal!.state);

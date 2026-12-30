@@ -276,6 +276,10 @@ export interface JointRecord {
     };
     /** Per-pack world torques keep other packs readable after a release. */
     readonly clutch?: JointReaction & { readonly packs?: ReadonlyMap<string, readonly number[]> };
+    /** Independent transmissions sharing these bearings. */
+    readonly shaftGearbox?: JointReaction & {
+      readonly gearboxes?: ReadonlyMap<string, readonly number[]>;
+    };
     /** Individual power units acting on the same bearings. */
     readonly shaftEngine?: JointReaction & {
       readonly engines?: ReadonlyMap<string, readonly number[]>;
@@ -378,6 +382,27 @@ export interface ShaftEngineRecord<Port = JointHandle> {
   readonly loads: { readonly impulse: Float64Array; readonly force: Float64Array };
 }
 
+/** Three-port, input-referred, finite-capacity stepped transmission. */
+export interface ShaftGearboxRecord<Port = JointHandle> {
+  readonly id: string;
+  readonly ports: readonly (Port | false)[];
+  readonly gears: readonly number[];
+  readonly reverseRatio?: number;
+  readonly shiftBands?: readonly (readonly [number, number])[];
+  readonly torqueLimit: number;
+  readonly synchronizerTorque: number;
+  readonly syncTolerance: number;
+  readonly releaseTime: number;
+  readonly neutralTime: number;
+  readonly engageTime: number;
+  readonly minimumHold: number;
+  selector: 'auto' | number;
+  /** Gear, requested gear, phase, phase time, capacity, change count and slip work. */
+  readonly state: Float64Array;
+  readonly impulse: Float64Array;
+  readonly force: Float64Array;
+}
+
 /** Joints of a world, keyed by handle. */
 export interface JointStore {
   /** Named three-port constraints on existing shaft joints. */
@@ -385,6 +410,7 @@ export interface JointStore {
   clutches?: Map<string, ClutchRecord>;
   torqueConverters?: Map<string, TorqueConverterRecord>;
   shaftEngines?: Map<string, ShaftEngineRecord>;
+  shaftGearboxes?: Map<string, ShaftGearboxRecord>;
   /** Next handle to hand out. */
   next: number;
   /** Live joints. */

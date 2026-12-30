@@ -6,6 +6,8 @@ export {
   multibodyTorqueConverterState,
   setMultibodyShaftEngine,
   multibodyShaftEngineState,
+  setMultibodyShaftGearbox,
+  multibodyShaftGearboxState,
   setMultibodySphericalDrive,
   type MultibodySphericalDrive,
   type Multibody,
@@ -77,6 +79,7 @@ export {
   multibodyShaftNetworkState,
   setMultibodyShaftClutch,
   setMultibodyShaftNetworkEngine,
+  setMultibodyShaftNetworkGearbox,
   type MultibodyShaftNetwork,
   type MultibodyShaftNetworkState,
 } from './scene-shafts';

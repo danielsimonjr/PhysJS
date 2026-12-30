@@ -345,6 +345,27 @@ Both engines produced equal and opposite velocities within 0.000001 m/s in the e
 
 For an independent geometry check, intersect a ball of radius 0.5 m at the origin with a box bounded below by (0.15, 0.1, 0.12) m and above by (1, 1, 1) m. Drop Z in 2D. At each X, integrate from Y = 0.1 to the circular boundary. In 3D use the interval from Z = 0.12 to `sqrt(0.25 − X² − Y²)`, discarding intervals with negative length. Integrate each coordinate as well and divide its first moment by the measure. Independent adaptive quadrature with SciPy 1.17.0 yielded 0.08782560151768 m² and 0.01460891900439 m³. PhysJS matched the measures within 10⁻¹² and the centroid coordinates within 10⁻⁹ m. The [tests](../../functions/tests/soft-recovery.test.ts) also verify the translation derivative by central differences, 1 µm caps, full immersion in a half-space, rigid angular velocity, axis locks and dominance.
 
+#### Patch reaction on a rigid support
+
+Use `surfaceContacts.recovery.rigidResponse` to select `'rapier-normal'` or `'rapier-gradient'` independently from `pairResponse`. The default is `'balanced'`. The two patch modes use signed distances to a finite ball, a half-space or a convex polytope. Cylinders, capsules and cones retain their balanced volume response. The patch applies the opposing resultant **and** the moment of the particle impulses about the rigid center of mass. The `rigidOverlaps` report covers that correction alone. Add the impulses in `surfaceContacts` when measuring the total reaction.
+
+After the pressure update, contact rows limit approach without a second correction for buried depth. In 2D the response uses supporting edge directions and the two ends of a segment across a disk tangent. An unbounded 3D plane uses the patch alone. This reproduces a measured difference on a support moving at 0.8 m/s. For a 3 mm overlap the narrow box's leading corners reach 0.8 m/s against a finite solid but only 0.051 to 0.103 m/s against the plane.
+
+The [rigid patch tests](../../functions/tests/soft-rigid-patch.test.ts) replay [768 single steps](../../functions/tests/fixtures/rapier-rigid-patch.csv) on each backend. They check all components of rigid velocity and spin, all soft velocities, the total linear reaction and free-body angular momentum. Use the preceding per-vertex controls with `overlapRigid` enabled. Replace the first shell by a fixed, moving or dynamic box or ball, or a fixed or moving half-space. Rigid mass equals the sum of the particle masses. The time step is 1/120 s. Test at 0.25 and 0.8 m/s on moving bodies.
+
+| Geometry | Samples within 0.000002 m/s and rad/s of Rapier JS 0.21.0 | Largest absolute component difference |
+| --- | ---: | ---: |
+| 2D, all shapes | 384 of 384 | 0.00000125 |
+| 3D half-space | 96 of 96 | 0.00000046 |
+| 3D box | 129 of 144 | 1.936 |
+| 3D ball | 139 of 144 | 0.251 |
+
+On a direct 3D mesh a sphere can touch several facets at one edge. Reject internal features when a smaller sphere projects into the adjacent triangle. For a common dominant particle keep the deepest sphere contact of each kind (vertex or face). Within each pair sweep deeper contacts first. These changes reduce the sphere cases outside tolerance from 23 to five. Embedded skins still use the full set of contacts.
+
+The 20 remaining differences occur on spatial side contacts and curved support features. Changing the number or order of those contacts can alter the torque even at fixed overlap volume. These measurements do not establish long-run stability or matching friction on rolling supports.
+
+The [rotated-surface controls](../../functions/tests/fixtures/rapier-sphere-sites.csv) add 192 three-dimensional trials. Rotate the soft box around X by 0.17 rad and use sphere radii 0.24, 0.35, 0.5 and 0.8 m. All 128 fixed and dynamic cases and 58 of the 64 moving support cases match within the same tolerance. The six remaining differences are below 0.22 m/s with a prescribed velocity of 0.7 m/s.
+
 ### Capsule, cylinder and cone measurements
 
 The [axial recovery tests](../../functions/tests/soft-axial-recovery.test.ts) reuse the moving box from the rigid probe, with `softGrid` counts of 2 on every axis, zero particle radius and zero edge and volume frequencies. Use a radius of 0.5 m and half-height of 0.25 m for each rigid shape. The independent Rapier JS 0.21.0 probes used the same soft descriptor and rigid masses as the box captures. Replace the cuboid by `ColliderDesc.capsule(0.25, 0.5)`, `cylinder(0.25, 0.5)` or `cone(0.25, 0.5)`. Place Rapier's cone at Y = 0.125 m to put its mass center at the origin. Use its measured principal moments [0.375, 0.6, 0.375] kg m² in PhysJS. For the symmetric cuts the first impulse passes through the center, so inertia does not affect those results.

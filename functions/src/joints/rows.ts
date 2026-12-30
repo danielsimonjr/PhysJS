@@ -7,6 +7,8 @@
  */
 
 import { alignment, pinRates } from './pin-bushing';
+import { nscJointRows } from './nsc-link';
+import type { NscContactOptions } from '../dynamics/nsc';
 import { orderedJoint, type OrderedResponse, type BoxDriveData } from '../dynamics/box-planar';
 import { bodyPose, directionToWorld, pointToWorld } from '../collision/pose';
 import { WeldPass, weldPass, type WeldResponse } from './weld-pass';
@@ -939,7 +941,11 @@ function enteringDamping(
 
 /** Sample velocity-dependent maps at the start of a step, before external
  * torques, cached contacts or another device perturb the shaft speeds. */
-export function prepareJointRows(world: World, dt: number): JointRowBuilder {
+export function prepareJointRows(
+  world: World,
+  dt: number,
+  nsc?: NscContactOptions
+): JointRowBuilder {
   let sampled: Map<JointHandle, PinSample> | undefined;
   for (const [handle, joint] of world.joints.byHandle) {
     const linearized = joint.pinBushing?.integration === 'linearized';
@@ -978,6 +984,7 @@ export function prepareJointRows(world: World, dt: number): JointRowBuilder {
       );
   }
   if (
+    !nsc?.joints?.size &&
     !world.joints.torqueConverters?.size &&
     !slips &&
     !sampled &&
@@ -1022,7 +1029,8 @@ export function prepareJointRows(world: World, dt: number): JointRowBuilder {
       slips,
       engines,
       gearboxes,
-      sampled
+      sampled,
+      nsc
     );
 }
 
@@ -1038,7 +1046,8 @@ function jointRows(
   slips?: ReadonlyMap<string, number>,
   engines?: ReadonlyMap<string, ReturnType<typeof engineLoad>>,
   gearboxes?: ReadonlyMap<string, ReturnType<typeof gearboxLoad>>,
-  sampled?: ReadonlyMap<JointHandle, PinSample>
+  sampled?: ReadonlyMap<JointHandle, PinSample>,
+  nsc?: NscContactOptions
 ) {
   let welds: WeldPass | undefined;
   const relaxed: { row: Row; mass: number }[] = [];
@@ -1312,13 +1321,20 @@ function jointRows(
       return;
     }
     const motor = driveRows(a, b);
-    const linear =
+    const projection = nsc?.joints?.get(handle);
+    const marker =
+      projection && nsc
+        ? nscJointRows(joint, a, b, dt, projection, nsc, !!deferCorrection)
+        : undefined;
+    const linear: Row[] =
+      marker?.linear ??
       motor?.linear ??
       (drive && joint.pogo
         ? pogoRows(joint, a, b, dt, drive)
         : LINEAR_ROWS[modes.linear](scheduled, a, b, dt, ramp ? 1 : beta, spatial, drive));
     const angular =
       motor?.angular ?? ANGULAR_ROWS[modes.angular](joint, a, b, dt, beta, spatial, drive);
+    if (marker) angular.splice(0, marker.angular.length, ...marker.angular);
     const pogoVelocity =
       ordered && joint.pogo ? (linear[0]?.target ?? joint.pogo.velocity) : undefined;
     const sample = sampled?.get(handle);
@@ -1472,11 +1488,11 @@ function jointRows(
         joint.angularSpring || joint.linearSpring ? rebuild : undefined
       );
     } else {
-      if (joint.trackPin && linear.length === 3 && angular.length === 2) {
+      if (!marker && joint.trackPin && linear.length === 3 && angular.length === 2) {
         const n = rotate(a.rotation, joint.localAxisA).map(Math.abs);
         linear[0]!.trackPinAxis = n.indexOf(Math.max(...n));
       }
-      if (joint.trackIdler !== undefined) {
+      if (!marker && joint.trackIdler !== undefined) {
         const idler =
           joint.trackIdler === true
             ? joint.type === 'hinge'

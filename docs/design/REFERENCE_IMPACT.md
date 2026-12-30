@@ -131,3 +131,43 @@ The [native controls](../../functions/tests/fixtures/chrono-nsc-spin.json) use t
 The controls include a moving 6 kg sphere, tilted contacts, finite sweeps at relaxation factors 0.75, 1 and 1.2, and sliding. A separate six-step run changes both materials on a loaded pair at 10 m/s² gravity and reverses the input spin. Reducing the spinning length from 10 µm to exactly zero changes the measured output from 1.999987 to approximately 0 rad/s for a 2 rad/s input. The diagnostic stays within 0.000961 rad/s on this sequence. A TypeScript checkpoint before the zero crossing replays exactly in Wasm.
 
 The diagnostic reproduces the measured axial discontinuity only. Normal loads and transverse rolling remain subject to PhysJS constraints. For example, after a 1 mm overlap impact at 1 m/s with no sliding friction, Chrono gives about 0.04537 N m s of rolling impulse against 14.99983 N s of normal impulse. A 3 mm bound permits about 0.04500 N m s. PhysJS retains that bound. These tests cover isotropic spheres, with no guarantee of matching anisotropic inertia, interacting patches or native solver ordering.
+
+### Joint rows in the same NSC sweep
+
+Select individual rigid joints with `nscContact.joints`. Each selected joint contributes scalar equations visited in anchor, tilt, drive and stop order. Both bodies can move. Unselected joints retain their ordinary constraints and block solvers.
+
+```ts
+import {
+  addBody, addJoint, createWorld, step,
+  type JointHandle, type NscJointOptions,
+} from '@danielsimonjr/physjs';
+
+const w = createWorld({ dims: 3, solver: { iterations: 60, warmStart: false } });
+const bodyA = addBody(w, { type: 'static' });
+const bodyB = addBody(w, {
+  type: 'dynamic', position: [0.3, 0, 0], mass: 2, inertia: [0.2, 0.2, 0.2],
+});
+const h = addJoint(w, {
+  type: 'hinge', bodyA, bodyB, anchorA: [0, 0, 0], axis: [0, 0, 1],
+});
+const joints = new Map<JointHandle, NscJointOptions>();
+joints.set(h, { model: 'lock', frameA: [1, 0, 0, 0] });
+step(w, 0.002, { nscContact: { joints, maxRecoverySpeed: 0.6, omega: 1 } });
+```
+
+- `'lock'` accepts spherical and hinge joints. It projects the anchor offset on A's rotating marker axes, with the force on both bodies applied at B's anchor. Differentiating the rotating axes gives this common lever point even when the anchors are split. A hinge adds two components of the vector part of its relative unit quaternion, measured in the marker's XY plane.
+- `'direction'` accepts hinges and universals. Its first three equations use the world XYZ anchor differences, with forces applied at the respective anchors. A separated pair can therefore receive a net moment. A hinge projects B's two rotating tangents onto A's shaft axis. A universal keeps its two journals perpendicular using their dot product.
+- `frameA` is an optional unit quaternion in A's local coordinates, scalar first. The spherical default is A's body frame. The hinge marker Z must agree with A's local hinge axis. By default X is the normalized projection of body X onto its normal plane, using body Y when the absolute local X component of the axis is at least 0.9. Y completes the right-handed frame. A universal uses its joint axes and rejects a separate marker.
+- For each scalar residual $C$ use the target $-C/h$ clamped symmetrically by `maxRecoverySpeed`. The units are m/s for offsets and inverse seconds for the dimensionless angular equations. The limit is per equation. For example, at 0.2 rad tilt and a cap of 0.6, the lock and direction equations yield 1.206 and 0.612 rad/s respectively for an isolated isotropic rotor. Each row uses its actual inverse effective mass with relaxation `omega`. The world's usual joint correction fraction is bypassed on these rows.
+- Singular starts have a bounded geometric fallback. At hinge swing of 60 degrees or more, use the shortest rotation between shaft axes. At universal departures of 60 degrees or more from perpendicular, use a normalized cross axis and the angular residual. These safeguards can differ from Chrono at large misalignments. Drive, spring and stop rows about the free coordinate retain their PhysJS timing and effort bounds.
+
+Pass the map again after restoring a snapshot and remove entries for broken or deleted joints. Stale handles, compliant anchor settings, soft pin bushings and a simultaneous `jointResponse` on the same handle are rejected. Finite budgets are sensitive to the frame axes, equation order and contact set. Joint islands always use the full sweep budget.
+
+The [40 native measurements](../../functions/tests/fixtures/chrono-nsc-links.json) use Chrono 10.0.0 NSC, no gravity, cold PSOR, a 2 ms step and tolerance 1e−14. The first 32 cover `ChLinkLockSpherical`, `ChLinkLockRevolute`, `ChLinkRevolute` and `ChLinkUniversal` with a fixed or moving A. Chrono initializes each link with B first and A second. The cases vary offset, marker rotation, lever arm, angular speed, relaxation (0.85 to 1.15), recovery cap and budget (1 to 90 sweeps). The final eight constrain a 10 kg, 0.2 m sphere with a lock revolute against a floor with friction 0.4, at 0.4 mm overlap or 0.15 mm clearance. Bullet uses a 10 × 2 × 10 m box and PhysJS a half-space. Both use a combined 4 mm envelope and zero restitution.
+
+| Largest absolute component difference | Ordinary joints, m/s | Selected joints, m/s | Ordinary joints, rad/s | Selected joints, rad/s |
+| --- | ---: | ---: | ---: | ---: |
+| 32 isolated steps | 2.716 | 2.67 × 10⁻¹⁵ | 49.39 | 1.28 × 10⁻¹⁴ |
+| 8 steps with floor contact | 0.299 | 5.49 × 10⁻⁶ | 1.906 | 3.39 × 10⁻⁵ |
+
+Both columns use the same NSC contact option. The largest isolated differences include deliberate large initial displacements that engage recovery clipping. [Public checks](../../functions/tests/nsc-links.test.ts) cover TypeScript and Wasm, paired momentum, torque limits, singular starts and rollback on invalid inputs. See [loaded belt closure](TRACKS.md#measured-pin-constraints) for a longer comparison.

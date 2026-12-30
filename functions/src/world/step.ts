@@ -373,7 +373,7 @@ export function beginStep(
     collision.selected ?? selectContacts(world, detection, hooks);
   const results: SolvedContact[] | undefined = hooks?.postSolve ? [] : undefined;
   startTargets(world, dt);
-  const jointRows = prepareJointRows(world, dt);
+  const jointRows = prepareJointRows(world, dt, hooks?.nscContact);
   if (!collision.selected) coolDetachedClutches(world, dt);
   applySpringLoads(world);
   const nsc = hooks?.nscContact ? prepareNsc(world, solving, hooks.nscContact) : undefined;

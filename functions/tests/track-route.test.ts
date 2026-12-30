@@ -14,6 +14,7 @@ import {
   createWorld,
   getArticulatedTrackState,
   getAngularVelocity,
+  getJoint,
   getLinearVelocity,
   getMass,
   getPosition,
@@ -24,6 +25,8 @@ import {
   step,
   stepTrackDrive,
   worldPoint,
+  type NscJointOptions,
+  type JointHandle,
   type SolvedContact,
   type TrackRoute,
 } from '../src/index';
@@ -125,7 +128,7 @@ const route: TrackRoute = {
   shoeInertia: [0.004, 0.014, 0.011],
 };
 const track = { ...rest, pitch, teeth, center: [0, 0, -distance / 2] };
-function rig() {
+function rig(left: TrackRoute = route, right: TrackRoute = route) {
   const w = createWorld({ ...compact.world, dims: 3, solver: { iterations: 6 } });
   const chassis = addBody(w, { ...compact.chassis, type: 'dynamic' });
   const ground = addBody(w, { type: 'kinematic-velocity', linearVelocity: [0.5, 0, -0.6] });
@@ -138,7 +141,7 @@ function rig() {
   const d = createTrackDrive(w, chassis, {
     ...compact.drive,
     track,
-    routes: { left: route, right: route },
+    routes: { left, right },
   });
   return { w, chassis, ground, d, load };
 }
@@ -237,6 +240,9 @@ it('rejects clipped, reversed and misplaced paths before publishing either belt 
   ).toThrow('rollers overlap');
   expect(checksum(w)).toBe(h);
   for (const invalid of [
+    { ...route, sphericalPin: -1 },
+    { ...route, sphericalPin: pins.length },
+    { ...route, sphericalPin: 1.5 },
     { ...route, pins: pins.slice(1) },
     { ...route, pins: pins.slice().reverse() },
     { ...route, idler: { ...route.idler, center: [0, 3] } },
@@ -251,6 +257,19 @@ it('rejects clipped, reversed and misplaced paths before publishing either belt 
         routes: { left: route, right: invalid },
       })
     ).toThrow();
+    expect(checksum(w)).toBe(h);
+  }
+  for (const conflict of [
+    { pinBending: { stiffness: 1, damping: 0 } },
+    { pinBushing: { stiffness: 20, damping: 5, tiltStiffness: 10, tiltDamping: 2 } },
+  ]) {
+    expect(() =>
+      createArticulatedTrack(w, chassis, {
+        ...track,
+        ...conflict,
+        route: { ...route, sphericalPin: 0 },
+      })
+    ).toThrow('sphericalPin');
     expect(checksum(w)).toBe(h);
   }
   const r = rig();
@@ -269,3 +288,60 @@ it('rejects clipped, reversed and misplaced paths before publishing either belt 
   ).toThrow('after solve');
   expect(snapshot(r.w)).toEqual(s);
 }, 30000);
+
+it('closes both belts with a ball and a cross, preserving NSC loads and surface moments through replay', () => {
+  const { w, d, chassis, ground } = rig(
+    { ...route, sphericalPin: 0 },
+    { ...route, sphericalPin: pins.length - 1 }
+  );
+  const joints = new Map<JointHandle, NscJointOptions>();
+  for (const [belt, start] of [
+    [d.left, 0],
+    [d.right, pins.length - 1],
+  ] as const) {
+    expect(belt.pins).toHaveLength(pins.length);
+    for (const [i, h] of belt.pins.entries()) {
+      const kind =
+        i === start ? 'spherical' : i === (start + 1) % pins.length ? 'universal' : 'hinge';
+      expect(getJoint(w, h)?.type).toEqual(kind);
+      joints.set(h, kind === 'universal' ? { model: 'direction' } : { model: 'lock' });
+    }
+    expect(getArticulatedTrackState(w, belt).maxPinGap).toBeLessThan(1e-12);
+  }
+  const dt = 0.002,
+    start = snapshot(w);
+  const nscContact = { joints };
+  const command = { torque: 12, steering: 0.25 };
+  const contacts: SolvedContact[] = [];
+  applyTrackDrive(w, d, command);
+  step(w, dt, { nscContact, postSolve: (r) => contacts.push(r) });
+  const result = measureTrackDrive(w, d, [ground], contacts, dt);
+  const end = checksum(w);
+  expect(result.left.load).toBeGreaterThan(0);
+  expect(result.right.load).toBeGreaterThan(0);
+  const selected = contacts.find(
+    (p) =>
+      p.normalImpulse > 0 &&
+      ((p.contact.bodyA === ground && d.left.shoes.includes(p.contact.bodyB)) ||
+        (p.contact.bodyB === ground && d.left.shoes.includes(p.contact.bodyA)))
+  )!;
+  const single = measureTrackDrive(w, d, [ground], [selected], dt).left;
+  const shoe = selected.contact.bodyA === ground ? selected.pointB! : selected.pointA!;
+  const arm = shoe.map((x, k) => x - getPosition(w, chassis)[k]!);
+  for (let k = 0; k < 3; ++k) {
+    const a = (k + 1) % 3,
+      b = (k + 2) % 3;
+    expect(single.center![k]).toBeCloseTo(shoe[k]!, 11);
+    expect(single.torque[k]).toBeCloseTo(
+      arm[a]! * single.force[b]! - arm[b]! * single.force[a]!,
+      9
+    );
+  }
+  restore(w, start);
+  const replay = stepTrackDrive(w, d, command, dt, {
+    terrain: [ground],
+    advance: (view, h, hooks) => wasm(view, h, { ...hooks, nscContact }),
+  });
+  expect(replay).toEqual(result);
+  expect(checksum(w)).toBe(end);
+}, 60000);

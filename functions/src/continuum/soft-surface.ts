@@ -34,6 +34,8 @@ export interface SoftRecoveryOptions {
   /** Closed soft pairs only. Rapier modes distribute a clipped patch to its
    * vertices and can impart a net impulse. Default balanced. */
   readonly pairResponse?: 'balanced' | 'rapier-normal' | 'rapier-gradient';
+  /** Patch response for solid planes, balls and convex polytopes. Default balanced. */
+  readonly rigidResponse?: 'balanced' | 'rapier-normal' | 'rapier-gradient';
   /** Bias cap in m/s for the Rapier pair modes. Default 3. */
   readonly maxPatchSpeed?: number;
   /** Also recover against supported solid rigid colliders. Default true. */
@@ -55,23 +57,30 @@ function recoveryOptions(value?: boolean | SoftRecoveryOptions) {
     'selfStandDown',
     'rigid',
     'pairResponse',
+    'rigidResponse',
     'maxPatchSpeed',
   ]);
   const { pace = 0.5, correction = 0.2, selfStandDown = true, rigid = true } = options;
-  const { pairResponse = 'balanced', maxPatchSpeed = 3 } = options;
+  const { pairResponse = 'balanced', rigidResponse = 'balanced', maxPatchSpeed = 3 } = options;
   if (
     pairResponse !== 'balanced' &&
     pairResponse !== 'rapier-normal' &&
     pairResponse !== 'rapier-gradient'
   )
     throw new RangeError('unknown soft pair response');
+  if (
+    rigidResponse !== 'balanced' &&
+    rigidResponse !== 'rapier-normal' &&
+    rigidResponse !== 'rapier-gradient'
+  )
+    throw new RangeError('unknown rigid patch response');
   scalar('maxPatchSpeed', maxPatchSpeed, 'nonNegative');
   scalar('pace', pace);
   scalar('correction', correction);
   if (correction > 1) throw new RangeError('correction cannot exceed one');
   if (typeof selfStandDown !== 'boolean') throw new TypeError('expected boolean selfStandDown');
   if (typeof rigid !== 'boolean') throw new TypeError('expected boolean rigid');
-  return { pace, correction, selfStandDown, rigid, pairResponse, maxPatchSpeed };
+  return { pace, correction, selfStandDown, rigid, pairResponse, rigidResponse, maxPatchSpeed };
 }
 
 /** Input controls for contact with a soft surface. */
@@ -321,6 +330,8 @@ export function eligibleSurface(f: MovingFacet, c: ColliderRecord) {
 
 /** Query hit on a deformable surface. */
 export interface SurfaceHit extends SurfacePoint {
+  /** Only constrain approach after the patch corrects penetration. */
+  readonly velocityOnly?: boolean;
   /** Moment arm in the predicted contact configuration. */
   readonly lever: number[];
   readonly speed: number;
@@ -339,7 +350,8 @@ function* samples(
   motion: Motion,
   skin: number,
   margin: number,
-  planar: boolean
+  planar: boolean,
+  approach?: number[]
 ) {
   const plane = isHalfSpace(motion.shape);
   for (let i = 0; i < (plane ? start.length : 1); i++) {
@@ -360,8 +372,36 @@ function* samples(
       if (!unit(x.length === 2 ? sub(x[1]!, x[0]!) : facetNormal(x, []))) continue;
     }
     const normal = near.normal;
+    // A planar patch already resolves transverse penetration. Retain
+    // approaching edge supports along the exit direction only.
+    if (
+      approach &&
+      (fraction ||
+        near.separation > skin + tolerance ||
+        (planar && dot(normal, approach) <= tolerance))
+    )
+      continue;
     const limit = skin + (fraction ? tolerance : margin);
     for (const p of manifoldPoints(a, b, near, limit)) {
+      // A disk touching the interior of a planar segment constrains
+      // both ends against the supporting line of its tangent.
+      if (approach && motion.shape.type === 'circle' && !fraction && p.depth > 0) {
+        const edge = unit(sub(start[1]!, start[0]!));
+        if (!edge || Math.abs(dot(edge, normal)) > tolerance) continue;
+        for (const [j, point] of start.entries()) {
+          yield {
+            hit,
+            point,
+            normal,
+            fraction,
+            weights: j === 0 ? [1, 0] : [0, 1],
+            lever: sub(point, center),
+            travel: 0,
+            depth: p.depth + skin,
+          };
+        }
+        continue;
+      }
       const witness = add(p.position, scale(normal, p.depth / 2));
       const weights = plane
         ? start.map((_, j) => (j === i ? 1 : 0))
@@ -507,7 +547,8 @@ export function surfaceHits(
   facets: Iterable<MovingFacet> = movingFacets(world, bodies, dt, options),
   recovery?: {
     visit(h: ColliderHandle, c: ColliderRecord, motion: Motion, box?: Aabb): void;
-    skip(f: MovingFacet, h: ColliderHandle): boolean;
+    ghost(f: MovingFacet, weights: readonly number[], center: readonly number[]): boolean;
+    response(f: MovingFacet, h: ColliderHandle): 'skip' | number[] | undefined;
   }
 ): SurfaceHit[] {
   const hits: SurfaceHit[] = [];
@@ -543,6 +584,7 @@ export function surfaceHits(
   }
   if (!motions.size) return hits;
   const shared = new Map<string, SurfaceHit[]>();
+  const sphereSites = new Map<string, Map<number, number>>();
   for (const f of facets) {
     const { vertices, start, moves, box } = f;
     const candidates = tree.query(box);
@@ -550,7 +592,8 @@ export function surfaceHits(
     if (!candidates.length) continue;
     for (const collider of candidates) {
       const c = world.colliders.byHandle.get(collider)!;
-      if (recovery?.skip(f, collider) || !eligibleSurface(f, c)) continue;
+      const response = recovery?.response(f, collider);
+      if (response === 'skip' || !eligibleSurface(f, c)) continue;
       const skin = f.radius + (c.contactSkin ?? 0);
       for (const sample of samples(
         start,
@@ -558,12 +601,22 @@ export function surfaceHits(
         motions.get(collider)!,
         skin,
         margin,
-        world.dims === 2
+        world.dims === 2,
+        response
       )) {
         const { hit, point, normal, weights, travel } = sample;
         if (!acceptSurfaceContact(contactFaces(world, c), hit.b, hit.near, false)) continue;
+        if (
+          response &&
+          c.shape.type === 'sphere' &&
+          !f.mesh &&
+          c.shape.radius < length(sub(start[0]!, start[1]!)) &&
+          recovery?.ghost(f, weights, motions.get(collider)!.pose.position)
+        )
+          continue;
         const record = {
           ...location(f, weights, point),
+          ...(response && { velocityOnly: true }),
           collider,
           rigidBody: c.body,
           normal,
@@ -574,7 +627,28 @@ export function surfaceHits(
         };
         // An edge or vertex shared by several faces has only one reaction.
         const active = vertices.filter((_, i) => weights[i]! > tolerance);
-        if (active.length < vertices.length) {
+        if (response && c.shape.type === 'sphere' && !f.mesh) {
+          // A sphere has a single smooth feature. Keep the deepest
+          // contact per dominant support. A replaced site retains its
+          // place in the sweep, just like a retained manifold.
+          let leader = 0;
+          for (const [i, w] of weights.entries())
+            if (Math.fround(w) >= Math.fround(weights[leader]!)) leader = i;
+          const pair = collider + ':' + f.body;
+          let sites = sphereSites.get(pair);
+          if (!sites) {
+            sites = new Map();
+            sphereSites.set(pair, sites);
+          }
+          const node = vertices[leader]!;
+          const key = weights[leader]! > 0.999 ? node : ~node;
+          const slot = sites.get(key);
+          if (slot !== undefined) {
+            if (Math.fround(record.depth) > Math.fround(hits[slot]!.depth)) hits[slot] = record;
+            continue;
+          }
+          sites.set(key, hits.length);
+        } else if (active.length < vertices.length) {
           // Display seams can duplicate mesh vertices while representing
           // the same physical point. Match on positive particle supports.
           const ids = record.nodes.filter((_, i) => record.weights[i]! > tolerance);
@@ -600,6 +674,16 @@ export function surfaceHits(
         wakeBody(world, c.body);
       }
     }
+  }
+  // Sweep deeper sphere contacts first. Sort only within each pair so
+  // unrelated contacts retain their insertion order and report indices.
+  for (const sites of sphereSites.values()) {
+    if (sites.size < 2) continue;
+    const slots = Array.from(sites.values());
+    const sorted = slots
+      .map((i) => hits[i]!)
+      .sort((a, b) => Math.fround(b.depth) - Math.fround(a.depth) || b.face - a.face);
+    for (const [i, j] of slots.entries()) hits[j] = sorted[i]!;
   }
   return hits;
 }

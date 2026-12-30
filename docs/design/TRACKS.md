@@ -646,6 +646,66 @@ Separate the points that are still apart when the contacts are generated from th
 
 At 500 Hz, increasing the native sweep budget changed the contribution across gaps by +5.425 kN s. The contribution at closed points changed by −0.185 kN s and remained negative. The positive-gap share of support stayed near 89%. The sign of thrust depends on how those points exchange tangential impulse, even with a similar amount of support. Both native 500 Hz runs repeated all 32,500 fields exactly when instrumented. The positive-gap impulses identify where the turn differs, but a sum over changing contacts cannot distinguish changes in slip caused by brakes, shoe alignment or unresolved constraints.
 
+#### Measured pin constraints
+
+Routed single-pin belts can close a loop with a spherical joint at the outgoing pin of shoe `route.sphericalPin` and a universal at the next pin. Number shoes from zero. The last shoe wraps to the first. The cross has one journal along the chassis X axis on the preceding shoe and a second on the following shoe along the preceding shoe's initial Y normal. Releasing two tilt constraints at the ball and one at the cross removes three redundant equations in the initially planar assembly. This option requires rigid pins without bushings or bending springs. Omitting it preserves the all-hinge chain and grouped pin solve.
+
+The Chrono Vehicle 10.0.0 M113 single-pin assembly has exactly this layout, starting at shoe zero on each belt. A live inspection of all 127 pin pairs found 123 `ChLinkLockRevolute`, two `ChLinkLockSpherical` and two `ChLinkUniversal` links. The 63 and 64 station routes recover every anchor and both marker orientations to within 10⁻⁸ in metres and quaternion components, allowing opposite quaternion signs.
+
+To use [scalar NSC rows](REFERENCE_IMPACT.md#joint-rows-in-the-same-nsc-sweep) on the pins, put `"sphericalPin": 0` on both routes before creating the drive. The following example assumes the upright chassis orientation in the [routed vehicle](../../examples/articulated-track-routed.json) and uses the measured frame directions. Construct the map at assembly, while both spherical markers coincide with the native world axes. Reuse it at every step including after a checkpoint. Omit handles for removed pins.
+
+```ts
+import {
+  getJoint, getRotation, step, stepTrackDrive,
+  type JointHandle, type NscJointOptions,
+} from '@danielsimonjr/physjs';
+
+const joints = new Map<JointHandle, NscJointOptions>();
+for (const h of [...drive.left.pins, ...drive.right.pins]) {
+  const joint = getJoint(world, h)!;
+  if (joint.type === 'universal') joints.set(h, { model: 'direction' });
+  else if (joint.type === 'spherical') {
+    const [w, x, y, z] = getRotation(world, joint.bodyA);
+    // Inverse shoe rotation times [0.5, -0.5, 0.5, 0.5].
+    const frameA = [
+      (w - x + y + z) / 2,
+      (-w - x - y + z) / 2,
+      (w + x - y + z) / 2,
+      (w - x - y - z) / 2,
+    ];
+    joints.set(h, { model: 'lock', frameA });
+  } else {
+    joints.set(h, { model: 'lock', frameA: [Math.SQRT1_2, 0, Math.SQRT1_2, 0] });
+  }
+}
+const nscContact = { joints, tolerance: 1e-10, bouncePhase: 'free' as const };
+const result = stepTrackDrive(world, drive, command, 0.002, {
+  terrain: [floor],
+  advance: (w, h, hooks) => step(w, h, { ...hooks, nscContact }),
+});
+```
+
+The contact report now uses the surface witness on the shoe when evaluating its moment and pressure centre, and evaluates the relative velocity at both surface points. Ordinary shared-point reports still use the contact midpoint.
+
+##### Loaded 500 Hz comparison
+
+Keep the above 60-sweep, cold-start NSC profile, including pocket contacts, the five measured boxes on each shoe and sampled brakes. The scalar run changes both closure topology and projection on the pins. All other joints keep their PhysJS treatment. For each completed pose measure each pin's anchor separation, then take the maximum over pins and time. The RMS columns give the largest per-step quadratic mean across all 127 pairs.
+
+| Phase | Chrono peak gap (mm) | PhysJS scalar peak gap (mm) | Chrono RMS (mm) | PhysJS scalar RMS (mm) |
+| --- | ---: | ---: | ---: | ---: |
+| Settle | 10.422 | 8.747 | 1.543 | 1.279 |
+| Straight | 1.033 | 1.121 | 0.364 | 0.340 |
+| Powered turn | 1.093 | 1.088 | 0.367 | 0.333 |
+| Brake | 0.998 | 7.147 | 0.331 | 0.714 |
+
+| Assembly | Travel at 1 s (m) | Speed at 1 s (m/s) | Yaw at 1 s (mrad) | Turn impulse (kN s) | Brake impulse (kN s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chrono Vehicle | 0.4328 | −0.1430 | −8.818 | −4.829 | −7.385 |
+| PhysJS grouped hinges | 0.8846 | 0.5624 | −5.270 | +4.289 | −13.829 |
+| PhysJS scalar pins and measured closure | 0.8620 | 0.5908 | −6.657 | +4.407 | −13.015 |
+
+The peak turning gaps agree within 0.006 mm while the forward impulses have opposite signs. Across positive gaps the scalar run received 66.07% of the turn support and +3.816 kN s forward impulse. Closed points contributed +0.591 kN s. During full braking the maximum closure gap grew to 7.1 times the native value. The scalar profile reduced the total travel discrepancy by 22.6 mm, but the peak speed discrepancy grew from 1.198 to 1.210 m/s and peak yaw discrepancy from 5.83 to 6.03 mrad. Linear momentum balance held to 6.3 × 10⁻¹⁰ N s in the scalar run. Restoring the TypeScript checkpoint at 0.5 s in Wasm repeated all 650 trajectory fields over the next ten steps exactly. Collision point selection, coordinate order on world-axis rows, shoe motion, suspension and brake dynamics remain different. Matching individual link equations and the seam alone does not reproduce native traction.
+
 ### Spring-mounted road wheels and idler
 
 The default rigid axles use hinges. Set `roadSuspension` to mount each road wheel on its own spring, or `idlerTensioner` to let the front idler move along the track. These options are independent. Each mount uses a 3D wheel joint with fixed steering and free spin about local +X. Its implicit spring, travel stops and bearing reactions participate in the same solver sweeps as the pins and contacts. No intermediate carrier mass or separate suspension update is needed.

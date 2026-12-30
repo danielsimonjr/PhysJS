@@ -9,6 +9,9 @@ import type { ArticulatedTrackOptions } from './articulated-track';
 export interface TrackRoute {
   /** Ordered hinge centres following the bottom run in −Z. Omit the duplicate closing point. */
   readonly pins: readonly NumericInput[];
+  /** Replace this outgoing hinge by a ball joint and the next by a universal.
+   * Both retain their anchors. Indices start at shoe zero and wrap around the belt. */
+  readonly sphericalPin?: number;
   /** Ignore contacts among the roller proxies. Shoe, terrain and obstacle collisions remain live. */
   readonly filterWheels?: boolean;
   /** Optional compound tread, backing and guide surfaces on a pocket-driven belt.
@@ -139,6 +142,7 @@ export function trackRoute(o: RoutedTrackOptions) {
   const route = o.route;
   fields('track route', route, [
     'pins',
+    'sphericalPin',
     'surfaces',
     'sprocket',
     'idler',
@@ -216,6 +220,13 @@ export function trackRoute(o: RoutedTrackOptions) {
     inertia: moments(route.road.inertia),
   };
   const pins = Array.from(route.pins, station);
+  const { sphericalPin } = route;
+  if (sphericalPin !== undefined) {
+    if (!Number.isSafeInteger(sphericalPin) || sphericalPin < 0 || sphericalPin >= pins.length)
+      throw new RangeError('sphericalPin must select a shoe in the route');
+    if (o.pinBushing !== undefined || o.pinBending !== undefined)
+      throw new RangeError('sphericalPin requires rigid pins without bending springs or bushings');
+  }
   const pitch = scalar('pitch', o.pitch);
   let area = 0;
   for (let i = 0; i < pins.length; i++) {
@@ -254,6 +265,7 @@ export function trackRoute(o: RoutedTrackOptions) {
     idler,
     road,
     pins,
+    sphericalPin,
     filterWheels: route.filterWheels,
     surfaces: contactSurfaces(o),
     shoeInertia: moments(route.shoeInertia),

@@ -125,19 +125,19 @@ export function measureTrackDrive(
       if (!sign) continue;
       const j = scale(r.impulse, sign);
       impulse = add(impulse, j);
-      moment = add(moment, cross(sub(r.position, pose.position), j));
+      const a = r.pointA ?? r.position,
+        b = r.pointB ?? r.position;
+      const shoe = sign === 1 ? b : a;
+      moment = add(moment, cross(sub(shoe, pose.position), j));
       if (r.angularImpulse) moment = add(moment, scale(r.angularImpulse, sign));
       const n = r.normalImpulse;
       if (!(n > 0)) continue;
-      const relative = scale(
-        sub(velocityAtPoint(w, bodyB, r.position), velocityAtPoint(w, bodyA, r.position)),
-        sign
-      );
+      const relative = scale(sub(velocityAtPoint(w, bodyB, b), velocityAtPoint(w, bodyA, a)), sign);
       const tangent = sub(relative, scale(normal, dot(relative, normal)));
       slip = add(slip, scale(tangent, n));
       speed += n * length(tangent);
       weight += n;
-      location = add(location, scale(r.position, n));
+      location = add(location, scale(shoe, n));
       points++;
     }
     const force = scale(impulse, 1 / dt),

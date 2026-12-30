@@ -83,7 +83,8 @@ interface Side {
 }
 
 interface RecoveryHit {
-  patch?: ReturnType<typeof overlapPatch> & { mode: 'rapier-normal' | 'rapier-gradient' };
+  patch?:
+    (ReturnType<typeof overlapPatch> & { mode: 'rapier-normal' | 'rapier-gradient' }) | undefined;
   a: Side;
   b: Side;
   point: number[];
@@ -248,11 +249,24 @@ function solveOverlap(hit: Omit<RecoveryHit, 'b'>, ga: Gradients, gb: Gradients,
   const inverse =
     all.reduce((sum, { p, g }) => sum + p.inverseMass * dot(g, g), 0) +
     (ga && rigid?.mass ? 1 / rigid.mass : 0);
+  const { patch } = hit;
+  let peak = 0;
+  if (patch) for (const { p, g } of all) peak = Math.max(peak, p.inverseMass * length(g));
+  const mass = patch && inverse > 0 ? patch.strength / inverse : 0;
+  const correction = patch && peak > 0 ? Math.min(patch.cap / peak, mass * patch.bias) : 0;
   let impulse = 0;
   function sweep() {
     if (!(inverse > 0) || !Number.isFinite(inverse)) return;
-    const speed = all.reduce((sum, { p, g }) => sum + dot(g, p.v), rigid ? rowSpeed(rigid) : 0);
-    const next = Math.max(0, impulse + (targetSpeed - speed) / inverse);
+    const speed = all.reduce(
+      (sum, { p, g }) => sum + dot(g, p.v),
+      rigid && (!patch || rigid.mass > 0) ? rowSpeed(rigid) : 0
+    );
+    const next = Math.max(
+      0,
+      patch
+        ? patch.strength * impulse + correction - mass * speed
+        : impulse + (targetSpeed - speed) / inverse
+    );
     const delta = next - impulse;
     impulse = next;
     if (!delta) return;
@@ -261,86 +275,44 @@ function solveOverlap(hit: Omit<RecoveryHit, 'b'>, ga: Gradients, gb: Gradients,
       for (let i = 0; i < dims; i++) p.v[i]! += delta * p.inverseMass * g[i]!;
   }
   function result() {
+    const total = patch
+      ? rigid
+        ? scale(rigid.linear, impulse)
+        : gb!.reduce((sum, { g }) => add(sum, scale(g, impulse)), [0, 0, 0])
+      : scale(normal, impulse);
     return {
       a: side(a, ga, impulse),
       measure,
       depth,
-      targetSpeed,
+      targetSpeed: patch ? correction * peak : targetSpeed,
+      ...(patch && { pairResponse: patch.mode }),
       point: point.slice(0, dims),
       normal: normal.slice(0, dims),
-      normalImpulse: impulse,
-      impulse: scale(normal, impulse).slice(0, dims),
+      normalImpulse: patch ? dot(total, normal) : impulse,
+      impulse: total.slice(0, dims),
     };
   }
-  return { sweep, result };
+  return { sweep, result, multiplier: () => impulse };
 }
 
-// Rapier patch projection. The Jacobian is the pressure field, with
-// units of boundary measure. Report the actual resultant on each side.
-function patchConstraint(
-  hit: RecoveryHit,
-  bodyOf: BodyOf,
-  patch: NonNullable<RecoveryHit['patch']>
-) {
-  const { a, b, point, normal, depth, measure } = hit;
-  const { strength, cap, bias, mode } = patch;
-  function bind(side: Side, gradients: number[][]) {
-    return side.source.support.map((id, i) => ({
-      p: bodyOf(side.source.s.particles[id]!),
-      g: gradients[i]!,
-    }));
-  }
-  const ga = bind(a, patch.ga),
-    gb = bind(b, patch.gb);
-  const rows = [...ga, ...gb];
-  let inverse = 0,
-    peak = 0,
-    impulse = 0;
-  for (const { p, g } of rows) {
-    inverse += p.inverseMass * dot(g, g);
-    peak = Math.max(peak, p.inverseMass * length(g));
-  }
-  const mass = inverse > 0 ? strength / inverse : 0;
-  const correction = peak > 0 ? Math.min(cap / peak, mass * bias) : 0;
-  const dims = a.source.s.world.dims;
-  function sweep() {
-    let speed = 0;
-    for (const { p, g } of rows) speed += dot(p.v, g);
-    const next = Math.max(0, strength * impulse + correction - mass * speed);
-    const change = next - impulse;
-    impulse = next;
-    if (!change) return;
-    for (const { p, g } of rows)
-      for (let j = 0; j < dims; j++) p.v[j]! += p.inverseMass * g[j]! * change;
-  }
-  function report(): SoftOverlapContact {
-    const total = gb.reduce((sum, { g }) => add(sum, scale(g, impulse)), [0, 0, 0]);
-    return {
-      a: side(a, ga, impulse),
-      b: side(b, gb, impulse),
-      point: point.slice(0, dims),
-      normal: normal.slice(0, dims),
-      measure,
-      depth,
-      pairResponse: mode,
-      targetSpeed: correction * peak,
-      impulse: total.slice(0, dims),
-      normalImpulse: dot(total, normal),
-    };
-  }
-  return { sweep, report };
+function patchRows(side: Side, gradients: number[][], bodyOf: BodyOf) {
+  return side.source.support.map((id, i) => ({
+    p: bodyOf(side.source.s.particles[id]!),
+    g: gradients[i]!,
+  }));
 }
 
 /** Build a separation constraint for two overlapping soft components. */
 export function recoveryConstraint(hit: RecoveryHit, bodyOf: BodyOf) {
-  if (hit.patch) return patchConstraint(hit, bodyOf, hit.patch);
   const { a, b, point, normal } = hit;
-  const ga = jacobian(a, point, neg(normal), bodyOf);
-  const gb = jacobian(b, point, normal, bodyOf);
-  const { sweep, result } = solveOverlap(hit, ga, gb);
+  const ga = hit.patch
+    ? patchRows(a, hit.patch.ga, bodyOf)
+    : jacobian(a, point, neg(normal), bodyOf);
+  const gb = hit.patch ? patchRows(b, hit.patch.gb, bodyOf) : jacobian(b, point, normal, bodyOf);
+  const { sweep, result, multiplier } = solveOverlap(hit, ga, gb);
   function report(): SoftOverlapContact {
     const contact = result();
-    return { ...contact, b: side(b, gb, contact.normalImpulse) };
+    return { ...contact, b: side(b, gb, multiplier()) };
   }
   return { sweep, report };
 }
@@ -349,7 +321,9 @@ export function recoveryConstraint(hit: RecoveryHit, bodyOf: BodyOf) {
 export function rigidRecoveryConstraint(hit: RigidRecoveryHit, bodyOf: BodyOf) {
   const { a, point, normal, rigidBody, collider } = hit;
   const { s, support } = a.source;
-  const ga = jacobian(a, point, neg(normal), bodyOf);
+  const ga = hit.patch
+    ? patchRows(a, hit.patch.ga, bodyOf)
+    : jacobian(a, point, neg(normal), bodyOf);
   let rigid = bodyOf(rigidBody);
   const settings = s.world.solver.bodyOptions;
   // Pins and immobile targets always retain their prescribed velocities.
@@ -371,23 +345,34 @@ export function rigidRecoveryConstraint(hit: RigidRecoveryHit, bodyOf: BodyOf) {
   // The soft Jacobian contributes to the shared scalar row separately.
   // A zero-mobility reference isolates the rigid part of the row, preserving
   // the engine's world-space inertia, axis locks and kinematic velocities.
-  const angular = cross(sub(point, rigid.position), normal);
+  let linear = normal,
+    angular = cross(sub(point, rigid.position), normal);
+  if (hit.patch && ga) {
+    // Sum the actual particle impulses and their moments about the rigid COM.
+    // A single force through the intersection centroid would lose the couple.
+    linear = [0, 0, 0];
+    angular = [0, 0, 0];
+    for (const { p, g } of ga) {
+      linear = sub(linear, g);
+      angular = sub(angular, cross(sub(p.position, rigid.position), g));
+    }
+  }
   const row = makeRow(
     dominantView(rigid, 'stationary'),
     rigid,
-    normal,
+    linear,
     [0, 0, 0],
     angular,
     () => 0
   );
-  const { sweep, result } = solveOverlap(hit, ga, [], row);
+  const { sweep, result, multiplier } = solveOverlap(hit, ga, [], row);
   function report(): SoftRigidOverlapContact {
     const contact = result();
     return {
       ...contact,
       collider,
       rigidBody,
-      angularImpulse: scale(angular, contact.normalImpulse).slice(s.world.dims === 2 ? 2 : 0),
+      angularImpulse: scale(angular, multiplier()).slice(s.world.dims === 2 ? 2 : 0),
     };
   }
   return { sweep, report };

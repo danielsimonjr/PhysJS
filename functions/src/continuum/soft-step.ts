@@ -650,11 +650,10 @@ function advanceSoft(
     register(j.joint.cluster.body, clusterConstraint(j, dt, pending.bodyOf))
   );
   const boundary = hits.map((hit) =>
-    register(
-      bodies[hit.body]!,
-      surfaceConstraint(world, bodies[hit.body]!, hit, pending.bodyOf, dt, surface!)
-    )
+    surfaceConstraint(world, bodies[hit.body]!, hit, pending.bodyOf, dt, surface!)
   );
+  for (const [i, hit] of hits.entries())
+    if (!hit.velocityOnly) register(bodies[hit.body]!, boundary[i]!);
   const deformable = pairs.map((hit) =>
     register(
       bodies[hit.a.body]!,
@@ -669,6 +668,8 @@ function advanceSoft(
     recovery?.rigid?.hits.map((hit) =>
       register(hit.a.source.s, rigidRecoveryConstraint(hit, pending.bodyOf))
     ) ?? [];
+  for (const [i, hit] of hits.entries())
+    if (hit.velocityOnly) register(bodies[hit.body]!, boundary[i]!);
   let iterations = base,
     constraints = 0;
   const plasticUpdates: (() => void)[] = [];

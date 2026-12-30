@@ -162,6 +162,14 @@ import {
   type WarpingFrameInput,
 } from './warping-frame';
 export * from './warping-frame';
+import {
+  createWagnerFrame,
+  createSparseWagnerFrame,
+  type WagnerFrame,
+  type SparseWagnerFrame,
+  type WagnerFrameOptions,
+} from './wagner-frame';
+export * from './wagner-frame';
 export {
   createFluid,
   stepFluid,
@@ -193,6 +201,8 @@ export type Continuum =
   | Frame
   | WarpingFrame
   | SparseWarpingFrame
+  | WagnerFrame
+  | SparseWagnerFrame
   | Fluid
   | Granular
   | Peridynamics
@@ -223,6 +233,12 @@ export type ContinuumScenario =
       readonly version: 1;
       readonly type: 'sparse-triangle-shell';
       readonly options: TriangleShellOptions;
+    }
+  | { readonly version: 1; readonly type: 'wagner-frame'; readonly options: WagnerFrameOptions }
+  | {
+      readonly version: 1;
+      readonly type: 'sparse-wagner-frame';
+      readonly options: WagnerFrameOptions;
     }
   | { readonly version: 1; readonly type: 'warping-frame'; readonly options: WarpingFrameInput }
   | {
@@ -296,6 +312,8 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   if (scenario.type === 'sparse-plastic') return createSparsePlastic(scenario.options);
   if (scenario.type === 'plastic') return createPlastic(scenario.options);
   if (scenario.type === 'shell') return createShell(scenario.options);
+  if (scenario.type === 'wagner-frame') return createWagnerFrame(scenario.options);
+  if (scenario.type === 'sparse-wagner-frame') return createSparseWagnerFrame(scenario.options);
   if (scenario.type === 'warping-frame') return createWarpingFrame(scenario.options);
   if (scenario.type === 'sparse-warping-frame') return createSparseWarpingFrame(scenario.options);
   if (scenario.type === 'frame') return createFrame(scenario.options);
@@ -310,7 +328,7 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   if (scenario.type === 'fluid') return createFluid(scenario.options);
   if (scenario.type === 'granular') return createGranular(scenario.options);
   throw new RangeError(
-    'Expected structure, sparse-structure, thermal, sparse-thermal, electrostatic, sparse-electrostatic, frame, warping-frame, sparse-warping-frame, ancf-beam, sparse-ancf-beam, ancf-shell, sparse-ancf-shell, ancf-cable, sparse-ancf-cable, planar-beam, sparse-planar-beam, spatial-beam, sparse-spatial-beam, shell, triangle-shell, sparse-triangle-shell, spatial-shell, sparse-spatial-shell, solid, sparse-solid, plastic, sparse-plastic, finite-plastic, sparse-finite-plastic, peridynamics, fluid or granular'
+    'Expected structure, sparse-structure, thermal, sparse-thermal, electrostatic, sparse-electrostatic, frame, warping-frame, sparse-warping-frame, wagner-frame, sparse-wagner-frame, ancf-beam, sparse-ancf-beam, ancf-shell, sparse-ancf-shell, ancf-cable, sparse-ancf-cable, planar-beam, sparse-planar-beam, spatial-beam, sparse-spatial-beam, shell, triangle-shell, sparse-triangle-shell, spatial-shell, sparse-spatial-shell, solid, sparse-solid, plastic, sparse-plastic, finite-plastic, sparse-finite-plastic, peridynamics, fluid or granular'
   );
 }
 

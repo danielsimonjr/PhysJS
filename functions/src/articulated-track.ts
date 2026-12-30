@@ -1117,6 +1117,31 @@ export function createArticulatedTrack(
         pins.push(join(previous, shoes[next]!, hinges[next]!));
         return pins;
       }
+      const seam = route?.sphericalPin;
+      if (seam !== undefined && (i === seam || i === (seam + 1) % shoes.length)) {
+        const base = {
+          bodyA: a,
+          bodyB: shoes[next]!,
+          anchorA: hinges[next]!,
+          ...(options.pinBreakForce !== undefined && { breakForce: options.pinBreakForce }),
+        };
+        // Release two redundant tilt constraints at the ball and the
+        // third at the next cross. Its axle and the shoe normal form
+        // the two free directions of an initially planar assembly.
+        return [
+          addJoint(
+            world,
+            i === seam
+              ? { ...base, type: 'spherical' }
+              : {
+                  ...base,
+                  type: 'universal',
+                  axis,
+                  secondaryAxis: directionToWorld(bodyPose(world, a), [0, 1, 0]),
+                }
+          ),
+        ];
+      }
       if (!doublePin) return [join(a, shoes[next]!, hinges[next]!)];
       return offsets.flatMap((offset, k) => {
         const b = doublePin.connectors[i * offsets.length + k]!;

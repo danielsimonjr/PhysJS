@@ -41,7 +41,7 @@ Static `steps` ramp loads from `previousLoad` to `load`. Successful equilibrium 
 
 The dense path allows 256 nodes and uses MathTS LU. The sparse path assembles only free coordinates in each Newton correction and checks the residual of MathTS MINRES with Jacobi scaling by default. Sparse response queries assemble the full CSR tangent. Refine both time and mesh, especially for large stiffness ratios or high curvature. Provide sufficient static supports. The solver can encounter singular tangents near buckling. Curvature is undefined where r′ vanishes. Subdivision of quadratic derivative bounds rejects unresolved or vanishing tangents anywhere in an evaluated element, including between quadrature points. It tests individual configurations only.
 
-Use [spherical probes and pairs of cable patches](ANCF_CONTACT.md) for sliding loads, impact, two-way reactions with rigid bodies and self-contact between selected folds. This formulation omits transverse shear, torsion, section rotary inertia, permanent set, automatic self-contact discovery and follower loads. Gravity and point masses are supported.
+Use [spherical probes and pairs of cable patches](ANCF_CONTACT.md) for sliding loads, impact, two-way reactions with rigid bodies and self-contact between selected folds. Use [distributed line contact](ANCF_LINES.md) to discover contacting spans automatically and resolve extended or parallel overlaps. This formulation omits transverse shear, torsion, section rotary inertia, permanent set and follower loads. Gravity and point masses are supported.
 
 ## Choosing the elastic reference
 

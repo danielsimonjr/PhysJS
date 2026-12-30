@@ -20,13 +20,23 @@ import { shape, blend } from './ancf-shape';
 import {
   cablePairs,
   selfInput,
-  type AncfCableSelfContact,
+  type AncfCableContactMode,
   type AncfCablePairReport,
 } from './ancf-self';
+export {
+  discoverAncfCablePairs,
+  type AncfCableCandidate,
+  type AncfCableDiscovery,
+  type AncfCableLineOptions,
+  type AncfCableLineReport,
+} from './ancf-discovery';
 export { closestAncfCablePair } from './ancf-distance';
+export { sampleAncfCablePairs } from './ancf-self';
 export type {
   AncfCablePair,
   AncfCableSelfContact,
+  AncfCableLineContact,
+  AncfCableContactMode,
   AncfCableContactSide,
   AncfCablePairPoint,
   AncfCablePairReport,
@@ -89,8 +99,8 @@ export interface AncfCableElement {
 export interface AncfCableOptions {
   /** Prescribed or World-coupled spherical contact probes. */
   readonly sphereContact?: AncfCableContact;
-  /** Contact between disjoint patches in this cable network. */
-  readonly selfContact?: AncfCableSelfContact;
+  /** Explicit isolated crossings or automatically discovered line contact. */
+  readonly selfContact?: AncfCableContactMode;
   readonly nodes: readonly AncfCableNode[];
   readonly elements: readonly AncfCableElement[];
   /** Uniform acceleration in m/s², default zero. */
@@ -119,7 +129,7 @@ export interface AncfCable extends Omit<Structure, 'type' | 'elements' | 'stiffn
   sphereContact?: AncfCableContact;
   /** Report for the last accepted increment. */
   lastContact?: AncfCableContactReport;
-  readonly selfContact?: AncfCableSelfContact;
+  readonly selfContact?: AncfCableContactMode;
   lastSelfContact?: AncfCablePairReport;
   readonly elements: readonly Element[];
   /** Initial force and energy of elements using the Chrono 10 reference. */
@@ -606,7 +616,7 @@ function assemble(
 interface History {
   readonly displacement: Float64Array;
   readonly sphere?: CableContactHistory;
-  readonly pairs?: AncfCableSelfContact;
+  readonly pairs?: AncfCableContactMode;
   readonly selfReport?: AncfCablePairReport;
 }
 

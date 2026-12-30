@@ -544,13 +544,15 @@ function reaction(
   joint: JointRecord,
   force: number[],
   torque: number[],
-  components: Partial<Record<Component, { force: number[]; torque: number[] }>> = {}
+  components: Partial<Record<Component, { force: number[]; torque: number[] }>> = {},
+  broken?: JointHandle[]
 ) {
   if (
     (joint.breakForce !== undefined && length(force) > joint.breakForce) ||
     (joint.breakTorque !== undefined && length(torque) > joint.breakTorque)
   ) {
-    removeJoint(world, handle);
+    if (broken) broken.push(handle);
+    else removeJoint(world, handle);
     return;
   }
   if (joint.type === 'spring') components.spring = { force, torque };
@@ -591,12 +593,13 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
   const relaxed: { row: Row; mass: number }[] = [];
   const rows: Row[] = [];
   const finish: (() => void)[] = [];
+  const broken: JointHandle[] = [];
   const correction = deferCorrection
     ? 0
     : (world.solver.options?.jointBaumgarte ?? SOLVER_DEFAULTS.jointBaumgarte);
   const reactions = new Map<
     JointHandle,
-    { coupling: Row; part: Row; kind: 'mimic' | 'planetary' | 'clutch'; pack?: string }[]
+    { coupling: Row; part: Row; kind: 'mimic' | 'planetary' | 'clutch'; device?: string }[]
   >();
   const couplings: Row[] = [];
   const recordPart = (
@@ -604,10 +607,10 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
     coupling: Row,
     part: Row,
     kind: 'mimic' | 'planetary' | 'clutch' = 'mimic',
-    pack?: string
+    device?: string
   ) => {
     const list = reactions.get(handle) ?? [];
-    list.push({ coupling, part, kind, ...(pack !== undefined && { pack }) });
+    list.push({ coupling, part, kind, ...(device !== undefined && { device }) });
     reactions.set(handle, list);
   };
   for (const [handle, joint] of world.joints.byHandle) {
@@ -655,7 +658,7 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
     );
     if (row.mass) {
       couplings.push(row);
-      ports.forEach(({ handle }, i) => recordPart(handle, row, parts[i]!.row, 'planetary'));
+      ports.forEach(({ handle }, i) => recordPart(handle, row, parts[i]!.row, 'planetary', p.id));
     }
     finish.push(() => {
       for (const [i, r] of p.coefficients.entries()) {
@@ -727,7 +730,15 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
     rows.push(...linear, ...angular);
     finish.push(() => {
       const parts: Partial<
-        Record<Component, { force: number[]; torque: number[]; packs?: Map<string, number[]> }>
+        Record<
+          Component,
+          {
+            force: number[];
+            torque: number[];
+            packs?: Map<string, number[]>;
+            gears?: Map<string, number[]>;
+          }
+        >
       > = {};
       const sum = (group: Row[], key: 'force' | 'torque') =>
         group.reduce(
@@ -768,7 +779,7 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
       // Keep their reaction channels separate while summing the total wrench.
       let totalForce = force,
         totalTorque = torque;
-      for (const { coupling, part: axis, kind, pack } of reactions.get(handle) ?? []) {
+      for (const { coupling, part: axis, kind, device } of reactions.get(handle) ?? []) {
         const key = joint.type === 'prismatic' ? 'force' : 'torque';
         const part = (parts[kind] ??= { force: [0, 0, 0], torque: [0, 0, 0] });
         const contribution = scale(
@@ -776,11 +787,14 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
           coupling.impulse / dt
         );
         part[key] = add(part[key], contribution);
-        if (pack !== undefined) (parts.clutch!.packs ??= new Map()).set(pack, contribution);
+        if (device !== undefined) {
+          const key = kind === 'clutch' ? 'packs' : 'gears';
+          (part[key] ??= new Map()).set(device, contribution);
+        }
         if (key === 'force') totalForce = add(totalForce, contribution);
         else totalTorque = add(totalTorque, contribution);
       }
-      reaction(world, handle, state, totalForce, totalTorque, parts);
+      reaction(world, handle, state, totalForce, totalTorque, parts, broken);
     });
   }
   rows.push(...couplings);
@@ -794,7 +808,10 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCor
       },
     }),
     finish: () => {
+      // Compute every break threshold from the same solved loads. Only then
+      // detach devices so a later bearing cannot restore a released torque.
       for (const record of finish) record();
+      for (const handle of broken) removeJoint(world, handle);
     },
   };
 };

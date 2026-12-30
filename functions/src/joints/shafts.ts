@@ -97,21 +97,26 @@ export function wakeShafts(world: World, p: Device) {
     // Preserve independent bearing, motor and other transmission channels.
     const channel = joint.reaction?.[kind];
     if (joint.reaction && channel) {
-      const packs = kind === 'clutch' ? joint.reaction.clutch?.packs : undefined;
-      const contribution = packs ? packs.get(p.id) : channel.torque;
+      const devices =
+        kind === 'clutch' ? joint.reaction.clutch?.packs : joint.reaction.planetary?.gears;
+      const contribution = devices ? devices.get(p.id) : channel.torque;
       if (contribution) {
         const { [kind]: _, ...reaction } = joint.reaction;
         const subtract = (t: number, i: number) => t - contribution[i]!;
         const torque = reaction.torque.map(subtract);
-        if (packs && packs.size > 1) {
-          const remaining = new Map(packs);
+        if (devices && devices.size > 1) {
+          const remaining = new Map(devices);
           remaining.delete(p.id);
           world.joints.byHandle.set(handle, {
             ...joint,
             reaction: {
               ...reaction,
               torque,
-              clutch: { ...channel, torque: channel.torque.map(subtract), packs: remaining },
+              [kind]: {
+                ...channel,
+                torque: channel.torque.map(subtract),
+                ...(kind === 'clutch' ? { packs: remaining } : { gears: remaining }),
+              },
             },
           });
         } else world.joints.byHandle.set(handle, { ...joint, reaction: { ...reaction, torque } });

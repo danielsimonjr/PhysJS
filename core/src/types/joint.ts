@@ -248,7 +248,10 @@ export interface JointRecord {
   readonly reaction?: JointReaction & {
     readonly motor?: JointReaction;
     readonly mimic?: JointReaction;
-    readonly planetary?: JointReaction;
+    /** Per-gear world torques keep other gear trains readable after a release. */
+    readonly planetary?: JointReaction & {
+      readonly gears?: ReadonlyMap<string, readonly number[]>;
+    };
     /** Per-pack world torques keep other packs readable after a release. */
     readonly clutch?: JointReaction & { readonly packs?: ReadonlyMap<string, readonly number[]> };
     readonly spring?: JointReaction;

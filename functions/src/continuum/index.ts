@@ -1,4 +1,12 @@
 import {
+  createTriangleShell,
+  createSparseTriangleShell,
+  type TriangleShell,
+  type SparseTriangleShell,
+  type TriangleShellOptions,
+} from './triangle-shell';
+export * from './triangle-shell';
+import {
   createAncfBeam,
   createSparseAncfBeam,
   type AncfBeam,
@@ -130,6 +138,8 @@ export { coupleFluid } from './coupling';
 
 /** Supported continuum model instances. */
 export type Continuum =
+  | TriangleShell
+  | SparseTriangleShell
   | AncfBeam
   | SparseAncfBeam
   | AncfCable
@@ -158,6 +168,12 @@ export type Continuum =
 
 /** Input description for a continuum model. */
 export type ContinuumScenario =
+  | { readonly version: 1; readonly type: 'triangle-shell'; readonly options: TriangleShellOptions }
+  | {
+      readonly version: 1;
+      readonly type: 'sparse-triangle-shell';
+      readonly options: TriangleShellOptions;
+    }
   | { readonly version: 1; readonly type: 'warping-frame'; readonly options: WarpingFrameOptions }
   | {
       readonly version: 1;
@@ -208,6 +224,8 @@ export type ContinuumScenario =
 export function createContinuum(scenario: ContinuumScenario): Continuum {
   fields('continuum', scenario, ['version', 'type', 'options']);
   if (scenario.version !== 1) throw new RangeError('Expected continuum version 1');
+  if (scenario.type === 'triangle-shell') return createTriangleShell(scenario.options);
+  if (scenario.type === 'sparse-triangle-shell') return createSparseTriangleShell(scenario.options);
   if (scenario.type === 'ancf-beam') return createAncfBeam(scenario.options);
   if (scenario.type === 'sparse-ancf-beam') return createSparseAncfBeam(scenario.options);
   if (scenario.type === 'ancf-cable') return createAncfCable(scenario.options);
@@ -234,7 +252,7 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   if (scenario.type === 'fluid') return createFluid(scenario.options);
   if (scenario.type === 'granular') return createGranular(scenario.options);
   throw new RangeError(
-    'Expected structure, sparse-structure, frame, warping-frame, sparse-warping-frame, ancf-beam, sparse-ancf-beam, ancf-cable, sparse-ancf-cable, planar-beam, sparse-planar-beam, spatial-beam, sparse-spatial-beam, shell, spatial-shell, sparse-spatial-shell, solid, sparse-solid, plastic, sparse-plastic, finite-plastic, sparse-finite-plastic, peridynamics, fluid or granular'
+    'Expected structure, sparse-structure, frame, warping-frame, sparse-warping-frame, ancf-beam, sparse-ancf-beam, ancf-cable, sparse-ancf-cable, planar-beam, sparse-planar-beam, spatial-beam, sparse-spatial-beam, shell, triangle-shell, sparse-triangle-shell, spatial-shell, sparse-spatial-shell, solid, sparse-solid, plastic, sparse-plastic, finite-plastic, sparse-finite-plastic, peridynamics, fluid or granular'
   );
 }
 

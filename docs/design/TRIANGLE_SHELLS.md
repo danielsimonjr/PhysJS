@@ -1,0 +1,126 @@
+# Rotation-free triangular shells
+
+Use `triangle-shell` or `sparse-triangle-shell` for a thin, possibly creased sheet meshed with consistently oriented triangles. Each vertex carries its three Cartesian translations. Two faces meeting at an edge exchange bending moments through forces at their vertices. The mesh can start curved or folded without developing stress. See [director shells](SPATIAL_SHELLS.md) for independent rotations, transverse shear, follower pressure, plasticity and delamination.
+
+Run `bun run build` and `bun examples/triangle-shell.ts` for a one metre cantilever with a clamped end panel. Two 0.01 N forces raise the final corner by 0.069555 m. Removing both forces and integrating for 0.05 s gives a height of 0.069419 m.
+
+## Model a fold
+
+This example fixes one face and moves the free vertex of its neighbour. The support motion preserves both face metrics, isolating the bending response.
+
+```ts
+import {
+  createSparseTriangleShell,
+  solveSparseTriangleShell,
+  sparseTriangleShellResponse,
+} from '@danielsimonjr/physjs';
+
+const fixed = [true, true, true];
+const sheet = { young: 2.1e6, poisson: 0.26, thickness: 0.012, density: 1200 };
+const shell = createSparseTriangleShell({
+  nodes: [
+    { position: [0, 0, 0], fixed },
+    { position: [0.8, 0, 0], fixed },
+    { position: [0.17, 0.43, 0], fixed },
+    { position: [0.22, -0.29, 0], fixed },
+  ],
+  elements: [
+    { nodes: [0, 1, 2], ...sheet },
+    { nodes: [1, 0, 3], ...sheet },
+  ],
+});
+const angle = 1.2;
+shell.prescribed.set([0, 0.29 * (1 - Math.cos(angle)), 0.29 * Math.sin(angle)], 9);
+solveSparseTriangleShell(shell);
+const result = sparseTriangleShellResponse(shell);
+console.log(result.elements[0]!.curvature, result.elastic, shell.reaction.slice(9));
+```
+
+The shared edge is 0.8 m long. Let its length be `L`, the two reference heights `a` and `b`, and the change in angle `θ`. With isotropic flexural rigidity `D = E t³ / (12 (1 − ν²))`, both faces have curvature magnitude `2 θ / (a + b)`. The integrated bending moment is `2 D L θ / (a + b)` and the energy is half this moment times `θ`. For the data above the yy curvature is −3.333333 per metre. The test also checks the reaction direction as the angle passes through the atan2 branch cut from a folded reference.
+
+## Geometry, material and loads
+
+- Supply ordered `nodes` and `elements` in SI units. A face lists three indices counterclockwise as viewed from the positive layer side. The first edge defines local X. The third corner lies on the positive Y side. Adjacent faces must traverse their common edge in opposite directions.
+- Construction finds the opposite vertices by shared index pairs. It rejects repeated faces, edges with three or more faces, incompatible winding and degenerate triangles. In the resulting `elements`, the first three `nodes` are the face vertices. Remaining indices are unique opposite vertices, up to three. Entry `neighbours[i]` is the adjacent face opposite corner `i`, or −1 for a free edge. Coincident vertices with different indices are unconnected.
+- A face uses `young`, `poisson`, `thickness` and `density` or a `layers` array ordered from negative to positive Z. Each ply specifies `young1`, `young2`, `poisson12`, `shear12`, `thickness`, `density` and optional fibre `angle` in radians from X toward Y. Specify the fibre direction in **each face's own axes**. Use `bottom` for the signed Z coordinate of the first ply's bottom surface relative to the mesh. The default is minus half the total thickness.
+- A node accepts `fixed` flags, target displacements `prescribed` on fixed axes, additional point `mass` and a three-component `load` in N. Fix a strip of faces to restrain the tangent plane at an end. Fixing only the edge permits rotation about it. An isolated face supports membrane force only.
+- Face `pressure` is a dead traction along the reference normal in Pa. The assembled `load` includes these contributions and any `gravity` at construction. Editing that buffer subsequently changes the total applied force. Loads and reactions use world coordinates with consecutive XYZ entries per vertex.
+- The default `massModel: 'lumped'` allocates one third of the face mass to each of the three primary vertices. `'consistent'` uses the linear triangle mass with diagonal and off-diagonal entries of 1/6 and 1/12 of the face mass per coordinate. Both integrate areal density and omit rotary inertia, including on offset sections. Optional `damping` specifies mass-proportional damping in inverse seconds.
+
+## Solvers and measurements
+
+| Task | Dense | Sparse |
+| --- | --- | --- |
+| Construct | `createTriangleShell` | `createSparseTriangleShell` |
+| Evaluate at current or supplied displacement | `triangleShellResponse` | `sparseTriangleShellResponse` |
+| Static equilibrium | `solveTriangleShell` | `solveSparseTriangleShell` |
+| Implicit Euler | `stepTriangleShell` | `stepSparseTriangleShell` |
+| Undamped modes | `triangleShellModes` | `sparseTriangleShellModes` |
+
+Pass a model and optional Newton options for statics. The `steps` option ramps total loads from the previous accepted load and fixed displacements from the current state. For dynamics, pass a duration in seconds before the options. Fixed-step dynamics apply the target load throughout the interval. Both paths commit displacement, velocity and reactions only after the last increment succeeds. The sparse solver assembles and factors the reduced Newton system with sparse LU. Dense models accept at most 512 vertices.
+
+Use `stepAdaptive(shell, duration, options)` for step doubling with SDIRK2 or backward Euler. Use `serializeContinuum` and `loadContinuum` with `'json'` or `'yaml'` and a version 1 descriptor such as `{ version: 1, type: 'sparse-triangle-shell', options: { nodes, elements } }`. These describe the initial model. Keep the assembled model alive to continue from its current solution.
+
+Responses expose `internal` resisting forces, their `tangent` with respect to displacement and the integrated `elastic` energy. Per face they report the current world `normal`, three signed edge `angles` (zero on a boundary), Green `strain`, `curvature`, `membrane` (N/m), `moment` (N) and `layers` with material strain and stress on both ply faces. Component order is xx, yy, xy with engineering shear and twist. The laminate terms integrate the transformed plane-stress stiffness times 1, z and z² exactly through each ply. Non-centred and unsymmetric sections couple stretching and bending. The layer strain at z is the in-plane strain plus z times curvature.
+
+## Fold conventions
+
+The default `formulation: 'variational'` differentiates the current geometry and the integrated section energy. Let x and y denote the two deformed surface tangents per unit reference length. The constant membrane strains are `[(x·x − 1)/2, (y·y − 1)/2, x·y]`. For an oriented edge with unit tangent t, current face normal m and adjacent normal n, the signed fold angle is `atan2((m × t)·n, m·n)`.
+
+For each interior edge let `a` be the reference height on this face, `b` the neighbour's and `(gx, gy)` the local gradient of the shape function opposite that edge. Its curvature contribution is
+
+```text
+2 a² Δφ / (a + b) × [−gx², −gy², −2 gx gy].
+```
+
+Here Δφ is the principal change from the initial angle. This convention puts a positive-z layer into compression on the inside of a positive cylindrical fold. The contribution transforms as a symmetric tensor under rotation of the reference axes. Virtual work uses the true angle derivative, including the current heights and edge projections on both sides. Differentiating it yields the geometric contribution to the symmetric tangent. The force field preserves total force and torque. Undamped modal analysis uses this symmetric formulation about a stable equilibrium.
+
+The opt-in `formulation: 'chrono-10'` reproduces Project Chrono 10.0.0's [ChElementShellBST](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono/fea/ChElementShellBST.cpp) convention. It takes the raw difference of signed angles and uses `[gx², gy², −2 gx gy]`. In the bending virtual work it fixes the two edge projections at their reference values and uses this face's reference height on both sides, retaining the current normals. PhysJS analytically differentiates this force, including the exact angle derivative in the material part. The resulting tangent can be nonsymmetric. The reported section energy is diagnostic, the force may exert a net moment and modal analysis is disabled.
+
+Avoid collapsed triangles, rotations that cross the selected fold discontinuity and thicknesses or strains outside thin elastic shell theory. The variational discontinuity occurs at a change of ±π. The Chrono convention has it at an absolute fold of ±π. Neither model tracks turn count. There is no self-contact, topological tearing, transverse shear or independent drilling rotation in this element.
+
+## Verification
+
+The analytical cylinder control wraps a 1 m by 0.23 m strip onto a polygon of radius R, preserving every edge length. For n panels of length `l = 1/n` and fold `θ = 2 asin(l / (2 R))`, each interior panel boundary carries a curvature of magnitude `θ/l`. The two unpaired end half-panels have no exterior neighbour. The discrete energy equals `D × 0.23 × (n − 1) × θ² / (2 l)` within 3e−16 J in the tested meshes. Comparing to a smooth cylinder on that same active span isolates the curvature error. The missing boundary contribution gives a separate first-order error if the full strip length is used.
+
+| R (m) | 2 panels | 4 panels | 8 panels | 16 panels | 32 panels |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0.42 | 14.73% | 3.10% | 0.747% | 0.185% | 0.0462% |
+| 0.85 | 3.02% | 0.729% | 0.181% | 0.0451% | 0.0113% |
+
+For a single free z coordinate on the lower vertex of the fold above, changing its height by z at fixed horizontal position also stretches the membrane. The load required is `L E t (z/b)³ / (4 (1 − ν²)) + 2 L D atan(z/b) b / ((a + b) (b² + z²))`. Tests check a reversal from 20 mm to −12 mm and back to zero, the small-amplitude frequency with both mass matrices, the implicit and adaptive motion and failure rollback.
+
+## Project Chrono 10.0.0 comparison
+
+An external C++ client used `ChElementShellBST`, `ChNodeFEAxyz` and the isotropic and orthotropic `ChMaterialShellKirchhoff` elastic laws. Each native element was given its three corners followed by the opposite vertices of its neighbours or null on free edges. PhysJS reconstructed those neighbours from the corner indices. Both used lumped mass.
+
+The client measured a four-face patch (flat, folded and rigidly inclined from its folded shape) and two eight-face strips (straight and bowed). It ran three materials on each shape. The isotropic sheet used the properties in the example above. The other two sections shared these plies in bottom-to-top order, starting at z = −9 mm and −4 mm respectively.
+
+| t (mm) | E1 (MPa) | E2 (MPa) | ν12 | G12 (MPa) | Angle (rad) | Density (kg/m³) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 6 | 4.6 | 1.4 | 0.21 | 0.85 | −0.41 | 1450 |
+| 12 | 2.5 | 1.8 | 0.27 | 0.98 | 0.83 | 950 |
+
+The six configurations were rest, rigid motion, affine deformation, nonuniform loading, rigid motion of the loaded state and combined bend and twist. The 684 vertex rows include the undeformed position, displacement, resisting force (opposite to Chrono's `ComputeInternalForces`), stiffness action and mass action. For the last two quantities the direction was `d[i] = cos(0.193 (i + 1))` for zero-based global coordinate i. The 504 face rows include the three vertex indices, strains, curvatures, membrane and moment resultants and angles.
+
+For the 1,152 motion rows the two 1 m × 0.23 m strips had five rows of vertex pairs at x = 0.25 i m, z = 0 or 0.018 i² m. Fix the first two rows and disable gravity. At the tip apply (0.5, −0.3, 3) and (0.5, −0.3, 4) N for steps 1–9, remove them for 10–14, reverse for 15–23 and remove for 24–32. Use implicit Euler with a 5 ms step and sparse LU. Chrono allowed 45 iterations with relative and absolute tolerances of 1e−10 and 1e−11. The last corner of the bowed, offset laminate moved 23.35385 mm along Z at step 32.
+
+The committed `chrono-bst-*.csv` fixtures contain the folded patch with the centred laminate and the bowed strip with the offset laminate. Run `cd functions` and `bun test tests/triangle-shell.test.ts tests/triangle-shell-chrono.test.ts` for the analytical checks and the dense and sparse replay of the measured subset.
+
+Peak absolute component differences from the external runs were as follows. The two conventions use different definitions of curvature and bending work. The comparison measures the effect on this set of geometries and loads.
+
+| Quantity | `chrono-10` | `variational` |
+| --- | ---: | ---: |
+| Green strain | 7.86e−16 | 7.86e−16 |
+| Curvature (1/m) | 3.06e−15 | 2.797 |
+| Membrane resultant (N/m) | 3.78e−11 | 615.93 |
+| Moment resultant (N) | 1.57e−13 | 6.226 |
+| Nodal resistance (N) | 1.03e−11 | 78.972 |
+| Mass action (kg) | 1.34e−15 | 1.34e−15 |
+| Stiffness action against centred native difference (N/m) | 7.06e−6 | 3431.43 |
+| Displacement (m) | 7.11e−12 | 0.002159 |
+| Velocity (m/s) | 9.93e−11 | 0.04196 |
+
+The native `ComputeKRMmatricesGlobal` uses a one-sided step of 1e−10 m. Its stiffness action differed by up to 0.06917 N/m from the analytical `chrono-10` tangent. Independently centring the native force difference at ±1e−6 m reduced that discrepancy to 7.06e−6 N/m on actions as large as 92,343 N/m. Both analytical tangents agreed with a centred derivative of their own resisting forces within 6.77e−6 N/m.
+
+The peak total internal moment component about the origin was 3.987 N·m in the external client and in `chrono-10`, versus 5.69e−13 N·m in the default formulation. Along the same test direction, internal work per unit displacement differed from the centred derivative of the section energy by up to 5.408 N and 4.84e−7 N respectively. These checks motivate the variational default when conservation matters.

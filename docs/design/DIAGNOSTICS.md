@@ -436,6 +436,31 @@ The [Box2D 3.2.0](../../functions/tests/fixtures/filters.b2rec) and [Box3D 0.1.0
 - A 240 m/s bullet ignores the first wall. With a veto it also passes the second wall, reaching X = 18.7 m. With the default immediate response and no veto, PhysJS stops it at X = 2.5 m on frame one. Both native engines report X = 2.505 m with the incoming speed on frame one, then resolve the impact on frame two. The largest position difference during recovery is 0.143 m in 2D and 0.255 m in 3D, rounded up.
 - AABB, ray, closest-ray and rounded point casts select the same IDs. Ray fractions agree within 0.000001. The rounded point's fraction is 0.3375 in PhysJS and 0.338 in the native captures.
 
+#### Filtering a solid pair once
+
+Use `contactCallbacks: 'box'` with `constraintOrder: 'box'` and `contactSubscriptions: 'creation'` when the host rule changes with time. The default `'detection'` reevaluates the predicate during collision detection. The Box mode calls it when a moved proxy finds an eligible new solid pair. Once accepted, a contact keeps permission while its padded boxes overlap, including gaps without a manifold. A veto leaves no allocation. A later proxy move, filter edit or reactivation can trigger another attempt. A small transform inside the retained proxy generally cannot.
+
+```ts
+const result = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  contactSubscriptions: 'creation',
+  contactCallbacks: 'box',
+  customFilter(a, b) {
+    if (a.contactFrame === undefined) return true // independent sensor and sweep queries
+    const lane = Math.floor((Number(a.shapeId! >> 32n) - 1) / 2)
+    return (a.contactFrame + lane) % 2 === 1
+  },
+})
+```
+
+Both inputs carry the same one-based `contactFrame` for a new solid candidate. A native image starts the counter at zero. Include any pre-recording offset in the host rule. The example assumes consecutive two-shape lanes with an empty start. For a PhysJS restart pass the same rule, the matching shape filters and `contactState: result.contactHistory.get(index)` with the other saved bindings. Its `filterFrame` preserves the counter and implies this option. Decode a populated image with the same settings to preserve pending tree moves in `filterMoves`. The image distinguishes a pair waiting for its first test from a stationary pair rejected before capture. Older unmarked checkpoints retain the default mode.
+
+Box2D passes the lower shape slot first. Box3D passes the target before the moving query. Keep callbacks pure and independent of traversal order. Planar tree batching, spatial child bounds, simultaneous proxy moves, parallel interleaving and rounding at box edges can change visit order or eligibility. This option leaves sensor, CCD and per-manifold pre-solve decisions independent.
+
+The [tests](../../functions/tests/box-admission.test.ts) replay four lanes of 0.25 m circles or spheres, one 10 ms step at a time. Each dynamic shape approaches at 0.5 m/s. The [Box2D 3.2.0](../../functions/tests/fixtures/admission-b2.csv) and [Box3D 0.1.0](../../functions/tests/fixtures/admission-b3.csv) controls use the alternating gate above. Step three separates each pair by another 4 cm, step five by 70 cm. Step eight disables and re-enables two bodies. Step nine shifts the other two lanes by 5 cm.
+
+Both native engines made 15 decisions over ten frames, compared with 68 calls when reevaluating at detection and allocation. The latter changed some speeds by 0.5 m/s. With Box callback timing both steppers matched every decision and capacity across construction, pending moves and populated starts. Position and velocity errors stayed below 0.1 µm and 0.1 µm/s. The native 5 cm manifold recycle distance also retained two contacts at the 4 cm displacement. Ordinary PhysJS transition reports instead agree with the [planar](../../functions/tests/fixtures/admission-fresh-b2.csv) and [spatial](../../functions/tests/fixtures/admission-fresh-b3.csv) zero-recycling controls, which end those two touches at step three and begin them again at four. Filter decisions, allocations and body motion stayed identical in those controls.
+
 #### All 64 bits and zero categories
 
 The [planar](../../functions/tests/fixtures/filters-wide.b2rec) and [spatial](../../functions/tests/fixtures/filters-wide.b3rec) recordings test each bit in a separate 20 ms frame. Three visitors start at −1 m/s against fixed targets. Their categories match, differ by 32 bit positions, or differ with a shared +7 group and empty masks. The [native X velocities](../../functions/tests/fixtures/filters-wide.json) repeat for every bit, so `eachBit` stores the common triplet. [Both steppers on both broadphases](../../functions/tests/box-filter-width.test.ts) reproduce the 0, −1, 0 m/s results within 10⁻⁷ m/s and the closest ray's hit ID and 0.3 fraction to seven decimal places.

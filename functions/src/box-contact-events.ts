@@ -16,6 +16,7 @@ import { pairKey } from './dynamics/solver';
 import { activeCollider } from './world/handles';
 import { getBodyType } from './world/bodies';
 import { boxPadding, containsBox } from './box-proxies';
+import { boxContactFilter, type BoxCustomFilter, type BoxShapeFilter } from './box-filters';
 import type { SpatialDiscovery } from './box-discovery';
 import type { BoxSurface } from './box-material';
 
@@ -34,6 +35,10 @@ export interface BoxContactState {
   readonly bounds: ReadonlyMap<ColliderHandle, Aabb>;
   /** Allocated contacts, including separated and unsubscribed pairs. */
   readonly pairs: readonly Subscription[];
+  /** Total command steps consumed with allocation-time host filtering. */
+  readonly filterFrame?: number;
+  /** Solid proxy moves in a native image awaiting their first detection. */
+  readonly filterMoves?: readonly ColliderHandle[];
 }
 
 function ordered(a: ColliderHandle, b: ColliderHandle): Pair {
@@ -92,13 +97,20 @@ export class BoxContactEvents {
   private readonly staged = new Map<ColliderHandle, Aabb>();
   private members?: { next: number; size: number; byBody: Map<BodyHandle, ColliderHandle[]> };
 
+  private filterFrame = 0;
+  private filterMoves: Set<ColliderHandle> | undefined;
+
   constructor(
     private world: World,
     private parts: ReadonlyMap<bigint, readonly ColliderHandle[]>,
     private surfaces: ReadonlyMap<ColliderHandle, BoxSurface>,
     private accepts: (pair: Pair) => boolean,
     initial?: BoxContactState,
-    private discovery?: SpatialDiscovery
+    private discovery?: SpatialDiscovery,
+    private admission?: {
+      filters: ReadonlyMap<ColliderHandle, BoxShapeFilter>;
+      custom: BoxCustomFilter | undefined;
+    }
   ) {
     this.group();
     if (!initial) return;
@@ -117,6 +129,17 @@ export class BoxContactEvents {
       )
         throw new RangeError('invalid Box contact bounds');
       this.bounds.set(h, { min: [...b.min], max: [...b.max] });
+    }
+    this.filterFrame = initial.filterFrame ?? 0;
+    if (initial.filterMoves !== undefined) {
+      const moves = initial.filterMoves;
+      if (
+        !Array.isArray(moves) ||
+        moves.some((h) => !this.bounds.has(h)) ||
+        new Set(moves).size !== moves.length
+      )
+        throw new RangeError('invalid Box contact filter moves');
+      this.filterMoves = new Set(moves);
     }
     for (const p of initial.pairs) {
       const { colliderA: a, colliderB: b, enabled } = p;
@@ -163,11 +186,11 @@ export class BoxContactEvents {
     this.changed.add(h);
     this.staged.delete(this.leader(h));
   }
-  /** Capture the pre-edit proxy. A new shape starts with a second 2 cm
+  /** Capture the pre-edit proxy. A new static starts with a second 2 cm
    * margin. Each later move uses its intrinsic margin only if the previous
    * box no longer contains the speculative bounds. Keep the established
    * contact itself until the next detection. */
-  beforeStaticTransform(body: BodyHandle) {
+  beforeTransform(body: BodyHandle) {
     // Build this index lazily. A level editor may move many different
     // static bodies before a single step.
     const { next, byHandle } = this.world.colliders;
@@ -212,11 +235,21 @@ export class BoxContactEvents {
     }
     return box;
   }
+  private gated(a: ColliderHandle, b: ColliderHandle) {
+    return (
+      this.admission &&
+      (this.admission.filters.get(a)?.enableCustomFiltering ||
+        this.admission.filters.get(b)?.enableCustomFiltering) &&
+      !this.world.colliders.byHandle.get(a)?.sensor &&
+      !this.world.colliders.byHandle.get(b)?.sensor
+    );
+  }
   /** Explicitly keep or skip a native pair. Fall back to ordinary eligibility otherwise. */
   policy(a: ColliderHandle, b: ColliderHandle) {
     const key = this.key({ colliderA: a, colliderB: b });
     if (this.deferred.has(key)) return false;
-    return this.pairs.has(key) ? true : undefined;
+    if (this.pairs.has(key)) return true;
+    return this.gated(a, b) ? false : undefined;
   }
   /** Adopt trusted state from the world. Rebuilding hooks may change mesh
    * groups, so discard obsolete leaders before updating their proxies. */
@@ -291,7 +324,12 @@ export class BoxContactEvents {
     const pairs = active
       ? Array.from(this.pairs, ([key, p]) => ({ ...p, touching: active.has(key) }))
       : [...this.pairs.values()];
-    return { bounds: this.bounds, pairs };
+    return {
+      bounds: this.bounds,
+      pairs,
+      ...(this.admission && { filterFrame: this.filterFrame }),
+      ...(this.filterMoves && { filterMoves: [...this.filterMoves] }),
+    };
   }
 
   // Sample at committed detection poses only. CCD trial worlds must never
@@ -302,7 +340,11 @@ export class BoxContactEvents {
       records = world.colliders.byHandle;
     const graph = orderedStep ? (world.solver.box2D ?? world.solver.box3D) : undefined;
     const ended = graph?.ended;
-    const moved = new Set<ColliderHandle>();
+    const moved = this.filterMoves ?? new Set<ColliderHandle>();
+    this.filterMoves = undefined;
+    const candidates: Pair[] | undefined = this.admission ? [] : undefined;
+    if (this.admission && !Number.isSafeInteger(++this.filterFrame))
+      throw new RangeError('Box contact filter frame overflow');
     const deferred = new Map<string, true>();
     const tree = createDynamicTree<ColliderHandle>();
     const bounds = new Map<ColliderHandle, Aabb>(),
@@ -351,9 +393,32 @@ export class BoxContactEvents {
           continue;
         }
         if (!this.accepts(pair)) continue;
+        if (candidates && !previous && this.gated(h, other)) {
+          // Rejected candidates have no allocation. The absence of a
+          // pair persists until at least one endpoint is queried again.
+          if (moved.has(h) || moved.has(other)) candidates.push(pair);
+          continue;
+        }
         pairs.set(key, previous ?? { ...pair, enabled: requested(h) || requested(other) });
       }
       tree.upsert(h, fat);
+    }
+    if (candidates?.length && this.admission) {
+      const { filters, custom } = this.admission;
+      const contactFrame = this.filterFrame;
+      const accept = boxContactFilter(
+        world,
+        filters,
+        custom && ((a, b) => custom({ ...a, contactFrame }, { ...b, contactFrame }))
+      );
+      const reversed = world.dims === 3 ? this.discovery?.sort(candidates, true) : undefined;
+      const slot = (h: ColliderHandle) => Number((filters.get(h)?.shapeId ?? 0n) >> 32n);
+      for (const p of candidates) {
+        const { colliderA: a, colliderB: b } = p;
+        const swap = world.dims === 3 ? reversed?.has(p) : slot(a) > slot(b);
+        if (accept(swap ? { colliderA: b, colliderB: a } : p))
+          pairs.set(pairKey(p), { ...p, enabled: requested(a) || requested(b) });
+      }
     }
     this.deferred = deferred;
     this.bounds = bounds;

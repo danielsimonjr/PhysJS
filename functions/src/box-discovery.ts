@@ -428,11 +428,16 @@ export class SpatialDiscovery {
   /** Each move contributes dynamic, static and kinematic targets in that order.
    * For like shapes the target becomes endpoint A. Resolve each pair once,
    * including the single-contact case where no tree traversal order is needed. */
-  sort(pairs: Pair[]) {
+  sort(pairs: Pair[], callbacks = false) {
     const order = new Map<ColliderHandle, number>();
     const reversed = new Set<Pair>();
     const ranks = new Map<Pair, number>();
-    if (pairs.length > 1) for (const i of [2, 0, 1]) this.trees[i]!.ranks(order);
+    // Callbacks see the raw target traversal. Accepted pairs are
+    // prepended to the source list and allocated in reverse order.
+    if (pairs.length > 1) {
+      if (callbacks) for (const i of [1, 0, 2]) this.trees[i]!.sweepRanks(order);
+      else for (const i of [2, 0, 1]) this.trees[i]!.ranks(order);
+    }
     for (const pair of pairs) {
       const { colliderA: x, colliderB: y } = pair;
       const a = this.owners.get(x) ?? x,

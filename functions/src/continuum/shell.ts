@@ -27,7 +27,7 @@ export interface ShellNode {
 }
 
 export interface ShellElement {
-  /** Four coplanar corners in perimeter order. */
+  /** Four corners in perimeter order. The linear shell requires coplanarity. */
   readonly nodes: readonly number[];
   readonly thickness: number;
   readonly young: number;
@@ -46,6 +46,8 @@ export interface ShellOptions {
 }
 
 export interface Facet extends Section {
+  /** The spatial model uses the projected polygon only for orientation checks. */
+  readonly warped?: true;
   readonly dofs: number[];
   readonly x: number[];
   readonly y: number[];
@@ -164,7 +166,11 @@ function isotropic(input: ShellElement): Section {
   ]);
 }
 
-export function facet(input: ShellElement | LayeredShellElement, points: number[][]): Facet {
+export function facet(
+  input: ShellElement | LayeredShellElement,
+  points: number[][],
+  spatial = false
+): Facet {
   fields('shell element', input, [
     'nodes',
     'pressure',
@@ -177,20 +183,30 @@ export function facet(input: ShellElement | LayeredShellElement, points: number[
     if (!Number.isInteger(id) || id < 0 || id >= points.length)
       throw new RangeError('Invalid shell node');
   const offsets = ids.map((id) => sub(points[id]!, points[ids[0]!]!));
-  const x = unit(offsets[1]!);
-  const z = x && unit(cross(x, offsets[3]!));
+  let x = unit(offsets[1]!);
+  let z = x && unit(cross(x, offsets[3]!));
   if (!x || !z) throw new RangeError('Degenerate shell');
-  const y = cross(z, x);
   const span = Math.max(...offsets.map(length));
-  if (Math.abs(dot(z, offsets[2]!)) > 1e-10 * span)
-    throw new RangeError('Expected coplanar shell nodes');
+  const warped = Math.abs(dot(z, offsets[2]!)) > (spatial ? 32 * Number.EPSILON : 1e-10) * span;
+  if (warped) {
+    if (!spatial) throw new RangeError('Expected coplanar shell nodes');
+    // The crossed diagonals give the center normal of the bilinear patch.
+    // Require a convex projection here. Actual integration uses local tangents.
+    z = unit(cross(offsets[2]!, sub(offsets[3]!, offsets[1]!)));
+    if (!z) throw new RangeError('Degenerate shell');
+    x = unit(cross(cross(z, x), z));
+    if (!x) throw new RangeError('Degenerate shell');
+  }
+  const first = x;
+  const y = cross(z, first);
   const law = 'layers' in input ? section(input.layers) : isotropic(input);
   const e: Facet = {
+    ...(warped && { warped: true as const }),
     dofs: Array.from({ length: 24 }, (_, i) => 6 * ids[Math.floor(i / 6)]! + (i % 6)),
     x,
     y,
     z,
-    px: offsets.map((p) => dot(p, x)),
+    px: offsets.map((p) => dot(p, first)),
     py: offsets.map((p) => dot(p, y)),
     ...law,
     shear: law.transverse[0]![0]!,

@@ -20,6 +20,7 @@ import {
   type TorsionalLink,
 } from './vehicle-torsion';
 import { readValue } from './world/validate';
+import { coupleHousing, standHousing, type ShaftHousingReaction } from './vehicle-housing';
 import {
   appendHalfShafts,
   corners,
@@ -73,6 +74,8 @@ export interface ConicalGearState {
 }
 
 export interface ShaftDrivelineTelemetry {
+  /** Rotor acceleration feedback when a mobile housing is enabled. */
+  readonly housing?: ShaftHousingReaction;
   /** End twist and differential rate at each flexible section. */
   readonly flexState?: ShaftFlexState;
   /** Transmitted torque, elastic energy and step losses at each flexible section. */
@@ -369,7 +372,7 @@ export function drivelineReactions(m: Multibody, flex?: ShaftFlexTelemetry) {
   };
 }
 
-/** Driveline on a fixed dynamometer. Positive shaft torque drives the vehicle forward. */
+/** Driveline on a fixed or recoiling dynamometer. Positive shaft torque drives the vehicle forward. */
 export interface ShaftDrivelineStand {
   readonly driveline: ShaftDrivelineOptions;
   readonly frontDrive: number;
@@ -377,6 +380,8 @@ export interface ShaftDrivelineStand {
   readonly outputInertia: number;
   /** Spin inertia at each wheel, including parts rigidly attached to it, kg m². */
   readonly wheelInertia: number;
+  /** Locked assembly inertia [X,Y,Z] in kg m², zero for a fixed axis. Omit for a fixed stand. */
+  readonly housingInertia?: NumericInput;
 }
 
 export interface ShaftDrivelineInput {
@@ -384,6 +389,8 @@ export interface ShaftDrivelineInput {
   readonly wheelSpeeds: NumericInput;
   /** Applied longitudinal input torque in N m. */
   readonly inputTorque: number;
+  /** Torque applied directly to the case [X,Y,Z] in N m, e.g. [0,0,-inputTorque]. */
+  readonly housingTorque?: NumericInput;
   /** Signed external spindle loads in N m in the same order. */
   readonly roadTorques: NumericInput;
   /** Optional nonnegative service-brake capacities in wheel order, N m. */
@@ -409,10 +416,17 @@ export function stepShaftDriveline(
   input: ShaftDrivelineInput,
   dt: number
 ): ShaftDrivelineResult {
-  fields('shaft stand', stand, ['driveline', 'frontDrive', 'outputInertia', 'wheelInertia']);
+  fields('shaft stand', stand, [
+    'driveline',
+    'frontDrive',
+    'outputInertia',
+    'wheelInertia',
+    'housingInertia',
+  ]);
   fields('shaft stand input', input, [
     'wheelSpeeds',
     'inputTorque',
+    'housingTorque',
     'roadTorques',
     'brakeLimits',
     'differentialLocks',
@@ -438,7 +452,7 @@ export function stepShaftDriveline(
       : [],
     planetaries: [],
   };
-  const { links } = assembleDriveline(
+  const { links, longitudinal } = assembleDriveline(
     network,
     stand.driveline,
     scalar('frontDrive', stand.frontDrive, 'unitInterval'),
@@ -452,22 +466,26 @@ export function stepShaftDriveline(
     planetaries: network.planetaries,
   });
   applyDifferentialLocks(m, input.differentialLocks);
+  const applied = scalar('inputTorque', input.inputTorque, 'finite');
+  const loads = [applied, ...network.ids.slice(1).map(() => 0), ...torques];
+  const frame = standHousing(stand.housingInertia, input.housingTorque, applied, torques);
+  const housing =
+    frame &&
+    coupleHousing(frame, dt, network.inertias, longitudinal, stand.wheelInertia, m.velocity, loads);
   const flex = advanceShafts(
     m,
     dt,
-    [
-      scalar('inputTorque', input.inputTorque, 'finite'),
-      ...network.ids.slice(1).map(() => 0),
-      ...torques,
-    ],
+    loads,
     links,
-    stand.driveline.flexIntegration === 'sampled'
+    stand.driveline.flexIntegration === 'sampled',
+    housing?.mass
   );
   const { report, driveTorques, brakeTorques } = drivelineReactions(m, flex.flex);
   return {
     ...report,
     ...flex,
     ...(brakes && { brakeTorques }),
+    ...(housing && { housing: housing.finish(m.velocity) }),
     shaftSpeed: m.velocity[0]!,
     wheelSpeeds: Array.from(m.velocity.subarray(network.ids.length)),
     driveTorques,

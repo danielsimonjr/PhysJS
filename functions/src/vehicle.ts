@@ -37,6 +37,7 @@ import {
   type VehicleSpinTransport,
 } from './vehicle-spin';
 import type { DifferentialLocks } from './vehicle-driveline';
+import { vehicleHousing, validateHousing } from './vehicle-housing';
 import { PendingLoads, requireEnabledChassis } from './dynamics/pending-loads';
 import { trailingHeading } from './vehicle-trailing';
 import { pac02Transport, readRelaxedSlip } from './pac02';
@@ -115,6 +116,7 @@ export type {
   ShaftFlexReaction,
   ShaftFlexTelemetry,
 } from './vehicle-torsion';
+export type { ShaftHousingReaction } from './vehicle-housing';
 export type { HalfShaftOptions, AxleHalfShafts } from './vehicle-halfshaft';
 export * from './vehicle-powertrain';
 export type { VehicleSpinReaction, VehicleSpinTransport } from './vehicle-spin';
@@ -423,7 +425,10 @@ function initialSpeeds(world: World, chassis: BodyHandle, o: VehicleOptions) {
     const heading = toe
       ? directionToWorld(pose, [(i === 0 ? 1 : -1) * Math.sin(toe), 0, Math.cos(toe)])
       : forward;
-    return dot(velocityAtPoint(world, chassis, hub), heading) / o.radius;
+    const rolling = dot(velocityAtPoint(world, chassis, hub), heading) / o.radius;
+    if (!o.shaftDrive?.housingFeedback) return rolling;
+    const axis = steeredAxis(pose, 0, o.camber?.[i] ?? 0);
+    return rolling - dot(axis, getAngularVelocity(world, chassis));
   });
 }
 
@@ -645,6 +650,15 @@ export function createVehicle(world: World, chassis: BodyHandle, options: Vehicl
       options.shaftDrive === undefined
         ? undefined
         : createVehicleShaftDrive(options, state.wheelSpeeds);
+    if (shaftDrive?.options.housingFeedback)
+      validateHousing(
+        world,
+        chassis,
+        state.spinAxes!,
+        shaftDrive.inertias,
+        shaftDrive.longitudinalCount ?? 0,
+        options.wheelInertia!
+      );
     return Object.freeze({
       chassis,
       ...(shaftDrive && { shaftDrive }),
@@ -911,6 +925,11 @@ function inertialWheels(
     const { strut, upright, heading, nominal, axle, hub, mixed } = hubs[i]!;
     const mount = pointToWorld(pose, anchor);
     const loadedBody = strut?.body ?? chassis;
+    // Rotor coordinates are relative to their moving housing. The tyre
+    // sees absolute spin including the projection of chassis rotation.
+    const surfaceSpin = vehicle.shaftDrive?.options.housingFeedback
+      ? initial + dot(axle, getAngularVelocity(world, chassis))
+      : initial;
     if ((ground || o.treadStrips !== undefined) && hasTread(model)) {
       const stride = 2 * (o.treadStrips ?? 1);
       const road =
@@ -925,7 +944,7 @@ function inertialWheels(
               center: hub ?? add(mount, scale(down, o.restLength)),
               axle,
               down,
-              initial,
+              initial: surfaceSpin,
               dt,
               filter,
               memory: state.bristles?.subarray(stride * i, stride * (i + 1)),
@@ -1094,7 +1113,7 @@ function inertialWheels(
           friction,
           longitudinalSpeed: dot(velocity, forward),
           lateralSpeed: dot(velocity, side),
-          angularSpeed: initial,
+          angularSpeed: surfaceSpin,
           ...(frame && { camber: frame.camber }),
           ...(depth !== undefined && { deflection: depth }),
           ...(model.model === 'pac02' && { side: i % 2 ? ('right' as const) : ('left' as const) }),
@@ -1161,7 +1180,8 @@ function inertialWheels(
             brakeTorque: 0,
             rollingTorque:
               tire?.rollingTorque ??
-              -rolling * (model.model === 'pac89' ? Math.sign(initial) : Math.tanh(initial)),
+              -rolling *
+                (model.model === 'pac89' ? Math.sign(surfaceSpin) : Math.tanh(surfaceSpin)),
           }
         : spin(tire?.longitudinalForce ?? 0);
     const { rollingTorque } = spinState;
@@ -1263,7 +1283,18 @@ function inertialWheels(
         state.wheelAngles,
         state.wheelSpeeds,
         solved.map((s) => s.shaft!.torque),
-        dt
+        dt,
+        vehicle.shaftDrive.options.housingFeedback
+          ? vehicleHousing(
+              world,
+              chassis,
+              pose,
+              state.spinAxes!,
+              hubs.map((h) => h.target),
+              solved,
+              dt
+            )
+          : undefined
       );
       for (const [i, w] of shaft.wheels.entries()) {
         const s = solved[i]!;

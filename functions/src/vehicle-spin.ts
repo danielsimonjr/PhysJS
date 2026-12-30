@@ -55,6 +55,14 @@ export function checkedSpinAxes(value: unknown, components: number) {
   return a;
 }
 
+/** Shared bearing direction for inertial feedback and momentum transport. */
+export function predictedBearingAxis(steered: Vec, omega: Vec, dt: number) {
+  const turn = scale(omega, dt / 2);
+  return omega.some((x) => x !== 0)
+    ? quaternionRotate(quaternionExp([0, ...turn]), Array.from(steered))
+    : steered;
+}
+
 /** The wheel solver has already applied (old - next) * axis / dt.
  * Include the measured error of the previous prediction and predict the
  * carrier turn at constant angular velocity. The net angular impulse is
@@ -70,10 +78,7 @@ export function spinReaction(
   steered: Vec = axis
 ): VehicleSpinReaction {
   const previous = Array.from(history.subarray(3 * index, 3 * index + 3));
-  const turn = scale(omega, dt / 2);
-  const predictedAxis = omega.some((x) => x !== 0)
-    ? quaternionRotate(quaternionExp([0, ...turn]), Array.from(steered))
-    : steered;
+  const predictedAxis = predictedBearingAxis(steered, omega, dt);
   const impulse = add(scale(sub(previous, axis), old), scale(sub(axis, predictedAxis), next));
   return {
     axis,

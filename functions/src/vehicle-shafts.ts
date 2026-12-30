@@ -40,11 +40,14 @@ import { trialState } from './multibody/step';
 import { advanceShafts, type TorsionalLink } from './vehicle-torsion';
 import type { VehicleInput, VehicleOptions } from './vehicle';
 import { readValue } from './world/validate';
+import { coupleHousing, type HousingFrame } from './vehicle-housing';
 
 /** Optional crank, turbine, stepped transmission and open differentials.
  * All engine and transmission speeds below use rad/s. Vehicle torqueCurve still uses rpm. */
 export interface VehicleShaftDriveOptions {
   readonly initialSpeed: number;
+  /** Couple housing acceleration back into rotor rates. Requires spinTransport and chassis-mounted bearings. */
+  readonly housingFeedback?: boolean;
   /** Turbine and output shaft inertia, kg m². The output includes reflected idlers. */
   readonly turbineInertia: number;
   readonly outputInertia: number;
@@ -119,6 +122,7 @@ export function createVehicleShaftDrive(
   const d = o.shaftDrive!;
   fields('shaftDrive', d, [
     'initialSpeed',
+    'housingFeedback',
     'turbineInertia',
     'outputInertia',
     'axleInertia',
@@ -149,6 +153,10 @@ export function createVehicleShaftDrive(
     'engageTime',
     'minimumHold',
   ]);
+  if (d.housingFeedback !== undefined && typeof d.housingFeedback !== 'boolean')
+    throw new TypeError('expected boolean housingFeedback');
+  if (d.housingFeedback && (!o.spinTransport || o.suspension))
+    throw new RangeError('housingFeedback requires spinTransport and chassis-mounted bearings');
   if (o.efficiency !== 1) throw new RangeError('shaftDrive requires unit mechanical efficiency');
   const awd = o.frontDrive > 0 && o.frontDrive < 1;
   if (
@@ -319,7 +327,8 @@ export function previewVehicleShaftDrive(
   angles: Float64Array,
   speeds: Float64Array,
   roadTorques: number[],
-  dt: number
+  dt: number,
+  frame?: HousingFrame
 ) {
   const base = d[model],
     m = trialState(base),
@@ -333,17 +342,22 @@ export function previewVehicleShaftDrive(
     setMultibodyClutch(m, 'lockup', { modulation: scalar('clutch', clutch, 'unitInterval') });
   if (d.longitudinalCount) applyDifferentialLocks(m, input.differentialLocks);
   for (let i = 0; i < 4; i++) setMultibodyClutch(m, 'brake' + i, { modulation: input.brake });
+  const split = d.longitudinalCount ?? 0;
+  const loads = [...d.inertias.map(() => 0), ...roadTorques];
+  const housing =
+    frame &&
+    coupleHousing(frame, dt, d.inertias, split, m.links[n]!.inertia[0]!, m.velocity, loads);
   const flex = advanceShafts(
     m,
     dt,
-    [...d.inertias.map(() => 0), ...roadTorques],
+    loads,
     d[torsion],
-    d.options.driveline?.flexIntegration === 'sampled'
+    d.options.driveline?.flexIntegration === 'sampled',
+    housing?.mass
   );
   if (d[heatRate]) circulateOil(base, m, d[heatRate], dt);
   // The scalar closure of a bevel pair has no physical fixed-axis torque.
   // React rotor momentum about the actual chassis axes, once per inertia.
-  const split = d.longitudinalCount ?? 0;
   const reaction = (start: number, end: number) => {
     let sum = 0;
     for (let i = start; i < end; i++) sum += d.inertias[i]! * (m.velocity[i]! - base.velocity[i]!);
@@ -357,6 +371,7 @@ export function previewVehicleShaftDrive(
     ...(d.options.lockupTorque !== undefined && { lockup: multibodyClutchState(m, 'lockup') }),
     ...driveline,
     ...flex,
+    ...(housing && { housing: housing.finish(m.velocity) }),
     housingTorque: reaction(split, n),
     ...(split && { longitudinalHousingTorque: reaction(0, split) }),
     roadTorques,

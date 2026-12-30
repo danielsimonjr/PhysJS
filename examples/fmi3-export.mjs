@@ -1,4 +1,4 @@
-// Optional packager for trusted rigid scenarios on Linux x86-64. Run with Bun.
+// Optional packager for trusted rigid and reduced scenarios on Linux x86-64. Run with Bun.
 import { execFileSync } from 'node:child_process';
 import {
   readFileSync,

@@ -1,0 +1,40 @@
+{
+  "modelIdentifier": "FiveShaft",
+  "ports": [
+    {
+      "name": "input",
+      "mechanism": "input",
+      "link": "rotor",
+      "position": [0.25, 0, 0],
+      "loads": true
+    },
+    {
+      "name": "intermediate",
+      "mechanism": "intermediate",
+      "link": "rotor",
+      "position": [0.5, 0, 0],
+      "loads": false
+    },
+    {
+      "name": "carrier",
+      "mechanism": "carrier",
+      "link": "rotor",
+      "position": [0.75, 0, 0],
+      "loads": false
+    },
+    {
+      "name": "left",
+      "mechanism": "left",
+      "link": "rotor",
+      "position": [1, 0, 0],
+      "loads": true
+    },
+    {
+      "name": "right",
+      "mechanism": "right",
+      "link": "rotor",
+      "position": [1.25, 0, 0],
+      "loads": true
+    }
+  ]
+}

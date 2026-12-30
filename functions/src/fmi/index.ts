@@ -40,3 +40,4 @@ export {
   type Fmi3IntermediateUpdate,
 } from './intermediate';
 export * from './frames';
+export * from './export';

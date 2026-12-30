@@ -1,0 +1,7 @@
+{
+  "modelIdentifier": "Pendulum",
+  "ports": [
+    { "name": "bob", "body": "weight", "loads": true, "position": [0.5, 0] },
+    { "name": "hinge", "body": "support" }
+  ]
+}

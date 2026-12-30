@@ -268,27 +268,54 @@ export function epa(A: Proxy, B: Proxy, start: readonly Vertex[]): EpaResult | u
   ]
     .map(([i, j, k]) => makeFace(i!, j!, k!))
     .filter((f): f is Face => f !== undefined);
+  if (faces.length !== 4) return undefined;
   let closest = faces[0]!;
   for (let iteration = 0; iteration < maxIterations; iteration++) {
     closest = faces.reduce((a, f) => (f.offset < a.offset ? f : a));
     const next = vertex(A, B, closest.normal);
     if (dot(closest.normal, next.w) - closest.offset <= tolerance) break;
     const id = verts.push(next) - 1;
-    const seen = (f: Face) => dot(f.normal, sub(next.w, verts[f.ids[0]]!.w)) > tolerance;
-    const visible = faces.filter(seen);
-    const edges = visible.flatMap((f) => [
-      [f.ids[0], f.ids[1]],
-      [f.ids[1], f.ids[2]],
-      [f.ids[2], f.ids[0]],
-    ]);
-    const key = (a: number, b: number) => `${a},${b}`;
-    const all = new Set(edges.map(([a, b]) => key(a!, b!)));
-    const horizon = edges.filter(([a, b]) => !all.has(key(b!, a!)));
-    faces = [
-      ...faces.filter((f) => !seen(f)),
-      ...horizon.map(([a, b]) => makeFace(a!, b!, id)).filter((f): f is Face => f !== undefined),
-    ];
-    if (faces.length === 0) return undefined;
+    // Faces within the search tolerance of the support plane can split
+    // the visible region. Stitching across that split can turn a triangle
+    // inside out and duplicate its directed edges on every later expansion.
+    const expand = (threshold: number): Face[] | undefined => {
+      const retained: Face[] = [];
+      const edges: [number, number][] = [];
+      for (const f of faces) {
+        const [a, b, c] = f.ids;
+        if (dot(f.normal, sub(next.w, verts[a]!.w)) > threshold) edges.push([a, b], [b, c], [c, a]);
+        else retained.push(f);
+      }
+      const key = (a: number, b: number) => a * verts.length + b;
+      const all = new Set(edges.map(([a, b]) => key(a, b)));
+      // A closed convex polytope has one simple horizon. Preserve the
+      // original edge order in the face list to keep tie-breaking stable.
+      const ring = new Map<number, number>();
+      for (const [a, b] of edges) {
+        if (all.has(key(b, a))) continue;
+        if (ring.has(a)) return;
+        ring.set(a, b);
+        const face = makeFace(a, b, id);
+        if (!face || face.ids[1] !== b || face.offset < closest.offset - tolerance) return;
+        retained.push(face);
+      }
+      // Euler's bound on a triangulated convex hull also bounds storage
+      // if vertex precision is exhausted before support convergence.
+      if (ring.size < 3 || retained.length > 2 * verts.length - 4) return;
+      const first = ring.keys().next().value!;
+      let v = first;
+      while (ring.has(v)) {
+        const n = ring.get(v)!;
+        ring.delete(v);
+        v = n;
+      }
+      if (v === first && ring.size === 0) return retained;
+    };
+    // Retry with strict visibility. Keep the previous supporting face
+    // if roundoff still prevents a convex, consistently wound expansion.
+    const expanded = expand(tolerance) ?? expand(0);
+    if (!expanded) break;
+    faces = expanded;
   }
   // The origin's projection on the closest face, in that face's barycentrics.
   const corners = closest.ids.map((i) => verts[i]!);

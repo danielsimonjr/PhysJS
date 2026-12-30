@@ -1,27 +1,27 @@
 {
-  "totalFiles": 1116,
+  "totalFiles": 1121,
   "byDisposition": {
-    "reachable": 463,
+    "reachable": 464,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 520,
+    "test": 523,
     "tool": 4,
     "config": 5,
     "bench": 0,
-    "example": 116
+    "example": 117
   },
   "byArea": {
-    "src": 471,
-    "tests": 520,
+    "src": 472,
+    "tests": 523,
     "config": 5,
-    "examples": 116,
+    "examples": 117,
     "tools": 4
   },
   "byPackage": {
-    "(root)": 133,
+    "(root)": 134,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 956
+    "@danielsimonjr/physjs": 960
   },
   "files": [
     {
@@ -711,6 +711,13 @@
       "loc": 38
     },
     {
+      "file": "examples/green-fiber.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 52
+    },
+    {
       "file": "examples/hexa-curvature.ts",
       "package": "(root)",
       "area": "examples",
@@ -1184,7 +1191,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 594
+      "loc": 668
     },
     {
       "file": "functions/src/box-joint-image.ts",
@@ -1268,7 +1275,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 2352
+      "loc": 2368
     },
     {
       "file": "functions/src/box-recycle.ts",
@@ -2045,7 +2052,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 402
+      "loc": 506
     },
     {
       "file": "functions/src/continuum/cosserat-matrix.ts",
@@ -2059,7 +2066,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 363
+      "loc": 366
     },
     {
       "file": "functions/src/continuum/coupling.ts",
@@ -2538,11 +2545,18 @@
       "loc": 77
     },
     {
+      "file": "functions/src/continuum/soft-overlap-patch.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 97
+    },
+    {
       "file": "functions/src/continuum/soft-overlap.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 281
+      "loc": 282
     },
     {
       "file": "functions/src/continuum/soft-particle-copy.ts",
@@ -2591,7 +2605,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 320
+      "loc": 394
     },
     {
       "file": "functions/src/continuum/soft-rigid-overlap.ts",
@@ -2640,7 +2654,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 585
+      "loc": 605
     },
     {
       "file": "functions/src/continuum/soft-volume.ts",
@@ -2682,7 +2696,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 855
+      "loc": 860
     },
     {
       "file": "functions/src/continuum/spatial-element.ts",
@@ -2731,7 +2745,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 329
+      "loc": 338
     },
     {
       "file": "functions/src/continuum/spline-geometry.ts",
@@ -5065,6 +5079,13 @@
       "loc": 232
     },
     {
+      "file": "functions/tests/box-wake-edits.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 159
+    },
+    {
       "file": "functions/tests/box-weld-threshold.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -5728,6 +5749,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 70
+    },
+    {
+      "file": "functions/tests/green-fiber.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 363
     },
     {
       "file": "functions/tests/gyroscopic-euler.test.ts",
@@ -6869,6 +6897,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 156
+    },
+    {
+      "file": "functions/tests/soft-patch.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 202
     },
     {
       "file": "functions/tests/soft-pending.test.ts",

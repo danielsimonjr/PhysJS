@@ -3203,6 +3203,12 @@
             "typeOnly": true
           },
           {
+            "file": "./dynamics/solver",
+            "imports": [
+              "pairKey"
+            ]
+          },
+          {
             "file": "./box-mass",
             "imports": [
               "getBoxBodyPose",
@@ -3269,6 +3275,7 @@
             "directory": "core",
             "imports": [
               "BodyHandle",
+              "ColliderHandle",
               "World"
             ]
           },
@@ -23708,6 +23715,7 @@
           "fiberLaw",
           "cosseratFiberProperties",
           "validateFiberHistory",
+          "checkFiberOrientation",
           "fiberTrial",
           "cosseratFiberSectionResponse"
         ],
@@ -23722,6 +23730,7 @@
           "fiberLaw",
           "cosseratFiberProperties",
           "validateFiberHistory",
+          "checkFiberOrientation",
           "fiberTrial",
           "cosseratFiberSectionResponse"
         ]
@@ -29552,6 +29561,45 @@
           "neoCell"
         ]
       },
+      "functions/src/continuum/soft-overlap-patch.ts": {
+        "description": "Length or area fraction where the interpolated depth is positive.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "unit"
+            ]
+          },
+          {
+            "file": "./soft-overlap",
+            "imports": [
+              "Shell"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-skin-query",
+            "imports": [
+              "nearest"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "overlapPatch"
+        ],
+        "functions": [
+          "overlapPatch"
+        ]
+      },
       "functions/src/continuum/soft-overlap.ts": {
         "description": "Only proper interior crossings suppress a newly detected self-contact.",
         "externalDependencies": [],
@@ -30041,6 +30089,7 @@
               "add",
               "cross",
               "dot",
+              "length",
               "neg",
               "scale",
               "sub"
@@ -30099,6 +30148,12 @@
               "SurfaceOptions"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./soft-overlap-patch",
+            "imports": [
+              "overlapPatch"
+            ]
           },
           {
             "file": "./soft-volume",
@@ -31474,6 +31529,12 @@
               "CosseratFiberLaw"
             ],
             "reExport": true
+          },
+          {
+            "file": "./cosserat-fiber",
+            "imports": [
+              "checkFiberOrientation"
+            ]
           },
           {
             "file": "./cosserat-matrix",
@@ -43869,6 +43930,7 @@
           "functions/src/continuum/soft-match-set.ts",
           "functions/src/continuum/soft-match.ts",
           "functions/src/continuum/soft-mesh-transfer.ts",
+          "functions/src/continuum/soft-overlap-patch.ts",
           "functions/src/continuum/soft-overlap.ts",
           "functions/src/continuum/soft-particle-copy.ts",
           "functions/src/continuum/soft-pending.ts",
@@ -44449,6 +44511,7 @@
         "functions/src/continuum/soft-mesh-transfer.ts",
         "functions/src/continuum/soft-mesh.ts",
         "functions/src/continuum/soft-neo.ts",
+        "functions/src/continuum/soft-overlap-patch.ts",
         "functions/src/continuum/soft-overlap.ts",
         "functions/src/continuum/soft-particle-copy.ts",
         "functions/src/continuum/soft-particle-loads.ts",

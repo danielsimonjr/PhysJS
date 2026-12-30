@@ -10,7 +10,7 @@ import type { DynamicTree } from '../collision/dynamic-tree';
 import { isHalfSpace, planeAt, touchesPlane } from '../collision/half-space';
 import { pointToWorld, type Pose } from '../collision/pose';
 import { shapeProxy } from '../collision/proxy';
-import { neg, dot, length, sub, unit } from '../collision/vector';
+import { add, scale, neg, dot, length, sub, unit } from '../collision/vector';
 import { wakeBody } from '../dynamics/sleep';
 import { axialIntersection, axialDepth } from './soft-axial-overlap';
 import { ballIntersection } from './soft-ball-overlap';
@@ -18,7 +18,7 @@ import { nearest } from './soft-skin-query';
 import { facetNormal } from './soft-skin';
 import { eligibleSurface, type MovingFacet, type SurfaceOptions } from './soft-surface';
 import { intersection, planeIntersection, type Polytope, type Shell } from './soft-overlap';
-import { overlapPatch, polytopeDepth } from './soft-overlap-patch';
+import { overlapPatch, polytopeDepth, pressureRadius } from './soft-overlap-patch';
 import type { RigidRecoveryHit } from './soft-recovery';
 
 // Local geometry is immutable. Replacements and newly attached shapes get
@@ -84,14 +84,48 @@ function probe(
   ) {
     return (s: Shell) => {
       const hit = check(s);
-      if (!hit) return;
-      if (mode === 'balanced' || !depthAt) return { ...hit, patch: undefined };
+      if (mode === 'balanced' || !depthAt) return hit && { ...hit, patch: undefined };
+      const margin = options.overlapSkinVolume ? (c.contactSkin ?? 0) : 0;
+      if (!hit && !options.overlapSkinVolume) return;
+      const skin = options.overlapSkinVolume
+        ? (pressureRadius(s.source) + margin) * (1 - options.overlapKeptDepth)
+        : 0;
+      const prediction = options.overlapSkinVolume ? options.overlapPredictionDistance : 0;
+      // A rigid or deformable skin can reach a nearby shell even
+      // when their interiors are disjoint. Locate the positive samples
+      // without adding to the measured volume or penetration.
+      let point = [0, 0, 0],
+        total = 0;
+      if (!hit) {
+        if (!skin) return;
+        for (const x of s.points) {
+          const weight = Math.max(0, depthAt(x) + skin);
+          point = add(point, scale(x, weight));
+          total += weight;
+        }
+        if (!total) return;
+      }
+      const patch = {
+        ...overlapPatch(
+          s,
+          depthAt,
+          mode === 'rapier-normal',
+          dt,
+          options.maxPatchSpeed,
+          1,
+          skin,
+          prediction
+        ),
+        mode,
+      };
+      if (hit) return { ...hit, patch };
+      if (!patch.direction) return;
       return {
-        ...hit,
-        patch: {
-          ...overlapPatch(s, depthAt, mode === 'rapier-normal', dt, options.maxPatchSpeed),
-          mode,
-        },
+        patch,
+        point: scale(point, 1 / total),
+        normal: patch.direction,
+        depth: 0,
+        measure: 0,
       };
     };
   }
@@ -139,7 +173,22 @@ export function rigidRecovery(
   dt: number
 ) {
   const hits: RigidRecoveryHit[] = [];
-  const active = new Map<ColliderHandle, Map<number, 'skip' | number[]>>();
+  type Treatment = 'skip' | 'skin' | number[];
+  const active = new Map<ColliderHandle, Map<number, Treatment>>();
+  const pressure = options.rigidResponse !== 'balanced';
+  // The shared tree initially holds geometric bounds for soft pairs.
+  // Expand only after their pass so that a rigid body can reach the skin.
+  if (pressure) {
+    for (const [i, s] of shells.entries()) {
+      const r = options.overlapSkinVolume ? pressureRadius(s.source) : s.source.radius;
+      if (!r) continue;
+      const { min, max } = s.box;
+      tree.upsert(i, {
+        min: [min[0] - r, min[1] - r, min[2] - r],
+        max: [max[0] + r, max[1] + r, max[2] + r],
+      });
+    }
+  }
   function visit(
     collider: ColliderHandle,
     c: ColliderRecord,
@@ -158,8 +207,13 @@ export function rigidRecovery(
       check ??= probe(c, pose, options, dt);
       if (!check) return;
       const overlap = check(shell);
-      if (!overlap) continue;
-      const covered = active.get(collider) ?? new Map<number, 'skip' | number[]>();
+      if (!overlap && (!pressure || !(source.radius || c.contactSkin))) continue;
+      const covered = active.get(collider) ?? new Map<number, Treatment>();
+      active.set(collider, covered);
+      if (!overlap) {
+        covered.set(i, 'skin');
+        continue;
+      }
       // The reference has a penetration response for spatial half-spaces,
       // but no local velocity constraints on their unbounded faces.
       // A sphere surrounded by the shell receives the volume reaction alone.
@@ -172,7 +226,6 @@ export function rigidRecovery(
         overlap.patch && !inside && !(isHalfSpace(c.shape) && source.s.world.dims === 3);
       const axis = source.s.world.dims === 2 ? undefined : overlap.patch?.direction;
       covered.set(i, velocity ? (axis ?? overlap.normal) : 'skip');
-      active.set(collider, covered);
       hits.push({
         ...overlap,
         a: { source, component: i },

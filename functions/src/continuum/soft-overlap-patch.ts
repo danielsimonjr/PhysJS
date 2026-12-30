@@ -2,6 +2,16 @@ import { pressureGrid, type PressureSample } from './soft-pressure-grid';
 import { add, cross, dot, length, scale, sub, unit } from '../collision/vector';
 import type { Polytope, Shell } from './soft-overlap';
 import { nearest } from './soft-skin-query';
+import type { MovingFacet } from './soft-surface';
+
+// Direct particles have a common construction radius. A surface
+// stand-off or an attached collision mesh takes precedence.
+export function pressureRadius(f: MovingFacet) {
+  if (f.radius || f.mesh?.collider) return f.radius;
+  const h = f.s.colliders[f.support[0]!];
+  const shape = h === undefined ? undefined : f.s.world.colliders.byHandle.get(h)?.shape;
+  return shape?.type === 'circle' || shape?.type === 'sphere' ? shape.radius : 0;
+}
 
 /** Signed vertex depth. Use Euclidean distance to the closest segment or
  * triangle outside the other closed surface, not just plane distance. */

@@ -466,3 +466,25 @@ A connected body returns an empty array. Otherwise the first entry retains the o
 For a loaded scenario call `separateScenarioSoftBody(scene, 'panel', ['fragment'])` **instead** of `separateSoftPieces`. Supply one unique new soft body name per additional piece. Named skins and clusters prevent the transfer. Save the result with `snapshotScenario` to retain the new bindings and the history needed to reconstruct the topology. The original JSON or YAML describes the initial scene.
 
 In [24 Rapier trials](../../functions/tests/soft-pieces.test.ts), both implementations retained the same root for every triangle and tetrahedron pair. After changing just one particle's velocity on frame three, the maximum position and velocity differences through frame eight were 0.743 µm and 12.1 µm/s across the sampled frames. The tests disable contact and exercise two step sizes. Different meshes and tie cases can yield other piece orderings.
+
+### Tensile fracture in solid meshes
+
+Use `fractureSoftCell(body, seedIndex, { minPiece: 2 })` between steps to request a break at a stretched triangle or tetrahedron. To propagate breaks from the filtered cell stress automatically during a step, supply `cellFracture` to either soft stepper.
+
+```ts
+import { setSoftMaterial, stepSoftBodies } from '@danielsimonjr/physjs';
+
+setSoftMaterial(panel, { tearStrain: 0.1, tearSmoothing: 0.001 });
+const report = stepSoftBodies(panel.world, [panel], 0.001, {
+  cellFracture: { minPiece: 2 },
+});
+for (const seam of report.fractures ?? []) {
+  console.log(seam.body, seam.seed, seam.copies);
+}
+```
+
+Supply the option on each step. Each implicit body needs an intact simplex mesh without additional structural or bending links. The solver uses cell stress in place of edge deletion for these bodies. Spring-only bodies keep their previous failure rule. A force threshold alone does not trigger an implicit cell break. To load a band of cells selectively, adjust [the local tear resistance](#regional-materials-and-cell-stress). If several cells exceed a normalized stress of one, the solver tries them in descending order of load. A strip can separate on both sides in one step. Each operation recomputes connectivity and preserves cells, mass, momentum and plastic history. `report.tears` still reports destructive edge tears.
+
+The search uses the largest right singular vector of the seed's deformation gradient relative to its original rest geometry. It rejects compression and tied stretches. It ranks internal faces sharing a seed vertex by alignment of their rest normals with this axis, breaking ties by the distance from the seed centroid to the plane. Only absolute direction cosines of at least 0.75 qualify. Each side must be connected and contain at least `minPiece` cells. Defaults are three triangles or six tetrahedra. Pinned or attached seam nodes prevent the opening. The result has the same copy maps as a blade cut. Use [independent pieces](#independent-pieces-after-a-cut) to establish separate ownership.
+
+[Rapier 0.21.0 controls](../../functions/tests/soft-fracture.test.ts) cover elongated triangular and tetrahedral strips. Across 960 individual requests, all 332 native breaks gave the same cell groups. PhysJS produced 12 additional breaks under 3D shear near the minimum size limit. For 120 automatic steps, both steppers matched all 56 fracture events and 64 intact strips, including the cases with three resulting pieces. These measurements cover cell membership, with no rigid contact. The plane rule cannot represent branching cracks or new faces within an element.

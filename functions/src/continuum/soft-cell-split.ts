@@ -22,7 +22,7 @@ export interface SoftCellSplit {
 // deformed, or undergone more cuts since the blade passed through the mesh.
 export const cellSeams = new WeakMap<SoftBody, number[][]>();
 
-function validateMesh(s: SoftBody) {
+export function validateMesh(s: SoftBody) {
   if (
     !s.cells.length ||
     s.dihedrals.length ||
@@ -30,6 +30,12 @@ function validateMesh(s: SoftBody) {
     s.cells.some((c) => !c.active)
   )
     throw new RangeError('expected intact simplices without bending links');
+  const links = new Set<string>();
+  for (const { nodes } of s.cells)
+    for (let i = 1; i < nodes.length; i++)
+      for (let j = 0; j < i; j++) links.add(softPair(nodes[i]!, nodes[j]!));
+  if (s.edges.some((e) => !links.has(softPair(e.a, e.b))))
+    throw new RangeError('expected only simplex edges');
 }
 
 // Only separate components fully traversed by this finite blade. A remote
@@ -148,7 +154,10 @@ function plan(s: SoftBody, selected: number[]) {
  * a pinned or attached particle is left intact. */
 export function splitSoftCells(s: SoftBody, blade: readonly NumericInput[]): SoftCellSplit | null {
   validateMesh(s);
-  const selected = partition(s, blade);
+  return openCellSeam(s, partition(s, blade));
+}
+
+export function openCellSeam(s: SoftBody, selected: number[]): SoftCellSplit | null {
   if (!selected.length) return null;
   const { copies, masses, apply } = plan(s, selected);
   if (

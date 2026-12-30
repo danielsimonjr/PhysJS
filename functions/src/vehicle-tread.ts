@@ -3,7 +3,13 @@ import type { BodyHandle, World } from '@danielsimonjr/physjs-core';
 import type { QueryFilter } from './collision/queries';
 import { add, cross, dot, scale, sub, type Vec } from './collision/vector';
 import { velocityAtPoint } from './dynamics/actions';
-import { treadContact, type TireEnvelopeContact, type TireTreadSample } from './tire-envelope';
+import { soilUnloadedHeight, type Soil } from './soil';
+import {
+  terrain,
+  treadContact,
+  type TireEnvelopeContact,
+  type TireTreadSample,
+} from './tire-envelope';
 import { prepareTMeasy, radialForce, type TMeasyModel } from './tmeasy';
 import type { TireForces } from './tires';
 import type { VehicleOptions } from './vehicle';
@@ -46,6 +52,7 @@ interface TreadInput {
   dt: number;
   memory: Float64Array;
   filter: QueryFilter;
+  exposed?: ReturnType<typeof terrain>;
   surface: (profile: TireEnvelopeContact) => {
     road: Vec;
     conveyor: Vec | undefined;
@@ -69,6 +76,7 @@ export function solveTread({
   dt,
   memory,
   filter,
+  exposed,
   surface,
 }: TreadInput) {
   const count = o.treadStrips!,
@@ -80,7 +88,17 @@ export function solveTread({
       : undefined;
   const tread =
     down[1]! < -1e-6
-      ? treadContact(world, center, axle, o.radius, model.width!, count, filter, suspension)
+      ? treadContact(
+          world,
+          center,
+          axle,
+          o.radius,
+          model.width!,
+          count,
+          filter,
+          suspension,
+          exposed
+        )
       : { center, compression: 0, samples: [] };
   const damping = suspension ? o.damping : (o.suspension?.tireDamping ?? 0);
   const bristles = new Float64Array(2 * count);
@@ -208,4 +226,34 @@ export function solveTread({
       strips,
     } satisfies VehicleTreadState,
   };
+}
+
+/** One set of road candidates and one height comparison for both solvers.
+ * Rebound the column before testing for exposure. Comparing a loaded soil
+ * level would uncover buried pavement, then re-bury it on the next step. */
+export function mixedTread(
+  world: World,
+  soil: Soil,
+  center: Vec,
+  axle: Vec,
+  radius: number,
+  width: number,
+  filter: QueryFilter
+) {
+  const cast = terrain(world, center, radius, 0, filter, scale(axle, width / 2));
+  const exposed = (origin: Vec) => {
+    const ray = cast(origin);
+    return (u: number, v: number) => {
+      const hit = ray(u, v);
+      if (!hit) return;
+      const [x, y, z] = hit.point;
+      const top = soilUnloadedHeight(soil, x, z);
+      const roundoff = 32 * Number.EPSILON * Math.max(radius, Math.abs(origin[1]!), Math.abs(y));
+      if (top === undefined || y >= top - roundoff) return hit;
+      return;
+    };
+  };
+  const atHub = exposed(center);
+  const covered = (x: number, z: number) => atHub(x - center[0]!, z - center[2]!) !== undefined;
+  return { exposed, covered };
 }

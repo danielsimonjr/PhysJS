@@ -1,0 +1,178 @@
+{
+  "version": 1,
+  "world": {
+    "dims": 3,
+    "gravity": [0, -9.81, 0]
+  },
+  "assets": [
+    {
+      "id": "body",
+      "body": {
+        "type": "dynamic",
+        "mass": 360,
+        "inertia": [120, 164, 98],
+        "linearVelocity": [0, 0, 4]
+      }
+    },
+    {
+      "id": "road",
+      "body": {
+        "type": "static"
+      },
+      "colliders": [
+        {
+          "density": 1,
+          "friction": 0.75,
+          "shape": {
+            "type": "box",
+            "halfExtents": [1.3, 0.05, 1.2]
+          }
+        }
+      ]
+    }
+  ],
+  "instances": [
+    {
+      "id": "car",
+      "asset": "body",
+      "position": [0, 0.609, -0.155]
+    },
+    {
+      "id": "pavement",
+      "asset": "road",
+      "position": [0, -0.05, 1.923]
+    }
+  ],
+  "controllers": [
+    {
+      "id": "controller",
+      "type": "wheeled",
+      "chassis": "car",
+      "options": {
+        "wheelbase": 1.44,
+        "track": 0.96,
+        "anchorY": 0,
+        "radius": 0.32,
+        "restLength": 0.4,
+        "stiffness": 9100,
+        "damping": 950,
+        "friction": 0.8,
+        "cornering": 6000,
+        "maxSteer": 0.5,
+        "maxBrakeTorque": 800,
+        "frontBrake": 0.5,
+        "frontDrive": 0.5,
+        "torqueCurve": [
+          [0.0, 95],
+          [763.9437268410977, 145],
+          [2291.831180523293, 165],
+          [3628.732702495214, 130],
+          [4583.662361046586, -5]
+        ],
+        "gears": [4, 2, 1],
+        "reverseRatio": 5,
+        "finalDrive": 1,
+        "efficiency": 1,
+        "wheelInertia": 1.2,
+        "drivetrainInertia": 0.2,
+        "tire": {
+          "model": "tmeasy",
+          "nominalLoad": 4000,
+          "maxLoad": 10000,
+          "referenceFriction": 0.8,
+          "radialStiffness": 200000,
+          "rollingResistance": 0.015,
+          "longitudinal": {
+            "stiffness": [80000, 140000],
+            "peakSlip": [0.12, 0.14],
+            "peakForce": [4000, 7500],
+            "slidingSlip": [0.6, 0.65],
+            "slidingForce": [3000, 5400]
+          },
+          "lateral": {
+            "stiffness": [60000, 110000],
+            "peakSlip": [0.16, 0.2],
+            "peakForce": [3600, 6800],
+            "slidingSlip": [0.75, 0.8],
+            "slidingForce": [2950, 5100]
+          },
+          "trail": {
+            "fraction": [0.18, 0.135],
+            "zeroSlip": [0.14, 0.19],
+            "endSlip": [0.8, 0.9]
+          },
+          "width": 0.195,
+          "radialQuadratic": 800000.0
+        },
+        "camber": [-0.05, 0.05, 0, 0],
+        "suspension": {
+          "unsprungMass": 28,
+          "inertia": [1, 1, 1],
+          "initialLength": 0.302,
+          "limits": [0.16, 0.4],
+          "tireDamping": 900,
+          "steering": {
+            "span": 0.4,
+            "mount": [0, -0.15],
+            "arm": [-0.085, 0, -0.15],
+            "kingpin": [-0.03, 0.025],
+            "toe": 0.005,
+            "mass": 8,
+            "inertia": [0.1, 0.45, 0.45],
+            "stiffness": 36000,
+            "damping": 2300,
+            "maxForce": 5000,
+            "pinionRadius": 0.02
+          }
+        },
+        "automatic": {
+          "closedThrottle": [
+            [0.0, 0],
+            [381.97186342054886, -4],
+            [1909.8593171027442, -24],
+            [4583.662361046586, -80]
+          ],
+          "shiftBands": [
+            [0.0, 2673.803043943842],
+            [1050.4226244065094, 3055.774907364391],
+            [1145.9155902616465, 4774.64829275686]
+          ],
+          "maxRpm": 4583.662361046586,
+          "clutchTorque": 190,
+          "initialSpeed": 65,
+          "shiftTime": 0.0425
+        },
+        "soilShear": {
+          "areaRatio": 0.65,
+          "cohesion": 600,
+          "frictionAngle": 0.3141592653589793,
+          "shearLength": 0.018
+        },
+        "mixedTerrain": true,
+        "treadStrips": 6,
+        "tireContact": "envelope",
+        "tireIntegration": "explicit",
+        "frictionRule": "min"
+      }
+    }
+  ],
+  "soils": [
+    {
+      "id": "bed",
+      "loads": [],
+      "options": {
+        "origin": [-0.81, 0, -1.41],
+        "columns": 81,
+        "rows": 151,
+        "cellSize": 0.02,
+        "bekkerKphi": 2000000.0,
+        "bekkerKc": 0,
+        "exponent": 1.1,
+        "cohesion": 350,
+        "frictionAngle": 0.5235987755982988,
+        "shearLength": 0.01,
+        "elasticStiffness": 200000000.0
+      }
+    }
+  ]
+}

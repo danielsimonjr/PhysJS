@@ -26,6 +26,8 @@ export interface SoilWheel {
   /** Total world angular velocity in rad/s, including spindle spin. */
   readonly angularVelocity?: readonly number[];
   readonly shear?: SoilContactShear;
+  /** Return true at a world X,Z sample covered by another support. Must be read-only. */
+  readonly covered?: (x: number, z: number) => boolean;
 }
 
 /** Check contactable material properties before sampling the soil. */
@@ -50,7 +52,11 @@ export function wheelPad(input: SoilWheel) {
     'velocity',
     'angularVelocity',
     'shear',
+    'covered',
   ]);
+  const { covered } = input;
+  if (covered !== undefined && typeof covered !== 'function')
+    throw new TypeError('expected a wheel coverage function');
   const center = vector('center', input.center);
   const a = vector('axis', input.axis);
   const size = scalar('axis length', Math.hypot(...a));
@@ -90,7 +96,14 @@ export function wheelPad(input: SoilWheel) {
       lo = Math.max(lo, (q * ay - t) / k);
       hi = Math.min(hi, (q * ay + t) / k);
     }
-    if (lo <= hi) return center[1]! + lo;
+    if (lo <= hi) {
+      if (covered) {
+        const skip = covered(x, z);
+        if (typeof skip !== 'boolean') throw new TypeError('wheel coverage must be boolean');
+        if (skip) return;
+      }
+      return center[1]! + lo;
+    }
     return;
   };
   return {

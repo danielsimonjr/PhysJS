@@ -273,6 +273,12 @@ export function soilHeight(soil: Soil, x: number, z: number): number | undefined
   return k === undefined ? undefined : elevation(soil, k);
 }
 
+/** Rebounded elevation after elastic unloading, including permanent ruts and transported soil. */
+export function soilUnloadedHeight(soil: Soil, x: number, z: number): number | undefined {
+  const k = cell(soil, x, z);
+  return k === undefined ? undefined : soil.rest[k]! - soil.rut[k]!;
+}
+
 /** Read the local soil state when the point lies inside the grid. */
 export function soilSample(soil: Soil, x: number, z: number): SoilSample | undefined {
   const k = cell(soil, x, z);

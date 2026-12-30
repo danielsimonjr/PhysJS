@@ -95,6 +95,12 @@ export interface SolverBody {
   readonly worldTensor?: readonly number[];
 }
 
+// A massless world handle may borrow inertia from a coupled particle solve.
+export interface ProxyInertia {
+  readonly inverseMass: number;
+  readonly worldTensor: readonly number[];
+}
+
 /** One velocity row: `J v = linear . (vB - vA) + angularB . wB - angularA . wA`. */
 export interface Row {
   readonly a: SolverBody;
@@ -685,7 +691,8 @@ export function prepareConstraints(
   deferCorrection = false,
   worldTensors?: StepHooks[typeof cachedConstraintInertia],
   allocated?: NonNullable<World['solver']['box2D']>['allocated'],
-  recoveryTime = dt
+  recoveryTime = dt,
+  proxies?: ReadonlyMap<BodyHandle, ProxyInertia>
 ) {
   const { iterations, baumgarte, slop, restitutionThreshold, warmStartRadius } =
     world.solver.options ?? SOLVER_DEFAULTS;
@@ -702,6 +709,8 @@ export function prepareConstraints(
     let body = bodies.get(slot);
     if (body === undefined) {
       body = solverBody(world, slot, worldTensors?.get(handle), deferLocks);
+      const proxy = proxies?.get(handle);
+      if (proxy) body = { ...body, ...proxy };
       const extra = world.solver.bodyOptions?.get(handle)?.additionalPgsIterations;
       if (extra) body = { ...body, extra };
       bodies.set(slot, body);

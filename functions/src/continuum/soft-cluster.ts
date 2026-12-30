@@ -8,6 +8,7 @@ import { readValue } from '../world/validate';
 import { getJoint } from '../joints/joints';
 import { registerCluster, setMatching, matchingOf } from './soft-match-set';
 import type { SoftSpring } from './soft-mesh';
+import { removeSoftClusterProxy } from './soft-proxy-store';
 import { fields, scalar } from './common';
 import { setSoftPinned, setSoftTarget, type SoftBody } from './soft-body';
 import {
@@ -125,6 +126,7 @@ export function addSoftCluster(
 export function removeSoftCluster(cluster: SoftCluster): boolean {
   const list = storage.get(cluster);
   if (!list) return false;
+  removeSoftClusterProxy(cluster);
   for (const mesh of list) if (mesh) enabled.delete(mesh);
   setMatching(cluster, false);
   return storage.delete(cluster);

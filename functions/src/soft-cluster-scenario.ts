@@ -46,6 +46,7 @@ import {
   type SoftClusterJoint,
   type SoftClusterJointOptions,
 } from './continuum/soft-cluster-joint';
+import { getSoftClusterProxy } from './continuum/soft-cluster-proxy';
 import type { LoadedScenario } from './scenario';
 import { requireRecord } from './world/validate';
 
@@ -59,6 +60,8 @@ export interface ScenarioSoftClusterMesh extends SoftClusterMeshOptions {
 
 /** Particle selection and meshes for a named soft body cluster. */
 export interface ScenarioSoftCluster {
+  /** Name of an enabled kinematic-velocity instance whose colliders and joints follow this selection. */
+  readonly proxy?: string;
   readonly id: string;
   /** Name in softBodies. */
   readonly body: string;
@@ -96,6 +99,7 @@ export interface ScenarioClusterPiece {
 export function mayTransferClusters(scene: LoadedScenario, body: SoftBody, jointFrames = false) {
   for (const cluster of scene.softClusters.values()) {
     if (cluster.body !== body) continue;
+    if (getSoftClusterProxy(cluster) !== undefined) return false;
     if (softClusterMeshes(cluster).length !== bindings.get(cluster)?.indices.size) return false;
     for (const joint of scene.softClusterJoints.values())
       if (joint.cluster === cluster || joint.target === cluster) {
@@ -338,6 +342,7 @@ export function instantiateSoftCluster(
   meshes: ReadonlyMap<string, ScenarioSoftClusterMesh>
 ) {
   fields('soft cluster', spec, [
+    'proxy',
     'id',
     'body',
     'particles',
@@ -412,6 +417,11 @@ export function packSoftClusters(scene: LoadedScenario) {
   const states = new Map<string, History>();
   for (const [id, cluster] of scene.softClusters) {
     const { binding, slots } = named(scene, id);
+    const proxy = specs[states.size]?.proxy;
+    if (
+      getSoftClusterProxy(cluster) !== (proxy === undefined ? undefined : scene.bodies.get(proxy))
+    )
+      throw new RangeError('checkpoint soft cluster proxy changed');
     // Stable order matters for the contact report's cluster and mesh indices.
     if (
       binding.definition !==

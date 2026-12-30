@@ -399,6 +399,12 @@ export {
   removeSoftClusterMesh,
   softClusterReaction,
 } from './soft-cluster';
+export {
+  addSoftClusterProxy,
+  removeSoftClusterProxy,
+  syncSoftClusterProxy,
+  getSoftClusterProxy,
+} from './soft-cluster-proxy';
 export { softClusterFrame } from './soft-cluster-frame';
 export {
   softClusterMotion,

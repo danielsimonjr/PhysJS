@@ -47,6 +47,7 @@ import {
   solveRows,
   type StepHooks,
   type PairProjector,
+  type ProxyInertia,
   type SolvedContact,
   type ContactMaterial,
 } from '../dynamics/solver';
@@ -356,7 +357,8 @@ export function beginStep(
   beforeConstraints?: () => void,
   // During a short impact solve, position errors must not create a speed
   // proportional to the reciprocal impulse duration.
-  deferCorrection = false
+  deferCorrection = false,
+  proxies?: ReadonlyMap<BodyHandle, ProxyInertia>
 ) {
   const store = world.bodies;
   const { start, detection, collisionJobs } = collision;
@@ -425,7 +427,8 @@ export function beginStep(
     deferCorrection,
     hooks?.[cachedConstraintInertia],
     detection.allocated,
-    hooks?.[recoveryPeriod]
+    hooks?.[recoveryPeriod],
+    proxies
   );
   const prepared = hooks?.profile ? performance.now() : 0;
   return { batch: solve.batch, bodies: solve.bodies, bodyOf: solve.bodyOf, finish };

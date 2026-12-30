@@ -43,7 +43,30 @@ Pin or release the selected group with `setSoftClusterPinned(cluster, pinned)`. 
 - A cluster location in `report.surfaceContacts` or on either side of `report.deformableContacts` supplies `cluster` (index into the step's cluster array), `mesh` (stable slot in that cluster), element `face`, `barycentric` coordinates, and merged parent `nodes` and `weights`. Read the resultant impulse in N s and angular impulse about a world point in N m s with `softClusterReaction(report, clusterIndex, point)`. The sum covers the selected mesh rows, including pin reactions. It excludes spring, particle-collider and joint loads. Predicted contacts use the predicted moment arms.
 - `softClusterMeshes` lists meshes in slot order. Use `setSoftClusterMeshEnabled(mesh, enabled)` to switch one on or off. `removeSoftClusterMesh` leaves a null slot. `removeSoftCluster` unregisters the group and its meshes without altering particle motion, pins or attachments. Omit removed groups from future steps. `isSoftClusterLive` checks registration and particle survival.
 
-Clusters support [joint anchors](#joints-on-selected-particles) without an extra rigid body. Shape targets follow connected pieces after a cut. Splitting into separate soft bodies remains manual. Use `mesh.skin` for [ray, projection and rendering operations](SOFT_SKINS.md). Ordinary world queries see the particle colliders. Use [named soft-body clusters](SCENARIOS.md#named-soft-body-clusters) for JSON and YAML definitions and checkpoint replay. Recreate any separate runtime-only groups with the restored body.
+Clusters support [joint anchors](#joints-on-selected-particles) without an extra rigid body. Shape targets follow connected pieces after a cut. Splitting into separate soft bodies remains manual. Use `mesh.skin` for [ray, projection and rendering operations](SOFT_SKINS.md). Ordinary world queries see the particle colliders and any colliders attached to a proxy. Use [named soft-body clusters](SCENARIOS.md#named-soft-body-clusters) for JSON and YAML definitions and checkpoint replay. Recreate any separate runtime-only groups with the restored body.
+
+## Attaching rigid colliders
+
+Use a proxy to mount an ordinary world collider or joint on a cluster. Attach the handle once. Include its soft body in every soft step. A rigid world step alone cannot transfer the load. For a mesh that must change shape with its particles, use a cluster mesh instead.
+
+```ts
+const handle = addSoftClusterProxy(patch);
+addCollider(world, handle, {
+  shape: { type: 'sphere', radius: 0.06 },
+  offset: [0, 0.04, 0],
+  density: 1,
+  contributesMass: false,
+});
+stepSoftBodies(world, [body], dt);
+```
+
+The world stores an enabled velocity-driven kinematic handle. During the coupled solve it responds with the mobile particles' mass and inertia. Each sweep transfers changes in rigid velocity to the particles, then gathers their motion again. The fitted frame follows the selection at the end of the step. A fully pinned group drives the handle without receiving velocity changes. Avoid overlapping collision layers and subdivide large rotations. Overlapping selections exchange impulses iteratively and may need more solver iterations. Contacts between a proxy and particles in its own lattice are filtered.
+
+Use the cluster load functions below to push on the selection. Call `syncSoftClusterProxy(patch)` after editing particle positions or velocities if you need an immediate world query. Use `getSoftClusterProxy(patch)` to retrieve the body handle. Keep it enabled and free of axis locks. `removeSoftClusterProxy(patch)` detaches the proxy. An automatically created handle, its colliders and joints are deleted on detachment or removal of the group. Detach before splitting the lattice into separate bodies.
+
+In JSON and YAML, set a soft cluster's `proxy` to the name of a separate `kinematic-velocity` instance with authored colliders. Each such instance can serve one cluster. Scenario checkpoints preserve this binding. A borrowed body survives detachment. Runtime-only proxies have no scenario identifier and cannot be checkpointed.
+
+The 96 Rapier JS 0.21.0 soft-cluster controls in `soft-cluster-proxy.test.ts` cover one impact step with centered and offset colliders in both dimensions, including immovable obstacles. Both steppers stay within 0.116 mm in collider position and 0.038 mm/s in particle speed. The controls measure impulse transfer. They do not validate finite deformations or repeated impacts.
 
 ## Applying loads to a selection
 

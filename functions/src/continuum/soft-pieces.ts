@@ -1,3 +1,4 @@
+import { records as proxies } from './soft-proxy-store';
 import { cross, length, sub } from '../collision/vector';
 import type { SoftBody } from './soft-body';
 import { softPieces } from './soft-cut';
@@ -122,6 +123,7 @@ export function fractureGroups(s: SoftBody, seeds: readonly number[]) {
 
 export function transferSoftPieces(s: SoftBody, groups: number[][], sortByMass = true) {
   if (groups.length < 2) return [];
+  if (proxies.get(s)?.size) throw new RangeError('remove cluster proxies before renumbering');
   if (getPendingSoftTears(s))
     throw new RangeError('consume or cancel pending tears before renumbering');
   const mass = (ids: number[]) => ids.reduce((m, i) => m + s.masses[i]!, 0);

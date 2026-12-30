@@ -443,6 +443,21 @@ export {
 export { box3DContactHooks, type Box3DContactOptions } from './box-patch';
 export type { ContactResponse } from './dynamics/contact-response';
 export type { BoxQuery } from './box-queries';
+export {
+  boxSceneQueries,
+  createBoxQueryIndex,
+  firstBoxHits,
+  type BoxSceneQueries,
+  type BoxQueryIndex,
+  type BoxQueryBindings,
+  type BoxHitIdentity,
+  type BoxOverlapHit,
+  type BoxRayHit,
+  type BoxShapeHit,
+  type BoxSceneOptions,
+  type BoxRayOptions,
+  type BoxCastOptions,
+} from './box-scene';
 export type { BoxQueryTag } from './box-geometry';
 export { getBoxBodyPose, type BoxBodyFrame } from './box-mass';
 export type { BoxJointState, BoxJointSettings } from './box-joint-image';

@@ -3,6 +3,7 @@ import { convexHull2D } from '@danielsimonjr/mathts-functions';
 import type { ColliderHandle, InteractionGroups, World } from '@danielsimonjr/physjs-core';
 import { boxQueryFilter, projected, type BoxQueryFilter, type BoxShapeFilter } from './box-filters';
 import type { BoxSurface } from './box-material';
+import { boxHitIdentity, firstBoxHits, type BoxHitIdentity } from './box-scene';
 import type { BoxQueryTag } from './box-geometry';
 import type { Payload } from './box-recording';
 import { acceptChainContact } from './collision/chain';
@@ -47,12 +48,7 @@ interface NativeResult {
   nodeVisits?: number;
   leafVisits?: number;
 }
-interface EvaluatedHit {
-  /** Live Box3D material at the time of the query. */
-  userMaterialId?: bigint;
-  collider: ColliderHandle;
-  /** Undefined for an unbound local collider, e.g. a segment of a newly created chain. */
-  shapeId?: bigint;
+interface EvaluatedHit extends BoxHitIdentity {
   fraction?: number;
   point?: number[];
   normal?: number[];
@@ -182,28 +178,26 @@ function evaluate(
   const ids = new Map<ColliderHandle, bigint>();
   for (const [id, handles] of parts) for (const h of handles) ids.set(h, id);
   function identify(collider: ColliderHandle): EvaluatedHit {
-    const shapeId = ids.get(collider);
-    const userMaterialId = dims === 3 ? surfaces.get(collider)?.userMaterialId : undefined;
-    return {
-      collider,
-      ...(shapeId !== undefined && { shapeId }),
-      ...(userMaterialId !== undefined && { userMaterialId }),
-    };
+    const identity = boxHitIdentity(dims, collider, filters.get(collider), surfaces.get(collider));
+    const shapeId = identity.shapeId ?? ids.get(collider);
+    return shapeId === undefined ? identity : { ...identity, shapeId };
   }
   if (bounds) return { hits: queryAabb(world, bounds.min, bounds.max, filter).map(identify) };
   if (!proxy) {
     const distance = Math.hypot(...translation!);
     if (!distance) return { hits: [] };
     const rays = raycastAll(world, origin, translation!, distance, filter);
-    if (kind === 'castRayClosest') rays.splice(1);
-    return {
-      hits: rays.map((h) => ({
-        ...identify(h.collider),
-        normal: h.normal.slice(0, dims),
-        point: h.point.slice(0, dims),
-        fraction: h.distance / distance,
-      })),
-    };
+    const hits = rays.map((h) => ({
+      ...identify(h.collider),
+      normal: h.normal.slice(0, dims),
+      point: h.point.slice(0, dims),
+      fraction: h.distance / distance,
+    }));
+    if (kind === 'castRayClosest') {
+      const closest = firstBoxHits(hits).find((h) => h.fraction > 0);
+      return { hits: closest ? [closest] : [] };
+    }
+    return { hits };
   }
   const points = dims === 2 && proxy.points.length > 2 ? convexHull2D(proxy.points) : proxy.points;
   const xyz = (p: readonly number[]) => [p[0]!, p[1]!, p[2] ?? 0];

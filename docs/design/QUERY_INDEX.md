@@ -67,7 +67,7 @@ Pass `skipInitial: true` on a scene ray or sweep to omit all zero-time hits, inc
 
 The overlap methods `visitOverlaps(shape, position, visitor, rotation?, filter?)`, `visitPointHits(point, visitor, filter?)` and `visitAabb(min, max, visitor, filter?)` call `visitor(collider, body)`. Return `true` to continue or `false` to stop. They report `visited` and `stopped`. The AABB method checks collider bounds, so a positive result can require an exact shape test.
 
-Use synchronous callbacks and keep the scene fixed for the duration of a query. Stopping avoids later exact tests. The index still gathers candidate handles before testing, and sliding can prefilter neighbours. These callbacks report individual PhysJS colliders. They do not expose native tree statistics or Box3D triangle, material and compound child IDs.
+Use synchronous callbacks and keep the scene fixed for the duration of a query. Stopping avoids later exact tests. The index still gathers candidate handles before testing, and sliding can prefilter neighbours. These callbacks report individual PhysJS colliders. For native shape IDs, material slots and triangle or compound child indices, use the [Box scene queries](DIAGNOSTICS.md#querying-native-shapes-across-frames).
 
 ### Native visitor checks
 

@@ -32,7 +32,7 @@ import {
 import { hasPendingInertia } from './box-inertia';
 import { BoxJoints } from './box-joints';
 import { addChain, getChainSegments } from './world/chains';
-import { boxGeometry, boxRegistry } from './box-geometry';
+import { boxGeometry, boxPartFilters, boxRegistry } from './box-geometry';
 import {
   boxMaterial,
   openBoxFile,
@@ -388,7 +388,7 @@ function readShapes(
 ) {
   const l = r.layout;
   const proxySlots = new Map<bigint, number>();
-  const nativeFilters = new Map<bigint, BoxShapeFilter>();
+  const nativeFilters = new Map<bigint, BoxShapeFilter[]>();
   const explosionScales = new Map<bigint, number>();
   const shapes = new Map<number, SnapshotShape>();
   const sensors = new Map<number, number>();
@@ -436,12 +436,12 @@ function readShapes(
       throw new RangeError('invalid shape geometry kind');
     const id = storedId(worldIndex, i, generation);
     if (!r.planar && r.i32(base + 20) >= 0) proxySlots.set(id, base);
-    nativeFilters.set(id, {
+    const filter: BoxShapeFilter = {
       ...bits,
       shapeId: id,
       enableCustomFiltering,
       ...(op === 0x45 && { compound: true }),
-    });
+    };
     subscriptions.set(id, { sensor: sensorEvents, contact: contactEvents, preSolve });
     if (!r.planar) {
       const multiplier = r.atOffset(base + l.density + 4).number();
@@ -477,6 +477,7 @@ function readShapes(
             true,
             heightTriangles
           );
+    nativeFilters.set(id, boxPartFilters(filter, geometry, heightTriangles));
     // Native compound children are ordered capsules, hulls, meshes, spheres.
     // Each mesh child has its own triangle numbering, even for shared blobs.
     const contactParts: ContactParts = [];
@@ -1261,7 +1262,7 @@ function restore(
   );
   const shapeFilters = new Map<ColliderHandle, BoxShapeFilter>();
   for (const [id, handles] of shapeParts)
-    for (const h of handles) shapeFilters.set(h, nativeFilters.get(id)!);
+    for (const [i, h] of handles.entries()) shapeFilters.set(h, nativeFilters.get(id)![i]!);
   const graphColors = constraintOrder === 'box' ? new Map<string, number>() : undefined;
   const attachments = graphColors ? new Map<BodyHandle, number[]>() : undefined;
   checkLinks(r, bodySlots, rows.start, data, attachments);

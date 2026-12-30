@@ -26,6 +26,10 @@ export interface BoxShapeFilter extends BoxQueryFilter {
   readonly shapeId?: bigint;
   /** Part of a single Box3D compound. Its triangle children use a different CCD core. */
   readonly compound?: boolean;
+  /** Zero-based Box3D child ordinal, omitted outside compounds or on older bindings. */
+  readonly childIndex?: number;
+  /** Box3D mesh triangle or height-field face, including any hole offsets. */
+  readonly triangleIndex?: number;
 }
 
 /** Shape identity and filter data supplied to a custom contact filter. */
@@ -58,6 +62,30 @@ export function projected(f: BoxQueryFilter & { groupIndex?: number }): Interact
   };
 }
 
+/** Check a shape binding before use by replay or a native query capture. */
+export function checkedBoxShape(world: World, h: ColliderHandle, f: BoxShapeFilter) {
+  function invalidIndex(index: number) {
+    return world.dims !== 3 || !Number.isInteger(index) || index < 0 || index > 0x7fffffff;
+  }
+  const c = world.colliders.byHandle.get(h);
+  if (
+    !c ||
+    !check(f.categoryBits) ||
+    !check(f.maskBits) ||
+    !Number.isInteger(f.groupIndex) ||
+    f.groupIndex < -0x80000000 ||
+    f.groupIndex > 0x7fffffff ||
+    typeof f.enableCustomFiltering !== 'boolean' ||
+    (f.compound !== undefined && (world.dims !== 3 || typeof f.compound !== 'boolean')) ||
+    (f.childIndex !== undefined && (!f.compound || invalidIndex(f.childIndex))) ||
+    (f.triangleIndex !== undefined &&
+      (c.shape.type !== 'triangle' || invalidIndex(f.triangleIndex))) ||
+    (f.shapeId !== undefined && (!check(f.shapeId) || !f.shapeId))
+  )
+    throw new RangeError('invalid Box shape filter binding');
+  return c;
+}
+
 /** Associate recorded shape filters with their live collider handles. */
 export function bindBoxFilters(
   world: World,
@@ -66,28 +94,29 @@ export function bindBoxFilters(
 ) {
   const filters = structuredClone(new Map(initial));
   for (const [h, f] of filters) {
-    const c = world.colliders.byHandle.get(h);
-    if (
-      !c ||
-      !check(f.categoryBits) ||
-      !check(f.maskBits) ||
-      !Number.isInteger(f.groupIndex) ||
-      f.groupIndex < -0x80000000 ||
-      f.groupIndex > 0x7fffffff ||
-      typeof f.enableCustomFiltering !== 'boolean' ||
-      (f.compound !== undefined && (world.dims !== 3 || typeof f.compound !== 'boolean')) ||
-      (f.shapeId !== undefined && (!check(f.shapeId) || !f.shapeId))
-    )
-      throw new RangeError('invalid Box shape filter binding');
+    const c = checkedBoxShape(world, h, f);
     const p = projected(f);
     if (c.collisionGroups?.membership !== p.membership || c.collisionGroups.filter !== p.filter)
       setCollisionGroups(world, h, p);
   }
   for (const [shapeId, handles] of parts) {
+    if (!check(shapeId) || !shapeId) throw new RangeError('invalid native shape ID');
+    let previousChild = -1,
+      previousTriangle = -1;
     for (const h of handles) {
       const f = filters.get(h) ?? ordinary(world.colliders.byHandle.get(h)!);
       if (f.shapeId !== undefined && f.shapeId !== shapeId)
         throw new RangeError('mismatched Box shape filter ID');
+      if (f.childIndex !== undefined || f.triangleIndex !== undefined) {
+        // Shape parts follow native child and face order. Missing height-field
+        // triangles are holes, so triangle numbering need not be contiguous.
+        const child = f.childIndex ?? -1;
+        const triangle = f.triangleIndex ?? -1;
+        if (child < previousChild || (child === previousChild && triangle <= previousTriangle))
+          throw new RangeError('invalid Box query part order');
+        previousChild = child;
+        previousTriangle = triangle;
+      }
       if (f.shapeId === undefined) filters.set(h, { ...f, shapeId });
     }
   }

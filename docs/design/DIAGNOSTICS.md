@@ -430,6 +430,38 @@ for (const q of queries) {
 
 The [Box2D](../../functions/tests/fixtures/queries.b2rec) and [Box3D](../../functions/tests/fixtures/queries.b3rec) captures start with three fixed balls of radius 0.5 m at X = 4, 7 and 10 m. The filter excludes the third. A 10 m ray from X = 1 m first hits at fractions 0.25 and 0.55. The second closest-ray probe at Y = 2 m misses. Replayed shape and mover casts use [5 mm linear slop](QUERY_INDEX.md#endpoint-rotations-and-sweep-tolerances). A square cloud with half-width 0.25 m and radius 0.125 m first hits at 0.213 in PhysJS and 0.213000014 in each native engine. A vertical capsule with endpoints at Y = ±0.3 m and radius 0.25 m reaches 0.2255 and 0.225500017 respectively. Excluding the first ball in Box3D gives 0.5255 in both engines. A mover already touching can encroach by another 5 mm if its cores remain sufficiently far apart. Placing the capsule at X = 3.35 m yields the same plane penetration of 0.1 m to within 0.1 μm. The [tests](../../functions/tests/box-queries.test.ts) also compare the ray results after each live geometry replacement.
 
+### Querying native shapes across frames
+
+Use `boxSceneQueries(world, bindings)` to read current poses, IDs and materials. `createBoxQueryIndex(world, bindings)` captures all three together. A decoded snapshot or replay supplies both required maps, `shapeFilters` and `surfaces`. After seeking, pass the maps from that frame. The PhysJS snapshot alone does not contain the native bindings.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { createBoxQueryIndex, replayBoxRecording, seekFrame } from '@danielsimonjr/physjs';
+
+const bytes = readFileSync('functions/tests/fixtures/query-features-1.b3rec');
+const replay = replayBoxRecording(bytes);
+const index = createBoxQueryIndex(replay.world, replay);
+seekFrame(replay.world, replay.history, 1);
+index.refresh({
+  shapeFilters: replay.filterHistory.get(1)!,
+  surfaces: replay.surfaceHistory.get(1)!,
+});
+
+const hit = index.raycast([6.8, 4, 0.8], [0, -1, 0], 7);
+console.log(hit?.childIndex, hit?.triangleIndex); // 3, 1
+console.log(hit?.userMaterialId === 0xfedcba9876543215n); // true
+```
+
+The live and captured views expose `raycast`, `raycastAll`, `shapeCast`, `shapeCastAll`, `overlap`, `pointQuery` and `queryAabb`. Use the [ordinary argument order](QUERY_INDEX.md#query-methods) with the world omitted. To select native categories, pass `filter: { categoryBits: 1n, maskBits: 1n << 55n }` in the options. The default category is bit zero in Box2D and all bits in Box3D. Both default masks accept every category. Native masks work alongside PhysJS exclusions and predicates. The index retains its capture until `refresh()` succeeds. Its `size` counts enabled colliders.
+
+- Each result includes a PhysJS `body` and `collider`. A bound result adds `shapeId` including its generation and `userMaterialId` from the active surface, both as unsigned 64-bit bigints. Box3D adds a zero-based `materialIndex`. A local collider without a binding remains individually selectable.
+- A compound result also has `childIndex`. Mesh instances each have their own `triangleIndex` numbering. A height-field hole reserves two triangle numbers. The indices belong to the native runtime geometry, which can reorder authored triangles. Older checkpoints without part indices still load and leave unknown indices absent. A change into a primitive clears the obsolete indices.
+- By default, a ray or sweep returns the earliest hit per native shape. The closest ray skips initial hits **after** grouping, so starting inside a compound skips that entire shape. Set `skipInitial: false` to include it. All-hit rays and shape casts include initial hits by default. Ray fractions refer to a finite `maxDistance` and are absent on unbounded rays. Sweeps use 5 mm linear slop unless you supply a different value or a `skin`.
+- Overlaps report the first matching collider per shape in handle order. Its material identifies that representative part. Use `perCollider: true` to inspect all matching children or triangles for any of these queries. For an existing command transcript, `firstBoxHits(query.evaluated.hits)` keeps the first hit in each shape without changing the source. Each unbound hit remains separate.
+- Box3D 0.1.0 can report zero for an inapplicable index on a ray and −1 on a sphere cast. `query.native.hits` preserves those raw values. The evaluated and scene results omit inapplicable fields, leaving index zero unambiguous. Overlap callbacks in the native API report only the parent shape. PhysJS derives the additional fields from the selected collider.
+
+The [command recording](../../functions/tests/fixtures/query-features-0.b3rec) and [populated recording](../../functions/tests/fixtures/query-features-1.b3rec) exercise two instances of a mesh, a sparse height field, stacked compound children, slot-zero material changes, shape replacement, and deletion followed by reuse of the same slot. Each recording contains 144 queries. The [tests](../../functions/tests/box-scene.test.ts) compare 112 cast hits and 21 overlap IDs in the [native trace](../../functions/tests/fixtures/query-features.txt). Grouped live, indexed and replay results agreed on shape IDs, applicable part indices and cast materials, with fraction errors below 4.5 × 10⁻⁸. The closest ray starting inside the upper sphere reached the next shape at fraction 0.471428573. For repeatability the populated fixture clears three unused geometry addresses in the raw shape records. Its registry and all query payloads are unchanged.
+
 ### Live geometry, mass and target transforms
 
 The geometry setters replace planar circles, capsules, segments, polygons and standalone chain segments, or spatial spheres and capsules. The native ID stays bound to the first collider. Replacing a split surface retires the other parts. Segments owned by a chain accept material, subscription and filter edits. Replace the entire chain to change their geometry. Body hit switches affect the shapes attached at command time.

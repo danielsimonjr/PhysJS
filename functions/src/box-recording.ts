@@ -81,7 +81,7 @@ import {
   setColliderMaterial,
   setCollisionGroups,
 } from './world/colliders';
-import { boxGeometry, boxRegistry, type BoxQueryTag } from './box-geometry';
+import { boxGeometry, boxPartFilters, boxRegistry, type BoxQueryTag } from './box-geometry';
 import { queryKind, readBoxQuery, type BoxQuery } from './box-queries';
 import type { BoxJointState } from './box-joint-image';
 import {
@@ -638,7 +638,8 @@ function newShape(
   const preSolve = r.flag();
   const invokeContacts = r.flag();
   const update = r.flag();
-  const geometry = boxGeometry(r, op, registry, palette);
+  const heightTriangles: number[] | undefined = world.dims === 3 && op === 0x44 ? [] : undefined;
+  const geometry = boxGeometry(r, op, registry, palette, false, heightTriangles);
   const id = r.id();
   if (parts.has(id) || !id) throw new RangeError('invalid new shape ID');
   const asleep = isSleeping(world, body);
@@ -659,13 +660,18 @@ function newShape(
   if (asleep && !isSleeping(world, body)) sleepBody(world, body);
   if (explosionScale !== 1) scales.set(id, explosionScale);
   parts.set(id, handles);
-  for (const [i, h] of handles.entries()) {
-    filters.set(h, {
+  const bindings = boxPartFilters(
+    {
       ...bits,
       enableCustomFiltering,
       shapeId: id,
       ...(op === 0x45 && { compound: true }),
-    });
+    },
+    geometry,
+    heightTriangles
+  );
+  for (const [i, h] of handles.entries()) {
+    filters.set(h, bindings[i]!);
     surfaces.set(h, geometry[i]!.surface ?? properties.surface);
   }
   events.edit(handles, { sensor: sensorEvents, contact: contactEvents, preSolve });
@@ -745,8 +751,8 @@ function shapeCommand(
         surfaces.set(first, Object.freeze(surface));
       }
       const binding = filters.get(first);
-      if (binding?.compound) {
-        const { compound: _, ...primitive } = binding;
+      if (binding?.compound || binding?.triangleIndex !== undefined) {
+        const { compound: _, childIndex: _child, triangleIndex: _face, ...primitive } = binding;
         filters.set(first, primitive);
       }
       // A native mesh or compound has a single ID. Keep its first handle.

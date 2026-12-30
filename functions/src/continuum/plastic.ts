@@ -50,7 +50,10 @@ export interface PlasticNode extends StructureNode {
 }
 
 /** Material and mesh inputs for a plasticity calculation. */
-export interface PlasticOptions extends Omit<StructureOptions, 'nodes' | 'elements'> {
+export interface PlasticOptions extends Omit<
+  StructureOptions,
+  'nodes' | 'elements' | 'quadraticConvention'
+> {
   readonly nodes: readonly PlasticNode[];
   readonly elements: readonly ((TetraElement | TrussElement) & PlasticMaterial)[];
 }
@@ -131,6 +134,8 @@ function initialize(
   const materials: ResolvedPlasticMaterial[] = [];
   const elements = options.elements.map(
     ({ yieldStress, hardening = 0, druckerPrager, ...element }) => {
+      if (element.type === 'tetra' && element.order !== undefined && element.order !== 1)
+        throw new RangeError('Plasticity requires four-node tetrahedra');
       if (druckerPrager !== undefined && element.type !== 'tetra')
         throw new RangeError('Drucker-Prager requires tetrahedra');
       materials.push({

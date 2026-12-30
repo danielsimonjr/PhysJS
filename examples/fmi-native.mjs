@@ -3,6 +3,8 @@ import { openFmi3Library } from './fmi3-native.mjs';
 import { openFmi2Library } from './fmi2-native.mjs';
 import {
   parseFmi3Description,
+  parseFmi3ScheduledExecutionDescription,
+  startFmi3ScheduledExecution,
   parseFmi3ModelExchangeDescription,
   startFmi3,
   startFmi3ModelExchange,
@@ -14,8 +16,20 @@ import {
 export function runFmi(root, library, mode, experiment, run, options) {
   const v3 = root.getAttribute('fmiVersion') === '3.0',
     exchange = mode === 'ModelExchange';
+  if (mode === 'ScheduledExecution' && v3) {
+    const model = parseFmi3ScheduledExecutionDescription(root);
+    const host = openFmi3Library(model, library, options);
+    try {
+      const session = startFmi3ScheduledExecution(model, host.instance, experiment);
+      const result = run(session);
+      session.terminate();
+      return result;
+    } finally {
+      host.close();
+    }
+  }
   if (!exchange && mode !== 'CoSimulation')
-    throw new TypeError('expected CoSimulation or ModelExchange');
+    throw new TypeError('unrecognized FMI mode for this version');
   const parse = exchange ? parseFmi3ModelExchangeDescription : parseFmi3Description;
   const model = v3 ? parse(root) : parseFmi2Description(root, mode);
   const open = v3 ? openFmi3Library : openFmi2Library;

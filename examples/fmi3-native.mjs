@@ -26,7 +26,14 @@ function definitions(model, exchange) {
   function add(method, args = [], returns = I) {
     defs['fmi3' + method] = { args: [P, ...args], returns };
   }
-  if (exchange) {
+  if (model.mode === 'ScheduledExecution') {
+    add('InstantiateScheduledExecution', [P, P, B, B, P, P, P, P, P], P);
+    add('ActivateModelPartition', ['u32', D]);
+    add('GetClock', [P, N, P]);
+    add('GetIntervalDecimal', [P, N, P, P]);
+    add('GetShiftDecimal', [P, N, P]);
+    add('SetIntervalDecimal', [P, N, P]);
+  } else if (exchange) {
     add('InstantiateModelExchange', [P, P, B, B, P, P], P);
     add('EnterEventMode');
     add('EnterContinuousTimeMode');
@@ -75,31 +82,59 @@ export function openFmi3Library(model, path, { name = 'trial', resourcePath } = 
     resources = resourcePath === undefined ? null : cString(resourcePath);
   const lib = dlopen(path, definitions(model, exchange)),
     s = lib.symbols;
-  let component, log;
+  let component, log, clock, update, failure;
   function close() {
     if (component) s.fmi3FreeInstance(component);
     component = null;
+    clock?.close();
     log?.close();
     lib.close();
   }
   try {
     log = new JSCallback(() => {}, { args: [P, I, P, P], returns: 'void' });
-    component = exchange
-      ? s.fmi3InstantiateModelExchange(title, token, resources, false, false, null, log.ptr)
-      : s.fmi3InstantiateCoSimulation(
-          title,
-          token,
-          resources,
-          false,
-          false,
-          false,
-          false,
-          null,
-          0,
-          null,
-          log.ptr,
-          null
-        );
+    if (model.mode === 'ScheduledExecution') {
+      // Synchronous, non-preemptive execution. Drain clock data before
+      // returning to the FMU and keep JS errors on this side of the ABI.
+      clock = new JSCallback(
+        () => {
+          try {
+            if (!update) throw new Error('unexpected clock notification');
+            update();
+          } catch (error) {
+            failure = { error };
+          }
+        },
+        { args: [P], returns: 'void' }
+      );
+      component = s.fmi3InstantiateScheduledExecution(
+        title,
+        token,
+        resources,
+        false,
+        false,
+        null,
+        log.ptr,
+        clock.ptr,
+        null,
+        null
+      );
+    } else
+      component = exchange
+        ? s.fmi3InstantiateModelExchange(title, token, resources, false, false, null, log.ptr)
+        : s.fmi3InstantiateCoSimulation(
+            title,
+            token,
+            resources,
+            false,
+            false,
+            false,
+            false,
+            null,
+            0,
+            null,
+            log.ptr,
+            null
+          );
     if (!component) throw new Error('FMI 3 instantiation failed');
   } catch (err) {
     close();
@@ -178,7 +213,40 @@ export function openFmi3Library(model, path, { name = 'trial', resourcePath } = 
     if (n) call(name, data, n);
     return data;
   }
-  if (exchange) {
+  if (model.mode === 'ScheduledExecution') {
+    Object.assign(instance, {
+      activateModelPartition(reference, t, callback) {
+        if (update) throw new Error('recursive activation');
+        failure = undefined;
+        update = callback;
+        try {
+          const result = call('ActivateModelPartition', reference, t);
+          if (failure) throw failure.error;
+          return result;
+        } finally {
+          update = undefined;
+        }
+      },
+      getClock(refs) {
+        const data = new Uint8Array(refs.length);
+        if (refs.length) call('GetClock', refs, refs.length, data);
+        return Array.from(data, Boolean);
+      },
+      getIntervalDecimal(ref) {
+        const value = new Float64Array(1),
+          code = new Int32Array(1);
+        call('GetIntervalDecimal', Uint32Array.of(ref), 1, value, code);
+        return { interval: value[0], qualifier: ['unknown', 'unchanged', 'changed'][code[0]] };
+      },
+      getShiftDecimal(ref) {
+        const value = new Float64Array(1);
+        call('GetShiftDecimal', Uint32Array.of(ref), 1, value);
+        return value[0];
+      },
+      setIntervalDecimal: (ref, h) =>
+        call('SetIntervalDecimal', Uint32Array.of(ref), 1, Float64Array.of(h)),
+    });
+  } else if (exchange) {
     const initialCount = model.continuousStateCount ?? model.continuousStates.length;
     Object.assign(instance, {
       setTime: (t) => call('SetTime', t),

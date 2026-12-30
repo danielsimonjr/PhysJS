@@ -44,19 +44,11 @@ export function startFmi3(
   );
 }
 
-/** The driver handles protocol-specific stepping. Model exchange also tracks event mode. */
-interface SessionDriver {
-  afterInitialization?(time: number): void;
-  beforeInputs?(): void;
-  doStep(time: number, dt: number, noRestore: boolean, end: number): Fmi3Step;
-  nextEvent?(): number;
-  restoreEvent?(time: number): void;
-}
-export function createSession<T extends Fmi3Description>(
-  description: T,
+/** Validate inputs as a batch and share initialization across all three FMI modes. */
+export function sessionAccess(
+  description: Fmi3Description,
   instance: Fmi3Component,
-  settings: Fmi3Experiment,
-  driver: SessionDriver
+  settings: Fmi3Experiment
 ) {
   const vars = new Map(description.variables.map((v) => [v.name, v]));
   const { startTime = 0, stopTime, tolerance } = settings;
@@ -67,26 +59,6 @@ export function createSession<T extends Fmi3Description>(
     throw new RangeError('invalid FMI experiment interval');
   if (tolerance !== undefined && (!Number.isFinite(tolerance) || tolerance <= 0))
     throw new RangeError('invalid FMI tolerance');
-  const rollback = description.serializedState && !!instance.getFmuState && !!instance.setFmuState;
-  let time = startTime,
-    steps = 0,
-    ended = false,
-    broken = false,
-    terminated = false;
-  let fixedStep: number | undefined;
-  let anchor = startTime,
-    count = 0;
-  const states = new WeakMap<
-    Fmi3Checkpoint,
-    {
-      bytes: Uint8Array;
-      step: number | undefined;
-      ended: boolean;
-      anchor: number;
-      count: number;
-      nextEvent: number | undefined;
-    }
-  >();
   function variable(name: string): Fmi3Variable {
     const v = vars.get(name);
     if (!v) throw new RangeError('unknown FMI variable ' + name);
@@ -109,10 +81,7 @@ export function createSession<T extends Fmi3Description>(
       return setter(instance, v, x);
     });
   }
-  function check() {
-    if (broken || terminated) throw new Error('FMI instance unavailable');
-  }
-  function initialize() {
+  function initialize(beforeExit?: () => void) {
     const structure = puts(settings.structuralParameters ?? {}, 'structuralParameter');
     const parameters = puts(settings.parameters ?? {}, 'parameter');
     const inputs = puts(settings.inputs ?? {}, 'input');
@@ -129,8 +98,53 @@ export function createSession<T extends Fmi3Description>(
       'enterInitializationMode'
     );
     for (const write of inputs) write();
+    beforeExit?.();
     status(instance.exitInitializationMode(), 'exitInitializationMode');
-    driver.afterInitialization?.(time);
+  }
+  return { variable, checkScalar, puts, initialize, startTime, stopTime };
+}
+
+/** The driver handles protocol-specific stepping. Model exchange also tracks event mode. */
+interface SessionDriver {
+  afterInitialization?(time: number): void;
+  beforeInputs?(): void;
+  doStep(time: number, dt: number, noRestore: boolean, end: number): Fmi3Step;
+  nextEvent?(): number;
+  restoreEvent?(time: number): void;
+}
+export function createSession<T extends Fmi3Description>(
+  description: T,
+  instance: Fmi3Component,
+  settings: Fmi3Experiment,
+  driver: SessionDriver
+) {
+  const { variable, checkScalar, puts, initialize, startTime, stopTime } = sessionAccess(
+    description,
+    instance,
+    settings
+  );
+  const rollback = description.serializedState && !!instance.getFmuState && !!instance.setFmuState;
+  let time = startTime,
+    steps = 0,
+    ended = false,
+    broken = false,
+    terminated = false;
+  let fixedStep: number | undefined;
+  let anchor = startTime,
+    count = 0;
+  const states = new WeakMap<
+    Fmi3Checkpoint,
+    {
+      bytes: Uint8Array;
+      step: number | undefined;
+      ended: boolean;
+      anchor: number;
+      count: number;
+      nextEvent: number | undefined;
+    }
+  >();
+  function check() {
+    if (broken || terminated) throw new Error('FMI instance unavailable');
   }
   function snapshot(): Fmi3Checkpoint {
     check();
@@ -219,6 +233,7 @@ export function createSession<T extends Fmi3Description>(
     return x;
   }
   initialize();
+  driver.afterInitialization?.(time);
   return {
     description,
     checkScalar,

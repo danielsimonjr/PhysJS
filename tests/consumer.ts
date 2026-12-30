@@ -37,6 +37,9 @@ import {
   stepCoupledAncfCable,
   solveSparseAncfCable,
   type Fmi3Instance,
+  type Fmi3ScheduledExecution,
+  parseFmi3ScheduledExecutionDescription,
+  startFmi3ScheduledExecution,
   type FmiXmlNode,
   type Fmi3BodyPort,
   type UrdfRobot,
@@ -735,4 +738,12 @@ export function vectorExperiment(
   };
   stepFmiWorld(world, 0.01, [{ session, bodies: [port] }]);
   return { dimensions: session.dimensions('y'), values: session.readArray('y') };
+}
+
+export function activateController(root: FmiXmlNode, unit: Fmi3ScheduledExecution) {
+  const model = parseFmi3ScheduledExecutionDescription(root);
+  const session = startFmi3ScheduledExecution(model, unit, { observe: ['result2'] });
+  const trace = session.runUntil(2, [{ time: 1, clock: 'inClock2', inputs: { input2: 2 } }]);
+  session.terminate();
+  return trace.map((a) => [a.time, a.clock, a.outputs, a.values.result2]);
 }

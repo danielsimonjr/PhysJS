@@ -1,8 +1,8 @@
 # FMI co-simulation and model exchange
 
-PhysJS accepts synchronous [FMI 2.0](https://fmi-standard.org/docs/2.0.4/) and [FMI 3.0](https://fmi-standard.org/docs/3.0.2/) components. With **co-simulation**, the unit advances its own state. With **model exchange**, PhysJS integrates the state using the unit’s derivatives and events. Both paths support scalar inputs, outputs, checkpoints and rigid-body coupling. FMI 3 also supports arrays and initial size configuration. The package has no XML parser, archive loader or native library dependency. The application owns those resources.
+PhysJS accepts synchronous [FMI 2.0](https://fmi-standard.org/docs/2.0.4/) and [FMI 3.0](https://fmi-standard.org/docs/3.0.2/) components. With **co-simulation**, the unit advances its own state. With **model exchange**, PhysJS integrates the state using the unit’s derivatives and events. Both paths support scalar inputs, outputs, checkpoints and rigid-body coupling. FMI 3 also supports arrays, initial size configuration and serial scheduled execution. The package has no XML parser, archive loader or native library dependency. The application owns those resources.
 
-[Project Chrono's FMI module](https://github.com/projectchrono/chrono/tree/10.0.0/src/chrono_fmi) also supports FMU export. Remaining differences include export, archive management, runtime structural reconfiguration, asynchronous co-simulation, scheduled execution and early return or explicit event mode in co-simulation. The integration below handles ordinary time, state and integrator events in **model exchange**.
+[Project Chrono's FMI module](https://github.com/projectchrono/chrono/tree/10.0.0/src/chrono_fmi) also supports FMU export. Remaining differences include export, archive management, runtime structural reconfiguration, asynchronous co-simulation, preemptive scheduling and early return or explicit event mode in co-simulation. The integration below handles ordinary time, state and integrator events in **model exchange**.
 
 ## Choosing an interface
 
@@ -13,6 +13,7 @@ Pass the document element from the application's parser to the indicated functio
 | FMI 2 co-simulation | `parseFmi2Description(root)` | `startFmi2(model, unit, settings)` |
 | FMI 2 model exchange | `parseFmi2Description(root, 'ModelExchange')` | `startFmi2ModelExchange(model, unit, settings)` |
 | FMI 3 co-simulation | `parseFmi3Description(root)` | `startFmi3(model, unit, settings)` |
+| FMI 3 scheduled execution | `parseFmi3ScheduledExecutionDescription(root)` | `startFmi3ScheduledExecution(model, unit, settings)` |
 | FMI 3 model exchange | `parseFmi3ModelExchangeDescription(root)` | `startFmi3ModelExchange(model, unit, settings)` |
 
 FMI 2 uses Real, Integer, Boolean, String and Enumeration. The session presents Reals as Float64 and integers and enumerations as Int32. Value references can repeat across types. Writing through two aliases of the same typed reference in a single batch raises an error. The FMI 3 scalar interface follows the [Reference FMUs WIT contracts](https://github.com/modelica/Reference-FMUs/tree/v0.0.42/Wasm/wit). Accessors must throw for failed reads. Step and setter bindings must report success or a warning, or fail synchronously. A discard rejects the entire communication step.
@@ -80,6 +81,43 @@ The [fixture](../../functions/tests/fixtures/fmi3-state-space.json) records FMPy
 The [native example](../../examples/fmi-arrays.mjs) takes `runFmi` from the native host, a parsed document element, the absolute library path and the fixture. Its co-simulation results matched all 120 samples exactly. Model exchange with 1 ms Runge–Kutta steps differed by at most 5.35 × 10⁻¹⁴. Restoring each halfway checkpoint and repeating the input schedule gave the same final state. The [repository tests](../../functions/tests/fmi-arrays.test.ts) supply the equations directly and exercise vector feedback with TypeScript and both PhysJS WASM steppers.
 
 The [upstream WebAssembly adapter](https://github.com/modelica/Reference-FMUs/blob/v0.0.42/Wasm/fmu_wasm.c#L514-L552) sizes Float64 reads and writes by the number of references. The distributed StateSpace component rejected the first nine-value matrix for one reference. Use its native library or an array-aware binding for these experiments.
+
+## FMI 3 scheduled execution
+
+Scheduled-execution units expose clocked model partitions. PhysJS runs one partition at a time. It orders simultaneous ticks by increasing numeric priority, then by XML declaration order. A countdown can add a new partition at the same instant. The host queries output clocks and countdown intervals **inside** the clock-update callback and consumes each output pulse once. The [FMI 3 state machine](https://fmi-standard.org/docs/3.0.2/#ClockUpdateMode) describes the calls allowed in each mode.
+
+```ts
+import {
+  parseFmi3ScheduledExecutionDescription,
+  startFmi3ScheduledExecution,
+} from '@danielsimonjr/physjs';
+
+const model = parseFmi3ScheduledExecutionDescription(root);
+const session = startFmi3ScheduledExecution(model, instance, {
+  stopTime: 10,
+  observe: ['totalInClockTicks', 'result2'],
+});
+const first = session.runUntil(4, [
+  { time: 0, clock: 'inClock2', inputs: { input2: 1 } },
+  { time: 1, clock: 'inClock2', inputs: { input2: 17 } },
+]);
+console.log(first.at(-1)?.clock, first.at(-1)?.values); // inClock3 at 4 seconds
+const rest = session.runUntil(9);
+session.terminate();
+```
+
+Use absolute times in the unit's time scale. Each call closes the interval through the supplied end time, including the start instant on the first call. Supply external triggers for that interval in any order. The host validates input batches before execution and assigns each batch immediately before its partition runs. Repeating a clock at a closed instant raises an error. `nextTime` gives the next internally scheduled tick, or Infinity when no timed tick is pending. External triggers are passed by the caller.
+
+- Constant, fixed and tunable clocks use initial shifts. XML counters and resolution give an integer time grid until conversion to floating point at each tick. Clocks with decimal intervals count ticks from a fixed origin. The scheduler groups nearly equal times within twice machine epsilon relative to the larger time.
+- For an externally specified fixed or tunable period, pass an optional `intervals` map during initialization. For tunable clocks, `setInterval(name, seconds)` changes the next interval relative to the last tick. It rejects changes that would schedule a tick in an already closed interval. The initial shift remains in effect before the first activation. For internally timed periodic clocks the host reads both period and shift during initialization.
+- Changing clocks publish their first interval during initialization and refresh it after each activation. Countdown clocks can replace a pending deadline when their interval qualifier changes. A zero delay is valid for a different partition at the current instant. The same partition cannot activate twice at that instant.
+- A serializable unit supports `snapshot()`, `restore(checkpoint)` and automatic rollback on failed activations. A snapshot includes future deadlines, period changes and the component bytes. A failed activation on a unit without serialization ends that session. The default limit is 100,000 activations per call.
+
+### Native clock measurements
+
+The [Clocks example](../../examples/fmi-clocks.mjs) accepts a parsed [Reference FMUs Clocks](https://github.com/modelica/Reference-FMUs/tree/v0.0.42/Clocks) document, the absolute path to the trusted native library and a list of external trigger times. The [FMPy traces](../../functions/tests/fixtures/fmi3-clock-schedule.json) use the 0.0.42 library and FMPy 0.3.32. Both hosts ran four schedules through 9.75 s. At 4 s a periodic tick started an immediate countdown, alongside a coincident external trigger in one trial. All 66 activations, six observed integer channels and 12 output pulses matched. [Additional tests](../../functions/tests/fmi-schedule.test.ts) cover period changes, replay and invalid input. The reference FMU has no serialized state.
+
+This implementation uses synchronous callbacks on the calling thread. It does not preempt active tasks, enforce real-time deadlines or run multiple FMUs concurrently. Fractional XML timing is supported. The runtime binding queries and sets intervals in decimal form.
 
 ## FMI 3 WebAssembly co-simulation
 

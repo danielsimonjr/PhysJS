@@ -171,7 +171,10 @@ export function parseFmi3Description(root: FmiXmlNode): Fmi3Description {
   return parseFmi3(root, 'CoSimulation');
 }
 
-function parseFmi3(root: FmiXmlNode, mode: 'CoSimulation' | 'ModelExchange'): Fmi3Description {
+export function parseFmi3(
+  root: FmiXmlNode,
+  mode: 'CoSimulation' | 'ModelExchange' | 'ScheduledExecution'
+): Fmi3Description {
   if (root.nodeName !== 'fmiModelDescription' || field(root, 'fmiVersion') !== '3.0')
     throw new TypeError('expected an FMI 3.0 model description element');
   const co = element(root, mode);

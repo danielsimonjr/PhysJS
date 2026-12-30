@@ -349,3 +349,25 @@ The right side includes moving pins. The rotation stays fixed for all sweeps in 
 MathTS factors systems with at most `maxDenseDofs` free coordinates by Cholesky. Larger systems use diagonally preconditioned conjugate gradients. Defaults are 600 coordinates, 20 iterations and a relative residual of 10⁻⁵. Set `maxDenseDofs: 0` to force iteration. Read the step report's `elastic` entries for method, last iteration count, measured residual, convergence and pre-step energy. A finite iteration-limited result is applied and reported as unconverged.
 
 [180 Rapier 0.21.0 controls](../../functions/tests/soft-elastic.test.ts) cover one and two cells, unequal masses, compression, rotation, shear, free motion, pins, three time steps and both linear solvers. Across 12 steps peak differences were 0.254 µm and 8.36 µm/s in 2D, and 54.43 µm and 0.363 mm/s in 3D. The largest spatial discrepancy arose on the rotated and stretched two-cell mesh. Analytical tests check rigid translation, force and moment balance, rotating energy gradients, moving boundaries and repeated sweeps. The native comparison disables damping and contact. This is a small-strain law with large rotations. It uses the identity frame if the polar rotation is indeterminate.
+
+### Stable neo-Hookean cells
+
+Set `elasticity.model` to `'neo-hookean'` for finite strains. The default remains `'corotational'`. The stable law is polynomial in the deformation gradient F and its signed determinant J. The rest measure multiplies the following energy density, where d is the spatial dimension and λ and μ are the Lamé constants.
+
+```text
+W = μ (F:F − d) / 2 − μ (J − 1) + (λ + μ) (J − 1)² / 2
+P = μ F + ((λ + μ) (J − 1) − μ) cof F
+```
+
+The force stays finite at zero volume. An inverted element can recover. The model does not guarantee orientation preservation. The implicit solve uses a projected tangent. Each principal stretch mode retains at least its stiffness at rest, as does symmetric shear. Spin modes carry no tangent stiffness. This projection changes the step matrix while retaining the energy gradient for the force.
+
+For either model, `softCellResponse` returns the first Piola stress P. For the stable law its `stress` field gives the Kirchhoff stress P Fᵀ and `strain` gives (F Fᵀ − I) / 2. All are expressed in world coordinates. The [tests](../../functions/tests/soft-elastic.test.ts) check energy gradients through inversion, a sheared tetrahedron and 252 independent Rapier 0.21.0 runs with both MathTS solvers. Native damping, gravity and contacts are disabled.
+
+| Initial deformation | Peak 2D position difference | Peak 3D position difference |
+| --- | --- | --- |
+| Axial extension, shear and free motion | 0.179 µm | 6.66 µm |
+| Rotation and extension | 2.06 µm | 53.7 µm |
+| Axial stretch 0.25 | 0.206 µm | 21.5 µm |
+| Axial stretch −0.25 | 0.948 µm | 422 µm |
+
+The largest observed velocity discrepancy was 4.65 mm/s on the inverted two-tetrahedron control. These measurements cover twelve steps at 60, 120 and 240 Hz. No cell plasticity or material failure law is implied.

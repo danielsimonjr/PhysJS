@@ -34,75 +34,93 @@ interface Case {
   dt: number;
   frames: [number, number[], number[]][];
 }
-const cases: Case[] = JSON.parse(
-  readFileSync(new URL('./fixtures/rapier-fem.json', import.meta.url), 'utf8')
-);
-for (const [name, step] of [
-  ['TS', stepSoftBodies],
-  ['scalar WASM', createWasmSoftStepper({ simd: 'off' })],
-  ['SIMD WASM', createWasmSoftStepper({ simd: 'required' })],
+for (const [model, file, count] of [
+  ['corotational', 'rapier-fem.json', 180],
+  ['neo-hookean', 'rapier-neo.json', 252],
 ] as const) {
-  it(
-    'checks 180 free and pinned Rapier FEM runs over 12 steps on ' + name,
-    () => {
-      expect(cases.length).toBe(180);
-      for (const {
-        dim,
-        shape,
-        load,
-        iterative,
-        x,
-        cells,
-        masses,
-        pinned,
-        youngModulus,
-        poissonRatio,
-        dt,
-        frames,
-      } of cases) {
-        const w = createWorld({ dims: dim, gravity: x[0]! });
-        const b = addSoftBody(w, {
-          positions: x,
+  const cases: Case[] = JSON.parse(
+    readFileSync(new URL('./fixtures/' + file, import.meta.url), 'utf8')
+  );
+  for (const [name, step] of [
+    ['TS', stepSoftBodies],
+    ['scalar WASM', createWasmSoftStepper({ simd: 'off' })],
+    ['SIMD WASM', createWasmSoftStepper({ simd: 'required' })],
+  ] as const) {
+    it(
+      'checks ' + count + ' free and pinned Rapier ' + model + ' FEM runs over 12 steps on ' + name,
+      () => {
+        expect(cases.length).toBe(count);
+        for (const {
+          dim,
+          shape,
+          load,
+          iterative,
+          x,
           cells,
           masses,
           pinned,
-          elasticity: {
-            youngModulus,
-            poissonRatio,
-            maxDenseDofs: iterative ? 0 : 600,
-            tolerance: 1e-6,
-            maxIterations: 80,
-          },
-        });
-        const [_, X, V] = frames[0]!;
-        for (const [j, h] of b.particles.entries()) {
-          setPosition(w, h, X.slice(dim * j, dim * (j + 1)));
-          if (!pinned.includes(j)) setLinearVelocity(w, h, V.slice(dim * j, dim * (j + 1)));
-        }
-        let i = 0;
-        for (const [frame, position, velocity] of frames.slice(1)) {
-          while (i < frame) {
-            const r = step(w, [b], dt, { iterations: 1 }).elastic![0]!;
-            expect(r.method).toBe(iterative ? 'pcg' : 'dense');
-            expect(r.converged).toBeTrue();
-            i++;
+          youngModulus,
+          poissonRatio,
+          dt,
+          frames,
+        } of cases) {
+          const w = createWorld({ dims: dim, gravity: x[0]! });
+          const b = addSoftBody(w, {
+            positions: x,
+            cells,
+            masses,
+            pinned,
+            elasticity: {
+              model,
+              youngModulus,
+              poissonRatio,
+              maxDenseDofs: iterative ? 0 : 600,
+              tolerance: 1e-6,
+              maxIterations: 80,
+            },
+          });
+          const [_, X, V] = frames[0]!;
+          for (const [j, h] of b.particles.entries()) {
+            setPosition(w, h, X.slice(dim * j, dim * (j + 1)));
+            if (!pinned.includes(j)) setLinearVelocity(w, h, V.slice(dim * j, dim * (j + 1)));
           }
-          const st = softState(b);
-          const rotated = dim === 3 && load === 3;
-          for (const [a, y, tolerance] of [
-            [st.positions.flat(), position, dim === 2 ? 2.6e-7 : rotated ? 5.5e-5 : 8e-6],
-            [st.velocities.flat(), velocity, dim === 2 ? 8.5e-6 : rotated ? 3.7e-4 : 1e-4],
-          ] as const) {
-            const e = Math.max(...a.map((q, i) => Math.abs(q - y[i]!)));
-            expect(e, JSON.stringify({ dim, shape, load, iterative, dt, frame })).toBeLessThan(
-              tolerance
-            );
+          let i = 0;
+          for (const [frame, position, velocity] of frames.slice(1)) {
+            while (i < frame) {
+              const r = step(w, [b], dt, { iterations: 1 }).elastic![0]!;
+              expect(r.method).toBe(iterative ? 'pcg' : 'dense');
+              expect(r.converged).toBeTrue();
+              i++;
+            }
+            const st = softState(b);
+            const [xLimit, vLimit] = bounds(model, dim, load);
+            for (const [a, y, tolerance] of [
+              [st.positions.flat(), position, xLimit],
+              [st.velocities.flat(), velocity, vLimit],
+            ] as const) {
+              const e = Math.max(...a.map((q, i) => Math.abs(q - y[i]!)));
+              expect(e, JSON.stringify({ dim, shape, load, iterative, dt, frame })).toBeLessThan(
+                tolerance
+              );
+            }
           }
         }
-      }
-    },
-    30000
-  );
+      },
+      30000
+    );
+  }
+}
+// Separate absolute tolerances in m and m/s for compression, inversion,
+// the rotated stretch and the remaining controls.
+function bounds(model: string, dim: number, load: number): [number, number] {
+  if (model === 'corotational') {
+    if (dim === 2) return [2.6e-7, 8.5e-6];
+    return load === 3 ? [5.5e-5, 3.7e-4] : [8e-6, 1e-4];
+  }
+  if (load === 6) return dim === 2 ? [1e-6, 3.7e-5] : [4.25e-4, 4.7e-3];
+  if (load === 3) return dim === 2 ? [2.1e-6, 1.1e-5] : [5.4e-5, 3.6e-4];
+  if (dim === 2) return [2.1e-7, 7.5e-6];
+  return load === 5 ? [2.2e-5, 2.6e-4] : [6.8e-6, 2.6e-4];
 }
 
 const positions = [
@@ -276,4 +294,80 @@ it('preserves translation and balances moments in a freely rotating pair of tetr
         expect(y.reduce((sum, u, i) => sum + masses[i]! * (u[k]! - v), 0)).toBeCloseTo(0, 9);
     }
   }
+});
+
+it('continues the stable energy, stress and nodal force through zero cell volume', () => {
+  for (const dim of [2, 3] as const) {
+    const world = createWorld({ dims: dim, gravity: new Array<number>(dim).fill(0) });
+    const x =
+      dim === 2
+        ? positions
+        : [
+            [0, 0, 0],
+            [1, 0, 0],
+            [0, 1, 0],
+            [0, 0, 1],
+          ];
+    const nodes = x.map((_, i) => i);
+    const b = addSoftBody(world, {
+      positions: x,
+      cells: [nodes],
+      pinned: nodes.filter((i) => i !== 1),
+      elasticity: { ...elasticity, model: 'neo-hookean' },
+    });
+    const V = dim === 2 ? 0.5 : 1 / 6;
+    for (const stretch of [1.5, 1, 0.25, 1e-8, 0, -1e-8, -0.25, -1.25]) {
+      const h = b.particles[1]!;
+      const check = (l: number) => {
+        setPosition(world, h, [l, 0, 0].slice(0, dim));
+        return softCellResponse(b, 0);
+      };
+      const derivative = (check(stretch + 1e-6).energy - check(stretch - 1e-6).energy) / 2e-6;
+      const state = check(stretch);
+      expect(state.firstPiola[0]![0]).toBeCloseTo(1440 * (stretch - 1), 8);
+      expect(state.stress[0]![0]).toBeCloseTo(1440 * (stretch - 1) * stretch, 8);
+      expect(state.energy).toBeCloseTo(720 * V * (stretch - 1) ** 2, 9);
+      expect(state.forces[1]![0]).toBeCloseTo(-derivative, 5);
+    }
+    setPosition(world, b.particles[1]!, [-0.25, 0, 0].slice(0, dim));
+    for (let i = 0; i < 20; i++) stepSoftBodies(world, [b], 1 / 120, { iterations: 1 });
+    expect(softState(b).positions[1]![0]).toBeGreaterThan(0);
+  }
+});
+it('checks all first Piola components against the energy gradient in a sheared tetrahedron', () => {
+  const w = createWorld({ dims: 3 });
+  const x = [
+    [0, 0, 0],
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ];
+  const s = addSoftBody(w, {
+    positions: x,
+    cells: [[0, 1, 2, 3]],
+    elasticity: { ...elasticity, model: 'neo-hookean' },
+  });
+  const y = [
+    [0.1, 0, -0.2],
+    [0.8, 0.3, 0.6],
+    [-0.1, 1.2, 0.65],
+    [0.2, 0.5, 0.4],
+  ];
+  for (const [j, h] of s.particles.entries()) setPosition(w, h, y[j]!);
+  const state = softCellResponse(s, 0);
+  for (const [j, h] of s.particles.entries())
+    for (let k = 0; k < 3; k++) {
+      const shift = (amount: number) => {
+        setPosition(
+          w,
+          h,
+          y[j]!.map((value, r) => value + (r === k ? amount : 0))
+        );
+        return softCellResponse(s, 0).energy;
+      };
+      const d = (shift(1e-6) - shift(-1e-6)) / 2e-6;
+      shift(0);
+      expect(state.forces[j]![k]).toBeCloseTo(-d, 5);
+      if (j) expect(state.firstPiola[k]![j - 1]).toBeCloseTo(6 * d, 5);
+    }
 });

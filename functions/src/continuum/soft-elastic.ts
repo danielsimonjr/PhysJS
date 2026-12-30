@@ -3,12 +3,15 @@ import { getPosition } from '../world/bodies';
 import { dot, sub } from '../collision/vector';
 import type { SoftBody, SoftCell } from './soft-body';
 import { simplex } from './soft-volume';
+import { neoCell } from './soft-neo';
 import { fit } from './soft-cluster-frame';
 import { fields, scalar } from './common';
 import { Triplets } from './sparse-solver';
 
-/** Small-strain isotropic elasticity measured in the rotating frame of each simplex. */
+/** Implicit isotropic elasticity on triangles and tetrahedra. */
 export interface SoftElasticity {
+  /** Rotating linear law (default) or stable neo-Hookean response through inversion. */
+  readonly model?: 'corotational' | 'neo-hookean';
   /** Young's modulus in Pa. Planar triangles have unit thickness. */
   readonly youngModulus: number;
   /** Plane strain in two dimensions. Default 0.3. */
@@ -26,6 +29,7 @@ export interface SoftElasticity {
 export function elasticity(value: SoftElasticity | false, cellCount: number) {
   if (value === false) return false as const;
   fields('soft elasticity', value, [
+    'model',
     'youngModulus',
     'poissonRatio',
     'stiffnessDamping',
@@ -36,12 +40,15 @@ export function elasticity(value: SoftElasticity | false, cellCount: number) {
   if (!cellCount) throw new RangeError('soft elasticity requires cells');
   const {
     youngModulus,
+    model = 'corotational',
     poissonRatio = 0.3,
     stiffnessDamping = 0,
     maxDenseDofs = 600,
     maxIterations = 20,
     tolerance = 1e-5,
   } = value;
+  if (model !== 'corotational' && model !== 'neo-hookean')
+    throw new RangeError('invalid soft cell model');
   scalar('youngModulus', youngModulus);
   scalar('poissonRatio', poissonRatio, 'finite');
   scalar('stiffnessDamping', stiffnessDamping, 'nonNegative');
@@ -61,6 +68,7 @@ export function elasticity(value: SoftElasticity | false, cellCount: number) {
   )
     throw new RangeError('invalid soft linear solver settings');
   return Object.freeze({
+    model,
     youngModulus,
     poissonRatio,
     stiffnessDamping,
@@ -102,6 +110,7 @@ function element(s: SoftBody, c: SoftCell, x: number[][], options: SoftElasticit
   const G = simplex(c.nodes.map((i) => s.rest[i]!)).gradient.map((a) => a.map((v) => v / V));
   const u = x.map((v) => sub(v, x[0]!));
   const F = axes.map((a) => axes.map((b) => u.reduce((sum, p, k) => sum + p[a]! * G[k]![b]!, 0)));
+  if (options.model === 'neo-hookean') return neoCell(F, G, V, mu, lambda);
   const rotation = fit(F, d === 2)?.rotation;
   // Freeze the polar frame within each time step. Rotated shape gradients
   // give the isotropic material tangent without differentiating the spin.
@@ -123,21 +132,27 @@ function element(s: SoftBody, c: SoftCell, x: number[][], options: SoftElasticit
       q = g[j]!;
     return V * (lambda * p[a]! * q[b]! + mu * (p[b]! * q[a]! + (a === b ? dot(p, q) : 0)));
   };
-  return { strain, stress, energy, forces, stiffness };
+  const R = axes.map((a) =>
+    rotation
+      ? quaternionRotate(rotation, [Number(a === 0), Number(a === 1), Number(a === 2)]).slice(0, d)
+      : axes.map((b) => Number(a === b))
+  );
+  const firstPiola = stress.map((row) => R.map((column) => dot(row, column)));
+  return { strain, stress, energy, forces, stiffness, firstPiola };
 }
 
-/** Spatial strain and stress in the rotated reference configuration, nodal elastic forces and energy. */
+/** Elastic nodal forces, energy and first Piola stress. For the stable law, stress is Kirchhoff and strain is half the left Cauchy-Green increment. */
 export function softCellResponse(s: SoftBody, index: number) {
   const c = s.cells[index];
   if (!s.elasticity || !Number.isInteger(index) || !c?.active)
     throw new RangeError('expected active elastic cell');
-  const { forces, energy, strain, stress } = element(
+  const { forces, energy, strain, stress, firstPiola } = element(
     s,
     c,
     c.nodes.map((i) => Array.from(getPosition(s.world, s.particles[i]!))),
     s.elasticity
   );
-  return { forces, energy, strain, stress };
+  return { model: s.elasticity.model, forces, energy, strain, stress, firstPiola };
 }
 
 // Solve (M + h(h+beta)K) dv = h f - h(h+beta)K v for the

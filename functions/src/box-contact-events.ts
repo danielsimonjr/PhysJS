@@ -18,6 +18,7 @@ import { getBodyType } from './world/bodies';
 import { boxPadding, containsBox } from './box-proxies';
 import { boxContactFilter, type BoxCustomFilter, type BoxShapeFilter } from './box-filters';
 import type { SpatialDiscovery } from './box-discovery';
+import { BoxSeparation, checkedContactMaterial, type BoxContactMaterial } from './box-recycle';
 import type { BoxSurface } from './box-material';
 
 type Pair = { readonly colliderA: ColliderHandle; readonly colliderB: ColliderHandle };
@@ -25,6 +26,9 @@ type Subscription = Pair & {
   readonly enabled: boolean;
   /** Subscribed native manifold was active at this frame. Only stored with contact reports. */
   readonly touching?: boolean;
+  /** Latched permission at creation and the last effective convex material. */
+  readonly recycle?: boolean;
+  readonly material?: BoxContactMaterial;
 };
 type Triple = [number, number, number];
 
@@ -39,6 +43,8 @@ export interface BoxContactState {
   readonly filterFrame?: number;
   /** Solid proxy moves in a native image awaiting their first detection. */
   readonly filterMoves?: readonly ColliderHandle[];
+  /** Use the world's contact witnesses to resume separated convex pairs. */
+  readonly contactRecycling?: 'box';
 }
 
 function ordered(a: ColliderHandle, b: ColliderHandle): Pair {
@@ -97,6 +103,7 @@ export class BoxContactEvents {
   private readonly staged = new Map<ColliderHandle, Aabb>();
   private members?: { next: number; size: number; byBody: Map<BodyHandle, ColliderHandle[]> };
 
+  readonly separation?: BoxSeparation;
   private filterFrame = 0;
   private filterMoves: Set<ColliderHandle> | undefined;
 
@@ -110,8 +117,11 @@ export class BoxContactEvents {
     private admission?: {
       filters: ReadonlyMap<ColliderHandle, BoxShapeFilter>;
       custom: BoxCustomFilter | undefined;
-    }
+    },
+    recycling = false
   ) {
+    if (recycling)
+      this.separation = new BoxSeparation(world, (key) => this.pairs.get(key)?.recycle);
     this.group();
     if (!initial) return;
     for (const [h, b] of initial.bounds) {
@@ -148,14 +158,33 @@ export class BoxContactEvents {
         !this.bounds.has(b) ||
         a >= b ||
         typeof enabled !== 'boolean' ||
+        (p.recycle !== undefined && (!recycling || typeof p.recycle !== 'boolean')) ||
+        (p.material !== undefined && (!p.recycle || !p.material)) ||
         (p.touching !== undefined &&
           (typeof p.touching !== 'boolean' || (p.touching && !enabled))) ||
         world.colliders.byHandle.get(a)!.body === world.colliders.byHandle.get(b)!.body ||
         this.pairs.has(pairKey(p))
       )
         throw new RangeError('invalid Box contact subscription');
-      this.pairs.set(pairKey(p), { colliderA: a, colliderB: b, enabled });
+      const pair = { colliderA: a, colliderB: b };
+      const key = pairKey(pair);
+      this.pairs.set(key, this.subscribe(pair, enabled, p.recycle));
+      if (p.material)
+        this.separation!.materials.set(key, checkedContactMaterial(world, p.material));
     }
+  }
+
+  private subscribe(pair: Pair, enabled: boolean, prior?: boolean): Subscription {
+    if (!this.separation) return { ...pair, enabled };
+    const bodies = this.world.colliders.byHandle;
+    const disabled = this.world.solver.freshContacts;
+    const recycle =
+      prior ??
+      !(
+        disabled?.has(bodies.get(pair.colliderA)!.body) ||
+        disabled?.has(bodies.get(pair.colliderB)!.body)
+      );
+    return { ...pair, enabled, recycle };
   }
 
   private group() {
@@ -321,12 +350,21 @@ export class BoxContactEvents {
     };
   }
   checkpoint(active?: ReadonlyMap<string, unknown>): BoxContactState {
-    const pairs = active
-      ? Array.from(this.pairs, ([key, p]) => ({ ...p, touching: active.has(key) }))
-      : [...this.pairs.values()];
+    const pairs =
+      active || this.separation
+        ? Array.from(this.pairs, ([key, p]) => {
+            const material = this.separation?.materials.get(key);
+            return {
+              ...p,
+              ...(active && { touching: active.has(key) }),
+              ...(material && { material }),
+            };
+          })
+        : [...this.pairs.values()];
     return {
       bounds: this.bounds,
       pairs,
+      ...(this.separation && { contactRecycling: 'box' as const }),
       ...(this.admission && { filterFrame: this.filterFrame }),
       ...(this.filterMoves && { filterMoves: [...this.filterMoves] }),
     };
@@ -340,6 +378,7 @@ export class BoxContactEvents {
       records = world.colliders.byHandle;
     const graph = orderedStep ? (world.solver.box2D ?? world.solver.box3D) : undefined;
     const ended = graph?.ended;
+    this.separation?.surviving.clear();
     const moved = this.filterMoves ?? new Set<ColliderHandle>();
     this.filterMoves = undefined;
     const candidates: Pair[] | undefined = this.admission ? [] : undefined;
@@ -399,7 +438,8 @@ export class BoxContactEvents {
           if (moved.has(h) || moved.has(other)) candidates.push(pair);
           continue;
         }
-        pairs.set(key, previous ?? { ...pair, enabled: requested(h) || requested(other) });
+        if (previous?.recycle) this.separation?.surviving.add(key);
+        pairs.set(key, previous ?? this.subscribe(pair, requested(h) || requested(other)));
       }
       tree.upsert(h, fat);
     }
@@ -417,12 +457,13 @@ export class BoxContactEvents {
         const { colliderA: a, colliderB: b } = p;
         const swap = world.dims === 3 ? reversed?.has(p) : slot(a) > slot(b);
         if (accept(swap ? { colliderA: b, colliderB: a } : p))
-          pairs.set(pairKey(p), { ...p, enabled: requested(a) || requested(b) });
+          pairs.set(pairKey(p), this.subscribe(p, requested(a) || requested(b)));
       }
     }
     this.deferred = deferred;
     this.bounds = bounds;
     this.pairs = pairs;
+    this.separation?.prepare();
     this.changed.clear();
     this.staged.clear();
   }

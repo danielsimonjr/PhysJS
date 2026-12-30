@@ -1,0 +1,36 @@
+{
+  "world": { "dims": 3, "gravity": [0, 0, 0], "solver": { "iterations": 8 } },
+  "chassis": { "type": "static" },
+  "track": {
+    "center": [0, 0, 0],
+    "pitch": 0.089856,
+    "teeth": 8,
+    "straightShoes": 3,
+    "width": 0.3175,
+    "thickness": 0.019552,
+    "shoeMass": 1.8,
+    "wheelMass": 10,
+    "friction": 0.7,
+    "rollerFriction": 0,
+    "band": {
+      "length": 0.03484,
+      "segments": 1,
+      "mass": 0.33,
+      "segmentInertia": [0.001, 0.003, 0.003],
+      "shoeInertia": [0.001, 0.016, 0.015],
+      "padLength": 0.075296,
+      "padThickness": 0.016328
+    },
+    "pinBushing": {
+      "stiffness": 70000000,
+      "damping": 3500000,
+      "tiltStiffness": 100000,
+      "tiltDamping": 5000
+    },
+    "pinBending": { "stiffness": 500, "damping": 25 }
+  },
+  "speed": 5,
+  "maxTorque": 1200,
+  "dt": 0.00025,
+  "steps": 24
+}

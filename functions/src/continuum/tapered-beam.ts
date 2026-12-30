@@ -96,7 +96,7 @@ function interpolate(a: number[], b: number[], t: number) {
 
 // Convert an end wrench to the axial and bending actions about the
 // elastic center and the torsion about the shear center at a cut.
-function transfer(arm: number, c: number[]) {
+export function transfer(arm: number, c: number[]) {
   return [
     [1, 0, 0, 0, 0, 0],
     [0, 1, 0, 0, 0, 0],
@@ -241,7 +241,7 @@ function deformation(L: number) {
   D[2]![4] = L;
   return D;
 }
-function apply(A: number[][], u: ArrayLike<number>) {
+export function apply(A: number[][], u: ArrayLike<number>) {
   return A.map((row) => row.reduce((sum, x, j) => sum + x * u[j]!, 0));
 }
 
@@ -294,7 +294,7 @@ function compliance(a: Station, b: Station, t: number, K: number[]) {
 // Refine for material rotation and for stiffness changes. In addition to
 // comparing the diagonal terms, bound the stiffness ratio along *every*
 // direction of each coupled block via 2A-B and 2B-A positive semidefinite.
-function sectionRule(
+export function sectionRule(
   start: Station,
   end: Station,
   upper: number,
@@ -586,7 +586,7 @@ export function profileSection(
   return sectionResponse(origin, axes, L, t, q, e, actions, strain, p.slice(0, 3), moment);
 }
 
-function sectionResponse(
+export function sectionResponse(
   origin: readonly number[],
   axes: readonly (readonly number[])[],
   L: number,

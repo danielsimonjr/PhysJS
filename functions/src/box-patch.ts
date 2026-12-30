@@ -18,6 +18,7 @@ import {
   type ConvexPolyhedronShape,
   type World,
 } from '@danielsimonjr/physjs-core';
+import type { BoxSeparation } from './box-recycle';
 import { orderedContacts } from './box-contact-events';
 import { activeFaces } from './box-mesh-edges';
 import { getContactRecycleDistance } from './collision/recycle';
@@ -672,7 +673,8 @@ function sameMaterial(a: Face, b: Face) {
 export function boxPatchMixer(
   bindings: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
   surfaces: ReadonlyMap<ColliderHandle, BoxSurface>,
-  mixed = false
+  mixed = false,
+  separation?: BoxSeparation
 ) {
   return patchMixer(
     (mesh) => {
@@ -686,7 +688,8 @@ export function boxPatchMixer(
     false,
     undefined,
     mixed,
-    mixed
+    mixed,
+    separation
   );
 }
 
@@ -776,7 +779,8 @@ function patchMixer(
   oneSided = false,
   movingGroups?: ReadonlyMap<string, readonly ColliderHandle[]>,
   recycleSolids = false,
-  orderedJoints = false
+  orderedJoints = false,
+  separation?: BoxSeparation
 ) {
   return (
     world: World,
@@ -812,7 +816,7 @@ function patchMixer(
       if (live && solve && (solids || (isHull(left.shape) && isHull(right.shape)))) {
         const material = overrides.get(contact) ?? {};
         const held =
-          solids && solidBounds && cache
+          solids && solidBounds && cache && separation?.enabled(a, b) !== false
             ? recycleSolid(
                 world,
                 contact,
@@ -823,7 +827,12 @@ function patchMixer(
             : undefined;
         // Fresh capsule/sphere and sphere/sphere contacts require
         // actual contact in both single and multiple substep paths.
-        if (solids && !held && !admitSpatial(world, contact, 1e-12)) {
+        if (
+          solids &&
+          !held &&
+          !separation?.projected.has(contact) &&
+          !admitSpatial(world, contact, 1e-12)
+        ) {
           material[retainedContactPatch] = false;
           overrides.set(contact, material);
           continue;

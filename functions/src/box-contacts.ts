@@ -1,5 +1,6 @@
 /** Restore ongoing pairs and solver impulses from trusted native Box snapshots. */
 import { quaternionMultiply } from '@danielsimonjr/mathts-functions';
+import { seedBoxManifold, checkedContactMaterial } from './box-recycle';
 import { meshRestOffset } from './box-patch';
 import type { BoxContactState } from './box-contact-events';
 import type { BoxBodyFrame } from './box-mass';
@@ -181,7 +182,8 @@ export function restoreContacts(
   graphColors?: Map<string, number>,
   meshPairs?: Map<string, readonly [ColliderHandle, ColliderHandle]>,
   serial?: string[],
-  reportContactEvents = false
+  reportContactEvents = false,
+  recycling = false
 ) {
   const pairs: BoxContactState['pairs'][number][] = [];
   let serialCount = 0;
@@ -223,6 +225,7 @@ export function restoreContacts(
     const right = parts.get(b.id)!;
     const flags = r.i32(c.base + (r.planar ? 56 : 68));
     const mesh = !r.planar && !!(flags & 0x400000);
+    const recycle = !!(flags & (r.planar ? 8 : 16));
     const child = r.planar ? 0 : r.i32(c.base + 44);
     const slots = a.contactParts?.[child];
     if (
@@ -238,6 +241,7 @@ export function restoreContacts(
         colliderA,
         colliderB,
         enabled: !!(flags & 4),
+        ...(recycling && { recycle }),
         ...(reportContactEvents && { touching: (flags & 5) === 5 }),
       });
     }
@@ -294,6 +298,37 @@ export function restoreContacts(
     for (let m = 0; m < c.count; m++) {
       const offset = start + 268 * m;
       const impulses = unpack(r, offset, frames, world, pair, reverse, inverseSubstep, mesh);
+      if (recycling && recycle && !slots && !mesh && c.count === 1) {
+        seedBoxManifold(
+          world,
+          pair,
+          frames[reverse ? 1 : 0],
+          frames[reverse ? 0 : 1],
+          impulses,
+          (index) => -r.atOffset(offset + (r.planar ? 48 + index * 44 : 28 + index * 56)).number()
+        );
+        if (world.solver.manifolds?.has(pairKey(pair))) {
+          // Effective coefficients may predate edits to either shape.
+          // Box2D stores them just after the contact simulation manifold.
+          // Box3D stores them on either side of the contact cache union.
+          const friction = r.atOffset(r.planar ? start + 104 : c.base + 144).number();
+          const cursor = r.atOffset(r.planar ? start + 108 : c.base + 192);
+          const restitution = cursor.number(),
+            rollingFriction = cursor.number();
+          const n = impulses[0]!.direction!;
+          const velocity = r.planar
+            ? scale([n[1]!, -n[0]!], cursor.number())
+            : scale(cursor.vec(), reverse ? -1 : 1);
+          const material = checkedContactMaterial(world, {
+            friction,
+            restitution,
+            rollingFriction,
+            ...(velocity.some(Boolean) && { relativeSurfaceVelocity: velocity }),
+          });
+          const index = pairs.length - 1;
+          pairs[index] = { ...pairs[index]!, material };
+        }
+      }
       for (const [index, point] of impulses.entries()) {
         const owner = target(offset + 56 * index);
         if (owner.reverse !== reverse) throw new RangeError('inconsistent contact order');

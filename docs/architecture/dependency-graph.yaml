@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1035
+  totalFiles: 1052
   totalModules: 5
-  totalExports: 4330
+  totalExports: 4379
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -997,6 +997,19 @@ modules:
             - restore
             - snapshot
           typeOnly: false
+        - file: functions/src/track-idler.ts
+          imports:
+            - idlerGeometry
+            - mountTrackIdler
+            - TrackIdler
+            - TrackIdlerOptions
+          typeOnly: false
+        - file: functions/src/track-band.ts
+          imports:
+            - bandGeometry
+            - TrackBand
+            - TrackBandOptions
+          typeOnly: false
         - file: functions/src/track-arm.ts
           imports:
             - armGeometry
@@ -1004,6 +1017,19 @@ modules:
             - TrackArm
             - TrackArmOptions
           typeOnly: false
+        - file: functions/src/track-idler.ts
+          imports:
+            - getTrackIdlerState
+            - setTrackIdlerPreload
+            - TrackIdler
+            - TrackIdlerOptions
+            - TrackIdlerState
+          typeOnly: false
+        - file: functions/src/track-band.ts
+          imports:
+            - TrackBand
+            - TrackBandOptions
+          typeOnly: true
         - file: functions/src/track-arm.ts
           imports:
             - getTrackArmState
@@ -1013,6 +1039,13 @@ modules:
             - TrackArmState
           typeOnly: false
       exports:
+        - getTrackIdlerState
+        - setTrackIdlerPreload
+        - TrackIdler
+        - TrackIdlerOptions
+        - TrackIdlerState
+        - TrackBand
+        - TrackBandOptions
         - getTrackArmState
         - setTrackArmPreload
         - TrackArm
@@ -1292,6 +1325,12 @@ modules:
           imports:
             - SpatialDiscovery
           typeOnly: true
+        - file: functions/src/box-recycle.ts
+          imports:
+            - BoxSeparation
+            - checkedContactMaterial
+            - BoxContactMaterial
+          typeOnly: false
         - file: functions/src/box-material.ts
           imports:
             - BoxSurface
@@ -1306,6 +1345,11 @@ modules:
         - '@danielsimonjr/mathts-functions'
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/box-recycle.ts
+          imports:
+            - seedBoxManifold
+            - checkedContactMaterial
+          typeOnly: false
         - file: functions/src/box-patch.ts
           imports:
             - meshRestOffset
@@ -2227,6 +2271,10 @@ modules:
             - ConvexPolyhedronShape
             - World
           typeOnly: false
+        - file: functions/src/box-recycle.ts
+          imports:
+            - BoxSeparation
+          typeOnly: true
         - file: functions/src/box-contact-events.ts
           imports:
             - orderedContacts
@@ -2597,6 +2645,7 @@ modules:
         - file: functions/src/collision/recycle.ts
           imports:
             - setBodyContactRecycling
+            - changeBodyRecycling
             - setContactRecycleDistance
           typeOnly: false
         - file: functions/src/diagnostics.ts
@@ -2714,12 +2763,58 @@ modules:
         - checkBoxCorners
         - checkBoxContactSubscriptions
         - checkContactCallbacks
+        - checkBoxRecycling
         - checkSensorTiming
         - checkSensorMissReplay
         - checkSweepOrder
         - checkBoxOrder
         - checkBoxWeldSolver
         - replayBoxCommands
+    functions/src/box-recycle.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - SOLVER_DEFAULTS
+            - CachedImpulse
+            - ColliderHandle
+            - CachedManifold
+            - ColliderRecord
+            - ContactManifold
+            - TouchingPair
+            - World
+          typeOnly: false
+        - file: functions/src/collision/pose.ts
+          imports:
+            - bodyPose
+            - directionToWorld
+            - Pose
+          typeOnly: false
+        - file: functions/src/collision/recycle.ts
+          imports:
+            - getContactRecycleDistance
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - dot
+            - length
+            - scale
+            - sub
+            - Vec
+          typeOnly: false
+        - file: functions/src/dynamics/solver.ts
+          imports:
+            - pairKey
+            - material
+            - ContactMaterial
+          typeOnly: false
+      exports:
+        - seedBoxManifold
+        - BoxContactMaterial
+        - checkedContactMaterial
+        - BoxSeparation
     functions/src/box-safety.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -3107,6 +3202,7 @@ modules:
             - checkSweepOrder
             - checkBoxContactSubscriptions
             - checkContactCallbacks
+            - checkBoxRecycling
             - Payload
             - replayBoxCommands
             - BoxReplayOptions
@@ -3412,6 +3508,8 @@ modules:
             - ActiveCollisionTypes
             - BODY_TYPES
             - Aabb
+            - CachedManifold
+            - ContactManifold
             - ColliderHandle
             - BodyHandle
             - ColliderRecord
@@ -3567,7 +3665,7 @@ modules:
             - Vec
           typeOnly: false
       exports:
-        - parallelBoxPatch
+        - boxFacePatch
     functions/src/collision/compound-faces.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -4558,7 +4656,7 @@ modules:
           typeOnly: false
         - file: functions/src/collision/character-box.ts
           imports:
-            - parallelBoxPatch
+            - boxFacePatch
           typeOnly: false
         - file: functions/src/collision/projection.ts
           imports:
@@ -4760,6 +4858,7 @@ modules:
         - setContactRecycleDistance
         - getContactRecycleDistance
         - setBodyContactRecycling
+        - changeBodyRecycling
         - isBodyContactRecyclingEnabled
         - transport
     functions/src/collision/rigid-sweep.ts:
@@ -7327,9 +7426,12 @@ modules:
           imports:
             - visitMidpoint
           typeOnly: false
-        - file: functions/src/continuum/spatial-fpm.ts
+        - file: functions/src/continuum/beam-fpm-stations.ts
           imports:
             - fpmStations
+          typeOnly: false
+        - file: functions/src/continuum/spatial-fpm.ts
+          imports:
             - matrixRateRows
           typeOnly: false
         - file: functions/src/continuum/spline-element.ts
@@ -7368,6 +7470,49 @@ modules:
         - Jet
         - Vector
         - beamDifferential
+    functions/src/continuum/beam-fpm-stations.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/tapered-beam.ts
+          imports:
+            - massRule
+            - matrixShapes
+            - BeamProfile
+          typeOnly: false
+        - file: functions/src/continuum/cosserat.ts
+          imports:
+            - cosseratLaw
+            - cosseratTrial
+            - CosseratLaw
+            - CosseratPlasticity
+            - CosseratResponse
+          typeOnly: false
+        - file: functions/src/continuum/spatial-element.ts
+          imports:
+            - SpatialMember
+          typeOnly: true
+        - file: functions/src/continuum/beam-differential.ts
+          imports:
+            - beamDifferential
+            - Vector
+          typeOnly: true
+        - file: functions/src/continuum/section-differential.ts
+          imports:
+            - sectionEnergy
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - scalar
+            - fields
+          typeOnly: false
+      exports:
+        - FpmPlasticLaw
+        - FpmPlasticStation
+        - fpmPlasticLaw
+        - Station
+        - fpmStations
+        - fpmTrial
     functions/src/continuum/beam-fpm.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -7382,6 +7527,10 @@ modules:
           imports:
             - readValue
           typeOnly: false
+        - file: functions/src/continuum/cosserat.ts
+          imports:
+            - CosseratPlasticity
+          typeOnly: true
         - file: functions/src/continuum/common.ts
           imports:
             - fields
@@ -8574,6 +8723,8 @@ modules:
             - CosseratPlasticity
             - CosseratResponse
             - DistributedInertia
+            - FpmPlasticLaw
+            - FpmPlasticStation
             - FpmSpatialElement
             - LumpedInertia
             - SparseSpatialBeam
@@ -8905,13 +9056,15 @@ modules:
             - createSparseWarpingFrame
             - WarpingFrame
             - SparseWarpingFrame
-            - WarpingFrameOptions
+            - WarpingFrameInput
           typeOnly: false
         - file: functions/src/continuum/warping-frame.ts
           imports:
+            - FpmWarpingElement
             - SparseWarpingFrame
             - WarpingBeamElement
             - WarpingFrame
+            - WarpingFrameInput
             - WarpingFrameNode
             - WarpingFrameOptions
             - WarpingLineLoads
@@ -12443,6 +12596,16 @@ modules:
           imports:
             - memberGeometry
           typeOnly: false
+        - file: functions/src/continuum/beam-fpm-stations.ts
+          imports:
+            - fpmPlasticLaw
+            - FpmPlasticStation
+          typeOnly: false
+        - file: functions/src/continuum/beam-fpm-stations.ts
+          imports:
+            - FpmPlasticLaw
+            - FpmPlasticStation
+          typeOnly: true
         - file: functions/src/continuum/beam-fpm.ts
           imports:
             - spatialMaterial
@@ -12506,6 +12669,8 @@ modules:
         - spatialBeamCheckpoint
         - restoreSpatialBeam
         - SpatialBeamCheckpoint
+        - FpmPlasticLaw
+        - FpmPlasticStation
         - FpmSpatialElement
         - SpatialMember
         - SpatialMemberResult
@@ -12560,6 +12725,12 @@ modules:
             - CosseratLaw
             - CosseratResponse
           typeOnly: false
+        - file: functions/src/continuum/beam-fpm-stations.ts
+          imports:
+            - fpmTrial
+            - FpmPlasticLaw
+            - FpmPlasticStation
+          typeOnly: false
         - file: functions/src/continuum/beam-fpm.ts
           imports:
             - FpmDynamics
@@ -12601,21 +12772,16 @@ modules:
           imports:
             - sectionRotations
           typeOnly: false
-        - file: functions/src/continuum/tapered-beam.ts
+        - file: functions/src/continuum/beam-fpm-stations.ts
           imports:
-            - massRule
-            - matrixShapes
+            - fpmStations
+            - Station
           typeOnly: false
         - file: functions/src/continuum/beam-differential.ts
           imports:
             - Vector
           typeOnly: true
-        - file: functions/src/continuum/common.ts
-          imports:
-            - scalar
-          typeOnly: false
       exports:
-        - fpmStations
         - MatrixPoint
         - visitMatrixInertia
         - matrixRateRows
@@ -13305,8 +13471,11 @@ modules:
           typeOnly: true
       exports:
         - BeamProfile
+        - transfer
         - beamProfile
         - matrixProfile
+        - apply
+        - sectionRule
         - profileShapes
         - matrixShapes
         - massRule
@@ -13314,6 +13483,7 @@ modules:
         - profileLump
         - addOffsetInertia
         - profileSection
+        - sectionResponse
     functions/src/continuum/thermal.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -13610,6 +13780,40 @@ modules:
         - stepSparseTriangleShell
         - triangleShellModes
         - sparseTriangleShellModes
+    functions/src/continuum/warping-fpm.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/cosserat-matrix.ts
+          imports:
+            - principal
+          typeOnly: false
+        - file: functions/src/continuum/beam-fpm.ts
+          imports:
+            - matrixBlend
+          typeOnly: false
+        - file: functions/src/continuum/tapered-beam.ts
+          imports:
+            - BeamProfile
+            - apply
+            - sectionResponse
+            - sectionRule
+            - transfer
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - scalar
+          typeOnly: false
+      exports:
+        - torsion
+        - shapes
+        - WarpingProfile
+        - warpingProfile
+        - warpingMatrices
+        - warpingLoads
+        - warpingCut
+        - warpingTorqueIntegral
     functions/src/continuum/warping-frame.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -13635,6 +13839,22 @@ modules:
         - file: functions/src/continuum/beam-geometry.ts
           imports:
             - beamGeometry
+            - memberGeometry
+          typeOnly: false
+        - file: functions/src/continuum/beam-fpm.ts
+          imports:
+            - FpmBeamElement
+          typeOnly: true
+        - file: functions/src/continuum/warping-fpm.ts
+          imports:
+            - shapes
+            - torsion
+            - warpingProfile
+            - warpingMatrices
+            - warpingCut
+            - warpingLoads
+            - warpingTorqueIntegral
+            - WarpingProfile
           typeOnly: false
         - file: functions/src/continuum/timoshenko.ts
           imports:
@@ -13681,6 +13901,8 @@ modules:
         - WarpingLineLoads
         - WarpingBeamElement
         - WarpingFrameOptions
+        - FpmWarpingElement
+        - WarpingFrameInput
         - WarpingFrame
         - SparseWarpingFrame
         - createWarpingFrame
@@ -14298,6 +14520,23 @@ modules:
         - IslandResult
         - solveIslandJob
         - applyIslandResult
+    functions/src/dynamics/joint-block.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/dynamics/solver.ts
+          imports:
+            - Row
+            - SolverBody
+          typeOnly: true
+        - file: functions/src/collision/vector.ts
+          imports:
+            - dot
+          typeOnly: false
+      exports:
+        - Inertia
+        - jointFactor
+        - idlerBlock
     functions/src/dynamics/loads.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -14486,8 +14725,29 @@ modules:
             - RayHit
             - World
           typeOnly: true
+        - file: functions/src/world/storage.ts
+          imports:
+            - writeColumn
+          typeOnly: false
+        - file: functions/src/world/handles.ts
+          imports:
+            - requireSlot
+          typeOnly: false
+        - file: functions/src/world/mobility.ts
+          imports:
+            - constrainVelocity
+          typeOnly: false
+        - file: functions/src/dynamics/sleep.ts
+          imports:
+            - wakeBody
+          typeOnly: false
+        - file: functions/src/collision/local-ray.ts
+          imports:
+            - rayOnPose
+          typeOnly: false
         - file: functions/src/collision/pose.ts
           imports:
+            - colliderPose
             - pointToWorld
             - directionToWorld
           typeOnly: false
@@ -14706,6 +14966,15 @@ modules:
             - partition
             - takesImpulse
           typeOnly: false
+        - file: functions/src/dynamics/joint-block.ts
+          imports:
+            - idlerBlock
+          typeOnly: false
+        - file: functions/src/dynamics/web-block.ts
+          imports:
+            - webBlock
+            - WebGeometry
+          typeOnly: false
         - file: functions/src/world/handles.ts
           imports:
             - requireSlot
@@ -14786,6 +15055,31 @@ modules:
         - PairProjector
         - rigidSweeps
         - solveRows
+    functions/src/dynamics/web-block.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/dynamics/solver.ts
+          imports:
+            - Row
+            - SolverBody
+          typeOnly: true
+        - file: functions/src/dynamics/joint-block.ts
+          imports:
+            - jointFactor
+            - Inertia
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - cross
+            - length
+            - scale
+            - sub
+          typeOnly: false
+      exports:
+        - WebGeometry
+        - webBlock
     functions/src/fmi/cosimulation.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -16540,7 +16834,10 @@ modules:
             - FpmBeamElement
             - FpmBeamSection
             - FpmFrameElement
+            - FpmPlasticLaw
+            - FpmPlasticStation
             - FpmSpatialElement
+            - FpmWarpingElement
             - Frame
             - FrameInput
             - FrameNode
@@ -16753,6 +17050,7 @@ modules:
             - TrussElement
             - WarpingBeamElement
             - WarpingFrame
+            - WarpingFrameInput
             - WarpingFrameNode
             - WarpingFrameOptions
             - WarpingLineLoads
@@ -17588,6 +17886,8 @@ modules:
             - TrackArm
             - TrackArmOptions
             - TrackArmState
+            - TrackBand
+            - TrackBandOptions
             - TrackBogie
             - TrackBogieOptions
             - TrackBogieState
@@ -17599,6 +17899,9 @@ modules:
             - TrackDriveOptions
             - TrackDriveState
             - TrackDrivelineOptions
+            - TrackIdler
+            - TrackIdlerOptions
+            - TrackIdlerState
             - TrackPinBushingOptions
             - TrackPinPairState
             - TrackPinState
@@ -17624,9 +17927,11 @@ modules:
             - getTrackArmState
             - getTrackBogieState
             - getTrackDriveState
+            - getTrackIdlerState
             - getTrackSuspensionState
             - setTrackArmPreload
             - setTrackBogiePreload
+            - setTrackIdlerPreload
             - setTrackPreload
             - trackBogieHydraulicAttachment
             - trackDifferential
@@ -22973,6 +23278,32 @@ modules:
         - mountTrackArm
         - setTrackArmPreload
         - getTrackArmState
+    functions/src/track-band.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - NumericInput
+          typeOnly: true
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+        - file: functions/src/articulated-track.ts
+          imports:
+            - ArticulatedTrackOptions
+          typeOnly: true
+      exports:
+        - TrackBandOptions
+        - TrackBand
+        - bandGeometry
     functions/src/track-differential.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -23083,6 +23414,71 @@ modules:
         - createTrackDrive
         - applyTrackDrive
         - getTrackDriveState
+    functions/src/track-idler.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - JointHandle
+            - NumericInput
+            - World
+          typeOnly: true
+        - file: functions/src/articulated-track.ts
+          imports:
+            - TrackWheel
+          typeOnly: true
+        - file: functions/src/collision/pose.ts
+          imports:
+            - bodyPose
+            - directionToWorld
+            - pointToWorld
+            - Pose
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - dot
+            - length
+            - sub
+            - unit
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+            - vector
+          typeOnly: false
+        - file: functions/src/dynamics/actions.ts
+          imports:
+            - velocityAtPoint
+          typeOnly: false
+        - file: functions/src/joints/joints.ts
+          imports:
+            - addJoint
+            - getJoint
+            - getJointCoordinate
+            - getJointReaction
+            - setJointServo
+          typeOnly: false
+        - file: functions/src/world/bodies.ts
+          imports:
+            - addBody
+            - getAngularVelocity
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+      exports:
+        - TrackIdlerOptions
+        - TrackIdler
+        - TrackIdlerState
+        - idlerGeometry
+        - mountTrackIdler
+        - setTrackIdlerPreload
+        - getTrackIdlerState
     functions/src/tracks.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -23174,9 +23570,14 @@ modules:
             - TrackArm
             - TrackArmOptions
             - TrackArmState
+            - TrackBand
+            - TrackBandOptions
             - TrackBogie
             - TrackBogieOptions
             - TrackBogieState
+            - TrackIdler
+            - TrackIdlerOptions
+            - TrackIdlerState
             - TrackPinBushingOptions
             - TrackPinPairState
             - TrackPinState
@@ -23188,9 +23589,11 @@ modules:
             - getArticulatedTrackState
             - getTrackArmState
             - getTrackBogieState
+            - getTrackIdlerState
             - getTrackSuspensionState
             - setTrackArmPreload
             - setTrackBogiePreload
+            - setTrackIdlerPreload
             - setTrackPreload
             - trackBogieHydraulicAttachment
           typeOnly: false
@@ -28935,6 +29338,33 @@ modules:
             - JointTypeName
           typeOnly: false
       exports: []
+    functions/tests/box-latches.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - getLinearVelocity
+            - getPosition
+            - isBodyContactRecyclingEnabled
+            - replayBoxCommands
+            - replayBoxRecording
+            - restore
+            - seekFrame
+            - snapshot
+            - step
+            - BoxContactState
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
+          typeOnly: false
+      exports: []
     functions/tests/box-loaded-axis.test.ts:
       externalDependencies:
         - bun:test
@@ -29606,6 +30036,36 @@ modules:
             - replayBoxRecording
             - step
             - ColliderHandle
+          typeOnly: false
+      exports: []
+    functions/tests/box-separation.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - findContacts
+            - getLinearVelocity
+            - getPosition
+            - replayBoxCommands
+            - replayBoxRecording
+            - restore
+            - seekFrame
+            - setBodyContactRecycling
+            - setContactRecycleDistance
+            - setPosition
+            - setRotation
+            - snapshot
+            - step
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
           typeOnly: false
       exports: []
     functions/tests/box-shapes.test.ts:
@@ -30636,6 +31096,28 @@ modules:
             - createWorld
             - moveCharacter
             - checksum
+          typeOnly: false
+      exports: []
+    functions/tests/character-tilted.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - applyImpulse
+            - characterContactPatches
+            - createWorld
+            - getAngularVelocity
+            - getLinearVelocity
+            - moveCharacterAndPush
+            - setAngularVelocity
+            - setLinearVelocity
+            - velocityAtPoint
+            - ShapeDescriptor
           typeOnly: false
       exports: []
     functions/tests/character.test.ts:
@@ -32304,6 +32786,69 @@ modules:
             - damped
             - section
             - read
+          typeOnly: false
+      exports: []
+    functions/tests/fpm-plastic.test.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSpatialBeam
+            - createSparseSpatialBeam
+            - spatialBeamCheckpoint
+            - spatialBeamResponse
+            - spatialBeamRotation
+            - spatialBeamSection
+            - solveSpatialBeam
+            - solveSparseSpatialBeam
+            - stepSpatialBeam
+            - stepSparseSpatialBeam
+            - stepAdaptive
+            - loadContinuum
+            - serializeContinuum
+            - FpmSpatialElement
+          typeOnly: false
+        - file: functions/tests/fixtures/fpm-model.ts
+          imports:
+            - diagonal
+            - model
+            - read
+          typeOnly: false
+      exports: []
+    functions/tests/fpm-warping.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createWarpingFrame
+            - createSparseWarpingFrame
+            - solveWarpingFrame
+            - solveSparseWarpingFrame
+            - stepWarpingFrame
+            - stepSparseWarpingFrame
+            - warpingFrameModes
+            - sparseWarpingFrameModes
+            - warpingFrameEnergy
+            - warpingFrameSection
+            - warpingFrameForces
+            - setWarpingFrameLoads
+            - serializeContinuum
+            - loadContinuum
+            - FpmWarpingElement
+            - WarpingFrameInput
+            - WarpingFrameOptions
+          typeOnly: false
+        - file: functions/tests/fixtures/fpm-model.ts
+          imports:
+            - read
+            - diagonal
+            - model
           typeOnly: false
       exports: []
     functions/tests/frame.test.ts:
@@ -34683,6 +35228,36 @@ modules:
             - shapeCast
             - snapshot
             - step
+          typeOnly: false
+      exports: []
+    functions/tests/ray-vehicle-interior.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createWorld
+            - loadScenario
+            - serializeScenario
+            - snapshotScenario
+            - restoreScenario
+            - Scenario
+            - setRayVehicleWheel
+            - addBody
+            - addCollider
+            - createRayVehicle
+            - updateRayVehicle
+            - getLinearVelocity
+            - getAngularVelocity
+            - getPosition
+            - step
+            - createWasmStepper
+            - sleepBody
+            - isSleeping
+            - setRayVehicleState
+            - getRayVehicleState
           typeOnly: false
       exports: []
     functions/tests/ray-vehicle-locks.test.ts:
@@ -38075,6 +38650,45 @@ modules:
             - TrackArmOptions
           typeOnly: false
       exports: []
+    functions/tests/track-band.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addJoint
+            - applyArticulatedTrackSoil
+            - applyForce
+            - applyForceAtPoint
+            - applyImpulse
+            - checksum
+            - createArticulatedTrack
+            - createParallelStepper
+            - createSoil
+            - createWasmStepper
+            - createWorld
+            - getAngularVelocity
+            - getArticulatedTrackState
+            - getJoint
+            - getLinearVelocity
+            - getMass
+            - getPosition
+            - getRotation
+            - restore
+            - runPhysicsJob
+            - setAxisLocks
+            - setBodyEnabled
+            - setBodyType
+            - setJointMotor
+            - snapshot
+            - step
+            - SolverWorker
+            - TrackBandOptions
+          typeOnly: false
+      exports: []
     functions/tests/track-bogie.test.ts:
       externalDependencies:
         - bun:test
@@ -38262,6 +38876,38 @@ modules:
             - uptRotation
             - velocityAtPoint
             - TrackDriveOptions
+          typeOnly: false
+      exports: []
+    functions/tests/track-idler.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - applyForce
+            - checksum
+            - createArticulatedTrack
+            - createWasmStepper
+            - createWorld
+            - getAngularVelocity
+            - getArticulatedTrackState
+            - getLinearVelocity
+            - getMass
+            - getTrackIdlerState
+            - getTrackSuspensionState
+            - removeBody
+            - removeJoint
+            - restore
+            - setAngularVelocity
+            - setJointMotor
+            - setTrackIdlerPreload
+            - snapshot
+            - step
+            - uptRotation
+            - TrackIdlerOptions
           typeOnly: false
       exports: []
     functions/tests/track-paired.test.ts:
@@ -41536,6 +42182,35 @@ modules:
             - SpatialBeamInput
           typeOnly: false
       exports: []
+    examples/fpm-plastic.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSparseSpatialBeam
+            - solveSparseSpatialBeam
+            - spatialBeamCheckpoint
+            - sparseSpatialBeamResponse
+            - spatialBeamSection
+            - FpmSpatialElement
+            - SpatialBeamInput
+          typeOnly: false
+      exports: []
+    examples/fpm-warping.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSparseWarpingFrame
+            - solveSparseWarpingFrame
+            - sparseWarpingFrameModes
+            - warpingFrameSection
+            - FpmWarpingElement
+            - WarpingFrameInput
+          typeOnly: false
+      exports: []
     examples/geomagnetic.mjs:
       externalDependencies: []
       nodeDependencies:
@@ -42322,38 +42997,38 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 1035
-  totalSourceFiles: 1035
+  totalTypeScriptFiles: 1052
+  totalSourceFiles: 1052
   totalModules: 5
-  totalLinesOfCode: 250819
-  totalExports: 4330
+  totalLinesOfCode: 254499
+  totalExports: 4379
   entryRoots: 2
-  reachableFiles: 436
+  reachableFiles: 443
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
-  runtimeCircularDeps: 1109
+  runtimeCircularDeps: 1110
   typeOnlyCircularDeps: 1003
-  totalTypeOnlyImports: 695
+  totalTypeOnlyImports: 708
   noImporterFileCount: 6
   unusedExportsCount: 16
   circularDepsTruncated: true
   runtimeCyclicComponents: 4
   typeOnlyCyclicComponents: 20
-  runtimeFilesInCycles: 42
-  typeOnlyFilesInCycles: 243
-  totalClasses: 31
-  totalInterfaces: 950
-  totalFunctions: 1927
+  runtimeFilesInCycles: 43
+  typeOnlyFilesInCycles: 249
+  totalClasses: 32
+  totalInterfaces: 963
+  totalFunctions: 1951
   totalTypeGuards: 11
   totalEnums: 0
-  totalConstants: 149
-  totalReExports: 1130
+  totalConstants: 150
+  totalReExports: 1139
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 436
+  reachableCount: 443
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs

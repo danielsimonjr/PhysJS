@@ -178,8 +178,12 @@ export interface JointRecord {
       >
     >
   >;
+  /** Member of a translating track idler guide, tensioner or wheel bearing. */
+  readonly trackIdler?: true;
   /** Compliant track hinge. Three translation and two tilt directions are elastic. */
   readonly pinBushing?: {
+    /** Assemble adjacent compliant web bearings in a single implicit solve. */
+    readonly band?: true;
     readonly integration: 'implicit' | 'linearized';
     readonly stiffness: number;
     readonly damping: number;
@@ -279,6 +283,8 @@ export interface JointRecord {
   readonly breakTorque?: number;
   /** World reaction force and pure couple applied to B at its anchor. */
   readonly reaction?: JointReaction & {
+    /** Signed guide stop force along the solve-time idler axis, in N. */
+    readonly idlerStopForce?: number;
     readonly motor?: JointReaction;
     readonly mimic?: JointReaction;
     /** Per-gear world torques keep other gear trains readable after a release. */

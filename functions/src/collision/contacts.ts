@@ -269,7 +269,9 @@ export function planContacts(
     !byHandle.get(b)!.fixInternalEdges &&
     !hasVoxelLinks(world, byHandle.get(a)!) &&
     !hasVoxelLinks(world, byHandle.get(b)!) &&
-    (!excluded || (!excluded.has(byHandle.get(a)!.body) && !excluded.has(byHandle.get(b)!.body)));
+    (held?.separation?.enabled(a, b) ??
+      (!excluded ||
+        (!excluded.has(byHandle.get(a)!.body) && !excluded.has(byHandle.get(b)!.body))));
   const inputs = new Map<ColliderHandle, ContactShape>();
   function input(handle: ColliderHandle) {
     let shape = inputs.get(handle);
@@ -316,7 +318,9 @@ export function planContacts(
   return { pending, margin, planar, finish, simplices };
 
   function finish(results?: readonly (ContactManifold | undefined)[]) {
-    const next = recycle ? new Map<string, CachedManifold>() : undefined;
+    // A Box world can resume recycling on the very next step, using
+    // the last fresh witnesses even while the global distance was zero.
+    const next = recycle || held?.separation ? new Map<string, CachedManifold>() : undefined;
     const manifolds: ContactManifold[] = [];
     const passive = observe && new Set<ContactManifold>();
     let slot = 0;
@@ -349,11 +353,19 @@ export function planContacts(
         );
       }
     }
+    const added = next && held?.separation ? held.separation.update(manifolds, next) : 0;
+    let pairs = candidates.length;
+    if (added) {
+      // Both broadphase boxes have padding. Some retained gaps were
+      // tested and others fell outside both boxes. Count each pair once.
+      const tested = new Set(candidates.map(([a, b]) => a + ':' + b));
+      for (const m of manifolds) if (!tested.has(m.colliderA + ':' + m.colliderB)) pairs++;
+    }
     return {
       manifolds,
       next,
-      recycled: hits.size,
-      pairs: broadphase.length,
+      recycled: hits.size + added,
+      pairs,
       ...(passive && { passive }),
       ...(cache && { simplices: cache.finish() }),
       ...(held && { allocated: held.allocation() }),

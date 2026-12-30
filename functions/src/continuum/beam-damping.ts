@@ -10,7 +10,8 @@ import {
 import { denseTangent, sparseTangent } from './spatial-linear';
 import { rotationJacobian, validateSpatial, type SpatialLaw } from './spatial-system';
 import { visitMidpoint } from './spatial-element';
-import { fpmStations, matrixRateRows } from './spatial-fpm';
+import { fpmStations } from './beam-fpm-stations';
+import { matrixRateRows } from './spatial-fpm';
 import { visitSpline } from './spline-element';
 import type { VisitSection } from './section-differential';
 import type { SplineWorkspace } from './spline-rotation';

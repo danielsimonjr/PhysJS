@@ -292,6 +292,57 @@ The 80 samples cover rest, the first step and every millisecond through 8 ms. Th
 
 Smaller steps improved the measured force split and body positions. The mixed-load tilt-couple difference persisted. Chrono uses the relative frame rotation in its small-rotation bushing, while PhysJS separates pin tilt from pitch. The comparison isolates the bearing dynamics. The [public tests](../../functions/tests/track-bushing.test.ts) also check an isolated pin against analytical translation and tilt, momentum balance with displaced anchors, breakage and TypeScript/Wasm replay with simultaneous sampled bending.
 
+### Segmented rubber bands
+
+The [band example](../../examples/articulated-track-band.json) uses a rigid tread body and a flexible web between successive treads. Choose `band` in place of `doublePin` on an articulated track or on the shared track design passed to `createTrackDrive`. The web bends, stretches and shears as the sprocket engages. Each segment has a separate body, box collider, momentum and support reaction. A fixed chassis makes a convenient stand.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  addBody, createArticulatedTrack, createWorld, getArticulatedTrackState,
+  getPosition, setJointMotor, step,
+} from '@danielsimonjr/physjs';
+
+const cfg = JSON.parse(readFileSync('examples/articulated-track-band.json', 'utf8'));
+const world = createWorld(cfg.world);
+const belt = createArticulatedTrack(world, addBody(world, cfg.chassis), cfg.track);
+setJointMotor(world, belt.sprocket.axle, cfg.speed, cfg.maxTorque);
+for (let i = 0; i < cfg.steps; i++) step(world, cfg.dt);
+const measured = getArticulatedTrackState(world, belt);
+console.log(getPosition(world, belt.band!.segments[0]!), measured.pins[0]!.tension);
+```
+
+- Let `pitch` be the straight length per shoe and `band.length` its web portion. The tread backing spans the remainder `a`. Divide the web into `band.segments` equal links of length `b`, with `m` links per pitch. The pitch circle satisfies `asin(a/(2R)) + m asin(b/(2R)) = π/teeth`. The rim touches the longer chord's inner face. The rounded teeth are phased halfway between wrapped lugs. For the example, the pitch and rim radii are 115.261 and 102.155 mm.
+- The web and tread backing share `width` and `thickness`. Their box contact lengths are 96% of the respective spans. An additional full-width pad on the outside of the tread is `band.padLength` long and `band.padThickness` thick. The tread span must exceed 44% of the pitch for lug clearance. The pad must be shorter than the pitch and may extend at most one web link beyond each end.
+- `shoeMass` and `band.shoeInertia` include the pad and lug. `band.mass` is shared equally among all segments of one web. Supply `band.segmentInertia` for **one segment**. Principal moments are local XYZ values in kg m². More links change the system's stiffness and inertia. Choose rates and moments for the intended segmentation.
+- Supply both `pinBushing` and `pinBending` with implicit pitch. Every connection has three elastic translation axes, two tilt axes and one pitch axis. In a band, `pinBushing.integration` controls the damping convention on all six axes, including pitch. The torsion spring needs no separate drive command. Its default zero-load shape is flat. The wrap therefore stores energy even at rest.
+- Segment `m*i+j` follows shoe `i` at web index `j`. Pin `(m+1)*i` starts its web, and pin `(m+1)*i+m` joins the next shoe. The last web closes the belt. Pin failure leaves both parts in the world. Keep the returned handles with a world snapshot. Read the web loads from `pins` and use `applyArticulatedTrackSoil` for combined terrain support. Its optional `web` array follows `band.segments`. The totals include exposed web and pad contacts.
+
+#### Stiff web dynamics
+
+The solver factors the six rows per bearing together. Neighboring bearings share one body. The last bearing in a loop also couples to the first. Keeping those six closing rows with their full coupling gives linear storage and work in the number of links. The factors are rebuilt from current effective masses, axis locks and anchors after island partitioning. A missing pin can split the run. Singular factors and violated finite motor bounds use scalar row projection. A locked direction with no inverse mass can also leave a pin outside the block.
+
+The first sweep solves the implicit rows at the entering geometry. Further sweeps correct the velocity of the rotating anchors, which matters for very large viscous drag. The implicit correction uses the finite rotation from the solved angular velocities. The linearized correction differentiates the damping load at the incoming rates. Both retain the original moment arms for impulse balance. The correction assumes the semi-implicit Euler orientation update. It is skipped above 0.25 rad of predicted rotation on either body. Use small steps and check convergence under load. Contacts and bearings still exchange impulses across sweeps.
+
+#### M113 web measurements
+
+The [test records](../../functions/tests/fixtures/chrono-track-band.csv) come from a three-tread Chrono Vehicle 10.0.0 `M113_TrackShoeBandBushing` stand. The first tread is fixed. Two complete webs and two tread bodies move in zero gravity without contact. The stock 34.84 mm web has a single 0.33 kg segment. A second control overrides only `GetNumWebSegments` to return two. Native segment mass halves while the measured native moments of each segment remain unchanged at [0.003, 0.001, 0.003] kg m² in Chrono XYZ. Native X, Y and Z map to PhysJS −Z, −X and +Y. The 1.8 kg tread spans 55.016 mm. Each bearing uses 70 MN/m and 3.5 MN s/m in translation, 100,000 N m/rad and 5,000 N m s/rad in tilt, and 500 N m/rad and 25 N m s/rad in pitch.
+
+The load `P` goes through +1250, −1750, +500 and −250 N for 2 ms each. A straight pull applies `P` along the belt at the terminal tread centre. A second trial applies [400, 350, P] N in native axes 70 mm to the left of that centre, plus [200, −250, 600] N at the first segment of the second web. Native SMC and sparse LU use implicit Euler with up to 16 iterations or linearized Euler. PhysJS uses four sweeps. The 160 measurements cover initialization, step one and every millisecond to 8 ms. The force and moment comparison uses the current material reaction on the preceding body, including the pitch spring and damper. The last mean solver loads also contain the entering viscous term in linearized mode.
+
+An independent tridiagonal axial model agreed with native speed within 6.24 × 10⁻¹⁴ m/s and axial force within 2.27 × 10⁻⁷ N. Across the axial trials the largest PhysJS velocity difference was 6.18 × 10⁻⁹ m/s. The table gives peak absolute component differences over **both segment counts** with the asymmetric loads.
+
+| Timing | Sampling | Body position (µm) | Speed (mm/s) | Spin (rad/s) | Material force (N) | Material moment (N m) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Implicit | 4 kHz, TS | 3.194 | 0.568 | 0.00462 | 0.910 | 0.174 |
+| Implicit | 16 kHz, Wasm | 0.784 | 0.145 | 0.00117 | 0.236 | 0.035 |
+| Linearized | 4 kHz, TS | 0.863 | 0.239 | 0.00201 | 55.34 | 0.304 |
+| Linearized | 16 kHz, Wasm | 0.189 | 0.049 | 0.000421 | 15.34 | 0.101 |
+
+For a single segment at 4 kHz, stopping after the first implicit sweep left up to 2943.3 N of material force error from evaluating the viscous term on the moved anchors. Four sweeps reduced this to 0.837 N. Linearized damping retains a larger force discrepancy, especially after load changes. The model separates tilt and torsion, uses entering lever arms and omits finite-element strains, distributed carcass failure and the native circular tooth flanks.
+
+The independent Chrono stand isolates two web spans. In a separate PhysJS drive check, the 14-shoe example at 4 kHz with eight sweeps reached 1.882 mm of belt travel in 24 ticks and 0.0773 mm peak bearing displacement. The summed sprocket contact impulse magnitudes were 79.98 N s. A checkpoint before tick 12 reproduced identical bytes under TS and Wasm. The [public tests](../../functions/tests/track-band.test.ts) also check load reversal, momentum, worker partitioning and terrain support.
+
 ### Differential drive and individual brakes
 
 Build a [pair of driven belts](../../examples/articulated-track-drive.json) with one input shaft, a differential lock and two steering brakes. All three clutches, the wheels, the pins and their contact reactions share the world solver. The driver commands a torque and three fractions of the available clutch capacities. The wheel speeds then follow from inertia, ground load and tooth engagement.
@@ -399,6 +450,48 @@ Positive travel is downward along chassis −Y for a road wheel and forward alon
 At travel `x` and speed `v` the signed spring force on a wheel is `preload − stiffness × x − damping × v`. The solver evaluates this law at the end of the step. Extension beyond the spring rest offset produces a restoring pull. The tensioner force acts on the idler, so the actual tension in each strand also depends on the wrap angle, loading and pin motion.
 
 Call `setTrackPreload(world, track.idler, 120)` to adjust the rest offset between steps without changing the pose or speed. The same function accepts any sprung road wheel. Read `getTrackSuspensionState(world, wheel)` for signed travel and speed, axle `spinSpeed`, current preload, the spring and stop forces, and the total world force on that wheel. The corresponding reaction on the chassis or rocker beam acts in the opposite direction. Force readbacks refer to the last step. The stored spring reaction identifies the suspension direction at the solve. When that load vanishes the stop measurement uses the current chassis axis. For a sprung axle, `getJointCoordinate` measures travel and `getWheelState` includes spin. Snapshots preserve the joint settings and reactions.
+
+### Independent idler carrier
+
+Use [the idler stand](../../examples/articulated-track-idler.json) to separate the mass of the translating carriage from that of its spinning wheel. Supply `idlerCarrier` in place of `idlerTensioner`. The carrier is a dynamic body with a prismatic guide, a two-eye spring-damper and a revolute wheel bearing. Both the wheel and the carriage exchange momentum with the chassis. Leave the shoes and drive in the world to run the complete belt. To isolate the idler and reproduce the left-hand brake test, load the JSON as `cfg` and run
+
+```ts
+const w = createWorld({ ...cfg.world, dims: 3 });
+const chassis = addBody(w, { type: 'static' });
+const t = createArticulatedTrack(w, chassis, cfg.track);
+for (const h of [...t.shoes, t.sprocket.body]) removeBody(w, h);
+const idler = t.idlerCarrier!;
+setAngularVelocity(w, t.idler.body, [cfg.speed, 0, 0]);
+for (let i = 1; i <= cfg.steps; i++) {
+  const pull = 270000 + (i <= 80 ? 4000 : i <= 160 ? -5000 : i <= 240 ? 2500 : 0);
+  if (i === 81) setJointMotor(w, t.idler.axle, 0, cfg.brake);
+  applyForce(w, t.idler.body, [0, i <= 160 ? 3200 : -2200, -pull]);
+  step(w, cfg.dt);
+}
+console.log(getTrackIdlerState(w, idler));
+```
+
+- Measure `center` (carrier mass centre), `guide` and the `tensioner.chassis` and `tensioner.carrier` eyes as XYZ offsets in metres from the initial hub in chassis axes. Mirror the X coordinates of all four points on the opposite side. The carrier has its own mass in kg and diagonal inertia in kg m². The wheel uses `wheelMass` and either its split-rim inertia or the supplied `wheelInertia`.
+- Guide travel starts at zero. The axis is `[0, sin(pitch), cos(pitch)]`, with pitch in radians strictly between −π/2 and π/2. The default is 0. The signed lower and upper travel limits in metres must straddle or touch zero. The eye line must project forward throughout the stroke. The builder checks inward rim clearance along the belt. Guide pitch can lift a rim off a shoe or drive it into the return run. Check clearance and initial pin loads in the assembled belt.
+- The two-eye force is `k (L₀ − L) − c dL/dt` in N, positive in compression. The effective rest length is the assembled separation plus preload divided by stiffness and must remain positive. `setTrackIdlerPreload(w, idler, newtons)` edits this rest length without teleporting the wheel. A negative preload gives a pulling force at assembly. The stroke-dependent derivative `ratio = dL/dtravel` multiplies the axial force to give `alongGuide`. The stored energy is `k (L₀ − L)² / 2` J and damping consumes `c (dL/dt)²` W.
+- Read `getTrackIdlerState` for current geometry, material loads and spin, the last guide wrench on the carrier, the signed stop force along the solve-time axis and the last `bearing` wrench on the wheel. `tensioner.reaction` gives the last mean world force on the moving eye. The solver linearizes the eye direction at step entry, so with angled eyes this value can differ from the final constitutive force. The axle accepts the ordinary hinge motor. Retain the `idler` handles with a world snapshot to replay spring and brake changes.
+
+Each sweep eliminates the unconstrained guide and bearing reactions in a common mass matrix, then projects the bounded actuator, brake and stroke rows with the resulting effective masses. Dependent rows fall back to scalar iteration. Contact and pin reactions iterate with this block. A lightly loaded stand can converge in fewer sweeps than a closed belt. Reduce the step and increase the sweep count when testing large preload against a stiff stop. The example's 270 kN preload balances a large external pull. Choose the preload for the actual chain before integrating a free belt.
+
+#### Native M113 idler measurements
+
+[Regression samples](../../functions/tests/fixtures/chrono-track-idler.csv) use the two Chrono Vehicle 10.0.0 `M113_Idler` mountings on a fixed chassis, no gravity or contact. The 10 kg carriage has a 0.1 m lateral mass offset, a 0.2 m guide offset and a separate 25.76 kg wheel of radius 0.255 m and spin inertia 1.12 kg m². The measured tensioner had 0.5 m eye spacing, 0.75 m free length, 1 MN/m stiffness, 14 kN s/m damping and 20 kN additional compression force. These give the same axial law as a 0.77 m effective rest length. Native +X, +Y and +Z map to PhysJS −Z, −X and +Y.
+
+The axial pull was 274, 265, 272.5 and 270 kN over successive 50 ms intervals. An axial-only case used the left mount. Two additional cases started both mirrored setups at 4 rad/s about PhysJS +X, applied +3200 N vertically for 100 ms and −2200 N thereafter, and imposed equal and opposite brake torques on the wheel and carrier after 50 ms. This added test load was capped at 80 N m and at the torque required to stop within one step. Native revolute reactions exclude that applied torque. The PhysJS brake is part of the bearing and its torque was checked separately.
+
+Chrono used fully implicit Euler, sparse LU, 16 iterations and absolute tolerances 10⁻¹¹ and 10⁻⁹. With four PhysJS sweeps, 66 samples across all six trajectories gave the following maximum differences. The right mounting used Wasm and both left cases used TypeScript.
+
+| Rate | Travel (m) | Speed (m/s) | Spin (rad/s) | Axial force (N) | Guide moment (N m) | Bearing force (N) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1600 Hz | 9.34e−14 | 4.00e−11 | 2.92e−12 | 6.14e−7 | 4.10e−7 | 1.72e−6 |
+| 3200 Hz | 1.40e−14 | 1.68e−12 | 4.12e−12 | 2.34e−8 | 6.57e−9 | 2.60e−8 |
+
+With step size `h`, the initial speed is `−4000 h / [35.76 + h (14000 + 10⁶ h)]`. At 1600 Hz this gives −0.055679 m/s. A simplified `idlerTensioner` attached directly to the same wheel carries only 25.76 kg and reached −0.071632 m/s. Its peak axial-only speed and spring force differences reached 0.03490 m/s and 529.17 N at 1600 Hz, and 0.02211 m/s and 334.87 N at 3200 Hz. This difference reflects the missing carrier inertia. The comparison covers parallel eyes and free travel. Pitched guides, stops, the free chassis and the closed belt have separate PhysJS checks. The carrier has no collision shape or journal friction.
 
 ### Independent torsion-bar arms
 

@@ -92,6 +92,8 @@ import { add as plus, cross, dot } from '../collision/vector';
 import { sectionResult, beamShear, type BeamSectionResult } from './timoshenko';
 import { addOffsetInertia, profileLump, profileSection } from './tapered-beam';
 import { memberGeometry } from './beam-geometry';
+import { fpmPlasticLaw, type FpmPlasticStation } from './beam-fpm-stations';
+export type { FpmPlasticLaw, FpmPlasticStation } from './beam-fpm-stations';
 import { spatialMaterial, type FpmSpatialElement } from './beam-fpm';
 export type { FpmSpatialElement } from './beam-fpm';
 import type { BeamElement } from './frame';
@@ -193,10 +195,16 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
   const state = spatialState(options, (points, mass) => {
     let first: Float64Array | undefined;
     for (const [member, { cosserat: input, ...source }] of elements.entries()) {
-      const { beam, dynamics } =
+      const { beam, dynamics, plasticity, endPlasticity, historyRule } =
         'rigidityMatrix' in source
           ? spatialMaterial(source)
-          : { beam: source, dynamics: undefined };
+          : {
+              beam: source,
+              dynamics: undefined,
+              plasticity: undefined,
+              endPlasticity: undefined,
+              historyRule: undefined,
+            };
       if (input !== undefined && 'rigidityMatrix' in beam)
         throw new RangeError('FPM beam sections cannot be combined with cosserat');
       const spans =
@@ -317,7 +325,13 @@ function initialize(options: SpatialBeamInput, sparse: boolean) {
           transverse = data.transverse;
         }
       }
+      const fpmPlastic =
+        plasticity === undefined
+          ? undefined
+          : fpmPlasticLaw(profile!, plasticity, endPlasticity, historySize, historyRule);
+      if (fpmPlastic) historySize += 12 * fpmPlastic.count;
       members.push({
+        ...(fpmPlastic && { fpmPlastic }),
         ...(cosserat && { cosserat }),
         nodes: [...ids],
         chord: edge,
@@ -488,6 +502,15 @@ function transfer(
   history: Float64Array,
   integrate?: (point: CosseratResponse, weight: number) => void
 ) {
+  if (e.fpmPlastic) {
+    for (const [j, p] of r.fpmStations!.entries()) {
+      const offset = e.fpmPlastic.start.offset + 12 * j;
+      history.set(p.plasticStrain, offset);
+      history.set(p.accumulated, offset + 6);
+      integrate?.(p, p.weight);
+    }
+    return;
+  }
   const law = e.cosserat;
   if (!law) return;
   const width = cosseratWidth(law);
@@ -583,7 +606,11 @@ function law(s: Model): SpatialLaw<SpatialMemberResult> {
   // leaves every history array of the caller unchanged.
   const work = { ...s, plasticHistory: s.plasticHistory.slice() };
   const scratch: SplineWorkspace = new Map();
-  const predicted = s.elements.filter((e) => e.cosserat?.historyRule === 'velocity-predictor');
+  const predicted = s.elements.filter(
+    (e) =>
+      e.cosserat?.historyRule === 'velocity-predictor' ||
+      e.fpmPlastic?.historyRule === 'velocity-predictor'
+  );
   return {
     ...(predicted.length && {
       predict(u: Float64Array, q: Float64Array) {
@@ -683,7 +710,7 @@ export function spatialBeamSection(
   s: Model,
   element: number,
   t: number
-): BeamSectionResult & { cosserat?: CosseratResponse; axes?: number[][] } {
+): BeamSectionResult & { cosserat?: CosseratResponse; fpm?: FpmPlasticStation; axes?: number[][] } {
   const e = s.elements[element];
   if (!Number.isSafeInteger(element) || !e) throw new RangeError('Invalid spatial beam element');
   validateSpatial(s, s.displacement, s.rotation);
@@ -725,6 +752,22 @@ export function spatialBeamSection(
     };
   }
   const u = [0, 0, 0, ...result.localRotations[0]!, extension, 0, 0, ...result.localRotations[1]!];
+  if (result.fpmStations) {
+    const p = result.fpmStations.find(
+      (point) => Number.isFinite(t) && Math.abs(t - point.t) <= 16 * Number.EPSILON
+    );
+    if (!p) throw new RangeError('Expected a plastic FPM Gauss station coordinate');
+    const cut = profileSection(e.profile!, p.t, e.length, origin, result.axes, u);
+    const { stress, elasticStrain } = p;
+    return {
+      ...cut,
+      fpm: p,
+      force: stress.slice(0, 3),
+      moment: stress.slice(3),
+      elasticDensity: p.elastic,
+      shearDensity: 0.5 * (stress[1]! * elasticStrain[1]! + stress[2]! * elasticStrain[2]!),
+    };
+  }
   if (e.profile) return profileSection(e.profile, t, e.length, origin, result.axes, u);
   return sectionResult(t, e.length, origin, result.axes, u, e.stiffness, e.transverse);
 }

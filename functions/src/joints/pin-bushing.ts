@@ -23,6 +23,8 @@ export function pinRates(
   axis: number[]
 ) {
   const velocity = sub(velocityAtPoint(world, b, point), velocityAtPoint(world, a, point));
-  const spin = sub(getAngularVelocity(world, b), getAngularVelocity(world, a));
-  return { velocity, tiltRate: sub(spin, scale(axis, dot(axis, spin))) };
+  const entering = { a: getAngularVelocity(world, a), b: getAngularVelocity(world, b) };
+  const spin = sub(entering.b, entering.a);
+  const pitch = dot(axis, spin);
+  return { velocity, entering, pitch, tiltRate: sub(spin, scale(axis, pitch)) };
 }

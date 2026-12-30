@@ -159,7 +159,7 @@ import {
   createSparseWarpingFrame,
   type WarpingFrame,
   type SparseWarpingFrame,
-  type WarpingFrameOptions,
+  type WarpingFrameInput,
 } from './warping-frame';
 export * from './warping-frame';
 export {
@@ -224,11 +224,11 @@ export type ContinuumScenario =
       readonly type: 'sparse-triangle-shell';
       readonly options: TriangleShellOptions;
     }
-  | { readonly version: 1; readonly type: 'warping-frame'; readonly options: WarpingFrameOptions }
+  | { readonly version: 1; readonly type: 'warping-frame'; readonly options: WarpingFrameInput }
   | {
       readonly version: 1;
       readonly type: 'sparse-warping-frame';
-      readonly options: WarpingFrameOptions;
+      readonly options: WarpingFrameInput;
     }
   | { readonly version: 1; readonly type: 'ancf-shell'; readonly options: AncfShellOptions }
   | { readonly version: 1; readonly type: 'sparse-ancf-shell'; readonly options: AncfShellOptions }

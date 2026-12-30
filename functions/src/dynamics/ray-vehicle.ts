@@ -1,7 +1,12 @@
 /** Impulse-based suspension rays for arbitrary wheel layouts. */
 import type { BodyHandle, NumericInput, RayHit, World } from '@danielsimonjr/physjs-core';
 import { quaternionFromAxisAngle, quaternionRotate } from '@danielsimonjr/mathts-functions';
-import { pointToWorld, directionToWorld } from '../collision/pose';
+import { writeColumn } from '../world/storage';
+import { requireSlot } from '../world/handles';
+import { constrainVelocity } from '../world/mobility';
+import { wakeBody } from './sleep';
+import { rayOnPose } from '../collision/local-ray';
+import { colliderPose, pointToWorld, directionToWorld } from '../collision/pose';
 import { raycast, type QueryFilter } from '../collision/queries';
 import {
   add,
@@ -53,6 +58,8 @@ export interface RayVehicleWheelOptions {
 
 type Axis = 0 | 1 | 2;
 export interface RayVehicleOptions {
+  /** Rapier 3D interior ray normals and chassis waking. Defaults to PhysJS. */
+  readonly controllerConvention?: 'physjs' | 'rapier';
   readonly upAxis?: Axis;
   readonly forwardAxis?: Axis;
   readonly wheels?: readonly RayVehicleWheelOptions[];
@@ -111,6 +118,7 @@ export interface RayVehicleWheel {
   deltaRotation: number;
 }
 export interface RayVehicleState {
+  controllerConvention?: 'physjs' | 'rapier';
   upAxis: Axis;
   forwardAxis: Axis;
   /** Signed magnitude of the pre-update chassis velocity. */
@@ -135,10 +143,20 @@ export interface RayVehicleContact {
   readonly rotation: number;
 }
 
-function axes(upAxis: Axis, forwardAxis: Axis) {
+function axes(
+  upAxis: Axis,
+  forwardAxis: Axis,
+  controllerConvention?: RayVehicleOptions['controllerConvention']
+) {
+  if (
+    controllerConvention !== undefined &&
+    controllerConvention !== 'physjs' &&
+    controllerConvention !== 'rapier'
+  )
+    throw new RangeError('invalid ray vehicle convention');
   if (![0, 1, 2].includes(upAxis) || ![0, 1, 2].includes(forwardAxis) || upAxis === forwardAxis)
     throw new RangeError('expected distinct vehicle axes');
-  return { upAxis, forwardAxis };
+  return { upAxis, forwardAxis, ...(controllerConvention && { controllerConvention }) };
 }
 function requireChassis(world: World, chassis: BodyHandle) {
   if (world.dims !== 3 || getBodyType(world, chassis) !== 'dynamic')
@@ -151,10 +169,15 @@ export function createRayVehicle(
   options: RayVehicleOptions = {}
 ): RayVehicle {
   requireChassis(world, chassis);
-  fields('ray vehicle', options, ['upAxis', 'forwardAxis', 'wheels']);
+  fields('ray vehicle', options, ['upAxis', 'forwardAxis', 'wheels', 'controllerConvention']);
   const { upAxis = 1, forwardAxis = 0, wheels = [] } = options;
   if (!Array.isArray(wheels)) throw new TypeError('expected ray wheels');
-  const car: RayVehicle = { chassis, ...axes(upAxis, forwardAxis), speed: 0, wheels: [] };
+  const car: RayVehicle = {
+    chassis,
+    ...axes(upAxis, forwardAxis, options.controllerConvention),
+    speed: 0,
+    wheels: [],
+  };
   for (const wheel of wheels) addRayVehicleWheel(car, wheel);
   return car;
 }
@@ -178,7 +201,7 @@ export function getRayVehicleState(car: RayVehicleState): RayVehicleState {
   const { speed, upAxis, forwardAxis, wheels } = car;
   if (!Array.isArray(wheels)) throw new TypeError('expected ray wheels');
   return {
-    ...axes(upAxis, forwardAxis),
+    ...axes(upAxis, forwardAxis, car.controllerConvention),
     speed: scalar('vehicle speed', speed, 'finite'),
     wheels: Array.from(wheels, (w) => ({
       options: wheelOptions(w.options),
@@ -189,7 +212,9 @@ export function getRayVehicleState(car: RayVehicleState): RayVehicleState {
 }
 /** Restore a controller state on the existing chassis. */
 export function setRayVehicleState(car: RayVehicle, state: RayVehicleState) {
-  Object.assign(car, getRayVehicleState(state));
+  const next = getRayVehicleState(state);
+  if (next.controllerConvention === undefined) delete car.controllerConvention;
+  Object.assign(car, next);
 }
 
 function product(matrix: number[][], v: Vec) {
@@ -218,6 +243,7 @@ export function updateRayVehicle(
   requireChassis(world, chassis);
   requireEnabledChassis(world, chassis);
   const state = getRayVehicleState(car);
+  const rapier = state.controllerConvention === 'rapier';
   const pose = originPose(world, chassis);
   const center = getPosition(world, chassis);
   const up = directionToWorld(pose, AXES[state.upAxis]!);
@@ -242,7 +268,26 @@ export function updateRayVehicle(
     const hardPoint = pointToWorld(pose, o.anchor);
     const down = directionToWorld(pose, o.direction);
     const travel = o.radius + o.restLength;
-    const hit = raycast(world, hardPoint, down, travel, { ...filter, excludeBody: chassis });
+    let hit = raycast(world, hardPoint, down, travel, {
+      ...filter,
+      excludeBody: chassis,
+      ...(rapier && { rayConvention: 'rapier' }),
+    });
+    // Recover the back of the struck shape without consulting other colliders
+    // or invoking the user's predicate a second time. The hit stays at t = 0.
+    if (rapier && hit?.distance === 0) {
+      const collider = world.colliders.byHandle.get(hit.collider)!;
+      const back = rayOnPose(
+        collider.shape,
+        colliderPose(world, collider),
+        add(hardPoint, scale(down, travel)),
+        neg(down),
+        travel,
+        { solid: false }
+      );
+      const n = back ? neg(back.hit.normal) : length(hit.normal) > 1e-8 ? hit.normal : neg(down);
+      hit = { ...hit, normal: [n[0]!, n[1]!, n[2]!] };
+    }
     const point = hit?.point ?? add(hardPoint, scale(down, travel));
     const normal = hit && length(hit.normal) > 1e-8 ? hit.normal : neg(down);
     const arm = sub(point, center);
@@ -358,7 +403,17 @@ export function updateRayVehicle(
   });
   if (![state.speed, ...v, ...w].every(Number.isFinite))
     throw new RangeError('vehicle velocity overflow');
-  if (active) {
+  if (rapier) {
+    // Suspension and friction change stored velocity even on an inactive
+    // chassis. Only positive drive requests an explicit wake in this mode.
+    if (active) {
+      const slot = requireSlot(world.bodies, chassis);
+      writeColumn(world.bodies, 'linearVelocity', slot, v);
+      writeColumn(world.bodies, 'angularVelocity', slot, w);
+      constrainVelocity(world, chassis);
+    }
+    if (state.wheels.some((wheel) => wheel.options.engineForce > 0)) wakeBody(world, chassis);
+  } else if (active) {
     setLinearVelocity(world, chassis, v);
     setAngularVelocity(world, chassis, w);
   }

@@ -59,7 +59,11 @@ import type {
   ContactManifold,
   World,
 } from '@danielsimonjr/physjs-core';
-import { setBodyContactRecycling, setContactRecycleDistance } from './collision/recycle';
+import {
+  setBodyContactRecycling,
+  changeBodyRecycling,
+  setContactRecycleDistance,
+} from './collision/recycle';
 import { createRecording, recordFrame } from './diagnostics';
 import { applyAngularImpulse, applyForceAtPoint } from './dynamics/actions';
 import { applyForce, applyTorque } from './dynamics/loads';
@@ -249,6 +253,9 @@ export interface BoxReplayOptions {
   /** 'box' samples the custom filter once when allocating a solid contact.
    * Requires ordered constraints and creation-time contact subscriptions. */
   readonly contactCallbacks?: 'detection' | 'box';
+  /** 'box' keeps previously solved convex contacts through short axial gaps.
+   * Requires ordered constraints and creation-time contact subscriptions. */
+  readonly contactRecycling?: 'conservative' | 'box';
   /** Padded proxies and latched switches from a native image or retained frame. */
   readonly contactState?: BoxContactState;
   /** Also apply the Box contact model in recordings with default contact tuning. */
@@ -531,6 +538,26 @@ export function checkContactCallbacks(
   if (enabled && (options.constraintOrder !== 'box' || options.contactSubscriptions !== 'creation'))
     throw new RangeError(
       'Box contact callbacks require ordered constraints and creation-time subscriptions'
+    );
+  return enabled;
+}
+
+export function checkBoxRecycling(
+  options: Pick<
+    BoxReplayOptions,
+    'contactRecycling' | 'contactState' | 'contactSubscriptions' | 'constraintOrder'
+  >
+) {
+  const saved = options.contactState?.contactRecycling;
+  const mode = options.contactRecycling;
+  if (saved !== undefined && (saved !== 'box' || mode === 'conservative'))
+    throw new RangeError('inconsistent Box recycling checkpoint');
+  if (mode !== undefined && mode !== 'box' && mode !== 'conservative')
+    throw new RangeError('invalid Box contact recycling');
+  const enabled = (mode ?? saved) === 'box';
+  if (enabled && (options.constraintOrder !== 'box' || options.contactSubscriptions !== 'creation'))
+    throw new RangeError(
+      'Box contact recycling requires ordered constraints and creation-time subscriptions'
     );
   return enabled;
 }
@@ -1114,6 +1141,7 @@ function bodyCommand(
   hitSpeedThreshold: number,
   mixed: boolean,
   orderedSweeps: boolean,
+  recycling: boolean,
   islands?: BoxIslands
 ) {
   const planar = world.dims === 2;
@@ -1157,7 +1185,7 @@ function bodyCommand(
     if (islands) return islands.configure(body, undefined, value);
     return setBodySolverOptions(world, body, { sleepLinearSpeed: value, sleepAngularSpeed: value });
   }
-  if (op === (planar ? 0x3a : 0x38)) return setBodyContactRecycling(world, body, r.flag());
+  if (op === (planar ? 0x3a : 0x38)) return changeBodyRecycling(world, body, r.flag(), recycling);
   if (op === 0x20) {
     const pose = massPose(masses.frames.get(body), r.vec(), r.rotation());
     masses.inertia.pending.delete(body);
@@ -1323,6 +1351,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       : undefined;
   checkSensorTiming(options.sensorTiming, options.sensorCallbacks);
   const admission = checkContactCallbacks(options);
+  const recycling = checkBoxRecycling(options);
   const directed = options.sensorCallbacks === 'box';
   const custom = options.customFilter;
   const sensorFilter = directed
@@ -1390,7 +1419,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           accepts,
           options.contactState,
           discovery,
-          admission ? { filters: shapeFilters, custom } : undefined
+          admission ? { filters: shapeFilters, custom } : undefined,
+          recycling
         )
       : undefined;
   // Ordered playback can retain physical allocations without requesting
@@ -1508,7 +1538,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     options.explosionScales
   );
   const advance = options.advance ?? step;
-  const patches = world.dims === 3 ? boxPatchMixer(shapeFilters, surfaces, mixed) : undefined;
+  const patches =
+    world.dims === 3
+      ? boxPatchMixer(shapeFilters, surfaces, mixed, contacts?.separation)
+      : undefined;
   const substep: typeof step = (destination, dt, timing) => {
     if (destination === world && (contacts || mixed)) {
       transitions?.prepare(afterFrame + 1);
@@ -1516,6 +1549,13 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     }
     if (dt > 0 && (!mixed || passes === 1)) masses.inertia.beforeSubstep(destination, dt);
     const run = dt === 0 ? refreshBoxContacts : advance;
+    const mix = boxMixer(
+      destination,
+      masses.frames,
+      surfaces,
+      options.frictionCallback,
+      options.restitutionCallback
+    );
     run(destination, dt, {
       ...timing,
       ...control.hooks(options.useContactDefaults, mixed ? passes : undefined),
@@ -1553,13 +1593,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
         afterFrame + 1,
         mixed
       ),
-      preSolve: boxMixer(
-        destination,
-        masses.frames,
-        surfaces,
-        options.frictionCallback,
-        options.restitutionCallback
-      ),
+      preSolve: contacts?.separation?.mixer(mix) ?? mix,
     });
     if (destination === world) {
       if (mixed && dt > 0) joints.disabledReactions(passes / dt);
@@ -1954,7 +1988,18 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             }
             (contacts ?? stagedContacts)!.beforeTransform(body);
           }
-          bodyCommand(masses, world, body, op, r, hitSpeedThreshold, mixed, orderedSweeps, islands);
+          bodyCommand(
+            masses,
+            world,
+            body,
+            op,
+            r,
+            hitSpeedThreshold,
+            mixed,
+            orderedSweeps,
+            recycling,
+            islands
+          );
           islands?.observe(body, id);
           awake?.update(body);
           if (op === 0x20) discovery?.body(body, 'shift');
@@ -2030,6 +2075,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     subscriptionHistory,
     contactHistory,
     ...(admission && { contactCallbacks: 'box' as const }),
+    ...(recycling && { contactRecycling: 'box' as const }),
     contactImpulseHistory,
     ...(options.reportHitEvents !== undefined && { reportHitEvents: options.reportHitEvents }),
     hitEvents: hits?.events ?? ([] as BoxHitEvent[]),

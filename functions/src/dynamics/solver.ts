@@ -45,6 +45,8 @@ import type { PairHooks } from '../collision/interaction';
 import { colliderPose, directionToWorld } from '../collision/pose';
 import { locksAt } from '../world/mobility';
 import { partition, takesImpulse } from './partition';
+import { idlerBlock } from './joint-block';
+import { webBlock, type WebGeometry } from './web-block';
 import { requireSlot, disabledSlot } from '../world/handles';
 import { readColumn } from '../world/storage';
 import { worldInverseInertia } from './sample';
@@ -116,6 +118,10 @@ export interface Row {
   block?: AnchorBlock;
   /** Optional radial impulse cap on a spatial drive's Cartesian block. */
   blockDrive?: { limit: number; gain?: number };
+  /** First of six soft rows for a segmented track web. */
+  web?: WebGeometry;
+  /** Common carrier of a contiguous guide, tensioner and wheel bearing. */
+  idler?: BodyHandle;
   readonly target: number;
   /** Implicit spring regularization, inverse mass. */
   readonly softness?: number;
@@ -1422,6 +1428,10 @@ function conflict(a: SolverBody, b: SolverBody) {
 
 function independent(a: Row, b: Row) {
   return (
+    a.idler === undefined &&
+    b.idler === undefined &&
+    !a.web &&
+    !b.web &&
     !a.block &&
     !b.block &&
     !a.planarBlock &&
@@ -1482,11 +1492,26 @@ function finishPoint(p: PointRows) {
 /** One ordinary sweep can also alternate with reduced-coordinate contacts.
  * The same row objects retain their impulses until final readback. */
 export function rigidSweeps({ joints, points }: SolverBatch, pair?: PairProjector) {
+  let blocks: Map<number, ReturnType<typeof webBlock>> | undefined;
   function solveJoints() {
     for (let i = 0; i < joints.length; i++) {
       const row = joints[i]!;
       const next = joints[i + 1];
-      if (pair && next && independent(row, next)) {
+      if (row.web || row.idler !== undefined) {
+        const collection = (blocks ??= new Map());
+        let block = collection.get(i);
+        if (!block) {
+          block = (row.web ? webBlock : idlerBlock)(joints, i, applyInverseInertia);
+          collection.set(i, block);
+        }
+        if (!block.solve?.(rowSpeed, applyImpulse)) {
+          for (let j = i; j < block.end; j++) {
+            const r = joints[j]!;
+            project(r, r.lower ?? -Infinity, r.upper ?? Infinity);
+          }
+        }
+        i = block.end - 1;
+      } else if (pair && next && independent(row, next)) {
         pair(row, next, false);
         i++;
       } else if (row.block) {

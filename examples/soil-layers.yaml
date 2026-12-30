@@ -1,0 +1,37 @@
+version: 1
+world:
+  dims: 3
+  gravity: [0, -10, 0]
+assets:
+  - id: pad
+    body: { type: dynamic }
+    colliders:
+      - shape: { type: box, halfExtents: [0.5, 0.1, 0.5] }
+        density: 500
+instances:
+  - { id: plate, asset: pad, position: [0, 0.05, 0] }
+soils:
+  - id: bed
+    options:
+      origin: [-0.5, 0, -0.5]
+      columns: 4
+      rows: 4
+      cellSize: 0.25
+      bekkerKc: 0
+      bekkerKphi: 10000
+      exponent: 1
+      cohesion: 0
+      frictionAngle: 0.3
+      shearLength: 0.01
+      elasticStiffness: 100000
+      materials:
+        - { bekkerKphi: 20000 }
+        - { bekkerKphi: 70000 }
+      layerResponse: integrated
+      layers:
+        # The two halves have different subsoil below 40 mm.
+        - { depth: 0.02, materialIndex: 1 }
+        - depth: 0.04
+          materialIndices: [0, 0, 2, 2, 0, 0, 2, 2, 0, 0, 2, 2, 0, 0, 2, 2]
+    loads:
+      - { body: plate, colliders: all }

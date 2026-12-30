@@ -64,7 +64,7 @@ The [rolling ball](../../examples/soil-roller.yaml) uses a 0.25 m sphere and 25 
 
 ## Spatially varying soil
 
-A bed can contain several materials. Set both `materials` and `materialIndices` in `SoilOptions`. Each entry of `materials` overrides any subset of the eight material parameters on the bed. The remaining values come from the bed itself. The eight fields are `bekkerKc`, `bekkerKphi`, `exponent`, `elasticStiffness`, `damping`, `cohesion`, `frictionAngle` and `shearLength`. The fully resolved values must pass the same checks as the base soil.
+A bed can contain several materials. For a horizontal map set both `materials` and `materialIndices` in `SoilOptions`. Each entry of `materials` overrides any subset of the eight material parameters on the bed. The remaining values come from the bed itself. The eight fields are `bekkerKc`, `bekkerKphi`, `exponent`, `elasticStiffness`, `damping`, `cohesion`, `frictionAngle` and `shearLength`. The fully resolved values must pass the same checks as the base soil.
 
 Use one integer in `materialIndices` for every cell in row-major order with X varying fastest. Zero selects the base soil, 1 selects the first override and so on. For example, this bed is stiffer on the right.
 
@@ -84,11 +84,46 @@ console.log(soil.materials[cell.materialIndex]);
 console.log(soilPressure(soil, 0.05, 0.375, cell.rut, 0, cell.materialIndex));
 ```
 
-The palette and index map are copied and frozen at creation. `soil.materials[0]` always contains the resolved base properties. For a continuous spatial function, sample the desired parameters at cell centers and store their indices in the map. The material is uniform through each vertical column and across all of its collider subsamples. The map is fixed in space. Displaced soil changes elevations without transporting material identities.
+The palette and index map are copied and frozen at creation. `soil.materials[0]` always contains the resolved base properties. For a continuous spatial function, sample the desired parameters at cell centers and store their indices in the map. Without vertical layers the material is uniform through each column and across all of its collider subsamples. The map is fixed in space. Displaced soil changes elevations without transporting material identities.
 
 A footprint can span different materials. Pressure, damping, plastic sinkage and shear use each cell's own properties. All cells on a connected collider patch share its geometric Bekker width, even if only some cells have nonzero `bekkerKc`. For a tracked vehicle the series suspension estimate uses the material at the shoe center. The final force and moment integrate the clipped footprint across all contacted cells.
 
 Run `node examples/soil-split.mjs` after building. The [example scenario](../../examples/soil-split.yaml) places a 1 m square plate at 0.05 m penetration on the bed above. The 4 × 4 probe centers form a 0.75 m square, giving a width of 0.375 m. The two sides develop 500 and 1,500 Pa. The 1,000 N resultant acts at X = 0.125 m and produces a 125 N m roll moment. JSON and YAML scenarios and named soil or tracked controller checkpoints retain the material map with the grid history.
+
+## Vertical material layers
+
+Use `layers` to vary the material down a column. Each boundary has a strictly increasing positive `depth` in metres below that cell's reference elevation and either one `materialIndex` or a row-major `materialIndices` map. All layers share the same palette. The surface defaults to index 0 unless a top-level `materialIndices` map selects a different material. The lower material starts exactly at the boundary and the last layer extends indefinitely.
+
+```ts
+import { createSoil, soilMaterialIndex, soilPressureAt, stepSoil } from '@danielsimonjr/physjs';
+
+const bed = createSoil({
+  origin: [-1, 0, -1], columns: 1, rows: 1, cellSize: 2,
+  bekkerKc: 0, bekkerKphi: 10000, exponent: 1, elasticStiffness: 100000,
+  cohesion: 0, frictionAngle: 0, shearLength: 0.01,
+  materials: [{ bekkerKphi: 30000, elasticStiffness: 200000 }],
+  layers: [{ depth: 0.1, materialIndex: 1 }],
+});
+console.log(soilMaterialIndex(bed, 0, 0, 0.101)); // 1
+console.log(soilPressureAt(bed, 0, 0, 0.101, 1)); // 1030 Pa
+stepSoil(bed, [{ center: [0, -0.101, 0], width: 1, length: 1 }], 0.001);
+console.log(soilPressureAt(bed, 0, 0, 0.099, 1)); // 730 Pa during unloading
+```
+
+`soilMaterialIndex(soil, x, z, depth?)` queries the palette at a nonnegative depth. Omit depth to sample the deformed surface, also available as `soilSample(soil, x, z)?.materialIndex`. A loaded cell uses its deepest sampled sinkage. After release it uses the permanent rut. `soilPressureAt(soil, x, z, depth, width, verticalVelocity = 0)` evaluates the profile using that cell's current rut and leaves history unchanged. Both functions return `undefined` outside the bed. Use `soilPressure` for the homogeneous calibration curve of one palette entry.
+
+### Choosing the response
+
+- `layerResponse: 'integrated'` is the default. Each layer contributes the change in its Bekker pressure curve between the top and bottom of its penetrated interval. This keeps static resistance continuous as the tool reaches a stiffer or softer layer. For an interval from a to b with width w and exponent n the contribution is `(Kc / w + Kphi) (b^n − a^n)`. To calculate trial elastic pressure, sum each unloading stiffness multiplied by the thickness compressed between the old rut and the tool. Static pressure is the lesser of the two totals. When the yield pressure is lower, recover that pressure elastically from the tool upward, crossing boundaries as needed to locate the new rut.
+- `layerResponse: 'local'` applies the material at the tool's current depth to the full penetration and elastic displacement. This reproduces a common depth-dependent SCM callback for the measured plate history below. Its pressure can jump across an interface. The integrated law is generally easier to use with a suspension that must find a continuous load balance.
+
+In the code above, 100 mm of topsoil contributes 1,000 Pa and 1 mm of the deeper layer adds 30 Pa. Elastic release recovers 200 Pa in the bottom millimetre and 830 Pa in the next 8.3 mm, leaving a 91.7 mm rut. Retraction to 99 mm leaves 7.3 mm of compression in the upper material and produces 730 Pa.
+
+Damping, cohesion, friction and shear length come from the material touching each sample. Damping can introduce a pressure jump at an interface even with integrated static loading. Each cell retains one rut and one shear displacement across all layers. Boundaries move with the reference elevation when bulldozing changes a cell. This assumes the same stack below any deposited soil and omits mixing, excavation of distinct strata and lateral transfer of material identity.
+
+For layered beds, tilted rectangular pads are clipped at each boundary. Three symmetric points per triangle integrate force and moment exactly when pressure is affine in each piece. Nonlinear pressure and slip still require adequate grid resolution. Each collider ray selects its own layer. Tracked suspension samples the full depth profile at the shoe center during the series spring solve.
+
+Run `node examples/soil-layers.mjs` after building. The [layered scenario](../../examples/soil-layers.yaml) combines two uniform strata and a horizontally split subsoil. A one-square-metre plate at 50 mm depth experiences 700 Pa on the left, 1,300 Pa on the right, 1,000 N total normal force and 75 N m of roll moment. Unloading exposes different materials at 43 and 37 mm permanent sinkage. Named soil and tracked-controller checkpoints preserve the layered definition and the column history.
 
 ## Displaced soil and erosion
 
@@ -136,9 +171,9 @@ Use cohesion in Pa, friction angle in radians and shear length in m. A stationar
 
 ## Discretization and validation
 
-The solver clips projected pads to the grid, each cell and the unloaded surface. Pressure and slip are sampled at each clipped polygon's centroid. Overlapping footprints share the available area. Lower mean elevation in a cell has priority, with input order breaking ties. A cell stores the deepest sampled sinkage and rut together with area-weighted pressure and shear. Refine cells to resolve tilted pads, narrow shoes, terrain gradients and varying slip. Use short time steps relative to both the contact oscillation period and the time to cross one cell.
+The solver clips projected pads to the grid, each cell and the unloaded surface. For a single material through the column, pressure and slip are sampled at each clipped polygon's centroid. Overlapping footprints share the available area. Lower mean elevation in a cell has priority, with input order breaking ties. A cell stores the deepest sampled sinkage and rut together with area-weighted pressure and shear. Refine cells to resolve tilted pads, narrow shoes, terrain gradients and varying slip. Use short time steps relative to both the contact oscillation period and the time to cross one cell.
 
-Each column assumes one material and vertical support. The columns do not mix layers, simulate overhangs or impose a full 3D soil stress tensor. Save a [named soil checkpoint](SCENARIOS.md#named-soil-beds) to preserve the terrain alongside the rigid world. A world-only snapshot omits terrain history. Calibrate parameters against plate and shear measurements before using it for a physical terrain.
+Each column assumes vertical support. The columns do not simulate overhangs or impose a full 3D soil stress tensor. Save a [named soil checkpoint](SCENARIOS.md#named-soil-beds) to preserve the terrain alongside the rigid world. A world-only snapshot omits terrain history. Calibrate parameters against plate and shear measurements before using it for a physical terrain.
 
 Run `cd functions && bun test tests/soil.test.ts` to check nonlinear width scaling, elastic recovery, persistent ruts, shear saturation and reversal, overlap, partial cells, inclined-load convergence, torque and rigid-body momentum.
 
@@ -216,3 +251,17 @@ The 625 contact nodes form one connected patch, with 325 nodes on the left and 3
 The two engines use different lever arms for traction. Chrono takes the previous grid elevation, while PhysJS uses the current underside. After mapping axes the largest unadjusted moment difference was 144.15 N m for this sequence of abrupt position changes. Translating the reference shear to the current underside gives `−T_y + (d − d_previous) F_x` for the PhysJS Z moment. The maximum difference after this translation was 0.044 N m.
 
 Run `cd functions && bun test tests/soil-materials.test.ts tests/soil-geometry.test.ts` to replay both experiments and check the split bed, vehicle suspension and scenario restarts.
+
+## Vertical loading comparison with Chrono 10
+
+The [layer capture](../../functions/tests/fixtures/scm-layers.json) uses two fresh instances of the same C++ triangle-soup plate experiment and the prescribed velocity above. The 625 hits give an area of 0.25 m² and a 0.24 m hull width. At each 1 ms step command one depth from this sequence in mm — 5, 15, 25, 35, 49, 51, 70, 90, 89.75, 89.6, 89.85, 91, 110. Read the local hit depth d as the negative Chrono Z coordinate in `SCMTerrain::SoilParametersCallback::Set`.
+
+| Depth (mm) | Kphi | Kc | Exponent | Cohesion | Friction | Shear length | Elastic stiffness | Damping |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| d < 30 | 2,000,000 | 0 | 1.1 | 0 Pa | 30° | 0.01 m | 2 × 10⁸ Pa/m | 30,000 Pa s/m |
+| 30 ≤ d < 60 | 2,800,000 | 48,000 | 1 | 1,200 Pa | 18° | 0.004 m | 10⁸ Pa/m | 6,000 Pa s/m |
+| 60 ≤ d | 800,000 | 0 | 1 | 600 Pa | 24° | 0.008 m | 8 × 10⁷ Pa/m | 8,000 Pa s/m |
+
+The **local** Chrono run supplied the tabulated constants directly. The **integrated** run used a custom callback to express the accumulated yield pressure using Chrono's single material per hit. For d ≥ 0.03 m set `b = min(d, 0.06) − 0.03`, `Kc = 48000 b / d`, `Kphi = (2e6 × 0.03^1.1 + 2.8e6 b + 8e5 max(0, d − 0.06)) / d` and exponent 1. Retain the tabulated elastic, damping and shear properties. Chrono independently integrated the pressure and traction on its collision grid. At 70 mm the direct callback yielded 14,020 N and the integrated callback yielded 35,083 N.
+
+Across both 13-step histories the maximum absolute discrepancies were 1.84 Pa in center pressure, 2.08 × 10⁻⁸ m in center rut, 0.46 N in vertical reaction and 0.096 N in horizontal reaction. These histories keep the elastic recovery span within one layer during unloading. Chrono stores a previous yield pressure and uses the hit material's elastic stiffness. PhysJS evaluates a yield cap from current penetration and computes cross-interface recovery explicitly in integrated mode. These differences can affect other histories. The [regression tests](../../functions/tests/soil-layers.test.ts) check recovery through a boundary separately against the analytical example above.

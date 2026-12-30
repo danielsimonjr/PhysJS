@@ -2182,7 +2182,7 @@
           "withinEmptyTolerance",
           "hasNeighborSupport",
           "orderChainClip",
-          "chainMixer",
+          "planarMixer",
           "updateChainOrder"
         ],
         "functions": [
@@ -2192,7 +2192,7 @@
           "withinEmptyTolerance",
           "hasNeighborSupport",
           "orderChainClip",
-          "chainMixer",
+          "planarMixer",
           "updateChainOrder"
         ]
       },
@@ -2305,6 +2305,14 @@
             "typeOnly": true
           },
           {
+            "file": "./box-round-recycling",
+            "imports": [
+              "roundPair",
+              "checkedEmptyRoundPose",
+              "EmptyRoundPose"
+            ]
+          },
+          {
             "file": "./box-chain-recycling",
             "imports": [
               "chainSupport",
@@ -2369,6 +2377,13 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./box-round-recycling",
+            "imports": [
+              "roundPair",
+              "emptyRoundPoseAt"
+            ]
+          },
           {
             "file": "./box-chain-recycling",
             "imports": [
@@ -2904,7 +2919,7 @@
           {
             "file": "./box-chain-recycling",
             "imports": [
-              "chainMixer"
+              "planarMixer"
             ],
             "typeOnly": true
           },
@@ -4403,7 +4418,7 @@
           {
             "file": "./box-chain-recycling",
             "imports": [
-              "chainMixer"
+              "planarMixer"
             ]
           },
           {
@@ -4842,6 +4857,20 @@
             ]
           },
           {
+            "file": "./box-round-recycling",
+            "imports": [
+              "currentRoundPose",
+              "withinRoundTolerance",
+              "EmptyRoundPose"
+            ]
+          },
+          {
+            "file": "./dynamics/box-spatial",
+            "imports": [
+              "admitSpatial"
+            ]
+          },
+          {
             "file": "./collision/contacts",
             "imports": [
               "testContact"
@@ -4918,6 +4947,51 @@
         "functions": [
           "seedBoxManifold",
           "checkedContactMaterial"
+        ]
+      },
+      "functions/src/box-round-recycling.ts": {
+        "description": "box-round-recycling module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "sub",
+              "Vec"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "ColliderHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "roundPair",
+          "checkedEmptyRoundPose",
+          "emptyRoundPoseAt",
+          "currentRoundPose",
+          "withinRoundTolerance"
+        ],
+        "functions": [
+          "roundPair",
+          "checkedEmptyRoundPose",
+          "emptyRoundPoseAt",
+          "currentRoundPose",
+          "withinRoundTolerance"
         ]
       },
       "functions/src/box-safety.ts": {
@@ -16205,6 +16279,19 @@
               "directionToLocal",
               "pointToWorld"
             ]
+          },
+          {
+            "file": "./round",
+            "imports": [
+              "roundSupport"
+            ]
+          },
+          {
+            "file": "./vector",
+            "imports": [
+              "neg",
+              "Vec"
+            ]
           }
         ],
         "workspaceDependencies": [
@@ -16218,11 +16305,13 @@
           }
         ],
         "exports": [
+          "rollerSeedValid",
           "boxCylinderPair",
           "rollerContactShape",
           "rollerSampling"
         ],
         "functions": [
+          "rollerSeedValid",
           "boxCylinderPair",
           "rollerContactShape",
           "rollerSampling"
@@ -16816,7 +16905,8 @@
             "imports": [
               "boxCylinderPair",
               "rollerContactShape",
-              "rollerSampling"
+              "rollerSampling",
+              "rollerSeedValid"
             ]
           },
           {
@@ -18791,7 +18881,8 @@
           {
             "file": "./box-cylinder",
             "imports": [
-              "boxCylinderPair"
+              "boxCylinderPair",
+              "rollerSeedValid"
             ]
           },
           {
@@ -18932,10 +19023,12 @@
         ],
         "exports": [
           "roundMass",
+          "roundSupport",
           "ROUND_KERNEL"
         ],
         "functions": [
-          "roundMass"
+          "roundMass",
+          "roundSupport"
         ],
         "constants": [
           "ROUND_KERNEL"
@@ -27759,6 +27852,7 @@
             "package": "@danielsimonjr/mathts-functions",
             "imports": [
               "quaternionConjugate",
+              "quaternionFromRotationMatrix",
               "quaternionFromAxisAngle",
               "quaternionMultiply",
               "quaternionNormalize",
@@ -27771,7 +27865,9 @@
           {
             "file": "../collision/vector",
             "imports": [
-              "dot"
+              "dot",
+              "cross",
+              "scale"
             ]
           },
           {
@@ -27783,6 +27879,7 @@
           {
             "file": "./shell",
             "imports": [
+              "corners",
               "shape",
               "Facet",
               "ShellResponse"
@@ -27791,7 +27888,8 @@
           {
             "file": "./shell-reference",
             "imports": [
-              "weighted"
+              "weighted",
+              "PanelReference"
             ]
           },
           {
@@ -33063,6 +33161,13 @@
               "shape",
               "Facet"
             ]
+          },
+          {
+            "file": "./shell-reference",
+            "imports": [
+              "PanelReference"
+            ],
+            "typeOnly": true
           },
           {
             "file": "./shell-reissner",
@@ -45055,6 +45160,7 @@
           "functions/src/collision/surface-contact.ts",
           "functions/src/collision/voxel-contact.ts",
           "functions/src/dynamics/box-planar.ts",
+          "functions/src/dynamics/box-spatial.ts",
           "functions/src/dynamics/contact-response.ts",
           "functions/src/dynamics/persistent-loads.ts",
           "functions/src/dynamics/sample.ts",
@@ -45687,6 +45793,7 @@
         "functions/src/box-queries.ts",
         "functions/src/box-recording.ts",
         "functions/src/box-recycle.ts",
+        "functions/src/box-round-recycling.ts",
         "functions/src/box-safety.ts",
         "functions/src/box-scene.ts",
         "functions/src/box-sensor-geometry.ts",

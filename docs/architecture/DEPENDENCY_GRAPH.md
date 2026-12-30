@@ -42,7 +42,7 @@ The codebase is organized into the following modules:
 - **core**: 3 files
 - **core/catalog**: 11 files
 - **core/types**: 9 files
-- **functions**: 125 files
+- **functions**: 126 files
 - **functions/collision**: 57 files
 - **functions/continuum**: 167 files
 - **functions/dynamics**: 24 files
@@ -699,7 +699,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Types: `ChainPair`, `EmptyChainPose`, `ChainSupport`
-- Functions: `chainSupport`, `emptyChainPoseAt`, `currentChainPose`, `withinEmptyTolerance`, `hasNeighborSupport`, `orderChainClip`, `chainMixer`, `updateChainOrder`
+- Functions: `chainSupport`, `emptyChainPoseAt`, `currentChainPose`, `withinEmptyTolerance`, `hasNeighborSupport`, `orderChainClip`, `planarMixer`, `updateChainOrder`
 
 ---
 
@@ -738,6 +738,7 @@ The codebase is organized into the following modules:
 | `./box-proxies` | `boxPadding, containsBox` | Import |
 | `./box-filters` | `boxContactFilter, BoxCustomFilter, BoxShapeFilter` | Import |
 | `./box-discovery` | `SpatialDiscovery` | Import (type-only) |
+| `./box-round-recycling` | `roundPair, checkedEmptyRoundPose, EmptyRoundPose` | Import |
 | `./box-chain-recycling` | `chainSupport, EmptyChainPose` | Import |
 | `./box-recycle` | `BoxSeparation, checkedContactMaterial, BoxContactMaterial` | Import |
 | `./box-material` | `BoxSurface` | Import (type-only) |
@@ -764,6 +765,7 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `./box-round-recycling` | `roundPair, emptyRoundPoseAt` | Import |
 | `./box-chain-recycling` | `chainSupport, emptyChainPoseAt` | Import |
 | `./box-recycle` | `seedBoxManifold, checkedContactMaterial` | Import |
 | `./box-patch` | `meshRestOffset` | Import |
@@ -902,7 +904,7 @@ The codebase is organized into the following modules:
 |------|---------|------|
 | `./dynamics/box-spatial` | `admitSpatial` | Import |
 | `./dynamics/solver` | `pairKey, StepHooks, ContactMaterial` | Import |
-| `./box-chain-recycling` | `chainMixer` | Import (type-only) |
+| `./box-chain-recycling` | `planarMixer` | Import (type-only) |
 | `./box-contact-events` | `BoxContactEvents` | Import (type-only) |
 | `./collision/contacts` | `colliderProxy` | Import |
 | `./collision/narrowphase` | `proximity` | Import |
@@ -1365,7 +1367,7 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
-| `./box-chain-recycling` | `chainMixer` | Import |
+| `./box-chain-recycling` | `planarMixer` | Import |
 | `./box-sensors` | `OrderedSensors, sweepDiscovery, BoxSweepState, BoxSensorState, BoxSensorEvent` | Import |
 | `./box-host-edits` | `boxHostEdits` | Import |
 | `./box-chain-slots` | `PlanarShapePool, BoxShapeSlots` | Import |
@@ -1439,6 +1441,8 @@ The codebase is organized into the following modules:
 |------|---------|------|
 | `./collision/pose` | `bodyPose, colliderPose, directionToWorld, Pose` | Import |
 | `./box-chain-recycling` | `chainSupport, orderChainClip, updateChainOrder, currentChainPose, withinEmptyTolerance, hasNeighborSupport, EmptyChainPose, ChainPair, ChainSupport` | Import |
+| `./box-round-recycling` | `currentRoundPose, withinRoundTolerance, EmptyRoundPose` | Import |
+| `./dynamics/box-spatial` | `admitSpatial` | Import |
 | `./collision/contacts` | `testContact` | Import |
 | `./dynamics/box-topology` | `overflow` | Import |
 | `./world/bodies` | `getBodyType` | Import |
@@ -1450,6 +1454,25 @@ The codebase is organized into the following modules:
 - Classes: `BoxSeparation`
 - Interfaces: `BoxContactMaterial`
 - Functions: `seedBoxManifold`, `checkedContactMaterial`
+
+---
+
+### `functions/src/box-round-recycling.ts` - box-round-recycling module
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `ColliderHandle, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./collision/pose` | `bodyPose, Pose` | Import |
+| `./collision/vector` | `sub, Vec` | Import |
+
+**Exports:**
+- Types: `EmptyRoundPose`
+- Functions: `roundPair`, `checkedEmptyRoundPose`, `emptyRoundPoseAt`, `currentRoundPose`, `withinRoundTolerance`
 
 ---
 
@@ -4059,9 +4082,11 @@ The codebase is organized into the following modules:
 | `./gjk` | `GjkSampling` | Import (type-only) |
 | `./proxy` | `Proxy` | Import (type-only) |
 | `./pose` | `directionToLocal, pointToWorld` | Import |
+| `./round` | `roundSupport` | Import |
+| `./vector` | `neg, Vec` | Import |
 
 **Exports:**
-- Functions: `boxCylinderPair`, `rollerContactShape`, `rollerSampling`
+- Functions: `rollerSeedValid`, `boxCylinderPair`, `rollerContactShape`, `rollerSampling`
 
 ---
 
@@ -4249,7 +4274,7 @@ The codebase is organized into the following modules:
 | `./proxy` | `shapeProxy, Proxy` | Import |
 | `./pocket` | `pocketContact, trackPair` | Import |
 | `./roller-patch` | `rollerPatch` | Import |
-| `./box-cylinder` | `boxCylinderPair, rollerContactShape, rollerSampling` | Import |
+| `./box-cylinder` | `boxCylinderPair, rollerContactShape, rollerSampling, rollerSeedValid` | Import |
 | `./box-plane` | `boxPlanePair, envelopeBox, envelopeFeature` | Import |
 
 **Exports:**
@@ -4891,7 +4916,7 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
-| `./box-cylinder` | `boxCylinderPair` | Import |
+| `./box-cylinder` | `boxCylinderPair, rollerSeedValid` | Import |
 | `./contacts` | `ContactPair` | Import (type-only) |
 | `./pose` | `pointToLocal, pointToWorld` | Import |
 | `./skin` | `pairSkin` | Import |
@@ -4940,7 +4965,7 @@ The codebase is organized into the following modules:
 | `./kernels` | `ShapeKernel, LocalHit` | Import (type-only) |
 
 **Exports:**
-- Functions: `roundMass`
+- Functions: `roundMass`, `roundSupport`
 - Constants: `ROUND_KERNEL`
 
 ---
@@ -7326,15 +7351,15 @@ The codebase is organized into the following modules:
 **External Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionFromAxisAngle, quaternionMultiply, quaternionNormalize, quaternionRotate` |
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionFromRotationMatrix, quaternionFromAxisAngle, quaternionMultiply, quaternionNormalize, quaternionRotate` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
-| `../collision/vector` | `dot` | Import |
+| `../collision/vector` | `dot, cross, scale` | Import |
 | `./nonlinear` | `InvalidDeformation` | Import |
-| `./shell` | `shape, Facet, ShellResponse` | Import |
-| `./shell-reference` | `weighted` | Import |
+| `./shell` | `corners, shape, Facet, ShellResponse` | Import |
+| `./shell-reference` | `weighted, PanelReference` | Import |
 | `./spline-rotation` | `SplineWorkspace` | Import (type-only) |
 | `./shell-log` | `logarithmicShell, actualOffset, mixedOffset` | Import |
 
@@ -8808,6 +8833,7 @@ The codebase is organized into the following modules:
 |------|---------|------|
 | `../collision/vector` | `cross, dot, sub` | Import |
 | `./shell` | `corners, shape, Facet` | Import |
+| `./shell-reference` | `PanelReference` | Import (type-only) |
 | `./shell-reissner` | `localSection` | Import |
 | `./spatial-system` | `SpatialState` | Import (type-only) |
 | `./spatial-linear` | `SpatialAdd` | Import (type-only) |
@@ -12189,9 +12215,9 @@ The codebase is organized into the following modules:
 
 | File | Imports From | Exports To |
 |------|--------------|------------|
-| `functions/src/collision/vector` | 0 files | 227 files |
+| `functions/src/collision/vector` | 0 files | 229 files |
 | `functions/src/continuum/common` | 1 file | 185 files |
-| `functions/src/collision/pose` | 3 files | 117 files |
+| `functions/src/collision/pose` | 3 files | 118 files |
 | `functions/src/world/bodies` | 11 files | 107 files |
 | `functions/src/world/validate` | 0 files | 117 files |
 | `functions/src/index` | 109 files | 0 files |
@@ -12222,9 +12248,9 @@ The codebase is organized into the following modules:
 | `functions/src/continuum/ancf-cable` | 17 files | 12 files |
 | `functions/src/world/continuous` | 24 files | 4 files |
 | `functions/src/articulated-track` | 19 files | 8 files |
+| `functions/src/box-contact-events` | 15 files | 12 files |
 | `functions/src/continuum/soft-surface` | 19 files | 8 files |
 | `functions/src/multibody/scene` | 20 files | 7 files |
-| `functions/src/box-contact-events` | 14 files | 12 files |
 | `functions/src/collision/proxy` | 4 files | 22 files |
 | `functions/src/continuum/soft-cluster` | 13 files | 13 files |
 | `functions/src/box-mass` | 12 files | 13 files |
@@ -12237,7 +12263,7 @@ The codebase is organized into the following modules:
 
 **25 cyclic components detected** (strongly connected components of the import graph):
 
-- **Runtime components**: 4 (44 files; require attention)
+- **Runtime components**: 4 (45 files; require attention)
 - **Type-only components**: 21 (281 files; a type-only import closes each cycle)
 
 ### Runtime Cyclic Components
@@ -12245,7 +12271,7 @@ The codebase is organized into the following modules:
 Each component holds a cycle of runtime imports, and the cycle can cause issues. Each line shows the shortest cycle through the first member:
 
 - functions/src/box-axis-impulse.ts -> functions/src/dynamics/solver.ts -> functions/src/dynamics/box-planar.ts -> functions/src/box-axis-impulse.ts
-  - Members (32): `functions/src/box-axis-impulse.ts`, `functions/src/box-chain-recycling.ts`, `functions/src/box-contact-events.ts`, `functions/src/box-drive-impulse.ts`, `functions/src/box-filters.ts`, `functions/src/box-proxies.ts`, `functions/src/box-recycle.ts`, `functions/src/collision/broadphase.ts`, `functions/src/collision/contacts.ts`, `functions/src/collision/surface-contact.ts`, `functions/src/collision/voxel-contact.ts`, `functions/src/dynamics/box-planar.ts`, `functions/src/dynamics/contact-response.ts`, `functions/src/dynamics/persistent-loads.ts`, `functions/src/dynamics/sample.ts`, `functions/src/dynamics/sleep.ts`, `functions/src/dynamics/solver.ts`, `functions/src/joints/clutch-thermal.ts`, `functions/src/joints/clutch.ts`, `functions/src/joints/joints.ts`, `functions/src/joints/planetary.ts`, `functions/src/joints/shaft-engine.ts`, `functions/src/joints/shaft-gearbox.ts`, `functions/src/joints/shafts.ts`, `functions/src/joints/torque-converter.ts`, `functions/src/joints/weld-pass.ts`, `functions/src/world/bodies.ts`, `functions/src/world/colliders.ts`, `functions/src/world/events.ts`, `functions/src/world/mass-frame.ts`, `functions/src/world/mobility.ts`, `functions/src/world/voxels.ts`
+  - Members (33): `functions/src/box-axis-impulse.ts`, `functions/src/box-chain-recycling.ts`, `functions/src/box-contact-events.ts`, `functions/src/box-drive-impulse.ts`, `functions/src/box-filters.ts`, `functions/src/box-proxies.ts`, `functions/src/box-recycle.ts`, `functions/src/collision/broadphase.ts`, `functions/src/collision/contacts.ts`, `functions/src/collision/surface-contact.ts`, `functions/src/collision/voxel-contact.ts`, `functions/src/dynamics/box-planar.ts`, `functions/src/dynamics/box-spatial.ts`, `functions/src/dynamics/contact-response.ts`, `functions/src/dynamics/persistent-loads.ts`, `functions/src/dynamics/sample.ts`, `functions/src/dynamics/sleep.ts`, `functions/src/dynamics/solver.ts`, `functions/src/joints/clutch-thermal.ts`, `functions/src/joints/clutch.ts`, `functions/src/joints/joints.ts`, `functions/src/joints/planetary.ts`, `functions/src/joints/shaft-engine.ts`, `functions/src/joints/shaft-gearbox.ts`, `functions/src/joints/shafts.ts`, `functions/src/joints/torque-converter.ts`, `functions/src/joints/weld-pass.ts`, `functions/src/world/bodies.ts`, `functions/src/world/colliders.ts`, `functions/src/world/events.ts`, `functions/src/world/mass-frame.ts`, `functions/src/world/mobility.ts`, `functions/src/world/voxels.ts`
 - functions/src/continuum/soft-body.ts -> functions/src/continuum/soft-elastic.ts -> functions/src/continuum/soft-cluster-frame.ts -> functions/src/continuum/soft-cluster.ts -> functions/src/continuum/soft-body.ts
   - Members (5): `functions/src/continuum/soft-body.ts`, `functions/src/continuum/soft-cluster-frame.ts`, `functions/src/continuum/soft-cluster.ts`, `functions/src/continuum/soft-elastic.ts`, `functions/src/continuum/soft-plastic.ts`
 - functions/src/multibody/checkpoint.ts -> functions/src/multibody/integration.ts -> functions/src/scenario.ts -> functions/src/multibody/scenario.ts -> functions/src/multibody/checkpoint.ts
@@ -12336,7 +12362,7 @@ graph TD
         N34[box-chain-slots]
         N35[box-contact-events]
         N36[box-contacts]
-        N37[...115 more]
+        N37[...116 more]
     end
 
     subgraph Functions/collision
@@ -12535,20 +12561,20 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1173 |
+| Total Source Files | 1178 |
 | Subsystems | 13 |
-| Total Lines of Code | 280882 |
-| Total Exports | 4687 |
+| Total Lines of Code | 282047 |
+| Total Exports | 4695 |
 | Total Re-exports | 1213 |
 | Total Classes | 33 |
 | Total Interfaces | 1022 |
-| Total Functions | 2114 |
+| Total Functions | 2121 |
 | Total Type Guards | 16 |
 | Total Enums | 0 |
-| Type-only Imports | 793 |
+| Type-only Imports | 795 |
 | Runtime Cyclic Components | 4 |
 | Type-only Cyclic Components | 21 |
-| Files in Runtime Cycles | 44 |
+| Files in Runtime Cycles | 45 |
 | Files in Type-only Cycles | 281 |
 
 ---

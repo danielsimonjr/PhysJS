@@ -1,6 +1,6 @@
 // Force-based two-node Timoshenko beam. Interpolate rigidities, line
 // inertias and centers, and integrate the complementary energy of an
-// equilibrated wrench exactly. The same flexibility gives the shape fields.
+// equilibrated wrench. The same flexibility gives the shape fields.
 import { choFactor, choSolve, multiply, transpose } from '@danielsimonjr/mathts-functions';
 import { readValue } from '../world/validate';
 import { scalar } from './common';
@@ -17,6 +17,13 @@ interface Station {
   readonly centers: number[];
   /** Local Y,Z coordinates of the mass center in m. */
   readonly massCenter: number[];
+  /** Elastic and centroidal inertia axes, in radians from member Y. */
+  readonly elasticAngle: number;
+  readonly massAngle: number;
+  /** Local off-diagonals for transverse shear and bending. */
+  readonly coupling: number[];
+  /** Signed centroidal product per unit length in kg m. */
+  readonly massProduct: number;
 }
 
 /** Reference section data and six independent elastic modes. */
@@ -25,6 +32,11 @@ export interface BeamProfile {
   readonly end: Station;
   /** Maps relative displacement and rotation to the end B wrench. */
   readonly stiffness: number[][];
+}
+
+function positiveBlock(name: string, y: number, z: number, h: number) {
+  if (!(Math.abs(h) / Math.sqrt(y) / Math.sqrt(z) < 1 - 16 * Number.EPSILON))
+    throw new RangeError(name + ' must give a positive definite section tensor');
 }
 
 function station(s: BeamSectionProperties) {
@@ -38,7 +50,22 @@ function station(s: BeamSectionProperties) {
     s.massInertia === undefined
       ? [s.iy, s.iz].map((v) => scalar('beam line inertia', s.density * v))
       : readValue('massInertia', s.massInertia, { components: 2, rule: 'positive' });
+  const value = (
+    key: 'elasticAngle' | 'massAngle' | 'massProduct' | 'iyz' | 'shearCoupling',
+    fallback = 0
+  ) => scalar(key, s[key] === undefined ? fallback : s[key], 'finite');
+  const angle = value('elasticAngle'),
+    yz = value('iyz'),
+    coupling = value('shearCoupling');
+  const product = value('massProduct', s.massInertia === undefined ? s.density * yz : 0);
+  positiveBlock('iyz', s.iy, s.iz, yz);
+  if (s.shearRigidity !== undefined) positiveBlock('shearCoupling', shear[0]!, shear[1]!, coupling);
+  positiveBlock('massProduct', rotary[0]!, rotary[1]!, product);
   return {
+    elasticAngle: angle,
+    massAngle: value('massAngle', angle),
+    massProduct: product,
+    coupling: [coupling, scalar('bending coupling', -s.young * yz, 'finite')],
     rigidity: [s.young * s.area, ...shear, s.shear * s.torsion, s.young * s.iy, s.young * s.iz].map(
       (v, i) => (i === 1 || i === 2 ? v : scalar('beam rigidity', v))
     ),
@@ -96,12 +123,28 @@ const zeros = (n: number, m = n) => Array.from({ length: n }, () => new Array<nu
 // Displacement at x=tL due to unit actions at B, with A clamped.
 // Virtual end loads at the cut have a shorter arm than the real loads.
 function flexibility(a: Station, b: Station, L: number, t: number) {
+  if (a.elasticAngle !== b.elasticAngle || a.coupling.some(Boolean) || b.coupling.some(Boolean))
+    return coupledFlexibility(a, b, L, t);
   const K = interpolate(a.rigidity, b.rigidity, t);
   const c = interpolate(a.centers, b.centers, t);
   const va = transfer(t * L, a.centers),
     vb = transfer(0, c);
   const ra = transfer(L, a.centers),
     rb = transfer((1 - t) * L, c);
+  if (a.elasticAngle !== 0) {
+    // A constant principal orientation preserves the affine transfer
+    // and therefore the analytic flexibility integrals.
+    const c = Math.cos(a.elasticAngle),
+      s = Math.sin(a.elasticAngle);
+    for (const B of [va, vb, ra, rb])
+      for (const k of [1, 4])
+        for (let j = 0; j < 6; j++) {
+          const y = B[k]![j]!,
+            z = B[k + 1]![j]!;
+          B[k]![j] = c * y + s * z;
+          B[k + 1]![j] = c * z - s * y;
+        }
+  }
   const H = zeros(6);
   for (let k = 0; k < 6; k++) {
     if (a.rigidity[k] === 0) continue; // No complementary shear work for rigid shear.
@@ -127,6 +170,9 @@ export function beamProfile(
     throw new RangeError('Both ends must define shearRigidity');
   const start = station(first),
     end = station(last);
+  for (const key of ['elasticAngle', 'massAngle'] as const)
+    if (Math.abs(end[key] - start[key]) > 2 * Math.PI)
+      throw new RangeError('Subdivide members with more than one turn of ' + key);
   const H = flexibility(start, end, L, 1);
   // Equilibrate forces and moments before the SPD inverse.
   const d = H.map((row, i) => Math.sqrt(scalar('beam flexibility', row[i])));
@@ -169,65 +215,170 @@ const gauss = [
   [0.9602898564975363, 0.1012285362903763],
 ] as const;
 
+// Rotate a symmetric Y,Z block into the fixed member axes. The columns
+// of the material basis are (cos,sin) and (-sin,cos).
+function rotated(y: number, z: number, h: number, angle: number) {
+  if (!angle) return [y, z, h];
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  return [
+    y * c * c + z * s * s - 2 * c * s * h,
+    y * s * s + z * c * c + 2 * c * s * h,
+    (y - z) * s * c + (c * c - s * s) * h,
+  ];
+}
+function compliance(a: Station, b: Station, t: number, K: number[]) {
+  const C = zeros(6);
+  C[0]![0] = 1 / K[0]!;
+  C[3]![3] = 1 / K[3]!;
+  const angle = a.elasticAngle + t * (b.elasticAngle - a.elasticAngle);
+  for (const [p, k] of [1, 4].entries()) {
+    const y = K[k]!,
+      z = K[k + 1]!;
+    if (!y) continue;
+    // Invert by scaling each row and column with its diagonal root.
+    const h = (1 - t) * a.coupling[p]! + t * b.coupling[p]!;
+    const r = h / Math.sqrt(y) / Math.sqrt(z);
+    const factor = 1 / (1 - r * r);
+    if (!(factor > 0 && Number.isFinite(factor)))
+      throw new RangeError('Singular beam section tensor');
+    const Q = rotated(factor / y, factor / z, (-r * factor) / Math.sqrt(y) / Math.sqrt(z), angle);
+    C[k]![k] = Q[0]!;
+    C[k + 1]![k + 1] = Q[1]!;
+    C[k]![k + 1] = C[k + 1]![k] = Q[2]!;
+  }
+  return C;
+}
+
+// Refine for material rotation and for stiffness changes. In addition to
+// comparing the diagonal terms, bound the stiffness ratio along *every*
+// direction of each coupled block via 2A-B and 2B-A positive semidefinite.
+function sectionRule(
+  start: Station,
+  end: Station,
+  upper: number,
+  mass: boolean,
+  sample: (t: number, weight: number) => void
+) {
+  const turn = Math.max(
+    Math.abs(end.elasticAngle - start.elasticAngle),
+    mass ? Math.abs(end.massAngle - start.massAngle) : 0
+  );
+  function refine(a: number, b: number) {
+    if ((b - a) * turn > Math.PI / 4) return true;
+    const left = interpolate(start.rigidity, end.rigidity, a);
+    const right = interpolate(start.rigidity, end.rigidity, b);
+    if (left.some((k, i) => k > 2 * right[i]! || right[i]! > 2 * k)) return true;
+    for (const [j, k] of [1, 4].entries()) {
+      const h = start.coupling[j]!,
+        q = end.coupling[j]!;
+      if (!h && !q) continue;
+      const ha = (1 - a) * h + a * q,
+        hb = (1 - b) * h + b * q;
+      const exceeds = (A: number[], B: number[], x: number, y: number) =>
+        Math.abs(2 * x - y) > Math.sqrt(2 * A[k]! - B[k]!) * Math.sqrt(2 * A[k + 1]! - B[k + 1]!);
+      if (exceeds(left, right, ha, hb) || exceeds(right, left, hb, ha)) return true;
+    }
+    return false;
+  }
+  function integrate(a: number, b: number, depth: number) {
+    const mid = 0.5 * (a + b);
+    if (refine(a, b)) {
+      if (depth >= 52 || mid === a || mid === b) throw new RangeError('Unresolved beam taper');
+      integrate(a, mid, depth + 1);
+      integrate(mid, b, depth + 1);
+      return;
+    }
+    for (const [g, w] of gauss)
+      for (const sign of [-1, 1]) sample(mid + sign * 0.5 * (b - a) * g, 0.5 * (b - a) * w);
+  }
+  if (upper) integrate(0, upper, 0);
+}
+
+// General rotating or coupled sections use the same virtual-work
+// flexibility integral, now with full transverse and bending blocks.
+function coupledFlexibility(a: Station, b: Station, L: number, t: number) {
+  const H = zeros(6);
+  sectionRule(a, b, t, false, (x, w) => {
+    const centers = interpolate(a.centers, b.centers, x);
+    const virtual = transfer((t - x) * L, centers),
+      real = transfer((1 - x) * L, centers);
+    const C = compliance(a, b, x, interpolate(a.rigidity, b.rigidity, x));
+    for (let k = 0; k < 6; k++)
+      for (let l = 0; l < 6; l++) {
+        const scale = L * w * C[k]![l]!;
+        if (!scale) continue;
+        for (let i = 0; i < 6; i++) {
+          const v = scale * virtual[k]![i]!;
+          if (v) for (let j = 0; j < 6; j++) H[i]![j]! += v * real[l]![j]!;
+        }
+      }
+  });
+  return H;
+}
+
+function inertiaAt(a: Station, b: Station, t: number) {
+  const I = interpolate(a.inertia, b.inertia, t);
+  const angle = a.massAngle + t * (b.massAngle - a.massAngle);
+  const product = (1 - t) * a.massProduct + t * b.massProduct;
+  return [I[0]!, ...rotated(I[1]!, I[2]!, -product, angle)];
+}
+
 export function profileMatrices(profile: BeamProfile, L: number) {
   const { start, end } = profile;
   const D = deformation(L);
   const actions = multiply(profile.stiffness, D) as number[][];
   const stiffness = multiply(transpose(D), actions) as number[][];
   const mass = zeros(12);
-  function integrate(a: number, b: number) {
-    const left = interpolate(start.rigidity, end.rigidity, a),
-      right = interpolate(start.rigidity, end.rigidity, b);
-    const mid = 0.5 * (a + b);
-    if (left.some((k, i) => k > 2 * right[i]! || right[i]! > 2 * k)) {
-      if (mid === a || mid === b) throw new RangeError('Unresolved beam taper');
-      integrate(a, mid);
-      integrate(mid, b);
-      return;
+  sectionRule(start, end, 1, true, (t, w) => {
+    const N = multiply(flexibility(start, end, L, t), actions) as number[][];
+    // Superpose rigid motion at A.
+    for (let i = 0; i < 6; i++) N[i]![i]! += 1;
+    N[1]![5]! += t * L;
+    N[2]![4]! -= t * L;
+    // The velocity of the mass center is v + omega x (0,my,mz).
+    // Shift the translational shapes before forming the kinetic energy.
+    const r = interpolate(start.massCenter, end.massCenter, t);
+    for (let i = 0; i < 12; i++) {
+      N[0]![i]! += r[1]! * N[4]![i]! - r[0]! * N[5]![i]!;
+      N[1]![i]! -= r[1]! * N[3]![i]!;
+      N[2]![i]! += r[0]! * N[3]![i]!;
     }
-    for (const [g, w] of gauss)
-      for (const sign of [-1, 1]) {
-        const t = mid + sign * 0.5 * (b - a) * g;
-        const N = multiply(flexibility(start, end, L, t), actions) as number[][];
-        // Superpose rigid motion at A.
-        for (let i = 0; i < 6; i++) N[i]![i]! += 1;
-        N[1]![5]! += t * L;
-        N[2]![4]! -= t * L;
-        // The velocity of the mass center is v + omega x (0,my,mz).
-        // Shift the translational shapes before forming the kinetic energy.
-        const r = interpolate(start.massCenter, end.massCenter, t);
-        for (let i = 0; i < 12; i++) {
-          N[0]![i]! += r[1]! * N[4]![i]! - r[0]! * N[5]![i]!;
-          N[1]![i]! -= r[1]! * N[3]![i]!;
-          N[2]![i]! += r[0]! * N[3]![i]!;
-        }
-        const I = interpolate(start.inertia, end.inertia, t);
-        const m = I[0]!,
-          y = I[1]!,
-          z = I[2]!;
-        for (const [k, rho] of [m, m, m, y + z, y, z].entries()) {
-          const row = N[k]!,
-            weight = 0.5 * (b - a) * w * L * rho;
-          for (let i = 0; i < 12; i++)
-            for (let j = 0; j <= i; j++) mass[i]![j]! += weight * row[i]! * row[j]!;
-        }
-      }
-  }
-  integrate(0, 1);
+    const I = inertiaAt(start, end, t);
+    const m = I[0]!,
+      y = I[1]!,
+      z = I[2]!;
+    for (const [k, rho] of [m, m, m, y + z, y, z].entries()) {
+      const row = N[k]!,
+        weight = w * L * rho;
+      for (let i = 0; i < 12; i++)
+        for (let j = 0; j <= i; j++) mass[i]![j]! += weight * row[i]! * row[j]!;
+    }
+    if (I[3])
+      for (let i = 0; i < 12; i++)
+        for (let j = 0; j <= i; j++)
+          mass[i]![j]! += w * L * I[3] * (N[4]![i]! * N[5]![j]! + N[5]![i]! * N[4]![j]!);
+  });
   for (let i = 0; i < 12; i++) for (let j = 0; j < i; j++) mass[j]![i] = mass[i]![j]!;
   return { mass, stiffness };
 }
 
 /** Integrate each endpoint's linear share of mass and rotary inertia.
- * Optional endpoint quadrature preserves only the total. */
+ * Endpoint sampling preserves line mass, but can miss rotary variation. */
 export function profileLump(
   { start, end }: BeamProfile,
   L: number,
   side: number,
   endpoint: boolean
 ) {
-  const I = interpolate(start.inertia, end.inertia, endpoint ? side : (side + 1) / 3);
-  return I.map((x) => 0.5 * L * x);
+  if (endpoint || start.massAngle === end.massAngle)
+    return inertiaAt(start, end, endpoint ? side : (side + 1) / 3).map((x) => 0.5 * L * x);
+  const lump = [0, 0, 0, 0];
+  sectionRule(start, end, 1, true, (t, w) => {
+    const weight = w * L * (side === 0 ? 1 - t : t);
+    for (const [k, v] of inertiaAt(start, end, t).entries()) lump[k]! += weight * v;
+  });
+  return lump;
 }
 
 /** First moments and parallel-axis terms for the lumped spatial model.
@@ -284,7 +435,7 @@ export function profileSection(
   const K = interpolate(start.rigidity, end.rigidity, t);
   const arm = (1 - t) * L;
   const actions = apply(transfer(arm, c), p);
-  const e = actions.map((v, i) => (K[i] === 0 ? 0 : v / K[i]!));
+  const e = apply(compliance(start, end, t, K), actions);
   const strain = [
     e[0]! - c[1]! * e[4]! + c[0]! * e[5]!,
     e[1]! + c[3]! * e[3]!,

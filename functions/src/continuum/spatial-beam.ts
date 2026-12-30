@@ -136,6 +136,13 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
             : [half * (iy + iz), half * iy, half * iz];
           for (let k = 0; k < 3; k++) {
             mass[6 * i + k]! += nodalMass;
+            if (lump?.[3]) {
+              const y = basis[1]!,
+                z = basis[2]!,
+                j = (k + 1) % 3;
+              mass[6 * i + 3 + k]! += 2 * lump[3] * y[k]! * z[k]!;
+              rotaryProducts[3 * i + k]! += lump[3] * (y[k]! * z[j]! + z[k]! * y[j]!);
+            }
             for (const [j, I] of inertia.entries()) {
               const axis = basis[j]!;
               const m = I * axis[k]!;

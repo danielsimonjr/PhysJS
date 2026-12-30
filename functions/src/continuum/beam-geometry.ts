@@ -9,6 +9,11 @@ export function beamGeometry(beam: BeamElement, points: number[][]) {
   const properties = ['area', 'density', 'young', 'shear', 'iy', 'iz', 'torsion'] as const;
   const keys = [
     'shearRigidity',
+    'elasticAngle',
+    'massAngle',
+    'iyz',
+    'shearCoupling',
+    'massProduct',
     'elasticCenter',
     'shearCenter',
     'massCenter',
@@ -37,8 +42,15 @@ export function beamGeometry(beam: BeamElement, points: number[][]) {
     beam.elasticCenter !== undefined ||
     beam.shearCenter !== undefined ||
     beam.massCenter !== undefined ||
-    beam.massInertia !== undefined
+    beam.massInertia !== undefined ||
+    beam.elasticAngle !== undefined ||
+    beam.massAngle !== undefined ||
+    beam.iyz !== undefined ||
+    beam.shearCoupling !== undefined ||
+    beam.massProduct !== undefined
   ) {
+    if (!transverse && beam.shearCoupling !== undefined)
+      throw new RangeError('shearCoupling requires shearRigidity');
     if (
       !transverse &&
       (beam.endSection !== undefined ||

@@ -29,7 +29,7 @@ These benchmark inputs illustrate independent section properties. Choose materia
 
 - The top-level `BeamSectionProperties` describe end A at the first node. `endSection` overrides any subset of those properties at B. Omitted fields inherit the start value. To bring an offset back to zero, supply `[0, 0]` at B.
 - Use positive `shearRigidity` along both local transverse directions whenever supplying a taper or an offset elastic or shear center. Center coordinates are signed distances in metres along local Y and Z measured **from the reference line**. The mass center defaults to that line. Use [massCenter and massInertia](BEAM_MASS.md) to place the mass independently. A missing center at A defaults to zero.
-- Supply principal bending moments of area about the elastic center. Each end supplies EA, GAy, GAz, GJ, EIy and EIz, plus line mass ρA and rotary inertias ρIy and ρIz. GAy and GAz already include shear corrections. The model linearly interpolates these products and the center coordinates. For a taper specified by physical dimensions, compute the section properties at enough intermediate nodes to resolve their variation. For example the bending rigidity of a rectangular section varies cubically with its depth at constant width and modulus.
+- Supply bending moments of area about the elastic center. Use [elasticAngle and section products](BEAM_AXES.md) for rotated or coupled bending and shear. Each end supplies EA, GAy, GAz, GJ, EIy and EIz, plus line mass ρA and rotary inertias ρIy and ρIz. GAy and GAz already include shear corrections. The model linearly interpolates these products and the center coordinates. For a taper specified by physical dimensions, compute the section properties at enough intermediate nodes to resolve their variation. For example the bending rigidity of a rectangular section varies cubically with its depth at constant width and modulus.
 - The spatial state exposes the assembled `profile` on each such member. Its `stiffness` is a coupled 6 × 6 matrix. The member's four original `stiffness` entries and `transverse` describe end A. In either linear or spatial models, omitting the taper, center and inertia overrides retains the prismatic formulation.
 
 ## Section equilibrium and deformation
@@ -41,7 +41,7 @@ B(x) p = [N, Qy, Qz, T + Sz Qy − Sy Qz,
           My − a Qz − Cz N, Mz + a Qy + Cy N].
 ```
 
-With D(x) the diagonal matrix of the six rigidities, the flexibility is the integral of Bᵀ D⁻¹ B from 0 to L. All its entries are sums of quadratics divided by linear functions. The implementation evaluates the integrals with logarithmic moments and a series near equal endpoint values, then uses a diagonally scaled MathTS Cholesky solve. For each element, K denotes the resulting inverse flexibility. The independent displacements are
+For aligned principal axes with D(x) the diagonal matrix of the six rigidities, the flexibility is the integral of Bᵀ D⁻¹ B from 0 to L. All its entries are sums of quadratics divided by linear functions. The implementation evaluates the integrals with logarithmic moments and a series near equal endpoint values, then uses a diagonally scaled MathTS Cholesky solve. For each element, K denotes the resulting inverse flexibility. The independent displacements are
 
 ```text
 d = [uB − uA, vB − vA − L θAz, wB − wA + L θAy, θB − θA].
@@ -49,7 +49,7 @@ d = [uB − uA, vB − vA − L θAz, wB − wA + L θAy, θB − θA].
 
 The internal energy is dᵀ K d / 2 and p = K d. In the corotating model the two endpoints lie on the moving chord. Its extension supplies uB − uA and θA, θB are local rotation vectors. Differentiating the complete energy through the chord and rotation maps gives the physical actions and tangent in both dense and sparse solves.
 
-`frameSection` and `spatialBeamSection` evaluate displacements by virtual work with the unit load applied at the requested cut. `moment` reports moments about the reference line, so the Y and Z components are My − a Qz and Mz + a Qy. The curvature vector (τ, κy, κz) follows from the shifted section moments. The local strains on that line are
+`frameSection` and `spatialBeamSection` evaluate displacements by virtual work with the unit load applied at the requested cut. `moment` reports moments about the reference line, so the Y and Z components are My − a Qz and Mz + a Qy. The curvature vector (τ, κy, κz) follows from the shifted section moments. For aligned principal axes, the local strains on that line are
 
 ```text
 ε  = N / EA − Cz κy + Cy κz
@@ -134,4 +134,4 @@ The endpoint rule reproduced the native lumped matrix entries within 5.43 × 10�
 
 ## Limits
 
-The model assumes straight reference members, small local strains, constant section orientation in the reference basis and no warping or cross-section distortion. The offset terms change the sectional lever arms. They leave the local constitutive axes parallel to the reference axes. The controls above use centered mass. [Offset masses](BEAM_MASS.md) also support coupled translational and rotational inertia. Per-section rotations, plasticity and arbitrary coupled section matrices require additional models. Use mesh refinement to resolve time histories, strong tapers and large changes in local rotation. Each spatial end rotation in the corotating frame must remain below 90°.
+The model assumes straight reference members, small local strains, and no warping or cross-section distortion. The offset terms change the sectional lever arms. The [elastic and mass axes](BEAM_AXES.md) can rotate independently while offsets remain in reference coordinates. The controls above use centered mass. [Offset masses](BEAM_MASS.md) also support coupled translational and rotational inertia. Plasticity and arbitrary coupled section matrices require additional models. Use mesh refinement to resolve time histories, strong tapers and large changes in local rotation. Each spatial end rotation in the corotating frame must remain below 90°.

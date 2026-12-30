@@ -1,0 +1,419 @@
+/** Fully parameterized four-node absolute nodal coordinate shells. */
+import type { CsrMatrix } from '@danielsimonjr/mathts-functions';
+import { fields, finite, scalar, vector } from './common';
+import { layerAt, prepareLayers, type AncfBeamOrthotropy } from './ancf-beam-material';
+import { ancfMaterialAssembly, ancfPointState } from './ancf-beam-element';
+import { cross } from './ancf-beam-kinematics';
+import {
+  shellDepth,
+  shellJacobian,
+  shellStation,
+  shellInertia,
+  shellPoints,
+  shellCoordinates,
+  layerCoordinate,
+  type AncfShellPanel,
+  type ShellGeometry,
+} from './ancf-shell-element';
+import { absoluteNodes, solveAbsolute, solveSparseAbsolute } from './ancf-system';
+import { eigenmodes } from './modes';
+import { sparseLinearModes, type SparseModeOptions } from './sparse-modes';
+import type { TrialRate } from './nonlinear';
+import {
+  denseTangent,
+  sparseTangent,
+  type SpatialAdd,
+  type SparseSpatialSolverOptions,
+} from './spatial-linear';
+import type { Structure } from './structure';
+import type { SolidSolverOptions } from './solid';
+export type { AncfShellPanel } from './ancf-shell-element';
+
+/** Position followed by three dimensionless material derivatives, all in world axes. */
+export interface AncfShellNode {
+  readonly position: readonly number[];
+  readonly gradientX: readonly number[];
+  readonly gradientY: readonly number[];
+  readonly gradientZ: readonly number[];
+  /** Twelve entries, ordered position, gradientX, gradientY, gradientZ. */
+  readonly fixed?: readonly boolean[];
+  readonly prescribed?: readonly number[];
+  readonly velocity?: readonly number[];
+  /** Translational force (N) and conjugate gradient forces (N m). */
+  readonly load?: readonly number[];
+  readonly mass?: number;
+}
+/** Isotropic or orthotropic three-dimensional elastic ply. */
+export type AncfShellLayer = {
+  readonly thickness: number;
+  readonly density: number;
+  /** In-plane rotation of the material axes, in radians. */
+  readonly angle?: number;
+  /** Green strain-rate damping coefficient, in seconds. */
+  readonly alphaDamp?: number;
+} & (
+  | { readonly young: number; readonly poisson: number; readonly orthotropic?: never }
+  | { readonly orthotropic: AncfBeamOrthotropy; readonly young?: never; readonly poisson?: never }
+);
+export interface AncfShellElement {
+  /** Four counter-clockwise indices in the positive gradient-Z view. */
+  readonly nodes: readonly number[];
+  /** Nominal material dimensions in metres. */
+  readonly lengthX: number;
+  readonly lengthY: number;
+  /** From negative to positive material Z. */
+  readonly layers: readonly AncfShellLayer[];
+  /** Signed shift of the complete laminate from the nodal surface, in metres. */
+  readonly midsurfaceOffset?: number;
+  /** Local section axes and physical ply positions (default), or Chrono 10 replay. */
+  readonly formulation?: 'section' | 'chrono-10';
+  /** 4 × 4 × 2 stations per layer by default, or 7 × 7 × 3. */
+  readonly integration?: 'standard' | 'full';
+}
+export interface AncfShellOptions {
+  readonly nodes: readonly AncfShellNode[];
+  readonly elements: readonly AncfShellElement[];
+  readonly gravity?: readonly number[];
+  readonly damping?: number;
+}
+export interface AncfShell extends Omit<Structure, 'type' | 'stiffness' | 'elements'> {
+  readonly type: 'ancf-shell';
+  readonly elements: readonly AncfShellPanel[];
+  readonly massMatrix: CsrMatrix;
+  /** Diagonal of the consistent inertia, including gradients. */
+  readonly mass: Float64Array;
+  readonly totalMass: number;
+  readonly previousLoad: Float64Array;
+  readonly prescribed: Float64Array;
+}
+export interface SparseAncfShell extends Omit<AncfShell, 'type'> {
+  readonly type: 'sparse-ancf-shell';
+}
+type Model = AncfShell | SparseAncfShell;
+const xyz = [0, 1, 2];
+function panel(input: AncfShellElement, rest: Float64Array): AncfShellPanel {
+  fields('ANCF shell element', input, [
+    'nodes',
+    'layers',
+    'lengthX',
+    'lengthY',
+    'midsurfaceOffset',
+    'formulation',
+    'integration',
+  ]);
+  const {
+    nodes,
+    layers,
+    formulation = 'section',
+    integration = 'standard',
+    midsurfaceOffset = 0,
+  } = input;
+  if (
+    !Array.isArray(nodes) ||
+    nodes.length !== 4 ||
+    new Set(nodes).size !== 4 ||
+    !Array.from(nodes).every((i) => Number.isSafeInteger(i) && i >= 0 && 12 * i < rest.length)
+  )
+    throw new RangeError('Expected four distinct ANCF shell nodes');
+  if (formulation !== 'section' && formulation !== 'chrono-10')
+    throw new TypeError('Unknown ANCF shell formulation');
+  if (integration !== 'standard' && integration !== 'full')
+    throw new TypeError('Unknown ANCF shell integration');
+  if (!Array.isArray(layers) || !layers.length)
+    throw new TypeError('Expected at least one ANCF shell layer');
+  const lengthX = scalar('lengthX', input.lengthX),
+    lengthY = scalar('lengthY', input.lengthY);
+  const section = prepareLayers({
+    nodes,
+    length: lengthX,
+    width: lengthY,
+    layers: layers.map((l: AncfShellLayer) => {
+      fields('ANCF shell layer', l, [
+        'thickness',
+        'density',
+        'young',
+        'poisson',
+        'orthotropic',
+        'angle',
+        'alphaDamp',
+      ]);
+      const { angle = 0, ...material } = l;
+      const half = scalar('angle', angle, 'finite') * (formulation === 'chrono-10' ? -0.5 : 0.5);
+      return { ...material, materialRotation: [Math.cos(half), 0, 0, Math.sin(half)] };
+    }),
+  });
+  const geometry: ShellGeometry = {
+    lengthX,
+    lengthY,
+    thickness: section.height,
+    midsurfaceOffset: scalar('midsurfaceOffset', midsurfaceOffset, 'finite'),
+    formulation,
+    integration,
+  };
+  const dofs = nodes.flatMap((i) => Array.from({ length: 12 }, (_, j) => 12 * i + j));
+  const initial = shellCoordinates(rest, dofs);
+  // Chrono 10 rotates the in-plane and transverse blocks of the
+  // 3443 stiffness in opposite senses. Resolve both in the in-plane
+  // basis, where the principal transverse shear axes are at 2*angle.
+  const plies = section.layers.map((layer, i) => {
+    if (formulation !== 'chrono-10' || !layer.orthotropic) return layer;
+    const a = layers[i]!.angle ?? 0;
+    const c = Math.cos(2 * a),
+      s = Math.sin(2 * a);
+    const { shearZ: g13, shear: g23 } = layer;
+    return {
+      ...layer,
+      shearZ: c * c * g13 + s * s * g23,
+      shear: s * s * g13 + c * c * g23,
+      shearCoupling: c * s * (g13 - g23),
+    };
+  });
+  const depth = shellDepth(geometry, plies);
+  const determinant = shellJacobian(geometry, initial, depth);
+  return {
+    ...geometry,
+    nodes: nodes.slice(),
+    dofs,
+    initial,
+    depth,
+    determinant,
+    layers: plies,
+    points: plies.flatMap((l) => shellPoints(geometry, initial, l)),
+  };
+}
+
+function initialize(options: AncfShellOptions, sparse: boolean) {
+  fields('ANCF shell', options, ['nodes', 'elements', 'gravity', 'damping']);
+  if (
+    !Array.isArray(options.nodes) ||
+    options.nodes.length < 4 ||
+    (!sparse && options.nodes.length > 128)
+  )
+    throw new RangeError('Expected four or more nodes and at most 128 for a dense ANCF shell');
+  if (!Array.isArray(options.elements) || !options.elements.length)
+    throw new RangeError('Expected ANCF shell elements');
+  const build = absoluteNodes(
+    options,
+    ['position', 'gradientX', 'gradientY', 'gradientZ'],
+    'shell'
+  );
+  const elements = options.elements.map((input: AncfShellElement) => {
+    const e = panel(input, build.rest);
+    build.addMass(e.dofs, shellInertia(e));
+    return e;
+  });
+  return { ...build.finish(), elements };
+}
+/** Prepare a dense 3443 shell with consistent translational and gradient inertia. */
+export function createAncfShell(options: AncfShellOptions): AncfShell {
+  return { type: 'ancf-shell', ...initialize(options, false) };
+}
+/** Prepare a sparse 3443 shell. */
+export function createSparseAncfShell(options: AncfShellOptions): SparseAncfShell {
+  return { type: 'sparse-ancf-shell', ...initialize(options, true) };
+}
+function check(s: Model, u: Float64Array) {
+  if (u.length !== s.rest.length)
+    throw new RangeError('Expected twelve components per ANCF shell node');
+  finite(u);
+}
+function localState(e: AncfShellPanel, displacement: Float64Array) {
+  const u = shellCoordinates(displacement, e.dofs);
+  const q = e.initial.map((p, i) => p.map((x, j) => x + u[i]![j]!));
+  shellJacobian(e, q, e.depth, e.determinant);
+  return u;
+}
+function assemble(s: Model, u: Float64Array, add: SpatialAdd, rate?: TrialRate, D?: SpatialAdd) {
+  check(s, u);
+  if (rate) check(s, rate.velocity);
+  const internal = new Float64Array(s.rest.length);
+  let strainEnergy = 0,
+    materialPower = 0;
+  for (const e of s.elements) {
+    const v =
+      rate && e.layers.some((l) => l.alphaDamp > 0)
+        ? shellCoordinates(rate.velocity, e.dofs)
+        : undefined;
+    const r = ancfMaterialAssembly(
+      e,
+      localState(e, u),
+      v,
+      true,
+      internal,
+      add,
+      rate?.inverseStep ?? 0,
+      D
+    );
+    strainEnergy += r.energy;
+    materialPower += r.power;
+  }
+  return {
+    internal: finite(internal),
+    strainEnergy: scalar('shell energy', strainEnergy, 'finite'),
+    materialPower: scalar('material power', materialPower, 'finite'),
+  };
+}
+function response(s: Model, u: Float64Array, v: Float64Array, add: SpatialAdd, D: SpatialAdd) {
+  const result = assemble(s, u, add, { velocity: v, inverseStep: 0 }, D);
+  const momentum = s.massMatrix.matvec(Array.from(v));
+  const kinetic = 0.5 * v.reduce((sum, x, i) => sum + x * momentum[i]!, 0);
+  return { ...result, kinetic: scalar('kinetic energy', kinetic, 'finite') };
+}
+/** Generalized resistance, position and velocity tangents and energies. */
+export function ancfShellResponse(s: AncfShell, u = s.displacement, velocity = s.velocity) {
+  const K = denseTangent(s.rest.length),
+    D = denseTangent(s.rest.length);
+  return {
+    ...response(s, u, velocity, K.add, D.add),
+    tangent: K.finish(),
+    dampingMatrix: D.finish(),
+  };
+}
+/** Equivalent sparse response with CSR tangents. */
+export function sparseAncfShellResponse(
+  s: SparseAncfShell,
+  u = s.displacement,
+  velocity = s.velocity
+) {
+  const K = sparseTangent(s.rest.length),
+    D = sparseTangent(s.rest.length);
+  return {
+    ...response(s, u, velocity, K.add, D.add),
+    tangent: K.finish(),
+    dampingMatrix: D.finish(),
+  };
+}
+
+function location(s: Model, index: number, xi: number, eta: number, zeta: number, ply?: number) {
+  if (!Number.isSafeInteger(index) || !s.elements[index])
+    throw new RangeError('Invalid ANCF shell element');
+  const e = s.elements[index]!;
+  for (const t of [xi, eta, zeta])
+    if (Math.abs(scalar('natural coordinate', t, 'finite')) > 1)
+      throw new RangeError('Point outside ANCF shell');
+  let z = (zeta * e.thickness) / 2;
+  const layer = ply === undefined ? layerAt(e.layers, z) : e.layers[ply];
+  if (!layer) throw new RangeError('Invalid ANCF shell layer');
+  z = ply === undefined ? z + e.midsurfaceOffset : layerCoordinate(e, layer, zeta);
+  const p = shellStation(e, e.initial, (xi + 1) / 2, (eta + 1) / 2, z, layer);
+  return { e, p, z, layer };
+}
+function point(s: Model, index: number, xi: number, eta: number, zeta: number, ply?: number) {
+  const { e, p, z, layer } = location(s, index, xi, eta, zeta, ply);
+  const u = localState(e, finite(s.displacement)),
+    v = shellCoordinates(finite(s.velocity), e.dofs);
+  const state = ancfPointState(p, z, u, v, layer);
+  const transform = (a: number[][]) =>
+    xyz.map((i) =>
+      xyz.map((j) => {
+        let sum = 0;
+        for (const r of xyz)
+          for (const c of xyz) sum += p.basis[r]![i]! * a[r]![c]! * p.basis[c]![j]!;
+        return sum;
+      })
+    );
+  const interpolate = (x: Float64Array) =>
+    xyz.map((k) => p.N.reduce((v, w, i) => v + w * x[e.dofs[3 * i + k]!]!, 0));
+  const rest = interpolate(s.rest);
+  const c = state.cauchy;
+  const cauchyVonMises = Math.sqrt(
+    xyz.reduce((sum, i) => {
+      const j = (i + 1) % 3;
+      return sum + 0.5 * (c[i]![i]! - c[j]![j]!) ** 2 + 3 * c[i]![j]! ** 2;
+    }, 0)
+  );
+  return {
+    ...state,
+    cauchyVonMises,
+    position: interpolate(s.displacement).map((x, k) => rest[k]! + x),
+    velocity: interpolate(s.velocity),
+    referenceStrain: transform(state.strain),
+    referenceStress: transform(state.stress),
+  };
+}
+/** Evaluate a material point. Coordinates range from −1 to +1 across the
+ * entire element. At an interface the positive-Z ply supplies the stress. */
+export function ancfShellPoint(s: Model, index: number, xi: number, eta: number, zeta = 0) {
+  return point(s, index, xi, eta, zeta);
+}
+/** Evaluate a specific ply at its own normalized thickness coordinate. */
+export function ancfShellLayerPoint(
+  s: Model,
+  index: number,
+  layer: number,
+  xi: number,
+  eta: number,
+  zeta = 0
+) {
+  if (!Number.isSafeInteger(layer) || layer < 0) throw new RangeError('Invalid ANCF shell layer');
+  return point(s, index, xi, eta, zeta, layer);
+}
+/** Work-conjugate generalized load from a concentrated world force at a material point. */
+export function ancfShellPointLoad(
+  s: Model,
+  index: number,
+  xi: number,
+  eta: number,
+  zeta: number,
+  force: readonly number[]
+) {
+  const { e, p } = location(s, index, xi, eta, zeta);
+  const f = vector('force', force),
+    load = new Float64Array(s.rest.length);
+  for (const [i, id] of e.dofs.entries()) load[id] = p.N[Math.floor(i / 3)]! * f[i % 3]!;
+  return finite(load);
+}
+/** Sum the moments of the three conjugate gradient forces about a node. */
+export function ancfShellMoment(s: Model, node: number, load = s.load) {
+  check(s, load);
+  if (!Number.isSafeInteger(node) || node < 0 || 12 * node >= s.rest.length)
+    throw new RangeError('Invalid ANCF shell node');
+  const moment = [0, 0, 0];
+  for (const d of [3, 6, 9]) {
+    const i = 12 * node + d;
+    const m = cross(
+      xyz.map((k) => s.rest[i + k]! + s.displacement[i + k]!),
+      Array.from(load.slice(i, i + 3))
+    );
+    for (const k of xyz) moment[k]! += m[k]!;
+  }
+  return moment;
+}
+/** Incremental static equilibrium. */
+export function solveAncfShell(s: AncfShell, options: SolidSolverOptions = {}) {
+  return solveAbsolute(s, assemble, options);
+}
+/** Incremental static equilibrium with sparse LU. */
+export function solveSparseAncfShell(s: SparseAncfShell, options: SparseSpatialSolverOptions = {}) {
+  return solveSparseAbsolute(s, assemble, options);
+}
+/** Implicit Euler including rate-dependent material response. */
+export function stepAncfShell(s: AncfShell, dt: number, options: SolidSolverOptions = {}) {
+  scalar('time', s.time + scalar('dt', dt));
+  return solveAbsolute(s, assemble, options, dt);
+}
+/** Implicit Euler with sparse LU. */
+export function stepSparseAncfShell(
+  s: SparseAncfShell,
+  dt: number,
+  options: SparseSpatialSolverOptions = {}
+) {
+  scalar('time', s.time + scalar('dt', dt));
+  return solveSparseAbsolute(s, assemble, options, dt);
+}
+/** Undamped modes of a stable equilibrated configuration. */
+export function ancfShellModes(s: AncfShell) {
+  const K = denseTangent(s.rest.length);
+  assemble(s, s.displacement, K.add);
+  return eigenmodes(s.free, K.finish(), (i, j) => s.massMatrix.get(i, j));
+}
+/** Lowest undamped modes with consistent sparse mass and tangent. */
+export function sparseAncfShellModes(
+  s: SparseAncfShell,
+  count: number,
+  options: SparseModeOptions = {}
+) {
+  const K = sparseTangent(s.rest.length);
+  assemble(s, s.displacement, K.add);
+  return sparseLinearModes({ ...s, stiffness: K.finish() }, count, options);
+}

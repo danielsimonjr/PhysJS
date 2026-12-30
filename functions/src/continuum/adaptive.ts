@@ -1,3 +1,9 @@
+import {
+  stepAncfShell,
+  stepSparseAncfShell,
+  type AncfShell,
+  type SparseAncfShell,
+} from './ancf-shell';
 import { checkTriangleTargets, commitTriangleTargets } from './triangle-boundary';
 import {
   stepTriangleShell,
@@ -51,6 +57,8 @@ export type AdaptiveModel = AdaptiveSpatialModel | VectorModel;
 type VectorModel =
   | TriangleShell
   | SparseTriangleShell
+  | AncfShell
+  | SparseAncfShell
   | AncfBeam
   | SparseAncfBeam
   | AncfCable
@@ -249,6 +257,8 @@ export function stepAdaptive(
     s.type !== 'sparse-triangle-shell' &&
     s.type !== 'solid' &&
     s.type !== 'sparse-solid' &&
+    s.type !== 'ancf-shell' &&
+    s.type !== 'sparse-ancf-shell' &&
     s.type !== 'ancf-beam' &&
     s.type !== 'sparse-ancf-beam' &&
     s.type !== 'ancf-cable' &&
@@ -258,7 +268,7 @@ export function stepAdaptive(
     !plasticModel(s)
   )
     throw new TypeError(
-      'Expected a solid, beam, ANCF cable, triangle shell, spatial shell or plastic model'
+      'Expected a solid, beam, ANCF cable, ANCF shell, triangle shell, spatial shell or plastic model'
     );
   scalar('dt', dt);
   const end = scalar('time', s.time + dt);
@@ -326,6 +336,7 @@ export function stepAdaptive(
     throw new RangeError('Cohesive history requires backward Euler');
   const sparse =
     s.type === 'sparse-triangle-shell' ||
+    s.type === 'sparse-ancf-shell' ||
     s.type === 'sparse-ancf-beam' ||
     s.type === 'sparse-ancf-cable' ||
     s.type === 'sparse-planar-beam' ||
@@ -410,6 +421,8 @@ export function stepAdaptive(
     else if (work.type === 'plastic') stepPlastic(work, h, newton);
     else if (work.type === 'triangle-shell') stepTriangleShell(work, h, newton);
     else if (work.type === 'sparse-triangle-shell') stepSparseTriangleShell(work, h, newton);
+    else if (work.type === 'ancf-shell') stepAncfShell(work, h, newton);
+    else if (work.type === 'sparse-ancf-shell') stepSparseAncfShell(work, h, newton);
     else if (work.type === 'ancf-beam') stepAncfBeam(work, h, newton);
     else if (work.type === 'sparse-ancf-beam') stepSparseAncfBeam(work, h, newton);
     else if (work.type === 'ancf-cable') stepAncfCable(work, h, newton);

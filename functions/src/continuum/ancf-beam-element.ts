@@ -16,13 +16,13 @@ import type { SpatialAdd } from './spatial-linear';
 
 type V = number[];
 const xyz = [0, 1, 2];
-interface Station {
+export interface Station {
   readonly N: V;
   readonly gradients: V[];
   readonly basis: V[];
   readonly jacobian: number;
 }
-interface GaussPoint extends Station {
+export interface GaussPoint extends Station {
   readonly layer: AncfBeamLayerState;
   readonly weight: number;
   readonly poisson: boolean;
@@ -221,7 +221,14 @@ function stress(e: BeamConstitutive, strain: V, poisson: boolean, full: boolean)
     }
   }
   if (poisson) normal.push(0, 0, 0);
-  else normal.push(e.shearY * strain[3]!, e.shearZ * strain[4]!, e.shear * strain[5]!);
+  else {
+    const coupling = e.shearCoupling ?? 0;
+    normal.push(
+      e.shearY * strain[3]!,
+      e.shearZ * strain[4]! + coupling * strain[5]!,
+      e.shear * strain[5]! + coupling * strain[4]!
+    );
+  }
   return normal;
 }
 function tensor(v: V, s = 1) {
@@ -263,6 +270,11 @@ export function beamPoint(
   layer: AncfBeamLayerState
 ) {
   const p = station(e, e.initial, t, y, z, layer);
+  return ancfPointState(p, z, u, v, layer);
+}
+
+/** Three-dimensional strain, rate and true stress for a material station. */
+export function ancfPointState(p: Station, z: number, u: V[], v: V[], layer: AncfBeamLayerState) {
   const { F, strain, rate } = fields(p, u, v);
   const total = strain.map((x, i) => x + layer.alphaDamp * rate[i]!);
   const S = stress(layer, total, false, true);
@@ -310,8 +322,30 @@ export function beamElement(
     rate && e.layers.some((layer) => layer.alphaDamp > 0)
       ? beamCoordinates(rate.velocity, e.dofs)
       : undefined;
-  const full = e.integration === 'full';
-  const inverse = rate?.inverseStep ?? 0;
+  return ancfMaterialAssembly(
+    e,
+    u,
+    v,
+    e.integration === 'full',
+    internal,
+    add,
+    rate?.inverseStep ?? 0,
+    D
+  );
+}
+
+/** Integrate stationary elastic and Kelvin–Voigt terms for either a beam
+ * or a shell using the same total-Lagrangian three-dimensional law. */
+export function ancfMaterialAssembly(
+  e: Pick<AncfBeamMember, 'dofs' | 'points'>,
+  u: V[],
+  v: V[] | undefined,
+  full: boolean,
+  internal: Float64Array,
+  add: SpatialAdd,
+  inverse: number,
+  D?: SpatialAdd
+) {
   let energy = 0,
     power = 0;
   const n = e.dofs.length;

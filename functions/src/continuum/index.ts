@@ -1,4 +1,12 @@
 import {
+  createAncfShell,
+  createSparseAncfShell,
+  type AncfShell,
+  type SparseAncfShell,
+  type AncfShellOptions,
+} from './ancf-shell';
+export * from './ancf-shell';
+import {
   createTriangleShell,
   createSparseTriangleShell,
   type TriangleShell,
@@ -140,6 +148,8 @@ export { coupleFluid } from './coupling';
 export type Continuum =
   | TriangleShell
   | SparseTriangleShell
+  | AncfShell
+  | SparseAncfShell
   | AncfBeam
   | SparseAncfBeam
   | AncfCable
@@ -180,6 +190,8 @@ export type ContinuumScenario =
       readonly type: 'sparse-warping-frame';
       readonly options: WarpingFrameOptions;
     }
+  | { readonly version: 1; readonly type: 'ancf-shell'; readonly options: AncfShellOptions }
+  | { readonly version: 1; readonly type: 'sparse-ancf-shell'; readonly options: AncfShellOptions }
   | { readonly version: 1; readonly type: 'ancf-beam'; readonly options: AncfBeamInput }
   | { readonly version: 1; readonly type: 'sparse-ancf-beam'; readonly options: AncfBeamInput }
   | { readonly version: 1; readonly type: 'ancf-cable'; readonly options: AncfCableOptions }
@@ -226,6 +238,8 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   if (scenario.version !== 1) throw new RangeError('Expected continuum version 1');
   if (scenario.type === 'triangle-shell') return createTriangleShell(scenario.options);
   if (scenario.type === 'sparse-triangle-shell') return createSparseTriangleShell(scenario.options);
+  if (scenario.type === 'ancf-shell') return createAncfShell(scenario.options);
+  if (scenario.type === 'sparse-ancf-shell') return createSparseAncfShell(scenario.options);
   if (scenario.type === 'ancf-beam') return createAncfBeam(scenario.options);
   if (scenario.type === 'sparse-ancf-beam') return createSparseAncfBeam(scenario.options);
   if (scenario.type === 'ancf-cable') return createAncfCable(scenario.options);
@@ -252,7 +266,7 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   if (scenario.type === 'fluid') return createFluid(scenario.options);
   if (scenario.type === 'granular') return createGranular(scenario.options);
   throw new RangeError(
-    'Expected structure, sparse-structure, frame, warping-frame, sparse-warping-frame, ancf-beam, sparse-ancf-beam, ancf-cable, sparse-ancf-cable, planar-beam, sparse-planar-beam, spatial-beam, sparse-spatial-beam, shell, triangle-shell, sparse-triangle-shell, spatial-shell, sparse-spatial-shell, solid, sparse-solid, plastic, sparse-plastic, finite-plastic, sparse-finite-plastic, peridynamics, fluid or granular'
+    'Expected structure, sparse-structure, frame, warping-frame, sparse-warping-frame, ancf-beam, sparse-ancf-beam, ancf-shell, sparse-ancf-shell, ancf-cable, sparse-ancf-cable, planar-beam, sparse-planar-beam, spatial-beam, sparse-spatial-beam, shell, triangle-shell, sparse-triangle-shell, spatial-shell, sparse-spatial-shell, solid, sparse-solid, plastic, sparse-plastic, finite-plastic, sparse-finite-plastic, peridynamics, fluid or granular'
   );
 }
 

@@ -2,11 +2,10 @@
  * translational and director inertia. */
 import type { CsrMatrix } from '@danielsimonjr/mathts-functions';
 import { cross } from '../collision/vector';
-import { readValue, requireRecord } from '../world/validate';
+import { requireRecord } from '../world/validate';
 import { fields, finite, scalar, vector } from './common';
-import { solveNonlinear, type TrialRate } from './nonlinear';
-import { Triplets } from './sparse-solver';
-import { solveSparseLU } from './sparse-lu';
+import { type TrialRate } from './nonlinear';
+import { absoluteNodes, solveAbsolute, solveSparseAbsolute } from './ancf-system';
 import {
   denseTangent,
   sparseTangent,
@@ -99,8 +98,6 @@ function initialize(options: AncfBeamInput, sparse: boolean): Omit<AncfBeam, 'ty
   const quadratic = interpolation === 'quadratic';
   const dofsPerNode = quadratic ? 9 : 12;
   const arity = quadratic ? 3 : 2;
-  const block = (name: string, x: unknown) =>
-    readValue(name, x, { components: dofsPerNode, rule: 'finite' });
   const keys = quadratic
     ? (['position', 'directorY', 'directorZ'] as const)
     : (['position', 'slope', 'directorY', 'directorZ'] as const);
@@ -108,47 +105,9 @@ function initialize(options: AncfBeamInput, sparse: boolean): Omit<AncfBeam, 'ty
     throw new RangeError('Expected at least ' + arity + ' nodes, up to 128 for a dense ANCF beam');
   if (!Array.isArray(elements) || !elements.length)
     throw new RangeError('Expected ANCF beam elements');
-  const gravity = options.gravity === undefined ? [0, 0, 0] : vector('gravity', options.gravity);
-  const damping =
-    options.damping === undefined ? 0 : scalar('damping', options.damping, 'nonNegative');
-  const n = dofsPerNode * nodes.length;
-  const rest = new Float64Array(n),
-    velocity = new Float64Array(n),
-    prescribed = new Float64Array(n),
-    load = new Float64Array(n);
-  const free: number[] = [],
-    members: AncfBeamMember[] = [];
-  const matrix = new Triplets(n);
-  let totalMass = 0;
-  for (const [i, node] of nodes.entries()) {
-    fields('ANCF beam node', node, [...keys, 'fixed', 'prescribed', 'load', 'velocity', 'mass']);
-    const base = dofsPerNode * i;
-    for (const [j, key] of keys.entries()) rest.set(vector(key, node[key]), base + 3 * j);
-    if (
-      node.fixed !== undefined &&
-      (!Array.isArray(node.fixed) ||
-        node.fixed.length !== dofsPerNode ||
-        !Array.from(node.fixed).every((v) => typeof v === 'boolean'))
-    )
-      throw new TypeError('Expected ' + dofsPerNode + ' ANCF beam restraints');
-    if (node.velocity !== undefined) velocity.set(block('velocity', node.velocity), base);
-    if (node.load !== undefined) load.set(block('load', node.load), base);
-    if (node.prescribed !== undefined) prescribed.set(block('prescribed', node.prescribed), base);
-    for (let k = 0; k < dofsPerNode; k++)
-      if (!node.fixed?.[k]) {
-        if (prescribed[base + k])
-          throw new RangeError('Motion requires fixed ANCF beam coordinates');
-        free.push(base + k);
-      }
-    if (node.mass !== undefined) {
-      const mass = scalar('point mass', node.mass, 'nonNegative');
-      totalMass += mass;
-      for (const k of xyz) {
-        matrix.add(base + k, base + k, mass);
-        load[base + k]! += mass * gravity[k]!;
-      }
-    }
-  }
+  const build = absoluteNodes(options, keys, 'beam');
+  const { rest } = build;
+  const members: AncfBeamMember[] = [];
   for (const input of elements as AncfBeamOptions['elements']) {
     requireRecord('ANCF beam element', input);
     const { height, layers } = prepareLayers(input);
@@ -201,39 +160,10 @@ function initialize(options: AncfBeamInput, sparse: boolean): Omit<AncfBeam, 'ty
       ...(mid.materialAxes ? { materialAxes: mid.materialAxes } : {}),
       ...(mid.orthotropic ? { orthotropic: mid.orthotropic } : {}),
     };
-    const inertia = beamMass(e);
-    totalMass += scalar('element mass', inertia.total);
-    for (let i = 0; i < initial.length; i++)
-      for (const k of xyz) {
-        const row = dofs[3 * i + k]!;
-        load[row]! += inertia.gravity[i]! * gravity[k]!;
-        for (let j = 0; j < initial.length; j++)
-          matrix.add(row, dofs[3 * j + k]!, inertia.mass[i]![j]!);
-      }
+    build.addMass(dofs, beamMass(e));
     members.push(e);
   }
-  const massMatrix = matrix.finish(),
-    mass = Float64Array.from({ length: n }, (_, i) => massMatrix.get(i, i));
-  if (mass.some((x) => !(x > 0)))
-    throw new RangeError('Every ANCF beam node must belong to an element');
-  return {
-    interpolation,
-    dofsPerNode,
-    rest,
-    displacement: new Float64Array(n),
-    velocity,
-    reaction: new Float64Array(n),
-    load: finite(load),
-    free,
-    prescribed,
-    previousLoad: new Float64Array(n),
-    elements: members,
-    massMatrix,
-    mass,
-    totalMass: scalar('total mass', totalMass),
-    damping,
-    time: 0,
-  };
+  return { interpolation, dofsPerNode, elements: members, ...build.finish() };
 }
 /** Create a dense Hermite or quadratic ANCF beam. */
 export function createAncfBeam(options: AncfBeamInput): AncfBeam {
@@ -399,68 +329,18 @@ export function ancfBeamMoment(s: Model, node: number, load = s.load) {
   return moment;
 }
 
-function solve(s: AncfBeam, options: SolidSolverOptions, dt?: number) {
-  finite(s.load);
-  finite(s.previousLoad);
-  const { report } = solveNonlinear(
-    s,
-    {
-      initial: null,
-      previousLoad: s.previousLoad,
-      prescribed: s.prescribed,
-      rateDependent: true,
-      massPerDof: true,
-      evaluate(u, _, rate) {
-        const matrix = denseTangent(s.rest.length);
-        const result = assemble(s, u, matrix.add, rate);
-        return {
-          internal: result.internal,
-          history: null,
-          tangent: matrix.finish(),
-          ...(rate ? {} : { strainEnergy: result.strainEnergy }),
-        };
-      },
-    },
-    options,
-    dt
-  );
-  s.previousLoad.set(s.load);
-  return report;
-}
-function solveSparse(s: SparseAncfBeam, options: SparseSpatialSolverOptions, dt?: number) {
-  finite(s.load);
-  finite(s.previousLoad);
-  const { report } = solveSparseLU(
-    s,
-    null,
-    (u, _, add, rate) => {
-      const result = assemble(s, u, add, rate);
-      return {
-        internal: result.internal,
-        elements: null,
-        ...(rate ? {} : { staticPotential: result.strainEnergy }),
-      };
-    },
-    options,
-    dt,
-    true,
-    true
-  );
-  s.previousLoad.set(s.load);
-  return report;
-}
 /** Incremental static equilibrium. */
 export function solveAncfBeam(s: AncfBeam, options: SolidSolverOptions = {}) {
-  return solve(s, options);
+  return solveAbsolute(s, assemble, options);
 }
 /** Sparse LU static equilibrium. */
 export function solveSparseAncfBeam(s: SparseAncfBeam, options: SparseSpatialSolverOptions = {}) {
-  return solveSparse(s, options);
+  return solveSparseAbsolute(s, assemble, options);
 }
 /** Backward Euler with consistent director inertia. */
 export function stepAncfBeam(s: AncfBeam, dt: number, options: SolidSolverOptions = {}) {
   scalar('dt', dt);
-  return solve(s, options, dt);
+  return solveAbsolute(s, assemble, options, dt);
 }
 /** Sparse LU backward Euler with consistent director inertia. */
 export function stepSparseAncfBeam(
@@ -469,7 +349,7 @@ export function stepSparseAncfBeam(
   options: SparseSpatialSolverOptions = {}
 ) {
   scalar('dt', dt);
-  return solveSparse(s, options, dt);
+  return solveSparseAbsolute(s, assemble, options, dt);
 }
 
 /** Undamped normal modes about the current configuration. */

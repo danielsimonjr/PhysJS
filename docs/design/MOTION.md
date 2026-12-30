@@ -272,6 +272,39 @@ Set `slide: false` to stop at the first blocking hit. The default slides along t
 
 The [character tests](../../functions/tests/character-reference.test.ts) check 28 translations, applied and remaining segments and both witnesses to 2 μm per component. Rapier's ground flag matches `supported` in these cases. Its zero-nudge behavior at exact tangency can repeatedly report the same hit. The comparisons use positive nudges and do not establish identical behavior in corners or on moving platforms.
 
+#### Kinematic platforms and stationary recovery
+
+Use `platformDt` in seconds to transfer the motion of kinematic obstacles during a slide. For a ball of radius 0.5 m, the following settings allow up to 0.25 m of stationary recovery per query.
+
+```ts
+const proposal = moveCharacter(world, ball, position, desiredTranslation, {
+  excludeBody: character,
+  skin: 0.01,
+  platformDt: 1 / 60,
+  groundPrediction: 0.05,
+  maxRecovery: 0.25,
+  normalNudge: 0.0001,
+  maxSlides: 20,
+});
+```
+
+All three optional distances and times below default to zero.
+
+- `platformDt` multiplies the platform velocity at the obstacle witness, including rotation. A blocking hit triggers the transfer. Supply a small downward displacement when walking along a level platform. A character with no input receives no automatic tangential motion. For position targets, the velocity is the last accepted motion. The platform sets the remaining normal displacement. Each tangential component retains the largest absolute contribution from nearby kinematic surfaces, avoiding duplicate travel across slide iterations. The subsequent sweep checks other obstacles.
+- `groundPrediction` extends the support search beyond the skin without changing the proposed position. The `supported` flag requires a normal with an upward component of at least 0.001. The stricter `grounded` flag also requires a walkable slope. Use `snapToGround` separately to adjust height.
+- `maxRecovery` limits the total length of up to four corrections when the requested displacement is at most 10 µm. The controller resolves the deepest overlap exceeding 10 µm first and tries to restore the skin distance. These corrections do not create impact impulses. If the budget runs out, another call can continue recovery.
+
+The [600 controls](../../functions/tests/fixtures/rapier-platforms.csv) use Rapier 2D and 3D 0.21.0. Each dimension covers two time steps, six platform motions, five starting gaps and five requests. The platform is a box centered at (0, −0.25, 0) with half extents (4, 0.25, 4) in metres. The ball starts at (0.35, 0.5 + gap, 0.4). Drop Z in 2D. Use the options above with the step in the data. The [regression tests](../../functions/tests/character-platforms.test.ts) preserve the support decisions, collision counts and displacements for comparison.
+
+| Control | 2D | 3D |
+| --- | ---: | ---: |
+| Matching support decisions | 300/300 | 300/300 |
+| Matching collision counts | 299/300 | 276/300 |
+| Movement within 0.1 mm per component | 288/300 | 242/300 |
+| Maximum component difference | 86.5 mm | 175 mm |
+
+All 348 trials without a reported Rapier collision agreed within 30 nm per component. In 2D, all 200 trials on static, horizontal, rising or positive-spin platforms agreed within 15 µm. Differences increase on descending surfaces and at repeated grazing hits. In the largest 3D discrepancy, a ball initially overlapping a translating platform by 0.15 m used all 20 slide iterations in Rapier and remained still. PhysJS completed 0.175 m of horizontal motion. The platform geometry stays fixed during these casts. PhysJS samples one closest witness per collider, so a broad foot on a rotating platform may receive a different velocity from a contact patch average.
+
 ### Mover collision planes
 
 Use `collideMover` to collect contacts at the mover's current pose, `solvePlanes` to correct a proposed translation, and `clipVector` to remove motion into active obstacles. These functions leave the world and input planes unchanged. The example starts a capsule 5 cm inside the floor.
@@ -596,6 +629,28 @@ const relaxed = getJointReaction(world, guide);
 - The supported families are `distance`, `filter`, `fixed` (weld), `hinge` (revolute), `motor`, `parallel`, `prismatic`, `spherical` and `wheel`. Independent `spring` loads may coexist. Other joints, shaft couplings, mimic, cone friction and extra per-body passes are incompatible. Use this option with discrete 3D worlds on the TypeScript, WASM or parallel steppers. It is independent of the recording importer.
 - The solver couples the three components of an anchor or velocity motor. Each motor cap bounds the magnitude of its vector impulse divided by the pass duration. Hinges and parallel joints use two perpendicular components of relative rotation. If the axes are exactly opposite, a deterministic tangent supplies a recovery direction. A spatial slide landing on its stop to within floating-point roundoff gets a hard velocity projection. Actual penetration uses the selected recovery rate.
 - Surviving constraints retain their colours. Compatible relaxed impulses warm start the next pass. With `warmStart: false` impulses carry only within the frame. Snapshots preserve the graph and samples. Reapply the hooks on each step, including after restore. An ordinary step clears the graph and reports. Native insertion order, sleep, contact recycling and overflow can change colour assignments.
+
+### Connected pairs and body reactivation
+
+Use `setJointCollideConnected(world, joint, boolean)` to change contact eligibility without replacing the joint or its anchors. Read the setting with `getJoint(world, joint)?.collideConnected`. A changed setting wakes both bodies. Every joint between the bodies must allow a new pair. In ordinary PhysJS steps and `findContacts`, an excluding joint blocks the pair immediately.
+
+After an ordered step, adding an excluding joint drops existing contacts in 2D. With spatial `orderedJoints: true`, an existing finite contact survives creation until its padded bounds separate, an endpoint is disabled, or a true-to-false edit destroys it. This includes separated pairs that had no solved point. Enable collisions and then disable them to discard a retained pair explicitly. Grouped mesh triangles share one allocation. Both ordered schedules pay for a padded broadphase pass and saved bounds for each finite proxy. It leaves sensor, query and sweep filtering unchanged. Custom filters on a live step still apply to actual contact manifolds.
+
+With either ordered schedule, `setBodyEnabled` removes a disabled body's incident constraints. Once both endpoints are active, the most recently created attached joint re-enters first. A new contact can take a different colour. Disabling and re-enabling between steps also resets its contact lifetime. A snapshot taken between edits and the next step saves this pending order. Direct body deactivation preserves PhysJS velocities and clears live joint reactions. [Ordered Box replay](DIAGNOSTICS.md#connected-contacts-and-reactivation) reproduces native velocity resets and retained joint impulses.
+
+After removing an excluding joint, a pair without a previous contact waits for a new proxy search. To request immediate discovery on the next step, enable collisions before removal. The [planar JSON](../../examples/joint-removal.json) and [spatial YAML](../../examples/joint-removal.yaml) scenarios start with two balls and an excluding filter.
+
+```ts
+const { world, joints } = loadScenario(source, 'yaml');
+const hooks = box3DContactHooks(world, { orderedJoints: true });
+step(world, 0.01, hooks);
+const link = joints.get('exclusion')!;
+setJointCollideConnected(world, link, true);
+removeJoint(world, link);
+step(world, 0.01, hooks);
+```
+
+Omit the setter to wait for movement. A stationary pair can remain suppressed indefinitely. This matches the [measured native removal behaviour](DIAGNOSTICS.md#joint-removal-and-overflow). The ordinary solver discovers eligible pairs each step. `findContacts` continues to check current geometry independently of any waiting list. Snapshots and scenario checkpoints retain pending requests, the order of reactivated links, and serial joint order in the overflow colour. Use the same hooks after restoring.
 
 ### Cold-start contact lifetime
 

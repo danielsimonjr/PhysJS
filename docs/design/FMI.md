@@ -2,7 +2,7 @@
 
 PhysJS accepts synchronous [FMI 2.0](https://fmi-standard.org/docs/2.0.4/) and [FMI 3.0](https://fmi-standard.org/docs/3.0.2/) components. With **co-simulation**, the unit advances its own state. With **model exchange**, PhysJS integrates the state using the unit’s derivatives and events. Both paths support scalar inputs, outputs, checkpoints and rigid-body coupling. FMI 3 also supports early returns, intermediate updates, co-simulation event mode, arrays, initial size configuration and serial scheduled execution. The package has no XML parser, archive loader or native library dependency. The application owns those resources.
 
-[Project Chrono's FMI module](https://github.com/projectchrono/chrono/tree/10.0.0/src/chrono_fmi) also supports FMU export. Remaining differences include export, archive management, runtime structural reconfiguration, asynchronous co-simulation, preemptive scheduling, clocked co-simulation and output derivative requests. The integration below handles ordinary time, state and integrator events in **model exchange**.
+[Project Chrono's FMI module](https://github.com/projectchrono/chrono/tree/10.0.0/src/chrono_fmi) also supports FMU export. Remaining differences include export, archive management, runtime structural reconfiguration, asynchronous co-simulation, preemptive scheduling and clocked co-simulation. The integration below handles ordinary time, state and integrator events in **model exchange**.
 
 ## Choosing an interface
 
@@ -51,6 +51,33 @@ The [FMPy 0.3.32 traces](../../functions/tests/fixtures/fmi2-motion.json) use Re
 | Stair | 0.01 s | 201 | Exact counter |
 
 A fifth native model, Feedthrough, returned all five FMI 2 and fourteen FMI 3 scalar types tested over 20 input batches per mode. The same model closed the loop around a 2 kg rigid body. Across both versions, both interfaces, TypeScript, scalar WASM and SIMD WASM, peak velocity and position errors against the discrete solution stayed below 2.8 × 10⁻¹⁶ in SI units.
+
+## Sensitivities and time derivatives
+
+Use `directionalDerivative` to predict how a small change in several known variables affects a set of unknowns. For a weighted scalar objective, `adjointDerivative` propagates its gradient in the opposite direction. For example, after accepting a step of the Van der Pol model, take the acceleration’s sensitivity to position and velocity.
+
+```ts
+const rates = ['der(x0)', 'der(x1)'];
+const state = ['x0', 'x1'];
+const change = session.directionalDerivative(rates, state, [0.75, -0.25]);
+const gradient = session.adjointDerivative(rates, state, [0, 1]);
+const { rows, columns, data } = session.jacobian(rates, state);
+```
+
+All three calls use the current state and leave the communication clock unchanged. A product evaluates J times the seed for a forward call, or Jᵀ times the seed for an adjoint call. These are instantaneous partials supplied by the unit. Total sensitivities over an interval also require propagating perturbations through integration and events. Choose known and unknown variables valid for the component and operating mode.
+
+The XML flags `providesDirectionalDerivative` in FMI 2 and `providesDirectionalDerivatives` and `providesAdjointDerivatives` in FMI 3 determine availability. The session also checks that the binding implements the operation. For a full matrix, it selects the available direction requiring fewer calls. Read entry (i, j) at `data[i * columns + j]`. Variables keep their requested order. Flatten arrays with the last index changing fastest. Repeated references in the same list, empty extents, discrete variables, non-finite seeds and invalid host replies are rejected.
+
+Use `session.outputDerivatives([['h', 1], ['v', 1]])` for the **time derivatives** of two continuous real outputs in co-simulation. Each pair gives a name and a positive order bounded by the unit’s `maxOutputDerivativeOrder`. The default maximum is zero. Requests may use different orders for one output. Results are copied into one flat Float64Array in request order.
+
+The [native FMI 2](../../examples/fmi2-native.mjs) and [native FMI 3](../../examples/fmi3-native.mjs) examples load the corresponding symbols for supported operations. For FMI 3, the first three arguments of the product bindings are the two reference arrays and the seed. The output derivative binding accepts reference/order pairs. An optional final count tells native bindings the total number of scalar results. The Reference FMUs WebAssembly implementation handles one component per reference for these three calls. Use a binding with flattened array support when requesting derivatives of arrays.
+
+### Independent derivative measurements
+
+The [tests](../../functions/tests/fmi-derivatives.test.ts) check [Van der Pol sensitivities](../../functions/tests/fixtures/fmi-derivatives.json) and [BouncingBall time derivatives](../../functions/tests/fixtures/fmi-output-derivatives.json) against FMPy 0.3.32 and [Reference FMUs v0.0.42](https://github.com/modelica/Reference-FMUs/tree/75d16f87da2fba3c552c99cd683128a9591c1fa3). The separate native and WebAssembly trials also repeated each trajectory from a serialized checkpoint.
+
+- Van der Pol used μ = 0.25, 1 and 2. Take 100 steps of 20 ms and record every fifth point including the initial state. In both FMI versions the columns are the step, x₀, x₁, both entries of J(0.75, −0.25)ᵀ and the second entry of J(0.625, 0.375)ᵀ with the columns requested in reverse order. FMI 3 appends Jᵀ(−2, 0.5)ᵀ and −0.125 times the second row with reversed columns. All 63 points per host and their replays agreed exactly with the native capture.
+- The BouncingBall libraries implement first derivatives of height and velocity, but the supplied model descriptions omit their maximum order. The unmodified descriptions disable these requests. For the comparison only, the driver declared order one on an in-memory XML copy and called the compiled implementation directly from FMPy. The columns are the step, height, velocity, acceleration and rate of change of height. Across 60 steps of 25 ms per host and their replays, all values matched exactly. This measures the functions with the explicit capability declaration. The stock XML does not advertise them.
 
 ## FMI 3 matrices and vector ports
 
@@ -232,6 +259,38 @@ try {
 Parameter assignments precede entry into initialization mode. Initial inputs are set inside initialization mode. With the default settings, each `advance(dt, inputs)` validates the batch, sets new inputs and calls the unit’s `doStep` once. Fixed communication steps remain constant until restoration. The model chooses its internal integration method. Choose a communication interval compatible with its internal step. A warning status permits continuation. An error, discard or unnegotiated event or early return rejects the step. On a full-step termination request, read the final values before terminating the session.
 
 Use `read(name)` for typed values and `real(name)` for finite floating-point values. The adapter supports both float widths, signed and unsigned 8-, 16-, 32- and 64-bit integers, enumerations, Boolean, string and binary scalar values on bindings that implement the corresponding accessors. Use bigint for 64-bit integers and enumerations. The [v0.0.42 WebAssembly implementation](https://github.com/modelica/Reference-FMUs/blob/v0.0.42/Wasm/fmu_wasm.c) implements Float64 accessors and returns errors for the other scalar types. The [typed binding tests](../../functions/tests/fmi3.test.ts) check the remaining conversions with an in-process host.
+
+## Project Chrono body frames
+
+When a component uses the [Chrono 10 FMI 2 naming convention](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono_fmi/fmi2/ChFmuToolsImport.h) or [FMI 3 convention](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono_fmi/fmi3/ChFmuToolsImport.h), the port names identify the components of a vector or frame. For example, a wheel assembly can send its moving spindle frame and receive a world-space wrench. For a 3D world with body handle `wheel` and an initialized session, use
+
+```ts
+const link = {
+  session,
+  bodies: [
+    {
+      body: wheel,
+      chronoFrame: { name: 'spindle', position: [0, 0.15, 0] },
+      force: chronoFmiVector('tire_force'),
+      torque: chronoFmiVector('tire_moment'),
+    },
+  ],
+};
+stepFmiWorld(world, 0.001, [link]);
+```
+
+Specify the marker’s position and rotation relative to the **authored body origin**. Both default to the identity transform. The coupling sends the initial world pose, point velocity and quaternion derivative before advancing the unit. It applies any returned force at the marker, including its moment about the center of mass. A separately returned torque adds to that moment. To use a force already reduced to the center of mass, omit the marker and supply frame data through `inputs`. Ordinary position and rotation ports continue to describe the solver frame. Avoid assigning the same component twice.
+
+- A vector uses `.x`, `.y`, `.z` and a quaternion uses `.e0`, `.e1`, `.e2`, `.e3` in scalar-first order. Use `chronoFmiVector(name)` and `chronoFmiQuaternion(name)` for the ordered names.
+- A frame uses `.pos` and `.rot`. A moving frame adds `.pos_dt` and `.rot_dt`. Use `moving: false` to send pose only. All numbers use SI units. The angular velocity ω is expressed in parent axes, so q̇ = ½ (0, ω) q. Readback uses twice the vector part of q̇ q* and checks that q̇ is tangent to the unit sphere.
+- In 2D supply a two-component local position and a single angle in radians. World frame fields remain three-dimensional. Map a planar force to two scalar names and a planar torque to one. Prescribed position targets report their last accepted velocity.
+- Call `fmiBodyFrame(world, body, marker)` to sample a marker independently. `chronoFmiFrameValues(name, frame)` accepts a pose or a complete moving frame and returns named scalar inputs. Read scalar outputs with `readChronoFmiFrame(session, name)` or `readChronoFmiMovingFrame(session, name)`.
+
+### Chrono moving frame measurements
+
+The [public tests](../../functions/tests/fmi-frames.test.ts) compare [96 compositions](../../functions/tests/fixtures/chrono-fmi-frames.csv) to Project Chrono 10.0.0 `ChFrameMoving`. Each row contains dimension, parent position, orientation, linear and parent-space angular velocity, local marker position and orientation, followed by the expected world position, orientation, linear velocity, quaternion derivative and angular velocity. Use three entries per vector and four per quaternion. The controls cover 32 planar and 64 spatial poses, sign reversals and non-aligned axes.
+
+Peak component differences were 8.89 × 10⁻¹⁶ m, 4.58 × 10⁻¹⁶ in orientation, 7.11 × 10⁻¹⁵ m/s, 1.78 × 10⁻¹⁵ s⁻¹ and 4.45 × 10⁻¹⁵ rad/s. The reference measures frame operations directly. A separate host test applies 6 N at a 2 m lever arm and exercises duplicate assignments and rollback on the TypeScript and WebAssembly steppers. A full Chrono tire FMU still needs an end-to-end co-simulation comparison.
 
 ## Force exchange with a rigid world
 

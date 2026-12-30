@@ -18,6 +18,7 @@ import {
   type NumericOutput,
   type World,
 } from '@danielsimonjr/physjs-core';
+import { reconnectBoxJoints } from '../dynamics/box-topology';
 import { constrainVelocity } from './mobility';
 import { wakeSlot } from '../dynamics/sleep';
 import { resetBodyShafts } from '../joints/shafts';
@@ -168,11 +169,22 @@ export function isBodyEnabled(world: World, body: BodyHandle): boolean {
 
 /** Pause or resume one rigid body without destroying its colliders, constraints or motion. */
 export function setBodyEnabled(world: World, body: BodyHandle, enabled: boolean): void {
+  changeBodyEnabled(world, body, enabled, false);
+}
+
+/** Native replay retains the last joint reaction in the disabled solver set. */
+export function changeBodyEnabled(
+  world: World,
+  body: BodyHandle,
+  enabled: boolean,
+  retainReaction: boolean
+): void {
   if (typeof enabled !== 'boolean') throw new TypeError('body enabled must be boolean');
   if (isBodyEnabled(world, body) === enabled) return;
   refreshBodyCollisions(world, body);
   if (enabled) forgetDisabled(world, body);
   else (world.bodies.disabled ??= new Map()).set(body, true);
+  reconnectBoxJoints(world, body, enabled);
   wakeSlot(world, requireSlot(world.bodies, body));
   if (world.joints.planetaries || world.joints.clutches || world.joints.torqueConverters)
     resetBodyShafts(world, body);
@@ -180,7 +192,7 @@ export function setBodyEnabled(world: World, body: BodyHandle, enabled: boolean)
     if (joint.bodyA !== body && joint.bodyB !== body) continue;
     const other = joint.bodyA === body ? joint.bodyB : joint.bodyA;
     if (!world.bodies.disabled?.has(other)) wakeSlot(world, requireSlot(world.bodies, other));
-    if (joint.reaction) {
+    if (joint.reaction && !retainReaction) {
       const { reaction: _reaction, ...rest } = joint;
       world.joints.byHandle.set(id, rest);
     }

@@ -27,7 +27,19 @@ export interface Fmi3Instance extends Fmi3Component {
   ): Fmi3Step;
 }
 
+/** The optional fourth argument counts scalar results for native FMI 3 arrays. */
+export type FmiDerivative = (
+  unknowns: Uint32Array,
+  knowns: Uint32Array,
+  seed: Float64Array,
+  count?: number
+) => Float64Array;
+
 export interface Fmi3Component {
+  getDirectionalDerivative?: FmiDerivative;
+  getAdjointDerivative?: FmiDerivative;
+  /** WIT reference/order pairs with optional flattened native result width. */
+  getOutputDerivatives?(requests: [number, number][], count?: number): Float64Array;
   enterConfigurationMode?(): Fmi3Status;
   exitConfigurationMode?(): Fmi3Status;
   enterInitializationMode(

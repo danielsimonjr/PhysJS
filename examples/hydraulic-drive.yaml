@@ -1,0 +1,23 @@
+version: 1
+world: { dims: 2, gravity: [0, 0] }
+assets:
+  - { id: case, body: { type: static } }
+  - { id: drive, body: { type: dynamic, mass: 1, inertia: [0.03] } }
+  - { id: driven, body: { type: dynamic, mass: 1, inertia: [0.05] } }
+instances:
+  - { id: frame, asset: case }
+  - { id: input, asset: drive, position: [-1, 0], angularVelocity: [100] }
+  - { id: output, asset: driven, position: [1, 0] }
+joints:
+  - { id: inputPort, type: revolute, bodyA: frame, bodyB: input, anchorA: [-1, 0] }
+  - { id: outputPort, type: revolute, bodyA: frame, bodyB: output, anchorA: [1, 0] }
+hydraulicRail:
+  options: { volume: 0.0004, bulk: 250000000, tank: 100000, supply: 12000000 }
+  state: { spool: 0, pressure: 5100000 }
+hydraulicMachines:
+  - id: pump
+    shaft: inputPort
+    options: { displacement: 0.000004, leakage: 5e-12, damping: 0.02 }
+  - id: motor
+    shaft: outputPort
+    options: { displacement: 0.000006, setting: -1, leakage: 1e-11, damping: 0.03 }

@@ -1,3 +1,4 @@
+import { sensitivities } from './sensitivities';
 import { coSimulationDriver, type Fmi3CoSimulationSettings } from './cosimulation';
 import { configureLayout, type Fmi3Description, type Fmi3Variable } from './description';
 import {
@@ -256,6 +257,7 @@ export function createSession<T extends Fmi3Description>(
     get ended() {
       return ended || broken || terminated;
     },
+    ...sensitivities(description, instance, variable, check),
     canRestore: rollback,
     read,
     real,

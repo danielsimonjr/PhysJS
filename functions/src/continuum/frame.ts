@@ -32,7 +32,16 @@ export interface BeamSectionProperties {
   readonly shearRigidity?: readonly number[];
   readonly density: number;
   readonly area: number;
-  /** Area moments about local Y and Z, and torsion constant, in m⁴. */
+  /** Right-handed orientation of the elastic Y,Z axes about local +X in
+   * radians. Offsets remain in the member reference axes. */
+  readonly elasticAngle?: number;
+  /** Symmetric off-diagonal of the transverse stiffness matrix in the
+   * elastic axes (N). Requires shearRigidity. */
+  readonly shearCoupling?: number;
+  /** Signed product of area ∫ y z dA about the elastic center (m⁴).
+   * The corresponding off-diagonal bending rigidity is −E iyz. */
+  readonly iyz?: number;
+  /** Area moments about the elastic Y and Z axes, and torsion constant, in m⁴. */
   readonly iy: number;
   readonly iz: number;
   readonly torsion: number;
@@ -44,9 +53,14 @@ export interface BeamSectionProperties {
    * The default location is [0, 0]. A prismatic member without shearRigidity
    * uses shear-rigid bending with rotary inertia (Rayleigh beam). */
   readonly massCenter?: readonly number[];
-  /** Centroidal line inertias [Jyy,Jzz] in kg m. The principal axes
-   * are parallel to local Y,Z. Defaults to density times [iy,iz]. */
+  /** Centroidal line inertias [Jyy,Jzz] about the mass axes (kg m).
+   * Defaults to density times [iy,iz]. */
   readonly massInertia?: readonly number[];
+  /** Mass-axis angle about local +X in radians. Defaults to elasticAngle. */
+  readonly massAngle?: number;
+  /** Signed centroidal product ∫ ρ y z dA in the mass axes (kg m).
+   * Defaults to density times iyz, or zero with explicit massInertia. */
+  readonly massProduct?: number;
 }
 
 /** Beam connection. Top-level properties describe the start section. */
@@ -56,7 +70,7 @@ export interface BeamElement extends BeamSectionProperties {
   /** A vector toward local +Y, projected onto the cross section. */
   readonly up: readonly number[];
   /** Overrides at the end. Rigidities, line inertias and center offsets vary
-   * linearly. Requires shearRigidity at the start. */
+   * linearly, as do the angles in radians. Requires shearRigidity at the start. */
   readonly endSection?: Partial<BeamSectionProperties>;
 }
 

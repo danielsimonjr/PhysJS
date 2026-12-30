@@ -1,5 +1,6 @@
 export type {
   Fmi3Component,
+  FmiDerivative,
   Fmi3Instance,
   Fmi3Status,
   Fmi3Step,
@@ -38,3 +39,4 @@ export {
   type Fmi3IntermediateResponse,
   type Fmi3IntermediateUpdate,
 } from './intermediate';
+export * from './frames';

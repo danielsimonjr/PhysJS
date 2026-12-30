@@ -50,6 +50,7 @@ import { createDynamicTree } from '../collision/dynamic-tree';
 import { proximity } from '../collision/narrowphase';
 import { colliderPose, pointToLocal } from '../collision/pose';
 import { shapeProxy } from '../collision/proxy';
+import { dropBoxProxies } from '../dynamics/box-topology';
 import { jointExcludes } from '../joints/joints';
 import { roundMass } from '../collision/round';
 import { roundedCoreMass, roundedMass } from '../collision/rounded-mass';
@@ -795,6 +796,12 @@ function replace(world: World, handle: ColliderHandle, patch: Partial<ColliderRe
     next.solverGroups !== record.solverGroups
   )
     clearContactImpulses(world, (h) => h === handle);
+  if (
+    (next.enabled ?? true) !== (record.enabled ?? true) ||
+    !!next.sensor !== !!record.sensor ||
+    next.collisionGroups !== record.collisionGroups
+  )
+    dropBoxProxies(world, (h) => h === handle);
   // Sensor pairs ignore both skins. Unpadded contacts remain reusable.
   const cache = world.solver.manifolds;
   if (cache && !!next.sensor !== !!record.sensor) {
@@ -1357,6 +1364,7 @@ export function refreshBodyCollisions(world: World, body: BodyHandle) {
 
 function invalidateGeometry(world: World, stale: (h: ColliderHandle) => boolean, geometry = stale) {
   clearContactImpulses(world, stale);
+  dropBoxProxies(world, geometry);
   const cached = world.solver.manifolds;
   if (cached)
     for (const [key, { manifold }] of cached)

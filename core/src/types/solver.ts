@@ -1,6 +1,6 @@
 /** Contact solver state kept between steps. */
 
-import type { ContactManifold } from './collision';
+import type { Aabb, ContactManifold } from './collision';
 import type { SolverDefaults } from '../config';
 import type { BodyHandle } from './body';
 import type { ColliderHandle } from './collider';
@@ -137,6 +137,28 @@ export interface SolverState {
   box2D?: {
     readonly step: number;
     readonly colors: Map<string, number>;
+    /** Stable serial order within the overflow colour. */
+    overflowJoints?: JointHandle[];
+    /** New and reactivated joints in their graph insertion order. */
+    insertions?: JointHandle[];
+    /** End before a possible same-frame re-entry after a topology edit. */
+    ended?: Map<string, true>;
+    /** Allocated broadphase contacts can outlive their manifolds. */
+    allocated?: {
+      /** Pairs awaiting proxy movement after an excluding joint was removed. */
+      readonly deferred?: ReadonlyMap<string, true>;
+      readonly bounds: ReadonlyMap<ColliderHandle, Aabb>;
+      readonly pairs: readonly {
+        readonly colliderA: ColliderHandle;
+        readonly colliderB: ColliderHandle;
+      }[];
+    };
+    /** Excluding joints destroyed between detection intervals. */
+    removed?: Map<string, true>;
+    /** Bodies with an explicit request for proxy rediscovery. */
+    rediscover?: Map<BodyHandle, true>;
+    /** Imported joint lists whose attachment order differs from slot order. */
+    attachments?: Map<BodyHandle, readonly JointHandle[]>;
     /** Biased loads for threshold queries on the last multi-substep frame. */
     readonly history?: Map<
       JointHandle,
@@ -158,6 +180,8 @@ export interface SolverState {
    * without retaining the forces from the previous integration interval. */
   box3D?: NonNullable<SolverState['box2D']> & {
     readonly footprints?: Map<string, CachedImpulse[]>;
+    /** Active mesh graph entries can cover multiple triangle pairs. */
+    meshPairs?: Map<string, readonly [ColliderHandle, ColliderHandle]>;
   };
   /** Impulses of the last step, keyed by collider pair. */
   cache: Map<string, CachedImpulse[]>;

@@ -28,7 +28,7 @@ import { contactFaces, acceptSurfaceContact } from './surface-contact';
 import { neg } from './vector';
 import { chainPatch } from './chain-patch';
 import { pairSkin, skinRoundoff } from './skin';
-import { sweepAndPrune, treePairs } from './broadphase';
+import { sweepAndPrune, treePairs, type RetainedPairs } from './broadphase';
 import { manifoldPoints, proximity } from './narrowphase';
 import { colliderPose, type Pose } from './pose';
 import { shapeProxy, type Proxy } from './proxy';
@@ -219,7 +219,12 @@ export function planContacts(
   {
     queryCache,
     hooks,
-  }: { queryCache?: ContactSimplexCache | undefined; hooks?: PairHooks | undefined } = {}
+    held,
+  }: {
+    queryCache?: ContactSimplexCache | undefined;
+    hooks?: PairHooks | undefined;
+    held?: RetainedPairs | undefined;
+  } = {}
 ) {
   const cache =
     queryCache !== undefined ||
@@ -237,8 +242,8 @@ export function planContacts(
   const broadphase =
     selected ??
     (world.solver.options?.broadphase === 'tree'
-      ? treePairs(world, margin, initiators, predict)
-      : sweepAndPrune(scan, margin, initiators, predict));
+      ? treePairs(world, margin, initiators, predict, held)
+      : sweepAndPrune(scan, margin, initiators, predict, held));
   let observe: Set<number> | undefined;
   let admitted = 0;
   const candidates =
@@ -351,6 +356,7 @@ export function planContacts(
       pairs: broadphase.length,
       ...(passive && { passive }),
       ...(cache && { simplices: cache.finish() }),
+      ...(held && { allocated: held.allocation() }),
     };
   }
 }

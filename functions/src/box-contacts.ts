@@ -177,7 +177,8 @@ export function restoreContacts(
   shapeSlots: number,
   bodyFrames: ReadonlyMap<BodyHandle, BoxBodyFrame>,
   trackSubscriptions = false,
-  graphColors?: Map<string, number>
+  graphColors?: Map<string, number>,
+  meshPairs?: Map<string, readonly [ColliderHandle, ColliderHandle]>
 ) {
   const pairs: BoxContactState['pairs'][number][] = [];
   const split = new Map<bigint, Set<bigint>>();
@@ -258,6 +259,7 @@ export function restoreContacts(
           ? 'mesh:' + a.id + ':' + child + ':' + right[0]
           : 'c' + pair.colliderA + ',' + pair.colliderB;
         graphColors.set(key, color);
+        if (mesh) meshPairs?.set(key, [pair.colliderA, pair.colliderB]);
       }
     }
     const axes = (index: 0 | 1, body: BodyHandle) => {

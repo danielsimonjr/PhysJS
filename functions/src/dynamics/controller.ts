@@ -9,6 +9,7 @@ import type {
 import { readWorldVector } from '../world/planar';
 import {
   shapeCast,
+  characterContacts,
   raycast,
   type CastOptions,
   type ShapeHit,
@@ -18,6 +19,7 @@ import { add, dot, sub, scale, unit, length, cross } from '../collision/vector';
 import { applyImpulse, velocityAtPoint } from './actions';
 import { PendingLoads, requireEnabledChassis } from './pending-loads';
 import { bodyPose, directionToWorld, pointToWorld } from '../collision/pose';
+import { getKinematicMotion } from '../world/targets';
 import { getBodyType } from '../world/bodies';
 import { requireSlot, activeCollider } from '../world/handles';
 import { worldInverseInertia } from './sample';
@@ -34,6 +36,12 @@ export interface CharacterAutostep {
 /** Settings for character motion and obstacle handling. */
 export interface CharacterOptions extends Omit<CastOptions, 'pivot' | 'angularDisplacement'> {
   readonly autostep?: CharacterAutostep;
+  /** Seconds of kinematic point velocity to transfer after a blocking hit. Default zero. */
+  readonly platformDt?: number;
+  /** Extra distance beyond skin used for support, without snapping the character. Default zero. */
+  readonly groundPrediction?: number;
+  /** Total correction budget in metres for a stationary overlapping character. Default zero. */
+  readonly maxRecovery?: number;
   readonly maxSlides?: number;
   /** Steepest walkable slope from horizontal, radians. */
   readonly maxSlope?: number;
@@ -94,9 +102,13 @@ export function moveCharacter(
     slope = options.maxSlope ?? Math.PI / 4,
     slideSlope = options.minSlideSlope ?? 0,
     nudge = options.normalNudge ?? 0,
-    snap = options.snapToGround ?? 0;
+    snap = options.snapToGround ?? 0,
+    platformDt = options.platformDt ?? 0,
+    prediction = options.groundPrediction ?? 0,
+    recovery = options.maxRecovery ?? 0;
   if (
     !up ||
+    ![platformDt, prediction, recovery].every((x) => Number.isFinite(x) && x >= 0) ||
     !Number.isSafeInteger(limit) ||
     limit < 1 ||
     limit > 64 ||
@@ -124,6 +136,49 @@ export function moveCharacter(
   const walkable = Math.cos(slope);
   const probe = (origin: number[], direction: number[]) =>
     shapeCast(world, shape, trim(origin), trim(direction), cast);
+
+  const supports = (gap: number) => characterContacts(world, shape, trim(p), cast, gap);
+  if (recovery && length(delta) <= 1e-5) {
+    // Re-query after each projection. Two close faces can oppose each other,
+    // so cap the accumulated correction as well as the number of passes.
+    let budget = recovery;
+    for (let pass = 0; pass < 4 && budget > 0; pass++) {
+      const hit = supports(0)
+        .filter((s) => s.gap < -1e-5)
+        .sort((a, b) => a.gap - b.gap)[0];
+      if (!hit) break;
+      const distance = Math.min(budget, cast.skin - hit.gap);
+      p = add(p, scale(hit.normal, distance));
+      budget -= distance;
+    }
+  }
+  const carried = [0, 0, 0];
+  function carry() {
+    // Use the point under the character, not the platform's center velocity.
+    // The normal follows the surface. Each tangential component is added once,
+    // even if the next cast encounters a second face of the same platform.
+    for (const { body, point, normal } of supports(
+      cast.skin + prediction + COLLISION_DEFAULTS.tolerance
+    )) {
+      const type = getBodyType(world, body);
+      if (type !== 'kinematic-position' && type !== 'kinematic-velocity') continue;
+      const v =
+        type === 'kinematic-position'
+          ? getKinematicMotion(world, body, point).pointVelocity!
+          : velocityAtPoint(world, body, point);
+      const move = scale(world.dims === 2 ? [...v, 0] : v, platformDt);
+      const normalMove = dot(move, normal);
+      delta = add(delta, scale(normal, normalMove - dot(delta, normal)));
+      const tangent = sub(move, scale(normal, normalMove));
+      for (let j = 0; j < 3; j++) {
+        if (Math.abs(tangent[j]!) > Math.abs(carried[j]!)) {
+          delta[j] = delta[j]! + tangent[j]! - carried[j]!;
+          carried[j] = tangent[j]!;
+        }
+      }
+    }
+    if (!delta.every(Number.isFinite)) throw new RangeError('non-finite platform movement');
+  }
 
   function climb(hit: ShapeHit, rest: number[], vertical: number[]) {
     if (
@@ -220,6 +275,7 @@ export function moveCharacter(
       if (alignment > COLLISION_DEFAULTS.tolerance)
         supportProbe = Math.max(supportProbe, nudge / alignment + COLLISION_DEFAULTS.tolerance);
     }
+    if (platformDt) carry();
     if (length(delta) < 1e-9) break;
   }
   if (!jumping) {
@@ -240,6 +296,11 @@ export function moveCharacter(
       p = add(p, scale(down, hit.fraction));
       record(hit, down);
     }
+  }
+  if (prediction) {
+    const faces = supports(cast.skin + prediction);
+    supported = faces.some((s) => dot(s.normal, up) >= 1e-3);
+    grounded = faces.some((s) => dot(s.normal, up) >= Math.max(walkable, 1e-3));
   }
   return { position: trim(p), translation: trim(sub(p, start)), grounded, supported, hits };
 }

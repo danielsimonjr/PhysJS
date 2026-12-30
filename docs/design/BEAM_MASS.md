@@ -18,7 +18,7 @@ massInertia: [0.00125, 0.0025]
 ```
 
 - Measure the mass center in metres along local Y and Z from the node line. The default is [0, 0]. The [elastic and shear centers](TAPERED_BEAMS.md) can be different.
-- Supply positive principal moments of inertia **about the mass center**, per unit reference length in kg m. Use Y then Z. Their sum is the polar inertia about X. The defaults are density times `iy` and `iz`. PhysJS applies the parallel-axis theorem during assembly.
+- Supply positive diagonal moments of inertia **about the mass center**, per unit reference length in kg m. Use mass-axis Y then Z. Their sum is the polar inertia about X. The defaults are density times `iy` and `iz`. PhysJS applies the parallel-axis theorem during assembly.
 - For a [tapered member](TAPERED_BEAMS.md), supply overrides at B in `endSection`. The mass per length, two centroidal line inertias and two offset coordinates vary linearly. If A has an explicit `massInertia`, B inherits it unless overridden. Otherwise each end derives its inertias from that end's density and area moments.
 - A prismatic member with `massCenter` or `massInertia` and no `shearRigidity` uses Rayleigh beam kinematics, with shear-rigid bending and rotary inertia. Taper and elastic or shear offsets require `shearRigidity`. Existing Euler–Bernoulli members without these new fields retain their previous mass model.
 
@@ -106,4 +106,4 @@ These are smooth free-spin convergence results. The tests also cover a moving-gr
 
 ## Limits
 
-The principal mass axes stay parallel to the local section axes. There is no independent section-axis angle or input for an intrinsic product of inertia. The spatial model has full coupling within a node and lumped inertia between nodes. Use member refinement for short waves and strong taper. Excessive offsets relative to a vanishing centroidal inertia can lose positive definiteness in floating point. The spatial constructor checks the centroidal factorization. The [limitations of the underlying beam law](TAPERED_BEAMS.md#limits) still apply.
+Use [massAngle and massProduct](BEAM_AXES.md) to orient the centroidal inertia independently of the elastic section and supply a signed product of inertia. The spatial model has full coupling within a node and lumped inertia between nodes. Use member refinement for short waves and strong taper. Excessive offsets relative to a vanishing centroidal inertia can lose positive definiteness in floating point. The spatial constructor checks the centroidal factorization. The [limitations of the underlying beam law](TAPERED_BEAMS.md#limits) still apply.

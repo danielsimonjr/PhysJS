@@ -21,6 +21,7 @@ import { validateSoilLoads, type Soil } from './soil';
 import { getBodyType } from './world/bodies';
 import { decodeEnvelope, encodeEnvelope, restore, snapshot } from './world/snapshot';
 import { getShellTireState, setShellTireState, type ShellTireState } from './shell-tire';
+import { resolveMachines, bindMachine } from './hydraulic-machine';
 import { checkRail } from './hydraulic-rail';
 import { hydraulicResponse, type HydraulicState, type HydraulicRailState } from './hydraulics';
 
@@ -398,7 +399,10 @@ export function snapshotScenario(scene: LoadedScenario): ArrayBuffer {
   const rail = scene.hydraulicRail;
   if (rail?.options !== scene.scenario.hydraulicRail?.options)
     throw new RangeError('checkpoint hydraulic rail changed');
-  if (rail) checkRail([...scene.hydraulics.values()], rail);
+  const machines = resolveMachines(scene.joints, scene.scenario.hydraulicMachines);
+  for (const m of machines) bindMachine(scene.world, m, false);
+  if (rail?.options.hose && !rail.state.hose) throw new RangeError('missing hydraulic hose state');
+  if (rail) checkRail([...scene.hydraulics.values()], rail, machines.length);
   const shellTires = tireStates(scene);
   const fluid = fluidState(scene);
   const controllers = new Map<string, State>();
@@ -444,10 +448,18 @@ export function restoreScenario(data: ArrayBuffer | Uint8Array): LoadedScenario 
     throw new RangeError('checkpoint hydraulic rail mismatch');
   if (scene.hydraulicRail) {
     const rail = scene.hydraulicRail;
-    checkRail([...scene.hydraulics.values()], {
-      options: rail.options,
-      state: saved.hydraulicRail!,
-    });
+    if (rail.options.hose && !saved.hydraulicRail?.hose)
+      throw new RangeError('missing hydraulic hose state');
+    const machines = resolveMachines(scene.joints, scene.scenario.hydraulicMachines);
+    for (const m of machines) bindMachine(scene.world, m, false);
+    checkRail(
+      [...scene.hydraulics.values()],
+      {
+        options: rail.options,
+        state: saved.hydraulicRail!,
+      },
+      machines.length
+    );
     rail.state = saved.hydraulicRail!;
   }
   if (saved.shellTires === undefined && scene.shellTires.size)

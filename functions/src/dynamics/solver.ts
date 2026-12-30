@@ -24,6 +24,7 @@ import {
   vec3Scale,
   vec3Add,
 } from '@danielsimonjr/mathts-functions';
+import type { RetainedPairs } from '../collision/broadphase';
 import {
   BODY_FIELDS,
   COMBINE_RULES,
@@ -504,12 +505,15 @@ export interface JointResponse {
   readonly hertz: number;
   readonly dampingRatio: number;
 }
+export const allocatedContacts = Symbol('Box3D contact lifetimes');
 export const normalizedRotation = Symbol('normalized Euler rotation');
 export const cachedConstraintInertia = Symbol('cached world inverse inertia');
 /** Internal contact pass for grouped mesh faces and convex manifolds. */
 export const mixContactPatches = Symbol('mix contact patches');
 /** Callbacks for the phases of a simulation step. */
 export interface StepHooks extends PairHooks {
+  /** Padded spatial pairs present before applying joint exclusions. */
+  readonly [allocatedContacts]?: (world: World) => RetainedPairs;
   /** Advance native Box orientations with a normalized Euler increment. */
   readonly [normalizedRotation]?: {
     readonly maxSpeed: number;

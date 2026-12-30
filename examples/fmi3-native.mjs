@@ -69,6 +69,11 @@ function definitions(model, exchange, eventModeUsed) {
     add('Set' + name, [P, N, P, N]);
   }
   for (const action of ['Get', 'Set']) add(action + 'Binary', [P, N, P, P, N]);
+  for (const type of ['Directional', 'Adjoint']) {
+    if (model['provides' + type + 'Derivatives'])
+      add('Get' + type + 'Derivative', [P, N, P, N, P, N, P, N]);
+  }
+  if (model.maxOutputDerivativeOrder) add('GetOutputDerivatives', [P, N, P, P, N]);
   if (model.serializedState) stateSymbols(add, 3);
   return defs;
 }
@@ -256,6 +261,33 @@ export function openFmi3Library(
     const suffix = name.replace('UInt', 'Uint');
     instance['get' + suffix] = (r, n = r.length) => get(name, r, new ArrayType(n));
     instance['set' + suffix] = (r, v) => set(name, r, v);
+  }
+  for (const type of ['Directional', 'Adjoint']) {
+    if (!model['provides' + type + 'Derivatives']) continue;
+    instance['get' + type + 'Derivative'] = (unknowns, knowns, seed, n) => {
+      const out = new Float64Array(n ?? (type === 'Directional' ? unknowns : knowns).length);
+      call(
+        'Get' + type + 'Derivative',
+        unknowns,
+        unknowns.length,
+        knowns,
+        knowns.length,
+        seed,
+        seed.length,
+        out,
+        out.length
+      );
+      return out;
+    };
+  }
+  if (model.maxOutputDerivativeOrder) {
+    instance.getOutputDerivatives = (requests, n = requests.length) => {
+      const refs = Uint32Array.from(requests, ([ref]) => ref);
+      const orders = Int32Array.from(requests, ([, order]) => order);
+      const out = new Float64Array(n);
+      call('GetOutputDerivatives', refs, refs.length, orders, out, out.length);
+      return out;
+    };
   }
   function vector(name, n) {
     const data = new Float64Array(n);

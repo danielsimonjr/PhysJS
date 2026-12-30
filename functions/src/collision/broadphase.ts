@@ -111,7 +111,8 @@ export function sweepAndPrune(
   world: World,
   margin: number,
   extra?: ReadonlySet<BodyHandle>,
-  predict = false
+  predict = false,
+  held?: RetainedPairs
 ): [ColliderHandle, ColliderHandle][] {
   const { byHandle } = world.colliders;
   const known = new Set(world.broadphase.order);
@@ -148,7 +149,7 @@ export function sweepAndPrune(
     for (const a of active) {
       if (
         aabbOverlap(boxes.get(a)!, box) &&
-        eligiblePair(world, byHandle.get(a)!, byHandle.get(h)!, extra)
+        eligiblePair(world, byHandle.get(a)!, byHandle.get(h)!, extra, held?.policy(a, h))
       )
         pairs.push(a < h ? [a, h] : [h, a]);
     }
@@ -158,6 +159,10 @@ export function sweepAndPrune(
   return pairs.sort(compare);
 }
 
+export interface RetainedPairs {
+  policy(a: ColliderHandle, b: ColliderHandle): boolean | undefined;
+  allocation(): NonNullable<NonNullable<World['solver']['box3D']>['allocated']>;
+}
 type Pair = [ColliderHandle, ColliderHandle];
 const compare = (p: Pair, q: Pair) => p[0] - q[0] || p[1] - q[1];
 /** Reduced-coordinate links have prescribed collision proxies and a separate
@@ -171,7 +176,8 @@ export function eligiblePair(
   world: World,
   a: ColliderRecord,
   b: ColliderRecord,
-  extra?: ReadonlySet<BodyHandle>
+  extra?: ReadonlySet<BodyHandle>,
+  policy?: boolean
 ) {
   return (
     a.body !== b.body &&
@@ -179,7 +185,7 @@ export function eligiblePair(
     (a.activeCollisionTypes !== undefined || b.activeCollisionTypes !== undefined
       ? acceptsBodyTypes(world, a, b)
       : initiator(world, a, extra) || initiator(world, b, extra)) &&
-    !jointExcludes(world, a.body, b.body)
+    (policy ?? !jointExcludes(world, a.body, b.body))
   );
 }
 
@@ -224,7 +230,8 @@ export function treePairs(
   world: World,
   margin: number,
   extra?: ReadonlySet<BodyHandle>,
-  predict = false
+  predict = false,
+  held?: RetainedPairs
 ): Pair[] {
   const { byHandle } = world.colliders;
   let cache = caches.get(world);
@@ -261,7 +268,7 @@ export function treePairs(
     const a = byHandle.get(h)!;
     for (const other of tree.query(box, a.collisionGroups?.filter)) {
       if (other === h || (other < h && active.has(other))) continue;
-      if (eligiblePair(world, a, byHandle.get(other)!, extra))
+      if (eligiblePair(world, a, byHandle.get(other)!, extra, held?.policy(h, other)))
         result.push(other < h ? [other, h] : [h, other]);
     }
   }

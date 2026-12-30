@@ -26,6 +26,7 @@ import {
   directionToWorld,
 } from '../collision/pose';
 import { add, cross, dot, length, sub, unit } from '../collision/vector';
+import { editBoxConnection, removeBoxConnection } from '../dynamics/box-topology';
 import { readColumn } from '../world/storage';
 import {
   param,
@@ -114,6 +115,7 @@ function breaking(descriptor: JointDescriptor) {
  *
  * The joint holds what its `JOINT_TYPES` row locks, from the poses at this
  * call. Unless `collideConnected` is true the two bodies stop colliding.
+ * Box3D ordered steps preserve existing broadphase pairs on creation.
  */
 export function addJoint(world: World, descriptor: JointDescriptor): JointHandle {
   const record = buildJointRecord(world, descriptor);
@@ -302,6 +304,7 @@ export function removeJoint(world: World, handle: JointHandle): void {
   const record = world.joints.byHandle.get(handle);
   if (record === undefined)
     throw new RangeError(`joint handle ${handle} is not live in this world`);
+  removeBoxConnection(world, handle, record);
   world.joints.byHandle.delete(handle);
   detachCouplings(world);
   for (const body of [record.bodyA, record.bodyB]) {
@@ -377,9 +380,24 @@ function driveRow(joint: JointRecord) {
 
 /** Replace the joint record for an existing handle. */
 export function replaceJoint(world: World, handle: JointHandle, joint: JointRecord) {
+  editBoxConnection(world, handle, joint, world.joints.byHandle.get(handle));
   world.joints.byHandle.set(handle, joint);
   wakeSlot(world, requireSlot(world.bodies, joint.bodyA));
   wakeSlot(world, requireSlot(world.bodies, joint.bodyB));
+}
+
+/** Allow or suppress contacts between the connected bodies. A different
+ * excluding joint can still block the pair. Wakes both bodies on a change. */
+export function setJointCollideConnected(
+  world: World,
+  handle: JointHandle,
+  collideConnected: boolean
+): void {
+  const joint = liveJoint(world, handle);
+  if (typeof collideConnected !== 'boolean')
+    throw new TypeError('collideConnected must be a boolean');
+  if (joint.collideConnected !== collideConnected)
+    replaceJoint(world, handle, { ...joint, collideConnected });
 }
 
 /** Change a generic joint's locked axes without changing its reference pose. */
@@ -827,7 +845,10 @@ export function getJointReaction(
 /** Removes every joint attached to `body` (used by `removeBody`). */
 export function removeBodyJoints(world: World, body: BodyHandle): void {
   for (const [handle, joint] of world.joints.byHandle) {
-    if (joint.bodyA === body || joint.bodyB === body) world.joints.byHandle.delete(handle);
+    if (joint.bodyA === body || joint.bodyB === body) {
+      removeBoxConnection(world, handle, joint, true);
+      world.joints.byHandle.delete(handle);
+    }
   }
   detachCouplings(world);
 }

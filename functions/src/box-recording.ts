@@ -2,7 +2,12 @@
 import { proxyDiscovery, type BoxProxyState } from './box-proxies';
 export type { BoxProxy, BoxProxyState } from './box-proxies';
 import { boxPatchMixer } from './box-patch';
-import { normalizedRotation, cachedConstraintInertia, mixContactPatches } from './dynamics/solver';
+import {
+  allocatedContacts,
+  normalizedRotation,
+  cachedConstraintInertia,
+  mixContactPatches,
+} from './dynamics/solver';
 import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
 import { quaternionConjugate, quaternionMultiply } from '@danielsimonjr/mathts-functions';
 import { getBodySolverOptions, setBodySolverOptions } from './world/body-solver';
@@ -17,7 +22,7 @@ import {
   type BoxShapeFilter,
   type BoxCustomFilter,
 } from './box-filters';
-import { BoxContactEvents, type BoxContactState } from './box-contact-events';
+import { orderedContacts, BoxContactEvents, type BoxContactState } from './box-contact-events';
 import { BoxEvents, type BoxSubscriptions } from './box-events';
 import { sweepPass, type SweepPass } from './collision/contact-simplex';
 import { deferredSweeps } from './box-continuous';
@@ -50,7 +55,7 @@ import {
   getRotation,
   isBodyEnabled,
   removeBody,
-  setBodyEnabled,
+  changeBodyEnabled,
   setAngularVelocity,
   setLinearVelocity,
   setPosition,
@@ -775,7 +780,8 @@ function bodyCommand(
   body: BodyHandle,
   op: number,
   r: Payload,
-  hitSpeedThreshold: number
+  hitSpeedThreshold: number,
+  mixed: boolean
 ) {
   const planar = world.dims === 2;
   const slot = requireSlot(world.bodies, body);
@@ -787,7 +793,7 @@ function bodyCommand(
     if (next === enabled) return;
     // Box discards its velocity state on disable and creates a zero
     // state on enable. The simulation record retains pending loads.
-    setBodyEnabled(world, body, next);
+    changeBodyEnabled(world, body, next, mixed);
     fields.linearVelocity.fill(0, 3 * slot, 3 * slot + 3);
     fields.angularVelocity.fill(0, 3 * slot, 3 * slot + 3);
     return;
@@ -1023,7 +1029,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   const advance = options.advance ?? step;
   const patches = world.dims === 3 ? boxPatchMixer(shapeFilters, surfaces, mixed) : undefined;
   const substep: typeof step = (destination, dt) => {
-    if (destination === world && contacts) events.prepare(afterFrame + 1);
+    if (destination === world && (contacts || mixed)) events.prepare(afterFrame + 1, mixed);
     if (!mixed || passes === 1) masses.inertia.beforeSubstep(destination, dt);
     advance(destination, dt, {
       ...control.hooks(options.useContactDefaults, mixed ? passes : undefined),
@@ -1032,6 +1038,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       }),
       ...(masses.inertia.pending.size && { [cachedConstraintInertia]: masses.inertia.pending }),
       ...events.hooks(),
+      ...(mixed && {
+        [allocatedContacts]: (current: World) =>
+          contacts ?? orderedContacts(current, shapeParts, surfaces, accepts),
+      }),
       ...(patches && { [mixContactPatches]: patches }),
       ...joints.hooks(
         mixed || options.weldSolver === 'box',
@@ -1048,6 +1058,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       ),
     });
     if (destination === world) {
+      if (mixed) joints.disabledReactions(passes / dt);
       events.commit(afterFrame + 1, frameSensors);
       joints.report(afterFrame + 1, mixed);
     }
@@ -1304,7 +1315,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
             (proxies || contacts) && (op === 0x22 || op === disable || op === disable + 1)
               ? [isBodyEnabled(world, body), getBodyType(world, body)]
               : undefined;
-          bodyCommand(masses, world, body, op, r, hitSpeedThreshold);
+          bodyCommand(masses, world, body, op, r, hitSpeedThreshold, mixed);
           if (
             previous &&
             (previous[0] !== isBodyEnabled(world, body) || previous[1] !== getBodyType(world, body))

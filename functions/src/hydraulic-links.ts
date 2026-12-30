@@ -131,19 +131,23 @@ export interface ChamberEquation {
   valve: Orifice;
   /** An inlet spool can expose both reservoirs in one reversal step. */
   drain?: { head: number; port: Orifice };
+  /** Off-diagonal term retained after eliminating a delivery hose. */
+  peer?: { node: number; reference: number; conductance: number };
   relief: { threshold: number; conductance: number } | undefined;
 }
 
 export function solveLinks(
   nodes: ChamberEquation[],
-  edges: Edge[]
+  edges: Edge[],
+  hasRail = false
 ): {
   p: number[];
   inflows: number[];
   links: HydraulicLinkReport[];
 } {
   const initialPressures = nodes.map((n) => n.isolated);
-  if (!edges.length) return { p: initialPressures, inflows: nodes.map(() => 0), links: [] };
+  if (!edges.length && !hasRail)
+    return { p: initialPressures, inflows: nodes.map(() => 0), links: [] };
   // Write the backward Euler residuals as *volume rates*. An open edge adds
   // its differential conductance to both diagonals and the negative of that
   // conductance to both off-diagonals. Storage makes the system definite even
@@ -151,7 +155,7 @@ export function solveLinks(
   function evaluate(p: number[]) {
     const jacobian = nodes.map(() => new Array<number>(nodes.length).fill(0));
     const inflows = p.map(() => 0);
-    const terms = nodes.map(({ base, factor, head, valve, drain, relief }, i) => {
+    const terms = nodes.map(({ base, factor, head, valve, drain, relief, peer }, i) => {
       const pressure = p[i]!,
         dp = pressure - head;
       const open = relief && pressure > relief.threshold;
@@ -166,6 +170,12 @@ export function solveLinks(
         (Math.abs(pressure) + Math.abs(base)) / factor +
         derivative * (Math.abs(pressure) + Math.abs(head)) +
         vent * Math.abs(pressure);
+      if (peer) {
+        const other = p[peer.node]!;
+        jacobian[i]![peer.node]! -= peer.conductance;
+        residual -= peer.conductance * (other - peer.reference);
+        scale += peer.conductance * (Math.abs(other) + Math.abs(peer.reference));
+      }
       if (drain) {
         const drop = pressure - drain.head;
         const gain = slope(drop, drain.port);
@@ -208,10 +218,13 @@ export function solveLinks(
     if (k >= 32) throw new RangeError('hydraulic link iteration limit exceeded');
     // Scale each row by the local pressure response before the dense solve.
     const d = current.jacobian.map((r, i) => r[i]!);
-    const correction = lusolve(
-      current.jacobian.map((r, i) => r.map((x) => x / d[i]!)),
-      current.residuals.map((r, i) => r / d[i]!)
-    ) as number[][];
+    const correction =
+      nodes.length === 1
+        ? [[current.residuals[0]! / d[0]!]]
+        : (lusolve(
+            current.jacobian.map((r, i) => r.map((x) => x / d[i]!)),
+            current.residuals.map((r, i) => r / d[i]!)
+          ) as number[][]);
     // Along the Newton direction the derivative of the convex pressure
     // potential increases monotonically. Limit the overshoot, especially
     // when several restrictions reverse across the square-root branch.

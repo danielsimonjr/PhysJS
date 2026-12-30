@@ -1,3 +1,4 @@
+import { overflow } from './dynamics/box-topology';
 import { compoundEventBounds, type BoxContactState } from './box-contact-events';
 import type { BoxProxy, BoxProxyState } from './box-proxies';
 /** Import the initial world embedded in a native Box recording. Layouts are deliberately
@@ -772,7 +773,8 @@ function checkLinks(
   r: Image,
   bodies: Map<number, BodyHandle>,
   start: number,
-  data: ReturnType<typeof tail>
+  data: ReturnType<typeof tail>,
+  attachments?: Map<BodyHandle, number[]>
 ) {
   const chains = new Map(data.chainRows.map((row) => [row.index, row]));
   const { jointRows } = data;
@@ -785,6 +787,7 @@ function checkLinks(
       chains.delete(chain);
       chain = row.next;
     }
+    const order = attachments ? ([] as number[]) : undefined;
     let key = r.i32(body + 36),
       prior = -1,
       count = 0;
@@ -799,11 +802,15 @@ function checkLinks(
         r.i32(edge + 4) !== prior
       )
         throw new RangeError('invalid body joint list');
+      order?.push(joint);
       prior = key;
       key = r.i32(edge + 8);
       count++;
     }
     if (count !== r.i32(body + 40)) throw new RangeError('invalid attached joint count');
+    // Slot reuse can put a newer attachment in a lower numbered slot.
+    if (order?.some((id, n) => n > 0 && id > order[n - 1]!))
+      attachments!.set(bodies.get(i)!, order);
     seen += count;
   }
   if (chains.size || seen !== 2 * data.liveJoints) throw new RangeError('unclaimed chain or joint');
@@ -821,7 +828,8 @@ function restoreJoints(
   sets: ReturnType<typeof solverSets>,
   data: ReturnType<typeof tail>,
   inverseSubstep?: number,
-  graphColors?: Map<string, number>
+  graphColors?: Map<string, number>,
+  overflowJoints?: JointHandle[]
 ) {
   const { jointRows, colors } = data;
   const total =
@@ -857,6 +865,7 @@ function restoreJoints(
     const id = storedId(worldIndex, i, r.u16(row + 64));
     const handle = (world.joints.next + jointState.size) as JointHandle;
     if (set === 2) graphColors?.set('j' + handle, color);
+    if (set === 2 && color === overflow && overflowJoints) overflowJoints[local] = handle;
     jointState.set(id, {
       handle,
       bodyA,
@@ -987,7 +996,7 @@ function restore(
   const { shapes, sensors, segments, explosionScales, subscriptions, nativeFilters, proxySlots } =
     readShapes(r, shapePool, worldIndex, registry, config.hitSpeedThreshold);
   const planarBounds = r.planar ? r.array(16, shapePool.size).start : undefined;
-  const trackSubscriptions = contactSubscriptions === 'creation';
+  const trackSubscriptions = contactSubscriptions === 'creation' || constraintOrder === 'box';
   const data = tail(r, contactPool, jointPool, chainPool, islandPool, sensors, trackSubscriptions);
   const shapeIds = new Map(
     [...shapes].map(
@@ -1058,8 +1067,10 @@ function restore(
   const shapeFilters = new Map<ColliderHandle, BoxShapeFilter>();
   for (const [id, handles] of shapeParts)
     for (const h of handles) shapeFilters.set(h, nativeFilters.get(id)!);
-  checkLinks(r, bodySlots, rows.start, data);
   const graphColors = constraintOrder === 'box' ? new Map<string, number>() : undefined;
+  const attachments = graphColors ? new Map<BodyHandle, number[]>() : undefined;
+  checkLinks(r, bodySlots, rows.start, data, attachments);
+  const overflowJoints: JointHandle[] = [];
   const jointData = restoreJoints(
     r,
     world,
@@ -1070,8 +1081,10 @@ function restore(
     sets,
     data,
     weldSolver === 'box' || graphColors ? config.inverseSubstep : undefined,
-    graphColors
+    graphColors,
+    overflowJoints
   );
+  const meshPairs = new Map<string, readonly [ColliderHandle, ColliderHandle]>();
   const pairs = restoreContacts(
     r,
     world,
@@ -1083,9 +1096,10 @@ function restore(
     shapePool.size,
     bodyFrames,
     trackSubscriptions,
-    graphColors
+    graphColors,
+    meshPairs
   );
-  if (graphColors?.size)
+  if (graphColors)
     world.solver[r.planar ? 'box2D' : 'box3D'] = {
       step: world.steps,
       colors: graphColors,
@@ -1098,6 +1112,21 @@ function restore(
         bounds: contactBounds(r, world, planarBounds, proxyState, shapeIds, shapeParts),
       }
     : undefined;
+  const graph = world.solver.box2D ?? world.solver.box3D;
+  if (graph && overflowJoints.length) graph.overflowJoints = overflowJoints;
+  if (graph && attachments?.size) {
+    const ids = new Map<number, JointHandle>();
+    for (const [key, h] of jointData.joints) ids.set(Number(key >> 32n) - 1, h);
+    graph.attachments = new Map(
+      [...attachments].map(([body, slots]) => [body, slots.map((slot) => ids.get(slot)!)])
+    );
+  }
+  if (contactState && graph)
+    graph.allocated = {
+      bounds: structuredClone(contactState.bounds),
+      pairs: contactState.pairs.map(({ colliderA, colliderB }) => ({ colliderA, colliderB })),
+    };
+  if (meshPairs.size && world.solver.box3D) world.solver.box3D.meshPairs = meshPairs;
   // Geometry edits, especially chain insertion, can wake neighbouring bodies.
   // Apply the original sleep state once all topology has been installed.
   for (const { slot, timer, asleep } of sleepStates) {
@@ -1120,7 +1149,8 @@ function restore(
     shapeParts,
     surfaces,
     ...(proxyState && { proxyState }),
-    ...(contactState && { contactState, contactSubscriptions: 'creation' as const }),
+    ...(contactSubscriptions === 'creation' &&
+      contactState && { contactState, contactSubscriptions: 'creation' as const }),
     shapes: new Map([...shapeParts].map(([key, value]) => [key, value[0]!] as const)),
     explosionScales,
     subscriptions,

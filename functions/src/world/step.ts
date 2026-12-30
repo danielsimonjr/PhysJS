@@ -31,6 +31,7 @@ import { SAMPLE_LAYOUT, loadSample } from '../dynamics/sample';
 import { updateSleep, wakeTouched } from '../dynamics/sleep';
 import {
   prepareConstraints,
+  allocatedContacts,
   normalizedRotation,
   cachedConstraintInertia,
   mixContactPatches,
@@ -241,7 +242,7 @@ export function beginDetection(
     initiators,
     true,
     undefined,
-    { hooks }
+    { hooks, held: hooks?.[allocatedContacts]?.(world) }
   );
   return { start, plan };
 }
@@ -427,6 +428,8 @@ export function beginStep(
       move();
     }
     solve.finish();
+    const graph = world.solver.box2D ?? world.solver.box3D;
+    if (detection.allocated && graph) graph.allocated = detection.allocated;
     if (frame) frame.record(solve.batch.points);
     else queueContactReports(world, solve.batch.points, dt);
     if (!relax) move();

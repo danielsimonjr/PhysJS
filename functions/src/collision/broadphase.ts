@@ -51,6 +51,25 @@ export function colliderAabb(world: World, collider: ColliderRecord, margin = 0)
   const pose = colliderPose(world, collider);
   const shape = collider.shape;
   if (isHalfSpace(shape)) return halfSpaceBounds(shape, pose, margin);
+  if (shape.type === 'triangle') {
+    // A triangle's centroid rarely bisects its AABB. Project its three
+    // vertices directly to avoid enlarging a mesh by up to a third.
+    const min: [number, number, number] = [0, 0, 0],
+      max: [number, number, number] = [0, 0, 0];
+    for (let i = 0; i < 3; i++) {
+      const axis = pose.matrix[i]!;
+      let lo = Infinity,
+        hi = -Infinity;
+      for (const p of shape.vertices) {
+        const x = axis[0]! * p[0]! + axis[1]! * p[1]! + axis[2]! * p[2]!;
+        lo = Math.min(lo, x);
+        hi = Math.max(hi, x);
+      }
+      min[i] = pose.position[i]! + lo - margin;
+      max[i] = pose.position[i]! + hi + margin;
+    }
+    return { min, max };
+  }
   const kernel = kernelOf(shape);
   if ('borderRadius' in shape) {
     // Project the core onto each world axis before growing by the isotropic

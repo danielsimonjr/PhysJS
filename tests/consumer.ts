@@ -3,6 +3,10 @@
 import {
   addBody,
   addJoint,
+  importUrdf,
+  parseUrdfStl,
+  type UrdfNode,
+  urdfLinkPose,
   applyScenarioHydraulic,
   createWasmStepper,
   decomposePolygon,
@@ -145,4 +149,18 @@ export function nativePose(bytes: Uint8Array, key: bigint) {
   const frame = replayBoxRecording(bytes, { integrator: 'angular-momentum' });
   const h = frame.bodies.get(key);
   return h === undefined ? undefined : getBoxBodyPose(frame.world, h, frame.bodyFrames);
+}
+
+export function loadRobot(documentElement: UrdfNode, meshes: ReadonlyMap<string, Uint8Array>) {
+  const robot = importUrdf(
+    { documentElement },
+    {
+      resolveMesh(filename) {
+        const bytes = meshes.get(filename);
+        if (!bytes) throw new Error('missing mesh');
+        return { ...parseUrdfStl(bytes), mode: 'convexHull' };
+      },
+    }
+  );
+  return urdfLinkPose(robot, robot.root);
 }

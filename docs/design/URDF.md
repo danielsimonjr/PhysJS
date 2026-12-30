@@ -17,24 +17,66 @@ XML parsing belongs to the caller. In other environments provide a compatible do
 
 ## Coordinate and inertia conventions
 
-- Link names become instance and body keys. Joint names become joint keys. The importer resolves a single connected tree independently of element order. Each joint starts at zero displacement.
+- Physical link names become instance and body keys. Joint names become joint keys for simulated joints. The importer resolves a single connected tree independently of element order. Each joint starts at zero displacement.
 - Lengths are metres, masses are kilograms and angles are radians. The importer retains authored coordinates. Gravity defaults to MathTS standard gravity along negative Z. Override with `{ gravity: [gx, gy, gz] }`.
 - Origins use XYZ translation and fixed-axis roll, pitch and yaw. Joint axes are specified in the joint frame. The default axis is local +X.
-- The root is static by default. Pass `{ fixedBase: false }` for a floating base. Each dynamic link needs positive mass and a valid positive-definite symmetric inertia tensor about its centre of mass. MathTS diagonalizes the tensor, and the importer transforms each collider and joint into the corresponding principal frame.
+- The root is static by default. Pass `{ fixedBase: false }` for a floating base. Place either kind of base with `rootPose: { position: [x, y, z], rotation: [w, x, y, z] }`. The importer normalizes the quaternion. Each dynamic link needs positive mass and a valid positive-definite symmetric inertia tensor about its centre of mass. MathTS diagonalizes the tensor, and the importer transforms each collider and joint into the corresponding principal frame.
 - Use `urdfLinkPose(robot, name)` to recover the authored frame from the current principal body pose. The returned position is in world coordinates and its rotation is a wxyz quaternion. `robot.linkFrames` holds the fixed local offsets for rendering. PhysJS derives no mass from imported collision geometry.
 
 ## Coverage
 
 | URDF input | PhysJS representation |
 | --- | --- |
-| Fixed | Fixed joint |
-| Revolute | Hinge with required lower and upper stops strictly inside ±π |
-| Continuous | Hinge without angular stops |
+| Fixed | Fixed joint for a link with inertia. Weld a massless link to its nearest physical ancestor. |
+| Floating | Unconstrained six-axis joint, with collision between the connected bodies enabled |
+| Planar | Two translations and rotation about the specified normal. Set `planarMode: 'pointPlane'` to constrain a point on the parent to a plane carried by the child, as in Chrono 10. |
+| Revolute | Hinge with required lower and upper stops measured in continuous radians, including multiple turns |
+| Continuous | Hinge with a continuous angle and no stops |
 | Prismatic | Slider with required lower and upper stops |
+| Mesh | Caller-supplied triangles, convex hull, decomposed solid or sphere cloud |
 | Box, sphere | Native solid collider |
 | Capsule extension | Native capsule aligned with the authored local Z axis |
 | Cylinder | Circular cylinder by default. Set `cylinderSides` to request an inscribed polygonal hull. |
 
-Velocity and effort ratings, when present, appear in `robot.ratings` for controllers. The passive solver enforces the position stops. Applications must enforce actuator speed and effort commands. The scenario export contains physics state and joint descriptors. Retain the separate frame and actuator maps for URDF-specific lookup.
+Velocity and effort ratings, when present, appear in `robot.ratings` for controllers. The passive solver enforces the position stops. Applications must enforce actuator speed and effort commands. The scenario export contains physics state and joint descriptors. Retain the separate frame, owner and actuator maps for URDF-specific lookup.
 
-Visuals and materials are ignored. Unsupported constructs such as mesh collision geometry, planar and floating joint elements, mimic joints, joint dynamics, transmissions and simulator-specific extensions raise errors. The importer does not expand Xacro or load a controller.
+The [adapter example](../../examples/adapter.urdf) welds a massless frame to a stationary base. A fixed child with no inertial element or with exactly zero mass and inertia adds its collisions to the ancestor. Use `robot.linkOwners.get(name)` to find the physical instance. `urdfLinkPose` works on either name, even after motion. A physical child of the adapter still has its own body and joint.
+
+## In-memory meshes
+
+The [mesh example](../../examples/mesh.urdf) uses a [triangulated OBJ cube](../../examples/unit-box.obj). Map the exact filename to geometry you already have. The optional second argument to the resolver identifies the authored link. Resolve package URIs and any file access in the application.
+
+```ts
+import { importUrdf, parseUrdfObj, parseUrdfStl } from '@danielsimonjr/physjs';
+
+export function assemble(doc: Document, cube: string, panel: Uint8Array) {
+  return importUrdf(doc, {
+    resolveMesh(filename) {
+      if (filename === 'unit-box.obj') return { ...parseUrdfObj(cube), mode: 'convexHull' };
+      if (filename === 'panel.stl') return parseUrdfStl(panel);
+      throw new Error('Unrecognized mesh ' + filename);
+    },
+  });
+}
+```
+
+`parseUrdfObj` accepts XYZ vertices and triangular faces, including negative relative indices. Texture coordinates, normals and groups do not affect collisions. Triangulate polygonal faces before import. `parseUrdfStl` reads ASCII or binary STL and joins exactly coincident vertices. Alternatively, supply an array of XYZ vertices and flat zero-based index triples directly.
+
+| Mode | Collision geometry |
+| --- | --- |
+| `triangles` (default) | Two-sided surface with one collider per triangle |
+| `convexHull` | One solid enclosing the vertices |
+| `decompose` | Multiple solids for a closed mesh accepted by [decomposeMesh](DECOMPOSITION.md) |
+| `points` | One sphere per vertex. The default `pointRadius` is 0.002 metres. |
+
+By default, scale acts along mesh axes before the collision transform. An odd number of negative factors reverses the winding. The importer translates each part into the principal frame and keeps authored link inertia. JSON and YAML export include all the resolved colliders.
+
+## Reference checks
+
+[Native measurements](../../functions/tests/fixtures/chrono-urdf.json) use [ChParserURDF 10.0.0](https://github.com/projectchrono/chrono/blob/10.0.0/src/chrono_parsers/ChParserURDF.cpp) with urdfdom 6.0.1 and ChSystemNSC. Gravity and sleeping were disabled. A 2 kg tool with unit principal moments starts 1 m along local X, with velocity (1, −2, 3) m/s and spin of 1 rad/s about world Z or X. Tests cover the six joint types and an extra continuous joint on a welded adapter. The joint axis is local Z. Slider and hinge stops are −4.5 and 5.
+
+The [tests](../../functions/tests/urdf.test.ts) compare body and joint counts, positions, velocities, spin and link poses at steps 0, 1 and 60 at 240 Hz. Both steppers agree within 1e-9 per component except for the tilted point-plane case at step 60. There the maximum deviations are 0.043 mm in position, 0.074 mm/s in velocity, 0.000086 rad/s in spin and 0.000014 in quaternion components. A separate test checks the default planar rotation lock. The reduced-coordinate importer accepts fixed, prismatic and hinge joints with a fixed or floating base. Planar and floating joint elements currently require the rigid world.
+
+With the example mesh, Chrono's local collision bounds run from (3, 5, 6) to (4, 6, 7) for both triangles and hulls. Its eight point spheres span −0.002 to 1.002 on each axis. Set `meshPlacement: 'chrono10'` to omit collision mesh scaling and skip the collision origin for point clouds, reproducing these placements. This comparison checks bounds only. Chrono's triangle mesh contact margin, contact manifolds and solver are distinct.
+
+Visuals and materials are ignored. Mimic joints, joint dynamics, transmissions and simulator-specific extensions raise errors. The importer does not expand Xacro or load a controller.

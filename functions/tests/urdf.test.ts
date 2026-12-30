@@ -1,6 +1,21 @@
 import { describe, expect, it } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import measured from './fixtures/chrono-urdf.json';
 import {
   checksum,
+  createUrdfMultibodyScene,
+  getJointCoordinate,
+  createWasmStepper,
+  getLinearVelocity,
+  getAngularVelocity,
+  setLinearVelocity,
+  setAngularVelocity,
+  parseUrdfObj,
+  parseUrdfStl,
+  restoreScenario,
+  snapshotScenario,
+  colliderAabb,
+  type UrdfMesh,
   getJoint,
   getMass,
   getPosition,
@@ -99,7 +114,6 @@ describe('URDF physical model import', () => {
   it('rejects invalid descriptions or unsupported physics rather than silently changing them', () => {
     expect(() => importUrdf(doc(base), { fixedBase: false })).toThrow(/inertial/);
     expect(() => importUrdf(doc(base, arm))).toThrow(/root/);
-    expect(() => importUrdf(doc(base, arm, joint('planar')))).toThrow(/unsupported/);
     expect(() => importUrdf(doc(base, arm, joint('prismatic')))).toThrow(/limit/);
     expect(() =>
       importUrdf(
@@ -116,5 +130,284 @@ describe('URDF physical model import', () => {
     expect(() =>
       importUrdf(doc(el('link', { name: 'base' }, shape('mesh', { filename: 'robot.stl' }))))
     ).toThrow(/mesh/);
+  });
+});
+
+const offset = (xyz: string, yaw = 0) => el('origin', { xyz, rpy: '0 0 ' + yaw });
+const mount = el(
+  'link',
+  { name: 'adapter' },
+  el('collision', {}, offset('0.125 0 0'), el('geometry', {}, el('sphere', { radius: '0.05' })))
+);
+const weld = joint('fixed', 'base', 'adapter', offset('0 1 0', Math.PI / 2));
+function trial(name: string) {
+  const kind = name === 'weld' ? 'continuous' : name;
+  const limits = ['prismatic', 'revolute'].includes(kind)
+    ? [el('limit', { lower: '-4.5', upper: '5', effort: '80', velocity: '12' })]
+    : [];
+  return doc(
+    base,
+    ...(name === 'weld' ? [mount, weld] : []),
+    el(
+      'link',
+      { name: 'tool' },
+      el(
+        'inertial',
+        {},
+        el('mass', { value: '2' }),
+        el('inertia', { ixx: '1', ixy: '0', ixz: '0', iyy: '1', iyz: '0', izz: '1' })
+      )
+    ),
+    joint(
+      kind,
+      name === 'weld' ? 'adapter' : 'base',
+      'tool',
+      offset('1 0 0'),
+      el('axis', { xyz: '0 0 1' }),
+      ...limits
+    )
+  );
+}
+function close(a: number[], b: number[], tolerance = 1e-9) {
+  expect(a).toHaveLength(b.length);
+  for (let i = 0; i < a.length; i++) expect(Math.abs(a[i]! - b[i]!)).toBeLessThan(tolerance);
+}
+describe('ChParserURDF 10.0.0 trajectories at 240 Hz', () => {
+  for (const name of new Set(measured.map((row) => row.name))) {
+    it(name + ' from both initial spins', () => {
+      for (const advance of [step, createWasmStepper()])
+        for (const mode of ['yaw', 'tilt']) {
+          const robot = importUrdf(trial(name), { gravity: [0, 0, 0], planarMode: 'pointPlane' });
+          const { world, bodies, joints } = robot,
+            h = bodies.get('tool')!;
+          setLinearVelocity(world, h, [1, -2, 3]);
+          setAngularVelocity(world, h, mode === 'yaw' ? [0, 0, 1] : [1, 0, 0]);
+          let n = 0;
+          for (const sample of measured.filter((row) => row.name === name && row.mode === mode)) {
+            while (n < sample.steps) {
+              advance(world, 1 / 240);
+              n++;
+            }
+            expect(bodies.size).toBe(sample.bodies);
+            expect(joints.size).toBe(sample.joints);
+            const { position, rotation } = urdfLinkPose(robot, 'tool');
+            const actual = [
+              getPosition(world, h),
+              getLinearVelocity(world, h),
+              getAngularVelocity(world, h),
+              position,
+              rotation,
+            ];
+            const expected = [
+              sample.position,
+              sample.velocity,
+              sample.omega,
+              sample.ref,
+              sample.rotation,
+            ];
+            const tilt = name === 'planar' && mode === 'tilt' && n === 60;
+            const bounds = tilt ? [4.3e-5, 7.4e-5, 8.6e-5, 4.3e-5, 1.4e-5] : [];
+            actual.forEach((a, i) => close(a, expected[i]!, bounds[i]));
+          }
+        }
+    });
+  }
+  it('restricts default planar spin to its local normal and keeps free translation in the plane', () => {
+    const robot = importUrdf(trial('planar'), { gravity: [0, 0, 0] });
+    const { world, bodies } = robot,
+      h = bodies.get('tool')!;
+    setLinearVelocity(world, h, [1, -2, 3]);
+    setAngularVelocity(world, h, [1, 0, 0]);
+    for (let i = 0; i < 60; i++) step(world, 1 / 240);
+    close(getPosition(world, h), [1.25, -0.5, 0]);
+    close(getAngularVelocity(world, h), [0, 0, 0]);
+  });
+});
+
+describe('fixed frames and continuous joint coordinates', () => {
+  it('tracks an inertialess subtree on a freely falling principal frame', () => {
+    const zero = el(
+      'inertial',
+      {},
+      el('mass', { value: '0' }),
+      el('inertia', { ixx: '0', ixy: '0', ixz: '0', iyy: '0', iyz: '0', izz: '0' })
+    );
+    const robot = importUrdf(
+      doc(
+        el('link', { name: 'base' }, inertial('.2')),
+        mount,
+        weld,
+        el('link', { name: 'tip' }, zero),
+        joint('fixed', 'adapter', 'tip', offset('2 0 0'))
+      ),
+      { fixedBase: false, rootPose: { position: [1, 2, 3], rotation: [2, 0, 0, 2] } }
+    );
+    expect(robot.bodies.size).toBe(1);
+    expect(robot.joints.size).toBe(0);
+    expect(robot.linkOwners.get('tip')).toBe('base');
+    close(urdfLinkPose(robot, 'tip').position, [-2, 2, 3]);
+    expect(raycast(robot.world, [-0.125, 2, 4], [0, 0, -1])?.distance).toBeCloseTo(0.95, 10);
+    step(robot.world, 0.1);
+    close(urdfLinkPose(robot, 'tip').position, [-2, 2, 3 - 0.0980665]);
+    expect(() => urdfLinkPose(robot, 'other')).toThrow(/unknown/);
+  });
+  it('keeps a rotated base in the reduced scene with or without a collapsed adapter', () => {
+    for (const name of ['weld', 'revolute']) {
+      const robot = importUrdf(trial(name), {
+        rootPose: { position: [4, 5, 6], rotation: [1, 0, 0, 1] },
+      });
+      const reduced = createUrdfMultibodyScene(robot);
+      close(
+        getPosition(reduced.world, reduced.bodies.get('tool')!),
+        name === 'weld' ? [2, 5, 6] : [4, 6, 6]
+      );
+    }
+  });
+  it('preserves angular winding through a snapshot and stops beyond pi', () => {
+    const robot = importUrdf(trial('revolute'), { gravity: [0, 0, 0] });
+    setAngularVelocity(robot.world, robot.bodies.get('tool')!, [0, 0, 8]);
+    for (let i = 0; i < 120; i++) step(robot.world, 1 / 240);
+    const joint = robot.joints.get('base-tool')!;
+    expect(getJointCoordinate(robot.world, joint).position).toBeCloseTo(4, 8);
+    const copy = restoreScenario(snapshotScenario(robot));
+    for (let i = 0; i < 60; i++) {
+      step(robot.world, 1 / 240);
+      step(copy.world, 1 / 240);
+    }
+    expect(checksum(robot.world)).toBe(checksum(copy.world));
+    expect(getJointCoordinate(robot.world, joint).position).toBeCloseTo(5, 5);
+  });
+  it('validates collapsed edges and physical links before importing', () => {
+    expect(() => importUrdf(doc(base, mount, weld, weld))).toThrow(/duplicate joint/);
+    expect(() => importUrdf(doc(base, mount, joint('floating', 'base', 'adapter')))).toThrow(
+      /inertial/
+    );
+    expect(() =>
+      importUrdf(doc(base), { rootPose: { position: [0, 0, 0], rotation: [0, 0, 0, 0] } })
+    ).toThrow(/orientation/);
+    expect(() => importUrdf(doc(base), { planarMode: 'bad' as 'planar' })).toThrow(/planarMode/);
+    expect(() => importUrdf(doc(base), { meshPlacement: 'bad' as 'urdf' })).toThrow(
+      /meshPlacement/
+    );
+  });
+});
+
+const obj = readFileSync(new URL('../../examples/unit-box.obj', import.meta.url), 'utf8');
+function fixture(scale = '2 3 4') {
+  return doc(
+    el(
+      'link',
+      { name: 'base' },
+      el(
+        'collision',
+        {},
+        offset('4 5 6', Math.PI / 2),
+        el('geometry', {}, el('mesh', { filename: 'unit-box.obj', scale }))
+      )
+    )
+  );
+}
+describe('collision mesh resolver', () => {
+  for (const mode of ['triangles', 'convexHull', 'decompose', 'points'] as const) {
+    it(mode + ' applies the collision origin and signed non-uniform scale', () => {
+      const mesh = { ...parseUrdfObj(obj), mode },
+        indices = mesh.indices.slice();
+      const robot = importUrdf(fixture('-2 3 4'), {
+        resolveMesh: (filename, link) => {
+          expect([filename, link]).toEqual(['unit-box.obj', 'base']);
+          return mesh;
+        },
+      });
+      expect(mesh.indices).toEqual(indices);
+      for (const format of ['json', 'yaml'] as const) {
+        const copy = loadScenario(serializeScenario(robot.scenario, format), format);
+        expect(checksum(copy.world)).toBe(checksum(robot.world));
+        const points = mode === 'points';
+        const origin = points ? [1, 3, 12] : [2, 4.25, 12];
+        expect(raycast(copy.world, origin, [0, 0, -1])?.distance).toBeCloseTo(
+          points ? 1.998 : 2,
+          9
+        );
+      }
+    });
+    if (mode !== 'decompose') {
+      it(mode + ' reproduces ChParserURDF 10.0.0 collision bounds in compatibility mode', () => {
+        const robot = importUrdf(fixture(), {
+          meshPlacement: 'chrono10',
+          resolveMesh: () => ({ ...parseUrdfObj(obj), mode }),
+        });
+        const boxes = Array.from(robot.world.colliders.byHandle.values(), (c) =>
+          colliderAabb(robot.world, c)
+        );
+        const points = mode === 'points';
+        expect(boxes.length).toBe(points ? 8 : mode === 'triangles' ? 12 : 1);
+        close(
+          [0, 1, 2].map((i) => Math.min(...boxes.map((b) => b.min[i]!))),
+          points ? [-0.002, -0.002, -0.002] : [3, 5, 6]
+        );
+        close(
+          [0, 1, 2].map((i) => Math.max(...boxes.map((b) => b.max[i]!))),
+          points ? [1.002, 1.002, 1.002] : [4, 6, 7]
+        );
+      });
+    }
+  }
+  it('accepts negative indices and vertex/UV/normal tuples and rejects malformed inputs', () => {
+    const vertices = 'v 0 0 0\nv 1 0 0\nv 0 1 0\n';
+    expect(parseUrdfObj(vertices + 'f -3//9 2/7 3/1/2 # face').indices).toEqual([0, 1, 2]);
+    for (const tail of ['f 1 2 4', 'f 0 1 2', 'f 1 2 3 4', 'v NaN 0 0', 'f 2/ 1 3', 'l 1 2'])
+      expect(() => parseUrdfObj(vertices + tail)).toThrow();
+    const data = parseUrdfObj(obj);
+    for (const mesh of [
+      { vertices: data.vertices },
+      { ...data, indices: [0, 1, 9] },
+      { ...data, mode: 'bad' },
+      { ...data, mode: 'points', pointRadius: NaN },
+      { ...data, pointRadius: 0.1 },
+    ]) {
+      expect(() => importUrdf(fixture(), { resolveMesh: () => mesh as UrdfMesh })).toThrow();
+    }
+    expect(() => importUrdf(fixture('0 1 1'), { resolveMesh: () => data })).toThrow(/zero/);
+  });
+  it('welds ASCII and binary STL including a solid-prefixed header in a sliced byte view', () => {
+    const vertices = [
+      [0, 0, 0],
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 1, 0],
+      [1, 0, 0],
+      [1, 1, 0],
+    ];
+    const ascii =
+      'solid panel\n' +
+      [0, 3]
+        .map(
+          (i) =>
+            'facet normal 0 0 1\nouter loop\n' +
+            vertices
+              .slice(i, i + 3)
+              .map((p) => 'vertex ' + p.join(' '))
+              .join('\n') +
+            '\nendloop\nendfacet\n'
+        )
+        .join('') +
+      'endsolid';
+    const bytes = new Uint8Array(200).subarray(9, 193);
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    bytes.set(new TextEncoder().encode('solid'));
+    view.setUint32(80, 2, true);
+    vertices.forEach((p, i) =>
+      p.forEach((x, k) =>
+        view.setFloat32(96 + 50 * Math.floor(i / 3) + 12 * (i % 3) + 4 * k, x, true)
+      )
+    );
+    const parsed = parseUrdfStl(ascii);
+    expect(parsed.indices).toEqual([0, 1, 2, 2, 1, 3]);
+    expect(parseUrdfStl(bytes)).toEqual(parsed);
+    expect(parseUrdfStl(new TextEncoder().encode(ascii))).toEqual(parsed);
+    expect(() => parseUrdfStl(bytes.subarray(0, 183))).toThrow();
+    view.setFloat32(96, NaN, true);
+    expect(() => parseUrdfStl(bytes)).toThrow(/vertex/);
+    expect(() => parseUrdfStl(ascii.replace('outer loop', 'outer'))).toThrow(/outer/);
   });
 });

@@ -11,6 +11,7 @@ import { readValue } from '../world/validate';
 import { isHalfSpace } from './half-space';
 import { proximity, type Proximity } from './narrowphase';
 import { makePose } from './pose';
+import { boundaryProjection, type SurfaceProjection } from './projection';
 import { shapeProxy, type Proxy } from './proxy';
 import { blendMotion, rigidMotion, rigidSweep, sample } from './rigid-sweep';
 import { rotationCurve } from './rotation-curve';
@@ -103,6 +104,20 @@ function rotation(dims: number, value?: NumericInput, label = 'rotation') {
   const size = Math.max(...q.map(Math.abs));
   if (!size) throw new RangeError(label + ' must be nonzero');
   return q.map((x) => x / size);
+}
+
+/** Project onto a placed shape boundary without a world. Point and normal
+ * results use world xyz even for planar shapes, like scene projections. */
+export function projectPointOnShape(target: ShapePose, point: NumericInput): SurfaceProjection {
+  validateShape(target.shape);
+  const dims = SHAPES.find((row) => row.type === target.shape.type)!.dims;
+  const pose = makePose(vector(dims, 'position', target.position), rotation(dims, target.rotation));
+  const p = readValue('point', point, { components: dims, rule: 'finite' });
+  return boundaryProjection(
+    copyShape(target.shape),
+    pose,
+    dims === 2 ? PLANAR_VIEWS.vector.lift(p) : p
+  );
 }
 
 function pair(a: ShapePose, b: ShapePose) {

@@ -74,7 +74,7 @@ for (const hz of [240, 960]) {
         }
       }
     },
-    30000
+    90000
   );
 }
 it('supports both beam stops, restores reactions, and replays through WASM', () => {

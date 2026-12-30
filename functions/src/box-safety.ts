@@ -1,6 +1,7 @@
 /** Box2D safety factors gate sweeps against static geometry. Bullets can
  * additionally sweep against kinematic and non-bullet dynamic bodies. */
 import type { BodyHandle, ContactManifold, World } from '@danielsimonjr/physjs-core';
+import { kernelOf } from './collision/shape-kernels';
 import { colliderProxy, findContacts } from './collision/contacts';
 import { bodyPose } from './collision/pose';
 import type { Motion } from './collision/rigid-sweep';
@@ -27,15 +28,23 @@ export function wakeTouching(
   }
 }
 
-export function boxSweeps(world: World, factors: ReadonlyMap<BodyHandle, number>) {
+export function boxExtents(world: World) {
   const extents = new Map<BodyHandle, { min: number; max: number }>();
   for (const c of world.colliders.byHandle.values()) {
     if (!activeCollider(world, c) || c.sensor || getBodyType(world, c.body) !== 'dynamic') continue;
     const p = colliderProxy(world, c),
       points = p.planar;
-    if (!points?.length) continue;
+
     const pivot = bodyPose(world, c.body).position;
     const extent = extents.get(c.body) ?? { min: Infinity, max: 0 };
+    if (!points?.length) {
+      const half = kernelOf(c.shape).halfExtents(c.shape);
+      const min = p.ends || c.shape.type === 'sphere' ? p.radius : Math.min(...half);
+      extent.min = Math.min(extent.min, min);
+      extent.max = Math.max(extent.max, length(sub(p.center, pivot)) + length(half));
+      extents.set(c.body, extent);
+      continue;
+    }
     if (points.length <= 2) extent.min = Math.min(extent.min, p.radius);
     let prev = points.at(-1)!;
     for (const point of points) {
@@ -49,6 +58,11 @@ export function boxSweeps(world: World, factors: ReadonlyMap<BodyHandle, number>
     }
     extents.set(c.body, extent);
   }
+  return extents;
+}
+
+export function boxSweeps(world: World, factors: ReadonlyMap<BodyHandle, number>) {
+  const extents = boxExtents(world);
   const bullet = (body: BodyHandle) => world.solver.bodyOptions?.get(body)?.ccdEnabled;
   function sweeps(a: BodyHandle, b: BodyHandle, motion: Motion) {
     const extent = extents.get(a);

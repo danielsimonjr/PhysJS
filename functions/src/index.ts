@@ -196,7 +196,7 @@ export { applyWind, type WindLoad, type WindOptions } from './box-wind';
 export { setKinematicTarget } from './world/targets';
 export * from './continuum';
 export * from './dynamics/controller';
-export { stepContinuous, type ContinuousOptions } from './world/continuous';
+export { stepContinuous, type ContinuousImpact, type ContinuousOptions } from './world/continuous';
 export * from './world/body-solver';
 export type {
   ContactMaterial,
@@ -272,7 +272,12 @@ export {
   isBodyContactRecyclingEnabled,
 } from './collision/recycle';
 export type { BoxSurface, BoxMixCallback } from './box-material';
-export { inspectBoxRecording, replayBoxCommands, type BoxReplayOptions } from './box-recording';
+export {
+  inspectBoxRecording,
+  replayBoxCommands,
+  type BoxContinuousImpact,
+  type BoxReplayOptions,
+} from './box-recording';
 export {
   boxContactFilter,
   boxQueryFilter,

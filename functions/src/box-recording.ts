@@ -1301,7 +1301,12 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   if (proxies) proxyHistory.set(0, proxies.checkpoint());
   const filterHistory = new Map([[0, new Map(shapeFilters)]]);
   const surfaceHistory = new Map([[0, new Map(surfaces)]]);
-  const initialMass = masses.checkpoint();
+  // Restarts spreading the initial snapshot and a later mass checkpoint
+  // must take their native shape allocation from that same later frame.
+  function massCheckpoint() {
+    return { ...masses.checkpoint(), ...(pool && { shapeSlots: pool.checkpoint() }) };
+  }
+  const initialMass = massCheckpoint();
   const massHistory = new Map([[0, initialMass]]);
   const bodyFrameHistory = new Map([[0, initialMass.bodyFrames]]);
   if (new Set(bodies.values()).size !== bodies.size) throw new RangeError('duplicate body binding');
@@ -1437,7 +1442,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           filterHistory.delete(index - history.capacity);
           surfaceHistory.set(index, new Map(surfaces));
           surfaceHistory.delete(index - history.capacity);
-          const state = masses.checkpoint();
+          const state = massCheckpoint();
           massHistory.set(index, state);
           massHistory.delete(index - history.capacity);
           bodyFrameHistory.set(index, state.bodyFrames);

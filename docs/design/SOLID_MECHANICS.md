@@ -111,7 +111,7 @@ Set a node's optional `prescribed` xyz displacement in metres on fixed axes. Cha
 - `stepPlastic(s, dt, { steps })` uses backward Euler with lumped mass and mass-proportional damping. Loads remain constant during dt and support targets interpolate linearly. Dynamic support reactions include inertia and damping.
 - Both return the Newton report described above. Each trial uses the history of the preceding converged increment. The solver commits the complete sequence together. On failure, time, displacements, velocities, reactions, accepted loads and plastic history stay unchanged. The caller's targets remain available for retry.
 
-Each linear tetrahedron has one constant strain tensor ε = sym ∇u. The trial deviatoric stress is s = 2μ dev(ε − εᵖ), with equivalent stress q = √(3 s ∶ s / 2). The yield radius is σ₀ + Hα. If q exceeds the radius, the return increment Δα is the excess divided by 3μ + H. The plastic strain increases by 3 Δα s / (2q). The corrected stress keeps the trial hydrostatic part. The truss uses signed axial plastic strain and divides the excess absolute stress by E + H. Its post-yield axial modulus is E H / (E + H).
+Use [ten-node tetrahedra](QUADRATIC_PLASTICITY.md) for a varying strain field with independent histories at 14 integration points. Each linear tetrahedron has one constant strain tensor ε = sym ∇u. The trial deviatoric stress is s = 2μ dev(ε − εᵖ), with equivalent stress q = √(3 s ∶ s / 2). The yield radius is σ₀ + Hα. If q exceeds the radius, the return increment Δα is the excess divided by 3μ + H. The plastic strain increases by 3 Δα s / (2q). The corrected stress keeps the trial hydrostatic part. The truss uses signed axial plastic strain and divides the excess absolute stress by E + H. Its post-yield axial modulus is E H / (E + H).
 
 `plasticResponse(s, displacement)` evaluates a trial without changing the model. It returns internal nodal forces, the consistent tangent and per-element total, elastic and plastic strains, stress, equivalent stress, updated yield stress and equivalent plastic strain. Tensor entries use world axes and tensorial shear. Truss force and stress are positive in tension. The optional displacement defaults to the converged state, where the trial `increment` vanishes and points on the yield surface use the elastic unloading tangent. `elastic`, `hardening` and `dissipated` are volume integrals of recoverable elastic energy density, Hα²/2 and σ₀α respectively, in joules.
 
@@ -178,7 +178,7 @@ For a transient reference, a 1 m long bar with unit area, a 1 kg free tip mass a
 
 Use this model when a solid retains permanent deformation after large rotations, stretch or shear. The [YAML specimen](../../examples/finite-plastic.yaml) and [loading script](../../examples/finite-plastic.ts) pull the x tip of a tetrahedron and release it. Run `bun run build` and `bun examples/finite-plastic.ts` from the repository root.
 
-Each four-node tetrahedron takes `young`, `poisson`, `density`, positive initial `yieldStress` σ₀ and optional nonnegative `hardening` H. The moduli and yield stress use Pa. Omitting H gives perfect plasticity. Nodes accept the same loads, masses, supports and prescribed displacements as the [small-strain model](#small-strain-j2-plasticity). Set `prescribed` only on fixed axes, in metres relative to the original mesh. Version 1 JSON and YAML describe initial conditions. Keep the model between calls to retain plastic deformation.
+Each four-node or [ten-node tetrahedron](QUADRATIC_PLASTICITY.md) takes `young`, `poisson`, `density`, positive initial `yieldStress` σ₀ and optional nonnegative `hardening` H. The moduli and yield stress use Pa. Omitting H gives perfect plasticity. Nodes accept the same loads, masses, supports and prescribed displacements as the [small-strain model](#small-strain-j2-plasticity). Set `prescribed` only on fixed axes, in metres relative to the original mesh. Version 1 JSON and YAML describe initial conditions. Keep the model between calls to retain plastic deformation.
 
 | Operation | Dense | Sparse |
 | --- | --- | --- |
@@ -194,7 +194,7 @@ For adaptive backward Euler use [`stepAdaptive`](CONTINUUM.md) on either model. 
 
 ### Stress, history and tangent
 
-The deformation gradient factors as F = Fₑ Fₚ. Each element stores the symmetric inverse plastic metric Cₚ⁻¹ = Fₚ⁻¹ Fₚ⁻ᵀ in reference axes and the accumulated equivalent plastic strain α. They start at the identity and zero. Plastic flow preserves volume, so det Cₚ⁻¹ = 1. With shear modulus μ, bulk modulus K and J = det F, one increment uses
+The deformation gradient factors as F = Fₑ Fₚ. Each material point stores the symmetric inverse plastic metric Cₚ⁻¹ = Fₚ⁻¹ Fₚ⁻ᵀ in reference axes and the accumulated equivalent plastic strain α. They start at the identity and zero. Plastic flow preserves volume, so det Cₚ⁻¹ = 1. With shear modulus μ, bulk modulus K and J = det F, one increment uses
 
 1. Trial elastic left stretch squared b = F Cₚ⁻¹ Fᵀ and logarithmic strain e = ½ log b.
 2. Trial deviatoric Kirchhoff stress s = 2μ dev e, equivalent stress q = √(3 s ∶ s / 2) and Δα = max(0, (q − σ₀ − Hα) / (3μ + H)).
@@ -225,7 +225,7 @@ solveSparseFinitePlastic(s, { steps: 8, linear: { ordering: 'COLAMD' } });
 console.log(1 + s.displacement[3]!); // 1.161834243 m
 ```
 
-The current-volume integral uses fₐ = V₀ J P ∇Nₐ, with the original shape gradients and each element's own J. For L = δF F⁻¹ the derivative is δfₐ = V₀ J (δP + tr(L) P) ∇Nₐ. The extra term generally makes the tangent nonsymmetric, even at J = 1. The stress tensors, history update, lumped mass and material energy totals keep their original definitions. At a given displacement and history only the force and its derivative change. Solving under the same applied load can therefore change the equilibrium and subsequent history.
+Each integration point contributes fₐ = V₀ J P ∇Nₐ with its own volume ratio J, reference weight V₀ and original shape gradients. For L = δF F⁻¹ the derivative is δfₐ = V₀ J (δP + tr(L) P) ∇Nₐ. The extra term generally makes the tangent nonsymmetric, even at J = 1. The stress tensors, history update, lumped mass and material energy totals keep their original definitions. At a given displacement and history only the force and its derivative change. Solving under the same applied load can therefore change the equilibrium and subsequent history.
 
 Current-volume Newton iterations require a reduction in the force residual. The dense path uses LU. The sparse path assembles the free equations directly and uses pivoted LU. Its `linear` options include `ordering` (`NATURAL`, `COLAMD` or `MMD_AT_PLUS_A`), `maxRefinements` (default 2), `absoluteTolerance` and `relativeTolerance`. The linear report includes `factorNonzeros` and counts triangular solve pairs in `iterations`. MINRES controls `preconditioner` and `maxIterations` within `linear` apply only to associated flow with the reference convention. The outer Newton `maxIterations` applies to either.
 

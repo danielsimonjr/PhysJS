@@ -34,6 +34,8 @@ export interface TetraGeometry {
   readonly sign: number;
   readonly integration: readonly {
     volume: number;
+    /** Parametric (r,s,t) in tetraPoint order. */
+    coordinates?: Vec;
     gradients: Matrix;
     /** Physical map remains distinct from the Chrono 10 strain geometry. */
     physicalGradients?: Matrix;
@@ -181,6 +183,7 @@ export function quadraticTetra(points: Matrix, convention: 'isoparametric' | 'ch
       const { determinant, gradients } = point(j, l);
       return {
         volume: (sign * determinant * w) / 6,
+        coordinates: l.slice(1),
         gradients,
         ...(j !== maps && { physicalGradients: point(maps, l).gradients }),
       };

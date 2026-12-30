@@ -261,10 +261,13 @@ it('rejects unsupported interpolation, mismatched edge ownership and invalid ref
     elements: [element, { ...element, nodes: element.nodes.map((k, i) => (i === 4 ? 10 : k)) }],
   };
   expect(() => createStructure(mismatch)).toThrow(/midside/);
-  const plastic = { ...input, elements: [{ ...element, yieldStress: 40 }] };
+  const plastic = {
+    ...input,
+    elements: [{ ...element, nodes: element.nodes.slice(0, 4), yieldStress: 40 }],
+  };
   for (const type of ['plastic', 'finite-plastic', 'sparse-plastic', 'sparse-finite-plastic']) {
     expect(() => loadContinuum(JSON.stringify({ version: 1, type, options: plastic }))).toThrow(
-      /four-node/
+      /connectivity/
     );
   }
   expect(() =>

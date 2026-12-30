@@ -1,6 +1,6 @@
 # Ten-node tetrahedra
 
-Set `order: 2` on a tetrahedron to represent bending and curved boundaries. The same ten shape functions interpolate reference position and displacement. The element works in version 1 `structure`, `sparse-structure`, `solid` and `sparse-solid` scenarios, including static equilibrium, dynamics and modal analysis. Dense and sparse nonlinear solids also support [adaptive integration](CONTINUUM.md#adaptive-implicit-dynamics). The default four-node tetrahedron remains available with `order: 1` or by omitting `order`.
+Set `order: 2` on a tetrahedron to represent bending and curved boundaries. The same ten shape functions interpolate reference position and displacement. The element works in version 1 `structure`, `sparse-structure`, `solid` and `sparse-solid` scenarios, including static equilibrium, dynamics and modal analysis. The [plastic models](QUADRATIC_PLASTICITY.md) also accept ten-node elements for static and dynamic loading. Dense and sparse nonlinear solids also support [adaptive integration](CONTINUUM.md#adaptive-implicit-dynamics). The default four-node tetrahedron remains available with `order: 1` or by omitting `order`.
 
 Run `bun run build` and `bun examples/quadratic-tetra.ts`. The [example](../../examples/quadratic-tetra.ts) solves two problems.
 
@@ -46,7 +46,7 @@ for (const [a, id] of e.nodes.entries())
   for (let j = 0; j < 3; j++) mesh.load[3 * id + j]! += f[3 * a + j]!;
 ```
 
-Face integration uses a positive seven-point degree-five triangle rule. It integrates constant pressure times the oriented area vector and quadratic shape functions exactly. A general traction magnitude on a curved face can require refinement. A dead pressure retains its original force vectors as the surface deforms. Follower loads, contact, ten-node plasticity and consistent mass matrices are outside this model.
+Face integration uses a positive seven-point degree-five triangle rule. It integrates constant pressure times the oriented area vector and quadratic shape functions exactly. A general traction magnitude on a curved face can require refinement. A dead pressure retains its original force vectors as the surface deforms. Follower loads, contact and consistent mass matrices are outside this model.
 
 ## Analytical verification
 

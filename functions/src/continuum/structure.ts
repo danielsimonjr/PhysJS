@@ -1,3 +1,12 @@
+import {
+  condenseEnhancement,
+  prepareEnhancement,
+  enhancementAt,
+  type HexaStrainRule,
+  type HexaStrainResult,
+  type HexaEnhancement,
+} from './hexa-enhancement';
+export type { HexaStrainRule, HexaStrainResult } from './hexa-enhancement';
 import { type CsrMatrix, choFactor, choSolve, det, inv } from '@danielsimonjr/mathts-functions';
 import {
   hexahedron,
@@ -94,6 +103,9 @@ export interface HexaElement extends ElasticElement {
   readonly poisson: number;
   /** Add nine local curvature freedoms on an affine brick. Uses consistent mass. */
   readonly curvature?: boolean | HexaCurvature;
+  /** Condense nine local enhanced strain parameters for linear elasticity or StVK.
+   * Choose eas9 for patch consistency, chrono-10 for the native local frame. */
+  readonly enhancedStrain?: HexaStrainRule;
 }
 
 /** Geometry, materials and loads for the structure. */
@@ -161,6 +173,7 @@ interface HexaData extends ContinuumData {
   readonly hexa: HexaGeometry;
   /** Offset in the displacement, velocity, load and reaction buffers of nine internal coordinates. */
   readonly curvatureOffset?: number;
+  readonly enhancement?: HexaEnhancement;
   readonly quadratic?: never;
 }
 /** Element types accepted by the structural model. */
@@ -175,7 +188,8 @@ function continuum(
   young: number,
   poisson: number,
   convention: NonNullable<StructureOptions['quadraticConvention']>,
-  enhanced: boolean
+  curvature: boolean,
+  enhancedStrain?: HexaStrainRule
 ): { data: TetraData | HexaData; block: Block } {
   scalar('poisson', poisson, 'finite');
   if (poisson <= -1 || poisson >= 0.5) throw new RangeError('poisson must be in (-1, 0.5)');
@@ -184,9 +198,14 @@ function continuum(
   if (points.length !== 4) {
     const data: TetraData | HexaData =
       points.length === 8
-        ? { type: 'hexa', young, lambda, mu, ...hexahedron(points, enhanced) }
+        ? { type: 'hexa', young, lambda, mu, ...hexahedron(points, curvature) }
         : { type: 'tetra', young, lambda, mu, ...quadraticTetra(points, convention) };
     const { integration } = (data.hexa ?? data.quadratic)!;
+    const enhancement =
+      data.hexa && enhancedStrain
+        ? prepareEnhancement(data.hexa, enhancedStrain, lambda, mu)
+        : undefined;
+    const condensed = enhancement && condenseEnhancement(enhancement);
     const block: Block = (a, b, i, j) => {
       let k = 0;
       for (const { gradients, volume } of integration) {
@@ -194,9 +213,9 @@ function continuum(
           y = gradients[b]!;
         k += volume * (lambda * x[i]! * y[j]! + mu * (x[j]! * y[i]! + (i === j ? dot(x, y) : 0)));
       }
-      return k;
+      return condensed ? k - condensed.correction(3 * a + i, 3 * b + j) : k;
     };
-    return { data, block };
+    return { data: enhancement && data.hexa ? { ...data, enhancement } : data, block };
   }
   const edges = points.slice(1).map((p) => sub(p, points[0]!));
   const volume = Math.abs(det(edges) as number) / 6;
@@ -295,7 +314,7 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
       ...(element?.type === 'truss'
         ? ['area']
         : element?.type === 'hexa'
-          ? ['poisson', 'curvature']
+          ? ['poisson', 'curvature', 'enhancedStrain']
           : ['poisson', 'order']),
     ]);
     if (element.type !== 'truss' && element.type !== 'tetra' && element.type !== 'hexa')
@@ -314,6 +333,11 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
     const curvature = element.type === 'hexa' ? element.curvature : undefined;
     if (curvature !== undefined && typeof curvature !== 'boolean')
       fields('hexa curvature', curvature, ['load', 'fixed']);
+    const enhancedStrain = element.type === 'hexa' ? element.enhancedStrain : undefined;
+    if (enhancedStrain !== undefined && enhancedStrain !== 'eas9' && enhancedStrain !== 'chrono-10')
+      throw new RangeError('Unknown enhancedStrain convention');
+    if (curvature && enhancedStrain)
+      throw new RangeError('Curvature and enhancedStrain cannot be combined');
     const connectivity: number[] = [...ids];
     if (curvature) {
       const { fixed, load: generalized } = curvature === true ? {} : curvature;
@@ -335,7 +359,14 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
     const { data, block } =
       element.type === 'truss'
         ? truss(local, young, element.area)
-        : continuum(local, young, element.poisson, quadraticConvention, !!curvature);
+        : continuum(
+            local,
+            young,
+            element.poisson,
+            quadraticConvention,
+            !!curvature,
+            enhancedStrain
+          );
     const geometry = data.type === 'tetra' ? data.quadratic : undefined;
     // A consistent matrix always uses the supplied physical reference map.
     const massVolume = inertia ? data.volume : (geometry?.massVolume ?? data.volume);
@@ -344,7 +375,7 @@ function assemble(options: StructureOptions, sparse: boolean): Structure | Spars
     const exact = !inertia
       ? undefined
       : data.type === 'hexa'
-        ? hexaMass(data.hexa)
+        ? hexaMass(data.hexa, enhancedStrain === 'chrono-10')
         : geometry
           ? quadraticMass(geometry)
           : undefined;
@@ -580,6 +611,7 @@ export type ElementStress =
       stress: number[][];
       strain: number[][];
       vonMises: number;
+      enhancement?: HexaStrainResult;
     });
 
 /** Recover small strain and Cauchy stress (Pa) in element order at each parametric center. */
@@ -591,14 +623,24 @@ export function elementStress(s: Structure | SparseStructure): ElementStress[] {
       const stress = element.young * strain;
       return { type: 'truss', strain, stress, force: stress * element.area };
     }
-    return continuumStress(element, u, element.gradients);
+    const enhanced =
+      element.hexa && element.enhancement
+        ? enhancementAt(
+            element.hexa,
+            element.enhancement,
+            [0, 0, 0],
+            condenseEnhancement(element.enhancement, u, false, false).parameters
+          )
+        : undefined;
+    return continuumStress(element, u, element.gradients, enhanced);
   });
 }
 
 function continuumStress<T extends 'tetra' | 'hexa'>(
   element: ContinuumData & { type: T },
   u: number[][],
-  gradients: ContinuumData['gradients']
+  gradients: ContinuumData['gradients'],
+  enhancement?: HexaStrainResult
 ) {
   const { lambda, mu } = element;
   const axes = [0, 1, 2];
@@ -607,7 +649,7 @@ function continuumStress<T extends 'tetra' | 'hexa'>(
       u.reduce((e, displacement, a) => {
         const g = gradients[a]!;
         return e + 0.5 * (displacement[i]! * g[j]! + displacement[j]! * g[i]!);
-      }, 0)
+      }, enhancement?.addition[i]![j] ?? 0)
     )
   );
   const trace = axes.reduce((e, i) => e + strain[i]![i]!, 0);
@@ -616,7 +658,13 @@ function continuumStress<T extends 'tetra' | 'hexa'>(
   );
   const mean = ((2 * mu) / 3 + lambda) * trace;
   const dev = stress.flatMap((row, i) => row.map((v, j) => v - (i === j ? mean : 0)));
-  return { type: element.type, strain, stress, vonMises: Math.sqrt(1.5 * dot(dev, dev)) };
+  return {
+    type: element.type,
+    strain,
+    stress,
+    ...(enhancement && { enhancement }),
+    vonMises: Math.sqrt(1.5 * dot(dev, dev)),
+  };
 }
 
 /** Small strain and stress at the barycentric coordinates of B,C,D. */
@@ -642,7 +690,16 @@ export function hexaStressAt(
   if (!Number.isSafeInteger(index) || e?.type !== 'hexa')
     throw new RangeError('Expected hexahedron index');
   const u = e.nodes.map((i) => Array.from(s.displacement.subarray(3 * i, 3 * i + 3)));
-  return continuumStress(e, u, hexaGradients(e.hexa, natural(coordinates)));
+  const x = natural(coordinates);
+  const enhanced = e.enhancement
+    ? enhancementAt(
+        e.hexa,
+        e.enhancement,
+        x,
+        condenseEnhancement(e.enhancement, u, false, false).parameters
+      )
+    : undefined;
+  return continuumStress(e, u, hexaGradients(e.hexa, x), enhanced);
 }
 
 /** Vibration mode of a constrained structure. */

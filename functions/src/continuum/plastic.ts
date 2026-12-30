@@ -173,6 +173,8 @@ function initialize(
   const materials: ResolvedPlasticMaterial[] = [];
   const elements = options.elements.map(
     ({ yieldStress, hardening = 0, druckerPrager, ...element }) => {
+      if (element.type === 'hexa' && element.enhancedStrain !== undefined)
+        throw new RangeError('enhancedStrain requires linear elasticity or stvk');
       if (druckerPrager !== undefined && element.type !== 'tetra' && element.type !== 'hexa')
         throw new RangeError('Drucker-Prager requires tetrahedra or hexahedra');
       materials.push({

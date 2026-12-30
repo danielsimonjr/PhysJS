@@ -228,11 +228,18 @@ const gauss3 = [
   [0, 8 / 9],
   [Math.sqrt(0.6), 5 / 9],
 ] as const;
-export function hexaMass(g: HexaGeometry) {
+export function hexaMass(g: HexaGeometry, nativeEAS = false) {
   const M = Array.from({ length: g.dimensions ? 11 : 8 }, (_, i) => Array<number>(i + 1).fill(0));
-  for (const [x, a] of gauss3)
-    for (const [y, b] of gauss3)
-      for (const [z, c] of gauss3) {
+  // The Chrono 10 EAS element uses the same 2³ rule for inertia and force.
+  const rule = nativeEAS
+    ? ([
+        [-1 / Math.sqrt(3), 1],
+        [1 / Math.sqrt(3), 1],
+      ] as const)
+    : gauss3;
+  for (const [x, a] of rule)
+    for (const [y, b] of rule)
+      for (const [z, c] of rule) {
         const r = [x, y, z],
           N = weights(r, g.dimensions);
         const w = a * b * c * determinant(jacobian(g.points, derivatives(r)));
@@ -252,6 +259,9 @@ export function natural(coordinates: Vec) {
   const x = vector('natural coordinates', coordinates);
   if (x.some((v) => Math.abs(v) > 1)) throw new RangeError('Point outside hexahedron');
   return x;
+}
+export function hexaJacobian(g: HexaGeometry, x: Vec) {
+  return jacobian(g.points, derivatives(x));
 }
 export function hexaGradients(g: HexaGeometry, x: Vec) {
   return sample(g.points, x, g.dimensions).gradients;

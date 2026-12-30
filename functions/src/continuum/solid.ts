@@ -1,3 +1,9 @@
+import {
+  addEASForceDefect,
+  condenseEnhancement,
+  enhancementAt,
+  type HexaStrainResult,
+} from './hexa-enhancement';
 import { type CsrMatrix, det, inv } from '@danielsimonjr/mathts-functions';
 import { add, dot, length, scale, sub } from '../collision/vector';
 import { checkHexaTrial, hexaGradients, natural } from './hexahedron';
@@ -9,7 +15,7 @@ import { solveSparseLU } from './sparse-lu';
 import { sparseStructureModes, type SparseModeOptions } from './sparse-modes';
 import { Triplets, type SparseSolverOptions, type SparseSolveReport } from './sparse-solver';
 import { InvalidDeformation, solveNonlinear, solveSparseNonlinear } from './nonlinear';
-import { fields, finite, scalar } from './common';
+import { fields, finite, scalar, vector } from './common';
 import {
   barycentric,
   checkQuadraticTrial,
@@ -74,6 +80,12 @@ function validateSolid(options: SolidOptions) {
     (material !== 'corotational' || (corotation !== 'pointwise' && corotation !== 'chrono-10'))
   )
     throw new RangeError('Invalid corotation for solid material');
+  if (
+    material !== 'stvk' &&
+    Array.isArray(mesh.elements) &&
+    mesh.elements.some((e) => e?.type === 'hexa' && e.enhancedStrain !== undefined)
+  )
+    throw new RangeError('enhancedStrain requires stvk for finite rotations');
   return {
     material,
     corotation,
@@ -111,6 +123,7 @@ export type SolidElementResponse =
       stress: number[][];
       /** Local frame and stress for the corotational material. */
       corotational?: CorotationalStress;
+      enhancement?: HexaStrainResult;
     });
 
 type Cell = Extract<StructuralElement, { type: 'tetra' | 'hexa' }>;
@@ -181,7 +194,8 @@ function cellResponse(
   result?: Assembly,
   sample: TetraGeometry['integration'][number] = element,
   cell?: ReturnType<typeof rotatingCell>,
-  freeze = false
+  freeze = false,
+  enhancement?: HexaStrainResult
 ): Extract<SolidElementResponse, { type: 'tetra' | 'hexa' }> {
   const { nodes, lambda, mu } = element;
   const { gradients, volume, physicalGradients = gradients } = sample;
@@ -235,7 +249,11 @@ function cellResponse(
   } else {
     // E = (FᵀF − I)/2, second Piola stress S = 2μE + λ tr(E) I and P = FS.
     const columns = tensor((i, j) => f[j]![i]!);
-    const strain = tensor((i, j) => 0.5 * (dot(columns[i]!, columns[j]!) - (i === j ? 1 : 0)));
+    const strain = tensor(
+      (i, j) =>
+        0.5 * (dot(columns[i]!, columns[j]!) - (i === j ? 1 : 0)) +
+        (enhancement?.addition[i]![j] ?? 0)
+    );
     const trace = axes.reduce((sum, i) => sum + strain[i]![i]!, 0);
     const second = tensor((i, j) => 2 * mu * strain[i]![j]! + (i === j ? lambda * trace : 0));
     if (result) result.elastic += 0.5 * volume * dot(second.flat(), strain.flat());
@@ -264,6 +282,7 @@ function cellResponse(
     piola,
     stress,
     ...(corotational && { corotational }),
+    ...(enhancement && { enhancement }),
   } as const;
   if (!result) return state;
   for (const [a, node] of nodes.entries()) {
@@ -305,12 +324,17 @@ function curvedResponse(
     },
   };
   const cell = { ...element, nodes: element.nodes.map((_, i) => i) };
-  for (const sample of geometry.integration)
-    cellResponse(cell, u, material, local, sample, frame, freeze);
+  const eas =
+    element.hexa && element.enhancement
+      ? condenseEnhancement(element.enhancement, u, true)
+      : undefined;
+  for (const [k, sample] of geometry.integration.entries())
+    cellResponse(cell, u, material, local, sample, frame, freeze, eas?.station(k));
   const indices = element.nodes.flatMap((a) => axes.map((i) => 3 * a + i));
   for (const [a, i] of indices.entries()) {
     result.internal[i]! += local.internal[a]!;
-    for (const [b, j] of indices.entries()) result.add(i, j, tangent[size * a + b]!);
+    for (const [b, j] of indices.entries())
+      result.add(i, j, tangent[size * a + b]! - (eas?.correction(a, b) ?? 0));
   }
   result.elastic += local.elastic;
   result.elements.push(
@@ -320,7 +344,11 @@ function curvedResponse(
       material,
       undefined,
       element.hexa ? element : sampleAt(element, [0.25, 0.25, 0.25, 0.25]),
-      frame
+      frame,
+      false,
+      element.hexa && element.enhancement && eas
+        ? enhancementAt(element.hexa, element.enhancement, [0, 0, 0], eas.parameters)
+        : undefined
     )
   );
 }
@@ -359,10 +387,68 @@ export function solidStressAt(
   if (e.quadratic) checkQuadraticTrial(e.quadratic, u);
   if (e.hexa) checkHexaTrial(e.hexa, u);
   const frame = frameFor(s, e, u);
-  const point = e.hexa
-    ? { gradients: hexaGradients(e.hexa, natural(coordinates)), volume: e.volume }
-    : sampleAt(e, barycentric(coordinates));
-  return cellResponse(e, u, s.material, undefined, point, frame);
+  if (!e.hexa)
+    return cellResponse(e, u, s.material, undefined, sampleAt(e, barycentric(coordinates)), frame);
+  const x = natural(coordinates);
+  const point = { gradients: hexaGradients(e.hexa, x), volume: e.volume };
+  const enhanced = e.enhancement
+    ? enhancementAt(
+        e.hexa,
+        e.enhancement,
+        x,
+        condenseEnhancement(e.enhancement, u, true, false).parameters
+      )
+    : undefined;
+  return cellResponse(e, u, s.material, undefined, point, frame, false, enhanced);
+}
+
+/** Compare the eight local resistance vectors with the raw Project Chrono 10
+ * EAS convention at an imposed configuration. Pass the nominal axis lengths
+ * used by SetInertFlexVec. The raw resistance can violate balance on skewed
+ * cells. Newton solves and reactions always use the energy derivative. */
+export function chronoHexaEASForces(
+  s: Solid | SparseSolid,
+  index: number,
+  dimensions: readonly number[],
+  displacement: Float64Array = s.displacement
+) {
+  const e = s.elements[index];
+  if (
+    !Number.isSafeInteger(index) ||
+    e?.type !== 'hexa' ||
+    e.enhancement?.basis.rule !== 'chrono-10' ||
+    s.material !== 'stvk'
+  )
+    throw new RangeError('Expected a chrono-10 enhanced strain hexahedron');
+  const size = vector('dimensions', dimensions);
+  if (size.some((x) => x <= 0)) throw new RangeError('Expected positive nominal dimensions');
+  if (displacement.length !== s.rest.length)
+    throw new RangeError('Expected one displacement per degree of freedom');
+  const u = e.nodes.map((i) => Array.from(displacement.subarray(3 * i, 3 * i + 3)));
+  checkHexaTrial(e.hexa, u);
+  const eas = condenseEnhancement(e.enhancement, u, true, false);
+  const internal = new Float64Array(24),
+    correction = new Float64Array(24);
+  for (const [k, sample] of e.hexa.integration.entries()) {
+    const { deformation, piola } = cellResponse(
+      e,
+      u,
+      s.material,
+      undefined,
+      sample,
+      undefined,
+      false,
+      eas.station(k)
+    );
+    for (const [a, g] of sample.gradients.entries())
+      for (const i of axes) internal[3 * a + i]! += sample.volume * dot(piola[i]!, g);
+    addEASForceDefect(correction, e.hexa, sample, size, deformation, piola);
+  }
+  const native = finite(internal.map((x, i) => x + correction[i]!));
+  const resultant = axes.map((i) =>
+    native.reduce((total, x, j) => (j % 3 === i ? total + x : total), 0)
+  );
+  return { internal, correction, native, resultant };
 }
 
 function assemble(

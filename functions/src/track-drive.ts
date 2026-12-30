@@ -140,6 +140,8 @@ export function createTrackDrive(
   const center = vector('track center', track.center);
   const gauge = scalar('gauge', options.gauge);
   if (gauge <= scalar('width', track.width)) throw new RangeError('gauge must exceed track width');
+  if (track.doublePin && gauge <= track.doublePin.spacing + 2 * track.doublePin.radius)
+    throw new RangeError('gauge must clear the outboard connector pins');
   fields('carrier', carrier, ['mass', 'inertia']);
   const mass = scalar('carrier mass', carrier.mass);
   const inertia = readValue('carrier inertia', carrier.inertia, {

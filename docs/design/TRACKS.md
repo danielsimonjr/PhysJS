@@ -150,7 +150,7 @@ console.log(getPosition(world, chassis), result.angularVelocity, result.speed, m
 
 ### Geometry and drive
 
-One call builds one complete track. Set `center` to the midpoint of its axles in the chassis frame. For a two-track vehicle call the builder twice with opposite X offsets on the same chassis. Use independent speeds or torque caps for skid steering. Leave lateral room for both tracks and for any colliders you add to the chassis. The builder checks the track's internal spacing. Check clearances to neighbouring bodies yourself.
+One call builds one complete track. The dimensions below describe the default single-pin layout. Set `center` to the midpoint of its axles in the chassis frame. For a two-track vehicle call the builder twice with opposite X offsets on the same chassis. Use independent speeds or torque caps for skid steering. Leave lateral room for both tracks and for any colliders you add to the chassis. The builder checks the track's internal spacing. Check clearances to neighbouring bodies yourself.
 
 - A positive motor speed rotates about chassis +X, moving the lower run toward −Z. A dynamic chassis receives the opposing torque. A static chassis works for a bench test. Brake with `setJointMotor(world, track.sprocket.axle, 0, maxBrakeTorque)` or release the motor with `setJointMotor(world, track.sprocket.axle)`. Speeds use rad/s and torque limits use N m.
 - Choose pitch `p` in metres, even `teeth` count `n ≥ 8`, and positive integer `straightShoes` count `m`. Axles sit at ±`mp/2` along Z. Each end wrap has `n/2` chords of length `p` on the pitch circle of radius `R = p/(2 sin(π/n))`. The last of the `2m + n` hinges closes the loop without stretching a link. New bodies inherit chassis angular velocity and the linear velocity at each centre.
@@ -162,11 +162,54 @@ One call builds one complete track. Set `center` to the midpoint of its axles in
 
 `getArticulatedTrackState(world, track)` reports sprocket speed relative to the chassis, motor torque along the axle and mean belt speed. Speed averages the shoe COM velocities relative to the chassis projected onto each shoe's actual −Z tangent. It can differ from the commanded speed times the pitch radius, especially during acceleration and tooth engagement.
 
-Pin `i` connects shoe `i` to its successor. Read its centre separation in metres, last world force in N and last world couple in N m from `result.pins[i]`. Forces act on the successor. Optional `pinBreakForce` removes the hinge after a step above that load. Its state then reports `connected: false`, the gap and zero reaction. `maxPinGap` includes connected pins only. Use `getJointReaction(world, track.idler.axle)` for bearing loads or the world's `postSolve` hook for tread impulses. A world snapshot includes the entire physical assembly and motor commands. Retain the returned handle lists for replay.
+In the default layout, pin `i` connects shoe `i` to its successor. Read its centre separation in metres, last world force in N and last world couple in N m from `result.pins[i]`. Forces act on the successor. Optional `pinBreakForce` removes the hinge after a step above that load. Its state then reports `connected: false`, the gap and zero reaction. `maxPinGap` includes connected pins only. Use `getJointReaction(world, track.idler.axle)` for bearing loads or the world's `postSolve` hook for tread impulses. A world snapshot includes the entire physical assembly and motor commands. Retain the returned handle lists for replay.
 
 The assembly has a total mass of 47 kg including the chassis. Over 60 steps at 240 Hz with 25 solver sweeps it travelled 0.08479 m along +Z. Final sprocket speed was 1.99983 rad/s and measured belt speed was 0.51866 m/s. The largest pin gap was 1.08 mm. Tests sum the individual momenta of the chassis, wheels and shoes against gravity and the measured floor contact impulses. A separate frictionless bench check compares integrated belt travel with `np/(2π)` metres per radian of sprocket rotation.
 
 The free axle check uses the same end rims, 0.6 m axle spacing, no road wheel, zero gravity and a 1 ms step. A −6 N m drive torque acts before tooth engagement. With axial inertia `I = wheelMass × rimRadius² / 2`, the predicted absolute spin is −0.08158700264 rad/s. PhysJS and an independent Chrono 10.0.0 run agree within 10⁻¹⁰ rad/s. The Chrono reference isolated the wheels and 20 kg chassis using `ChSystemNSC`, a rear `ChLinkMotorRotationTorque`, a front `ChLinkLockRevolute` and PSOR with 300 iterations and tolerance 10⁻¹². It omitted the shoe chain. Its chassis pitch rate was 0.001083 rad/s compared with 0.000989 rad/s with the belt in PhysJS. This comparison covers the unloaded drive inertia only.
+
+### Double-pin shoes
+
+The [double-pin example](../../examples/articulated-track-double-pin.json) adds a rotating connector between each pair of shoes. One rigid body represents the two lateral sides of each connector. Each pitch now contains two independently moving bodies and two breakable hinges. The default single-pin track keeps its original body count and pin ordering.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  addBody, createArticulatedTrack, createWorld, getArticulatedTrackState, setJointMotor, step,
+} from '@danielsimonjr/physjs';
+
+const cfg = JSON.parse(readFileSync('examples/articulated-track-double-pin.json', 'utf8'));
+const world = createWorld(cfg.world);
+const belt = createArticulatedTrack(world, addBody(world, cfg.chassis), cfg.track);
+setJointMotor(world, belt.sprocket.axle, cfg.speed, cfg.maxTorque);
+for (let i = 0; i < cfg.steps; i++) step(world, cfg.dt);
+const s = getArticulatedTrackState(world, belt);
+console.log(belt.doublePin?.connectors[0], s.pins[0].tension, s.pins[1].force, s.maxPinGap);
+```
+
+- `pitch` remains the distance between successive shoe centres on a straight run. Let `b = doublePin.length` and `a = pitch − b`. Hinges sit at ±`a/2` on the shoe and ±`b/2` on its connector along their respective local Z axes. The two chords wrap on a common pitch circle. For `n` teeth, solve `asin(a/(2R)) + asin(b/(2R)) = π/n`. The end rim radius is `sqrt(R² − a²/4) − thickness/2`. On the example these radii are 195.622 and 159.334 mm.
+- Supply `doublePin.mass` and `doublePin.inertia` for **one complete connector**, in kg and principal kg m² in local X, Y, Z order. `shoeMass` is separate. The tread box length is `0.96a`. Set `doublePin.shoeInertia` for measured shoe moments, or omit it for the inertia of that box.
+- `doublePin.spacing` is the centre distance between the two outboard rows. Each end of each hinge has a spherical contact surface of `doublePin.radius`. Its diameter must be less than either link span and no greater than the tread thickness. Spacing must exceed tread width plus pin diameter. In a dual-track drive the gauge must exceed spacing plus pin diameter. Allow room for chassis and suspension parts too.
+- Two rows of frictionless cylindrical teeth push on the pin ends. Tooth centres lie `0.1 × pitch` radially inside the wrapped shoe centres. The initial wrapped clearance to each adjacent pin is `0.01 × pitch`. The centre lug guides the belt laterally. This is a simplified tooth profile. The deformable soil helper continues to load shoe colliders only. Rigid terrain can also collide with exposed connectors.
+- Connector `i` follows shoe `i`. Pin `2i` connects them. Pin `2i+1` leads from the connector to the next shoe. `tension` in N measures pull on the preceding link along its current −Z direction. Compression is negative. The world-space `force` and `torque` still act on the following body. Either pin can fail under `pinBreakForce`. Keep the connector handles together with the shoes and pins when restoring the world.
+
+#### Measured double-pin dynamics
+
+The [20 native samples](../../functions/tests/fixtures/chrono-track-double-pin.csv) use three Chrono Vehicle 10.0.0 `M113_TrackShoeDoublePin` parts in `ONE_CONNECTOR` mode. The first shoe is clamped. The following two connectors and two shoes move freely on four revolute joints in zero gravity. The 98.4 mm shoe and 54 mm connector spans give a 152.4 mm pitch. The example uses the measured assembled masses of 18.02 and 4 kg and pitch moments of 0.04 and 0.27733961 kg m². The 278.1 mm spacing and 20 mm pin radius follow the native model. The 225 mm tread width is a PhysJS contact choice.
+
+Apply 400 N along the initial chain and successively +1250, −1750, +500 and −250 N upward for 10 ms each at the last shoe centre. Chrono uses SMC with contacts disabled, sparse LU and implicit Euler with at most 16 iterations. PhysJS uses 144 sweeps. The table shows maximum absolute differences at the initial state, step one and every 5 ms through 40 ms. The [short tests](../../functions/tests/track-double-pin.test.ts) check a subset including the first load reversal.
+
+| Component | 1 kHz, TypeScript | 4 kHz, Wasm |
+| --- | ---: | ---: |
+| Body centre position | 11.05 µm | 2.72 µm |
+| Body velocity | 0.434 mm/s | 0.109 mm/s |
+| Angular speed | 0.00770 rad/s | 0.00191 rad/s |
+| Hinge reaction | 1.64 N | 0.283 N |
+| Longitudinal tension | 1.64 N | 0.128 N |
+
+An independent straight-chain inertia calculation gives a first tip angular acceleration of −421.234 rad/s² about native +Y. The PhysJS first step matches the entering-geometry prediction to 10⁻¹² rad/s. Chrono updates geometry within the implicit step. Its peak first-step angular speed difference from this prediction drops from 9.27 × 10⁻⁵ to 1.45 × 10⁻⁶ rad/s on refinement.
+
+The reference isolates the linked bodies and excludes sprocket, idler and ground contact. Separately, the full PhysJS example used 14 shoes and 14 connectors on a fixed chassis. Through 24 steps of 2.5 ms with 24 solver sweeps, the drive rotated 0.11266 rad, the measured belt travel was 19.43 mm and ideal pitch travel was 21.86 mm. This short transient includes clearance take-up and acceleration. Peak pin gap was 0.508 mm and peak tensile load was 4.274 kN. A checkpoint before step seven gave identical bytes after TypeScript and Wasm advancement. This layout omits independent left and right connector motion, pin bushings and bending springs.
 
 ### Differential drive and individual brakes
 
@@ -475,4 +518,4 @@ The 47 kg suspended example ran for 24 steps at 240 Hz with 25 solver sweeps. Me
 
 ### Numerical limits
 
-The links use single pins, rounded teeth and rigid rims. Each pair shares one rigid rocker with an optional sprung pivot. For a pressure-driven idler, add a [hydraulic cylinder](HYDRAULICS.md#control-and-attachment) between the chassis and the sprung axle. The bearings omit compliant bushings. Soil loads use start-of-step geometry and can oscillate for stiff ground or coarse steps. Check terrain resolution and time-step convergence separately. Pins can separate under load and shoes can lose engagement. Check `maxPinGap`, reduce the step and increase solver sweeps before interpreting a failure. Fast motion can skip tooth contact. Many contact points and coupled hinges make this model considerably more expensive than distributed belts. Use one representation per physical belt to avoid applying traction twice.
+The links use one or two hinges per pitch, rounded teeth and rigid rims. Each pair shares one rigid rocker with an optional sprung pivot. For a pressure-driven idler, add a [hydraulic cylinder](HYDRAULICS.md#control-and-attachment) between the chassis and the sprung axle. The bearings omit compliant bushings. Soil loads use start-of-step geometry and can oscillate for stiff ground or coarse steps. Check terrain resolution and time-step convergence separately. Pins can separate under load and shoes can lose engagement. Check `maxPinGap`, reduce the step and increase solver sweeps before interpreting a failure. Fast motion can skip tooth contact. Many contact points and coupled hinges make this model considerably more expensive than distributed belts. Use one representation per physical belt to avoid applying traction twice.

@@ -717,6 +717,20 @@ To separate ground geometry from changes in belt motion, record the entering pos
 
 The nominal median error in the ground contact location on the shoe was 2.828 mm, consistent with a 2 mm extension along each tangent. With the envelope the median was 0.117 μm and the largest error was 0.724 μm. The other 515 native reports lay beyond the 4 mm search limit, extending to 4.896 mm. One of those points carried impulse, 43.41 N s upward and 33.88 N s forward at step 30. Within the search limit the matched points account for 99.962% of native upward impulse. This percentage weights geometric matches by the measured native impulse. It does not measure agreement between two force solutions.
 
+##### Live motion with the same envelope
+
+The live comparison starts from rest and solves the entire assembly. It uses the preceding scalar pin configuration and changes only `nscContact.boxPlaneEnvelope` from zero to 0.002 m. No recorded shoe poses enter this solve. The powered turn is 0.50–0.75 s, with 90% brake on the right. Forward impulses are positive.
+
+| Assembly | Travel at 1 s (m) | Speed at 1 s (m/s) | Yaw at 1 s (mrad) | Left / right turn impulses (kN s) | Brake impulse (kN s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chrono Vehicle | 0.4328 | −0.1430 | −8.818 | +2.011 / −6.840 | −7.385 |
+| Scalar pins, nominal pad | 0.8620 | +0.5908 | −6.657 | +6.038 / −1.632 | −13.015 |
+| Scalar pins, 2 mm envelope | 0.8607 | +0.5832 | −5.986 | +6.051 / −1.637 | −13.071 |
+
+During the turn the envelope run received +4.414 kN s of forward impulse and the native vehicle received −4.829 kN s. The two PhysJS runs differ by 7 N s in that interval. They first diverged at step 21 and their final travel differed by 1.36 mm. Points across open gaps supplied 66.81% of the upward impulse and +4.619 kN s forward. The largest pin separation during braking was 7.085 mm. The peak absolute linear momentum imbalance stayed below 5.1 × 10⁻¹⁰ N s. Restoring the TypeScript state at 0.50 s in Wasm reproduced all 650 recorded values over ten steps exactly.
+
+The wheel loads also differ. During the turn Chrono reported an average sum of normal forces of 512.3 kN on the two idlers and 252.9 kN on the road wheels, with tangential contact work of −2,152 and −1,063 J respectively. With the envelope, PhysJS measured 341.1 and 196.6 kN and −84 and −120 J. These forces sum contact magnitudes, so load around an idler can exceed the entire vehicle's weight. The work uses impulse dotted with the average sliding velocity at the two surface witnesses. A close match at the ground on prescribed poses alone cannot explain the load distribution or establish agreement during motion.
+
 ### Spring-mounted road wheels and idler
 
 The default rigid axles use hinges. Set `roadSuspension` to mount each road wheel on its own spring, or `idlerTensioner` to let the front idler move along the track. These options are independent. Each mount uses a 3D wheel joint with fixed steering and free spin about local +X. Its implicit spring, travel stops and bearing reactions participate in the same solver sweeps as the pins and contacts. No intermediate carrier mass or separate suspension update is needed.

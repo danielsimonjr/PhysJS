@@ -18,15 +18,18 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { bodyPose, colliderPose, directionToWorld, type Pose } from './collision/pose';
 import {
-  flatChain,
+  chainSupport,
   orderChainClip,
+  updateChainOrder,
   currentChainPose,
   withinEmptyTolerance,
   hasNeighborSupport,
   type EmptyChainPose,
   type ChainPair,
+  type ChainSupport,
 } from './box-chain-recycling';
 import { testContact } from './collision/contacts';
+import { overflow } from './dynamics/box-topology';
 import { getBodyType } from './world/bodies';
 import { getContactRecycleDistance } from './collision/recycle';
 import { add, dot, length, scale, sub, type Vec } from './collision/vector';
@@ -71,7 +74,7 @@ export function seedBoxManifold(
   if (
     (!convex(world.colliders.byHandle.get(pair.colliderA)!) ||
       !convex(world.colliders.byHandle.get(pair.colliderB)!)) &&
-    !(nativeCallbacks && flatChain(world, pair))
+    !(nativeCallbacks && chainSupport(world, pair))
   )
     return;
   const first = impulses[0]!;
@@ -165,7 +168,7 @@ function project(
   limit: number,
   single: (h: BodyHandle) => boolean,
   fresh?: ContactManifold,
-  flat = false
+  support?: ChainSupport
 ): { contact: ContactManifold; anchor?: ReturnType<typeof reference> } | undefined {
   const m = cached.manifold;
   const poseA = bodyPose(world, m.bodyA),
@@ -182,14 +185,14 @@ function project(
   const round = m.points.length === 1 && (ball(left) || ball(right));
   const turnA = !unchanged(poseA, cached.poseA),
     turnB = !unchanged(poseB, cached.poseB);
-  if (fresh && dot(fresh.normal, m.normal) < 0.999999) return;
-  if (flat && (turnA || turnB)) return;
-  if (!round && !flat) {
+  if (fresh && dot(fresh.normal, m.normal) < (support?.minDot ?? 0.999999)) return;
+  if (support && (turnA || turnB)) return;
+  if (!round && !support) {
     if (turnA || turnB || slide) return;
     if (fresh) return { contact: fresh };
   }
-  if (!flat && !fresh && m.points.some((p) => p.depth >= linear)) return;
-  if (slide && !flat) {
+  if (!support && !fresh && m.points.some((p) => p.depth >= linear)) return;
+  if (slide && !support) {
     // Certify that the same support plane still exists. In particular a
     // ball sliding past the end of a capsule must not stay on its flank.
     const current =
@@ -283,6 +286,10 @@ export class BoxSeparation {
   readonly surviving = new Set<string>();
   readonly projected = new Map<ContactManifold, ReturnType<typeof reference> | undefined>();
 
+  readonly created = new Set<string>();
+  readonly emptyOrder = new Map<string, number>();
+  chainCallback?: (support: ChainSupport, contact?: ContactManifold) => ContactMaterial | undefined;
+  private readonly sampled = new Map<ContactManifold, ContactMaterial>();
   readonly empty = new Map<string, EmptyChainPose>();
   readonly materials = new Map<string, BoxContactMaterial>();
   constructor(
@@ -302,9 +309,13 @@ export class BoxSeparation {
   }
   prepare() {
     this.projected.clear();
+    this.sampled.clear();
     for (const key of this.empty.keys()) if (!this.surviving.has(key)) this.empty.delete(key);
     for (const key of this.materials.keys())
       if (!this.surviving.has(key)) this.materials.delete(key);
+  }
+  finishChains() {
+    if (this.pairs) updateChainOrder(this.world, this.emptyOrder, this.created);
   }
   mixer(mix: (m: ContactManifold) => ContactMaterial | undefined) {
     const { world } = this;
@@ -315,12 +326,12 @@ export class BoxSeparation {
         const held = this.materials.get(key);
         if (held) return anchor ? { ...held, [retainedContactAnchor]: anchor } : held;
       }
-      const next = mix(m);
+      const next = this.sampled.get(m) ?? mix(m);
       const left = world.colliders.byHandle.get(m.colliderA)!;
       const right = world.colliders.byHandle.get(m.colliderB)!;
       if (
         this.permission(key) &&
-        ((convex(left) && convex(right)) || (this.pairs && flatChain(world, m)))
+        ((convex(left) && convex(right)) || (this.pairs && chainSupport(world, m)))
       ) {
         this.materials.set(
           key,
@@ -362,7 +373,7 @@ export class BoxSeparation {
     if (chains)
       for (const [key, index] of byPair) {
         const fresh = contacts[index]!;
-        const track = flatChain(world, fresh);
+        const track = chainSupport(world, fresh);
         if (!track || !this.permission(key)) continue;
         const ordered = orderChainClip(track, fresh);
         if (ordered !== fresh) {
@@ -385,7 +396,7 @@ export class BoxSeparation {
       const { colliderA: a, colliderB: b } = old.manifold;
       if (!this.surviving.has(key) || !graph!.colors.has('c' + a + ',' + b)) continue;
       const index = byPair.get(key);
-      const track = chains ? flatChain(world, old.manifold) : undefined;
+      const track = chains ? chainSupport(world, old.manifold) : undefined;
       if (track) {
         if (index === undefined && !hasNeighborSupport(track, old.manifold, next)) continue;
       } else if (!convex(colliders.byHandle.get(a)!) || !convex(colliders.byHandle.get(b)!))
@@ -396,7 +407,7 @@ export class BoxSeparation {
         limit,
         single,
         index === undefined ? undefined : contacts[index],
-        !!track
+        track
       );
       if (!held) continue;
       // Keep the last clip as reference. Replacing it on every frame
@@ -416,11 +427,36 @@ export class BoxSeparation {
         held.set(key, next.get(key)!);
       }
       const omitted: number[] = [];
+      const callback = this.chainCallback;
+      const refreshed: {
+        support: ChainSupport;
+        position: number;
+        contact: ContactManifold | undefined;
+      }[] = [];
+      const schedule = (support: ChainSupport, p: ChainPair, index?: number) => {
+        if (!callback) return;
+        const contact = index === undefined ? undefined : contacts[index];
+        if (held.has(pairKey(p))) return;
+        const key = pairKey(p);
+        const row = graph?.colors.get('c' + p.colliderA + ',' + p.colliderB);
+        const position = this.created.has(key)
+          ? Number.MAX_SAFE_INTEGER
+          : (row ?? overflow + 1 + (this.emptyOrder.get(key) ?? Number.MAX_SAFE_INTEGER));
+        refreshed.push({ support, position, contact });
+      };
       for (const p of chains()) {
         const key = pairKey(p);
-        const track = flatChain(world, p);
-        if (!track || !this.permission(key)) {
+        const track = chainSupport(world, p);
+        if (!track) {
           this.empty.delete(key);
+          continue;
+        }
+        // b2CreateContact mixes once before b2Collide updates the pair.
+        if (callback && this.created.has(key)) callback(track);
+        const index = byPair.get(key);
+        if (!this.permission(key)) {
+          this.empty.delete(key);
+          schedule(track, p, index);
           continue;
         }
         const contact = next.get(key)?.manifold;
@@ -430,18 +466,26 @@ export class BoxSeparation {
           if (!contact) continue;
           // Only defer an incoming support when the prior segment
           // actually survived. Never suppress the sole contact.
-          if (byPair.has(key) && hasNeighborSupport(track, contact, held)) {
-            omitted.push(byPair.get(key)!);
+          if (index !== undefined && hasNeighborSupport(track, contact, held)) {
+            omitted.push(index);
             next.delete(key);
             continue;
           }
         }
+        schedule(track, p, index);
         if (contact) this.empty.delete(key);
         else {
           this.materials.delete(key);
           this.empty.set(key, pose!);
         }
       }
+      // b2Collide visits active rows by ascending color, then empty
+      // solver-set entries. Preserve stable order within a color.
+      if (callback)
+        for (const entry of refreshed.sort((a, b) => a.position - b.position)) {
+          const mix = callback(entry.support, entry.contact);
+          if (mix && entry.contact) this.sampled.set(entry.contact, mix);
+        }
       for (const i of omitted.sort((a, b) => b - a)) contacts.splice(i, 1);
     }
     if (added) contacts.sort((a, b) => a.colliderA - b.colliderA || a.colliderB - b.colliderB);

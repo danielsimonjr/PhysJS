@@ -19,7 +19,7 @@ import { getBodyType } from './world/bodies';
 import { boxPadding, containsBox } from './box-proxies';
 import { boxContactFilter, type BoxCustomFilter, type BoxShapeFilter } from './box-filters';
 import type { SpatialDiscovery } from './box-discovery';
-import { flatChain, type EmptyChainPose } from './box-chain-recycling';
+import { chainSupport, type EmptyChainPose } from './box-chain-recycling';
 import { BoxSeparation, checkedContactMaterial, type BoxContactMaterial } from './box-recycle';
 import type { BoxSurface } from './box-material';
 
@@ -33,6 +33,8 @@ type Subscription = Pair & {
   readonly material?: BoxContactMaterial;
   /** Relative translation and both angles at the last empty chain clip. */
   readonly emptyChainPose?: EmptyChainPose;
+  /** Position in the non-touching solver set, even after a veto. */
+  readonly emptyChainIndex?: number;
 };
 type Triple = [number, number, number];
 
@@ -171,6 +173,7 @@ export class BoxContactEvents {
         throw new RangeError('invalid Box contact filter moves');
       this.filterMoves = new Set(moves);
     }
+    const used = new Set<number>();
     for (const p of initial.pairs) {
       const { colliderA: a, colliderB: b, enabled } = p;
       if (
@@ -189,6 +192,21 @@ export class BoxContactEvents {
       const pair = { colliderA: a, colliderB: b };
       const key = pairKey(pair);
       this.pairs.set(key, this.subscribe(pair, enabled, p.recycle));
+      if (p.emptyChainIndex !== undefined) {
+        const k = p.emptyChainIndex;
+        if (
+          !admission ||
+          !recycling ||
+          p.touching ||
+          !chainSupport(world, p) ||
+          !Number.isSafeInteger(k) ||
+          k < 0 ||
+          used.has(k)
+        )
+          throw new RangeError('invalid Box empty chain index');
+        used.add(k);
+        this.separation!.emptyOrder.set(key, k);
+      }
       if (p.emptyChainPose !== undefined) {
         const t = p.emptyChainPose;
         if (
@@ -196,7 +214,7 @@ export class BoxContactEvents {
           !p.recycle ||
           p.material ||
           p.touching ||
-          !flatChain(world, p) ||
+          !chainSupport(world, p) ||
           !Array.isArray(t) ||
           t.length !== 4 ||
           !Array.from(t).every(Number.isFinite) ||
@@ -250,7 +268,7 @@ export class BoxContactEvents {
   }
   heldChain(contact: ContactManifold) {
     return (
-      this.admission && this.separation?.projected.has(contact) && flatChain(this.world, contact)
+      this.admission && this.separation?.projected.has(contact) && chainSupport(this.world, contact)
     );
   }
   invalidate(h: ColliderHandle) {
@@ -423,11 +441,13 @@ export class BoxContactEvents {
         ? Array.from(this.pairs, ([key, p]) => {
             const material = this.separation?.materials.get(key);
             const emptyChainPose = this.separation?.empty.get(key);
+            const emptyChainIndex = this.separation?.emptyOrder.get(key);
             return {
               ...p,
               ...(active && { touching: active.has(key) }),
               ...(material && { material }),
               ...(emptyChainPose && { emptyChainPose }),
+              ...(emptyChainIndex !== undefined && { emptyChainIndex }),
             };
           })
         : [...this.pairs.values()];
@@ -450,6 +470,7 @@ export class BoxContactEvents {
     const graph = orderedStep ? (world.solver.box2D ?? world.solver.box3D) : undefined;
     const ended = graph?.ended;
     this.separation?.surviving.clear();
+    this.separation?.created.clear();
     const moved = this.filterMoves ?? new Set<ColliderHandle>();
     this.filterMoves = undefined;
     this.bypass?.clear();
@@ -508,6 +529,8 @@ export class BoxContactEvents {
           this.bypass.add(other);
         }
       } else if (!this.accepts(pair)) return;
+      if (!previous && this.admission && world.dims === 2 && world.colliders.chains?.byHandle.size)
+        this.separation?.created.add(key);
       if (candidates && !previous && this.gated(h, other)) {
         // Rejected candidates have no allocation. The absence of a
         // pair persists until at least one endpoint is queried again.

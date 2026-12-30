@@ -1,6 +1,6 @@
 /** Restore ongoing pairs and solver impulses from trusted native Box snapshots. */
 import { quaternionMultiply } from '@danielsimonjr/mathts-functions';
-import { flatChain, emptyChainPoseAt } from './box-chain-recycling';
+import { chainSupport, emptyChainPoseAt } from './box-chain-recycling';
 import { seedBoxManifold, checkedContactMaterial } from './box-recycle';
 import { meshRestOffset } from './box-patch';
 import type { BoxContactState } from './box-contact-events';
@@ -258,14 +258,15 @@ export function restoreContacts(
     if (mesh !== !!slots?.mesh) throw new RangeError('inconsistent mesh contact');
     if (trackSubscriptions) {
       const { colliderA, colliderB } = ordered(left[slots?.first ?? 0]!, right[0]!, false).pair;
-      let emptyChainPose;
-      if (nativeCallbacks && recycling && recycle && r.planar && !(flags & 1)) {
-        const track = flatChain(world, { colliderA, colliderB });
+      let emptyChainPose, emptyChainIndex;
+      if (nativeCallbacks && recycling && r.planar && !(flags & 1)) {
+        const track = chainSupport(world, { colliderA, colliderB });
         if (track) {
           const sim = simulation(r, c, sets, data.contactColors, i, j);
+          if (r.i32(c.base + 32) === 2) emptyChainIndex = r.i32(c.base + 40);
           // b2ContactSim.cachedRelativePose is the transform of the
           // original second body in the first body's local axes.
-          if (r.i32(sim + 44) & 0x400000) {
+          if (recycle && r.i32(sim + 44) & 0x400000) {
             const [qa, qb] = savedFrames(r, sim + 4);
             const first = world.colliders.byHandle.get(left[0]!)!.body;
             const second = world.colliders.byHandle.get(right[0]!)!.body;
@@ -283,6 +284,7 @@ export function restoreContacts(
       }
       pairs.push({
         ...(emptyChainPose && { emptyChainPose }),
+        ...(emptyChainIndex !== undefined && { emptyChainIndex }),
         colliderA,
         colliderB,
         enabled: !!(flags & 4),

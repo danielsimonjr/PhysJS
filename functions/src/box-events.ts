@@ -7,6 +7,7 @@ import type {
 } from '@danielsimonjr/physjs-core';
 import { admitSpatial } from './dynamics/box-spatial';
 import { pairKey, type StepHooks, type ContactMaterial } from './dynamics/solver';
+import type { chainMixer } from './box-chain-recycling';
 import type { BoxContactEvents } from './box-contact-events';
 import { colliderProxy } from './collision/contacts';
 import { proximity } from './collision/narrowphase';
@@ -64,9 +65,39 @@ export class BoxEvents {
   }
   hooks(
     spatialMix?: (contact: ContactManifold) => ContactMaterial | undefined,
-    meshMotion?: (contact: ContactManifold) => ContactMaterial | undefined
+    meshMotion?: (contact: ContactManifold) => ContactMaterial | undefined,
+    chain?: ReturnType<typeof chainMixer>
   ): StepHooks {
     const callback = this.preSolve;
+    const separation = this.contacts?.separation;
+    // The solver's manifold list is in collider order. Sample each
+    // subscribed clip earlier, in the Box2D graph's contact order.
+    const votes = chain && callback && new Map<ContactManifold, boolean>();
+    if (chain && separation) {
+      separation.chainCallback = (support, contact) => {
+        const { segment, visitor, reverse } = support;
+        if (
+          !this.accepts(
+            reverse
+              ? { colliderA: visitor, colliderB: segment }
+              : { colliderA: segment, colliderB: visitor }
+          )
+        )
+          return;
+        const mixed = chain(support, contact);
+        if (
+          contact &&
+          callback &&
+          votes &&
+          (this.subscriptions.get(segment)?.preSolve || this.subscriptions.get(visitor)?.preSolve)
+        ) {
+          const accepted = callback(contact);
+          if (!accepted) separation.materials.delete(pairKey(contact));
+          votes.set(contact, accepted);
+        }
+        return mixed;
+      };
+    }
     if (!callback && !spatialMix) return { filter: this.accepts };
     // In ordered Box3D, material callbacks run before a subscribed veto.
     // Keep each sample for the constraint builder, including surface motion.
@@ -74,6 +105,8 @@ export class BoxEvents {
     return {
       ...(prepared && { preSolve: (contact: ContactManifold) => prepared.get(contact) }),
       filter: (contact) => {
+        const vote = votes?.get(contact);
+        if (vote !== undefined) return vote;
         if (!this.accepts(contact)) return false;
         const { colliderA: a, colliderB: b } = contact;
         if (
@@ -156,6 +189,7 @@ export class BoxEvents {
 
   /** Keep the ordinary detection queue independent of the recording's sensor phase. */
   commit(frame: number, holdSensors = false) {
+    this.contacts?.separation?.finishChains();
     const now = this.current();
     if (holdSensors) {
       for (const [key, event] of now) if (event.type === 'sensorBegin') now.delete(key);

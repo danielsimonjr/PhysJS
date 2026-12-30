@@ -245,7 +245,7 @@ Change the `load` or `prescribed` buffers between calls. `solvePlanarBeam(s, { s
 
 Newton backtracking accepts sufficient decrease in the residual norm or in total potential along a descent direction. This permits some temporary axial residual while bending a slender member. The convergence test still requires force and moment equilibrium. It takes the Euclidean norm of the numerical components in N and N m, so use tolerances appropriate to the model's scale. Failure rolls back all increments. Retry with smaller increments or a finer mesh.
 
-Use small local strains and refine the mesh to resolve curvature. Each end's rotation relative to its chord must stay below π/2 in magnitude. A collapsed chord is invalid. This dense model supports 2 to 512 nodes and planar motion. It omits self-contact, plastic bending, torsion, follower loads and continuation through limit points.
+Use small local strains and refine the mesh to resolve curvature. Each end's rotation relative to its chord must stay below π/2 in magnitude. A collapsed chord is invalid. The dense model supports 2 to 512 nodes. For larger models use [sparse planar beams](SPARSE_PLANAR.md) with the same input data, sparse LU and fixed or adaptive time stepping. Both formulations omit self-contact, plastic bending, torsion, follower loads and continuation through limit points.
 
 ### Planar beam verification
 

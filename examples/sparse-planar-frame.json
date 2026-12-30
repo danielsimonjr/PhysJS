@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "type": "sparse-planar-beam",
+  "options": {
+    "gravity": [0, -9.81],
+    "damping": 0.25,
+    "nodes": [
+      { "position": [0, 0], "fixed": [true, true, true] },
+      { "position": [0, 1], "load": [3, 0, 0] },
+      { "position": [1, 1.25], "mass": 0.4, "inertia": 0.01, "load": [0, -2, 1] },
+      { "position": [2, 1] },
+      { "position": [2, 0], "fixed": [false, true, false], "prescribed": [0, -0.02, 0] }
+    ],
+    "elements": [
+      {
+        "nodes": [0, 1],
+        "young": 10000,
+        "area": 0.5,
+        "iz": 0.002,
+        "density": 1,
+        "shearRigidity": 800
+      },
+      { "nodes": [1, 2], "young": 10000, "area": 0.3, "iz": 0.001, "density": 1 },
+      { "nodes": [2, 3], "young": 10000, "area": 0.3, "iz": 0.001, "density": 1 },
+      {
+        "nodes": [4, 3],
+        "young": 10000,
+        "area": 0.5,
+        "iz": 0.002,
+        "density": 1,
+        "shearRigidity": 800
+      }
+    ]
+  }
+}

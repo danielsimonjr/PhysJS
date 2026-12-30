@@ -15,6 +15,8 @@ export class NewtonFailure extends RangeError {}
 interface IncrementLaw<History> {
   initial: History;
   massPerDof?: boolean;
+  /** Track free increments separately for small transient motion at large deflection. */
+  incrementalDynamics?: boolean;
   previousLoad?: Float64Array;
   prescribed?: Float64Array;
   evaluate(
@@ -97,11 +99,15 @@ export function solveNonlinear<History>(
       ? load
       : load.map((target, i) => fraction * target + (1 - fraction) * (previousLoad?.[i] ?? 0));
     // Backward Euler eliminates v_next = (u_next − u_previous)/h.
-    const evaluate = (trial: Float64Array) => {
+    // Subtracting nearly equal deflections before multiplication by M/h²
+    // can prevent convergence even when the Newton correction is accurate.
+    let delta = h && law.incrementalDynamics ? new Float64Array(free.length) : undefined;
+    const evaluate = (trial: Float64Array, increment?: Float64Array) => {
       const response = law.evaluate(trial, history);
       const residual = free.map((i, k) => {
         const dynamic = h
-          ? inertia[k]! * (trial[i]! - initial[i]!) - (massAt(i) * velocity[i]!) / h
+          ? inertia[k]! * (increment ? increment[k]! : trial[i]! - initial[i]!) -
+            (massAt(i) * velocity[i]!) / h
           : 0;
         return response.internal[i]! - applied[i]! + dynamic;
       });
@@ -109,14 +115,14 @@ export function solveNonlinear<History>(
       let potential = response.strainEnergy;
       if (potential !== undefined) {
         for (const [k, i] of free.entries()) {
-          const du = trial[i]! - initial[i]!;
+          const du = increment ? increment[k]! : trial[i]! - initial[i]!;
           potential -= applied[i]! * du;
           if (h) potential += du * (0.5 * inertia[k]! * du - (massAt(i) * velocity[i]!) / h);
         }
       }
       return { response, residual, norm, potential };
     };
-    let state = evaluate(u);
+    let state = evaluate(u, delta);
     const tolerance = absoluteTolerance + relativeTolerance * state.norm;
     for (let iteration = 0; state.norm > tolerance; iteration++) {
       if (iteration === limit) throw new NewtonFailure('Solid Newton iteration limit exceeded');
@@ -144,9 +150,16 @@ export function solveNonlinear<History>(
       let accepted = false;
       for (let alpha = 1; alpha >= 2 ** -20; alpha *= 0.5) {
         const trial = u.slice();
-        for (const [a, i] of free.entries()) trial[i]! += alpha * direction[a]!;
+        const increment = delta?.slice();
+        for (const [a, i] of free.entries()) {
+          const shift = alpha * direction[a]!;
+          if (increment) {
+            increment[a]! += shift;
+            trial[i] = initial[i]! + increment[a]!;
+          } else trial[i]! += shift;
+        }
         try {
-          const candidate = evaluate(trial);
+          const candidate = evaluate(trial, increment);
           const descent =
             slope < 0 &&
             state.potential !== undefined &&
@@ -155,6 +168,7 @@ export function solveNonlinear<History>(
           if (descent || candidate.norm <= (1 - 1e-4 * alpha) * state.norm) {
             state = candidate;
             u = trial;
+            delta = increment;
             accepted = true;
             report.iterations++;
             break;
@@ -168,7 +182,8 @@ export function solveNonlinear<History>(
     }
     history = state.response.history;
     if (h) {
-      for (const i of free) velocity[i] = (u[i]! - initial[i]!) / h;
+      for (const [k, i] of free.entries())
+        velocity[i] = (delta ? delta[k]! : u[i]! - initial[i]!) / h;
       for (const i of fixed) {
         const next = (u[i]! - initial[i]!) / h;
         reaction[i] = massAt(i) * ((next - velocity[i]!) / h + damping * next);

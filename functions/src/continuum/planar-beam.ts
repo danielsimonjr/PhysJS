@@ -1,3 +1,13 @@
+import type { CsrMatrix } from '@danielsimonjr/mathts-functions';
+import {
+  denseTangent,
+  sparseSystem,
+  sparseTangent,
+  type SpatialAdd,
+  type SpatialLinearReport,
+  type SparseSpatialSolverOptions,
+  type SparseSpatialSolveResult,
+} from './spatial-linear';
 import { readValue } from '../world/validate';
 import { fields, finite, scalar, vector } from './common';
 import { InvalidDeformation, solveNonlinear } from './nonlinear';
@@ -88,14 +98,29 @@ export interface PlanarBeamResponse {
   elements: PlanarBeamResult[];
 }
 
+export interface SparsePlanarBeam extends Omit<PlanarBeam, 'type'> {
+  readonly type: 'sparse-planar-beam';
+}
+
+export interface SparsePlanarBeamResponse extends Omit<PlanarBeamResponse, 'tangent'> {
+  /** Full Cartesian tangent with fixed rows and columns included. */
+  tangent: CsrMatrix;
+}
+
+export type SparsePlanarBeamSolverOptions = SparseSpatialSolverOptions;
+export type SparsePlanarBeamSolveResult = SparseSpatialSolveResult;
+type Model = PlanarBeam | SparsePlanarBeam;
+
 function pair(name: string, value: unknown): number[] {
   return readValue(name, value, { components: 2, rule: 'finite' });
 }
 
-export function createPlanarBeam(options: PlanarBeamOptions): PlanarBeam {
+function initialize(options: PlanarBeamOptions, sparse: boolean) {
   fields('planar beam', options, ['nodes', 'elements', 'gravity', 'damping']);
   const { nodes, elements } = options;
-  if (!Array.isArray(nodes) || nodes.length < 2 || nodes.length > 512)
+  if (!Array.isArray(nodes) || nodes.length < 2)
+    throw new RangeError('Expected at least two planar beam nodes');
+  if (!sparse && nodes.length > 512)
     throw new RangeError('Dense planar beam solver requires 2 to 512 nodes');
   if (!Array.isArray(elements) || !elements.length) throw new RangeError('Expected beam elements');
   const gravity = options.gravity === undefined ? [0, 0] : pair('gravity', options.gravity);
@@ -176,7 +201,6 @@ export function createPlanarBeam(options: PlanarBeamOptions): PlanarBeam {
     throw new RangeError('Expected positive mass and inertia at each beam node');
   for (let i = 0; i < n; i++) if (i % 3 !== 2) load[i]! += mass[i]! * gravity[i % 3]!;
   return {
-    type: 'planar-beam',
     rest,
     mass,
     load: finite(load),
@@ -192,10 +216,24 @@ export function createPlanarBeam(options: PlanarBeamOptions): PlanarBeam {
   };
 }
 
+export function createPlanarBeam(options: PlanarBeamOptions): PlanarBeam {
+  return { ...initialize(options, false), type: 'planar-beam' };
+}
+
+export function createSparsePlanarBeam(options: PlanarBeamOptions): SparsePlanarBeam {
+  return { ...initialize(options, true), type: 'sparse-planar-beam' };
+}
+
 const turnGradient = [0, 0, -1, 0, 0, 1];
 
 /** Energy, gradient and exact Cartesian Hessian of the corotational element. */
-function memberResponse(e: Member, u: Float64Array, out: PlanarBeamResponse): void {
+function memberResponse(
+  e: Member,
+  u: Float64Array,
+  out: Omit<PlanarBeamResponse, 'tangent'>,
+  add: SpatialAdd,
+  sections: boolean
+): void {
   const { dofs, axial, bending, symmetric } = e;
   const a = dofs[0]!,
     b = dofs[3]!;
@@ -231,14 +269,18 @@ function memberResponse(e: Member, u: Float64Array, out: PlanarBeamResponse): vo
     out.internal[row]! += force * dl[i]! + moment * turnGradient[i]! + sum * db[i]!;
     for (const [j, col] of dofs.entries()) {
       // The final terms come from the Hessians of length and chord angle.
-      out.tangent[row]![col]! +=
+      add(
+        row,
+        col,
         axial * dl[i]! * dl[j]! +
-        bending * turnGradient[i]! * turnGradient[j]! +
-        symmetric * db[i]! * db[j]! +
-        force * length * da[i]! * da[j]! +
-        (sum / length) * (dl[i]! * da[j]! + da[i]! * dl[j]!);
+          bending * turnGradient[i]! * turnGradient[j]! +
+          symmetric * db[i]! * db[j]! +
+          force * length * da[i]! * da[j]! +
+          (sum / length) * (dl[i]! * da[j]! + da[i]! * dl[j]!)
+      );
     }
   }
+  if (!sections) return;
   const ma = moment - 0.5 * sum,
     mb = moment + 0.5 * sum;
   const rigidity = bending * e.length;
@@ -253,28 +295,40 @@ function memberResponse(e: Member, u: Float64Array, out: PlanarBeamResponse): vo
   });
 }
 
+function assemble(s: Model, displacement: Float64Array, add: SpatialAdd, sections: boolean) {
+  if (displacement.length !== s.mass.length)
+    throw new RangeError('Expected one displacement per degree of freedom');
+  finite(displacement);
+  const out: Omit<PlanarBeamResponse, 'tangent'> = {
+    elastic: 0,
+    internal: new Float64Array(displacement.length),
+    elements: [],
+  };
+  for (const e of s.elements) memberResponse(e, displacement, out, add, sections);
+  finite(out.internal);
+  if (!Number.isFinite(out.elastic)) throw new RangeError('Non-finite beam response');
+  return out;
+}
+
 export function planarBeamResponse(
   s: PlanarBeam,
   displacement: Float64Array = s.displacement
 ): PlanarBeamResponse {
-  if (displacement.length !== s.displacement.length)
-    throw new RangeError('Expected one displacement per degree of freedom');
-  finite(displacement);
-  const n = displacement.length;
-  const out: PlanarBeamResponse = {
-    elastic: 0,
-    internal: new Float64Array(n),
-    elements: [],
-    tangent: Array.from({ length: n }, () => new Array<number>(n).fill(0)),
-  };
-  for (const e of s.elements) memberResponse(e, displacement, out);
-  finite(out.internal);
-  if (!Number.isFinite(out.elastic) || !out.tangent.every((row) => row.every(Number.isFinite)))
-    throw new RangeError('Non-finite beam response');
-  return out;
+  if (s.type !== 'planar-beam') throw new TypeError('Expected a dense planar beam');
+  const matrix = denseTangent(s.mass.length);
+  return { ...assemble(s, displacement, matrix.add, true), tangent: matrix.finish() };
+}
+
+export function sparsePlanarBeamResponse(
+  s: SparsePlanarBeam,
+  displacement: Float64Array = s.displacement
+): SparsePlanarBeamResponse {
+  const matrix = sparseTangent(s.mass.length);
+  return { ...assemble(s, displacement, matrix.add, true), tangent: matrix.finish() };
 }
 
 function solve(s: PlanarBeam, options: SolidSolverOptions, dt?: number): SolidSolveResult {
+  if (s.type !== 'planar-beam') throw new TypeError('Expected a dense planar beam');
   const { report } = solveNonlinear(
     s,
     {
@@ -282,9 +336,11 @@ function solve(s: PlanarBeam, options: SolidSolverOptions, dt?: number): SolidSo
       prescribed: s.prescribed,
       previousLoad: s.previousLoad,
       massPerDof: true,
-      evaluate: (u) => {
-        const response = planarBeamResponse(s, u);
-        return { ...response, strainEnergy: response.elastic, history: null };
+      incrementalDynamics: true,
+      evaluate(u) {
+        const matrix = denseTangent(s.mass.length);
+        const { elastic, internal } = assemble(s, u, matrix.add, false);
+        return { internal, tangent: matrix.finish(), strainEnergy: elastic, history: null };
       },
     },
     options,
@@ -292,6 +348,63 @@ function solve(s: PlanarBeam, options: SolidSolverOptions, dt?: number): SolidSo
   );
   s.previousLoad.set(s.load);
   return report;
+}
+
+function solveSparse(
+  s: SparsePlanarBeam,
+  options: SparsePlanarBeamSolverOptions,
+  dt?: number
+): SparsePlanarBeamSolveResult {
+  fields('sparse planar solver', options, [
+    'steps',
+    'maxIterations',
+    'relativeTolerance',
+    'absoluteTolerance',
+    'linear',
+  ]);
+  const { linear = {}, ...newton } = options;
+  const reports: SpatialLinearReport[] = [];
+  const system = sparseSystem(linear, reports);
+  const index = new Int32Array(s.mass.length).fill(-1);
+  for (const [k, i] of s.free.entries()) index[i] = k;
+  const { report } = solveNonlinear(
+    s,
+    {
+      initial: null,
+      prescribed: s.prescribed,
+      previousLoad: s.previousLoad,
+      massPerDof: true,
+      incrementalDynamics: true,
+      evaluate(u) {
+        // Only free coordinates enter the linear system. Assemble all actions
+        // to recover constrained reactions, including the imposed-motion inertia.
+        const matrix = system(s.free.length);
+        const { elastic, internal } = assemble(
+          s,
+          u,
+          (row, col, v) => {
+            const i = index[row]!,
+              j = index[col]!;
+            if (i >= 0 && j >= 0) matrix.add(i, j, v);
+          },
+          false
+        );
+        return {
+          internal,
+          strainEnergy: elastic,
+          history: null,
+          tangent(inertia, rhs) {
+            for (const [i, v] of inertia.entries()) matrix.add(i, i, v);
+            return matrix.solve(rhs);
+          },
+        };
+      },
+    },
+    newton,
+    dt
+  );
+  s.previousLoad.set(s.load);
+  return { ...report, linear: reports };
 }
 
 /** Increment forces, moments and imposed support motion from their last accepted values. */
@@ -308,4 +421,23 @@ export function stepPlanarBeam(
   scalar('dt', dt);
   scalar('time', s.time + dt);
   return solve(s, options, dt);
+}
+
+/** Static load increments with a reduced sparse tangent and pivoted LU. */
+export function solveSparsePlanarBeam(
+  s: SparsePlanarBeam,
+  options: SparsePlanarBeamSolverOptions = {}
+): SparsePlanarBeamSolveResult {
+  return solveSparse(s, options);
+}
+
+/** Backward Euler with sparse LU and lumped translational and rotary inertia. */
+export function stepSparsePlanarBeam(
+  s: SparsePlanarBeam,
+  dt: number,
+  options: SparsePlanarBeamSolverOptions = {}
+): SparsePlanarBeamSolveResult {
+  scalar('dt', dt);
+  scalar('time', s.time + dt);
+  return solveSparse(s, options, dt);
 }

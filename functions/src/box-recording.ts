@@ -371,6 +371,11 @@ export function checkBoxContactSubscriptions(value: BoxReplayOptions['contactSub
     throw new RangeError('invalid Box contact subscriptions mode');
 }
 
+export function checkBoxWeldSolver(value: BoxReplayOptions['weldSolver']) {
+  if (value !== undefined && value !== 'box' && value !== 'iterative')
+    throw new RangeError('invalid Box weld solver');
+}
+
 function newChain(
   masses: BoxMass,
   filters: Map<ColliderHandle, BoxShapeFilter>,
@@ -889,12 +894,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   for (const callback of [options.frictionCallback, options.restitutionCallback])
     if (callback !== undefined && typeof callback !== 'function')
       throw new TypeError('expected a Box material callback');
-  if (
-    options.weldSolver !== undefined &&
-    options.weldSolver !== 'box' &&
-    options.weldSolver !== 'iterative'
-  )
-    throw new RangeError('invalid Box weld solver');
+  checkBoxWeldSolver(options.weldSolver);
   checkBoxCorners(options.cornerPolicy);
   const shapeFilters = bindBoxFilters(world, shapeParts, options.shapeFilters);
   const surfaces = bindSurfaces(world, options.surfaces, shapeParts, shapeFilters);
@@ -995,7 +995,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       ...(masses.inertia.pending.size && { [cachedConstraintInertia]: masses.inertia.pending }),
       ...events.hooks(),
       ...(patches && { [mixContactPatches]: patches }),
-      ...joints.hooks(options.weldSolver === 'box', destination === world),
+      ...joints.hooks(options.weldSolver === 'box', destination === world, afterFrame + 1),
       preSolve: boxMixer(
         destination,
         masses.frames,
@@ -1010,6 +1010,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     }
   };
   const history = createRecording(world, options.capacity);
+  const jointHistory = new Map([[0, joints.checkpoint()]]);
   const subscriptionHistory = new Map([[0, events.bindings()]]);
   const sensorHistory = new Map([[0, events.visitors()]]);
   const contactHistory = new Map<number, BoxContactState>();
@@ -1118,6 +1119,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           if (frameSensors) events.sampleSensors(afterFrame + 1, crossings);
           masses.inertia.finishFrame();
           const { index } = recordFrame(world, history);
+          jointHistory.set(index, joints.checkpoint());
+          jointHistory.delete(index - history.capacity);
           subscriptionHistory.set(index, events.bindings());
           subscriptionHistory.delete(index - history.capacity);
           sensorHistory.set(index, events.visitors());
@@ -1296,6 +1299,8 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     surfaceHistory,
     chains,
     joints: joints.handles,
+    jointState: joints.checkpoint(),
+    jointHistory,
     bodyFrames: masses.frames,
     pendingMass: masses.pending,
     inactiveGravityScales: masses.inactiveGravityScales,

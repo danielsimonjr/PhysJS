@@ -14,6 +14,13 @@ export interface BoxJointSettings {
 /** Joint state in a box image. */
 export interface BoxJointState {
   readonly settings?: BoxJointSettings;
+  /** Previous relaxed weld impulse on B in world axes. Three linear
+   * components in N s, then three angular components in N m s. */
+  readonly weldImpulses?: readonly number[];
+  /** Replay checkpoints preserve exact normalized quaternions, including in 2D. */
+  readonly unitRotations?: true;
+  /** Explicit tuning remains active even when reset to the creation defaults. */
+  readonly tuned?: true;
   readonly handle: JointHandle;
   readonly bodyA: BodyHandle;
   readonly bodyB: BodyHandle;
@@ -53,7 +60,7 @@ const spatial: readonly Layout[] = [
 ];
 
 /** Decode the joint record at a byte offset for the specified dimension. */
-export function jointImage(view: DataView, start: number, dims: 2 | 3) {
+export function jointImage(view: DataView, start: number, dims: 2 | 3, warmWeld = false) {
   const kind = view.getInt32(start + 12, true);
   const layout = (dims === 2 ? planar : spatial)[kind];
   if (!layout) throw new RangeError('unknown native joint type');
@@ -76,7 +83,16 @@ export function jointImage(view: DataView, start: number, dims: 2 | 3) {
     forceThreshold: view.getFloat32(common + 20, true),
     torqueThreshold: view.getFloat32(common + 24, true),
   };
-  return { opcode, values, switches, settings };
+  const state = { opcode, values, switches, settings };
+  if (!warmWeld || floats !== weld) return state;
+  // Both weld layouts store the relaxed impulse after the four controls
+  // and two 12-byte softness records. Pad missing planar components.
+  const impulse = (k: number) => view.getFloat32(base + 40 + 4 * k, true);
+  const weldImpulses =
+    dims === 2
+      ? [impulse(0), impulse(1), 0, 0, 0, impulse(2)]
+      : Array.from({ length: 6 }, (_, i) => impulse(i));
+  return { ...state, weldImpulses };
 }
 
 /** Feed the same control decoders as a create command. Use a fresh cursor per
@@ -104,7 +120,16 @@ export class JointImageReader {
   angular() {
     return this.dims === 2 ? [this.number()] : this.vec();
   }
+  get unitRotations() {
+    return this.state.unitRotations === true;
+  }
   rotation() {
+    if (this.unitRotations) {
+      const q = Array.from({ length: 4 }, () => this.number());
+      if (Math.abs(Math.hypot(...q) - 1) > 1e-10 || (this.dims === 2 && (q[1] !== 0 || q[2] !== 0)))
+        throw new RangeError('invalid checkpoint rotation');
+      return q;
+    }
     const q = this.vec();
     if (this.dims === 3) q.unshift(this.number());
     if (Math.abs(Math.hypot(...q) - 1) > 1e-4) throw new RangeError('invalid joint rotation');

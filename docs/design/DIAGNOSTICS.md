@@ -132,7 +132,7 @@ for (const frame of [0, 1, 4]) {
 
 The motor is off at frame zero. Its original target of 0.75 m/s and force cap of 50 N return at frame 1. Frame 4 shows the reverse target of −0.6 m/s with a cap of 35 N. For direct playback `replayBoxRecording(bytes)` supplies all bindings automatically.
 
-The importer pairs each 72-byte joint row with a simulation record of 252 bytes in 2D or 444 bytes in 3D. Awake joints are located by constraint graph color and local index. Other joints use the corresponding solver set. The importer checks each ID, type, owner and body link before installing the joint. It restores both local frames, collision policy, switches and control settings, including the Box2D pogo's persistent spring velocity and impulse. It leaves sleeping bodies asleep. The image retains common constraint tuning and event thresholds in each joint binding. Joint warm-start rows and prior reaction reports are discarded.
+The importer pairs each 72-byte joint row with a simulation record of 252 bytes in 2D or 444 bytes in 3D. Awake joints are located by constraint graph color and local index. Other joints use the corresponding solver set. The importer checks each ID, type, owner and body link before installing the joint. It restores both local frames, collision policy, switches and control settings, including the Box2D pogo's persistent spring velocity and impulse. It leaves sleeping bodies asleep. The image retains common constraint tuning and event thresholds in each joint binding. By default, joint warm-start rows and prior reaction reports are discarded. The [loaded weld option](#loaded-welds-and-joint-checkpoints) restores both for welds.
 
 Box2D stores ordered segment IDs in each chain. Segment slots may have been recycled out of order. The importer recovers shared vertices and endpoint ghosts, checks adjacent segments and records the handle for every original segment in `shapeParts`. The image has no loop flag. Matching start and end points with consistent wraparound neighbours identify a loop. Broken ownership, inconsistent ghosts and self-intersections are rejected. Removing a chain retires its segment bindings.
 
@@ -684,7 +684,31 @@ The [recording tests](../../functions/tests/box-weld-threshold.test.ts) use [384
 | Box3D | 1 | 42 | 7.35 × 10⁻⁹ | 5.34 × 10⁻⁶ | 2.27 × 10⁻⁷ | 3.93 × 10⁻⁵ |
 | Box3D | 4 | 24 | 1.26 × 10⁻⁹ | 5.47 × 10⁻⁸ | 4.48 × 10⁻⁸ | 1.45 × 10⁻⁶ |
 
-Both TypeScript and WebAssembly runs matched all 144 notifications and 240 absences. With the default iterative solve, 68 decisions differed. The single sweep here rebuilds colours from active welds only. Contacts and other joint types can change native colours and ordering. Off-centre welds use separate axis rows. The reference integrators also approximate angular motion differently. The replay cache starts cold on a new command stream, including when resuming from an intermediate state. These tests measure isolated weld chains.
+Both TypeScript and WebAssembly runs matched all 144 notifications and 240 absences. With the default iterative solve, 68 decisions differed. The single sweep here rebuilds colours from active welds only. Contacts and other joint types can change native colours and ordering. Off-centre welds use separate axis rows. The reference integrators also approximate angular motion differently. These tests measure isolated weld chains created within the command stream.
+
+#### Loaded welds and joint checkpoints
+
+Pass `weldSolver: 'box'` to `decodeBoxSnapshot` or `replayBoxRecording` to import the previous relaxed weld impulses. The decoded image also exposes the last weld reaction through `getJointReaction`, using the image's inverse substep duration. Other joint families keep their previous initialization behavior. Starting from a world decoded with the default `'iterative'` option leaves the first weld sweep cold even if you switch to `'box'` later.
+
+Every replay returns `jointState` for the final command position and `jointHistory` for each retained frame. Each is keyed by stored native joint ID, with an additional outer frame index in `jointHistory`. They preserve all nine joint families in each dimension, including disabled motors, stops and springs, edited local frames, collision settings, event thresholds, tuning and the planar pogo's integrated state. A weld's optional `weldImpulses` contains its last relaxed XYZ linear and XYZ angular impulses on body B, in N s and N m s. The three unused planar components are zero. Treat the control arrays as opaque, read-only data. Unchanged records can be shared between frames.
+
+For an interior checkpoint, seek the world and supply the corresponding joint state along with the other bindings from that same frame. This example uses a weld recording with constant body and collider bindings. `tailBytes` contains the commands following the retained frame.
+
+```ts
+const initial = decodeBoxSnapshot(bytes, { weldSolver: 'box' });
+const replay = replayBoxCommands(bytes, initial.world, initial);
+seekFrame(replay.world, replay.history, frame);
+const resumed = replayBoxCommands(tailBytes, replay.world, {
+  ...initial,
+  jointState: replay.jointHistory.get(frame)!,
+});
+```
+
+Changing topology, filters, mass frames, subscriptions or world settings requires the corresponding checkpoint bindings too. A complete local world snapshot alone omits the native bindings. `jointHistory` follows recording capacity and drops evicted frames. An explicit wake or a spring tuning command preserves the previous relaxed impulse. A warm-start toggle applies at the start of the recorded step. Later substeps within the step can still reuse relaxed weld impulses. The relaxation pass evaluates spring targets at the integrated pose, while threshold reports keep the first biased load.
+
+The [2D](../../functions/tests/fixtures/weld-checkpoint-1-1.b2rec) and [3D](../../functions/tests/fixtures/weld-checkpoint-1-1.b3rec) captures start after a 10 ms loading step. Eight independent two-weld chains per capture have coincident anchors, unit density balls of radius 0.5 m and initial speed or spin of magnitude 4. Six chains have rigid welds and two use 3 Hz springs with damping ratio 0.5. The first commands wake the joints and reapply the spring frequency. The [native rows](../../functions/tests/fixtures/weld-checkpoint.txt) cover one or four substeps, with warm starting active throughout or disabled for the first recorded step. Each row gives the public joint reaction, event status and body B motion. Frame zero contains the preceding step's measurements and emits no new replay event.
+
+Across eight recordings the [tests](../../functions/tests/box-joint-checkpoint.test.ts) matched all 82 notifications and 430 absences on both steppers. In the one-substep warm recordings, omitting the initial impulses changed eight planar and ten spatial event decisions. The maximum rigid-body speed difference rose from under 0.000003 m/s to 1.17 m/s. With restoration, the largest component errors over all eight recordings were below 0.00000018 m in position, 0.0000026 m/s in speed and 0.00031 rad/s in spin. Dividing the retained relaxed impulses by the substep duration matched native readback within 0.0002 N and 0.0018 N m. Interior restarts on the other stepper reproduced uninterrupted checksums. The probes use isolated chains. They do not establish these bounds for off-centre constraints, mixed contacts or changes to the native graph order.
 
 ### Distance joint recordings
 

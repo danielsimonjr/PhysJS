@@ -16,10 +16,19 @@ const colours = 24,
   overflow = colours - 1,
   dynamicLimit = overflow - 3;
 
+// Weld rows always use world coordinate axes. Spring construction can
+// omit immovable directions, including planar Z and out-of-plane rotations.
+// Keep a stable six-component wrench independent of the active row count.
+function component(row: Row) {
+  const axis = row.linear.indexOf(1);
+  return axis >= 0 ? axis : 3 + row.angularB.indexOf(1);
+}
+
 interface Block {
   rows: Row[];
   carry: NonNullable<WeldResponse[typeof weldPass]>;
   gain: number;
+  moved: (() => Row[]) | undefined;
 }
 
 /** Rebuild independent weld batches. Moving pairs take the lowest free
@@ -27,7 +36,8 @@ interface Block {
 export class WeldPass {
   private readonly blocks = new Map<number, Block[]>();
   private readonly occupied = new Map<number, number>();
-  add(rows: Row[], carry: Block['carry'], gain: number) {
+  add(rows: Row[], carry: Block['carry'], gain: number, moved?: () => Row[]) {
+    if (!rows.length) return;
     const { a, b } = rows[0]!;
     const slots = [a, b].filter(takesImpulse).map((body) => body.slot);
     const taken = slots.reduce((mask, s) => mask | (this.occupied.get(s) ?? 0), 0);
@@ -45,16 +55,16 @@ export class WeldPass {
     for (const slot of slots)
       this.occupied.set(slot, (this.occupied.get(slot) ?? 0) | (1 << color));
     const list = this.blocks.get(color) ?? [];
-    list.push({ rows, carry, gain });
+    list.push({ rows, carry, gain, moved });
     this.blocks.set(color, list);
   }
-  compress(warm: boolean) {
+  compress() {
     for (let i = 0; i < colours; i++) {
       for (const { rows, carry } of this.blocks.get(i) ?? []) {
-        if (!warm || !carry.previous) continue;
-        for (const [index, row] of rows.entries()) {
+        if (!carry.previous) continue;
+        for (const row of rows) {
           if (!row.mass) continue;
-          row.impulse = carry.previous[index] ?? 0;
+          row.impulse = carry.previous[component(row)]!;
           applyImpulse(row, row.impulse);
         }
       }
@@ -77,17 +87,22 @@ export class WeldPass {
   }
   relax() {
     for (let i = 0; i < colours; i++) {
-      for (const { rows, carry } of this.blocks.get(i) ?? []) {
+      for (const { rows, carry, moved } of this.blocks.get(i) ?? []) {
         // Leave row.impulse at the biased value for this step's thresholds.
         // Only the relaxed impulse is reusable at the next step.
-        const impulses = rows.map((row) => {
+        const impulses = [0, 0, 0, 0, 0, 0];
+        for (const row of rows) impulses[component(row)] = row.impulse;
+        // Fresh spring targets use integrated separation. Rebuild the
+        // changed Jacobians so their mass and velocity responses agree.
+        for (const row of moved?.() ?? rows) {
+          const axis = component(row);
           const delta =
             row.softness === undefined
               ? -row.mass * rowSpeed(row)
-              : row.mass * (row.target - rowSpeed(row) - row.softness * row.impulse);
+              : row.mass * (row.target - rowSpeed(row) - row.softness * impulses[axis]!);
           applyImpulse(row, delta);
-          return row.impulse + delta;
-        });
+          impulses[axis] = impulses[axis]! + delta;
+        }
         carry.remember?.(impulses);
       }
     }

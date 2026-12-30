@@ -7,6 +7,7 @@
  */
 
 import { orderedJoint, type OrderedResponse, type PlanarDriveData } from '../dynamics/box-planar';
+import { bodyPose } from '../collision/pose';
 import { WeldPass, weldPass, type WeldResponse } from './weld-pass';
 import { takesImpulse } from '../dynamics/partition';
 import { activeClutch, shaftJoints, shaftDevices } from './shafts';
@@ -1164,9 +1165,26 @@ function jointRows(
         return arrange(nextAngular, nextLinear);
       });
       rows.push(...block);
-    } else if (weld && spring)
-      (welds ??= new WeldPass()).add([...angular, ...linear], weld, spring.gain);
-    else rows.push(...linear, ...angular);
+    } else if (weld && spring) {
+      const moved = (body: SolverBody, id: BodyHandle) => {
+        const pose = bodyPose(world, id);
+        return { ...body, position: [...pose.position], rotation: [...pose.rotation] };
+      };
+      const rebuild = () => {
+        const nextA = moved(a, joint.bodyA),
+          nextB = moved(b, joint.bodyB);
+        return [
+          ...frameRows(joint, nextA, nextB, dt, 0, true, true),
+          ...frameRows(joint, nextA, nextB, dt, 0, false, true),
+        ];
+      };
+      (welds ??= new WeldPass()).add(
+        [...angular, ...linear],
+        weld,
+        spring.gain,
+        joint.angularSpring || joint.linearSpring ? rebuild : undefined
+      );
+    } else rows.push(...linear, ...angular);
     finish.push(() => {
       const parts: Partial<
         Record<
@@ -1248,7 +1266,7 @@ function jointRows(
       reaction(world, handle, state, totalForce, totalTorque, parts, broken);
     });
   }
-  welds?.compress(world.solver.options?.warmStart ?? true);
+  welds?.compress();
   rows.push(...couplings);
   return {
     rows,

@@ -33,6 +33,7 @@ import {
   boxMaterial,
   openBoxFile,
   checkBoxCorners,
+  checkBoxWeldSolver,
   checkBoxContactSubscriptions,
   Payload,
   replayBoxCommands,
@@ -817,7 +818,8 @@ function restoreJoints(
   bodies: Map<number, BodyHandle>,
   pool: Pool,
   sets: ReturnType<typeof solverSets>,
-  data: ReturnType<typeof tail>
+  data: ReturnType<typeof tail>,
+  weldInverseSubstep?: number
 ) {
   const { jointRows, colors } = data;
   const total =
@@ -856,11 +858,11 @@ function restoreJoints(
       bodyA,
       bodyB,
       collideConnected: r.atOffset(row + 66).flag(),
-      ...jointImage(r.view, sim, r.dims),
+      ...jointImage(r.view, sim, r.dims, weldInverseSubstep !== undefined),
     });
   }
   const bindings = new BoxJoints(world, frames);
-  bindings.restore(jointState, true);
+  bindings.restore(jointState, true, weldInverseSubstep);
   return { joints: bindings.handles, jointState };
 }
 
@@ -964,7 +966,8 @@ function restore(
   registry: Registry,
   integrator?: World['integrator'],
   cornerPolicy?: BoxReplayOptions['cornerPolicy'],
-  contactSubscriptions?: BoxReplayOptions['contactSubscriptions']
+  contactSubscriptions?: BoxReplayOptions['contactSubscriptions'],
+  weldSolver?: BoxReplayOptions['weldSolver']
 ) {
   const config = configuration(r);
   const bodyPool = r.pool(),
@@ -1059,7 +1062,8 @@ function restore(
     bodySlots,
     jointPool,
     sets,
-    data
+    data,
+    weldSolver === 'box' ? config.inverseSubstep : undefined
   );
   const pairs = restoreContacts(
     r,
@@ -1092,6 +1096,7 @@ function restore(
     chains,
     ...(cornerPolicy !== undefined && { cornerPolicy }),
     ...jointData,
+    ...(weldSolver !== undefined && { weldSolver }),
     bodyFrames,
     pendingMass,
     inactiveGravityScales,
@@ -1117,11 +1122,12 @@ function restore(
  * Pass the result as options to replayBoxCommands to reuse all native bindings. */
 export function decodeBoxSnapshot(
   source: Source,
-  options: Pick<BoxReplayOptions, 'cornerPolicy' | 'contactSubscriptions'> & {
+  options: Pick<BoxReplayOptions, 'cornerPolicy' | 'contactSubscriptions' | 'weldSolver'> & {
     readonly integrator?: World['integrator'];
   } = {}
 ) {
   checkBoxCorners(options.cornerPolicy);
+  checkBoxWeldSolver(options.weldSolver);
   checkBoxContactSubscriptions(options.contactSubscriptions);
   const { data, begin, end, dims, snapshotBytes } = openBoxFile(source);
   if (data.getUint8(dims === 2 ? 17 : 8) !== 8 || snapshotBytes < 16)
@@ -1143,7 +1149,8 @@ export function decodeBoxSnapshot(
       boxRegistry(data, end),
       options.integrator,
       options.cornerPolicy,
-      options.contactSubscriptions
+      options.contactSubscriptions,
+      options.weldSolver
     );
   } catch (cause) {
     throw new RangeError(

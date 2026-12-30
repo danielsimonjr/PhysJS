@@ -429,6 +429,7 @@ export type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
         readonly contact: ContactManifold;
         readonly sources: readonly ContactManifold[];
         readonly recycled?: readonly CachedImpulse[];
+        readonly features?: readonly (string | undefined)[];
         readonly vertexFrames: readonly ('localA' | 'localB' | undefined)[];
         readonly restOffset: number;
         readonly interleave: boolean;
@@ -441,7 +442,7 @@ export type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
 
 /** Contact data after the constraint solve. */
 export interface SolvedContact {
-  /** Used the previous mesh footprint without refreshing its local anchors. */
+  /** Used the previous contact footprint without refreshing its local anchors. */
   readonly recycled?: true;
   /** Offset and local solve duration in seconds for a substepped island. */
   readonly substep?: { readonly offset: number; readonly dt: number };
@@ -566,6 +567,13 @@ export function cachedFor(
     )
       continue;
     if (c.direction && dot(c.direction, current.direction!) <= 0) continue;
+    // A fresh clip can identify the very same corner after sliding past
+    // the spatial matching radius. Do not seed a different clipped edge.
+    const feature = current.meshAnchor?.feature;
+    if (feature && c.meshAnchor?.feature) {
+      if (feature === c.meshAnchor.feature) return previous.splice(i, 1)[0];
+      continue;
+    }
     const d = vertex
       ? c[vertex]
         ? length(sub(c[vertex], current[vertex]!))
@@ -764,12 +772,13 @@ export function prepareConstraints(
           localA: recycled?.localA ?? sample?.localA ?? anchor(a, point.position),
           localB: recycled?.localB ?? sample?.localB ?? anchor(b, point.position),
           ...(patch &&
-            patch.restOffset !== 0 && {
+            (patch.restOffset !== 0 || patch.moving) && {
               meshAnchor: sample?.previous?.meshAnchor ??
                 recycled?.meshAnchor ?? {
                   index,
                   count: m.points.length,
                   depth: point.depth,
+                  ...(patch.features?.[index] && { feature: patch.features[index] }),
                   rotationA: a.rotation,
                   rotationB: b.rotation,
                 },

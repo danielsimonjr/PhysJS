@@ -162,13 +162,14 @@ it('rejects malformed groups and unsupported settings before any step', () => {
   expect(checksum(world)).toBe(before);
 });
 
-for (const [movingSupports, substeps] of [
+for (const [movingSupports, substeps, recycleSolids = false] of [
   [false, 1],
   [true, 1],
   [false, 4],
   [true, 4],
+  [true, 4, true],
 ] as const)
-  it(`solves moving patches across structured-clone collision and island jobs (movingSupports=${movingSupports}, passes=${substeps})`, async () => {
+  it(`solves moving patches across structured-clone collision and island jobs (movingSupports=${movingSupports}, passes=${substeps}, solids=${recycleSolids})`, async () => {
     const { world, meshes } = make(4);
     const independent = addBody(world, { type: 'dynamic', mass: 1, position: [-1, 0.205, 0] });
     addCollider(world, independent, {
@@ -176,7 +177,7 @@ for (const [movingSupports, substeps] of [
       shape: { type: 'box', halfExtents: [0.4, 0.2, 0.325] },
     });
     const expected = structuredClone(world);
-    const hooks = box3DContactHooks(world, { meshes, movingSupports, substeps });
+    const hooks = box3DContactHooks(world, { meshes, movingSupports, substeps, recycleSolids });
     function worker(): SolverWorker {
       const listeners = new Set<(event: { data: unknown }) => void>();
       return {

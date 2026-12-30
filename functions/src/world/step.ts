@@ -149,7 +149,8 @@ export function beginBoxFrame(
 ) {
   const { detection } = collision;
   const selected = selectContacts(trial, detection.manifolds, hooks);
-  if (trial.dims === 3) selected.solving = orderSpatial(trial, selected.solving);
+  if (trial.dims === 3)
+    selected.solving = orderSpatial(trial, selected.solving, selected.overrides);
   const frame = new BoxFrame(trial, dt, hooks, selected.solving, selected.overrides);
   if (trial.dims === 3) coolDetachedClutches(trial, dt);
   updateTouching(trial, selected.manifolds);

@@ -8,11 +8,12 @@ import {
 import { BODY_TYPES, type ContactManifold, type World } from '@danielsimonjr/physjs-core';
 import { requireSlot } from '../world/handles';
 import { locksAt } from '../world/mobility';
+import { retainedContactPatch, type ContactMaterial } from './solver';
 
 /** Box3D uses its speculative distance for most convex pairs. Its
  * sphere/sphere and capsule/sphere tests require actual contact. */
-function admitSpatial(world: World, contact: ContactManifold) {
-  if (contact.points.some((p) => p.depth >= 0)) return true;
+export function admitSpatial(world: World, contact: ContactManifold, tolerance = 0) {
+  if (contact.points.some((p) => p.depth >= -tolerance)) return true;
   const a = world.colliders.byHandle.get(contact.colliderA)!.shape.type;
   const b = world.colliders.byHandle.get(contact.colliderB)!.shape.type;
   return !(
@@ -23,13 +24,22 @@ function admitSpatial(world: World, contact: ContactManifold) {
 
 /** The Box3D graph schedules dynamic/dynamic pairs before supported
  * contacts. Keep detection order within each group. */
-export function orderSpatial(world: World, contacts: ContactManifold[]) {
+export function orderSpatial(
+  world: World,
+  contacts: ContactManifold[],
+  overrides: ReadonlyMap<ContactManifold, ContactMaterial>
+) {
   const fixed = (h: ContactManifold['bodyA']) =>
     !BODY_TYPES[world.bodies.typeIndex[requireSlot(world.bodies, h)]!]!.dynamic;
   const moving: ContactManifold[] = [],
     supported: ContactManifold[] = [];
   for (const contact of contacts) {
-    if (!admitSpatial(world, contact)) continue;
+    // Fresh sphere pairs need actual contact. An already held pair can
+    // bridge a small speculative gap while both bodies stay in bounds.
+    if (!admitSpatial(world, contact)) {
+      const patch = overrides.get(contact)?.[retainedContactPatch];
+      if (!patch || !patch.moving) continue;
+    }
     (fixed(contact.bodyA) || fixed(contact.bodyB) ? supported : moving).push(contact);
   }
   return moving.concat(supported);

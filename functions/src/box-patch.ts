@@ -8,6 +8,7 @@ import {
 } from '@danielsimonjr/mathts-functions';
 import {
   SOLVER_DEFAULTS,
+  type BodyHandle,
   type BoxShape,
   type CachedImpulse,
   type ColliderRecord,
@@ -42,6 +43,7 @@ import {
   type ContactMaterial,
 } from './dynamics/solver';
 import { spatial, validateSpatial } from './dynamics/box-settings';
+import { admitSpatial } from './dynamics/box-spatial';
 import { validateResponse } from './dynamics/contact-response';
 import type { BoxShapeFilter } from './box-filters';
 import type { BoxSurface } from './box-material';
@@ -367,30 +369,27 @@ function recycle(world: World, faces: Face[], supportExtent?: Vec, cluster?: Vec
     }
   }
   const first = cached[0]?.entry;
-  if (!first?.meshAnchor || !first.direction || first.meshAnchor.count !== cached.length) return;
+  if (!first?.direction) return;
   const direction = first.direction;
   if (faces.some((f) => f.sign !== sign || dot(cluster ?? f.contact.normal, direction) < 0.996))
     return;
-  const floor = bodyPose(world, mesh);
-  const pose = bodyPose(world, body);
-  const { rotationA, rotationB } = first.meshAnchor;
-  const fixed = sign === 1 ? rotationA : rotationB;
-  const reference = sign === 1 ? rotationB : rotationA;
-  // A fixed normal is valid for up to ten degrees of relative rotation.
-  if (
-    (supportExtent
-      ? dot(floor.rotation, fixed) ** 2 <= 0.99240388
-      : Math.abs(dot(floor.rotation, fixed)) < 1 - 1e-12) ||
-    dot(pose.rotation, reference) ** 2 <= 0.99240388
-  )
-    return;
-  const inverse = (q: Vec) => quaternionConjugate([...q]);
-  const oldRelative = quaternionMultiply(inverse(fixed), [...reference]);
-  const newRelative = quaternionMultiply(inverse(floor.rotation), [...pose.rotation]);
-  const relative = supportExtent
-    ? quaternionMultiply(inverse(oldRelative), newRelative)
-    : quaternionMultiply(inverse(reference), [...pose.rotation]);
   const extent = supportExtent ? [...supportExtent] : [0, 0, 0];
+  extendSolid(extent, solid);
+  const patch = transportPatch(world, cached, mesh, body, sign, extent, !!supportExtent, distance);
+  if (!patch) return;
+  const points = patch.points.map(({ point, source: { face, entry } }) => ({
+    point,
+    face,
+    vertex: false,
+    x: 0,
+    y: 0,
+    depth: point.depth,
+    recycled: entry,
+  }));
+  return [{ normal: patch.normal, points }];
+}
+
+function extendSolid(extent: number[], solid: ColliderRecord) {
   const shape = solid.shape;
   if (isHull(shape)) extend(extent, solid, geometryOf(shape).corners);
   else if (shape.type === 'sphere') extend(extent, solid, [[0, 0, 0]], shape.radius);
@@ -404,6 +403,44 @@ function recycle(world: World, faces: Face[], supportExtent?: Vec, cluster?: Vec
       ],
       shape.radius
     );
+  else return false;
+  return true;
+}
+
+/** Test and transport a complete set in its original solver order. Motion
+ * accumulates from the last fresh clip, including across substeps. */
+function transportPatch<T extends { entry: CachedImpulse }>(
+  world: World,
+  cached: readonly T[],
+  support: BodyHandle,
+  body: BodyHandle,
+  sign: 1 | -1,
+  extent: Vec,
+  rotating: boolean,
+  distance: number
+) {
+  const first = cached[0]?.entry;
+  if (!first?.meshAnchor || !first.direction || first.meshAnchor.count !== cached.length) return;
+  const direction = first.direction;
+  const floor = bodyPose(world, support);
+  const pose = bodyPose(world, body);
+  const { rotationA, rotationB } = first.meshAnchor;
+  const fixed = sign === 1 ? rotationA : rotationB;
+  const reference = sign === 1 ? rotationB : rotationA;
+  // A fixed normal is valid for up to ten degrees of rotation per body.
+  if (
+    (rotating
+      ? dot(floor.rotation, fixed) ** 2 <= 0.99240388
+      : Math.abs(dot(floor.rotation, fixed)) < 1 - 1e-12) ||
+    dot(pose.rotation, reference) ** 2 <= 0.99240388
+  )
+    return;
+  const inverse = (q: Vec) => quaternionConjugate([...q]);
+  const oldRelative = quaternionMultiply(inverse(fixed), [...reference]);
+  const newRelative = quaternionMultiply(inverse(floor.rotation), [...pose.rotation]);
+  const relative = rotating
+    ? quaternionMultiply(inverse(oldRelative), newRelative)
+    : quaternionMultiply(inverse(reference), [...pose.rotation]);
   const arc =
     2 *
     length(
@@ -414,8 +451,9 @@ function recycle(world: World, faces: Face[], supportExtent?: Vec, cluster?: Vec
       })
     );
   if (arc >= distance) return;
-  const points: Point[] = [];
-  for (const { face, entry } of cached) {
+  const points: { point: ContactPoint; source: T }[] = [];
+  for (const source of cached) {
+    const { entry } = source;
     const base = entry.meshAnchor;
     if (
       !base ||
@@ -438,7 +476,7 @@ function recycle(world: World, faces: Face[], supportExtent?: Vec, cluster?: Vec
     const position = add(pose.position, arm);
     // The two local anchors coincided at the last clip. Their difference
     // reconstructs the previous relative origin without storing another pose.
-    const delta = supportExtent
+    const delta = rotating
       ? sub(
           pointToLocal(floor, pose.position),
           sub(localFloor, quaternionRotate(oldRelative, [...localSolid]))
@@ -448,10 +486,10 @@ function recycle(world: World, faces: Face[], supportExtent?: Vec, cluster?: Vec
     const displacement = sub(pointToWorld(pose, localSolid), anchor);
     const depth = base.depth - sign * dot(displacement, direction);
     const point: ContactPoint = { position: [position[0]!, position[1]!, position[2]!], depth };
-    points[base.index] = { point, face, vertex: false, x: 0, y: 0, depth, recycled: entry };
+    points[base.index] = { point, source };
   }
   const normal: ContactManifold['normal'] = [direction[0]!, direction[1]!, direction[2]!];
-  return [{ normal, points }];
+  return { normal, points };
 }
 
 function samples(
@@ -630,12 +668,91 @@ export function boxPatchMixer(
   }, false);
 }
 
+// Bound the rotation of the entire nonstatic body, even when the active
+// collider is a small part near its origin. One scan per detection pass.
+function solidExtents(world: World, contacts: readonly ContactManifold[]) {
+  const bounds = new Map<BodyHandle, number[]>();
+  for (const contact of contacts) {
+    const previous = world.solver.cache.get(pairKey(contact));
+    if (
+      !previous?.[0]?.meshAnchor ||
+      !solidRank(world.colliders.byHandle.get(contact.colliderA)!.shape) ||
+      !solidRank(world.colliders.byHandle.get(contact.colliderB)!.shape)
+    )
+      continue;
+    for (const body of [contact.bodyA, contact.bodyB])
+      if (!bounds.has(body)) bounds.set(body, [0, 0, 0]);
+  }
+  if (!bounds.size) return bounds;
+  for (const c of world.colliders.byHandle.values()) {
+    const extent = bounds.get(c.body);
+    if (!extent || getBodyType(world, c.body) === 'static') continue;
+    if (c.shape.type === 'triangle')
+      extend(
+        extent,
+        c,
+        c.shape.vertices.map((v) => Array.from(v))
+      );
+    else if (!extendSolid(extent, c)) bounds.delete(c.body);
+  }
+  return bounds;
+}
+
+function solidRank(shape: ColliderRecord['shape']) {
+  return isHull(shape) ? 3 : shape.type === 'capsule' ? 2 : shape.type === 'sphere' ? 1 : 0;
+}
+
+function recycleSolid(
+  world: World,
+  contact: ContactManifold,
+  bounds: ReadonlyMap<BodyHandle, Vec>,
+  priority: number
+) {
+  const { bodyA: a, bodyB: b } = contact;
+  if (world.solver.freshContacts?.has(a) || world.solver.freshContacts?.has(b)) return;
+  const left = bounds.get(a),
+    right = bounds.get(b);
+  const old = world.solver.cache.get(pairKey(contact));
+  const direction = old?.[0]?.direction;
+  // Avoid retaining a patch across a sharp change of geometric normal,
+  // even when the bodies themselves have turned less than ten degrees.
+  if (
+    !left ||
+    !right ||
+    !old ||
+    old.length > 4 ||
+    !direction ||
+    dot(direction, contact.normal) < 0.98480775
+  )
+    return;
+  // Put the hull before a capsule, then a sphere. Between like solids
+  // prefer a prescribed support as the relative frame.
+  const sign = priority > 0 || (!priority && getBodyType(world, a) !== 'dynamic') ? 1 : -1;
+  const extent = left.map((x, i) => Math.max(x, right[i]!));
+  const patch = transportPatch(
+    world,
+    old.map((entry) => ({ entry })),
+    sign === 1 ? a : b,
+    sign === 1 ? b : a,
+    sign,
+    extent,
+    true,
+    getContactRecycleDistance(world)
+  );
+  if (!patch) return;
+  return {
+    contact: { ...contact, normal: patch.normal, points: patch.points.map((p) => p.point) },
+    recycled: patch.points.map((p) => p.source.entry),
+  };
+}
+
 function patchMixer(
   owner: (handle: ColliderHandle) => string | undefined,
   live: boolean,
   identifyEdges = false,
   oneSided = false,
-  movingGroups?: ReadonlyMap<string, readonly ColliderHandle[]>
+  movingGroups?: ReadonlyMap<string, readonly ColliderHandle[]>,
+  recycleSolids = false
 ) {
   return (
     world: World,
@@ -646,15 +763,65 @@ function patchMixer(
     if (live && (world.dims !== 3 || !solve))
       throw new RangeError('expected a live 3D sequential contact response');
     const patches = new Map<string, Face[]>();
+    const solidBounds =
+      recycleSolids &&
+      getContactRecycleDistance(world) > 0 &&
+      world.solver.options?.warmStart !== false
+        ? solidExtents(world, contacts)
+        : undefined;
     for (const contact of contacts) {
       const { colliderA: a, colliderB: b } = contact;
       const left = world.colliders.byHandle.get(a)!,
         right = world.colliders.byHandle.get(b)!;
-      if (live && solve && isHull(left.shape) && isHull(right.shape)) {
+      const solids =
+        recycleSolids &&
+        !left.voxel &&
+        !right.voxel &&
+        !left.fixInternalEdges &&
+        !right.fixInternalEdges &&
+        solidRank(left.shape) > 0 &&
+        solidRank(right.shape) > 0;
+      if (live && solve && (solids || (isHull(left.shape) && isHull(right.shape)))) {
         const material = overrides.get(contact) ?? {};
-        const m = hullContact(world, contact, left, right, left.shape, right.shape);
+        const held =
+          solids && solidBounds
+            ? recycleSolid(
+                world,
+                contact,
+                solidBounds,
+                solidRank(left.shape) - solidRank(right.shape)
+              )
+            : undefined;
+        // Fresh capsule/sphere and sphere/sphere contacts require
+        // actual contact in both single and multiple substep paths.
+        if (solids && !held && !admitSpatial(world, contact, 1e-12)) {
+          material[retainedContactPatch] = false;
+          overrides.set(contact, material);
+          continue;
+        }
+        const features =
+          solids && !held && isHull(left.shape) && isHull(right.shape)
+            ? new Map<ContactPoint, string>()
+            : undefined;
+        const m =
+          held?.contact ??
+          (isHull(left.shape) && isHull(right.shape)
+            ? hullContact(world, contact, left, right, left.shape, right.shape, features)
+            : contact);
+        // A sphere has one feature. For two capsules the first axial
+        // point shares its identity with a later single closest point.
+        const round =
+          solids &&
+          !held &&
+          (left.shape.type === 'sphere' ||
+            right.shape.type === 'sphere' ||
+            (left.shape.type === 'capsule' && right.shape.type === 'capsule'));
         material[retainedContactPatch] = {
           contact: m,
+          ...(solids && { moving: true }),
+          ...(features?.size && { features: m.points.map((p) => features.get(p)) }),
+          ...(round && { features: m.points.map((_, i) => 'round:' + i) }),
+          ...(held && { recycled: held.recycled }),
           sources: m.points.map(() => m),
           vertexFrames: [],
           restOffset: 0,
@@ -749,6 +916,24 @@ function patchMixer(
   };
 }
 
+// Name a retained corner or edge intersection in the two ordered face
+// polygons. The identity survives translation even when neither midpoint
+// stays within the geometric impulse-matching radius.
+function clipFeature(reference: Vec[], incident: Vec[], projection: Vec, point: Vec) {
+  const vertex = incident.indexOf(point);
+  if (vertex >= 0) return 'i' + vertex;
+  const corner = reference.findIndex((p) => length(sub(p, projection)) < 1e-8);
+  if (corner >= 0) return 'r' + corner;
+  const edge = (poly: Vec[], p: Vec) =>
+    poly.findIndex((start, i) => {
+      const side = sub(poly[(i + 1) % poly.length]!, start);
+      return length(cross(sub(p, start), side)) < 1e-8 * length(side);
+    });
+  const i = edge(incident, point),
+    r = edge(reference, projection);
+  return i >= 0 && r >= 0 ? 'e' + i + ':' + r : undefined;
+}
+
 /** Reconstruct the incident face for nearly aligned hulls. Small angular
  * changes can otherwise reduce an entire resting face to one corner. */
 function hullContact(
@@ -757,7 +942,8 @@ function hullContact(
   a: ColliderRecord,
   b: ColliderRecord,
   first: Hull,
-  second: Hull
+  second: Hull,
+  features?: Map<ContactPoint, string>
 ): ContactManifold {
   const n = contact.normal;
   const pa = colliderPose(world, a),
@@ -771,9 +957,25 @@ function hullContact(
   // Prefer the fixed support as reference, otherwise keep the lower
   // handle's incident face order for a consistent dynamic stack.
   const fixed = getBodyType(world, contact.bodyA) !== 'dynamic';
-  const reference = (fixed ? fa : fb).polygon.map((p) => pointToWorld(fixed ? pa : pb, p));
+  function polygon(hull: Hull, face: HullFace, incident: boolean) {
+    const points = face.polygon;
+    if (!features || hull.type !== 'box') return points;
+    // With the box corners in hullVertices order, the public Box3D
+    // half-edge winding starts here. An incident polygon starts one
+    // vertex later, at the end of the first edge.
+    const [x, , z] = face.normal;
+    const origin = z! < -0.5 ? 1 : x! > 0.5 || z! > 0.5 ? 0 : 3;
+    const offset = (origin + Number(incident)) % 4;
+    return points.slice(offset).concat(points.slice(0, offset));
+  }
+  const reference = polygon(fixed ? first : second, fixed ? fa : fb, false).map((p) =>
+    pointToWorld(fixed ? pa : pb, p)
+  );
   const normal = fixed ? na : nb;
-  let poly = (fixed ? fb : fa).polygon.map((p) => pointToWorld(fixed ? pb : pa, p));
+  const incident = polygon(fixed ? second : first, fixed ? fb : fa, true).map((p) =>
+    pointToWorld(fixed ? pb : pa, p)
+  );
+  let poly = incident;
   for (let i = 0; i < reference.length && poly.length; i++) {
     const p = reference[i]!;
     poly = clip(poly, p, cross(normal, sub(reference[(i + 1) % reference.length]!, p)));
@@ -789,11 +991,21 @@ function hullContact(
     const p = sub(q, scale(normal, gap * 0.5));
     if (points.some((x) => length(sub(x.point.position, p)) < 1e-8)) continue;
     const depth = skin - gap;
+    const point: ContactPoint = { position: [p[0]!, p[1]!, p[2]!], depth };
+    if (features) {
+      const projected = sub(q, scale(normal, gap));
+      const key = clipFeature(reference, incident, projected, q);
+      if (key) {
+        const ref = geometryOf(first).faces.indexOf(fa),
+          inc = geometryOf(second).faces.indexOf(fb);
+        features.set(point, ref + ':' + inc + ':' + key);
+      }
+    }
     points.push({
       x: dot(u, d),
       y: dot(v, d),
       depth,
-      point: { position: [p[0]!, p[1]!, p[2]!], depth },
+      point,
     });
   }
   if (!points.length) return contact;
@@ -814,6 +1026,9 @@ export interface Box3DContactOptions {
   /** Use Box3D's moving-support compliance and allow rotating and multi-patch
    * anchor reuse within the world contact recycling distance. Default false. */
   readonly movingSupports?: boolean;
+  /** Use bounded two-body contact patches for pairs of hulls, spheres or
+   * capsules. Distance and per-body recycling controls still apply. Default false. */
+  readonly recycleSolids?: boolean;
   /** Cull contacts on the back of registered triangles in the solve only. Default false. */
   readonly oneSided?: boolean;
   /** Resolve shared sphere features and near-flat lateral edge contacts. Default true. */
@@ -864,6 +1079,8 @@ export function box3DContactHooks(world: World, options: Box3DContactOptions = {
     throw new TypeError('expected a boolean edge setting');
   if (options.movingSupports !== undefined && typeof options.movingSupports !== 'boolean')
     throw new TypeError('expected a boolean moving support setting');
+  if (options.recycleSolids !== undefined && typeof options.recycleSolids !== 'boolean')
+    throw new TypeError('expected a boolean solid recycling setting');
   if (options.oneSided !== undefined && typeof options.oneSided !== 'boolean')
     throw new TypeError('expected a boolean one-sided setting');
   return {
@@ -873,7 +1090,8 @@ export function box3DContactHooks(world: World, options: Box3DContactOptions = {
       true,
       options.identifyEdges ?? true,
       options.oneSided ?? false,
-      movingGroups
+      movingGroups,
+      options.recycleSolids
     ),
   };
 }

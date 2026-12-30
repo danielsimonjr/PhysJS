@@ -416,7 +416,7 @@ for (let frame = 0; frame < 100; frame++) step(world, 0.01, hooks);
 - `identifyEdges` defaults to true. For spheres the solver assigns a shared ridge or peak to one contact. Face projections take precedence, followed by the closest boundary point with ties broken by handle. Separate faces inside a valley can each support the sphere. For capsules and hulls the solver suppresses lateral impulses along seams flatter than about five degrees (normal dot product above 0.9962). The two faces must share an oppositely directed edge and both pass contact filtering. Steeper creases remain active. Set this option to false to bypass feature ownership. The four-point reduction still applies to each patch.
 - `oneSided: true` skips response when the opposing collider centre lies behind a triangle according to its winding. Back faces cannot supply recycled points. The default allows both sides. These options affect the solver only. Raycasts, geometric overlap events and contact filters still see the original triangles.
 - The 3D sequential solver groups registered mesh contacts and box or convex-polyhedron pairs. It clips nearly parallel supporting faces, keeps up to four corners per patch, then solves normal compression once. After integration it measures the new anchor gaps, relaxes normal loads, and solves twist and a two-axis Coulomb disk before moving to the next patch. Sliding shares and `postSolve` impulses stay attached to the source colliders. Mesh material and conveyor values use the retained point counts. Mesh contact includes a 5 mm rest offset and any configured skins.
-- The default normal response uses `hertz: 30`, `dampingRatio: 10` and `maxSpeed: 3` m/s. It applies across the step. Other shape pairs keep their ordinary per-point friction rows. Cone friction is incompatible. Supply the hooks to each TypeScript, WASM or parallel step, spreading them into the step options when adding callbacks.
+- The default normal response uses `hertz: 30`, `dampingRatio: 10` and `maxSpeed: 3` m/s. It applies across the step. Other shape pairs keep their ordinary per-point friction rows by default. Cone friction is incompatible. Supply the hooks to each TypeScript, WASM or parallel step, spreading them into the step options when adding callbacks.
 
 By default a translating support can reuse a complete hull footprint within the configured contact recycling distance. Rotating and dynamic mesh supports use fresh clips. For a moving or spinning platform, replace the hook construction above with
 
@@ -485,9 +485,9 @@ step(world, 0.01, frame);
 The default of one preserves the single-pass behavior. A count greater than one selects the following discrete frame schedule on the TypeScript, WASM and parallel steppers.
 
 - Detect, filter, select supporting faces and clip footprints once. In the example each 10 ms frame then has four 2.5 ms passes. Dynamic pairs run before contacts with a static or kinematic support. Each group keeps detection order. Each pass performs one velocity sweep, integrates motion, relaxes contacts and applies friction. This approximates the priority of the [Box3D contact graph](https://github.com/erincatto/box3d/blob/v0.1.0/src/constraint_graph.c). PhysJS retains its own joint ordering. Per-body extra iterations and substeps are incompatible with this schedule.
-- Contact normals, moment arms, patch centres and the contact bodies' world inverse inertia stay fixed for the frame. The two transformed local anchors give the separation on each pass. With `movingSupports: true` a recycled patch can start with distinct arms. The solver uses their change in separation from the start of this frame. Each pass carries forward the last relaxed impulses, even when `warmStart: false` clears them between frames. Restitution runs at the end against the initial approach speed.
+- Contact normals, moment arms, patch centres and the contact bodies' world inverse inertia stay fixed for the frame. The two transformed local anchors give the separation on each pass. With `movingSupports: true` or `recycleSolids: true` a recycled patch can start with distinct arms. The solver uses their change in separation from the start of this frame. Each pass carries forward the last relaxed impulses, even when `warmStart: false` clears them between frames. Restitution runs at the end against the initial approach speed.
 - Loads act throughout the interval and kinematic pose targets interpolate between passes. With the default semi-implicit integrator, a free asymmetric body gets one Newton correction to the implicit gyroscopic equation in principal coordinates per pass. A normalized quaternion increment advances the turn. Angular locks keep their projected motion. Choosing the `angular-momentum` integrator keeps its momentum update instead. The spatial step caps solved angular speed at π / (4 × frame duration) rad/s before integrating.
-- Sphere/sphere and capsule/sphere pairs require actual contact including any skins, following Box3D's [convex pair tests](https://github.com/erincatto/box3d/blob/v0.1.0/src/convex_manifold.c). Other shapes can use the speculative contact margin. This rule affects response only. Detection, callbacks and queries retain their PhysJS geometry. A new contact outside the selected set waits until the next frame. For fast crossings use [continuous collision detection](MOTION.md) with its own substep controls.
+- Fresh sphere/sphere and capsule/sphere pairs require actual contact including any skins, following Box3D's [convex pair tests](https://github.com/erincatto/box3d/blob/v0.1.0/src/convex_manifold.c). Other shapes can use the speculative contact margin. This rule affects response only. Detection, callbacks and queries retain their PhysJS geometry. A new contact outside the selected set waits until the next frame. For fast crossings use [continuous collision detection](MOTION.md) with its own substep controls.
 - `postSolve` receives a point per pass with `substep.offset` and `substep.dt` in seconds after the frame commits. The `persisted` flag records an incoming cache match. The final pass supplies the impulse for the next frame. Hit and force events combine all passes and use the outer duration. Time, step count and sleeping advance once. The profile sums solve work and counts collision detection once. Supply the hooks again after restoring a snapshot.
 
 #### Box3D 0.1.0 spatial substep measurements
@@ -506,6 +506,47 @@ The [frame tests](../../functions/tests/box3d-substeps.test.ts) use [820 native 
 The four warm moving sphere and capsule trials agreed on the recycling decision at every frame. With warm starting disabled, Box3D still flagged geometric persistence on 39 of 40 frames, while PhysJS reported zero cache matches. The turning hulls differed by up to three persisted points per body. The largest difference in the final normal impulse summed per body was 1.804 N·s on the translating box. A free hull starting at (7, 3, −2) rad/s in zero gravity finished 50 frames within 0.00013 rad/s per component of Box3D.
 
 In the oblique impact, Box3D's single-precision centres and hulls produced a 29.8 nm gap. The test uses `Math.fround(0.6)` for the upper centre to preserve a positive gap and select the speculative response. Velocity differences stayed below 0.000001 m/s. With exactly touching inputs the contact spring engaged and the difference reached 0.05596 m/s. These short traces measure these specific initial conditions. Different clipping, contact order, floating-point precision or changes of support can produce larger errors.
+
+#### Retaining contacts between solids
+
+For boxes or convex polyhedra stacked on a rotating deck, enable `recycleSolids` to reuse a supporting footprint across steps. The same option covers pairs drawn from hulls, spheres and capsules. It defaults to false. Use `movingSupports` separately for a mesh in the same scene.
+
+```ts
+import { box3DContactHooks, setContactRecycleDistance, step } from '@danielsimonjr/physjs';
+
+setContactRecycleDistance(world, 0.05);
+const hooks = box3DContactHooks(world, { recycleSolids: true, substeps: 4 });
+step(world, 0.01, {
+  ...hooks,
+  postSolve(point) {
+    if (point.recycled && point.substep?.offset === 0) {
+      console.log(point.contact.bodyA, point.contact.bodyB, point.position);
+    }
+  },
+});
+```
+
+- Fresh solid patches use one friction solve at the footprint centre, moving-support compliance on kinematic bodies, and Box3D box-face winding. On a fresh clip the solver can identify a surviving corner or clipped edge pair even after a slide beyond `warmStartRadius`. Spheres carry one feature. A pair of parallel capsules can keep the first feature as its footprint shrinks to one point.
+- Reuse requires warm starting, a positive recycling distance and permission from both bodies. The solver keeps the original normal, moment arms and point order while updating separation from the current poses. It tests cumulative relative translation and the swept arc since the last fresh clip. Each body must turn less than ten degrees. PhysJS also refreshes after a change of more than ten degrees in the detected normal.
+- `setContactRecycleDistance(world, 0)` or `setBodyContactRecycling(world, body, false)` forces a fresh clip. Feature matching still applies. With `warmStart: false` the solver discards both impulses and anchors between frames. Geometry or skin edits invalidate the affected cache. Filtering either collider out of a solve drops its history.
+- Detection and filtering run before reuse. A new sphere/sphere or sphere/capsule pair must touch within 10⁻¹² m including any skin. An existing patch can bridge a small gap while the pair remains detected and within the motion limits. `postSolve.recycled` describes the solved footprint. The profile's `recycledManifolds` separately counts geometric narrowphase reuse. Queries and overlap events keep their usual geometry.
+- With live candidates, one scan of the collider store bounds the extents of each participating nonstatic body, including offset parts. Unsupported attached geometry forces a fresh clip. Voxel blocks and colliders with `fixInternalEdges` keep their previous response. Snapshots preserve the new cache entries. Older snapshots begin with a fresh clip. Supply the hooks again on restore.
+
+#### Box3D 0.1.0 solid pair measurements
+
+The [tests](../../functions/tests/box3d-solids.test.ts) compare [13 setups](../../functions/tests/fixtures/box3d-solids.ts) against [independent C API measurements](../../functions/tests/fixtures/box3d-solids.txt) from `b3World_Step`, `b3World_GetCounters` and `b3Body_GetContactData`. Each world has one contact pair. The tests normalize its body order and compare the mean of the moment arms on each body. Each frame lasts 10 ms with one or four passes, sleeping disabled and a 50 mm recycling distance except for the distance and angular controls.
+
+All 352 frames matched the native reuse decision and point counts. Of 928 solved points, 892 persisted. Across all scenes, maximum component differences stayed below 0.6 µm for rider position, 0.000025 m/s for velocity, 0.001 rad/s for spin and 10 µm for mean moment arms. Mean separation differed by less than 0.3 µm and the summed final-pass normal impulse by less than 0.000025 N·s. TypeScript, scalar WASM and automatic WASM gave matching final checksums with midpoint restarts on WASM.
+
+| Example | Recycled frames | Observation |
+| --- | ---: | --- |
+| Box sliding at 0.73 m/s | 27/32 | A fresh clip after 51.1 mm retains all four corner features. |
+| Two free boxes in zero gravity | 11/12 | The PhysJS pair conserved linear momentum within 10⁻¹¹ kg·m/s. |
+| Sphere on a capsule tilting at −0.35 rad/s | 29/32 | The old patch bridged a submicrometre gap on frame 2. |
+| Sphere spinning at 1.25 rad/s with 200 mm distance | 33/36 | The angle limit triggered fresh clips on frames 15 and 29. |
+| Two capsules with one turning at 0.4 rad/s | 22/24 | The two-point patch became one point on frame 17. |
+
+With the option enabled on the earlier 0.4 rad/s turntable, both engines reused 194 body pairs across 100 frames, including the contact between the two boxes. The maximum position difference changed from 0.549 to 0.560 mm and the maximum speed component difference from 0.00622 to 0.00697 m/s. On the translating three-box stack the maximum position difference fell from 0.732 to 0.162 mm. These results cover short discrete traces. A change of support, a different clipping order, a missed speculative pair or a longer stack can change the response.
 
 ### One-sided chains
 

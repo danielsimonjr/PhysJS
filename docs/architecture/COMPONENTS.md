@@ -23,6 +23,17 @@
 - [Scenario loading](../../functions/src/scenario.ts) resolves portable initial conditions.
   [Snapshots](../../functions/src/world/snapshot.ts) store runtime state.
 
+## From input data to the solver
+
+| Input | Where the engine uses the data |
+| --- | --- |
+| Articulated track | [Track assembly](../../functions/src/articulated-track.ts) connects pairs of wheels to pivoting bogies. See the [bogie example](../../examples/articulated-track-bogie.json). |
+| Cable guides | [Cable geometry](../../functions/src/multibody/cable-pulley.ts) combines straight spans and pulley arcs. [Scene cables](../../functions/src/multibody/scene-cable.ts) report slack and tension. |
+| Soft cluster joint | [Joint preparation](../../functions/src/continuum/soft-cluster-joint.ts) resolves the endpoints. The [constraint solver](../../functions/src/continuum/soft-cluster-constraint.ts) couples the cluster to a body or another cluster. |
+| Layered terrain | [Soil layers](../../functions/src/soil-layers.ts) select the material at the contact depth. The deeper material applies at each boundary. |
+| Robot description | The [URDF loader](../../functions/src/urdf.ts) uses [mesh conversion](../../functions/src/urdf-mesh.ts) for colliders. [Motor commands](../../functions/src/urdf-motor.ts) control the joints. |
+| Native Box recording | [Replay](../../functions/src/box-recording.ts) uses [shape filters](../../functions/src/box-filters.ts) for contacts and queries. [Mass conversion](../../functions/src/box-mass.ts) relates the native origin to the center of mass. |
+
 ## Finding callers
 
 Use [the inventory](FILE_INVENTORY.md) to locate a file and [the graph](DEPENDENCY_GRAPH.md) to trace its imports.
@@ -35,6 +46,6 @@ The [duplicate report](duplicate-symbols.md) distinguishes shared names from mod
 
 | Claim | Value | Source |
 | --- | ---: | --- |
-| reachableFiles | 175 | dependency-graph.json |
+| reachableFiles | 209 | dependency-graph.json |
 | orphanedFiles | 5 | dependency-graph.json |
-| totalInterfaces | 328 | dependency-graph.json |
+| totalInterfaces | 376 | dependency-graph.json |

@@ -1,5 +1,37 @@
 # @danielsimonjr/physjs
 
+## 0.12.0
+
+### Minor Changes
+
+- 91c4812: Support depth-dependent soil layers, tracked shoe loads and elastic recovery at material boundaries. Drive cluster hinges and sliders with capped motors and limits, including live edits and checkpoint replay. Assign URDF contact materials by body and query live collision bounds.
+- 91c4812: Give rounded colliders a core-only mass option. Keep rounded collision geometry while computing the centre of mass and inertia of the inner shape, including asymmetric and rotated compounds.
+- 91c4812: Join a soft particle cluster to another cluster or a rigid body with two-way forces. Load named joints in JSON and YAML and preserve removal state across scenario restarts.
+- 91c4812: Support belt, gear and elastic rope connections between articulated systems. Load named soft-body clusters and their meshes through JSON and YAML, and restore their live state. Replay wind, event subscriptions, waking and safety-factor commands from Box recordings.
+- 91c4812: Keep all 64 category and mask bits in native Box recordings and preserve signed collision groups. Support custom filtering and retained shape filters across replay, queries, explosions and swept impacts.
+- 91c4812: Persist bounded rolling and twisting impulses across rigid and articulated steps. Replay recorded explosions and world controls, expose speed and normal response settings, and bind multiple contact meshes to overlapping soft-body clusters.
+- 91c4812: Route cables over moving and fixed circular pulleys. Recover intersections with capsules, cylinders and cones. Preserve native Box body origins, centre shifts and full spatial inertia during command replay.
+- 91c4812: Sweep articulated link trajectories during shared scene steps and solve deformable surface pairs, self contact and skin impacts. Replay Box2D and Box3D spatial queries, target transforms, mass changes and geometry replacements.
+- 91c4812: Add external gear and open belt pulley joints with pitch geometry, line speeds and shaft reactions. Support tension-only stiffness and damping on ropes.
+- 91c4812: Import URDF planar and floating joints, multi-turn limits, massless fixed frames and mesh collisions with optional OBJ and STL readers. Preserve the root pose in reduced mechanisms and compute tight triangle bounds.
+- 91c4812: Add paired rocker bogies for articulated tracks, optional recovery for overlapping convex deformable shells and local integration substeps for connected rigid bodies.
+- 91c4812: Restore deferred Box2D and Box3D mass edits in populated recordings, including bodies with zero inverse mass. Keep pending world inertia for Box3D loads and support restarting with the saved mass history.
+- 91c4812: Detect articulated collisions and joint stops during reversals with optional accelerated sweeps. Command URDF speed, position, force and torque with rated limits or select Chrono motor axes at import.
+- 91c4812: Link editable voxel grids on separate bodies in 2D and 3D. Recheck shared faces as bodies move, expose them on separation and preserve the links in JSON and YAML scenarios and checkpoints.
+- 91c4812: Support joint response tuning, force and torque threshold reporting in native Box2D and Box3D recordings and expose joint recovery settings for rigid steps.
+- 91c4812: Add optional internal face filtering for convex compounds and decomposed polygons and meshes in 2D and 3D. Contacts and sliding casts respect exposed edges and changes to neighboring parts.
+- 91c4812: Add two- and three-hose hydraulic actuators with scenario restart, guided cables between mechanisms, two-way overlap recovery against rigid shapes, and restoration of existing contacts and sensor visitors from native Box recordings.
+
+### Patch Changes
+
+- Updated dependencies [91c4812]
+- Updated dependencies [91c4812]
+- Updated dependencies [91c4812]
+- Updated dependencies [91c4812]
+- Updated dependencies [91c4812]
+- Updated dependencies [91c4812]
+  - @danielsimonjr/physjs-core@0.11.0
+
 ## 0.11.0
 
 ### Minor Changes

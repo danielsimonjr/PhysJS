@@ -3,8 +3,17 @@
  * data with the initial world and treat the arrays as opaque, read-only values. */
 import type { BodyHandle, JointHandle } from '@danielsimonjr/physjs-core';
 
+/** Common controls stored separately from type-specific motors, limits and springs. */
+export interface BoxJointSettings {
+  readonly hertz: number;
+  readonly dampingRatio: number;
+  readonly forceThreshold: number;
+  readonly torqueThreshold: number;
+}
+
 /** Joint state in a box image. */
 export interface BoxJointState {
+  readonly settings?: BoxJointSettings;
   readonly handle: JointHandle;
   readonly bodyA: BodyHandle;
   readonly bodyB: BodyHandle;
@@ -60,7 +69,14 @@ export function jointImage(view: DataView, start: number, dims: 2 | 3) {
     if (value > 1) throw new RangeError('invalid joint switch');
     return !!value;
   });
-  return { opcode, values, switches };
+  const common = start + (dims === 2 ? 64 : 152);
+  const settings: BoxJointSettings = {
+    hertz: view.getFloat32(common, true),
+    dampingRatio: view.getFloat32(common + 4, true),
+    forceThreshold: view.getFloat32(common + 20, true),
+    torqueThreshold: view.getFloat32(common + 24, true),
+  };
+  return { opcode, values, switches, settings };
 }
 
 /** Feed the same control decoders as a create command. Use a fresh cursor per

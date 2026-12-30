@@ -51,7 +51,10 @@ export function partition(batch: SolverBatch) {
   for (const point of batch.points) {
     const item = group(point.normal);
     item.points.push(point);
-    item.cost += 3 + point.resistance.length + (point.rolling?.rows.length ?? 0);
+    item.cost += 3;
+    for (const block of point.resistance) item.cost += block.rows.length;
+    if (point.rolling && point.rolling.normals.at(-1) === point.normal)
+      item.cost += point.rolling.rows.length;
   }
   return [...islands.values()];
 }

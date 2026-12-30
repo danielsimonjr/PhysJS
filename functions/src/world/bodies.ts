@@ -21,6 +21,7 @@ import {
 import { constrainVelocity } from './mobility';
 import { wakeSlot } from '../dynamics/sleep';
 import { removeBodyJoints } from '../joints/joints';
+import { detachVoxelNeighbors } from './voxels';
 import { refreshBodyCollisions, removeBodyColliders } from './colliders';
 import { packHandle, requireSlot, slotOf } from './handles';
 import { FIELD_NAMES, allocateSlot, readColumn, releaseSlot, writeColumn } from './storage';
@@ -173,6 +174,7 @@ export function setBodyEnabled(world: World, body: BodyHandle, enabled: boolean)
 /** Removes a body. Its handle, and every copy of it, becomes invalid. */
 export function removeBody(world: World, handle: BodyHandle): void {
   const slot = requireSlot(world.bodies, handle);
+  detachVoxelNeighbors(world, handle);
   forgetDisabled(world, handle);
   world.targets?.delete(handle);
   world.locks?.delete(handle);

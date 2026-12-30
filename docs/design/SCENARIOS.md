@@ -25,10 +25,14 @@ A document is a single JSON object or YAML mapping. The root accepts only the fo
 | `world` | Required `dims` (2 or 3), optional `gravity`, [`solver`](CONSTRAINTS.md) and `integrator` per `createWorld` |
 | `assets` | Array of objects with `id`, a `body` descriptor and optional `colliders`, `chains`, `voxelGrids`, `axisLocks` and `solver` |
 | `instances` | Array of objects with `id`, an `asset` ID and optional initial state overrides |
+| `voxelLinks` | Optional [voxel grid links](#named-voxel-grids) between named instances |
 | `joints` | Optional array of joint descriptors with an `id` and instance IDs in `bodyA` and `bodyB` |
+| `hydraulics` | Optional [hydraulic actuators](HYDRAULICS.md) with an ID, two instance names, local anchors, reference length, circuit options and initial state |
 | `soils` | Optional [named soil beds](#named-soil-beds) with terrain options and loads attached to instances |
 | `softBodies` | Optional [named deformable bodies](#named-deformable-bodies) with meshes, material and particle attachments |
 | `softSkins` | Optional [named collision and display meshes](#named-deformable-skins) bound to soft bodies |
+| `softClusters` | Optional [particle selections and local collision meshes](#named-soft-body-clusters) on soft bodies |
+| `softClusterJoints` | Optional [joints between clusters or a cluster and a rigid body](#named-cluster-joints) |
 | `controllers` | Optional [wheeled and tracked controllers](VEHICLE_SCENARIOS.md) with a chassis instance ID |
 
 IDs are case-sensitive strings with at least one non-whitespace character, unique within each array. Array order fixes insertion order. An instance may override `position`, `rotation`, `linearVelocity` and `angularVelocity`. These fields replace the corresponding values on the template. Each instance gets independent body and collider storage.
@@ -63,6 +67,13 @@ const resumed = restoreScenario(snapshotScenario(scene));
 ```
 
 The upper bridge retains its original cells. A checkpoint preserves edits, shared boundaries and named handles. Serializing the scenario definition alone reproduces its initial cells. A dynamic grid must keep a centered mass frame with principal inertia axes after each edit. Use a batch of symmetric edits or explicit body mass and inertia with `contributesMass: false` for arbitrary changes.
+
+The [moving terrain](../../examples/voxel-terrain.yaml) uses a root-level link between two copies of a tile. The loader resolves both grid names after instantiation and checks the optional shift in integer cells. Omitting the shift computes it from the initial poses. The link stays in the checkpoint even when the tiles move apart. Shared faces reappear while their relative position or orientation differs from the initial alignment.
+
+```yaml
+voxelLinks:
+  - { instanceA: west, gridA: ground, instanceB: east, gridB: ground, shift: [2, 0] }
+```
 
 ## Named chains in 2D assets
 
@@ -106,7 +117,7 @@ JSON and YAML preserve the initial definitions. A scenario checkpoint includes t
 
 - `loadScenario(text, format)` accepts `'json'` (default) or `'yaml'`. YAML aliases, parser warnings and multiple documents are rejected. Omit optional fields instead of supplying null. No file references, scripts or network requests are evaluated. Bound the input size when accepting external files.
 - `createScenario(data)` accepts a typed `Scenario`, copying typed vectors into ordinary arrays. Both entry points validate every asset, including unused ones, build a fresh world and resolve joint and controller references after body creation. If validation fails, no partial world is returned.
-- Both return the initial `scenario`, a live `world` and maps named `bodies`, `chains`, `voxelGrids`, `joints`, `soils`, `softBodies` and `controllers` for lookup by ID. Handles belong to that world.
+- Both return the initial `scenario`, a live `world` and maps named `bodies`, `chains`, `voxelGrids`, `joints`, `soils`, `softBodies`, `softSkins`, `softClusters`, `softClusterJoints` and `controllers` for lookup by ID. Handles belong to that world.
 - `serializeScenario(scenario, format)` validates and encodes the initial document. Use `snapshot(world)` and `restore` to continue a rigid world after stepping. Use [`snapshotScenario` and `restoreScenario`](VEHICLE_SCENARIOS.md#running-and-replaying) for a complete checkpoint including vehicle and soil state.
 
 ## Named soil beds
@@ -157,4 +168,94 @@ A coupled step advances the whole world once. Submit the complete set in inserti
 
 Each entry in `softSkins` has a unique `id`, a soft `body` ID and a `binding`. Supply [skin options](SOFT_SKINS.md#bind-once-and-refresh-after-motion) for cell, direct or nearest binding. A binding such as `{ mode: refine, subdivisions: 3 }` refines each edge of the initial boundary into three intervals. Multiple meshes can share one body. Serializing a cell binding with a Float32 vertex buffer adds `precision: float32` to retain the vertex rounding allowance when reopening a JSON or YAML array.
 
-Use `scene.softSkins.get(id)` for rendering, queries, loads, or [rigid collision](SOFT_SKINS.md#collision-with-rigid-bodies). Choose at most one collision surface per owner in the step options. The initial document retains every binding. Restore reconstructs skins before applying lattice cuts. Retrieve fresh skin objects from the restored scene. Run `node examples/skin-impact.mjs` after building for a complete [YAML case](../../examples/skin-impact.yaml).
+Use `scene.softSkins.get(id)` for rendering, queries, loads, or [rigid collision](SOFT_SKINS.md#collision-with-rigid-bodies). Choose at most one ordinary skin per owner in the step options. You can also supply collision meshes on clusters. The initial document retains every binding. Restore reconstructs skins before applying lattice cuts. Retrieve fresh skin objects from the restored scene. Run `node examples/skin-impact.mjs` after building for a complete [YAML case](../../examples/skin-impact.yaml).
+
+## Named soft-body clusters
+
+Use `softClusters` to select particles on a named lattice and bind [collision meshes](SOFT_CLUSTERS.md) to those particles. A body can have overlapping selections, each with its own materials and masks. Run `bun run build` and `node examples/cluster-replay.mjs` to replay a [3D press and ball](../../examples/cluster-press.yaml) and [2D strips above linked voxel grids](../../examples/cluster-fold.json). The example compares TypeScript and WebAssembly contact reports and checkpoint bytes.
+
+Each cluster requires an `id`, a soft `body` ID and a nonempty `particles` list of parent particle indices. The following selection assumes a planar soft body named `strips` with particles 2 and 3.
+
+```yaml
+softClusters:
+  - id: upper
+    body: strips
+    particles: [2, 3]
+    pinned: true
+    target: { position: [0, -0.3], rotation: [0] }
+    meshes:
+      - id: edge
+        binding: { mode: direct, particles: [2, 3], indices: [0, 1] }
+        radius: 0.05
+        friction: 0
+        selfContacts: true
+```
+
+- `pinned` optionally pins or releases all members. The loader applies these overrides in cluster order before assigning any targets. A `target` requires all members to be pinned after the overrides. Supply a world-space `position` for the cluster's center of mass and optionally a `rotation` for its rest shape. The target applies over the first step. For overlapping selections the last pin override and last target for a shared particle each take precedence.
+- `meshes` is optional. A mesh requires a locally unique `id` and a `binding`. The `direct` mode uses parent particle indices. The `nearest` and `cells` modes use vertices relative to the cluster's rest center of mass. Cell embedding requires all nodes of each supporting cell in the selection. Mesh settings include `enabled`, `selfContacts`, `radius`, `friction`, `restitution`, `collisionGroups` and `solverGroups`.
+- `scene.softClusters.get(id)` returns the cluster. `getScenarioSoftClusterMesh(scene, clusterId, meshId)` returns a live mesh, including a disabled mesh. Use its `skin` for queries and display. The same mesh ID can occur in different selections.
+
+Pass the chosen clusters explicitly to each step, including after restoring. Their meshes replace those bodies' default boundaries unless `includeBoundary` is enabled. An explicitly selected ordinary skin remains active alongside the cluster meshes. The step's cluster array determines the `cluster` indices in contact reports. Mesh indices follow the declaration order within each group.
+
+```ts
+const scene = loadScenario(yamlText, 'yaml');
+const panel = getScenarioSoftClusterMesh(scene, 'press', 'panel');
+setSoftClusterMeshEnabled(panel, true);
+const copy = restoreScenario(snapshotScenario(scene));
+const report = stepSoftBodies(copy.world, [...copy.softBodies.values()], 1 / 240, {
+  surfaceContacts: { clusters: [...copy.softClusters.values()], deformable: true },
+});
+```
+
+`serializeScenario` preserves initial declarations. A scenario checkpoint retains live pin changes, pending targets, mesh activation and removed mesh slots. Restore reconstructs the original bindings before applying cuts and returns independent handles. A removed mesh leaves its slot vacant and named lookup throws. Removing a named cluster, adding undeclared meshes to a named cluster, or changing the original definitions invalidates the checkpoint bindings. Declare optional meshes up front with `enabled: false` to activate them during a replay. Documents without clusters retain the previous version 1 checkpoint layout.
+
+## Named cluster joints
+
+Add a `softClusterJoints` entry for each [cluster joint](SOFT_CLUSTERS.md#joints-on-selected-particles). Give it a unique `id`, a `cluster` from `softClusters`, and either a rigid instance `body` or a second selection `targetCluster`. Anchors and axes use the two local frames. The loader resolves all groups before validating the joints. Each declaration uses the same options and dimensional restrictions as `addSoftClusterJoint`.
+
+```yaml
+softClusterJoints:
+  - id: left
+    cluster: support
+    targetCluster: platform
+    type: spring
+    anchorA: [-0.5, 0]
+    anchorB: [-0.5, 0]
+    restLength: 1
+    stiffness: 150
+    damping: 25
+  - id: hook
+    cluster: platform
+    body: payload
+    type: revolute
+    anchorA: [0.2, 0]
+```
+
+Submit the chosen joints explicitly on every soft step. Reactions follow the array order. A checkpoint preserves removal through `removeSoftClusterJoint` and restores fresh bindings to the resumed scene. The original ID stays in the map so a caller can inspect its state. Filter out removed joints before stepping. Changes to definitions, reordered bindings and removed named endpoints invalidate the checkpoint. Runtime-only joints must be recreated after restore. `serializeScenario` always writes the initial document, including the original joints.
+
+```ts
+const resumed = restoreScenario(snapshotScenario(scene));
+const clusterJoints = [...resumed.softClusterJoints.values()].filter(isSoftClusterJointLive);
+const report = stepSoftBodies(resumed.world, [...resumed.softBodies.values()], 1 / 120, {
+  clusterJoints,
+});
+```
+
+Run `bun run build` and `node examples/cluster-suspension.mjs` for the complete [two-spring suspension](../../examples/cluster-suspension.yaml). The bar and off-center payload have a total mass of 3 kg. After 3 s the two springs support about 12.753 and 16.677 N, totaling 29.43 N. The hook carries 9.81 N. The example releases the payload, saves the scene and compares resumed WebAssembly reactions and checkpoint bytes with the continuing TypeScript simulation.
+
+### Powered cluster joints
+
+Use `motor` and `limits` on the joint itself. See [motors and limits](SOFT_CLUSTERS.md#motors-and-limits) for speed commands, position gains and cap units. A checkpoint persists the active settings even when controls were added or removed after loading. The initial document stays unchanged. Retrieve the current settings from `getSoftClusterJointControl` on the restored joint.
+
+```yaml
+softClusterJoints:
+  - id: slide
+    type: prismatic
+    cluster: rail
+    body: carriage
+    axis: [1, 0, 0]
+    limits: [-0.2, 0.2]
+    motor: { speed: 1, maxEffort: 100 }
+```
+
+Run `node examples/cluster-stage.mjs` after building to load the complete [slider and rotating disk](../../examples/cluster-stage.yaml). The carriage travels to 0.2 m and the disk reaches its angular stop at a relative twist of 0.5 rad. The stops balance the 100 N slider and 20 N m hinge commands. The example reverses the slider, disengages the hinge motor and stops, then checks replay through the opposite end of travel.

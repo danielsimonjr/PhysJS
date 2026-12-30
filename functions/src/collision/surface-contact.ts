@@ -1,27 +1,42 @@
-import type { ColliderRecord } from '@danielsimonjr/physjs-core';
+import { compoundFaces, coversWitness, type SurfaceRecord } from './compound-faces';
+import { voxelFaces } from './voxel-contact';
+import type { ColliderRecord, World, BodyHandle, ColliderHandle } from '@danielsimonjr/physjs-core';
 import { acceptChainContact } from './chain';
 import type { Proximity } from './narrowphase';
 import { directionToLocal, pointToLocal } from './pose';
 import type { Proxy } from './proxy';
 import { neg } from './vector';
 
+/** Get the faces of a collider for surface contact tests. */
+export function contactFaces(
+  world: World,
+  c: ColliderRecord,
+  other?: BodyHandle,
+  end?: World,
+  selected?: ReadonlyMap<ColliderHandle, ColliderRecord>
+): SurfaceRecord {
+  if (c.fixInternalEdges && !c.sensor) return compoundFaces(world, c, selected);
+  return voxelFaces(world, c, other, end, selected);
+}
+
 /** Reject a separating axis that uses a face covered by another occupied
  * cell. A diagonal edge normal counts as using both adjacent faces. */
 export function acceptSurfaceContact(
-  c: ColliderRecord,
+  c: SurfaceRecord,
   proxy: Proxy,
   near: Proximity,
   isA: boolean,
   other?: ColliderRecord
 ): boolean {
   if (c.oneSided) return acceptChainContact(c, proxy, near, isA);
-  if (!c.voxel?.hidden.length || c.sensor || other?.sensor) return true;
+  if ((!c.voxel?.hidden.length && !c.patches) || c.sensor || other?.sensor) return true;
   const pose = proxy.pose!;
   const witness = isA ? near.pointA : near.pointB;
   const p = pointToLocal(pose, witness);
   const n = directionToLocal(pose, isA ? near.normal : neg(near.normal));
   const tol = 64 * Number.EPSILON * Math.max(1, ...witness.map(Math.abs), ...p.map(Math.abs));
-  for (const [axis, sign, lo, hi] of c.voxel.hidden) {
+  if (c.patches && coversWitness(c.patches, p, n, tol)) return false;
+  for (const [axis, sign, lo, hi] of c.voxel?.hidden ?? []) {
     if (sign * n[axis]! <= 1e-9) continue;
     if (lo.every((x, k) => p[k]! >= x - tol && p[k]! <= hi[k]! + tol)) return false;
   }

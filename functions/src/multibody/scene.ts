@@ -1,6 +1,7 @@
 /** One-step coupling between an articulated system and a PhysJS world. */
 import {
   BODY_TYPES,
+  COLLISION_DEFAULTS,
   SOLVER_DEFAULTS,
   type World,
   type BodyHandle,
@@ -26,11 +27,13 @@ import {
   type ContactLink,
   type ContactMechanism,
 } from './contact';
+import { continuousSceneStep, linkImpact, type MultibodyContinuousOptions } from './continuous';
 import { forwardKinematics, jointValues } from './dynamics';
 import { linkPoses, validateMapping } from './integration';
 import type { Multibody } from './model';
 import { prepareCommit, trialState } from './step';
 import { sceneGroups, type MultibodySceneJoint } from './scene-joints';
+import { contactFraction, limitProbe } from './acceleration';
 
 /** Multibody model and its connection to the scene. */
 export interface MultibodyScene {
@@ -44,6 +47,8 @@ export interface MultibodyScene {
 
 /** Settings for a single multibody scene. */
 export interface MultibodySceneOptions {
+  /** Split at swept link impacts. Defaults to discrete detection. */
+  readonly continuous?: boolean | MultibodyContinuousOptions;
   /** Alternate link sweeps with the rigid contact and joint islands they touch. Defaults to false. */
   readonly coupleRigidBodies?: boolean;
   /** External generalized forces and torques, ordered like multibody.velocity. */
@@ -185,6 +190,8 @@ export interface MultibodySceneEntry
 
 /** Settings shared by a set of multibody scenes. */
 export interface MultibodyScenesOptions {
+  /** Split at swept link impacts. Defaults to discrete detection. */
+  readonly continuous?: boolean | MultibodyContinuousOptions;
   /** Alternate link sweeps with the rigid contact and joint islands they touch. Defaults to false. */
   readonly coupleRigidBodies?: boolean;
   /** Active joints between the submitted mechanisms. */
@@ -210,6 +217,7 @@ export function stepMultibodyScene(
     'iterations',
     'selfCollision',
     'coupleRigidBodies',
+    'continuous',
   ]);
   const { efforts, selfCollision, iterations } = options;
   return advance(
@@ -225,7 +233,9 @@ export function stepMultibodyScene(
     ],
     dt,
     iterations,
-    options.coupleRigidBodies
+    options.coupleRigidBodies,
+    [],
+    options.continuous
   ).contacts;
 }
 
@@ -235,7 +245,12 @@ export function stepMultibodyScenes(
   dt: number,
   options: MultibodyScenesOptions = {}
 ): MultibodySceneContact[] {
-  fields('multibody scenes step', options, ['iterations', 'joints', 'coupleRigidBodies']);
+  fields('multibody scenes step', options, [
+    'iterations',
+    'joints',
+    'coupleRigidBodies',
+    'continuous',
+  ]);
   if (!Array.isArray(scenes) || !scenes.length)
     throw new TypeError('expected at least one multibody scene');
   for (const entry of scenes)
@@ -252,7 +267,8 @@ export function stepMultibodyScenes(
     dt,
     options.iterations,
     options.coupleRigidBodies,
-    options.joints
+    options.joints,
+    options.continuous
   );
   return contacts.map((point) => ({
     ...point,
@@ -266,7 +282,28 @@ function advance(
   dt: number,
   sweeps: number | undefined,
   coupleRigidBodies = false,
-  joints: readonly MultibodySceneJoint[] = []
+  joints: readonly MultibodySceneJoint[] = [],
+  continuous: boolean | MultibodyContinuousOptions = false
+) {
+  if (continuous === false)
+    return advanceOnce(scenes, dt, sweeps, coupleRigidBodies, joints, false);
+  // Even effort arrays aliasing a model's live state are held for the full call.
+  const entries = scenes.map((s) =>
+    s.efforts === undefined ? s : { ...s, efforts: jointValues(s.multibody, 'efforts', s.efforts) }
+  );
+  return continuousSceneStep(entries, dt, continuous, joints, (h, impulseDuration) =>
+    advanceOnce(entries, h, sweeps, coupleRigidBodies, joints, true, impulseDuration)
+  );
+}
+
+function advanceOnce(
+  scenes: readonly MultibodySceneEntry[],
+  dt: number,
+  sweeps: number | undefined,
+  coupleRigidBodies: boolean,
+  joints: readonly MultibodySceneJoint[],
+  probe: boolean,
+  impulseDuration?: number
 ) {
   scalar('dt', dt);
   if (typeof coupleRigidBodies !== 'boolean')
@@ -321,7 +358,16 @@ function advance(
     }
     return { model, frames, effort };
   });
-  const groups = sceneGroups(scenes, parts, joints, dt);
+  const phase =
+    impulseDuration === undefined
+      ? 'linear'
+      : dt > impulseDuration * (1 + 1e-8)
+        ? 'smooth'
+        : 'impact';
+  const accelerated = phase === 'smooth';
+  const groups = sceneGroups(scenes, parts, joints, dt, phase);
+  const checkStops = accelerated ? limitProbe(groups.mechanisms, dt, impulseDuration!) : undefined;
+  let retry = 1;
   for (const [body, owner] of owners) if (owner.index >= 0) links.set(body, groups.link(owner));
   for (const joint of world.joints.byHandle.values())
     if (links.has(joint.bodyA) || links.has(joint.bodyB))
@@ -330,6 +376,28 @@ function advance(
   const saved = snapshot(world);
   try {
     parts.forEach(({ frames }, i) => sync(scenes[i]!, frames));
+    const before =
+      probe && links.size && world.colliders.byHandle.size > 1 ? structuredClone(world) : undefined;
+    function accepts(bodyA: BodyHandle, bodyB: BodyHandle) {
+      const a = owners.get(bodyA),
+        b = owners.get(bodyB);
+      if (!a || !b) return true;
+      if (groups.excludes(a, b)) return false;
+      if (a.scene !== b.scene) return true;
+      const { selfCollision, multibody: m } = scenes[a.scene]!;
+      if (selfCollision === 'all') return true;
+      return (
+        selfCollision !== 'none' &&
+        m.links[a.index]?.parent !== b.index &&
+        m.links[b.index]?.parent !== a.index &&
+        !m.loops?.some(
+          (loop) =>
+            loop.b >= 0 &&
+            ((loop.a === a.index && loop.b === b.index) ||
+              (loop.a === b.index && loop.b === a.index))
+        )
+      );
+    }
     const coupled: ContactManifold[] = [];
     const ordinary: ContactManifold[] = [];
     let contacts: MultibodyContact[] = [];
@@ -342,6 +410,7 @@ function advance(
       world,
       dt,
       () => {
+        if (accelerated) retry = contactFraction(world, links, coupled, dt, impulseDuration!);
         wakeLinkContacts(world, links, coupled, dt);
         if (sharedSlots && coupled.length)
           collectStacks(world, links, coupled, ordinary, sharedSlots);
@@ -355,36 +424,24 @@ function advance(
           coupled,
           dt,
           iterations,
-          previous
+          previous,
+          undefined,
+          phase
         );
         contacts = reportLinks();
         integrate(world, dt, 'position');
       },
       {
-        filter(contact) {
-          const a = owners.get(contact.bodyA),
-            b = owners.get(contact.bodyB);
-          if (!a || !b) return true;
-          if (a.scene !== b.scene) return !groups.excludes(a, b);
-          const { selfCollision, multibody: m } = scenes[a.scene]!;
-          if (selfCollision === 'all') return true;
-          return (
-            selfCollision !== 'none' &&
-            m.links[a.index]?.parent !== b.index &&
-            m.links[b.index]?.parent !== a.index &&
-            !m.loops?.some(
-              (loop) =>
-                loop.b >= 0 &&
-                ((loop.a === a.index && loop.b === b.index) ||
-                  (loop.a === b.index && loop.b === a.index))
-            )
-          );
-        },
+        filter: ({ bodyA, bodyB }) => accepts(bodyA, bodyB),
         preSolve(contact) {
           if (!links.has(contact.bodyA) && !links.has(contact.bodyB)) {
             if (coupleRigidBodies) ordinary.push(contact);
             return;
           }
+          // Speculative rows would slow the links before the swept impact
+          // and erase the incoming speed used for restitution.
+          if (probe && contact.points.every((p) => p.depth < -COLLISION_DEFAULTS.tolerance))
+            return false;
           // Keep the ordinary event queue, with exactly one finite-mass response.
           coupled.push(contact);
           return false;
@@ -392,8 +449,14 @@ function advance(
       },
       new Set(links.keys()),
       undefined,
-      sharedSlots
+      sharedSlots,
+      undefined,
+      phase === 'impact'
     );
+    if (retry < 1) {
+      restore(world, saved);
+      return { contacts: [], owners, fraction: retry };
+    }
     if (sharedSlots?.size) {
       // Keep the original order for each solver, joint readback and cache.
       const shared: SolverBatch = { iterations, joints: [], points: [] };
@@ -424,20 +487,44 @@ function advance(
         {
           batch: shared,
           bodies: pending.bodies,
-        }
+        },
+        phase
       );
     } else solveRows(pending.batch);
     const report = pending.finish();
     report();
+    const limit = checkStops?.() ?? 1;
+    if (limit < 1) {
+      restore(world, saved);
+      return { contacts: [], owners, fraction: limit };
+    }
     const publishJoints = groups.prepareCommit();
     const publish = parts.map(({ model }, i) => {
       const scene = scenes[i]!;
       sync(scene, forwardKinematics(model));
       return prepareCommit(scene.multibody, model, dt);
     });
+    if (before) {
+      const fraction = linkImpact(
+        before,
+        world,
+        dt,
+        scenes,
+        parts.map((p) => p.model),
+        accepts,
+        accelerated
+      );
+      if (fraction < 1) {
+        restore(world, saved);
+        return { contacts: [], owners, fraction };
+      }
+    }
+    // A rejected CCD probe may have overshot a pulley. Check only the
+    // accepted trajectory, before any mechanism publishes its new pose.
+    groups.validateGuides();
     for (const commit of publish) commit();
     publishJoints();
-    return { contacts, owners };
+    return { contacts, owners, fraction: 1 };
   } catch (error) {
     restore(world, saved);
     throw error;

@@ -27,11 +27,11 @@ A name is listed here when two or more distinct files across the monorepo define
 
 | Category | Count |
 | --- | --: |
-| **TRUE_DUPLICATE** (actionable) | 1 |
+| **TRUE_DUPLICATE** (actionable) | 2 |
 | DISPATCH_VARIANT | 0 |
 | ALIAS_DELEGATION | 0 |
 | ALLOWLISTED | 0 |
-| _Total flagged names_ | 1 |
+| _Total flagged names_ | 2 |
 
 ## Runtime duplicates
 
@@ -62,6 +62,7 @@ _None._
 
 | Name | Category | Defining files (package, public?, sub-tag) | Canonical hint |
 | --- | --- | --- | --- |
+| `Shell` | interface | `functions/src/continuum/shell.ts` (@danielsimonjr/physjs, public, PLAIN)<br>`functions/src/continuum/soft-overlap.ts` (@danielsimonjr/physjs, internal, PLAIN) | `functions/src/continuum/shell.ts` |
 | `SurfaceOptions` | type | `functions/src/collision/terrain.ts` (@danielsimonjr/physjs, public, PLAIN)<br>`functions/src/continuum/soft-surface.ts` (@danielsimonjr/physjs, internal, PLAIN) | `functions/src/collision/terrain.ts` |
 
 ### DISPATCH_VARIANT

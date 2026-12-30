@@ -27,6 +27,16 @@ A caller cannot use an old handle to address a replacement body in a reused slot
 The [step coordinator](../../functions/src/world/step.ts) reads field widths from `BODY_FIELDS` when clearing accumulators.
 A field change can also affect saved state. Review the [snapshot header](../../functions/src/world/snapshot.ts) when changing the body layout.
 
+## Which object owns the state?
+
+A [loaded scenario](../../functions/src/scenario.ts) associates names with the world and with objects outside the world.
+For example, a hydraulic actuator uses two body handles, but the actuator keeps its pressure and spool state in the scene.
+A [soft cluster](../../functions/src/continuum/soft-cluster.ts) selects particles from a soft body.
+Two clusters can share particles. Pinning a shared particle affects both selections.
+
+Choose the save operation according to the state you need to keep.
+The [API guide](API.md#choose-a-save-format) lists the matching read and write operations.
+
 ## Execution paths
 
 The regular step delegates velocity and position updates to integration phases.
@@ -46,6 +56,6 @@ Inspect type imports separately from runtime imports.
 | Claim | Value | Source |
 | --- | ---: | --- |
 | entryRoots | 2 | dependency-graph.json |
-| runtimeCircularDeps | 28 | dependency-graph.json |
+| runtimeCircularDeps | 46 | dependency-graph.json |
 | runtimeCyclicComponents | 2 | dependency-graph.json |
-| typeOnlyCircularDeps | 11 | dependency-graph.json |
+| typeOnlyCircularDeps | 47 | dependency-graph.json |

@@ -1,0 +1,57 @@
+{
+  "world": {
+    "dims": 3,
+    "gravity": [0, -9.81, 0],
+    "solver": {
+      "iterations": 40
+    }
+  },
+  "chassis": {
+    "type": "dynamic",
+    "mass": 20,
+    "inertia": [5, 6, 4],
+    "position": [0, 0.2763125929752753, 0]
+  },
+  "track": {
+    "center": [0, 0, 0],
+    "pitch": 0.2,
+    "teeth": 8,
+    "straightShoes": 9,
+    "roadWheels": 2,
+    "idlerTensioner": {
+      "stiffness": 12000,
+      "damping": 160,
+      "preload": 70,
+      "limits": [-0.02, 0.02]
+    },
+    "width": 0.36,
+    "thickness": 0.04,
+    "shoeMass": 1,
+    "wheelMass": 3,
+    "friction": 0.8,
+    "bogie": {
+      "mass": 3,
+      "inertia": [0.1, 0.1, 0.02],
+      "limits": [-0.18, 0.18]
+    }
+  },
+  "soil": {
+    "origin": [-0.36, 0, -1.4],
+    "columns": 18,
+    "rows": 70,
+    "cellSize": 0.04,
+    "samplesPerAxis": 1,
+    "bekkerKc": 0,
+    "bekkerKphi": 250000,
+    "elasticStiffness": 1000000,
+    "exponent": 1,
+    "damping": 2000,
+    "cohesion": 100,
+    "frictionAngle": 0.6,
+    "shearLength": 0.015
+  },
+  "speed": 2,
+  "maxTorque": 52,
+  "dt": 0.004166666666666667,
+  "steps": 15
+}

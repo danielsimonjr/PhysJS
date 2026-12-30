@@ -166,6 +166,7 @@ export {
   setJointMotor,
   setJointLimits,
   getJointReaction,
+  getTransmissionState,
   addJoint,
   getJoint,
   removeJoint,
@@ -185,9 +186,15 @@ export * from './dynamics/actions';
 export { setKinematicTarget } from './world/targets';
 export * from './continuum';
 export * from './dynamics/controller';
-export * from './world/continuous';
+export { stepContinuous, type ContinuousOptions } from './world/continuous';
 export * from './world/body-solver';
-export type { ContactMaterial, SolvedContact, StepHooks, StepProfile } from './dynamics/solver';
+export type {
+  ContactMaterial,
+  JointResponse,
+  SolvedContact,
+  StepHooks,
+  StepProfile,
+} from './dynamics/solver';
 export { principalCompound, type PrincipalCompound } from './world/colliders';
 export {
   getAxisLocks,
@@ -245,6 +252,7 @@ export { solveIslandJob, type IslandJob, type IslandResult } from './dynamics/is
 export * from './world/parallel';
 export * from './soil';
 export * from './tracks';
+export * from './hydraulics';
 export { evaluateTire, type TireModel, type TireInput, type TireForces } from './tires';
 export * from './continuum/webgpu';
 export {
@@ -254,7 +262,21 @@ export {
   isBodyContactRecyclingEnabled,
 } from './collision/recycle';
 export { inspectBoxRecording, replayBoxCommands, type BoxReplayOptions } from './box-recording';
-export type { BoxJointState } from './box-joint-image';
+export {
+  boxContactFilter,
+  boxQueryFilter,
+  type BoxShapeFilter,
+  type BoxQueryFilter,
+  type BoxFilterShape,
+  type BoxCustomFilter,
+} from './box-filters';
+export type { BoxSubscriptions } from './box-events';
+export type { BoxWorldSettings } from './box-world';
+export type { ContactResponse } from './dynamics/contact-response';
+export type { BoxQuery } from './box-queries';
+export type { BoxQueryTag } from './box-geometry';
+export { getBoxBodyPose, type BoxBodyFrame } from './box-mass';
+export type { BoxJointState, BoxJointSettings } from './box-joint-image';
 export { decodeBoxSnapshot, replayBoxRecording } from './box-snapshot';
 export * from './ros2/messages';
 export * from './ros2/mcap';

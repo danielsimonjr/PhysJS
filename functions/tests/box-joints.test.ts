@@ -4,6 +4,9 @@ import {
   checksum,
   createWasmStepper,
   createWorld,
+  decodeBoxSnapshot,
+  getPosition,
+  replayBoxRecording,
   getAngularVelocity,
   getJoint,
   getJointCoordinate,
@@ -14,6 +17,7 @@ import {
   step,
   type JointTypeName,
 } from '../src/index';
+import jointSamples from './fixtures/joint-response.json';
 import native from './fixtures/slider-hinge.json';
 
 function load(dims: 2 | 3, name = 'slider-hinge') {
@@ -216,5 +220,71 @@ for (const dims of [2, 3] as const) {
       /invalid .*rotation/
     );
     reject(0xc4, (v, p) => v.setFloat32(p + 8, NaN, true), /non-finite value/);
+  });
+}
+
+for (const dims of [2, 3] as const) {
+  it(`matches native Box${dims}D constraint tuning and reports force and torque without breaking joints`, () => {
+    const bytes = load(dims, 'joint-response');
+    const initial = decodeBoxSnapshot(bytes);
+    const reference = jointSamples[`Box${dims}D`];
+    const [link] = initial.jointState.values();
+    expect(link?.settings).toMatchObject({ hertz: 2, dampingRatio: 0.5, forceThreshold: 1 });
+    const before = checksum(initial.world);
+    for (const advance of [step, createWasmStepper()]) {
+      const { world, bodies, history, joints, jointSettings, jointEvents } = replayBoxRecording(
+        bytes,
+        { advance }
+      );
+      const [, bob, rotor] = bodies.values();
+      const [distance, clamp] = joints.keys();
+      expect(jointSettings.get(distance!)).toMatchObject({
+        hertz: 20,
+        dampingRatio: 1,
+        forceThreshold: 300,
+      });
+      expect(jointSettings.get(clamp!)).toMatchObject({ torqueThreshold: 1 });
+      expect(jointEvents).toHaveLength(6);
+      for (const [i, sample] of reference.entries()) {
+        seekFrame(world, history, i + 1);
+        expect(Math.abs(getPosition(world, bob!)[0]! - sample[0]!)).toBeLessThan(1e-7);
+        expect(Math.abs(getLinearVelocity(world, bob!)[0]! - sample[1]!)).toBeLessThan(1.3e-7);
+        expect(Math.abs(getAngularVelocity(world, rotor!).at(-1)! - sample[2]!)).toBeLessThan(2e-9);
+        const events = jointEvents.filter((e) => e.frame === i + 1);
+        expect(events.filter((e) => e.jointId === distance).length).toBe(sample[3]!);
+        expect(events.filter((e) => e.jointId === clamp).length).toBe(sample[4]!);
+        for (const e of events) {
+          expect(joints.get(e.jointId)).toBe(e.joint);
+          expect(getJoint(world, e.joint)).toBeDefined();
+        }
+        if (!i) {
+          const force = events.find((e) => e.jointId === distance)!.force;
+          const mass = dims === 2 ? Math.PI / 2 : Math.PI / 3;
+          const theta = 2 * Math.PI * 2 * 0.02;
+          expect(force).toBeCloseTo(
+            (mass * 0.1 * (4 * Math.PI) ** 2) / (1 + theta * (1 + theta)),
+            4
+          );
+          expect(events.find((e) => e.jointId === clamp)!.torque).toBeCloseTo(2, 7);
+        }
+        if (i === 2) expect(events.every((e) => e.force === 0 && e.torque === 0)).toBe(true);
+      }
+    }
+    const many = Uint8Array.from(bytes);
+    const { view, at } = payload(many, 0x80);
+    view.setInt32(at + 8, 3, true);
+    expect(replayBoxRecording(many).jointEvents.filter((e) => e.frame === 1)).toHaveLength(2);
+    for (const op of dims === 2 ? [0x95, 0x96, 0x97] : [0x9e, 0x9f, 0xa0]) {
+      const bad = Uint8Array.from(bytes);
+      const { view, at } = payload(bad, op);
+      view.setFloat32(at + 8, -1, true);
+      expect(() => replayBoxCommands(bad, initial.world, initial)).toThrow('joint tuning');
+    }
+    expect(() =>
+      step(initial.world, 0.02, {
+        jointResponse: new Map([[link!.handle, { hertz: NaN, dampingRatio: 1 }]]),
+      })
+    ).toThrow('joint response');
+    expect(checksum(initial.world)).toBe(before);
   });
 }

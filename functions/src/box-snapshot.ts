@@ -9,12 +9,23 @@ import type {
   ColliderHandle,
   World,
 } from '@danielsimonjr/physjs-core';
+import { readBoxFilter, projected, type BoxShapeFilter } from './box-filters';
+import { restoreContacts } from './box-contacts';
+import type { BoxSubscriptions } from './box-events';
 import { jointImage, type BoxJointState } from './box-joint-image';
+import {
+  boxGravity,
+  chainTranslation,
+  nativeMass,
+  massPose,
+  localGeometry,
+  type BoxBodyFrame,
+} from './box-mass';
+import { hasPendingInertia } from './box-inertia';
 import { BoxJoints } from './box-joints';
 import { addChain, getChainSegments } from './world/chains';
 import { boxGeometry, boxRegistry } from './box-geometry';
 import {
-  boxGroups,
   boxMaterial,
   openBoxFile,
   Payload,
@@ -77,7 +88,8 @@ const layouts = {
   },
 };
 
-class Image extends Payload {
+/** Read snapshot records with the layout for the Box world dimension. */
+export class Image extends Payload {
   get layout() {
     return layouts[this.dims];
   }
@@ -150,10 +162,13 @@ function configuration(r: Image) {
     contactDampingRatio = r.number(),
     contactRecycleDistance = r.number();
   const stepIndex = r.id();
-  r.skip(16 + layout.capacitySize); // Split island, inverse step lengths, end event buffer, allocator capacities.
+  r.skip(4); // Split island.
+  const inverseSubstep = r.number();
+  r.skip(8 + layout.capacitySize); // Inverse step length, end event buffer, allocator capacities.
   const flags = r.view.getUint8(r.skip(1));
   if (
     flags & ~(r.planar ? 0x1b : 0x0f) ||
+    inverseSubstep < 0 ||
     hitSpeedThreshold < 0 ||
     (restitutionIterations ?? 0) < 0 ||
     maxLinearSpeed < 0 ||
@@ -173,6 +188,7 @@ function configuration(r: Image) {
     contactDampingRatio,
     contactRecycleDistance,
     stepIndex,
+    inverseSubstep,
     sleeping: !!(flags & 1),
     warmStart: !!(flags & 2),
     continuous: !!(flags & (r.planar ? 8 : 4)),
@@ -194,9 +210,9 @@ function solverSets(r: Image, pool: Pool, bodies: Pool) {
     const states = r.array(stateSize, index === 2 ? sims.count : 0);
     if (!live && sims.count) throw new RangeError('inactive solver set has bodies');
     const joints = r.array(r.planar ? 252 : 444, live && index !== 2 ? undefined : 0);
-    r.array(r.planar ? 200 : 4); // Contact simulations or contact indices.
+    const contacts = r.array(r.planar ? 200 : 4); // Contact simulations or contact indices.
     r.array(4); // Island indices.
-    return { sims, states, joints };
+    return { sims, states, joints, contacts };
   });
   if (total !== bodies.live) throw new RangeError('invalid solver body count');
   return sets;
@@ -218,8 +234,10 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
   const b = r.atOffset(base + l.bodyId + 4);
   const flags = b.int(),
     type = b.bodyType();
-  if (flags & ~(r.planar ? 0x1fff : 0x7fff) || (r.planar && flags & 0x400))
-    throw new RangeError('unknown body flags or deferred mass update');
+  if (flags & ~(r.planar ? 0x1fff : 0x7fff)) throw new RangeError('unknown body flags');
+  // Box2D marks a deferred shape insertion in the body flags. Box3D
+  // has no dirty-mass bit. In either format the stored response is current.
+  const deferred = r.planar && !!(flags & 0x400);
   // Set 1 holds disabled bodies of every type. Only awake set 2 has
   // velocity states. Sleep sets 3 and higher support dynamic bodies.
   if (
@@ -240,41 +258,53 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
   const localCenter = loads.vec(),
     force = loads.vec(),
     torque = loads.angular();
-  if (type === 'dynamic' && Math.hypot(...localCenter) > 1e-6)
-    throw new RangeError('dynamic body has an off-centre mass');
+  const worldCenter = pose.vec();
   const damping = r.atOffset(sim + l.damping);
   const sleep = r.atOffset(base + l.sleep);
   const sleepThreshold = sleep.number(),
     sleepTimer = sleep.number();
+  const safetyFactor = r.planar ? sleep.number() : undefined;
+  if (safetyFactor !== undefined && safetyFactor < 0) throw new RangeError('invalid safety factor');
   if (sleepThreshold < 0 || sleepTimer < 0)
     throw new RangeError('invalid sleep timer or threshold');
   const massData = r.atOffset(base + l.mass);
   const mass = massData.number();
   const inverseMass = loads.number();
-  if (type === 'dynamic' && Math.abs(mass * inverseMass - 1) > 1e-6)
+  if (
+    type === 'dynamic' &&
+    (mass === 0 ? inverseMass !== 0 : Math.abs(mass * inverseMass - 1) > 1e-6)
+  )
     throw new RangeError('inconsistent dynamic mass');
   const tensor = Array.from({ length: r.planar ? 1 : 9 }, () => massData.number());
-  const inertia = r.planar ? tensor : [tensor[0]!, tensor[4]!, tensor[8]!];
-  // Relative to both affected axes, so a large third moment cannot mask a
-  // substantial coupling between two small moments.
+  const { frame, inertia } = nativeMass(localCenter, tensor);
+  const centered = massPose(frame, position, rotation);
   if (
-    tensor.some(
-      (x, k) =>
-        k % 4 !== 0 && Math.abs(x) > 1e-6 * Math.sqrt(inertia[k % 3]! * inertia[Math.floor(k / 3)]!)
+    type === 'dynamic' &&
+    worldCenter.some(
+      (x, i) =>
+        Math.abs(x - centered.position[i]!) >
+        1e-5 * Math.max(1, Math.abs(x), Math.abs(position[i]!), Math.hypot(...localCenter))
     )
   )
-    throw new RangeError('non-principal inertia');
+    throw new RangeError('inconsistent off-centre mass in body image');
   const translation = Array.from({ length: r.dims }, (_, i) => !!(flags & (1 << i)));
   const angular = inertia.map((_, i) => !!(flags & (1 << (r.dims + i))));
-  const fixed = angular.every(Boolean) && inertia.every((x) => x === 0);
-  if (type === 'dynamic' && (mass <= 0 || (!fixed && inertia.some((x) => x <= 0))))
+  const zeroInertia = inertia.every((x) => x === 0);
+  const fixed = angular.every(Boolean) && zeroInertia;
+  if (type === 'dynamic' && (mass < 0 || (!zeroInertia && inertia.some((x) => !(x > 0)))))
     throw new RangeError('unsupported dynamic mass or inertia');
+  const inverseLocal = Array.from({ length: r.planar ? 1 : 9 }, () => loads.number());
+  if (type === 'dynamic' && zeroInertia && inverseLocal.some((x) => x !== 0))
+    throw new RangeError('inconsistent zero inertia');
+  const inverseWorld =
+    type === 'dynamic' && !r.planar && !fixed
+      ? Array.from({ length: 9 }, () => loads.number())
+      : undefined;
   return {
     descriptor: {
       type,
       enabled: setIndex !== 1,
-      position,
-      rotation,
+      ...(type === 'dynamic' ? centered : { position, rotation }),
       ...(state && { linearVelocity: state.vec(), angularVelocity: state.angular() }),
       linearDamping: damping.number(),
       angularDamping: damping.number(),
@@ -284,12 +314,16 @@ function bodyState(r: Image, sets: ReturnType<typeof solverSets>, index: number,
     torque,
     translation,
     angular,
-    mass,
-    inertia,
+    mass: mass === 0 ? Infinity : mass,
+    inertia: zeroInertia ? inertia.map(() => Infinity) : inertia,
+    deferred: type === 'dynamic' && (deferred || mass === 0),
+    inverseWorld,
+    frame: type === 'dynamic' ? frame : undefined,
     fixed,
     canSleep: !!(flags & (r.planar ? 0x800 : 0x2000)),
     sleepThreshold,
     sleepTimer,
+    safetyFactor,
     asleep: setIndex >= 3,
     bullet: !!(flags & (r.planar ? 0x10 : 0x80)),
     recycle: !!(flags & (r.planar ? 0x1000 : 0x4000)),
@@ -307,7 +341,7 @@ interface ChainSegment {
   before: number[];
   after: number[];
   material: ReturnType<typeof boxMaterial>;
-  collisionGroups: ReturnType<typeof boxGroups>;
+  collisionGroups: ReturnType<typeof projected>;
   hitSpeedThreshold?: number;
 }
 
@@ -327,8 +361,11 @@ function readShapes(
   hitSpeedThreshold: number
 ) {
   const l = r.layout;
+  const nativeFilters = new Map<bigint, BoxShapeFilter>();
+  const explosionScales = new Map<bigint, number>();
   const shapes = new Map<number, SnapshotShape>();
   const sensors = new Map<number, number>();
+  const subscriptions = new Map<bigint, BoxSubscriptions>();
   const segments = new Map<number, ChainSegment>();
   const count = r.count(l.shapeSize, pool.size);
   for (let i = 0; i < count; i++) {
@@ -341,12 +378,16 @@ function readShapes(
       continue;
     }
     const generation = r.u16(base + l.generation);
-    const report = r.atOffset(base + l.generation + 4);
-    if (report.flag()) throw new RangeError('custom shape filtering');
-    const hits = report.flag();
+    const report = r.atOffset(base + l.generation + 2);
+    const sensorEvents = report.flag(),
+      contactEvents = report.flag();
+    const enableCustomFiltering = report.flag();
+    const hits = report.flag(),
+      preSolve = report.flag();
     const density = r.atOffset(base + l.density).number();
     if (density < 0) throw new RangeError('negative density');
-    const collisionGroups = boxGroups(r.atOffset(base + l.filter));
+    const bits = readBoxFilter(r.atOffset(base + l.filter));
+    const collisionGroups = projected(bits);
     const sensor = r.i32(base + 16);
     if (sensor < -1 || sensors.has(sensor)) throw new RangeError('invalid sensor index');
     if (sensor !== -1) sensors.set(sensor, i);
@@ -365,6 +406,12 @@ function readShapes(
     if (op === undefined || kind !== r.i32(base + l.shapeType))
       throw new RangeError('invalid shape geometry kind');
     const id = storedId(worldIndex, i, generation);
+    nativeFilters.set(id, { ...bits, shapeId: id, enableCustomFiltering });
+    subscriptions.set(id, { sensor: sensorEvents, contact: contactEvents, preSolve });
+    if (!r.planar) {
+      const multiplier = r.atOffset(base + l.density + 4).number();
+      if (multiplier !== 1) explosionScales.set(id, multiplier);
+    }
     const owner = r.i32(base + 4);
     const chain = r.planar && kind === 4 ? r.i32(base + 160) : -1;
     if (chain !== -1) {
@@ -404,7 +451,7 @@ function readShapes(
       })),
     });
   }
-  return { shapes, sensors, segments };
+  return { shapes, sensors, segments, explosionScales, subscriptions, nativeFilters };
 }
 
 // Check even the arrays that PhysJS regenerates. A corrupt count must never move the
@@ -417,22 +464,27 @@ function tail(
   islands: Pool,
   sensors: Map<number, number>
 ) {
+  const contactRows: { index: number; base: number; start: number; count: number }[] = [];
   const stride = r.planar ? 64 : 216;
   r.count(stride, contacts.size);
   for (let i = 0; i < contacts.size; i++) {
     const base = r.skip(stride);
     const live = contacts.check(i, r.i32(base + (r.planar ? 52 : 56)));
-    if (!r.planar) {
-      r.array(268, live ? r.i32(base + 80) : 0); // Manifolds.
-      if (live && r.i32(base + 68) & 0x400000) r.array(20); // Triangle cache.
-    }
+    const manifolds = r.planar ? { start: 0, count: 1 } : r.array(268, live ? r.i32(base + 80) : 0);
+    const flags = r.i32(base + (r.planar ? 56 : 68));
+    if (live && flags & 1) contactRows.push({ index: i, base, ...manifolds });
+    if (!r.planar && live && flags & 0x400000) r.array(20); // Triangle cache.
   }
   const jointRows = r.array(72, joints.size);
   const chainRows = chains ? readChains(r, chains) : [];
+  const visitors: { sensor: number; start: number; count: number }[] = [];
   const sensorCount = r.count(16, sensors.size);
   for (let i = 0; i < sensorCount; i++) {
-    if (sensors.get(i) !== r.int()) throw new RangeError('invalid sensor shape');
-    for (let v = 0; v < 3; v++) r.array(8);
+    const sensor = r.int();
+    if (sensors.get(i) !== sensor) throw new RangeError('invalid sensor shape');
+    r.array(8); // Transient swept hits.
+    r.array(8); // Previous overlap buffer.
+    visitors.push({ sensor, ...r.array(8) }); // Current visitors with generations.
   }
   r.count(28, islands.size);
   for (let i = 0; i < islands.size; i++) {
@@ -461,11 +513,12 @@ function tail(
   if (count < 0 || capacity < count || capacity & (capacity - 1))
     throw new RangeError('invalid pair set');
   r.skip(capacity * (r.planar ? 8 : 16));
+  const contactColors: ReturnType<Image['array']>[] = [];
   const colors: ReturnType<Image['array']>[] = [];
   for (let color = 0; color < 24; color++) {
     if (color !== 23) r.array(8);
     if (r.planar) {
-      r.array(200);
+      contactColors.push(r.array(200));
       colors.push(r.array(252));
     } else {
       colors.push(r.array(444));
@@ -474,7 +527,15 @@ function tail(
     }
   }
   if (r.at !== r.view.byteLength) throw new RangeError('unexpected trailing bytes');
-  return { jointRows, colors, chainRows, liveJoints: joints.live };
+  return {
+    jointRows,
+    colors,
+    chainRows,
+    liveJoints: joints.live,
+    contactRows,
+    visitors,
+    contactColors,
+  };
 }
 
 function attachBody(
@@ -482,6 +543,7 @@ function attachBody(
   handle: BodyHandle,
   index: number,
   body: ReturnType<typeof bodyState>,
+  pending: Set<ColliderHandle>,
   shapes: Map<number, SnapshotShape>,
   parts: Map<bigint, ColliderHandle[]>
 ) {
@@ -501,7 +563,9 @@ function attachBody(
   // Native lists are newest first. Attach the complete compound in one operation so
   // individually offset shapes can have a centred combined mass.
   ordered.reverse();
-  const descriptors = ordered.flatMap((s) => s.parts);
+  const descriptors = ordered
+    .flatMap((s) => s.parts)
+    .map((d) => localGeometry(body.frame, world.dims, d));
   // Recentring a rounded polygon can add a tiny residual to a nominally zero
   // offset. Use the measured native centre for a single centred solid.
   const solids = descriptors.filter((d) => d.contributesMass);
@@ -513,7 +577,31 @@ function attachBody(
     Math.hypot(...Array.from(solid.offset)) <= 1e-6
   )
     descriptors[descriptors.indexOf(solid)] = { ...solid, offset: Array(world.dims).fill(0) };
-  const handles = addColliders(world, handle, descriptors);
+  function defer() {
+    const handles = addColliders(
+      world,
+      handle,
+      descriptors.map((d) => ({ ...d, contributesMass: false }))
+    );
+    handles.forEach((h, i) => {
+      if (descriptors[i]!.contributesMass) pending.add(h);
+    });
+    return handles;
+  }
+  let handles: ColliderHandle[];
+  if (body.deferred) handles = defer();
+  else {
+    try {
+      handles = addColliders(world, handle, descriptors);
+    } catch (error) {
+      // Native overrides and float-rounding can both move the measured centre
+      // away from the exact geometric centroid. Honour the stored mass until
+      // the next explicit or automatic recomputation.
+      if (!(error instanceof RangeError) || !/^compound (centre of mass|axes)/.test(error.message))
+        throw error;
+      handles = defer();
+    }
+  }
   let start = 0;
   for (const item of ordered) {
     if (item.parts.length) parts.set(item.id, handles.slice(start, start + item.parts.length));
@@ -593,6 +681,7 @@ function checkLinks(
 function restoreJoints(
   r: Image,
   world: World,
+  frames: ReadonlyMap<BodyHandle, BoxBodyFrame>,
   worldIndex: number,
   bodies: Map<number, BodyHandle>,
   pool: Pool,
@@ -639,7 +728,7 @@ function restoreJoints(
       ...jointImage(r.view, sim, r.dims),
     });
   }
-  const bindings = new BoxJoints(world);
+  const bindings = new BoxJoints(world, frames);
   bindings.restore(jointState, true);
   return { joints: bindings.handles, jointState };
 }
@@ -677,6 +766,7 @@ function readChains(r: Image, pool: Pool) {
 function restoreChains(
   world: World,
   worldIndex: number,
+  frames: ReadonlyMap<BodyHandle, BoxBodyFrame>,
   bodies: Map<number, BodyHandle>,
   rows: ChainRow[],
   segments: Map<number, ChainSegment>,
@@ -708,9 +798,10 @@ function restoreChains(
       )
         throw new RangeError('inconsistent chain vertices or ghosts');
     }
-    const chain = addChain(world, owner, vertices, {
+    const local = chainTranslation(frames.get(owner));
+    const chain = addChain(world, owner, vertices.map(local), {
       closed,
-      ...(!closed && { ghostBefore: first.before, ghostAfter: last.after }),
+      ...(!closed && { ghostBefore: local(first.before), ghostAfter: local(last.after) }),
       materials: list.map((s) => s.material),
       collisionGroups: first.collisionGroups,
     });
@@ -732,7 +823,12 @@ function restoreChains(
   return bindings;
 }
 
-function restore(r: Image, worldIndex: number, registry: Registry) {
+function restore(
+  r: Image,
+  worldIndex: number,
+  registry: Registry,
+  integrator?: World['integrator']
+) {
   const config = configuration(r);
   const bodyPool = r.pool(),
     shapePool = r.pool(),
@@ -743,7 +839,7 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
     setPool = r.pool();
   const sets = solverSets(r, setPool, bodyPool);
   const rows = r.array(r.layout.bodySize, bodyPool.size);
-  const { shapes, sensors, segments } = readShapes(
+  const { shapes, sensors, segments, explosionScales, subscriptions, nativeFilters } = readShapes(
     r,
     shapePool,
     worldIndex,
@@ -752,10 +848,12 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
   );
   if (r.planar) r.array(16, shapePool.size); // Fat shape AABBs.
   const data = tail(r, contactPool, jointPool, chainPool, islandPool, sensors);
+  const shapeIds = new Map([...shapes].map(([i, s]) => [i, { id: s.id, owner: s.owner }] as const));
 
   const { gravity, sleeping, warmStart, restitutionThreshold, contactRecycleDistance } = config;
   const world = createWorld({
     dims: r.dims,
+    ...(integrator !== undefined && { integrator }),
     gravity,
     solver: {
       sleeping,
@@ -766,6 +864,11 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
     },
   });
   const bodies = new Map<bigint, BodyHandle>();
+  const bodyFrames = new Map<BodyHandle, BoxBodyFrame>();
+  const pendingMass = new Set<ColliderHandle>();
+  const inactiveGravityScales = new Map<BodyHandle, number>();
+  const pendingWorldInertia = new Map<BodyHandle, readonly number[]>();
+  const safetyFactors = new Map<bigint, number>();
   const bodySlots = new Map<number, BodyHandle>();
   const sleepStates: { slot: number; timer: number; asleep: boolean }[] = [];
   const shapeParts = new Map<bigint, ColliderHandle[]>();
@@ -782,13 +885,50 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
         timer: body.sleepTimer,
         asleep: body.asleep,
       });
-    bodies.set(storedId(worldIndex, i, r.u16(idAt + 12)), handle);
-    attachBody(world, handle, i, body, shapes, shapeParts);
+    const id = storedId(worldIndex, i, r.u16(idAt + 12));
+    bodies.set(id, handle);
+    if (body.safetyFactor !== undefined) safetyFactors.set(id, body.safetyFactor);
+    if (body.frame) bodyFrames.set(handle, body.frame);
+    attachBody(world, handle, i, body, pendingMass, shapes, shapeParts);
+    boxGravity(world, handle, inactiveGravityScales);
+    if (body.inverseWorld && hasPendingInertia(world, handle, body.inverseWorld))
+      pendingWorldInertia.set(handle, body.inverseWorld);
   }
   if (shapes.size) throw new RangeError('orphaned shape');
-  const chains = restoreChains(world, worldIndex, bodySlots, data.chainRows, segments, shapeParts);
+  const chains = restoreChains(
+    world,
+    worldIndex,
+    bodyFrames,
+    bodySlots,
+    data.chainRows,
+    segments,
+    shapeParts
+  );
+  const shapeFilters = new Map<ColliderHandle, BoxShapeFilter>();
+  for (const [id, handles] of shapeParts)
+    for (const h of handles) shapeFilters.set(h, nativeFilters.get(id)!);
   checkLinks(r, bodySlots, rows.start, data);
-  const jointData = restoreJoints(r, world, worldIndex, bodySlots, jointPool, sets, data);
+  const jointData = restoreJoints(
+    r,
+    world,
+    bodyFrames,
+    worldIndex,
+    bodySlots,
+    jointPool,
+    sets,
+    data
+  );
+  restoreContacts(
+    r,
+    world,
+    shapeIds,
+    shapeParts,
+    sets,
+    data,
+    config.inverseSubstep,
+    shapePool.size,
+    bodyFrames
+  );
   // Geometry edits, especially chain insertion, can wake neighbouring bodies.
   // Apply the original sleep state once all topology has been installed.
   for (const { slot, timer, asleep } of sleepStates) {
@@ -800,8 +940,16 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
     bodies,
     chains,
     ...jointData,
+    bodyFrames,
+    pendingMass,
+    inactiveGravityScales,
+    pendingWorldInertia,
+    shapeFilters,
     shapeParts,
     shapes: new Map([...shapeParts].map(([key, value]) => [key, value[0]!] as const)),
+    explosionScales,
+    subscriptions,
+    safetyFactors,
     continuous: config.continuous,
     hitSpeedThreshold: config.hitSpeedThreshold,
     config,
@@ -811,7 +959,10 @@ function restore(r: Image, worldIndex: number, registry: Registry) {
 /** Import the initial image of a trusted B2RC 3.13 or B3RC 2.2 recording.
  * Time and step count start at zero. config.stepIndex records the native counter.
  * Pass the result as options to replayBoxCommands to reuse all native bindings. */
-export function decodeBoxSnapshot(source: Source) {
+export function decodeBoxSnapshot(
+  source: Source,
+  options: { readonly integrator?: World['integrator'] } = {}
+) {
   const { data, begin, end, dims, snapshotBytes } = openBoxFile(source);
   if (data.getUint8(dims === 2 ? 17 : 8) !== 8 || snapshotBytes < 16)
     throw new RangeError('expected a 64-bit Box snapshot');
@@ -826,7 +977,7 @@ export function decodeBoxSnapshot(source: Source) {
     dims
   );
   try {
-    return restore(r, worldIndex, boxRegistry(data, end));
+    return restore(r, worldIndex, boxRegistry(data, end), options.integrator);
   } catch (cause) {
     throw new RangeError(
       'Box snapshot: ' + (cause instanceof Error ? cause.message : String(cause)),
@@ -838,12 +989,23 @@ export function decodeBoxSnapshot(source: Source) {
 /** Decode and replay a complete, trusted recording without a caller-supplied world. */
 export function replayBoxRecording(
   source: Source,
-  options: Pick<BoxReplayOptions, 'capacity' | 'advance'> = {}
+  options: Pick<BoxReplayOptions, 'capacity' | 'advance' | 'preSolve' | 'customFilter'> & {
+    readonly integrator?: World['integrator'];
+  } = {}
 ) {
-  const initial = decodeBoxSnapshot(source);
+  const initial = decodeBoxSnapshot(source, options);
   const { world, bodies, chains, jointState, shapeParts, continuous, hitSpeedThreshold } = initial;
   return replayBoxCommands(source, world, {
     ...options,
+    config: initial.config,
+    shapeFilters: initial.shapeFilters,
+    bodyFrames: initial.bodyFrames,
+    pendingMass: initial.pendingMass,
+    inactiveGravityScales: initial.inactiveGravityScales,
+    pendingWorldInertia: initial.pendingWorldInertia,
+    explosionScales: initial.explosionScales,
+    subscriptions: initial.subscriptions,
+    safetyFactors: initial.safetyFactors,
     bodies,
     chains,
     jointState,

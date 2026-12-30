@@ -20,6 +20,11 @@ import { cross, dot, unit } from '../collision/vector';
 import { tangents } from '../dynamics/solver';
 import { loopProjection, pseudoSolve, type ProjectionRow } from './loops';
 
+// An impact slice applies impulses before sustained forces can change the
+// incident speed. Positional stabilization resumes on the next smooth slice.
+/** Stage of the multibody motion solve. */
+export type MotionPhase = 'linear' | 'smooth' | 'impact';
+
 interface Row {
   dof: number;
   /** Optional gradient beginning at dof. */
@@ -40,7 +45,7 @@ export interface SceneRows {
 
 /** A stop supplies only a compressive impulse. A motor supplies a bounded
  * signed impulse using a backward Euler linearization of its PD law. */
-function constraints(m: Multibody, h: number) {
+function constraints(m: Multibody, h: number, accelerated: boolean) {
   const rows: Row[] = [];
   const cones: { first: number; radius: number }[] = [];
   function stop(dof: number, lo: number, hi: number, direction?: number[]) {
@@ -57,8 +62,11 @@ function constraints(m: Multibody, h: number) {
     speed: number,
     drive: { stiffness: number; damping: number; maxEffort: number }
   ) {
-    const gain = drive.damping + h * drive.stiffness;
-    const target = (drive.stiffness * error + drive.damping * speed) / gain;
+    // Evaluate the drive at the same position the step will commit.
+    const duration = accelerated ? h / 2 : h;
+    const offset = accelerated ? duration * m.velocity[dof]! : 0;
+    const gain = drive.damping + duration * drive.stiffness;
+    const target = (drive.stiffness * (error - offset) + drive.damping * speed) / gain;
     const bound = h * drive.maxEffort;
     if (bound) rows.push({ dof, target, compliance: 1 / (h * gain), lower: -bound, upper: bound });
   }
@@ -92,7 +100,12 @@ function constraints(m: Multibody, h: number) {
     }
     const q = m.position[qIndex]!;
     if (drive && drive.maxEffort > 0) motor(dof, drive.target - q, drive.speed ?? 0, drive);
-    if (limits) stop(dof, (limits[0]! - q) / h, (limits[1]! - q) / h);
+    if (limits) {
+      // Trapezoidal position updates bound the mean of the two rates.
+      const target = (x: number) =>
+        accelerated ? 2 * ((x - q) / h) - m.velocity[dof]! : (x - q) / h;
+      stop(dof, target(limits[0]!), target(limits[1]!));
+    }
   }
   if (rows.some((r) => !Number.isFinite(r.target) || !Number.isFinite(r.compliance)))
     throw new RangeError('invalid joint constraint');
@@ -208,8 +221,11 @@ export function prepareGroupMotion(
   h: number,
   frames: MultibodyFrame[],
   parts: MotionPart[],
-  extra?: SceneRows
+  extra?: SceneRows,
+  phase: MotionPhase = 'linear'
 ) {
+  const accelerated = phase === 'smooth';
+  const correctionTime = phase === 'impact' ? Infinity : h;
   const free = m.velocity.slice();
   let offset = 0;
   const blocks = parts.map(({ model, frames, effort }) => {
@@ -228,7 +244,7 @@ export function prepareGroupMotion(
           blocks.flatMap(({ solve, start, end }) => solve(impulse.slice(start, end)));
   const closure = loopProjection(m, frames, response, extra?.bilateral);
   const mobility = (raw: number[]) => closure?.mobility(raw) ?? raw;
-  const { rows, cones } = constraints(m, h);
+  const { rows, cones } = constraints(m, h, accelerated);
   for (const control of extra?.controls ?? []) rows.push({ ...control, dof: 0 });
   const measure = ({ dof, direction }: Row, values: ArrayLike<number>) =>
     direction ? direction.reduce((s, x, i) => s + x * values[dof + i]!, 0) : values[dof]!;
@@ -280,11 +296,18 @@ export function prepareGroupMotion(
     const tolerance = 1e-12 * Math.max(1, ...jac.map(Math.abs));
     return remaining.some((x) => Math.abs(x) > tolerance) ? Infinity : bound;
   };
-  const project = (input: Float64Array) => {
-    const velocity = closure?.velocity(input, h).value ?? input;
+  const project = (input: Float64Array, releaseScalarStops = false) => {
+    const velocity = closure?.velocity(input, correctionTime).value ?? input;
     if (!rows.length) return { velocity, impulse: [] };
     const rhs = rows.map((r) => r.target - measure(r, velocity));
-    const bounds = cones.length ? rows.map(({ lower, upper }) => ({ lower, upper })) : rows;
+    const bounds =
+      cones.length || releaseScalarStops
+        ? rows.map(({ lower, upper, compliance, record, direction }) =>
+            releaseScalarStops && !compliance && !record && !direction
+              ? { lower: 0, upper: 0 }
+              : { lower, upper }
+          )
+        : rows;
     const system = cones.length ? matrix.map((row) => row.slice()) : matrix;
     const solve = () => {
       const impulse = solveBox(bounds, system, rhs, !!closure || !!extra?.controls.length);
@@ -384,10 +407,11 @@ export function prepareGroupMotion(
       const raw = free.slice();
       for (const [i, c] of rawResponses.entries())
         for (let k = 0; k < c.length; k++) raw[k]! += c[k]! * impulse[i]!;
-      closure.record(closure.velocity(raw, h).impulse);
+      closure.record(closure.velocity(raw, correctionTime).impulse);
     }
+    const mean = accelerated ? m.velocity.map((v, i) => 0.5 * (v + velocity[i]!)) : velocity;
     m.velocity.set(finite(velocity));
-    moveCoordinates(m, frames, velocity, h);
+    moveCoordinates(m, frames, mean, h);
   };
   return {
     free,

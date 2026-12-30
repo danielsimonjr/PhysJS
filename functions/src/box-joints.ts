@@ -16,9 +16,12 @@ import type {
   World,
 } from '@danielsimonjr/physjs-core';
 import { bodyPose, pointToWorld } from './collision/pose';
+import { localFrame, type BoxBodyFrame } from './box-mass';
 import { buildJointRecord, getJoint, removeJoint, replaceJoint } from './joints/joints';
 
-import { JointImageReader, type BoxJointState } from './box-joint-image';
+import { isSleeping } from './dynamics/sleep';
+import { getBodyType, isBodyEnabled } from './world/bodies';
+import { JointImageReader, type BoxJointSettings, type BoxJointState } from './box-joint-image';
 
 interface Reader {
   flag(): boolean;
@@ -423,7 +426,30 @@ function frame(r: Reader) {
   const p = r.vec();
   return { anchor: [p[0]!, p[1]!, p[2] ?? 0] as const, q: rotation(r) };
 }
+const maxFloat = 3.4028234663852886e38;
+const defaults: BoxJointSettings = {
+  hertz: 60,
+  dampingRatio: 2,
+  forceThreshold: maxFloat,
+  torqueThreshold: maxFloat,
+};
+
+function commonSettings(s: BoxJointSettings = defaults) {
+  if (
+    ![s.hertz, s.dampingRatio, s.forceThreshold, s.torqueThreshold].every(
+      (x) => Number.isFinite(x) && x >= 0
+    )
+  )
+    throw new RangeError('invalid joint tuning or event threshold');
+  return {
+    control: { ...s },
+    tuned: s.hertz !== defaults.hertz || s.dampingRatio !== defaults.dampingRatio,
+  };
+}
 interface Binding extends Controls {
+  control: BoxJointSettings;
+  tuned: boolean;
+  reported?: number;
   handle: JointHandle;
   firstEdit: number;
   bodyA: BodyHandle;
@@ -433,8 +459,14 @@ interface Binding extends Controls {
   collideConnected: boolean;
 }
 
-function record(world: World, j: Binding): JointRecord {
-  const { bodyA, bodyB, a, b, collideConnected } = j;
+function record(
+  world: World,
+  j: Binding,
+  frames: ReadonlyMap<BodyHandle, BoxBodyFrame>
+): JointRecord {
+  const { bodyA, bodyB, collideConnected } = j;
+  const a = localFrame(frames.get(bodyA), j.a);
+  const b = localFrame(frames.get(bodyB), j.b);
   const settings = j.settings(a.q);
   const joint = buildJointRecord(world, {
     ...settings,
@@ -482,7 +514,64 @@ export class BoxJoints {
   private readonly definitions = new Map<bigint, Binding>();
   readonly handles = new Map<bigint, JointHandle>();
   private readonly ops: Catalog;
-  constructor(private readonly world: World) {
+  readonly events: {
+    frame: number;
+    jointId: bigint;
+    joint: JointHandle;
+    force: number;
+    torque: number;
+  }[] = [];
+  settings() {
+    return new Map([...this.definitions].map(([id, b]) => [id, b.control] as const));
+  }
+  hooks() {
+    const jointResponse = new Map<JointHandle, BoxJointSettings>();
+    for (const b of this.definitions.values()) if (b.tuned) jointResponse.set(b.handle, b.control);
+    return jointResponse.size ? { jointResponse } : {};
+  }
+  /** The native engine raises at most one event per joint and recorded
+   * step, even when several substeps cross its thresholds. */
+  report(frame: number) {
+    const active = (body: BodyHandle) =>
+      getBodyType(this.world, body) !== 'static' && !isSleeping(this.world, body);
+    for (const [jointId, b] of this.definitions) {
+      const { handle, bodyA, bodyB, control } = b;
+      if (
+        b.reported === frame ||
+        (control.forceThreshold === maxFloat && control.torqueThreshold === maxFloat)
+      )
+        continue;
+      const reaction = getJoint(this.world, handle)?.reaction;
+      if (
+        !reaction ||
+        !isBodyEnabled(this.world, bodyA) ||
+        !isBodyEnabled(this.world, bodyB) ||
+        (!active(bodyA) && !active(bodyB))
+      )
+        continue;
+      const force = Math.hypot(...reaction.force),
+        torque = Math.hypot(...reaction.torque);
+      if (force >= control.forceThreshold || torque >= control.torqueThreshold) {
+        b.reported = frame;
+        this.events.push({ frame, jointId, joint: handle, force, torque });
+      }
+    }
+  }
+  refresh(body: BodyHandle) {
+    const changed = new Set<JointHandle>();
+    for (const j of this.definitions.values())
+      if (j.bodyA === body || j.bodyB === body) {
+        replaceJoint(this.world, j.handle, record(this.world, j, this.frames));
+        changed.add(j.handle);
+      }
+    for (const [handle, j] of this.world.joints.byHandle)
+      if ((j.bodyA === body || j.bodyB === body) && !changed.has(handle))
+        throw new RangeError('moving the mass frame requires native joint bindings');
+  }
+  constructor(
+    private readonly world: World,
+    private readonly frames: ReadonlyMap<BodyHandle, BoxBodyFrame>
+  ) {
     this.ops = world.dims === 2 ? planarOps : spatialOps;
   }
 
@@ -526,9 +615,10 @@ export class BoxJoints {
         a,
         b,
         ...controls(kind, r, this.world.dims === 2),
+        ...commonSettings(state.settings),
       };
       r.finish();
-      const joint = record(this.world, binding);
+      const joint = record(this.world, binding, this.frames);
       if (initial) {
         if (handle !== this.world.joints.next) throw new RangeError('invalid initial joint index');
         this.world.joints.next++;
@@ -557,14 +647,20 @@ export class BoxJoints {
     if (bodyA === undefined || bodyB === undefined) throw new RangeError('unbound joint body');
     const a = frame(r),
       b = frame(r);
-    r.skip(20); // Native event thresholds, constraint tuning and drawing scale.
+    const common = commonSettings({
+      forceThreshold: r.number(),
+      torqueThreshold: r.number(),
+      hertz: r.number(),
+      dampingRatio: r.number(),
+    });
+    r.skip(4); // Drawing scale.
     const collideConnected = r.flag();
     const state = controls(kind, r, this.world.dims === 2);
     const id = r.id();
     if (!id || this.handles.has(id)) throw new RangeError('invalid native joint ID');
     const handle = this.world.joints.next as JointHandle;
-    const joint = { ...state, bodyA, bodyB, a, b, collideConnected, handle, firstEdit };
-    const initial = record(this.world, joint);
+    const joint = { ...state, ...common, bodyA, bodyB, a, b, collideConnected, handle, firstEdit };
+    const initial = record(this.world, joint, this.frames);
     this.world.joints.next++;
     replaceJoint(this.world, handle, initial);
     this.handles.set(id, handle);
@@ -584,6 +680,17 @@ export class BoxJoints {
       this.handles.delete(id);
       return;
     }
+    if (common >= 5 && common <= 7) {
+      const patch =
+        common === 5
+          ? { hertz: r.number(), dampingRatio: r.number() }
+          : common === 6
+            ? { forceThreshold: r.number() }
+            : { torqueThreshold: r.number() };
+      j.control = commonSettings({ ...j.control, ...patch }).control;
+      if (common === 5) j.tuned = true;
+      return;
+    }
     if (common === 4) {
       replaceJoint(this.world, j.handle, getJoint(this.world, j.handle)!);
       return;
@@ -596,6 +703,6 @@ export class BoxJoints {
       if (!edit) throw new RangeError('unsupported or mismatched joint command');
       edit(r);
     }
-    replaceJoint(this.world, j.handle, record(this.world, j));
+    replaceJoint(this.world, j.handle, record(this.world, j, this.frames));
   }
 }

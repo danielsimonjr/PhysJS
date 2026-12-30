@@ -20,6 +20,7 @@ The [engine comparison](docs/design/ENGINE_COMPARISON.md) tracks supported featu
 | Drive a mechanism                                | [Joints and solver settings](docs/design/CONSTRAINTS.md), [URDF robot import](docs/design/URDF.md)                                             |
 | Set up a multi-axis joint or a rotating winch    | [Generic joints](docs/design/GENERIC_JOINTS.md), [winch example](examples/winch.yaml)                                                          |
 | Control a fixed or floating robot                | [Spherical joints, loop closures, inverse kinematics and contact](docs/design/MULTIBODY.md)                                                    |
+| Drive a hydraulic cylinder or a hoist            | [Hydraulics](docs/design/HYDRAULICS.md), [guided cables](docs/design/MULTIBODY.md#guided-cables)                                               |
 | Simulate a vehicle and take measurements         | [Vehicle dynamics](docs/design/VEHICLE.md), [instruments](docs/design/INSTRUMENTS.md)                                                          |
 | Record robot telemetry                           | [Clocked acquisition](docs/design/INSTRUMENTS.md#clocked-acquisition), [ROS 2 and MCAP](docs/design/ROS2.md)                                   |
 | Simulate wheels and tracks on soil               | [Tires](docs/design/VEHICLE.md), [tracks](docs/design/TRACKS.md), [soil](docs/design/SOIL.md)                                                  |

@@ -14,7 +14,7 @@ import { readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
 import { requireSlot } from '../world/handles';
 import { isPlanar } from '../world/planar';
 import { transport, getContactRecycleDistance } from './recycle';
-import { acceptSurfaceContact } from './surface-contact';
+import { contactFaces, acceptSurfaceContact } from './surface-contact';
 import { pairSkin, skinRoundoff } from './skin';
 import { sweepAndPrune, treePairs } from './broadphase';
 import { manifoldPoints, proximity } from './narrowphase';
@@ -154,20 +154,29 @@ export function planContacts(
   margin: number,
   recycle: boolean,
   initiators?: ReadonlySet<BodyHandle>,
-  predict = false
+  predict = false,
+  // Refresh geometry on a solver island without discovering new pairs.
+  selected?: readonly (readonly [ColliderHandle, ColliderHandle])[]
 ) {
   const { byHandle } = world.colliders;
   const candidates =
-    world.solver.options?.broadphase === 'tree'
+    selected ??
+    (world.solver.options?.broadphase === 'tree'
       ? treePairs(world, margin, initiators, predict)
-      : sweepAndPrune(world, margin, initiators, predict);
+      : sweepAndPrune(world, margin, initiators, predict));
   const planar = isPlanar(world);
   const pending: ContactPair[] = [];
   const hits = new Map<number, { original: CachedManifold; current: ContactManifold }>();
   const limit = getContactRecycleDistance(world);
   const excluded = world.solver.freshContacts;
   const eligible = (a: ColliderHandle, b: ColliderHandle) =>
-    !excluded || (!excluded.has(byHandle.get(a)!.body) && !excluded.has(byHandle.get(b)!.body));
+    // A third body's participation can change a seam without moving either
+    // member of the pair. Never recycle a manifold on those boxes.
+    !byHandle.get(a)!.fixInternalEdges &&
+    !byHandle.get(b)!.fixInternalEdges &&
+    !byHandle.get(a)!.voxel?.adjacent &&
+    !byHandle.get(b)!.voxel?.adjacent &&
+    (!excluded || (!excluded.has(byHandle.get(a)!.body) && !excluded.has(byHandle.get(b)!.body)));
   const inputs = new Map<ColliderHandle, ContactShape>();
   function input(handle: ColliderHandle) {
     let shape = inputs.get(handle);
@@ -176,13 +185,17 @@ export function planContacts(
       const prediction = predict && world.solver.bodyOptions?.get(record.body)?.softCcdPrediction;
       shape = {
         handle,
-        record,
+        record: record.fixInternalEdges ? contactFaces(world, record) : record,
         pose: colliderPose(world, record),
         ...(prediction && { prediction }),
       };
       inputs.set(handle, shape);
     }
     return shape;
+  }
+  function forPair(shape: ContactShape, other: ContactShape): ContactShape {
+    if (!shape.record.voxel?.adjacent) return shape;
+    return { ...shape, record: contactFaces(world, shape.record, other.record.body) };
   }
   for (let index = 0; index < candidates.length; index++) {
     const [ha, hb] = candidates[index]!;
@@ -202,7 +215,9 @@ export function planContacts(
         continue;
       }
     }
-    pending.push([input(ha), input(hb)]);
+    const a = input(ha),
+      b = input(hb);
+    pending.push([forPair(a, b), forPair(b, a)]);
   }
   return { pending, margin, planar, finish };
 

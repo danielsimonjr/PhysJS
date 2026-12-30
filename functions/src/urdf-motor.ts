@@ -1,0 +1,83 @@
+/** Commands for scalar motors in an imported URDF tree. */
+import { bodyPose, directionToWorld, pointToWorld } from './collision/pose';
+import { neg, scale } from './collision/vector';
+import { applyForceAtPoint } from './dynamics/actions';
+import { applyTorque } from './dynamics/loads';
+import { getJoint, getJointCoordinate, setJointMotor } from './joints/joints';
+import type { UrdfRobot } from './urdf';
+import { requireRecord, rejectUnknownKeys } from './world/validate';
+
+/** Motor targets and effort limits for a robot joint. */
+export type UrdfMotorCommand = {
+  /** Maximum force (N) or torque (N m). May further restrict a joint's effort rating. */
+  readonly maxEffort?: number;
+} & (
+  | { readonly mode: 'speed'; readonly target: number }
+  | { readonly mode: 'position'; readonly target: number; readonly dt: number }
+  | { readonly mode: 'effort'; readonly target: number }
+);
+
+const limit = (x: number, bound: number) => Math.max(-bound, Math.min(bound, x));
+
+/**
+ * Sample a motor command before advancing the world. The position target is
+ * the desired coordinate at the end of dt. Speed persists until changed or
+ * disabled. Efforts accumulate for one step. Returns the limited speed or
+ * effort, or undefined when releasing a drive.
+ */
+export function commandUrdfMotor(robot: UrdfRobot, name: string, command?: UrdfMotorCommand) {
+  const { world } = robot;
+  const handle = robot.joints.get(name),
+    ratings = robot.ratings.get(name);
+  if (handle === undefined || !ratings) throw new RangeError('expected a scalar URDF joint');
+  const joint = getJoint(world, handle);
+  if (!joint || (joint.type !== 'hinge' && joint.type !== 'prismatic'))
+    throw new RangeError('missing URDF joint');
+  if (command === undefined) {
+    setJointMotor(world, handle);
+    return;
+  }
+  requireRecord('URDF motor', command);
+  const { mode, target, maxEffort } = command;
+  rejectUnknownKeys(
+    'URDF motor',
+    command,
+    new Set(['mode', 'target', 'maxEffort', ...(mode === 'position' ? ['dt'] : [])])
+  );
+  if (!Number.isFinite(target)) throw new RangeError('invalid motor target');
+  if (maxEffort !== undefined && !(Number.isFinite(maxEffort) && maxEffort >= 0))
+    throw new RangeError('invalid motor effort limit');
+  const chrono = robot.chronoMotors.has(name);
+  const cap = Math.min(chrono ? Infinity : (ratings.effort ?? Infinity), maxEffort ?? Infinity);
+  if (mode === 'effort') {
+    const effort = limit(target, cap);
+    const axis = directionToWorld(bodyPose(world, joint.bodyA), joint.localAxisA);
+    const load = scale(axis, effort);
+    if (!load.every(Number.isFinite)) throw new RangeError('invalid motor load');
+    setJointMotor(world, handle);
+    if (joint.type === 'hinge') {
+      applyTorque(world, joint.bodyB, load);
+      applyTorque(world, joint.bodyA, neg(load));
+    } else {
+      // The parent reaction acts on the same line as the child load.
+      // Using a shared point also conserves angular momentum with drift.
+      const p = pointToWorld(bodyPose(world, joint.bodyB), joint.localAnchorB);
+      applyForceAtPoint(world, joint.bodyB, load, p);
+      applyForceAtPoint(world, joint.bodyA, neg(load), p);
+    }
+    return effort;
+  }
+  if (mode !== 'speed' && mode !== 'position') throw new TypeError('unsupported URDF motor mode');
+  if (!Number.isFinite(cap))
+    throw new RangeError('URDF motor requires an explicit maxEffort or active effort rating');
+  let speed = target;
+  if (mode === 'position') {
+    if (!(Number.isFinite(command.dt) && command.dt > 0)) throw new RangeError('invalid motor dt');
+    const stops = joint.limits;
+    const desired = stops ? Math.max(stops[0], Math.min(stops[1], target)) : target;
+    speed = (desired - getJointCoordinate(world, handle).position) / command.dt;
+  }
+  const requested = limit(speed, chrono ? Infinity : (ratings.velocity ?? Infinity));
+  setJointMotor(world, handle, requested, cap);
+  return requested;
+}

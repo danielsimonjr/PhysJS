@@ -129,7 +129,7 @@ The free axle check uses the same end rims, 0.6 m axle spacing, no road wheel, z
 
 ### Spring-mounted road wheels and idler
 
-The default rigid axles use hinges. Set `roadSuspension` to mount each road wheel on its own spring, or `idlerTensioner` to let the front idler move along the track. These options are independent. Each mount uses a 3D wheel joint with fixed steering and free spin about chassis +X. Its implicit spring, travel stops and bearing reactions participate in the same solver sweeps as the pins and contacts. No intermediate carrier mass or separate suspension update is needed.
+The default rigid axles use hinges. Set `roadSuspension` to mount each road wheel on its own spring, or `idlerTensioner` to let the front idler move along the track. These options are independent. Each mount uses a 3D wheel joint with fixed steering and free spin about local +X. Its implicit spring, travel stops and bearing reactions participate in the same solver sweeps as the pins and contacts. No intermediate carrier mass or separate suspension update is needed.
 
 | Setting | Meaning |
 | --- | --- |
@@ -142,7 +142,25 @@ Positive travel is downward along chassis −Y for a road wheel and forward alon
 
 At travel `x` and speed `v` the signed spring force on a wheel is `preload − stiffness × x − damping × v`. The solver evaluates this law at the end of the step. Extension beyond the spring rest offset produces a restoring pull. The tensioner force acts on the idler, so the actual tension in each strand also depends on the wrap angle, loading and pin motion.
 
-Call `setTrackPreload(world, track.idler, 120)` to adjust the rest offset between steps without changing the pose or speed. The same function accepts any sprung road wheel. Read `getTrackSuspensionState(world, wheel)` for signed travel and speed, axle `spinSpeed`, current preload, the spring and stop forces, and the total world force on that wheel. The corresponding chassis reaction acts in the opposite direction. Force readbacks refer to the last step. The stored spring reaction identifies the suspension direction at the solve. When that load vanishes the stop measurement uses the current chassis axis. For a sprung axle, `getJointCoordinate` measures travel and `getWheelState` includes spin. Snapshots preserve the joint settings and reactions.
+Call `setTrackPreload(world, track.idler, 120)` to adjust the rest offset between steps without changing the pose or speed. The same function accepts any sprung road wheel. Read `getTrackSuspensionState(world, wheel)` for signed travel and speed, axle `spinSpeed`, current preload, the spring and stop forces, and the total world force on that wheel. The corresponding reaction on the chassis or rocker beam acts in the opposite direction. Force readbacks refer to the last step. The stored spring reaction identifies the suspension direction at the solve. When that load vanishes the stop measurement uses the current chassis axis. For a sprung axle, `getJointCoordinate` measures travel and `getWheelState` includes spin. Snapshots preserve the joint settings and reactions.
+
+### Paired road wheels on rocker bogies
+
+Add `bogie` to the track options to pair consecutive road wheels on rigid walking beams. The [example](../../examples/articulated-track-bogie.json) has two wheels and one 3 kg beam. Each pivot uses a hinge at the midpoint between the wheel centres. The beam starts parallel to chassis +Z. Its centre of mass lies on the pivot. Give the principal `inertia` in kg m² about local X, Y and Z and the angular `limits` in radians, including zero and within ±π/2. Positive rotation raises the rear end. The beam supplies inertia without a collision surface.
+
+```ts
+const track = createArticulatedTrack(world, chassis, input.track);
+const pair = track.bogies![0]!;
+const [rear, front] = pair.wheels;
+step(world, input.dt);
+const { angle, speed, force, torque } = getTrackBogieState(world, pair);
+```
+
+`angle` and `speed` are relative to the chassis in rad and rad/s. The force and couple act on the beam at the pivot in world axes. The opposite wrench loads the chassis. Use `getJointReaction(world, rear.axle)` for the bearing load on that wheel. Both wheels spin freely. If `roadSuspension` is specified, each wheel also has an independent spring with travel along the rotating beam's −Y axis. The builder reduces wheel radius and lowers both axles equally to clear the top run during maximum tilt and compression while retaining the lower tangent. Save the bogie handles with the other track handles for use after a world restore.
+
+The [Chrono 10 measurements](../../functions/tests/fixtures/chrono-bogie.json) isolate one beam by removing the shoes and fixing the chassis. The [regression](../../functions/tests/track-bogie.test.ts) uses two 3 kg wheels at ±0.3 m, a pivot inertia of 0.1 kg m², zero gravity and 120 solver iterations. Chrono used `ChSystemNSC` and three `ChLinkLockRevolute` hinges. Vertical forces at the rear and front centres are (12, 12), (12, −12), (12, 0) and (0, 12) N. Compare after one step and after 0.1 s at 240 Hz and 960 Hz.
+
+The initial effective inertia about X is 0.1 + 2 × 3 × 0.3² = 0.64 kg m². Opposing loads of ±12 N produce 7.2 N m and a first-step angular speed of 0.046875 rad/s at 240 Hz. Equal upward loads give zero rotation and −24 N pivot reaction. Across all 16 samples the maximum angular speed difference from Chrono was 0.000011 rad/s and the angle difference was below 0.0000003 rad. On soil, the complete 61 kg example with 40 sweeps travelled 6.05 mm in 15 steps at 240 Hz. Its maximum connected pin gap was 0.2382 mm. The test balances soil impulses and gravity against the momentum of the chassis, beam, wheels and shoes.
 
 ### Articulated shoes on deformable soil
 
@@ -191,4 +209,4 @@ The 47 kg suspended example ran for 24 steps at 240 Hz with 25 solver sweeps. Me
 
 ### Numerical limits
 
-The links use single pins, rounded teeth and rigid rims. The independent sliding wheel mounts omit rocker bogies, compliant bushings and hydraulic pressure control. Soil loads use start-of-step geometry and can oscillate for stiff ground or coarse steps. Check terrain resolution and time-step convergence separately. Pins can separate under load and shoes can lose engagement. Check `maxPinGap`, reduce the step and increase solver sweeps before interpreting a failure. Fast motion can skip tooth contact. Many contact points and coupled hinges make this model considerably more expensive than distributed belts. Use one representation per physical belt to avoid applying traction twice.
+The links use single pins, rounded teeth and rigid rims. The paired bogies use centred pivots and symmetric arms. For a pressure-driven idler, add a [hydraulic cylinder](HYDRAULICS.md#control-and-attachment) between the chassis and the sprung axle. The bearings omit compliant bushings. Soil loads use start-of-step geometry and can oscillate for stiff ground or coarse steps. Check terrain resolution and time-step convergence separately. Pins can separate under load and shoes can lose engagement. Check `maxPinGap`, reduce the step and increase solver sweeps before interpreting a failure. Fast motion can skip tooth contact. Many contact points and coupled hinges make this model considerably more expensive than distributed belts. Use one representation per physical belt to avoid applying traction twice.

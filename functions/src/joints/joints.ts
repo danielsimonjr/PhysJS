@@ -48,6 +48,7 @@ import {
   type SphericalLimits,
   type SteeringDrive,
 } from './settings';
+import { transmissionGeometry } from './transmission';
 import { sphereCoordinates, wheelCoordinates, hingeAngle } from './coordinates';
 import {
   angularAxes,
@@ -152,7 +153,15 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
       throw new RangeError('continuousAxis needs an angular axis');
     checkAxis(world, row.name, continuousAxis);
   }
+  if (
+    row.linear === 'rope' &&
+    descriptor.damping !== undefined &&
+    descriptor.stiffness === undefined
+  )
+    throw new RangeError('rope damping requires positive stiffness');
   const controls = specialControls(row, world, descriptor);
+  if (row.linear === 'transmission' && world.dims === 2 && descriptor.axis !== undefined)
+    throw new RangeError('planar shafts use the fixed +Z axis');
   const axisInput = row.params.axis
     ? descriptor.axis === undefined && row.params.axis.optional
       ? row.linear === 'generic'
@@ -210,6 +219,17 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
       (row.drive === 'wheel' || row.linear === 'pogo'
         ? dot(axis!, sub(anchorB, anchorA))
         : length(sub(anchorB, anchorA))),
+    ...(row.name === 'pulley'
+      ? {
+          transmission: {
+            kind: 'pulley' as const,
+            radiusA: param(row, descriptor, 'radiusA')![0]!,
+            radiusB: param(row, descriptor, 'radiusB')![0]!,
+          },
+        }
+      : row.name === 'gear'
+        ? { transmission: { kind: 'gear' as const, ratio: param(row, descriptor, 'ratio')![0]! } }
+        : {}),
     ...controls,
     ...(row.linear === 'generic'
       ? {
@@ -247,6 +267,8 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
         }
       : {}),
   };
+  if (record.transmission && !transmissionGeometry(record, poseA, poseB))
+    throw new RangeError('shaft centres must be distinct and coplanar with a valid tangent');
   return record;
 }
 
@@ -458,6 +480,34 @@ export function setMotorDrive(world: World, handle: JointHandle, drive: MotorDri
   );
   const options = vectorDrive(world, BY_NAME.get(joint.type)!.row, drive);
   replaceJoint(world, handle, { ...joint, ...options });
+}
+
+/** Pitch geometry and signed surface speeds (m/s) along the common tangent.
+ * Returns undefined while there is no valid line of contact. */
+export function getTransmissionState(world: World, handle: JointHandle) {
+  const joint = liveJoint(world, handle);
+  if (!joint.transmission) throw new RangeError('expected a gear or pulley joint');
+  const a = bodyPose(world, joint.bodyA),
+    b = bodyPose(world, joint.bodyB);
+  const geometry = transmissionGeometry(joint, a, b);
+  if (!geometry) return;
+  const { pointA, pointB, direction } = geometry;
+  function speed(body: BodyHandle, arm: number[]) {
+    const slot = requireSlot(world.bodies, body);
+    const read = (field: 'linearVelocity' | 'angularVelocity') =>
+      readColumn(world.bodies, field, slot, [0, 0, 0]);
+    return dot(direction, add(read('linearVelocity'), cross(read('angularVelocity'), arm)));
+  }
+  const speedA = speed(joint.bodyA, sub(pointA, a.position)),
+    speedB = speed(joint.bodyB, sub(pointB, b.position));
+  return {
+    pointA: pointA.slice(0, world.dims),
+    pointB: pointB.slice(0, world.dims),
+    direction: direction.slice(0, world.dims),
+    speedA,
+    speedB,
+    slip: speedB - speedA,
+  };
 }
 
 /** Instantaneous scalar position and speed. Hinges report radians, linear joints metres. */

@@ -54,6 +54,11 @@ export interface JointDescriptor {
   readonly continuousAxis?: 'AngX' | 'AngY' | 'AngZ';
   /** Optional perpendicular world Y direction of a spatial generic joint frame. */
   readonly secondaryAxis?: NumericInput;
+  /** External gear pitch radius A divided by pitch radius B. */
+  readonly ratio?: number;
+  /** Pulley pitch radii in metres. */
+  readonly radiusA?: number;
+  readonly radiusB?: number;
   /** World axis for generic (X), hinge, slider, wheel, pogo (default +y) or spherical (default +z). */
   readonly axis?: NumericInput;
   /** Spin axis of a 3D wheel. Perpendicular to the suspension axis. */
@@ -110,7 +115,7 @@ export interface JointDescriptor {
   readonly motorTarget?: number;
   readonly motorStiffness?: number;
   readonly motorDamping?: number;
-  /** Spring stiffness, N/m for spring or wheel and N m/rad for parallel. */
+  /** Spring stiffness, N/m for spring, elastic rope or wheel and N m/rad for parallel. */
   readonly stiffness?: number;
   /** Spring damping, N s/m (spring or wheel). Defaults to 0. */
   readonly damping?: number;
@@ -160,6 +165,10 @@ export interface JointRecord {
   readonly localAxisA: readonly [number, number, number];
   /** Joint axis in body B's frame (unit), or zeros. */
   readonly localAxisB: readonly [number, number, number];
+  /** Ideal rolling connection between shafts, with centres at the anchors. */
+  readonly transmission?:
+    | { readonly kind: 'gear'; readonly ratio: number }
+    | { readonly kind: 'pulley'; readonly radiusA: number; readonly radiusB: number };
   /** Generic joint frame Y direction in body A. */
   readonly localSecondaryA?: readonly number[];
   readonly lockedAxes?: number;
@@ -172,7 +181,7 @@ export interface JointRecord {
   readonly unwrappedAngle?: number;
   /** Whether the bodies collide with each other. */
   readonly collideConnected: boolean;
-  /** Spring or wheel stiffness in N/m. */
+  /** Spring, elastic rope or wheel stiffness in N/m. */
   readonly stiffness: number;
   /** Spring damping, N s/m. */
   readonly damping: number;

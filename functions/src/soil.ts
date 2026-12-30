@@ -7,7 +7,18 @@ import { getAngularVelocity, getBodyType, getLinearVelocity } from './world/bodi
 import { sampleSoilGeometry, soilShapes, type SoilColliderFootprint } from './soil-geometry';
 import { checkFlow, transportSoil, type BulldozingOptions } from './soil-flow';
 import { readValue } from './world/validate';
+import {
+  type SoilLayer,
+  checkLayers,
+  checkMaterialIndex,
+  materialMap,
+  materialAt,
+  columnResponse,
+  contactDepth,
+  localResponse,
+} from './soil-layers';
 
+export type { SoilLayer } from './soil-layers';
 export type { SoilColliderFootprint } from './soil-geometry';
 export type { BulldozingOptions } from './soil-flow';
 
@@ -45,6 +56,10 @@ export interface SoilOptions extends SoilMaterial {
   readonly materials?: readonly Partial<SoilMaterial>[];
   /** Row-major palette indices. Zero selects the base soil, one the first override. */
   readonly materialIndices?: readonly number[];
+  /** Boundaries ordered by increasing depth below each reference elevation. */
+  readonly layers?: readonly SoilLayer[];
+  /** Accumulate material increments, or use the hit material at total depth. Default integrated. */
+  readonly layerResponse?: 'integrated' | 'local';
 }
 
 /** Current state of the deformable terrain. */
@@ -66,7 +81,7 @@ export interface Soil {
 
 /** Local measurement of the soil state. */
 export interface SoilSample {
-  /** Index into soil.materials for this cell. */
+  /** Index into soil.materials at the current deformed surface. */
   materialIndex: number;
   height: number;
   /** Surface normal from finite differences of deformed cell heights. */
@@ -170,6 +185,8 @@ export function createSoil(input: SoilOptions): Soil {
     ...materialFields,
     'materials',
     'materialIndices',
+    'layers',
+    'layerResponse',
   ]);
   const bulldozing = input.bulldozing === undefined ? undefined : checkFlow(input.bulldozing);
   const { columns, rows, cellSize, samplesPerAxis = 1 } = input;
@@ -198,14 +215,16 @@ export function createSoil(input: SoilOptions): Soil {
       materials.push(material({ ...base, ...copy }));
       return copy;
     });
-    const indices = readValue('materialIndices', input.materialIndices, {
-      components: count,
-      rule: 'nonNegative',
-    });
-    if (!indices.every((i) => Number.isInteger(i) && i < materials.length))
-      throw new RangeError('Invalid soil material index');
-    map = { materials: Object.freeze(overrides), materialIndices: Object.freeze(indices) };
+    if (input.materialIndices === undefined && input.layers === undefined)
+      throw new TypeError('Expected a soil material map or layers');
+    map = {
+      materials: Object.freeze(overrides),
+      ...(input.materialIndices !== undefined && {
+        materialIndices: materialMap(input.materialIndices, count, materials.length),
+      }),
+    };
   }
+  const layers = checkLayers(input, count, materials.length);
   scalar('grid X extent', origin[0]! + columns * cellSize, 'finite');
   scalar('grid Z extent', origin[2]! + rows * cellSize, 'finite');
   const heights =
@@ -218,6 +237,7 @@ export function createSoil(input: SoilOptions): Soil {
     options: Object.freeze({
       ...input,
       ...map,
+      ...(layers && { layers }),
       origin,
       ...(heights ? { heights } : {}),
       ...(bulldozing ? { bulldozing } : {}),
@@ -266,7 +286,7 @@ export function soilSample(soil: Soil, x: number, z: number): SoilSample | undef
   const dx = gradient(k % columns, columns, 1),
     dz = gradient(Math.floor(k / columns), rows, columns);
   return {
-    materialIndex: soil.options.materialIndices?.[k] ?? 0,
+    materialIndex: materialAt(soil, k, soil.sinkage[k]!),
     height: elevation(soil, k),
     normal: unit([-dx, 1, -dz])!,
     pressure: soil.pressure[k]!,
@@ -276,14 +296,37 @@ export function soilSample(soil: Soil, x: number, z: number): SoilSample | undef
   };
 }
 
-function resistance(o: SoilMaterial, depth: number, width: number, rut: number): number {
-  return Math.min(
-    o.elasticStiffness * (depth - rut),
-    ((width > 0 ? o.bekkerKc / width : 0) + o.bekkerKphi) * depth ** o.exponent
-  );
+/** Palette index at a specified depth or the current deformed surface. */
+export function soilMaterialIndex(
+  soil: Soil,
+  x: number,
+  z: number,
+  depth?: number
+): number | undefined {
+  if (depth !== undefined) scalar('depth', depth, 'nonNegative');
+  const k = cell(soil, x, z);
+  return k === undefined ? undefined : materialAt(soil, k, depth ?? soil.sinkage[k]!);
 }
 
-/** Pressure in Pa at total depth below the initial surface. Upward velocity unloads the soil. */
+/** Pressure in Pa under a trial tool at column (x,z), using its layers and rut. */
+export function soilPressureAt(
+  soil: Soil,
+  x: number,
+  z: number,
+  depth: number,
+  width: number,
+  verticalVelocity = 0
+): number | undefined {
+  scalar('depth', depth, 'finite');
+  scalar('width', width);
+  scalar('verticalVelocity', verticalVelocity, 'finite');
+  const k = cell(soil, x, z);
+  return k === undefined
+    ? undefined
+    : columnResponse(soil, k, depth, width, soil.rut[k]!, verticalVelocity).pressure;
+}
+
+/** Pressure in Pa for one homogeneous material at total depth below the initial surface. Upward velocity unloads the soil. */
 export function soilPressure(
   soil: Soil,
   depth: number,
@@ -296,29 +339,9 @@ export function soilPressure(
   scalar('width', width);
   scalar('rut', rut, 'nonNegative');
   scalar('verticalVelocity', verticalVelocity, 'finite');
-  if (
-    !Number.isInteger(materialIndex) ||
-    materialIndex < 0 ||
-    materialIndex >= soil.materials.length
-  )
-    throw new RangeError('Invalid soil material index');
-  return pressureAt(soil.materials[materialIndex]!, depth, width, rut, verticalVelocity);
-}
-
-// Width zero denotes a degenerate sampled patch, with no cohesive contribution.
-function pressureAt(
-  o: SoilMaterial,
-  depth: number,
-  width: number,
-  rut: number,
-  verticalVelocity: number
-) {
-  if (depth <= rut) return 0;
-  return scalar(
-    'pressure',
-    Math.max(0, resistance(o, depth, width, rut) - (o.damping ?? 0) * verticalVelocity),
-    'nonNegative'
-  );
+  checkMaterialIndex(materialIndex, soil.materials.length);
+  return localResponse(soil.materials[materialIndex]!, depth, width, rut, verticalVelocity)
+    .pressure;
 }
 
 /** Load applied to the soil. */
@@ -526,9 +549,45 @@ function patches(soil: Soil, pads: Pad[], world?: World): Map<number, Patch[]> {
   return result;
 }
 
+// Split a sloping pad at every interface before computing the stress.
+// Three symmetric points per triangle integrate force and moment exactly
+// for affine pressure. Keep the original centroid rule for flat footprints.
+function* layeredPatch(polygon: Polygon, soil: Soil, k: number) {
+  const { layers } = soil.options;
+  if (!layers || polygon.every((p) => p[1] === polygon[0]![1])) {
+    const m = measure(polygon);
+    if (m) {
+      if (layers) m.point[1] = polygon[0]![1]!;
+      yield m;
+    }
+    return;
+  }
+  let part = polygon;
+  for (const layer of layers) {
+    const y = soil.rest[k]! - layer.depth;
+    if (!part.some((p) => p[1]! < y)) break;
+    if (!part.some((p) => p[1]! > y)) continue;
+    yield* inclinedSamples(clip(part, (p) => p[1]! - y));
+    part = clip(part, (p) => y - p[1]!);
+  }
+  yield* inclinedSamples(part);
+}
+
+function* inclinedSamples(polygon: Polygon) {
+  for (let i = 2; i < polygon.length; i++) {
+    const points = [polygon[0]!, polygon[i - 1]!, polygon[i]!];
+    const m = measure(points);
+    if (!m) continue;
+    for (const p of points) {
+      const point = p.map((x, j) => (x + m.point[j]!) / 2);
+      yield { area: m.area / 3, point };
+    }
+  }
+}
+
 // Disjoint ray samples can be integrated directly. If the cell also contains
 // rectangular pads, clip the two representations against one common cover.
-function* exposed(list: Patch[]) {
+function* exposed(list: Patch[], soil: Soil, k: number) {
   if (list.every((p) => p.sample)) {
     for (const { index, sample, width } of list) yield { index, width, ...sample! };
     return;
@@ -544,10 +603,8 @@ function* exposed(list: Patch[]) {
     }
     if (!parts.length) continue;
     masks.push(polygon);
-    for (const part of parts) {
-      const m = measure(part);
-      if (m) yield { index, width, ...m };
-    }
+    for (const part of parts)
+      for (const m of layeredPatch(part, soil, k)) yield { index, width, ...m };
   }
 }
 
@@ -582,17 +639,20 @@ function integrate(
   }));
   const updates = new Map<number, Update>();
   for (const [k, list] of patches(soil, pads, world)) {
-    const o = soil.materials[soil.options.materialIndices?.[k] ?? 0]!;
     const rut = soil.rut[k]!;
     const u: Update = { area: 0, sinkage: 0, rut, pressure: 0, shearX: 0, shearZ: 0 };
-    for (const { index, point, area, width } of exposed(list)) {
+    for (const { index, point, area, width } of exposed(list, soil, k)) {
       const p = pads[index]!,
         result = contacts[index]!;
-      const depth = soil.rest[k]! - point[1]!;
+      const depth = contactDepth(soil, k, point[1]!);
       if (depth <= rut) continue;
       const arm = sub(point, p.anchor);
       const v = add(p.velocity, cross(p.spin, arm));
-      const pressure = pressureAt(o, depth, width, rut, v[1]!);
+      const {
+        material: o,
+        pressure,
+        rut: nextRut,
+      } = columnResponse(soil, k, depth, width, rut, v[1]!);
       const support = pressure * area;
       const jx = soil.shear[2 * k]! + v[0]! * dt,
         jz = soil.shear[2 * k + 1]! + v[2]! * dt;
@@ -612,7 +672,7 @@ function integrate(
       u.shearZ += area * jz;
       u.sinkage = Math.max(u.sinkage, depth);
       // The dashpot dissipates energy but cannot deepen the permanent rut.
-      u.rut = Math.max(u.rut, depth - resistance(o, depth, width, rut) / o.elasticStiffness);
+      u.rut = Math.max(u.rut, nextRut);
     }
     if (u.area > 0) {
       u.pressure /= u.area;

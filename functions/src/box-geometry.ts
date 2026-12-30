@@ -34,8 +34,19 @@ interface BlobEntry {
   data: DataView;
 }
 
-/** Registry IDs are zero-based. Ignore the optional query-tag table after the last object. */
-export function boxRegistry(source: DataView, offset: number): BlobEntry[] {
+/** Identifiers for a shape in a recorded Box query. */
+export interface BoxQueryTag {
+  readonly key: bigint;
+  readonly id: bigint;
+  readonly name: string;
+}
+
+/** Registry IDs are zero-based. A Box3D recording may append a query-tag table. */
+export function boxRegistry(
+  source: DataView,
+  offset: number,
+  tags?: Map<bigint, BoxQueryTag>
+): BlobEntry[] {
   const entries: BlobEntry[] = [];
   if (offset === source.byteLength) return entries;
   const count = source.getUint32(offset, true);
@@ -50,6 +61,25 @@ export function boxRegistry(source: DataView, offset: number): BlobEntry[] {
     if (size > source.byteLength - offset) throw new RangeError('truncated Box geometry');
     entries.push({ kind, data: new DataView(source.buffer, source.byteOffset + offset, size) });
     offset += size;
+  }
+  if (tags && offset < source.byteLength) {
+    const decoder = new TextDecoder();
+    const count = source.getUint32(offset, true);
+    offset += 4;
+    for (let i = 0; i < count; i++) {
+      const key = source.getBigUint64(offset, true);
+      const id = source.getBigUint64(offset + 8, true);
+      const length = source.getUint16(offset + 16, true);
+      offset += 18;
+      if (!key || tags.has(key) || length > source.byteLength - offset)
+        throw new RangeError('invalid Box query tag');
+      const name = decoder.decode(
+        new Uint8Array(source.buffer, source.byteOffset + offset, length)
+      );
+      offset += length;
+      tags.set(key, { key, id, name });
+    }
+    if (offset !== source.byteLength) throw new RangeError('unexpected Box tag table length');
   }
   return entries;
 }
@@ -66,7 +96,13 @@ function centered(vertices: number[][], dims: 2 | 3, radius = 0): Geometry {
     return { shape, offset: origin.map((x, i) => x - shape.vertices[0]![i]!) };
   }
   const { centroid } = massProperties({ type, vertices: local } as MassPropertyShape, 1);
-  const offset = origin.map((x, i) => x + centroid[i]!);
+  // Translation to the first vertex and back can leave an apparent first
+  // moment even on symmetric solids exactly centred at the body origin.
+  const tolerance = local.reduce((s, v) => Math.max(s, ...v.map(Math.abs)), 0) * 1e-14;
+  const offset = origin.map((x, i) => {
+    const center = x + centroid[i]!;
+    return Math.abs(center) <= tolerance ? 0 : center;
+  });
   return { shape: { type, vertices: local.map((v) => v.map((x, i) => x - centroid[i]!)) }, offset };
 }
 

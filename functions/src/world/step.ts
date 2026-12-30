@@ -4,6 +4,7 @@
  * integrator's position phase moves the bodies; resting bodies fall asleep.
  */
 
+import { hasIslandSubsteps, integrateIslands } from './island-step';
 import { disabledSlot } from './handles';
 import {
   BODY_FIELDS,
@@ -19,6 +20,7 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { groupsMatch } from '../collision/broadphase';
 import { partition } from '../dynamics/islands';
+import { validateResponse } from '../dynamics/contact-response';
 import { planContacts } from '../collision/contacts';
 import { INTEGRATORS, positionModel } from '../dynamics/integrators';
 import { SAMPLE_LAYOUT, loadSample } from '../dynamics/sample';
@@ -88,15 +90,60 @@ function advancePosition(world: World, dt: number): void {
 export function stepWithPhases(
   world: World,
   dt: number,
-  velocity: typeof step,
-  position: typeof step,
+  velocity: typeof step = advanceVelocity,
+  position: typeof step = advancePosition,
   hooks?: StepHooks,
   initiators?: ReadonlySet<BodyHandle>
 ): void {
+  if (!initiators && hasIslandSubsteps(world)) {
+    const trial = structuredClone(world);
+    const report = beginIslandStep(trial, dt, velocity, position, hooks);
+    delete world.targets;
+    Object.assign(world, trial);
+    report();
+    return;
+  }
   const pending = beginStep(world, dt, velocity, position, hooks, initiators);
   solveRows(pending.batch);
   const report = pending.finish();
   report();
+}
+
+/** Solve on a private world and defer callbacks until the outer step commits. */
+export function beginIslandStep(
+  trial: World,
+  dt: number,
+  velocity: typeof step = advanceVelocity,
+  position: typeof step = advancePosition,
+  hooks?: StepHooks,
+  collision = localDetection(trial, dt, hooks)
+) {
+  const { detection } = collision;
+  const selected = selectContacts(trial, detection.manifolds, hooks);
+  updateTouching(trial, selected.manifolds);
+  if (detection.next) trial.solver.manifolds = detection.next;
+  return integrateIslands(
+    trial,
+    dt,
+    selected,
+    collision,
+    hooks,
+    (view, h, local, contacts, begin) => {
+      const pending = beginStep(view, h, velocity, position, local, undefined, {
+        start: begin,
+        detection: {
+          manifolds: contacts.manifolds,
+          pairs: contacts.manifolds.length,
+          next: undefined,
+          recycled: 0,
+        },
+        collisionJobs: 0,
+        selected: contacts,
+      });
+      solveRows(pending.batch);
+      pending.finish()();
+    }
+  );
 }
 
 /** Start collision timing and prepare the same candidate list for both execution paths. */
@@ -109,6 +156,17 @@ export function beginDetection(
   if (!VALUE_RULES.positive.test(dt)) {
     throw new RangeError(`dt must be ${VALUE_RULES.positive.description}; got ${dt}`);
   }
+  if (hooks?.maxLinearSpeed !== undefined && !VALUE_RULES.positive.test(hooks.maxLinearSpeed))
+    throw new RangeError('invalid maximum linear speed');
+  if (hooks?.contactResponse !== undefined) validateResponse(hooks.contactResponse);
+  if (hooks?.jointResponse)
+    for (const [handle, response] of hooks.jointResponse) {
+      if (
+        !world.joints.byHandle.has(handle) ||
+        ![response.hertz, response.dampingRatio].every((x) => Number.isFinite(x) && x >= 0)
+      )
+        throw new RangeError('invalid joint response');
+    }
   const settings = world.solver.options;
   const start = hooks?.profile ? performance.now() : 0;
   const plan = planContacts(
@@ -131,25 +189,8 @@ function localDetection(
   return { start, detection: plan.finish(), collisionJobs: 0 };
 }
 
-/** Assemble a step and defer integration of positions until the velocity solve completes. */
-export function beginStep(
-  world: World,
-  dt: number,
-  velocity: typeof step = advanceVelocity,
-  position: typeof step = advancePosition,
-  hooks?: StepHooks,
-  initiators?: ReadonlySet<BodyHandle>,
-  collision = localDetection(world, dt, hooks, initiators),
-  coupledSlots?: ReadonlySet<number>,
-  // Coupled models can inspect free velocities and wake participants before
-  // rigid effective masses and cached impulses are computed.
-  beforeConstraints?: () => void
-) {
-  const store = world.bodies;
+function selectContacts(world: World, contacts: ContactManifold[], hooks?: StepHooks) {
   const overrides = new Map<ContactManifold, ContactMaterial>();
-  const { start, detection, collisionJobs } = collision;
-  const contacts = detection.manifolds;
-  const detected = hooks?.profile ? performance.now() : 0;
   const manifolds = hooks?.filter ? contacts.filter(hooks.filter) : contacts;
   const solving = manifolds.filter((m) => {
     const a = world.colliders.byHandle.get(m.colliderA)!;
@@ -167,6 +208,34 @@ export function beginStep(
     }
     return true;
   });
+  return { manifolds, solving, overrides };
+}
+
+/** Assemble a step and defer integration of positions until the velocity solve completes. */
+export function beginStep(
+  world: World,
+  dt: number,
+  velocity: typeof step = advanceVelocity,
+  position: typeof step = advancePosition,
+  hooks?: StepHooks,
+  initiators?: ReadonlySet<BodyHandle>,
+  collision: ReturnType<typeof localDetection> & {
+    selected?: ReturnType<typeof selectContacts>;
+  } = localDetection(world, dt, hooks, initiators),
+  coupledSlots?: ReadonlySet<number>,
+  // Coupled models can inspect free velocities and wake participants before
+  // rigid effective masses and cached impulses are computed.
+  beforeConstraints?: () => void,
+  // During a short impact solve, position errors must not create a speed
+  // proportional to the reciprocal impulse duration.
+  deferCorrection = false
+) {
+  const store = world.bodies;
+  const { start, detection, collisionJobs } = collision;
+  const contacts = detection.manifolds;
+  const detected = hooks?.profile ? performance.now() : 0;
+  const { overrides, manifolds, solving } =
+    collision.selected ?? selectContacts(world, contacts, hooks);
   const results: SolvedContact[] | undefined = hooks?.postSolve ? [] : undefined;
   startTargets(world, dt);
   applySpringLoads(world);
@@ -175,20 +244,48 @@ export function beginStep(
     for (const h of world.locks.keys()) if (!store.disabled?.has(h)) constrainVelocity(world, h);
   beforeConstraints?.();
   wakeTouched(world, [...solving, ...jointLinks(world)]);
-  updateTouching(world, manifolds);
-  const solve = prepareConstraints(world, solving, jointRows, dt, overrides, results, coupledSlots);
+  if (!collision.selected) updateTouching(world, manifolds);
+  const solve = prepareConstraints(
+    world,
+    solving,
+    jointRows,
+    dt,
+    overrides,
+    results,
+    coupledSlots,
+    hooks?.contactResponse,
+    hooks?.jointResponse,
+    deferCorrection
+  );
   const prepared = hooks?.profile ? performance.now() : 0;
   return { batch: solve.batch, bodies: solve.bodies, bodyOf: solve.bodyOf, finish };
+  function move() {
+    if (hooks?.maxLinearSpeed !== undefined) {
+      const cap = hooks.maxLinearSpeed;
+      const v = store.fields.linearVelocity;
+      for (const [slot] of integrating(world)) {
+        const i = slot * 3;
+        const speed = Math.hypot(v[i]!, v[i + 1]!, v[i + 2]!);
+        if (speed > cap) for (let k = i; k < i + 3; k++) v[k]! *= cap / speed;
+      }
+    }
+    position(world, dt);
+  }
   function finish(jobs = 0) {
     const solved = hooks?.profile ? performance.now() : 0;
     if (detection.next) world.solver.manifolds = detection.next;
+    const relax = solve.needsRelaxation;
+    if (relax) {
+      solve.writeVelocities();
+      move();
+    }
     solve.finish();
     queueContactReports(world, solve.batch.points, dt);
-    position(world, dt);
+    if (!relax) move();
     finishTargets(world);
     flattenBodies(world);
     updateHingeAngles(world);
-    updateSleep(world, dt);
+    if (!collision.selected) updateSleep(world, dt);
     for (const name of ACCUMULATORS) {
       const width = BODY_FIELDS[name].components;
       if (!store.disabled) store.fields[name].fill(0, 0, store.size * width);

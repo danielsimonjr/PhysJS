@@ -6,6 +6,7 @@
  * velocity phase instead.
  */
 
+import { transmissionGeometry } from './transmission';
 import { angularAxes, axisGeometry, linearAxes } from './axes';
 import {
   rotate,
@@ -33,6 +34,7 @@ import { removeJoint } from './joints';
 import { wakeSlot } from '../dynamics/sleep';
 import {
   makeRow,
+  applyImpulse,
   coupleAnchorRows,
   pointRow,
   rowSpeed,
@@ -151,7 +153,9 @@ function radial(
   rope: boolean
 ): Row[] {
   const driven = joint.motor || joint.axisSpring || joint.limits;
-  if (!driven && joint.restLength === 0) return frameRows(joint, a, b, dt, correction, false, true);
+  const elastic = rope && joint.stiffness > 0;
+  if (!driven && !elastic && joint.restLength === 0)
+    return frameRows(joint, a, b, dt, correction, false, true);
   const [pA, pB] = anchors(joint, a, b);
   const offset = sub(pB, pA);
   const rA = sub(pA, a.position),
@@ -163,6 +167,16 @@ function radial(
     rope ? stopSpeed(gap, dt, correction) : (correction * gap) / dt
   );
   if (driven) return coordinateRows(joint, length(offset), dt, correction, row);
+  if (elastic) {
+    // Extension is max(0, length - maxLength). In a slack interval the
+    // damper starts at zero extension and engages only after taking up
+    // the slack. Project the total impulse to prevent compression.
+    return suspension(joint, length(offset), dt, row).map((spring) => ({
+      ...spring,
+      target: gap > 0 ? gap / dt : spring.target,
+      upper: 0,
+    }));
+  }
   return [rope ? { ...row, upper: 0 } : row];
 }
 
@@ -355,6 +369,21 @@ const LINEAR_ROWS: Readonly<Record<LinearMode, RowsFn>> = {
   },
   motor: (joint, a, b, dt, correction) => frameRows(joint, a, b, dt, correction, false, false),
   locked: (joint, a, b, dt, correction) => frameRows(joint, a, b, dt, correction, false, true),
+  transmission: (joint, a, b) => {
+    const geometry = transmissionGeometry(joint, a, b);
+    if (!geometry) return [];
+    const { pointA, pointB, direction } = geometry;
+    return [
+      makeRow(
+        a,
+        b,
+        direction,
+        cross(sub(pointA, a.position), direction),
+        cross(sub(pointB, b.position), direction),
+        () => 0
+      ),
+    ];
+  },
   distance: (joint, a, b, dt, correction) => radial(joint, a, b, dt, correction, false),
   rope: (joint, a, b, dt, correction) => radial(joint, a, b, dt, correction, true),
   slider: (joint, a, b, dt, correction) => {
@@ -525,10 +554,13 @@ function reaction(
 
 /** Share rows between the solver and the reaction readback. Linear rows
  * already act at B's anchor so only pure angular rows contribute a couple. */
-export const jointRows: JointRowBuilder = (world, bodyOf, dt) => {
+export const jointRows: JointRowBuilder = (world, bodyOf, dt, response, deferCorrection) => {
+  const relaxed: { row: Row; mass: number }[] = [];
   const rows: Row[] = [];
   const finish: (() => void)[] = [];
-  const correction = world.solver.options?.jointBaumgarte ?? SOLVER_DEFAULTS.jointBaumgarte;
+  const correction = deferCorrection
+    ? 0
+    : (world.solver.options?.jointBaumgarte ?? SOLVER_DEFAULTS.jointBaumgarte);
   for (const [handle, joint] of world.joints.byHandle) {
     if (world.bodies.disabled?.has(joint.bodyA) || world.bodies.disabled?.has(joint.bodyB))
       continue;
@@ -540,8 +572,35 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt) => {
       if (joint.reaction) reaction(world, handle, joint, [0, 0, 0], [0, 0, 0]);
       continue;
     }
-    const linear = LINEAR_ROWS[modes.linear](joint, a, b, dt, correction);
-    const angular = ANGULAR_ROWS[modes.angular](joint, a, b, dt, correction);
+    const tuning = response?.get(handle);
+    const spring =
+      tuning &&
+      gains({ hertz: Math.min(tuning.hertz, 0.25 / dt), dampingRatio: tuning.dampingRatio }, dt);
+    const beta = spring?.bias ?? correction;
+    const linear = LINEAR_ROWS[modes.linear](joint, a, b, dt, beta);
+    const angular = ANGULAR_ROWS[modes.angular](joint, a, b, dt, beta);
+    if (spring) {
+      // Only the bilateral locking rows take this compliance. Discard the
+      // hard-anchor inverse block because the diagonal has changed.
+      for (const group of [linear, angular])
+        for (const [index, row] of group.entries()) {
+          if (
+            !row.mass ||
+            row.component ||
+            row.softness !== undefined ||
+            row.lower !== undefined ||
+            row.upper !== undefined
+          )
+            continue;
+          const softness = 1 / (row.mass * spring.gain);
+          const tuned = Number.isFinite(softness)
+            ? { ...row, softness, mass: 1 / (1 / row.mass + softness) }
+            : { ...row, mass: 0, target: 0 };
+          delete tuned.block;
+          group[index] = tuned;
+          relaxed.push({ row: tuned, mass: row.mass });
+        }
+    }
     rows.push(...linear, ...angular);
     finish.push(() => {
       const parts: Partial<Record<Component, { force: number[]; torque: number[] }>> = {};
@@ -570,11 +629,28 @@ export const jointRows: JointRowBuilder = (world, bodyOf, dt) => {
             },
           }
         : joint;
-      reaction(world, handle, state, sum(linear, 'force'), sum(angular, 'torque'), parts);
+      const force = sum(linear, 'force');
+      // The pitch point is offset from the output shaft anchor. Report
+      // the equivalent wrench there, including the moment of this force.
+      const torque =
+        joint.transmission && linear.length
+          ? sub(
+              scale(linear[0]!.angularB, linear[0]!.impulse / dt),
+              cross(rotate(b.rotation, joint.localAnchorB), force)
+            )
+          : sum(angular, 'torque');
+      reaction(world, handle, state, force, torque, parts);
     });
   }
   return {
     rows,
+    // Preserve the positional solve impulse for reaction reports. The
+    // second projection removes its bias from the outgoing velocities.
+    ...(relaxed.length && {
+      relax() {
+        for (const { row, mass } of relaxed) applyImpulse(row, -mass * rowSpeed(row));
+      },
+    }),
     finish: () => {
       for (const record of finish) record();
     },

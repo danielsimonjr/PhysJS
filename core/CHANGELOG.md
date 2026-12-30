@@ -1,5 +1,16 @@
 # @danielsimonjr/physjs-core
 
+## 0.11.0
+
+### Minor Changes
+
+- 91c4812: Give rounded colliders a core-only mass option. Keep rounded collision geometry while computing the centre of mass and inertia of the inner shape, including asymmetric and rotated compounds.
+- 91c4812: Persist bounded rolling and twisting impulses across rigid and articulated steps. Replay recorded explosions and world controls, expose speed and normal response settings, and bind multiple contact meshes to overlapping soft-body clusters.
+- 91c4812: Add external gear and open belt pulley joints with pitch geometry, line speeds and shaft reactions. Support tension-only stiffness and damping on ropes.
+- 91c4812: Add paired rocker bogies for articulated tracks, optional recovery for overlapping convex deformable shells and local integration substeps for connected rigid bodies.
+- 91c4812: Link editable voxel grids on separate bodies in 2D and 3D. Recheck shared faces as bodies move, expose them on separation and preserve the links in JSON and YAML scenarios and checkpoints.
+- 91c4812: Add optional internal face filtering for convex compounds and decomposed polygons and meshes in 2D and 3D. Contacts and sliding casts respect exposed edges and changes to neighboring parts.
+
 ## 0.10.0
 
 ### Minor Changes

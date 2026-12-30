@@ -25,7 +25,10 @@ export function multibodyFromUrdf(robot: UrdfRobot): Multibody {
       throw new RangeError('unsupported multibody URDF joint');
     const a = bodies.get(j.bodyA)!,
       b = bodies.get(j.bodyB)!;
-    const parentInverse = quaternionConjugate(Array.from(a.rotation!));
+    // Fixed roots have no reduced body. Express their children directly
+    // in world coordinates, including the imported root pose.
+    const fixedRoot = j.bodyA === robot.root && root.type === 'static';
+    const parentInverse = fixedRoot ? [1, 0, 0, 0] : quaternionConjugate(Array.from(a.rotation!));
     const child = Array.from(b.rotation!);
     const anchor = Array.from(j.anchorA);
     links.push({
@@ -34,7 +37,7 @@ export function multibodyFromUrdf(robot: UrdfRobot): Multibody {
       type: j.type,
       mass: b.mass!,
       inertia: b.inertia!,
-      origin: rotate(parentInverse, sub(anchor, Array.from(a.position!))),
+      origin: fixedRoot ? anchor : rotate(parentInverse, sub(anchor, Array.from(a.position!))),
       rotation: quaternionMultiply(parentInverse, child),
       center: rotate(quaternionConjugate(child), sub(Array.from(b.position!), anchor)),
       ...(j.axis && { axis: rotate(parentInverse, Array.from(j.axis)) }),

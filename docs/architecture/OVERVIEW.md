@@ -11,6 +11,9 @@ The caller supplies each time step. A step updates the same world in place.
 | Follow a collision through a step | [Data flow](DATAFLOW.md) | [Step coordinator](../../functions/src/world/step.ts) |
 | Extend a shape or joint | [Package boundaries](ARCHITECTURE.md) | [Core catalogs](../../core/src/catalog/) |
 | Load a scene | [Scenarios](../design/SCENARIOS.md) | [Scenario loader](../../functions/src/scenario.ts) |
+| Connect a group of soft particles to a body | [Soft clusters](../design/SOFT_CLUSTERS.md) | [Cluster joints](../../functions/src/continuum/soft-cluster-joint.ts) |
+| Import a robot | [URDF guide](../design/URDF.md) | [Robot loader](../../functions/src/urdf.ts) |
+| Inspect a native Box recording | [Component reference](COMPONENTS.md) | [Recording reader](../../functions/src/box-recording.ts) |
 | Replay a state | [API guide](API.md) | [Snapshot codec](../../functions/src/world/snapshot.ts) |
 | Find a subsystem | [Components](COMPONENTS.md) | [File inventory](FILE_INVENTORY.md) |
 
@@ -32,6 +35,6 @@ Run `repo-tools docs check .` to check source comments.
 
 | Claim | Value | Source |
 | --- | ---: | --- |
-| totalSourceFiles | 337 | dependency-graph.json |
-| totalLinesOfCode | 68763 | dependency-graph.json |
+| totalSourceFiles | 412 | dependency-graph.json |
+| totalLinesOfCode | 88605 | dependency-graph.json |
 | totalModules | 5 | dependency-graph.json |

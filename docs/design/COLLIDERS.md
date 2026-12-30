@@ -173,7 +173,11 @@ Duplicate cells contribute volume once. An empty grid can receive cells later. `
 
 ### Neighboring chunks and contact behavior
 
-`combineVoxelStates(world, a, b, shift)` links two disjoint grids on the same body. Match their cell sizes, sensor and enabled flags, contact skins and collision and solver masks. Their origins must differ by whole cells. The optional shift is the origin of B relative to A in cell units. PhysJS checks a supplied shift against those origins. A link is bidirectional. Editing either chunk updates the other's covered faces automatically. Use `separateVoxelStates` to break a link. Removing a grid with `removeVoxelGrid` also exposes its neighbors' boundary faces. Removing the owner body removes all its grids.
+`combineVoxelStates(world, a, b, shift)` links two disjoint grids on one body or on separate bodies with parallel, equally oriented local axes. Match their cell sizes, sensor and enabled flags, contact skins and collision and solver masks. Their world origins must differ by whole cells measured along those axes. The optional shift is the origin of B relative to A in cell units. PhysJS checks a supplied shift against those origins. A link is bidirectional. Editing either chunk updates the other's covered faces automatically. Use `separateVoxelStates` to break a link. Removing a grid with `removeVoxelGrid` also exposes its neighbors' boundary faces. Removing the owner body removes all its grids and releases their neighbors.
+
+Each owner keeps its own mass, inertia, collider handles and motion. A link records the relative alignment and has no mechanical effect on the two bodies. They can still collide with each other. A gap, relative rotation or disabled neighbor exposes the shared patches to other objects. Returning the bodies to the saved relative pose covers those patches again. While the chunks are apart, edits still use the saved lattice. To join at a different offset, separate and recombine the grids.
+
+Sliding casts respect exclusions when deciding which neighboring boxes cover the face. Continuous collision detection requires alignment at both ends of the trial step. Subdivide large rotations or relative accelerations if the chunks can separate and return during one step.
 
 The contact filter rejects a normal that points through a face patch covered by a neighbor. It also rejects a diagonal normal using that patch at a shared edge. Exposed portions of a partially covered face stay active. Both broadphases, worker jobs, `stepContinuous` and sliding shape casts use this filter. As with other packed solids, deeply embedded objects can require repositioning after terrain edits. The filter cannot compute a minimum escape direction for the entire union.
 
@@ -339,27 +343,32 @@ The [rounded block scenario](../../examples/rounded.yaml) drops a rounded box on
 
 ### Matching core-only mass
 
-PhysJS includes the entire border in mass and inertia. Rapier 3D 0.21.0 measured only the core for the rounded cone and hull tested here and assigned zero mass to the rounded triangle. To use core-only dynamics, supply the body's explicit mass and principal inertias and set `contributesMass: false` on the rounded collider. This preserves the curved contact geometry and excludes the border's contribution to angular and linear momentum.
+By default, rounded colliders include the border in mass and inertia. Choose `massModel: 'core'` on a rounded collider to compute these from its inner shape. This keeps the full border for contacts and queries. `contributesMass: false` still excludes the entire collider from the body mass. The core of a 3D triangle has zero volume and automatically contributes no mass, so provide other mass-bearing parts or explicit body mass and inertia.
 
-For example, a cone of radius 1 m, half-height 2 m, border radius 0.5 m and unit density has a core centroid 1 m above its base. Its rounded volume centroid is about 1.1485019477 m above the same base. This setup places the core base at y = −2 m and matches Rapier's core mass and inertia.
+For cones and asymmetric hulls the core centroid can lie away from the geometry origin. The stored `centroidOffset` measures that shift in body axes. Use `principalCompound` to translate and rotate the colliders into the aggregate principal frame. The caller's `offset` always places the geometry origin.
 
 ```ts
-import { addBody, addCollider, createWorld } from '@danielsimonjr/physjs';
+import { addBody, addColliders, createWorld, principalCompound } from '@danielsimonjr/physjs';
 
 const world = createWorld({ dims: 3 });
-const body = addBody(world, {
-  type: 'dynamic',
-  position: [0, -1, 0],
-  mass: 4 * Math.PI / 3,
-  inertia: [Math.PI, 0.4 * Math.PI, Math.PI],
-});
-addCollider(world, body, {
+const frame = principalCompound(world, [{
   shape: { type: 'roundedCone', radius: 1, halfHeight: 2, borderRadius: 0.5 },
   density: 1,
-  offset: [0, 0.1485019477075156, 0],
-  contributesMass: false,
+  massModel: 'core',
+}]);
+const body = addBody(world, {
+  type: 'dynamic',
+  position: frame.position,
+  rotation: frame.rotation,
 });
+addColliders(world, body, frame.colliders);
 ```
+
+The core centroid in this example is 1 m above its base. The rounded volume centroid is about 1.1485019477 m above that base. PhysJS places the body about 0.148502 m below the geometry origin. The core has mass 4π/3 kg and principal moments 0.4π, π and π kg m².
+
+The same option works in JSON and YAML collider entries. An edit that replaces one rounded shape with another retains its mass model. Pass `massModel: 'full'` to `setColliderShapes` to restore the default. Switching to an ordinary shape clears the option. Changing a dynamic body's mass model must preserve the centred principal frame. A failed edit leaves the previous mass and geometry intact.
+
+[Rapier 0.21.0 samples](../../functions/tests/fixtures/rapier-rounded-mass.json) compare borders of 0.125 and 0.5 m at unit density. The [tests](../../functions/tests/rounded-core-mass.test.ts) check a rectangle, a three-point convex polygon, a box, a cylinder, a cone, a tetrahedron and a spatial triangle. For these shapes the sampled masses agree within 0.000005 kg and principal moments within 0.00005 kg m². Rapier 2D's dedicated `roundTriangle` constructor gave 6.5 kg m² for (0, 0), (3, 0), (0, 2). Its `roundConvexHull` constructor and the analytical polygon integral give 13/6 kg m². PhysJS uses the polygon integral for this shape.
 
 The [geometry regressions](../../functions/tests/rounded-solids.test.ts) compare independent shell and slice integrals, the six entries of a rotated box tensor and selected ray distances captured from Rapier 3D 0.21.0. Eight sampled distances agree within 0.0001 m. At the rounded cone's curved rim and tip the captured distances differ from the analytic circular sections by up to 0.00472 m. The tests check PhysJS against the analytic values as well.
 
@@ -398,9 +407,11 @@ The solver first mixes the coefficients, taking their maximum by default. It the
 | Other rounded shapes | `borderRadius` |
 | Sharp cylinder or cone | `radius` |
 
-The first five rows follow the shape conventions in [Box2D 3.2.0](https://github.com/erincatto/box2d/blob/v3.2.0/src/contact.c) and [Box3D 0.1.0](https://github.com/erincatto/box3d/blob/v0.1.0/src/contact.c). The last two specify PhysJS extensions. Compound colliders use each contacting part's geometry. Each manifold has one bounded angular impulse. In 2D it acts about Z. In 3D its three components share a Euclidean norm bound, including twist about the contact normal. The solver uses the relative angular velocity and joint or body mobility to compute a stopping impulse and projects it onto that bound. The 3D calculation excludes locked directions using the MathTS symmetric eigensolver. Reduced-coordinate contact reports divide the shared angular impulse among points in proportion to their normal impulses.
+The first five rows follow the shape conventions in [Box2D 3.2.0](https://github.com/erincatto/box2d/blob/v3.2.0/src/contact.c) and [Box3D 0.1.0](https://github.com/erincatto/box3d/blob/v0.1.0/src/contact.c). The last two specify PhysJS extensions. Compound colliders use each contacting part's geometry. Each manifold has one bounded angular impulse. In 2D it acts about Z. In 3D its three components share a Euclidean norm bound, including twist about the contact normal. The solver uses the relative angular velocity and joint or body mobility to compute a stopping impulse and projects it onto that bound. The 3D calculation excludes locked directions using the MathTS symmetric eigensolver. The rigid `postSolve` callback exposes `angularImpulse` when angular resistance is active. Reduced-coordinate reports always include it. The vector acts on B in world coordinates, in N m s. It excludes the moment of the contact force. Each point receives its share of the manifold couple in proportion to its normal impulse.
 
-The existing `rollingFriction` and `spinningFriction` fields use metres. They independently cap the two tangential and one normal angular impulse components per contact point. Setting these together with `rollingResistance` activates both mechanisms. Use only one formulation to avoid doubling resistance. A `preSolve` override of `rollingResistance` replaces the dimensionless coefficient for the step. An explicit `preSolve` override of `rollingFriction`, including zero, takes precedence and disables the radius-scaled constraint for that contact. The separate `spinningFriction` setting still applies.
+The `rollingFriction` and `spinningFriction` fields use metres. At each point with normal impulse J, the two tangential components of the rolling impulse share a circular bound of `rollingFriction × J`. This corrects the previous independent axis caps, which allowed up to √2 times the specified maximum during diagonal rolling. The twist about the normal has its own absolute bound of `spinningFriction × J`. In 2D only rolling about Z is available. The compression friction model fixes these budgets at the end of compression. Setting these together with `rollingResistance` activates both mechanisms. Use only one formulation to avoid doubling resistance. A `preSolve` override of `rollingResistance` replaces the dimensionless coefficient for the step. An explicit `preSolve` override of `rollingFriction`, including zero, takes precedence and disables the radius-scaled constraint for that contact. The separate `spinningFriction` setting still applies.
+
+With `solver.warmStart` enabled, a matched point stores its world rolling, twist and radius-scaled impulses separately. The next solve rescales them by the ratio of time steps, projects each onto its new axes and mobile directions, and clamps each by its current load bound. A departing point loses its share. A single manifold never receives the full radius-scaled impulse once per vertex. Snapshots retain these values. Old snapshots without angular entries start with zero angular impulse. Disable warm starting to recompute the impulses from zero on every step.
 
 #### Native angular velocity comparisons
 
@@ -413,6 +424,20 @@ The [regression](../../functions/tests/rolling-resistance.test.ts) compares four
 | Box | 0.10 | 9.199999809 | 9.2 | 2.100013018, 2.800017357 | 2.1, 2.8 |
 
 Angular velocities are in rad/s. The omitted Z component was below 2 × 10⁻⁸ rad/s in magnitude. For the first row, the impulse bound is 0.075 m times the normal impulse. The disk and sphere have mass-to-inertia ratios of 32 and 40 m⁻² respectively. Stopping the downward motion therefore reduces their angular speeds by 2.4 and 3 rad/s. These comparisons check final velocities after impact. The native engines can distribute the normal impulse differently across frames. PhysJS rebuilds the angular constraint at each step and retains its own contact generation and solver ordering.
+
+#### Sustained rolling and twist
+
+The [persistence tests](../../functions/tests/persistent-resistance.test.ts) also measure the response under gravity. The smaller body starts at rest in translation on the same 0.75 m ball. Gravity is −10 m/s² along Y. Use a moving coefficient of 0.02 and a stationary coefficient of zero, with the other material and time-step settings above. The effective rolling length is 0.015 m. Under a steady normal force the expected angular decelerations are 4.8 rad/s² in 2D and 6 rad/s² in 3D.
+
+| Frame | Box2D ω | PhysJS 2D ω | Box3D ω (x, y) | PhysJS 3D ω (x, y) |
+| ---: | ---: | ---: | --- | --- |
+| 1 | 10 | 9.952 | 2.966170, 3.954893 | 2.964, 3.952 |
+| 5 | 9.856130 | 9.760 | 2.820003, 3.760003 | 2.820, 3.760 |
+| 20 | 9.088004 | 9.040 | 2.280013, 3.040016 | 2.280, 3.040 |
+
+At frame 20 the Box2D run retains 0.048004 rad/s more spin. The largest component difference in the Box3D result is below 0.000017 rad/s. The TypeScript, scalar WASM and auto-selected WASM integrators use the same contact solver.
+
+For a separate check of the length-based laws use a 3D sphere with initial angular velocity (3, 2, 4) rad/s, `rollingFriction: 0.015`, `spinningFriction: 0.01` and zero `rollingResistance`. The gravity-loaded ball geometry, zero sliding friction and 20 steps of 10 ms are unchanged. PhysJS rigid and floating-base spheres both end at (2.28, 1.20, 3.04) rad/s. Their mass is 1 kg and their isotropic inertia is 0.025 kg m². An independent Chrono 10 NSC run used unit-density `ChBodyEasySphere` bodies, the same inertia-to-mass ratio, both material lengths on both bodies, Bullet collision and the default PSOR solver. It ended at (1.754228, 0.624917, 2.338970) rad/s. This comparison shows the numerical difference between the two solvers under combined rolling and spin loads. PhysJS retains the two independent bounds above.
 
 ## Contact reports
 
@@ -434,3 +459,13 @@ Each solved manifold can emit one `hit` followed by one `contactForce` event per
 [Event tests](../../functions/tests/reference-events.test.ts) use a centred collision of two unit-density circles or spheres of radius 0.5 m with centres at x = ±0.5 m, velocities ∓2 m/s along X, no gravity, zero friction, restitution 0.75 and a timestep of 1/120 s. Rapier JS 0.21.0 returned a single force event with both force thresholds set to 0 or 100 N and none at 400 N. The measured force on the second body was 329.867218 N in 2D and 219.911484 N in 3D. PhysJS agrees within 0.00005 N.
 
 With hit events enabled on both shapes and one substep, Box2D 3.2.0 and Box3D 0.1.0 each reported a single impact at 4 m/s for thresholds of 0 and 2.5 m/s and none at 5 m/s. PhysJS reports the midpoint at x = 0, as did Box3D. Box2D returned x = 0.000962019 m. Box3D ordered the two shapes in reverse, flipping the normal. The tests compare the signed force in handle order and bound the point difference by 1 mm.
+
+
+[Separate-owner samples](../../functions/tests/fixtures/rapier-voxel-owners.json) repeat the box crossing with two independent fixed bodies and two independent velocity-driven bodies. Both chunks travel at the indicated speed. The box starts 2 m/s faster. The reference combines the chunks with shift (4, 0) or (4, 0, 0), then propagates a removal and reinsertion at (3, 3) or (3, 3, 2). The [tests](../../functions/tests/voxel-owners.test.ts) compare steps 15, 30, 36, 38, 40, 45 and 60 within 10 µm horizontally, 0.4 mm vertically and 0.00005 m/s in velocity.
+
+| Rapier 0.21.0 | Ground speed (m/s) | Final x (m) | Final y (m) |
+| --- | ---: | ---: | ---: |
+| 2D | 0 | 0.749999 | 0.249912 |
+| 2D | 1 | 1.750002 | 0.249649 |
+| 3D | 0 | 0.749999 | 0.249930 |
+| 3D | 1 | 1.750002 | 0.249721 |

@@ -37,6 +37,8 @@ interface Binding {
 interface Element {
   readonly vertices: readonly number[];
   readonly support: string | readonly (readonly number[])[];
+  /** Structural edges supporting a direct cluster panel away from the boundary. */
+  readonly links?: readonly number[];
 }
 
 /** Surface mesh binding for a deformable body. */
@@ -132,10 +134,10 @@ function candidates(root: Tree, box: Bounds) {
 
 // Dimensionless tolerance on simplex coordinates, including shared material faces.
 const eps = 1e-10;
-function hosts(s: SoftBody) {
+function hosts(s: SoftBody, members?: ReadonlySet<number>) {
   const cells: Host[] = [];
   for (const [id, c] of s.cells.entries()) {
-    if (!c.active) continue;
+    if (!c.active || (members && !c.nodes.every((i) => members.has(i)))) continue;
     const x = at(s.rest, c.nodes);
     const { value, gradient } = simplex(x);
     const derivatives = gradient.slice(1).map((g) => g.map((y) => y / value));
@@ -158,11 +160,15 @@ function barycentric(c: Host, p: number[]) {
   return [1 - b.reduce((u, v) => u + v, 0), ...b];
 }
 
-function embed(root: Tree, p: number[], float32: boolean): Binding {
+function embed(root: Tree, p: number[], float32: boolean, origin?: readonly number[]): Binding {
   // A Float32 graphics buffer can round exterior coordinates just past a
   // material boundary. Try exact containment first, then propagate the
   // coordinate rounding intervals through the affine cell basis.
-  const error = p.map((x) => (float32 ? Math.max(2 ** -150, Math.abs(x) * 2 ** -24) : 0));
+  // Float32 rounding happened in the input frame, before adding the
+  // cluster origin. A zero world coordinate can have a nonzero error.
+  const error = p.map((x, k) =>
+    float32 ? Math.max(2 ** -150, Math.abs(x - (origin?.[k] ?? 0)) * 2 ** -24) : 0
+  );
   const box = { lo: p.map((x, k) => x - error[k]!), hi: p.map((x, k) => x + error[k]!) };
   let fallback: Binding | undefined;
   for (const c of candidates(root, box)) {
@@ -270,6 +276,15 @@ export function bindSoftSkin(
   body: SoftBody,
   options: SoftSkinOptions | DirectSkinOptions
 ): SoftSkin {
+  return bindSelectedSkin(body, options);
+}
+
+/** Cluster-local bindings see only the selected particles and wholly owned cells. */
+export function bindSelectedSkin(
+  body: SoftBody,
+  options: SoftSkinOptions | DirectSkinOptions,
+  cluster?: { members: ReadonlySet<number>; origin: readonly number[] }
+): SoftSkin {
   const d = body.world.dims;
   const mode = options.mode ?? 'cells';
   fields(
@@ -283,10 +298,13 @@ export function bindSoftSkin(
   );
   if (mode !== 'cells' && mode !== 'direct' && mode !== 'nearest')
     throw new RangeError('unknown skin binding');
-  const root = body.cells.length || mode === 'cells' ? hosts(body) : undefined;
+  const root =
+    (!cluster && body.cells.length) || mode === 'cells' ? hosts(body, cluster?.members) : undefined;
   let vertices: Binding[], p: number[][];
   if (options.mode === 'direct') {
     const ids = indices('skin particles', options.particles, body.particles.length);
+    if (cluster && ids.some((i) => !cluster.members.has(i)))
+      throw new RangeError('skin particle outside cluster');
     vertices = ids.map(direct);
     p = at(body.rest, ids);
   } else {
@@ -296,11 +314,12 @@ export function bindSoftSkin(
     });
     if (!data.length || data.length % d) throw new RangeError('invalid skin vertex length');
     p = Array.from({ length: data.length / d }, (_, i) => data.slice(d * i, d * (i + 1)));
+    if (cluster) p = p.map((x) => x.map((v, k) => v + cluster.origin[k]!));
     if (mode === 'cells') {
       if (options.precision !== undefined && options.precision !== 'float32')
         throw new RangeError('invalid skin vertex precision');
       const f32 = options.vertices instanceof Float32Array || options.precision === 'float32';
-      vertices = p.map((x) => embed(root!, x, f32));
+      vertices = p.map((x) => embed(root!, x, f32, cluster?.origin));
       // Use the actual embedded positions when establishing host coverage.
       p = vertices.map(({ particles, weights }) => {
         const base = body.rest[particles[0]!]!;
@@ -315,6 +334,7 @@ export function bindSoftSkin(
         let best = Infinity,
           index = -1;
         body.rest.forEach((q, i) => {
+          if (cluster && !cluster.members.has(i)) return;
           const dist = Math.hypot(...q.map((a, k) => a - x[k]!));
           if (dist < best) {
             best = dist;
@@ -331,16 +351,32 @@ export function bindSoftSkin(
   const ids = indices('skin indices', options.indices, vertices.length);
   if (ids.length % d) throw new RangeError('incomplete skin element');
   const faces = new Set(body.surface.map(faceKey));
+  // A direct cluster mesh can fill gaps in an edge lattice or even be
+  // independent of the structural mesh. Existing facet and spring cuts
+  // still invalidate the corresponding contact features.
+  const links = new Map<string, number>();
+  if (cluster && !root)
+    for (const [id, e] of body.edges.entries()) if (!e.bend) links.set(faceKey([e.a, e.b]), id);
+  function directSupport(face: number[]) {
+    const nodes = face.map((j) => vertices[j]!.particles[0]!);
+    const key = faceKey(nodes);
+    if (faces.has(key)) return { support: key };
+    if (!cluster) throw new RangeError('missing direct surface element');
+    const ids: number[] = [];
+    for (let j = 0; j < (d === 2 ? 1 : 3); j++) {
+      const id = links.get(faceKey([nodes[j]!, nodes[(j + 1) % d]!]));
+      if (id !== undefined) ids.push(id);
+    }
+    return { support: [], links: ids };
+  }
   for (let i = 0; i < ids.length; i += d) {
     const face = ids.slice(i, i + d);
     const x = at(p, face);
     const u = sub(x[1]!, x[0]!);
     const normal = d === 2 ? u : cross(u, sub(x[2]!, x[0]!));
     scalar('skin measure', Math.hypot(...normal));
-    const host = root ? support(root, x) : faceKey(face.map((j) => vertices[j]!.particles[0]!));
-    if (typeof host === 'string' && !faces.has(host))
-      throw new RangeError('missing direct surface element');
-    elements.push({ vertices: face, support: host });
+    const host = root ? { support: support(root, x) } : directSupport(face);
+    elements.push({ vertices: face, ...host });
   }
   return register({ body, vertices, elements });
 }

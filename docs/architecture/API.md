@@ -42,6 +42,19 @@ The [body accessors](../../functions/src/world/bodies.ts) resolve the handle on 
 Restore throws a `RangeError` for incompatible headers.
 Check the dimension, integrator and body layout when a saved world fails to load.
 
+## Choose a save format
+
+| To keep | Write | Read |
+| --- | --- | --- |
+| Portable initial conditions | `serializeScenario(scene.scenario, format)` | `loadScenario(text, format)` |
+| Current world state | `snapshot(scene.world)` | `restore(world, bytes)` updates a compatible world |
+| Current scene and its named objects | `snapshotScenario(scene)` | `restoreScenario(bytes)` returns a new scene |
+
+Use binary checkpoints only with trusted data.
+The [scenario checkpoint](../../functions/src/scenario-snapshot.ts) includes the world snapshot, hydraulic state, soil grids and soft cluster history.
+After restoring a scene, look up named objects in the new scene.
+See the [cluster replay example](../../examples/cluster-replay.mjs) for a complete round trip.
+
 The graph totals below include internal modules and tests.
 Use the [package surfaces](package-export-surfaces.json) for public import decisions.
 
@@ -49,5 +62,5 @@ Use the [package surfaces](package-export-surfaces.json) for public import decis
 
 | Claim | Value | Source |
 | --- | ---: | --- |
-| totalExports | 1562 | dependency-graph.json |
-| totalReExports | 477 | dependency-graph.json |
+| totalExports | 1821 | dependency-graph.json |
+| totalReExports | 528 | dependency-graph.json |

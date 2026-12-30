@@ -17,7 +17,7 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { poseAabb } from './broadphase';
 import { makePose, type Pose } from './pose';
-import { shapeProxy, type Proxy } from './proxy';
+import { shapeProxy } from './proxy';
 import { isHalfSpace, halfSpaceBounds } from './half-space';
 import { kernelOf } from './shape-kernels';
 import { proximity } from './narrowphase';
@@ -42,10 +42,20 @@ export function rigidMotion(
   if (!Number.isFinite(angle * radius)) throw new RangeError('angular sweep overflow');
   return { shape, pose, move, spin, pivot, offset, half, radius, angle };
 }
-type Motion = ReturnType<typeof rigidMotion>;
+/** A compound motion supplies a moving pivot and the instantaneous rates per
+ * unit sweep fraction. The scalar bounds must hold over the entire path. */
+export type Motion = ReturnType<typeof rigidMotion> & {
+  curve?: {
+    speed: number;
+    acceleration: number;
+    angularAcceleration: number;
+    at(t: number): { center: number[]; pose: Pose; move: number[]; spin: number[] };
+  };
+};
 
 /** No core point moves farther under rotation than its arc length or the diameter. */
 export function motionBounds(m: Motion, margin = 0): Aabb {
+  margin += m.curve?.speed ?? 0;
   const box = isHalfSpace(m.shape)
     ? halfSpaceBounds(m.shape, m.pose, margin, m.angle !== 0)
     : poseAabb(m.pose, m.half, margin + m.radius * Math.min(m.angle, 2));
@@ -95,15 +105,25 @@ export function castMotion(
 
 /** Evaluate a moving pose at the requested time. */
 export function sample(m: Motion, t: number) {
+  if (m.curve) {
+    const { center, pose, move, spin } = m.curve.at(t);
+    return { center, proxy: shapeProxy(m.shape, pose), move, spin };
+  }
+  const { move, spin } = m;
   const center = add(m.pivot, scale(m.move, t));
   if (!t || !m.angle)
-    return { center, proxy: shapeProxy(m.shape, { ...m.pose, position: add(center, m.offset) }) };
+    return {
+      center,
+      move,
+      spin,
+      proxy: shapeProxy(m.shape, { ...m.pose, position: add(center, m.offset) }),
+    };
   const turn = quaternionExp([0, ...scale(m.spin, t / 2)]);
   const pose = makePose(
     add(center, quaternionRotate(turn, m.offset)),
     quaternionMultiply(turn, [...m.pose.rotation])
   );
-  return { center, proxy: shapeProxy(m.shape, pose) };
+  return { center, move, spin, proxy: shapeProxy(m.shape, pose) };
 }
 
 /**
@@ -111,10 +131,14 @@ export function sample(m: Motion, t: number) {
  * support vertex. Taylor-expand R(t)^T n. The omitted term in the support
  * function is bounded by |n × ω| |ω| r t² / 2 for every point of the core.
  */
-function angularBound(m: Motion, proxy: Proxy, center: Vec, n: number[]) {
-  if (!m.angle) return () => 0;
-  const rate = cross(n, m.spin);
-  const curvature = length(rate) * m.angle * m.radius;
+function angularBound(m: Motion, { proxy, center, spin }: ReturnType<typeof sample>, n: number[]) {
+  if (!m.angle && !m.curve) return () => 0;
+  const rate = cross(n, spin);
+  // For a moving pivot include its acceleration as well as tangential and
+  // centripetal acceleration of any core point relative to that pivot.
+  const curvature = m.curve
+    ? m.curve.acceleration + (m.angle ** 2 + m.curve.angularAcceleration) * m.radius
+    : length(rate) * m.angle * m.radius;
   const height = (d: Vec) => dot(sub(proxy.support(d), center), d);
   const initial = height(n);
   return (dt: number) => height(add(n, scale(rate, dt))) - initial + 0.5 * curvature * dt * dt;
@@ -133,7 +157,14 @@ function orbitBound(
   B: ReturnType<typeof sample>,
   v: Vec
 ) {
-  if (A.proxy.core !== 'point' || B.proxy.core !== 'point' || (a.angle && b.angle)) return;
+  if (
+    a.curve ||
+    b.curve ||
+    A.proxy.core !== 'point' ||
+    B.proxy.core !== 'point' ||
+    (a.angle && b.angle)
+  )
+    return;
   const { angle, spin } = a.angle ? a : b;
   const r = sub(A.proxy.center, B.proxy.center);
   const offset = a.angle ? sub(A.proxy.center, A.center) : sub(B.center, B.proxy.center);
@@ -157,24 +188,41 @@ function rotatingPlaneBound(
 ) {
   const n = P.proxy.halfSpace!;
   const r = sub(S.center, P.center),
-    v = sub(solid.move, plane.move);
-  const rate = cross(plane.spin, n);
+    v = sub(S.move, P.move);
+  const rate = cross(P.spin, n);
   const derivative = dot(rate, r) + dot(n, v);
   const speed = length(v);
   const curvature =
-    length(rate) * (plane.angle * (length(r) + speed) + 2 * speed) +
-    (plane.angle + solid.angle) ** 2 * solid.radius;
+    plane.curve || solid.curve
+      ? compoundPlaneCurvature(plane, solid, length(r))
+      : length(rate) * (plane.angle * (length(r) + speed) + 2 * speed) +
+        (plane.angle + solid.angle) ** 2 * solid.radius;
   const d = neg(n);
-  const turn = sub(cross(solid.spin, n), rate);
+  const turn = sub(cross(S.spin, n), rate);
   const height = (axis: Vec) => dot(sub(S.proxy.support(axis), S.center), axis);
   const initial = height(d);
   return (dt: number) =>
     height(add(d, scale(turn, dt))) - initial - dt * derivative + 0.5 * curvature * dt * dt;
 }
 
+// Bound d²/dt² of n·(solidPoint - planePivot) when either pivot follows
+// a joint chain. The local plane offset is constant in that frame.
+function compoundPlaneCurvature(plane: Motion, solid: Motion, distance: number) {
+  const speed =
+    (plane.curve?.speed ?? length(plane.move)) + (solid.curve?.speed ?? length(solid.move));
+  const planeAlpha = plane.curve?.angularAcceleration ?? 0;
+  return (
+    (planeAlpha + plane.angle ** 2) * (distance + speed) +
+    2 * plane.angle * speed +
+    (plane.curve?.acceleration ?? 0) +
+    (solid.curve?.acceleration ?? 0) +
+    ((plane.angle + solid.angle) ** 2 + planeAlpha + (solid.curve?.angularAcceleration ?? 0)) *
+      solid.radius
+  );
+}
+
 /** Conservative advancement for two convex bodies with independent finite rotations. */
 export function rigidSweep(a: Motion, b: Motion, skin = 0, limit = 1, slide = false) {
-  const v = sub(a.move, b.move);
   const { maxIterations, tolerance } = COLLISION_DEFAULTS;
   let fraction = 0;
   for (let i = 0; i < 4 * maxIterations; i++) {
@@ -183,22 +231,23 @@ export function rigidSweep(a: Motion, b: Motion, skin = 0, limit = 1, slide = fa
     const near = proximity(A.proxy, B.proxy);
     const n = near.normal;
     const gap = near.separation - skin;
+    const v = sub(A.move, B.move);
     const speed = dot(v, n);
     let departing = false;
     if (gap <= tolerance) {
-      const wa = cross(a.spin, sub(near.pointA, A.center));
-      const wb = cross(b.spin, sub(near.pointB, B.center));
+      const wa = cross(A.spin, sub(near.pointA, A.center));
+      const wb = cross(B.spin, sub(near.pointB, B.center));
       const closing = speed + dot(n, sub(wa, wb));
       departing = slide && !fraction && closing <= tolerance;
       if (!departing) return { fraction, near, proxyA: A.proxy, proxyB: B.proxy, closing };
     }
     const orbital = orbitBound(a, b, A, B, v);
     let advance: (dt: number) => number;
-    if (A.proxy.halfSpace && a.angle) advance = rotatingPlaneBound(a, b, A, B);
-    else if (B.proxy.halfSpace && b.angle) advance = rotatingPlaneBound(b, a, B, A);
+    if (A.proxy.halfSpace && (a.angle || a.curve)) advance = rotatingPlaneBound(a, b, A, B);
+    else if (B.proxy.halfSpace && (b.angle || b.curve)) advance = rotatingPlaneBound(b, a, B, A);
     else {
-      const boundA = angularBound(a, A.proxy, A.center, n);
-      const boundB = angularBound(b, B.proxy, B.center, neg(n));
+      const boundA = angularBound(a, A, n);
+      const boundB = angularBound(b, B, neg(n));
       advance = orbital?.advance ?? ((dt: number) => speed * dt + boundA(dt) + boundB(dt));
     }
     const factor = orbital ? orbital.distance + A.proxy.radius + B.proxy.radius + skin : 1;

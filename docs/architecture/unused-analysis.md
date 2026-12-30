@@ -10,9 +10,9 @@
 - **Dormant files**: 5
   - **Orphaned (reachable from nothing)**: 5
   - **Test-only (only a test reaches them)**: 0
-- **Potentially unused exports**: 15
+- **Potentially unused exports**: 17
   - **Unreferenced anywhere**: 3
-  - **Referenced in their own module**: 12
+  - **Referenced in their own module**: 14
   - **Not classified**: 0
 
 ## Caveats
@@ -68,10 +68,12 @@ No other file imports these names, but their own module uses them.
 - `functions/src/collision/contacts.ts`: `detectContacts`
 - `functions/src/collision/gjk.ts`: `EpaResult`, `GjkResult`
 - `functions/src/collision/shape-kernels.ts`: `SHAPE_KERNELS`
+- `functions/src/continuum/soft-overlap.ts`: `Face`
 - `functions/src/continuum/soft-surface.ts`: `SurfacePoint`
 - `functions/src/continuum/soft-volume.ts`: `Volume`
 - `functions/src/dynamics/integrators.ts`: `IntegratorFns`
 - `functions/src/joints/settings.ts`: `springSettings`
+- `functions/src/multibody/cable-pulley.ts`: `Wheel`
 - `functions/src/multibody/loops.ts`: `closureState`
 - `functions/src/multibody/step.ts`: `commitStep`
 - `functions/src/world/planar.ts`: `PlanarViewFns`

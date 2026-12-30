@@ -3,7 +3,7 @@
 ## One call to step
 
 [step.ts](../../functions/src/world/step.ts) coordinates detection, constraint solving and publication of results.
-The sequence below follows the synchronous path.
+The sequence below follows a synchronous step without extra island substeps.
 
 ```mermaid
 sequenceDiagram
@@ -31,6 +31,16 @@ sequenceDiagram
 7. The step clears accumulators for enabled bodies and advances `world.time` and `world.steps`.
 8. The reporting function delivers requested results.
 
+## When a body requests extra iterations
+
+The [island scheduler](../../functions/src/world/island-step.ts) groups dynamic bodies connected by contacts or joints.
+A shared static support does not connect two groups.
+Each group takes one substep plus the largest `additionalSolverIterations` value in the group.
+For example, two connected bodies with values of 1 and 3 both take four substeps.
+
+The coordinator runs groups with the same rate together on a private copy of the world.
+After the solve, the coordinator copies the result to the caller's world before delivering the reports.
+
 ## Events between steps
 
 [updateTouching](../../functions/src/world/events.ts) compares the current touching pairs with the previous set.
@@ -50,5 +60,5 @@ For portable initial conditions, use [the scenario format](../design/SCENARIOS.m
 
 | Claim | Value | Source |
 | --- | ---: | --- |
-| totalFunctions | 614 | dependency-graph.json |
-| totalTypeOnlyImports | 189 | dependency-graph.json |
+| totalFunctions | 750 | dependency-graph.json |
+| totalTypeOnlyImports | 262 | dependency-graph.json |

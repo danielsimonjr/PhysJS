@@ -26,6 +26,8 @@ import type { BoxSurface } from './box-material';
 type Pair = { readonly colliderA: ColliderHandle; readonly colliderB: ColliderHandle };
 type Subscription = Pair & {
   readonly enabled: boolean;
+  /** Discrete pre-solve eligibility sampled when allocating the native pair. */
+  readonly preSolve?: boolean;
   /** Subscribed native manifold was active at this frame. Only stored with contact reports. */
   readonly touching?: boolean;
   /** Latched permission at creation and the last effective convex material. */
@@ -106,6 +108,7 @@ export class BoxContactEvents {
   private leaders = new Map<ColliderHandle, ColliderHandle>();
   private bounds = new Map<ColliderHandle, Aabb>();
   private pairs = new Map<string, Subscription>();
+  private wantsPreSolve?: (h: ColliderHandle) => boolean;
   private deferred = new Map<string, true>();
   readonly changed = new Set<ColliderHandle>();
   // Per-command proxy refresh may happen more than once between detections.
@@ -181,6 +184,7 @@ export class BoxContactEvents {
         !this.bounds.has(b) ||
         a >= b ||
         typeof enabled !== 'boolean' ||
+        (p.preSolve !== undefined && (!this.admission || typeof p.preSolve !== 'boolean')) ||
         (p.recycle !== undefined && (!recycling || typeof p.recycle !== 'boolean')) ||
         (p.material !== undefined && (!p.recycle || !p.material)) ||
         (p.touching !== undefined &&
@@ -191,7 +195,7 @@ export class BoxContactEvents {
         throw new RangeError('invalid Box contact subscription');
       const pair = { colliderA: a, colliderB: b };
       const key = pairKey(pair);
-      this.pairs.set(key, this.subscribe(pair, enabled, p.recycle));
+      this.pairs.set(key, this.subscribe(pair, enabled, p.recycle, p.preSolve));
       if (p.emptyChainIndex !== undefined) {
         const k = p.emptyChainIndex;
         if (
@@ -229,8 +233,27 @@ export class BoxContactEvents {
     }
   }
 
-  private subscribe(pair: Pair, enabled: boolean, prior?: boolean): Subscription {
-    if (!this.separation) return { ...pair, enabled };
+  // A legacy checkpoint has only shape switches. Sample them once
+  // before reading further commands. Sweeps keep using the live switches.
+  bindPreSolve(wants: (h: ColliderHandle) => boolean) {
+    if (!this.admission) return;
+    this.wantsPreSolve = wants;
+    for (const [key, p] of this.pairs)
+      if (p.preSolve === undefined)
+        this.pairs.set(key, { ...p, preSolve: wants(p.colliderA) || wants(p.colliderB) });
+  }
+  preSolve(pair: Pair) {
+    return this.admission ? this.pairs.get(this.key(pair))?.preSolve : undefined;
+  }
+  private subscribe(
+    pair: Pair,
+    enabled: boolean,
+    prior?: boolean,
+    preSolve = this.wantsPreSolve &&
+      (this.wantsPreSolve(pair.colliderA) || this.wantsPreSolve(pair.colliderB))
+  ): Subscription {
+    const sampled = { ...pair, enabled, ...(preSolve !== undefined && { preSolve }) };
+    if (!this.separation) return sampled;
     const bodies = this.world.colliders.byHandle;
     const disabled = this.world.solver.freshContacts;
     const recycle =
@@ -239,7 +262,7 @@ export class BoxContactEvents {
         disabled?.has(bodies.get(pair.colliderA)!.body) ||
         disabled?.has(bodies.get(pair.colliderB)!.body)
       );
-    return { ...pair, enabled, recycle };
+    return { ...sampled, recycle };
   }
 
   private group() {

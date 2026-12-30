@@ -53,6 +53,7 @@ export class BoxEvents {
         throw new RangeError('invalid shape event binding');
       this.edit(handles, settings);
     }
+    this.contacts?.bindPreSolve((h) => !!this.subscriptions.get(h)?.preSolve);
     this.active = this.current();
   }
   edit(handles: readonly ColliderHandle[], patch: Partial<BoxSubscriptions>) {
@@ -62,6 +63,13 @@ export class BoxEvents {
   onBody(body: BodyHandle, contact: boolean) {
     for (const [handle, c] of this.world.colliders.byHandle)
       if (c.body === body) this.edit([handle], { contact });
+  }
+  private wantsPreSolve(contact: ContactManifold) {
+    return (
+      this.contacts?.preSolve(contact) ??
+      (this.subscriptions.get(contact.colliderA)?.preSolve ||
+        this.subscriptions.get(contact.colliderB)?.preSolve)
+    );
   }
   hooks(
     spatialMix?: (contact: ContactManifold) => ContactMaterial | undefined,
@@ -85,12 +93,7 @@ export class BoxEvents {
         )
           return;
         const mixed = chain(support, contact);
-        if (
-          contact &&
-          callback &&
-          votes &&
-          (this.subscriptions.get(segment)?.preSolve || this.subscriptions.get(visitor)?.preSolve)
-        ) {
+        if (contact && callback && votes && this.wantsPreSolve(contact)) {
           const accepted = callback(contact);
           if (!accepted) separation.materials.delete(pairKey(contact));
           votes.set(contact, accepted);
@@ -131,11 +134,7 @@ export class BoxEvents {
           }
           if (!admitted) return true;
         }
-        if (
-          !callback ||
-          this.contacts?.heldChain(contact) ||
-          (!this.subscriptions.get(a)?.preSolve && !this.subscriptions.get(b)?.preSolve)
-        )
+        if (!callback || this.contacts?.heldChain(contact) || !this.wantsPreSolve(contact))
           return true;
         return callback(contact);
       },

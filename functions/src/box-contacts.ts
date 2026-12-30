@@ -171,20 +171,10 @@ function simulation(
   return sim;
 }
 
-function source(
-  r: Image,
-  c: NativeContact,
-  sets: { contacts: Block }[],
-  colors: Block[],
-  a: number,
-  b: number
-) {
-  if (!r.planar) {
-    if (!c.count) throw new RangeError('missing contact manifold');
-    return { frames: savedFrames(r, c.base + 84), start: c.start };
-  }
-  const sim = simulation(r, c, sets, colors, a, b);
-  return { frames: savedFrames(r, sim + 4), start: sim + 72 };
+function source(r: Image, c: NativeContact, sim: number | undefined) {
+  if (sim !== undefined) return { frames: savedFrames(r, sim + 4), start: sim + 72 };
+  if (!c.count) throw new RangeError('missing contact manifold');
+  return { frames: savedFrames(r, c.base + 84), start: c.start };
 }
 
 /** Restore recorded contact data from a Box image into the world. */
@@ -256,13 +246,19 @@ export function restoreContacts(
     )
       throw new RangeError('invalid contact child');
     if (mesh !== !!slots?.mesh) throw new RangeError('inconsistent mesh contact');
+    // Box2D stores the latched switch on b2ContactSim. Box3D uses
+    // b3Contact.flags. Neither follows later changes to the shape.
+    const savedSim =
+      r.planar && (nativeCallbacks || flags & 1)
+        ? simulation(r, c, sets, data.contactColors, i, j)
+        : undefined;
     if (trackSubscriptions) {
       const { colliderA, colliderB } = ordered(left[slots?.first ?? 0]!, right[0]!, false).pair;
       let emptyChainPose, emptyChainIndex;
       if (nativeCallbacks && recycling && r.planar && !(flags & 1)) {
         const track = chainSupport(world, { colliderA, colliderB });
         if (track) {
-          const sim = simulation(r, c, sets, data.contactColors, i, j);
+          const sim = savedSim!;
           if (r.i32(c.base + 32) === 2) emptyChainIndex = r.i32(c.base + 40);
           // b2ContactSim.cachedRelativePose is the transform of the
           // original second body in the first body's local axes.
@@ -288,6 +284,9 @@ export function restoreContacts(
         colliderA,
         colliderB,
         enabled: !!(flags & 4),
+        ...(nativeCallbacks && {
+          preSolve: !!((savedSim === undefined ? flags : r.i32(savedSim + 44)) & 0x200000),
+        }),
         ...(recycling && { recycle }),
         ...(reportContactEvents && { touching: (flags & 5) === 5 }),
       });
@@ -295,7 +294,7 @@ export function restoreContacts(
     // Non-touching contacts have a creation-time subscription, but no
     // active transition or solver impulse to seed.
     if (!(flags & 1)) continue;
-    const { frames: saved, start } = source(r, c, sets, data.contactColors, i, j);
+    const { frames: saved, start } = source(r, c, savedSim);
     const single = register(a.id, b.id, false);
     function target(at: number) {
       if (!slots) {

@@ -269,7 +269,8 @@ export interface BoxReplayOptions {
   readonly sensorState?: BoxSensorState;
   /** Sample solid event switches at each detection (default) or once per native contact lifetime. */
   readonly contactSubscriptions?: 'detection' | 'creation';
-  /** 'box' samples the custom filter once when allocating a solid contact.
+  /** 'box' samples the custom filter and discrete preSolve subscriptions once
+   * when allocating a solid contact. Sweeps retain the current switches.
    * With Box contact recycling and box2d corners, supported chains mix
    * materials on allocation and fresh clips. Retained contacts skip preSolve
    * until a full clip, including seam crossings and shallow bends.

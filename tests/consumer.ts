@@ -106,6 +106,15 @@ import {
   type DebugRenderBuffers,
   type SoftSpring,
   type SoftMesh,
+  type SoftBody,
+  type SoftRopeSplit,
+  type BoxHitEvent,
+  type TriangleShellOptions,
+  type VehicleLeafAxleOptions,
+  createTriangleShell,
+  mooneyRivlin,
+  splitSoftRope,
+  setSoftMaterial,
   type BoxQueryBindings,
   softClothAnisotropic,
   softSphere,
@@ -974,3 +983,16 @@ export function inspectCollisionScene(w: World, bindings: BoxQueryBindings) {
 }
 export const calibratedTire = loadFialaTireJson;
 export const pressureShell = softSphere([0, 0, 0], 1, 2);
+
+export function fractureRope(s: SoftBody, edge: number): SoftRopeSplit | null {
+  setSoftMaterial(s, { plasticFlow: 'tension', plasticModel: 'rapier' });
+  return splitSoftRope(s, edge, { minPiece: 2 });
+}
+export const rubberLaw = mooneyRivlin;
+export function foldedPlate(options: TriangleShellOptions) {
+  return createTriangleShell(options);
+}
+export function orderedFrames(hits: readonly BoxHitEvent[]) {
+  return hits.map((x) => x.frame);
+}
+export type RearLeafSprings = VehicleLeafAxleOptions;

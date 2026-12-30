@@ -1,0 +1,288 @@
+import { advanceOrientation, sphericalError } from '../multibody/spherical';
+import { scalar, finite } from './common';
+import { InvalidDeformation } from './nonlinear';
+import { cohesiveRemaining, cohesiveOpenings } from './cohesive';
+import { validateSpatial } from './spatial-system';
+import {
+  stepSpatialBeam,
+  stepSparseSpatialBeam,
+  type SpatialBeam,
+  type SparseSpatialBeam,
+} from './spatial-beam';
+import {
+  stepSpatialShell,
+  stepSparseSpatialShell,
+  type SpatialShell,
+  type SparseSpatialShell,
+} from './spatial-shell';
+import type {
+  AdaptiveMethod,
+  AdaptiveModel,
+  AdaptiveStepOptions,
+  AdaptiveStepReport,
+} from './adaptive';
+
+export type AdaptiveSpatialModel =
+  SpatialBeam | SparseSpatialBeam | SpatialShell | SparseSpatialShell;
+type Model = AdaptiveSpatialModel;
+export function isSpatial(s: AdaptiveModel): s is Model {
+  return (
+    s.type === 'spatial-beam' ||
+    s.type === 'sparse-spatial-beam' ||
+    s.type === 'spatial-shell' ||
+    s.type === 'sparse-spatial-shell'
+  );
+}
+
+// Only constant geometry, materials and load targets are shared. Every trial
+// owns its support, pressure and damage history, even if Newton converges.
+function fork(s: Model): Model {
+  const motion = {
+    displacement: s.displacement.slice(),
+    rotation: s.rotation.slice(),
+    velocity: s.velocity.slice(),
+    reaction: s.reaction.slice(),
+    previousLoad: s.previousLoad.slice(),
+    previousTorque: s.previousTorque.slice(),
+    prescribed: s.prescribed.slice(),
+    previousTarget: s.previousTarget.slice(),
+  };
+  if ('interfaces' in s)
+    return {
+      ...s,
+      ...motion,
+      previousPressure: s.previousPressure.slice(),
+      separationHistory: s.separationHistory.slice(),
+    };
+  return { ...s, ...motion };
+}
+
+const triple = (v: Float64Array, i: number) => Array.from(v.subarray(i, i + 3));
+const orientation = (q: Float64Array, a: number) => Array.from(q.subarray(4 * a, 4 * a + 4));
+
+// Quaternion chord distance converted to arc length. A sign flip or crossing
+// a principal logarithm branch must not create an artificial error spike.
+function distance(a: Float64Array, b: Float64Array, i: number) {
+  const x = orientation(a, i),
+    y = orientation(b, i);
+  const chord = Math.min(
+    Math.hypot(...x.map((v, j) => v - y[j]!)),
+    Math.hypot(...x.map((v, j) => v + y[j]!))
+  );
+  return 4 * Math.asin(Math.min(1, chord / 2));
+}
+function magnitude(q: Float64Array, a: number) {
+  const i = 4 * a;
+  return 2 * Math.atan2(Math.hypot(q[i + 1]!, q[i + 2]!, q[i + 3]!), Math.abs(q[i]!));
+}
+
+export function adaptiveSpatial(
+  s: Model,
+  dt: number,
+  method: AdaptiveMethod,
+  options: AdaptiveStepOptions,
+  tol: { relative: number; displacement: number; velocity: number },
+  gamma: number
+) {
+  const {
+    rotationTolerance = tol.displacement,
+    angularVelocityTolerance = tol.velocity,
+    separationTolerance = 1e-8,
+    damageTolerance = 1e-6,
+    newton = {},
+  } = options;
+  scalar('rotationTolerance', rotationTolerance);
+  scalar('angularVelocityTolerance', angularVelocityTolerance);
+  scalar('separationTolerance', separationTolerance);
+  scalar('damageTolerance', damageTolerance);
+  validateSpatial(s, s.displacement, s.rotation);
+  finite(s.prescribed);
+  finite(s.previousTarget);
+  finite(s.localTorque);
+  if ('interfaces' in s) {
+    finite(s.pressure);
+    finite(s.separationHistory);
+  }
+  const freeRotations = new Uint8Array(s.rotation.length / 4);
+  for (const i of s.free) {
+    if (s.prescribed[i] !== 0) throw new RangeError('Prescribed motion requires fixed axes');
+    if (i % 6 >= 3) freeRotations[Math.floor(i / 6)] = 1;
+  }
+  // Interpolating the rotation vector between noncollinear targets drives
+  // a varying spatial angular velocity. Its endpoint secant is only first
+  // order even for the two-stage integrator. Collinear ramps are exact.
+  const turningSupports: number[] = [];
+  for (let a = 0; a < freeRotations.length; a++)
+    if (!freeRotations[a]) {
+      const i = 6 * a + 3;
+      const r = triple(s.previousTarget, i),
+        u = triple(s.prescribed, i);
+      if (r.some((x, j) => x * u[(j + 1) % 3]! !== u[j]! * r[(j + 1) % 3]!))
+        turningSupports.push(i);
+    }
+  function difference(a: Model, b: Model, start: Model, mid: Model) {
+    let error = 0;
+    function measure(x: number, y: number, floor: number) {
+      error = Math.max(
+        error,
+        Math.abs(x - y) / (floor + tol.relative * Math.max(Math.abs(x), Math.abs(y)))
+      );
+    }
+    for (const i of s.free) {
+      const k = i % 6;
+      if (k < 3) {
+        const j = (i - k) / 2 + k;
+        measure(a.displacement[j]!, b.displacement[j]!, tol.displacement);
+      }
+      measure(a.velocity[i]!, b.velocity[i]!, k < 3 ? tol.velocity : angularVelocityTolerance);
+    }
+    for (let node = 0; node < freeRotations.length; node++)
+      if (freeRotations[node]) {
+        const scale =
+          rotationTolerance +
+          tol.relative * Math.max(magnitude(a.rotation, node), magnitude(b.rotation, node));
+        error = Math.max(error, distance(a.rotation, b.rotation, node) / scale);
+      }
+    for (const i of turningSupports) {
+      const divisor = method === 'sdirk2' ? 3 : 1;
+      for (let j = i; j < i + 3; j++) {
+        const x = a.velocity[j]!,
+          y = b.velocity[j]!;
+        const scale = angularVelocityTolerance + tol.relative * Math.max(Math.abs(x), Math.abs(y));
+        error = Math.max(error, (divisor * Math.abs(x - y)) / scale);
+      }
+    }
+    if (
+      'interfaces' in a &&
+      'interfaces' in b &&
+      'interfaces' in start &&
+      'interfaces' in mid &&
+      a.interfaces.length
+    ) {
+      const first = cohesiveOpenings(start),
+        middle = cohesiveOpenings(mid),
+        last = cohesiveOpenings(b);
+      for (const [i, x] of a.separationHistory.entries()) {
+        const law = a.interfaces[Math.floor(i / 4)]!,
+          y = b.separationHistory[i]!;
+        measure(x, y, separationTolerance);
+        measure(1 - cohesiveRemaining(law, x), 1 - cohesiveRemaining(law, y), damageTolerance);
+        // The two endpoint histories can agree while missing a peak between
+        // samples. Refine on a concave quadratic estimate, but commit only
+        // values attained by a converged solve.
+        const left = middle[i]! - first[i]!,
+          right = last[i]! - middle[i]!;
+        const linear = 3 * left - right,
+          quadratic = 2 * (right - left);
+        if (linear > 0 && linear + 2 * quadratic < 0) {
+          const t = -linear / (2 * quadratic);
+          const peak = first[i]! + 0.5 * linear * t;
+          if (peak > y) {
+            measure(peak, y, separationTolerance);
+            measure(
+              1 - cohesiveRemaining(law, peak),
+              1 - cohesiveRemaining(law, y),
+              damageTolerance
+            );
+          }
+        }
+      }
+    }
+    return error;
+  }
+
+  function targetAt(i: number, t: number) {
+    const fraction = t / dt;
+    return (1 - fraction) * s.previousTarget[i]! + fraction * s.prescribed[i]!;
+  }
+  function stage(work: Model, h: number, t: number, report: AdaptiveStepReport) {
+    for (let i = 0; i < s.prescribed.length; i++) work.prescribed[i] = targetAt(i, t);
+    report.solves++;
+    if (work.type === 'spatial-beam') stepSpatialBeam(work, h, newton);
+    else if (work.type === 'sparse-spatial-beam') stepSparseSpatialBeam(work, h, newton);
+    else if (work.type === 'spatial-shell') stepSpatialShell(work, h, newton);
+    else stepSparseSpatialShell(work, h, newton);
+  }
+
+  function checkTurn(omega: number[], h: number) {
+    if (h * Math.hypot(...omega) >= Math.PI - 1e-8)
+      throw new InvalidDeformation('Reduce the spatial angular increment');
+  }
+  function integrate(start: Model, h: number, target: number, report: AdaptiveStepReport) {
+    const work = fork(start);
+    // Bound the entire trial, including the extrapolated interval between
+    // SDIRK stages. The backward Euler solver uses a principal logarithm.
+    for (let a = 0; a < freeRotations.length; a++) {
+      const i = 6 * a + 3;
+      if (freeRotations[a]) checkTurn(triple(start.velocity, i), h);
+      else
+        checkTurn(
+          [0, 1, 2].map((k) => targetAt(i + k, target) - start.previousTarget[i + k]!),
+          1
+        );
+    }
+    if (method === 'backward-euler') {
+      stage(work, h, target, report);
+    } else {
+      // Stage two uses a product of exponentials in world axes. For smooth
+      // angular rates the first omitted commutator is third order in h.
+      const diagonal = gamma * h,
+        ratio = (1 - gamma) / gamma;
+      stage(work, diagonal, target - (1 - gamma) * h, report);
+      for (let i = 0; i < work.displacement.length; i++) {
+        const u = start.displacement[i]!;
+        work.displacement[i] = u + ratio * (work.displacement[i]! - u);
+      }
+      for (let a = 0; a < freeRotations.length; a++) {
+        const i = 6 * a + 3;
+        if (freeRotations[a]) {
+          const omega = triple(work.velocity, i);
+          checkTurn(omega, h);
+          work.rotation.set(
+            advanceOrientation(orientation(start.rotation, a), omega, (1 - gamma) * h),
+            4 * a
+          );
+        } else {
+          // A prescribed rotation vector can change direction over the ramp.
+          // Evaluate its exponential at the actual base of the second stage.
+          const at = (t: number) =>
+            advanceOrientation(
+              [1, 0, 0, 0],
+              [0, 1, 2].map((k) => targetAt(i + k, t)),
+              1
+            );
+          const q = at(target - diagonal);
+          work.previousTarget.set(
+            [0, 1, 2].map((k) => targetAt(i + k, target - diagonal)),
+            i
+          );
+          work.rotation.set(q, 4 * a);
+          const previous = at(target - 2 * diagonal);
+          work.velocity.set(
+            sphericalError(q, previous).map((x) => x / diagonal),
+            i
+          );
+        }
+      }
+      for (const i of start.free) {
+        const v = start.velocity[i]!;
+        work.velocity[i] = v + ratio * (work.velocity[i]! - v);
+      }
+      stage(work, diagonal, target, report);
+    }
+    for (let a = 0; a < freeRotations.length; a++)
+      if (freeRotations[a]) checkTurn(triple(work.velocity, 6 * a + 3), h);
+    work.time = start.time + h;
+    return work;
+  }
+  function commit(accepted: Model) {
+    s.rotation.set(accepted.rotation);
+    s.previousTarget.set(accepted.previousTarget);
+    s.previousTorque.set(accepted.previousTorque);
+    if ('interfaces' in s && 'interfaces' in accepted) {
+      s.previousPressure.set(accepted.previousPressure);
+      s.separationHistory.set(accepted.separationHistory);
+    }
+  }
+  return { difference, integrate, commit };
+}

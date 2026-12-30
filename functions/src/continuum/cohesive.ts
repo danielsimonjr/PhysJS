@@ -1,3 +1,4 @@
+import { quaternionRotate } from '@danielsimonjr/mathts-functions';
 import type { SpatialAdd } from './spatial-linear';
 import { fields, scalar } from './common';
 import { InvalidDeformation } from './nonlinear';
@@ -135,11 +136,55 @@ function dot(a: number[], b: number[]) {
   return a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
 }
 
-// Differentiate the incremental potential in the six variables (gap, mean
-// director). Damage evolves only on the increasing effective-opening envelope.
-// Psi + D is continuous and has the physical traction as its gap derivative.
-function constitutive(law: CohesiveLaw, gap: number[], mean: number[], old: number, area: number) {
-  const { normalStiffness: kn, shearStiffness: ks, onset, failure } = law;
+export function cohesiveRemaining({ onset, failure }: CohesiveLaw, peak: number) {
+  return peak <= onset
+    ? 1
+    : peak >= failure
+      ? 0
+      : (onset / peak) * ((failure - peak) / (failure - onset));
+}
+
+function kinematics(
+  faces: Panel[],
+  axes: number[][],
+  u: Float64Array,
+  n: number[],
+  b?: Float64Array
+) {
+  const gap = [0, 0, 0],
+    mean = [0, 0, 0];
+  // Subtract paired displacements before interpolation. At rest the two
+  // face offsets cancel the midsurface separation exactly.
+  for (let a = 0; a < 4; a++)
+    for (let k = 0; k < 3; k++)
+      gap[k]! += n[a]! * (u[3 * faces[1]!.nodes[a]! + k]! - u[3 * faces[0]!.nodes[a]! + k]!);
+  // Columns of the gap and mean-director Jacobian, in element DOF order.
+  for (const [i, d] of axes.entries()) {
+    const f = faces[i < 4 ? 0 : 1]!;
+    const a = i % 4,
+      w = n[a]!,
+      signed = i < 4 ? -w : w;
+    const arm = -halfThickness(f) * w;
+    for (let k = 0; k < 3; k++) {
+      gap[k]! += arm * (d[k]! - restDirector(f, a)[k]!);
+      mean[k]! += 0.5 * w * d[k]!;
+      if (!b) continue;
+      b[(6 * i + k) * 6 + k] = signed;
+      const j = (k + 1) % 3,
+        l = (k + 2) % 3;
+      // delta d = delta theta cross d
+      const r = (6 * i + 3 + k) * 6;
+      b[r + j] = -arm * d[l]!;
+      b[r + l] = arm * d[j]!;
+      b[r + 3 + j] = -0.5 * w * d[l]!;
+      b[r + 3 + l] = 0.5 * w * d[j]!;
+    }
+  }
+  return { gap, mean };
+}
+
+function separation(law: CohesiveLaw, gap: number[], mean: number[]) {
+  const { normalStiffness: kn, shearStiffness: ks } = law;
   const length = Math.hypot(...mean);
   if (!(length > 1e-8)) throw new InvalidDeformation('Opposed cohesive face directors');
   const normal = mean.map((v) => v / length);
@@ -149,14 +194,45 @@ function constitutive(law: CohesiveLaw, gap: number[], mean: number[], old: numb
     Math.max(0, opening),
     (Math.sqrt(ks) / Math.sqrt(kn)) * Math.hypot(...slip)
   );
+  return { length, normal, opening, slip, effective };
+}
+
+// Instantaneous openings for peak localization. These must remain available
+// during unloading, when the stored history already exceeds the current gap.
+export function cohesiveOpenings(s: {
+  interfaces: readonly CohesiveLaw[];
+  elements: readonly Panel[];
+  rotation: Float64Array;
+  displacement: Float64Array;
+}) {
+  const values = new Float64Array(4 * s.interfaces.length);
+  for (const [i, law] of s.interfaces.entries()) {
+    const faces = [s.elements[law.lower]!, s.elements[law.upper]!];
+    const axes = faces.flatMap((f) =>
+      f.nodes.map((node, k) =>
+        quaternionRotate(
+          Array.from(s.rotation.subarray(4 * node, 4 * node + 4)),
+          restDirector(f, k)
+        )
+      )
+    );
+    for (const [j, { n }] of faces[0]!.gauss.entries()) {
+      const { gap, mean } = kinematics(faces, axes, s.displacement, n);
+      values[4 * i + j] = separation(law, gap, mean).effective;
+    }
+  }
+  return values;
+}
+
+// Differentiate the incremental potential in the six variables (gap, mean
+// director). Damage evolves only on the increasing effective-opening envelope.
+// Psi + D is continuous and has the physical traction as its gap derivative.
+function constitutive(law: CohesiveLaw, gap: number[], mean: number[], old: number, area: number) {
+  const { normalStiffness: kn, shearStiffness: ks, onset, failure } = law;
+  const { length, normal, opening, slip, effective } = separation(law, gap, mean);
   const peak = Math.max(old, effective);
   const fraction = Math.min(1, Math.max(0, (peak - onset) / (failure - onset)));
-  const remaining =
-    peak <= onset
-      ? 1
-      : peak >= failure
-        ? 0
-        : (onset / peak) * ((failure - peak) / (failure - onset));
+  const remaining = cohesiveRemaining(law, peak);
   const dissipated = law.fractureEnergy * fraction;
   const elastic = 0.5 * kn * (remaining * effective ** 2 + Math.min(0, opening) ** 2);
   // The compression penalty is undamaged even after complete separation.
@@ -224,35 +300,8 @@ export function assembleCohesive(
     dissipated = 0;
   for (const [p, { n, jacobian, reference }] of faces[0]!.gauss.entries()) {
     const area = reference?.upperArea ?? jacobian;
-    const gap = [0, 0, 0],
-      mean = [0, 0, 0];
-    // Subtract paired displacements before interpolation. At rest the two
-    // face offsets cancel the midsurface separation exactly.
-    for (let a = 0; a < 4; a++)
-      for (let k = 0; k < 3; k++)
-        gap[k]! += n[a]! * (u[3 * faces[1]!.nodes[a]! + k]! - u[3 * faces[0]!.nodes[a]! + k]!);
-    // Columns of the gap and mean-director Jacobian, in element DOF order.
     const b = new Float64Array(48 * 6);
-    for (const [i, d] of axes.entries()) {
-      const f = faces[i < 4 ? 0 : 1]!;
-      const a = i % 4,
-        w = n[a]!,
-        signed = i < 4 ? -w : w;
-      const arm = -halfThickness(f) * w;
-      for (let k = 0; k < 3; k++) {
-        gap[k]! += arm * (d[k]! - restDirector(f, a)[k]!);
-        mean[k]! += 0.5 * w * d[k]!;
-        b[(6 * i + k) * 6 + k] = signed;
-        const j = (k + 1) % 3,
-          l = (k + 2) % 3;
-        // delta d = delta theta cross d
-        const r = (6 * i + 3 + k) * 6;
-        b[r + j] = -arm * d[l]!;
-        b[r + l] = arm * d[j]!;
-        b[r + 3 + j] = -0.5 * w * d[l]!;
-        b[r + 3 + l] = 0.5 * w * d[j]!;
-      }
-    }
+    const { gap, mean } = kinematics(faces, axes, u, n, b);
     const { point, gradient, hessian } = constitutive(
       law,
       gap,

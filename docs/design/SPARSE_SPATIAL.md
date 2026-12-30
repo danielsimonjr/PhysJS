@@ -42,7 +42,7 @@ Each Newton trial scatters its element blocks directly to triplets on free coord
 
 The solver recomputes ‖b − A x‖₂ in the original coordinates. It accepts the update if this norm is at most max(absoluteTolerance, relativeTolerance × ‖b‖₂). Each entry in `result.linear` gives the free DOF count, tangent `nonzeros`, combined L and U `factorNonzeros` including their diagonals, `residual`, `rhsNorm`, `tolerance` and triangular solve count `iterations`. A zero pivot or a failed residual check raises `SparseSolveError` with a report. Failure of an increment rolls back the complete call, including support, torque, pressure and cohesive histories. Input targets remain available for retry.
 
-Keep adjacent nodes nearby in the numbering of long strips and shafts. Storage depends on the triplet count and LU fill. Highly connected meshes, poor ordering and pivoting can make the factors expensive. Sparse indices are signed 32-bit. A small residual alone cannot establish uniqueness. Check restraints, refine the mesh and reduce increments near unstable branches. These solvers use fixed increments, isotropic lumped rotary inertia and the same element and rotation limits as the dense models.
+Keep adjacent nodes nearby in the numbering of long strips and shafts. Storage depends on the triplet count and LU fill. Highly connected meshes, poor ordering and pivoting can make the factors expensive. Sparse indices are signed 32-bit. A small residual alone cannot establish uniqueness. Check restraints, refine the mesh and reduce increments near unstable branches. Use fixed increments or [adaptive stepping](ADAPTIVE_SPATIAL.md). These solvers use isotropic lumped rotary inertia and the same element and rotation limits as the dense models.
 
 ## Verification
 

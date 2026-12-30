@@ -309,7 +309,7 @@ export function epa(A: Proxy, B: Proxy, start: readonly Vertex[]): EpaResult | u
         ring.delete(v);
         v = n;
       }
-      if (v === first && ring.size === 0) return retained;
+      return v === first && ring.size === 0 ? retained : undefined;
     };
     // Retry with strict visibility. Keep the previous supporting face
     // if roundoff still prevents a convex, consistently wound expansion.

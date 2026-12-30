@@ -888,3 +888,21 @@ const contacts = stepMultibodyScene(scene, 1 / 240);
 The scene creates a fresh world with the imported collision geometry, a root handle and a map of link IDs to kinematic-position bodies. A fixed root remains static and is omitted from the map. Keep the scene's `root` field for self-contact filtering between the fixed base and its descendants.
 
 For a prescribed animation, call `stepMultibody(mechanism, dt)`, then `setMultibodyTargets(world, mechanism, bodies)`, then `step(world, dt)`. You can supply a partial map of your own kinematic-position bodies. The optional `postSolve` callback from `multibodyContactFeedback(mechanism, bodies)` transfers the signed contact impulse to the mechanism for the next step. This staggered path treats the links as prescribed motion during collisions and can inject energy into light links. Use the coupled step above for finite-mass impacts and self contact.
+
+### Rigid phases in WebAssembly
+
+Pass `rigidStepper: createWasmStepper()` to `stepMultibodyScene`, `stepMultibodyScenes` or `stepScenarioReduced` to run eligible rigid integration and independent constraint pairs in WebAssembly. Keep the stepper and reuse it across frames. Omitting this option or passing `step` uses TypeScript. Other functions cannot supply the two phases that the solver needs to interleave rigid and reduced motion. A restored checkpoint can switch backends without changing the model.
+
+```ts
+const rigidStepper = createWasmStepper({ simd: 'auto' })
+const hits = stepScenarioReduced(scene, 1 / 240, {
+  rigidStepper,
+  coupleRigidBodies: true,
+  continuous: true,
+  efforts: { input: [24] },
+})
+```
+
+Use the [five-shaft scene](../../examples/reduced-network.yaml) with this call. The articulated dynamics, collision detection and coupled link impulses run in TypeScript. A scene containing only shaft mechanisms may have no eligible rigid rows. `rigidStepper.constraintPairs` counts the pairs evaluated during the call, including repeated sweeps and continuous collision trials. It resets on the next use.
+
+The [dual press capture](../../functions/tests/fixtures/chrono-press.csv) uses two copies of the [stack](../../examples/articulation-stack.json) at X = ±1 m on a shared floor. Chrono 10.0.0 used the same prismatic joints and PSOR settings as the single stack above. During 120 steps at 120 Hz the left press changes from zero applied load to −8 and +6 N, the right to +4 and −12 N. The [test](../../functions/tests/multibody-wasm.test.ts) checks the full force and height histories. Maximum differences from Chrono were 0.0515 N for the total support, 0.0335 N for an individual press and 0.602 µm for height. PhysJS also recovered the static force balance to within 1 µN. Both WebAssembly paths executed 38,400 pair projections and matched TypeScript checkpoints byte for byte after switching at step 60. Separate swept tests recover a 120 N s impact after 7.5 ms in both dimensions.

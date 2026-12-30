@@ -84,7 +84,7 @@ export function step(world: World, dt: number, hooks?: StepHooks): void {
   stepWithPhases(world, dt, advanceVelocity, advancePosition, hooks);
 }
 
-function advanceVelocity(world: World, dt: number): void {
+export function advanceVelocity(world: World, dt: number): void {
   const integrator = INTEGRATORS[world.integrator];
   for (const [slot, row] of integrating(world)) {
     loadSample(world, slot, row, dt, sample);
@@ -92,7 +92,7 @@ function advanceVelocity(world: World, dt: number): void {
   }
 }
 
-function advancePosition(world: World, dt: number): void {
+export function advancePosition(world: World, dt: number): void {
   for (const [slot] of integrating(world))
     INTEGRATORS[positionModel(world, slot)].position(world.bodies, slot, dt);
 }

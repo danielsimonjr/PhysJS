@@ -147,6 +147,7 @@ export function stepScenarioReduced(
 ) {
   fields('reduced scene step', options, [
     'iterations',
+    'rigidStepper',
     'continuous',
     'coupleRigidBodies',
     'efforts',

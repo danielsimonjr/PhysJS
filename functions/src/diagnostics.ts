@@ -22,6 +22,9 @@ import { copyShape } from './world/colliders';
 import { packHandle, activeCollider } from './world/handles';
 import { snapshot, restore } from './world/snapshot';
 import { step } from './world/step';
+import { renderLines, type DebugRenderBuffers } from './debug-render';
+import type { QueryFilter } from './collision/query-filter';
+export type { DebugRenderBuffers } from './debug-render';
 
 /** Captured state of one recorded frame. */
 export interface RecordedFrame {
@@ -461,4 +464,11 @@ export function debugDraw(world: World, draw: DebugDrawCallbacks): void {
     const query = { ...world, broadphase: { order: [...world.broadphase.order] } };
     for (const m of findContacts(query)) draw.contact(m);
   }
+}
+
+/** Return independent packed line segments and RGBA colours for the current scene.
+ * Disabled geometry stays visible in grey. Use a pure query predicate.
+ */
+export function debugRender(world: World, filter: QueryFilter = {}): DebugRenderBuffers {
+  return renderLines(world, filter, wire);
 }

@@ -4,12 +4,8 @@
  * kernels and narrowphase as `findContacts`.
  */
 
-import { activeCollider } from '../world/handles';
 import type {
   BodyHandle,
-  BodyTypeName,
-  ColliderRecord,
-  InteractionGroups,
   ColliderHandle,
   NumericInput,
   RayHit,
@@ -18,12 +14,11 @@ import type {
 } from '@danielsimonjr/physjs-core';
 import { checkRayOptions, normalizeRay, rayOnPose, type SurfaceRayOptions } from './local-ray';
 export type { SurfaceRayOptions, SurfaceRayHit } from './local-ray';
-import { checkedMask } from './interaction';
 import { boundaryProjection, type SurfaceProjection, type ShapeFeature } from './projection';
-import { BODY_FIELDS, COLLISION_DEFAULTS, QueryFilterFlags } from '@danielsimonjr/physjs-core';
+import { BODY_FIELDS, COLLISION_DEFAULTS } from '@danielsimonjr/physjs-core';
 import { readWorldRotation, readWorldVector } from '../world/planar';
 import { readValue } from '../world/validate';
-import { groupsMatch, aabbOverlap, colliderAabb, poseAabb } from './broadphase';
+import { aabbOverlap, colliderAabb, poseAabb } from './broadphase';
 import { colliderProxy } from './contacts';
 import { halfSpaceBounds, isHalfSpace, planeAt, sharedSpace, touchesPlane } from './half-space';
 import { kernelOf } from './shape-kernels';
@@ -41,48 +36,11 @@ import { add, cross, scale, length, neg, sub, unit } from './vector';
 import { moverSlop, type CollisionPlane } from './planes';
 
 import { parallelBoxPatch } from './character-box';
-import { getBodyType } from '../world/bodies';
 
 export type { ShapeFeature, SurfaceProjection } from './projection';
 
-/** Selection rules for a spatial query. */
-export interface QueryFilter {
-  /** Bitwise OR of QueryFilterFlags, applied alongside the other restrictions. */
-  readonly flags?: number;
-  readonly excludeBody?: BodyHandle;
-  readonly excludeCollider?: ColliderHandle;
-  readonly excludeSensors?: boolean;
-  readonly groups?: InteractionGroups;
-  readonly types?: readonly BodyTypeName[];
-  readonly predicate?: (handle: ColliderHandle, collider: ColliderRecord) => boolean;
-}
-
-const excludedTypes: Record<BodyTypeName, number> = {
-  static: QueryFilterFlags.EXCLUDE_FIXED,
-  dynamic: QueryFilterFlags.EXCLUDE_DYNAMIC,
-  'kinematic-position': QueryFilterFlags.EXCLUDE_KINEMATIC,
-  'kinematic-velocity': QueryFilterFlags.EXCLUDE_KINEMATIC,
-};
-
-function* candidates(world: World, filter: QueryFilter = {}) {
-  const flags = filter.flags === undefined ? 0 : checkedMask('flags', filter.flags);
-  for (const [handle, c] of world.colliders.byHandle) {
-    if (
-      !activeCollider(world, c) ||
-      filter.excludeBody === c.body ||
-      filter.excludeCollider === handle ||
-      (filter.excludeSensors && c.sensor) ||
-      (flags & (c.sensor ? QueryFilterFlags.EXCLUDE_SENSORS : QueryFilterFlags.EXCLUDE_SOLIDS)) !==
-        0 ||
-      (flags !== 0 && (flags & excludedTypes[getBodyType(world, c.body)]) !== 0) ||
-      (filter.groups && !groupsMatch(filter.groups, c.collisionGroups)) ||
-      (filter.types && !filter.types.includes(getBodyType(world, c.body))) ||
-      (filter.predicate && !filter.predicate(handle, c))
-    )
-      continue;
-    yield [handle, c] as const;
-  }
-}
+import { candidates, type QueryFilter } from './query-filter';
+export type { QueryFilter } from './query-filter';
 
 // A filtered-out neighbour must not obscure an otherwise exposed face.
 function filteredNeighbours(world: World, options: QueryFilter) {

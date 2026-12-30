@@ -53,6 +53,27 @@ Use only trusted, compatible local snapshots. Both `restore` and `restoreScenari
 
 World vectors use xyz and rotations use wxyz, even for planar worlds. Curves are approximated for wireframe display. Hull lines include triangulation edges. Planar broadphase bounds include the solver's embedding along z. Requesting contacts runs collision detection on a temporary sweep order without draining events or changing the world's checksum. This reports geometric overlap before application-specific filtering. Avoid changing the world from drawing callbacks.
 
+### Packed line buffers
+
+Use `debugRender` to pass a complete frame to a renderer, a worker or a file writer. It returns independent `Float32Array` buffers and leaves simulation time, state and events unchanged.
+
+```ts
+import { debugRender, QueryFilterFlags } from '@danielsimonjr/physjs';
+
+const { vertices, colors } = debugRender(world, {
+  flags: QueryFilterFlags.EXCLUDE_SENSORS,
+});
+const segmentCount = vertices.length / (2 * world.dims);
+```
+
+Two consecutive vertices form a line segment. A vertex has XY or XYZ coordinates in metres and four corresponding RGBA values with alpha 1. The frame starts with half-metre body axes at the centre of mass, followed by collider outlines and three lines per joint from the authored origin through the two anchors to the other origin. Sleeping objects appear dimmer and disabled ones appear grey.
+
+The filter accepts the same flags, groups, body types, exclusions and predicate as [scene queries](QUERY_INDEX.md). It evaluates each eligible collider once. Use a pure predicate. A rejected shape hides its own outline, its body's axes and any joint attached to that body. Other accepted shapes remain visible. Bodies with no colliders retain their axes unless explicitly excluded by handle.
+
+The [comparison tests](../../functions/tests/debug-render.test.ts) use [83 Rapier 0.21.0 frames](../../functions/tests/fixtures/rapier-debug.json) with all 32 masks in each dimension, mixed sensors, a rope, sleep and disabled states. They check 695 planar and 1,865 spatial segments in order. The peak coordinate difference was 1.41 µm and the largest colour difference was 1.05 × 10⁻⁷. Disabling a collider wakes its body in PhysJS. The control restores the body's sleep state before comparing colours. Both hosts use the same centres of mass.
+
+The packed renderer uses twenty samples per circle. A planar disc includes a direction tick. The planar capsule follows Rapier's direct connection of the sampled cap endpoints. The callback renderer keeps its own outlines. Shapes outside the tested primitives, including general rounded hulls, can have different triangulation or edge ordering. These buffers describe a rigid world and its proxies. For individual contacts use `debugDraw`.
+
 ## Box command recordings
 
 `inspectBoxRecording(bytes)` reads the header and counts framed commands and steps. `decodeBoxSnapshot(bytes)` reconstructs the initial world from a supported recording. `replayBoxRecording(bytes, options)` reconstructs it and runs the commands. These functions accept a Uint8Array (including a Node Buffer) or ArrayBuffer containing the complete recording. Use trusted local recordings only. A large file can request significant amounts of computation and memory.

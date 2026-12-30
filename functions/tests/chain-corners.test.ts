@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { Worker } from 'node:worker_threads';
+import { withIslandWorkers } from './fixtures/island-pool';
 import {
   addBody,
   addCollider,
@@ -319,11 +319,7 @@ it('rotates the fan, updates material-specific contact skins, and drops both con
 });
 
 it('merges duplicate and extended patches on real workers in serial order', async () => {
-  const workers = Array.from(
-    { length: 2 },
-    () => new Worker(new URL('./fixtures/island-worker.ts', import.meta.url))
-  );
-  try {
+  await withIslandWorkers(async (workers) => {
     for (const reverse of [false, true]) {
       const parallel = createParallelStepper(workers, {
         wasm: reverse,
@@ -340,9 +336,7 @@ it('merges duplicate and extended patches on real workers in serial order', asyn
         expect(checksum(w)).toBe(checksum(serial));
       }
     }
-  } finally {
-    await Promise.all(workers.map((work) => work.terminate()));
-  }
+  });
 }, 60000);
 
 function local(edit?: (values: Float64Array) => void): SolverWorker {

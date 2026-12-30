@@ -318,7 +318,15 @@ The independent Rapier JS 0.21.0 runs used the 2D and 3D compatibility packages.
 | 3D, off | 0 | 0 | 0.79999998 | 0.8 |
 | 3D, on | 1.60015072 | 0.5 | 1.61191922 | 1.05 |
 
-Both engines separated these boxes with recovery enabled. Rapier produced different velocities at different corners. Setting its pace to 0.1 gave the same first-step means in this probe. PhysJS limits the centroid correction directly and gives uniform translation in this centered case. Widening the moving box to transverse half-extents 0.5 m produced coincident side faces. Rapier then reported zero first-step X speed in both dimensions. PhysJS still measured an overlap of 0.2 m² or 0.2 m³ and applied 0.5 m/s. The [recovery tests](../../functions/tests/soft-recovery.test.ts) also cover oblique clipping, containment, pin reactions and momentum balance.
+Both engines separated these boxes with recovery enabled. Rapier produced different velocities at different corners. Setting its pace to 0.1 gave the same first-step means in this probe. The default PhysJS response limits the centroid correction directly and gives uniform translation in this centered case. Widening the moving box to transverse half-extents 0.5 m produced coincident side faces. Rapier then reported zero first-step X speed in both dimensions. PhysJS still measured an overlap of 0.2 m² or 0.2 m³ and applied 0.5 m/s. The [recovery tests](../../functions/tests/soft-recovery.test.ts) also cover oblique clipping, containment, pin reactions and momentum balance.
+
+#### Per-vertex correction for overlapping soft bodies
+
+Set `surfaceContacts.recovery.pairResponse` to `'rapier-normal'` for impulses along the mean patch normal or `'rapier-gradient'` for impulses along the individual vertex gradients. Both modes interpolate signed vertex distances along each segment or triangle to estimate its buried fraction. The constraint uses those fractions to distribute boundary forces to the vertices and, for a skin, to their host particles. The reported intersection measure, depth and centroid still come from exact convex clipping.
+
+The correction uses a 120 Hz spring with damping ratio 10. Set `maxPatchSpeed` to limit the largest bias-induced particle speed, in m/s, to a value other than 3. This cap replaces `pace` and `correction` for those pairs. Existing relative motion also contributes to the impulse. A patch can load just one side and change total momentum. A pair with no interior vertices can stay overlapped. Use the default `'balanced'` response for equal and opposite reactions. Recovery still requires closed convex surfaces.
+
+The [patch tests](../../functions/tests/soft-patch.test.ts) compare all particle velocities on both sides with [192 first steps](../../functions/tests/fixtures/rapier-soft-patch.json) from Rapier JS 0.21.0. Use the setup above with a single internal iteration, zero extra particle iterations, `overlapPatchConstraints = 1`, `overlapConstraintPace = 1` and both values of `overlapNormalPush`. Vary the separation (0.8, 0.96 and 0.995 m), smaller half-width (0.175 and 0.3 m), which side is narrower, left-side pinning, dimension and recovery pace (0.1 and 0.5). Peak component differences are below 0.000002 m/s. This comparison covers the first response from rest. It does not establish agreement after the surfaces deform.
 
 ### Initially overlapping rigid and soft solids
 
@@ -659,3 +667,25 @@ Use `isSoftParticleOnSurface(body, index)` for membership in an explicit boundar
 `isSoftParticleDamaged(body, index)` records an accepted tear at a structural edge or at the initiating simplex. New copies of a marked particle inherit its damage. An explicit blade marks its seam. Fracture may also copy particles to keep the mesh connected. Those extra copies only inherit the existing state of their source. Requests alone do not mark particles. The history survives separation into independent bodies, a plasticity reset and scenario checkpoints. Older snapshots may lack the initiating cell and cannot recover that information.
 
 The [Rapier 0.21.0 trials](../../functions/tests/soft-particle-flags.test.ts) cover 64 two- and three-dimensional requests on ropes, two-cell solids and filled grids. Each run records membership before and after a tear, including 44 independently owned fragments. Both steppers matched the surface and damage masks before and after another step. The native trials cover isolated requests. Blade cuts and direct removal of structural springs follow the PhysJS rules above.
+
+### Switching global volume correction
+
+The global spring acts on area in 2D and volume in 3D. Use `volumePreservation` to store a target while the spring is off. A factor of zero then requests zero volume. If you omit the switch, the existing convention still applies and a factor of zero turns the spring off. For a closed body, switching on an unconfigured target starts at one. A tear that opens the surface deactivates the spring.
+
+```ts
+const pad = addSoftBody(world, {
+  ...softGrid([0, 0], [1, 0.75], [3, 3]),
+  volumePreservation: false,
+  volumeFactor: 1.25,
+  maxVolumeCorrectionSpeed: 3,
+  elementOrder: 'colored',
+});
+setSoftVolumePreservation(pad, true);
+stepSoftBodies(world, [pad], 1 / 120);
+setSoftVolumePreservation(pad, false);
+setSoftVolumeFactor(pad, 1.125); // Changes the stored target only
+```
+
+`maxVolumeCorrectionSpeed` bounds the speed in m/s that the position error alone would give the most affected free particle in one update. Incoming velocity, damping, contacts and the other springs still contribute. The default leaves the correction uncapped. `elementOrder: 'colored'` schedules structural and bending edges, cells and folds together, greedily assigning a group that touches no already assigned particle in that group. Elements beyond 128 groups run serially. The default groups edges first, then runs folds and cells in their stored order. Both settings cache the groups until the topology changes.
+
+The [pressure tests](../../functions/tests/soft-pressure.test.ts) use 128 Rapier 0.21.0 trials and compare the initial state plus four updates in each. Use one outer step at 120 Hz, one or four internal iterations, unit masses and 12 Hz springs with damping ratio 0.25. Half the trials pin one corner. The [measurements](../../functions/tests/fixtures/rapier-pressure.csv) include 4, 9, 8 and 27 particles. With the 3 m/s cap and shared ordering, both steppers agree within 0.00001 m/s in component speed and 0.000003 in area or volume. These tests cover closed simplex meshes with local volume springs. FEM response and near-inverted cells need separate calibration.

@@ -22,6 +22,7 @@ export interface Polytope {
 
 /** Connected surface with bounds and a representative facet. */
 export interface Shell extends Polytope {
+  faces: (Face & { vertices: readonly number[] })[];
   box: Aabb;
   /** Representative facet with the entire component's host support for filtering. */
   source: MovingFacet;
@@ -130,12 +131,12 @@ export function convexShell(group: MovingFacet[]): Shell | undefined {
       center[i]! += (p[i]! - points[0]![i]!) / points.length;
     }
   const interior = add(center, points[0]!);
-  const faces: Face[] = [];
+  const faces: Shell['faces'] = [];
   let reverse = false;
   for (const f of group) {
     const n = unit(facetNormal(f.start, [0, 0, 0]));
     if (!n) return;
-    const face = { x: f.start, n };
+    const face = { x: f.start, n, vertices: f.vertices };
     if (!faces.length) reverse = distance(face, interior) > 0;
     if (reverse) face.n = neg(n);
     if (distance(face, interior) >= -tolerance || points.some((p) => distance(face, p) > tolerance))

@@ -1710,6 +1710,7 @@ export function replayBoxRecording(
     | 'cornerPolicy'
     | 'pairDiscovery'
     | 'materialEdits'
+    | 'geometryEdits'
     | 'sensorTiming'
     | 'sensorCallbacks'
     | 'sensorMissReplay'

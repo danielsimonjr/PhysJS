@@ -2956,6 +2956,13 @@
             ]
           },
           {
+            "file": "./box-host-edits",
+            "imports": [
+              "BoxHostPosition"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./box-filters",
             "imports": [
               "BoxShapeFilter"
@@ -2991,7 +2998,8 @@
         "exports": [
           "boxRegistry",
           "boxPartFilters",
-          "boxGeometry"
+          "boxGeometry",
+          "readBoxGeometryEdit"
         ],
         "interfaces": [
           "BoxQueryTag",
@@ -3000,7 +3008,8 @@
         "functions": [
           "boxRegistry",
           "boxPartFilters",
-          "boxGeometry"
+          "boxGeometry",
+          "readBoxGeometryEdit"
         ]
       },
       "functions/src/box-hits.ts": {
@@ -3077,6 +3086,22 @@
         ],
         "functions": [
           "boxContactEndpoints"
+        ]
+      },
+      "functions/src/box-host-edits.ts": {
+        "description": "box-host-edits module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": [
+          "boxHostEdits"
+        ],
+        "interfaces": [
+          "BoxHostPosition"
+        ],
+        "functions": [
+          "boxHostEdits"
         ]
       },
       "functions/src/box-inertia.ts": {
@@ -3178,6 +3203,12 @@
             "typeOnly": true
           },
           {
+            "file": "./dynamics/solver",
+            "imports": [
+              "pairKey"
+            ]
+          },
+          {
             "file": "./box-mass",
             "imports": [
               "getBoxBodyPose",
@@ -3244,6 +3275,7 @@
             "directory": "core",
             "imports": [
               "BodyHandle",
+              "ColliderHandle",
               "World"
             ]
           },
@@ -3687,6 +3719,13 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./box-host-edits",
+            "imports": [
+              "boxHostEdits",
+              "BoxHostPosition"
+            ]
+          },
+          {
             "file": "./box-filters",
             "imports": [
               "BoxShapeFilter"
@@ -3739,7 +3778,8 @@
           "withUnusedSlotZero",
           "bindSurfaces",
           "boxMixer",
-          "boxMaterialEdits"
+          "boxMaterialEdits",
+          "replacementMaterials"
         ],
         "interfaces": [
           "BoxSurface",
@@ -3752,7 +3792,8 @@
           "withUnusedSlotZero",
           "bindSurfaces",
           "boxMixer",
-          "boxMaterialEdits"
+          "boxMaterialEdits",
+          "replacementMaterials"
         ]
       },
       "functions/src/box-mesh-edges.ts": {
@@ -4246,6 +4287,12 @@
             ]
           },
           {
+            "file": "./box-host-edits",
+            "imports": [
+              "boxHostEdits"
+            ]
+          },
+          {
             "file": "./box-chain-slots",
             "imports": [
               "PlanarShapePool",
@@ -4473,6 +4520,7 @@
           {
             "file": "./world/colliders",
             "imports": [
+              "addColliders",
               "removeColliders",
               "setColliderShapes",
               "setColliderEventThresholds",
@@ -4484,6 +4532,8 @@
             "file": "./box-geometry",
             "imports": [
               "boxGeometry",
+              "readBoxGeometryEdit",
+              "BoxGeometryEdit",
               "boxPartFilters",
               "boxRegistry",
               "BoxSensorGeometry",
@@ -4513,6 +4563,7 @@
               "boxSurface",
               "boxMixer",
               "boxMaterialEdits",
+              "replacementMaterials",
               "BoxMaterialEdit",
               "coefficients",
               "BoxSurface",
@@ -7490,6 +7541,14 @@
             "reExport": true
           },
           {
+            "file": "./box-geometry",
+            "imports": [
+              "BoxGeometryEdit"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
             "file": "./box-material",
             "imports": [
               "BoxSurface",
@@ -7618,6 +7677,14 @@
             "file": "./dynamics/contact-response",
             "imports": [
               "ContactResponse"
+            ],
+            "reExport": true,
+            "typeOnly": true
+          },
+          {
+            "file": "./dynamics/nsc",
+            "imports": [
+              "NscContactOptions"
             ],
             "reExport": true,
             "typeOnly": true
@@ -8209,6 +8276,7 @@
           "getContactRecycleDistance",
           "setBodyContactRecycling",
           "isBodyContactRecyclingEnabled",
+          "BoxGeometryEdit",
           "BoxSurface",
           "BoxMixCallback",
           "BoxMaterialEdit",
@@ -8248,6 +8316,7 @@
           "box3DContactHooks",
           "Box3DContactOptions",
           "ContactResponse",
+          "NscContactOptions",
           "BoxQuery",
           "boxSceneQueries",
           "createBoxQueryIndex",
@@ -8645,6 +8714,7 @@
           "getContactRecycleDistance",
           "setBodyContactRecycling",
           "isBodyContactRecyclingEnabled",
+          "BoxGeometryEdit",
           "BoxSurface",
           "BoxMixCallback",
           "BoxMaterialEdit",
@@ -8684,6 +8754,7 @@
           "box3DContactHooks",
           "Box3DContactOptions",
           "ContactResponse",
+          "NscContactOptions",
           "BoxQuery",
           "boxSceneQueries",
           "createBoxQueryIndex",
@@ -10331,6 +10402,7 @@
               "setSoftMaterial",
               "setSoftShapeMatching",
               "setSoftVolumeFactor",
+              "setSoftVolumePreservation",
               "SoftBody",
               "SoftBodyOptions"
             ]
@@ -23643,6 +23715,7 @@
           "fiberLaw",
           "cosseratFiberProperties",
           "validateFiberHistory",
+          "checkFiberOrientation",
           "fiberTrial",
           "cosseratFiberSectionResponse"
         ],
@@ -23657,6 +23730,7 @@
           "fiberLaw",
           "cosseratFiberProperties",
           "validateFiberHistory",
+          "checkFiberOrientation",
           "fiberTrial",
           "cosseratFiberSectionResponse"
         ]
@@ -27716,6 +27790,8 @@
           "setSoftShapeMatching",
           "setSoftMaterial",
           "setSoftVolumeFactor",
+          "setSoftVolumePreservation",
+          "isSoftVolumePreservationEnabled",
           "setSoftEdgeProperties",
           "setSoftEdgeHertz",
           "addSoftBody",
@@ -27744,6 +27820,8 @@
           "setSoftShapeMatching",
           "setSoftMaterial",
           "setSoftVolumeFactor",
+          "setSoftVolumePreservation",
+          "isSoftVolumePreservationEnabled",
           "setSoftEdgeProperties",
           "setSoftEdgeHertz",
           "addSoftBody",
@@ -29483,6 +29561,45 @@
           "neoCell"
         ]
       },
+      "functions/src/continuum/soft-overlap-patch.ts": {
+        "description": "Length or area fraction where the interpolated depth is positive.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "unit"
+            ]
+          },
+          {
+            "file": "./soft-overlap",
+            "imports": [
+              "Shell"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./soft-skin-query",
+            "imports": [
+              "nearest"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "overlapPatch"
+        ],
+        "functions": [
+          "overlapPatch"
+        ]
+      },
       "functions/src/continuum/soft-overlap.ts": {
         "description": "Only proper interior crossings suppress a newly detected self-contact.",
         "externalDependencies": [],
@@ -29972,6 +30089,7 @@
               "add",
               "cross",
               "dot",
+              "length",
               "neg",
               "scale",
               "sub"
@@ -30030,6 +30148,12 @@
               "SurfaceOptions"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./soft-overlap-patch",
+            "imports": [
+              "overlapPatch"
+            ]
           },
           {
             "file": "./soft-volume",
@@ -30587,6 +30711,7 @@
           {
             "file": "./soft-body",
             "imports": [
+              "isSoftVolumePreservationEnabled",
               "isSoftBodyEnabled",
               "SoftBody",
               "SoftEdge"
@@ -31404,6 +31529,12 @@
               "CosseratFiberLaw"
             ],
             "reExport": true
+          },
+          {
+            "file": "./cosserat-fiber",
+            "imports": [
+              "checkFiberOrientation"
+            ]
           },
           {
             "file": "./cosserat-matrix",
@@ -34730,6 +34861,85 @@
           "effectiveMassAtPoint"
         ]
       },
+      "functions/src/dynamics/nsc.ts": {
+        "description": "nsc module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "cross",
+              "dot",
+              "scale",
+              "sub",
+              "Vec"
+            ]
+          },
+          {
+            "file": "../world/validate",
+            "imports": [
+              "rejectUnknownKeys",
+              "requireRecord"
+            ]
+          },
+          {
+            "file": "./friction-cone",
+            "imports": [
+              "projectFrictionCone"
+            ]
+          },
+          {
+            "file": "./solver",
+            "imports": [
+              "Row",
+              "SolverBody",
+              "StepHooks"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "../world/handles",
+            "imports": [
+              "requireSlot"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "ContactManifold",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "validateNsc",
+          "prepareNsc",
+          "incomingSpeed",
+          "nscTarget",
+          "nscWitness",
+          "nscBlock",
+          "solveNsc"
+        ],
+        "interfaces": [
+          "NscContactOptions",
+          "NscState",
+          "NscBlock"
+        ],
+        "functions": [
+          "validateNsc",
+          "prepareNsc",
+          "incomingSpeed",
+          "nscTarget",
+          "nscWitness",
+          "nscBlock",
+          "solveNsc"
+        ]
+      },
       "functions/src/dynamics/partition.ts": {
         "description": "A dynamic rotor may have zero inverse translational mass but retain",
         "externalDependencies": [],
@@ -35351,6 +35561,19 @@
             "file": "./sample",
             "imports": [
               "worldInverseInertia"
+            ]
+          },
+          {
+            "file": "./nsc",
+            "imports": [
+              "incomingSpeed",
+              "nscBlock",
+              "nscTarget",
+              "nscWitness",
+              "solveNsc",
+              "NscState",
+              "NscBlock",
+              "NscContactOptions"
             ]
           },
           {
@@ -42950,6 +43173,13 @@
             ]
           },
           {
+            "file": "../dynamics/nsc",
+            "imports": [
+              "prepareNsc",
+              "validateNsc"
+            ]
+          },
+          {
             "file": "../collision/contacts",
             "imports": [
               "planContacts"
@@ -43539,6 +43769,7 @@
           "functions/src/dynamics/islands.ts",
           "functions/src/dynamics/joint-block.ts",
           "functions/src/dynamics/loads.ts",
+          "functions/src/dynamics/nsc.ts",
           "functions/src/dynamics/partition.ts",
           "functions/src/dynamics/persistent-loads.ts",
           "functions/src/dynamics/sample.ts",
@@ -43699,6 +43930,7 @@
           "functions/src/continuum/soft-match-set.ts",
           "functions/src/continuum/soft-match.ts",
           "functions/src/continuum/soft-mesh-transfer.ts",
+          "functions/src/continuum/soft-overlap-patch.ts",
           "functions/src/continuum/soft-overlap.ts",
           "functions/src/continuum/soft-particle-copy.ts",
           "functions/src/continuum/soft-pending.ts",
@@ -43992,6 +44224,7 @@
         "functions/src/box-filters.ts",
         "functions/src/box-geometry.ts",
         "functions/src/box-hits.ts",
+        "functions/src/box-host-edits.ts",
         "functions/src/box-inertia.ts",
         "functions/src/box-islands.ts",
         "functions/src/box-joint-image.ts",
@@ -44278,6 +44511,7 @@
         "functions/src/continuum/soft-mesh-transfer.ts",
         "functions/src/continuum/soft-mesh.ts",
         "functions/src/continuum/soft-neo.ts",
+        "functions/src/continuum/soft-overlap-patch.ts",
         "functions/src/continuum/soft-overlap.ts",
         "functions/src/continuum/soft-particle-copy.ts",
         "functions/src/continuum/soft-particle-loads.ts",
@@ -44338,6 +44572,7 @@
         "functions/src/dynamics/joint-block.ts",
         "functions/src/dynamics/loads.ts",
         "functions/src/dynamics/mass-properties.ts",
+        "functions/src/dynamics/nsc.ts",
         "functions/src/dynamics/partition.ts",
         "functions/src/dynamics/pending-loads.ts",
         "functions/src/dynamics/persistent-loads.ts",

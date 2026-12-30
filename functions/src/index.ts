@@ -407,6 +407,7 @@ export {
   setBodyContactRecycling,
   isBodyContactRecyclingEnabled,
 } from './collision/recycle';
+export type { BoxGeometryEdit } from './box-geometry';
 export type { BoxSurface, BoxMixCallback, BoxMaterialEdit } from './box-material';
 export {
   inspectBoxRecording,
@@ -445,6 +446,7 @@ export {
 } from './dynamics/box-planar';
 export { box3DContactHooks, type Box3DContactOptions } from './box-patch';
 export type { ContactResponse } from './dynamics/contact-response';
+export type { NscContactOptions } from './dynamics/nsc';
 export type { BoxQuery } from './box-queries';
 export {
   boxSceneQueries,

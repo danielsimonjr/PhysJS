@@ -2,6 +2,8 @@
 
 A beam can yield at its outer surfaces while its core remains elastic. After unloading it can carry tensile and compressive stresses that balance each other. To resolve that pattern, set `cosserat.fiberSection` on a [midpoint member](COSSERAT_BEAMS.md) or [spline beam](BEAM_SPLINES.md). The same section supports elastic composites, stress recovery, combined axial and bending loads, independent hardening histories and [consistent inertia](SPLINE_INERTIA.md).
 
+Use the [finite material strain option](#finite-material-strain) for stretch, shear and twist coupling at the material points.
+
 Build with `bun run build` and run `bun examples/fiber-beam.ts`. The [example](../../examples/fiber-beam.ts) applies a tip couple to a one-metre cantilever, releases it, reverses the load and releases it again.
 
 | Tip moment (N m) | Root curvature (1/m) | Tip Y (mm) | Peak axial stress magnitude (Pa) | Cumulative dissipation (J) |
@@ -43,7 +45,7 @@ Returning to zero prescribed curvature in this short sample can leave a reaction
 - `cosseratFiberProperties(mesh, density)` supplies the member's geometry, uniform mass density and `cosserat.fiberSection`. Its area moments, centroid and signed inertia product come from the same cross section. It uses the centroidal polar area moment for the nominal `torsion` field and area-mean moduli for the nominal material fields. The mesh supplies all elastic and yield response. To use different mass properties, supply the beam geometry and inertia fields separately.
 - Provide one material globally, or one per vertex with the default `materialRule: 'vertex'`. Set `materialRule: 'triangle'` for one material per triangle. The vertex rule linearly interpolates elastic moduli, yield stress and hardening slopes in the triangle. Use separate vertices or the triangle rule across a material discontinuity.
 - The elastic moduli `young` and `shear` must be positive. Supply positive `yield` to enable axial plasticity. Optional `hardening` and `kinematicHardening` are nonnegative and default to zero. All five parameters use Pa. All vertices of one triangle must agree on whether yielding is enabled. Use a [resultant law](COUPLED_COSSERAT.md) on other members as needed. A single section cannot combine a fiber law with `cosserat.plasticity`, `rigidityMatrix` or `endRigidityMatrix`.
-- `quadrature: 3` uses three equal positive area weights at barycentric permutations of (2/3,1/6,1/6). It integrates the elastic energy exactly for constant triangle properties. `quadrature: 6` uses a positive degree-four rule. Six points are the default for varying vertex data and three otherwise. Refine across a moving yield front. The example uses 24 strips and mirrors the triangles about Z=0. An asymmetric integration pattern can introduce a small out-of-plane moment on partially yielded strips.
+- `quadrature: 3` uses three equal positive area weights at barycentric permutations of (2/3,1/6,1/6). It integrates the small-strain elastic energy exactly for constant triangle properties. `quadrature: 6` uses a positive degree-four rule. For engineering strain the defaults are six points for varying vertex data and three otherwise. Refine across a moving yield front. The example uses 24 strips and mirrors the triangles about Z=0. An asymmetric integration pattern can introduce a small out-of-plane moment on partially yielded strips.
 - The same fields work in JSON and YAML version 1 spatial beams. Use `serializeContinuum` on the options containing `member` to include the computed mass properties. A member's cross section remains fixed along its reference length.
 
 ## Reading material results
@@ -52,9 +54,9 @@ The six section strains are axial strain, engineering shears XY and XZ, twist ra
 
 At a longitudinal section, inspect `spatialBeamSection(model, element, t).cosserat!.fibers`. A yielding spline requires an actual longitudinal Gauss coordinate. The same fiber array is available in the midpoint or station response. Each entry contains the triangle number, local Y and Z coordinates, tributary area, local strains, axial and two shear stresses, signed plastic strain, accumulated plastic strain, increment magnitude and axial tangent. Stresses and the axial tangent are in Pa.
 
-For a fiber response the arrays `plasticStrain`, `accumulated` and `increment` each have one entry per integration fiber, ordered by triangle then quadrature point. Reuse an independent response as history only with the same mesh, materials and integration order. The model's `plasticHistory` stores each yielding station's signed block followed by its accumulated block. A station with mixed materials retains zero slots for the elastic fibers. An entirely elastic section needs no state. [Checkpoints](COSSERAT_BEAMS.md) validate the assembly before restoring a dense or sparse model. The tests mix history widths in one beam and verify restart, adaptive rollback and failed Newton solves.
+For a fiber response the arrays `plasticStrain`, `accumulated` and `increment` each have one entry per integration fiber, ordered by triangle then quadrature point. Reuse an independent response as history only with the same strain measure, mesh, materials and integration order. The model's `plasticHistory` stores each yielding station's signed block followed by its accumulated block. A station with mixed materials retains zero slots for the elastic fibers. An entirely elastic section needs no state. [Checkpoints](COSSERAT_BEAMS.md) validate the assembly before restoring a dense or sparse model. The tests mix history widths in one beam and verify restart, adaptive rollback and failed Newton solves.
 
-## Mechanics
+## Engineering strain mechanics
 
 For a fiber at (y,z), the local deformation components follow the rigid cross-section assumption.
 
@@ -79,6 +81,40 @@ a′ = a + d
 During flow the axial slope is E(H+B)/(E+H+B). Otherwise it is E. Integrate [σ, τy, τz, yτz−zτy, zσ, −yσ] with the same positive area weights used for the tangent and energies. This couples axial force and both bending moments as individual fibers yield or unload. The elastic energy density of one fiber is ½[σ(e−p′)+τy gy+τz gz], with additional stored hardening ½(H a′²+B p′²) and irreversible work Yd.
 
 The generalized `elasticStrain` is the six-component deformation that would give the current resultants under the original elastic matrix. It cannot encode self-equilibrated residual stress. Use the reported `elastic` energy, which integrates the actual elastic strain at each fiber. The released cantilever above retains about 0.001928 J of elastic energy.
+
+## Finite material strain
+
+Set `strainMeasure: 'green-lagrange'` on a `CosseratFiberSection` for Green strain elasticity and optional axial yielding. This choice works in the standalone section, both spatial solvers, spline spans, adaptive steps, checkpoints and version 1 JSON and YAML. The default `'engineering'` leaves the small-strain law and history layout unchanged. Use the same measure, quadrature and materials for an entire loading history.
+
+Run [the force-controlled example](../../examples/green-fiber.ts) with `bun examples/green-fiber.ts`. It loads a one-metre bar to 15% extension and removes the load. With E = 62500 Pa, Y = 3000 Pa, H = 7500 Pa, B = 3750 Pa and area 0.0128 m², the peak Green strain is 0.16125. The signed plastic strain p = (E × 0.16125 − Y)/(E + H + B) reaches 0.09597458. The second Piola stress is 4079.714 Pa and the applied force is 60.05339 N, including the stretch factor of 1.15. At zero force the permanent extension is √(1 + 2p) − 1 = 0.09176424 m and the cumulative dissipation is 3.685424 J. This unloading path stays elastic.
+
+### Kinematics and stress
+
+Let a, b, c be the three local linear deformation increments at a fiber, including the curvature contributions above. For a straight beam set J₀ = 1. For an initially curved spline take the reference tangent projected on local X and add z κ₀y − y κ₀z using the initial director curvature. This J₀ is the reference volume per unit area and centerline arc length. At each sampled station the solver checks every triangle vertex for a positive reference and current determinant. Because the determinants vary linearly over each triangle, this also checks its edges and interior. It does not guarantee a positive determinant between longitudinal stations.
+
+```text
+v   = (1 + a/J₀, b/J₀, c/J₀)
+F   = [v, Y, Z]
+E11 = (v · v − 1) / 2
+2 E12 = v₂      2 E13 = v₃
+S11 = E (E11 − p)
+S12 = G v₂      S13 = G v₃
+P X = v S11 + Y S12 + Z S13
+```
+
+The plastic update uses the same scalar return map with E11 as strain and S11 as stress. The axial plastic strain is additive in the Green measure. This reduced model has no three-dimensional multiplicative plastic flow or lateral contraction. Compression can produce a negative tangent even before the section collapses. Check stability and load path sensitivity, particularly near limit points.
+
+The fiber entries `gradient`, `strain`, `stress`, `firstPiola` and `referenceJacobian` give v, (E11, 2 E12, 2 E13), (S11, S12, S13), P X and J₀. The scalar `tangent` is dS11/dE11. Integrate the nominal traction P X and its first moment for section resultants. The six-by-six derivative includes both the material modulus and the geometric term proportional to S11. This geometric term remains active during perfect plastic flow. `elasticStrain` reports the deformation equivalent to the current resultants under the nominal straight-section stiffness. Use the actual fiber data for strain recovery. `shearElastic` and the cut's `shearDensity` include the XY and XZ shear energies from twist. Section energy and dissipation include the factor J₀. Mass properties and damping are separate reference inputs.
+
+The six-point degree-four rule integrates elastic energy for a straight homogeneous triangle exactly. For a linear variation of the moduli across a straight triangle, the seven-point degree-five rule is exact. These are the corresponding finite-law defaults. Explicit three-point integration is useful for material comparisons but can under-integrate torsion and bending. Refine the section for curved references and moving yield fronts.
+
+### Independent Chrono controls
+
+The [finite-fiber tests](../../functions/tests/green-fiber.test.ts) use measured subsets of three Project Chrono 10.0.0 experiments. The stock `ChElasticityCosseratMesh` uses small material strain. For a finite-strain control a separate C++ driver evaluates native `ChElementBeamANCF_3243` strain and stress inside an external `ChElasticityCosserat` section. All captures below use E = 62500 Pa, Poisson ratio zero, shear factors one and a 0.16 × 0.08 m rectangle.
+
+1. **Elastic resultants.** For a unit length, put the tip and both axial slopes at X + e, where e contains axial and two shear increments. For transverse axes d set the two slopes to d ∓ (κ × d)/2. The middle section then has orthonormal transverse directors and the prescribed curvature. Integrate `GetPK2Stress` transformed to nominal traction with a 3 × 3 Gauss rule. Across [28 mixed cases](../../functions/tests/fixtures/chrono-green-sections.csv) including ±28% extension and twist up to 4 rad/m, peak differences were 3.42e−13 N and 2.89e−15 N m. All tangent entries agreed with five-point numerical differentiation within 2.14e−8 in SI units. The engineering law differed by up to 102.861 N and 1.111 N m.
+2. **Plastic cycles.** Split the rectangle into two triangles and use three stations per triangle. Feed native `GetGreenLagrangeStrain` axial values to six independent unit-area `ChPlasticityCosseratLumped` laws. Use the example's moduli and yield threshold with either its hardening or perfect plasticity. Across 264 material updates in [22-step cycles](../../functions/tests/fixtures/chrono-green-yield.csv) the stress difference stayed below 2.57e−11 Pa, and signed and accumulated strains agreed within 8.89e−16.
+3. **Elastic transients.** Supply the external ANCF section to `ChElementBeamIGA` with independent line inertia from ChInertiaCosseratSimple at density 1.25 kg/m³, area 0.8 m² and transverse moments (0.001, 0.002) m⁴. Use degree 1, 2 or 3, one or two equal spans and p integration points for degree p. Apply either (70, 0, 0) N or (45, −4, 3) N plus a tip-local torque of (0.15, −0.08, 0.13) N m for eight 4 ms steps. Release for four steps, reverse for eight and release for four. Use implicit Euler, sparse LU, no gravity or damping, lumped masses, averaged moments, body-frame angular inertia and, for splines, span logarithms and equal mass shares. Across [288 states](../../functions/tests/fixtures/chrono-green-motion.csv) the largest tip component errors were 2.30e−11 m, 8.44e−10 m/s and 1.05e−8 rad/s. Peak rotation difference was 2.87e−10 rad. The engineering model differed by up to 0.02533 m. This compares the elastic beam trajectory with the external section driver. The plastic control checks prescribed material cycles separately.
 
 ## Analytical benchmarks
 
@@ -131,4 +167,4 @@ Across 45 samples of piecewise uniform sections the peak differences were 1.14e�
 
 ## Limits
 
-The element admits finite rotations with plane cross sections and small material strains. The axial material can yield. Transverse shear remains elastic. Torsion uses the unwarped polar response, which can overestimate stiffness for noncircular or thin open sections. There is no transverse shear stress reconstruction, local plate buckling, fracture or debonding between triangles. Disconnected regions share the same rigid section motion. The mass helper uses uniform density. The dynamic measurements cover elastic response and small rotations. The plastic checks cover prescribed material cycles and analytical bending.
+The element admits finite rotations with plane cross sections and either engineering or Green axial strain. The axial material can yield. Transverse shear remains elastic. Torsion uses the unwarped polar response, which can overestimate stiffness for noncircular or thin open sections. There is no transverse shear stress reconstruction, local plate buckling, fracture or debonding between triangles. Disconnected regions share the same rigid section motion. The mass helper uses uniform density. The dynamic measurements cover elastic response. The plastic checks cover prescribed material cycles and analytical bending.

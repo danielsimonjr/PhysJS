@@ -68,6 +68,7 @@ function component(
       body,
       cellIndices.map((i) => flow[i])
     );
+  if (!restVolume) delete body.volumePreservation;
   const damage = softDamage(s);
   if (damage)
     restoreSoftDamage(

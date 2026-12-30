@@ -7,6 +7,7 @@ import type {
   ContactManifold,
   World,
 } from '@danielsimonjr/physjs-core';
+import { boxHostEdits, type BoxHostPosition } from './box-host-edits';
 import type { BoxShapeFilter } from './box-filters';
 import { readMaterial, setColliderMaterial } from './world/colliders';
 import { sub } from './collision/vector';
@@ -219,12 +220,7 @@ export function boxMixer(
 }
 
 /** An indexed material assignment observed by the host but missing from a Box3D command stream. */
-export interface BoxMaterialEdit {
-  /** Apply after this many recorded frames, before the next command. Zero means the initial image. */
-  readonly afterFrame: number;
-  /** Skip this many non-step commands since the indicated frame. Defaults to zero. */
-  readonly afterCommands?: number;
-  readonly shapeId: bigint;
+export interface BoxMaterialEdit extends BoxHostPosition {
   readonly materialIndex: number;
   readonly friction: number;
   readonly restitution: number;
@@ -241,26 +237,6 @@ export function boxMaterialEdits(
   surfaces: Map<ColliderHandle, BoxSurface>,
   edits: readonly BoxMaterialEdit[]
 ) {
-  if (world.dims !== 3 || !Array.isArray(edits))
-    throw new TypeError('expected Box3D material edits');
-  const batches = new Map<string, BoxMaterialEdit[]>();
-  for (const edit of structuredClone(edits)) {
-    const { afterFrame, afterCommands = 0, shapeId } = edit;
-    if (
-      !Number.isSafeInteger(afterFrame) ||
-      afterFrame < 0 ||
-      !Number.isSafeInteger(afterCommands) ||
-      afterCommands < 0 ||
-      typeof shapeId !== 'bigint' ||
-      shapeId <= 0n ||
-      shapeId > 0xffffffffffffffffn
-    )
-      throw new RangeError('invalid Box3D material edit position or shape');
-    const key = afterFrame + ':' + afterCommands;
-    const batch = batches.get(key);
-    if (batch) batch.push(edit);
-    else batches.set(key, [edit]);
-  }
   function apply(edit: BoxMaterialEdit) {
     const {
       shapeId,
@@ -301,18 +277,34 @@ export function boxMaterialEdits(
     }
     if (!found) throw new RangeError('unknown Box3D material slot');
   }
-  return {
-    before(frame: number, commands: number) {
-      if (!batches.size) return;
-      const key = frame + ':' + commands;
-      const batch = batches.get(key);
-      if (batch) {
-        for (const edit of batch) apply(edit);
-        batches.delete(key);
-      }
-    },
-    finish() {
-      if (batches.size) throw new RangeError('Box3D material edit position outside recording');
-    },
+  return boxHostEdits(world.dims, 'material', edits, apply);
+}
+
+/** Reconstruct the available native slots before flattening new mesh geometry. */
+export function replacementMaterials(
+  world: World,
+  handles: readonly ColliderHandle[],
+  surfaces: ReadonlyMap<ColliderHandle, BoxSurface>
+) {
+  const slots = new Map<number, NativeMaterial>();
+  for (const h of handles) {
+    const { friction, restitution, rollingResistance } = world.colliders.byHandle.get(h)!;
+    const {
+      compoundChild: _,
+      unusedSlotZero,
+      ...surface
+    } = surfaces.get(h) ?? boxSurface(0n, [0, 0, 0]);
+    if (unusedSlotZero) slots.set(0, unusedSlotZero);
+    slots.set(surface.materialIndex ?? 0, {
+      friction,
+      restitution,
+      rollingResistance: rollingResistance ?? 0,
+      surface: Object.freeze(surface),
+    });
+  }
+  return (index: number) => {
+    const material = slots.get(slots.size === 1 && slots.has(0) ? 0 : index);
+    if (!material) throw new RangeError('missing material slot for Box3D geometry edit');
+    return material;
   };
 }

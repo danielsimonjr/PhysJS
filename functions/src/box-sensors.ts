@@ -184,6 +184,11 @@ export class OrderedSensors {
       this.previous.set(id, []);
     }
   }
+  /** Replacing geometry changes child handles without retiring the sensor. */
+  rebind(id: bigint, old: readonly ColliderHandle[]) {
+    for (const h of old) this.ids.delete(h);
+    for (const h of this.parts.get(id)!) this.ids.set(h, id);
+  }
   detach(id: bigint) {
     for (const h of this.parts.get(id)!) this.ids.delete(h);
     const i = this.order.indexOf(id);

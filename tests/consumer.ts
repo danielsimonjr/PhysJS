@@ -19,6 +19,8 @@ import {
   getTorqueConverterState,
   sparseSpatialShellResponse,
   ancfCableSection,
+  createAncfCableCoupling,
+  stepCoupledAncfCable,
   solveSparseAncfCable,
   type Fmi3Instance,
   type FmiXmlNode,
@@ -661,4 +663,15 @@ export function journalError(world: World, joint: JointHandle) {
 export function joinTerrain(world: World, a: VoxelGridHandle, b: VoxelGridHandle) {
   linkVoxelSurfaces(world, a, b);
   return getVoxelGrid(world, a)?.surfaceNeighbors;
+}
+
+export function suspensionWork(world: World, vehicle: Vehicle) {
+  return getVehicleSuspensionState(world, vehicle)[0]?.linkage?.upper.plasticWork;
+}
+
+export function advanceCable(world: World, body: BodyHandle, source: string) {
+  const cable = loadContinuum(source, 'yaml');
+  if (cable.type !== 'ancf-cable') return;
+  const binding = createAncfCableCoupling(world, cable, [{ body, sphere: 0 }]);
+  return stepCoupledAncfCable(binding, 0.001).loads[0]?.force;
 }

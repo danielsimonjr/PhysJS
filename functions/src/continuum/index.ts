@@ -28,12 +28,20 @@ import {
   type SparsePlastic,
   type PlasticOptions,
 } from './plastic';
+import {
+  createFinitePlastic,
+  createSparseFinitePlastic,
+  type FinitePlastic,
+  type SparseFinitePlastic,
+  type FinitePlasticOptions,
+} from './finite-plastic';
 import { createPlanarBeam, type PlanarBeam, type PlanarBeamOptions } from './planar-beam';
 import { createSpatialBeam, type SpatialBeam, type SpatialBeamOptions } from './spatial-beam';
 export * from './spatial-beam';
 export * from './adaptive';
 export * from './planar-beam';
 export * from './plastic';
+export * from './finite-plastic';
 export {
   createShell,
   solveShell,
@@ -78,6 +86,8 @@ export type Continuum =
   | Shell
   | Plastic
   | SparsePlastic
+  | FinitePlastic
+  | SparseFinitePlastic
   | SpatialShell
   | SpatialBeam
   | PlanarBeam;
@@ -87,6 +97,12 @@ export type ContinuumScenario =
   | { readonly version: 1; readonly type: 'spatial-beam'; readonly options: SpatialBeamOptions }
   | { readonly version: 1; readonly type: 'sparse-solid'; readonly options: SolidOptions }
   | { readonly version: 1; readonly type: 'planar-beam'; readonly options: PlanarBeamOptions }
+  | { readonly version: 1; readonly type: 'finite-plastic'; readonly options: FinitePlasticOptions }
+  | {
+      readonly version: 1;
+      readonly type: 'sparse-finite-plastic';
+      readonly options: FinitePlasticOptions;
+    }
   | { readonly version: 1; readonly type: 'plastic'; readonly options: PlasticOptions }
   | { readonly version: 1; readonly type: 'sparse-plastic'; readonly options: PlasticOptions }
   | { readonly version: 1; readonly type: 'sparse-structure'; readonly options: StructureOptions }
@@ -105,6 +121,8 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   if (scenario.type === 'spatial-shell') return createSpatialShell(scenario.options);
   if (scenario.type === 'spatial-beam') return createSpatialBeam(scenario.options);
   if (scenario.type === 'planar-beam') return createPlanarBeam(scenario.options);
+  if (scenario.type === 'finite-plastic') return createFinitePlastic(scenario.options);
+  if (scenario.type === 'sparse-finite-plastic') return createSparseFinitePlastic(scenario.options);
   if (scenario.type === 'sparse-plastic') return createSparsePlastic(scenario.options);
   if (scenario.type === 'plastic') return createPlastic(scenario.options);
   if (scenario.type === 'shell') return createShell(scenario.options);
@@ -116,7 +134,7 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   if (scenario.type === 'fluid') return createFluid(scenario.options);
   if (scenario.type === 'granular') return createGranular(scenario.options);
   throw new RangeError(
-    'Expected structure, sparse-structure, frame, planar-beam, spatial-beam, shell, spatial-shell, solid, sparse-solid, plastic, sparse-plastic, peridynamics, fluid or granular'
+    'Expected structure, sparse-structure, frame, planar-beam, spatial-beam, shell, spatial-shell, solid, sparse-solid, plastic, sparse-plastic, finite-plastic, sparse-finite-plastic, peridynamics, fluid or granular'
   );
 }
 

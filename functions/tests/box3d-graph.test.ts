@@ -66,12 +66,7 @@ for (const [id, [kind]] of scenes.entries()) {
           );
           expect(physical).toBe(id === 9 && row[2] === 5 ? 0 : row[4]!);
           const colors = [...w.solver.box3D!.colors.values()].reduce((s, n) => s | (1 << n), 0);
-          // Native keeps both separating contacts with warm starts off.
-          // PhysJS retains only the dynamic joint in colour zero.
-          if (id === 12 && row[2]! >= 3) {
-            expect(row[3]).toBe((1 << 22) | 3);
-            expect(colors).toBe(1);
-          } else expect(colors).toBe(row[3]!);
+          expect(colors).toBe(row[3]!);
           const { force, torque } = getJointReaction(w, joint);
           const motor = getJointReaction(w, joint, 'motor');
           if ([4, 6, 7, 8, 18].includes(id))
@@ -188,7 +183,7 @@ it('shares one graph entry across the triangles supporting a rotating stack', ()
   }
 });
 
-for (const id of [7, 15]) {
+for (const id of [7, 12, 15]) {
   it(
     'rebuilds ordered ' + scenes[id]![0] + ' rows and graph loads across cloned worker jobs',
     async () => {

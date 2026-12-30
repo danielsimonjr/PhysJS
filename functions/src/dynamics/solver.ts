@@ -469,7 +469,8 @@ export interface SolvedContact {
   readonly recycled?: true;
   /** Offset and local solve duration in seconds for a substepped island. */
   readonly substep?: { readonly offset: number; readonly dt: number };
-  /** Matched a persistent contact in the previous impulse cache. */
+  /** Matched a contact from the previous frame. Ordered cold Box3D steps
+   * can match a footprint even when all cached impulse values are zero. */
   readonly persisted: boolean;
   readonly contact: ContactManifold;
   readonly position: readonly number[];
@@ -664,6 +665,15 @@ export function prepareConstraints(
     return body;
   };
   const cache = new Map<string, CachedImpulse[]>();
+  // Cold starts keep local contact geometry with zero forces. The
+  // final pass exports only the original zero-impulse anchor records.
+  const cold = !!schedule && world.dims === 3 && world.solver.options?.warmStart === false;
+  const coldStart = cold && !frame?.index;
+  const footprints =
+    cold && (!frame || frame.index + 1 === frame.count)
+      ? new Map<string, CachedImpulse[]>()
+      : undefined;
+  const incoming = coldStart ? world.solver.box3D?.footprints : world.solver.cache;
   const points: PointRows[] = [];
   const patches: {
     graphKey?: string;
@@ -672,9 +682,7 @@ export function prepareConstraints(
     rows: PointRows[];
     grouped: PointRows[];
   }[] = [];
-  const previous = (source: ContactManifold) => [
-    ...(world.solver.cache.get(pairKey(source)) ?? []),
-  ];
+  const previous = (source: ContactManifold) => [...(incoming?.get(pairKey(source)) ?? [])];
   const retain = response?.frictionAfterMotion && world.solver.options?.frictionModel !== 'cone';
   // Do not let a cached support impulse become a neighbour's measured
   // approach speed or restitution target in a coupled rigid stack.
@@ -705,7 +713,7 @@ export function prepareConstraints(
     const belt = localBelt && extra ? add(localBelt, extra) : (localBelt ?? extra);
     const prior = warmStart && !patch ? previous(m) : [];
     const priorByFace =
-      warmStart && patch && !patch.recycled && !(frame?.spatial && frame.index)
+      (warmStart || coldStart) && patch && !patch.recycled && !(frame?.spatial && frame.index)
         ? new Map(Array.from(new Set(patch.sources), (source) => [source, previous(source)]))
         : undefined;
     const center = patch
@@ -795,7 +803,7 @@ export function prepareConstraints(
           ? { ...unilateral, mass: 1 / (1 / unilateral.mass + compliance), softness: compliance }
           : unilateral;
       let warm: CachedImpulse | undefined;
-      if (warmStart) {
+      if (warmStart || (footprints && patch)) {
         const recycled = patch?.recycled?.[index];
         const current: CachedImpulse = {
           position: point.position,
@@ -840,10 +848,14 @@ export function prepareConstraints(
         angular,
         coupling
       );
+      const persisted = sample?.persisted ?? warm !== undefined;
+      // A geometric match carries identity only. Never seed a cold frame
+      // from impulses, including angular resistance or central friction.
+      if (coldStart) warm = undefined;
       matched?.push(warm);
       const p: PointRows = {
         approachSpeed,
-        persisted: sample?.persisted ?? warm !== undefined,
+        persisted,
         ...(patch?.recycled && { recycled: true as const }),
         ...(arms && { arms: arms[index]! }),
         contact: source,
@@ -912,7 +924,7 @@ export function prepareConstraints(
       }
       return p;
     });
-    if (priorByFace) {
+    if (priorByFace && !coldStart) {
       // Tangent shares describe one central force. Carry the whole impulse
       // while an anchor survives, even if another corner changed triangles.
       const survivor = rows.find((p) => p.persisted);
@@ -972,6 +984,11 @@ export function prepareConstraints(
           .filter((i) => patch.sources[i] === source)
           .sort((a, b) => m.points[b]!.depth - m.points[a]!.depth);
         grouped.push(...indices.map((i) => rows[i]!));
+        if (footprints && (patch.moving || patch.restOffset))
+          footprints.set(
+            pairKey(source),
+            indices.map((i) => entries[i]!)
+          );
         if (warmStart)
           cache.set(
             pairKey(source),
@@ -1135,6 +1152,8 @@ export function prepareConstraints(
       });
     }
     world.solver.cache = cache;
+    if (footprints?.size && world.solver.box3D)
+      world.solver.box3D = { ...world.solver.box3D, footprints };
     if (!schedule && world.solver.box2D) delete world.solver.box2D;
     if (!schedule && world.solver.box3D) delete world.solver.box3D;
     writeVelocities();

@@ -1303,6 +1303,7 @@ export function clearContactImpulses(world: World, stale: (h: ColliderHandle) =>
     }
   }
   discard(world.solver.cache);
+  if (world.solver.box3D?.footprints) discard(world.solver.box3D.footprints);
   if (world.solver.contactSimplices) discard(world.solver.contactSimplices.pairs);
 }
 

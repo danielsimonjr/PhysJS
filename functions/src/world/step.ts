@@ -23,7 +23,7 @@ import { partition } from '../dynamics/islands';
 import { BoxFrame } from './box-frame';
 import { orderSpatial, spatialGyro } from '../dynamics/box-spatial';
 import { validatePlanar } from '../dynamics/box-planar';
-import { boxSubsteps, currentFrame, validateSpatial } from '../dynamics/box-settings';
+import { boxSubsteps, currentFrame, isOrdered, validateSpatial } from '../dynamics/box-settings';
 import { validateResponse } from '../dynamics/contact-response';
 import { planContacts } from '../collision/contacts';
 import { dampVelocities, INTEGRATORS, positionModel } from '../dynamics/integrators';
@@ -329,9 +329,21 @@ export function beginStep(
       if (row.dynamic) integrator.beforeSolve(world, slot, dt);
   // Native angular limits use the entire frame. Planar and recorded
   // solves cap the free speed. A spatial frame caps the solved speed.
-  const rotation = hooks?.[normalizedRotation];
   const frame = currentFrame(hooks?.contactResponse);
-  if (!frame?.spatial) clampSpin();
+  // A one-pass ordered spatial world has no BoxFrame object. Use the same
+  // gyroscopic step, speed bound and finite turn as a multi-pass frame.
+  const singleSpatial =
+    !frame &&
+    world.dims === 3 &&
+    isOrdered(hooks?.contactResponse) &&
+    world.integrator === 'semi-implicit-euler';
+  const spatial = frame?.spatial || singleSpatial;
+  const rotation =
+    hooks?.[normalizedRotation] ??
+    (singleSpatial
+      ? { maxSpeed: Math.PI / (4 * dt), fastRotation: new Set<BodyHandle>() }
+      : undefined);
+  if (!spatial) clampSpin();
   else if (world.integrator === 'semi-implicit-euler')
     for (const [slot, row] of integrating(world)) if (row.dynamic) spatialGyro(world, slot, dt);
   function clampSpin() {
@@ -367,7 +379,7 @@ export function beginStep(
   return { batch: solve.batch, bodies: solve.bodies, bodyOf: solve.bodyOf, finish };
   function move() {
     // Box3D applies its frame-wide rotation limit after constraint impulses.
-    if (frame?.spatial) clampSpin();
+    if (spatial) clampSpin();
     if (hooks?.maxLinearSpeed !== undefined) {
       const cap = hooks.maxLinearSpeed;
       const v = store.fields.linearVelocity;
@@ -377,7 +389,7 @@ export function beginStep(
         if (speed > cap) for (let k = i; k < i + 3; k++) v[k]! *= cap / speed;
       }
     }
-    if (!hooks?.[normalizedRotation] || (frame?.spatial && world.integrator === 'angular-momentum'))
+    if (!rotation || (spatial && world.integrator === 'angular-momentum'))
       return position(world, dt);
     // Box advances a unit complex number (2D) or unit quaternion (3D)
     // by a normalized Euler increment. Feed the equivalent finite turn to

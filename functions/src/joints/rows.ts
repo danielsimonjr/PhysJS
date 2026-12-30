@@ -628,7 +628,7 @@ function orderedAlignment(
   // until the axes move clear of the singularity.
   const opposite = dot(desired, actual) < -1 + 1e-8;
   const error = opposite ? scale(alignment(desired, actual), 0.5) : v;
-  const rows = tangents(joint.localAxisA).map((local): Row => {
+  const rows = tangents(joint.axle?.a ?? joint.localAxisA).map((local): Row => {
     const t = rotate(a.rotation, local);
     const axis = scale(opposite ? t : add(scale(t, s), cross(v, t)), 0.5);
     return {
@@ -645,6 +645,15 @@ function orderedAlignment(
       ...(spring && { gain: spring.gain }),
     };
   return rows;
+}
+
+// With no steering controls the wheel is a free-spinning bearing. A zero
+// steering torque or a zero-frequency spring explicitly frees the steering.
+function forwardOnly(joint: JointRecord) {
+  const a = joint.axle!;
+  return (
+    !a.steeringSpring && !a.steeringLimits && !a.steeringAngle && a.maxSteeringTorque === undefined
+  );
 }
 
 /** Rows of each angular mode. */
@@ -707,24 +716,45 @@ const ANGULAR_ROWS: Readonly<Record<AngularMode, RowsFn>> = {
     }
     return rows;
   },
-  axle: (joint, a, b, dt, correction) => {
+  axle: (joint, a, b, dt, correction, spatial) => {
     if (!joint.axle) return motorRows(joint, dt, angularRow(a, b, [0, 0, 1], 0));
     const { axis, forward, axle, steeringAngle } = wheelCoordinates(joint, a, b);
-    // Camber remains constrained even with a free or torque-limited steering drive.
-    const camberAxis = unit(cross(axis, axle), 1e-10) ?? cross(axis, forward);
-    const camber = Math.asin(Math.min(1, Math.max(-1, dot(axis, axle))));
+    if (spatial && forwardOnly(joint))
+      return [
+        ...orderedAlignment(joint, a, b, dt, correction, forward, axle),
+        ...motorRows(joint, dt, angularRow(a, b, axle, 0)),
+      ];
+    // The derivative of azimuth about u for a spin axis v is
+    // (u - (u.v)v)/(1-(u.v)^2). It is perpendicular to v, so steering
+    // cannot accidentally power the spin motor while correcting camber.
+    const tilt = Math.min(1, Math.max(-1, dot(axis, axle)));
+    const projected = 1 - tilt * tilt;
+    const jacobian = spatial && projected > 1e-6;
+    const steeringAxis = jacobian
+      ? scale(sub(axis, scale(axle, tilt)), 1 / projected)
+      : spatial
+        ? (unit(sub(axis, scale(axle, tilt)), 1e-10) ?? forward)
+        : axis;
+    // Azimuth is undefined at a pole. Recover camber about a deterministic
+    // tangent before re-engaging the projected steering derivative.
+    const tangent = cross(axis, axle);
+    const regular = spatial && projected > 0.25;
+    const camberAxis = regular ? tangent : (unit(tangent, 1e-10) ?? cross(axis, forward));
+    const camber = regular ? tilt : Math.asin(tilt);
     const rows: Row[] = [angularRow(a, b, camberAxis, (correction * camber) / dt)];
     const { steeringSpring, steeringLimits, maxSteeringTorque } = joint.axle;
     const delta = steeringAngle - joint.axle.steeringAngle;
     const error = Math.atan2(Math.sin(delta), Math.cos(delta));
-    const steering = angularRow(a, b, axis, 0);
+    const steering = angularRow(a, b, steeringAxis, 0);
     const drive = steeringSpring
       ? frequencyRows(steeringSpring, error, dt, steering)
       : [{ ...steering, target: (-correction * error) / dt }];
     for (const row of drive) {
       if (maxSteeringTorque === undefined) rows.push({ ...row, component: 'steering' });
       else {
-        const cap = maxSteeringTorque * dt;
+        // The generalized impulse is multiplied by the steering Jacobian.
+        // Cap the actual torque on the wheel, even at nonzero camber.
+        const cap = (maxSteeringTorque * dt) / (jacobian ? length(steeringAxis) : 1);
         rows.push({ ...row, lower: -cap, upper: cap, component: 'steering' });
       }
     }
@@ -1084,6 +1114,21 @@ function jointRows(
             coupleAnchorRows(spin);
           if (joint.type === 'prismatic' || joint.type === 'wheel') {
             pair(translation);
+            if (joint.type === 'wheel') {
+              // One spin drive, then the suspension and steering channels,
+              // followed by bearing alignment and the transverse guide.
+              const drive = spin.length - (spin.at(-1)?.component === 'motor' ? 1 : 0);
+              const bearing = forwardOnly(joint) ? 2 : 1;
+              const stops = translation.length - (joint.limits ? 2 : 0);
+              return [
+                ...spin.slice(drive),
+                ...translation.slice(2, stops),
+                ...spin.slice(bearing, drive),
+                ...translation.slice(stops),
+                ...spin.slice(0, bearing),
+                ...translation.slice(0, 2),
+              ];
+            }
             return [...translation.slice(2), ...spin, ...translation.slice(0, 2)];
           }
           if (joint.type === 'hinge' || joint.type === 'parallel') {

@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 975
+  totalFiles: 984
   totalModules: 5
-  totalExports: 4124
+  totalExports: 4164
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -2648,6 +2648,7 @@ modules:
           typeOnly: false
         - file: functions/src/world/step.ts
           imports:
+            - refreshBoxContacts
             - step
           typeOnly: false
       exports:
@@ -7385,6 +7386,57 @@ modules:
         - plasticDilation
         - plasticEnergy
         - returnDruckerPrager
+    functions/src/continuum/electrostatic.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/vector.ts
+          imports:
+            - dot
+            - length
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - finite
+            - scalar
+            - vector
+          typeOnly: false
+        - file: functions/src/continuum/scalar-tetra.ts
+          imports:
+            - scalarIndices
+            - scalarMesh
+            - denseScalarMatrix
+            - scalarTensor
+            - addScalarBlock
+            - ScalarMatrix
+          typeOnly: false
+        - file: functions/src/continuum/sparse-solver.ts
+          imports:
+            - solveFree
+            - Triplets
+            - SparseSolveError
+            - SparseSolverOptions
+            - SparseSolveReport
+          typeOnly: false
+      exports:
+        - ElectrostaticNode
+        - ElectrostaticElement
+        - ElectrostaticSurface
+        - ElectrostaticElectrode
+        - ElectrostaticOptions
+        - Electrostatic
+        - SparseElectrostatic
+        - createElectrostatic
+        - createSparseElectrostatic
+        - appliedElectrostaticCharge
+        - electrostaticResponse
+        - electrostaticForces
+        - ElectrostaticReport
+        - solveElectrostatic
+        - solveSparseElectrostatic
+        - electrodeCapacitance
     functions/src/continuum/finite-plastic.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -8416,6 +8468,33 @@ modules:
             - thermalPower
             - thermalResponse
           typeOnly: false
+        - file: functions/src/continuum/electrostatic.ts
+          imports:
+            - createElectrostatic
+            - createSparseElectrostatic
+            - Electrostatic
+            - SparseElectrostatic
+            - ElectrostaticOptions
+          typeOnly: false
+        - file: functions/src/continuum/electrostatic.ts
+          imports:
+            - Electrostatic
+            - ElectrostaticElectrode
+            - ElectrostaticElement
+            - ElectrostaticNode
+            - ElectrostaticOptions
+            - ElectrostaticReport
+            - ElectrostaticSurface
+            - SparseElectrostatic
+            - appliedElectrostaticCharge
+            - createElectrostatic
+            - createSparseElectrostatic
+            - electrodeCapacitance
+            - electrostaticForces
+            - electrostaticResponse
+            - solveElectrostatic
+            - solveSparseElectrostatic
+          typeOnly: false
         - file: functions/src/continuum/thermoelastic.ts
           imports:
             - ThermalExpansion
@@ -8543,6 +8622,13 @@ modules:
           imports:
             - splitSoftCells
             - SoftCellSplit
+          typeOnly: false
+        - file: functions/src/continuum/soft-pending.ts
+          imports:
+            - setPendingSoftTears
+            - getPendingSoftTears
+            - SoftTearRequest
+            - SoftRopeFractureOptions
           typeOnly: false
         - file: functions/src/continuum/soft-rope-split.ts
           imports:
@@ -8716,6 +8802,10 @@ modules:
         - SoftFractureOptions
         - splitSoftCells
         - SoftCellSplit
+        - setPendingSoftTears
+        - getPendingSoftTears
+        - SoftTearRequest
+        - SoftRopeFractureOptions
         - splitSoftRope
         - SoftRopeSplit
         - bindSoftSkin
@@ -9199,6 +9289,34 @@ modules:
         - tetraVolume
         - tetraPoint
         - tetraFaceForces
+    functions/src/continuum/scalar-tetra.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/vector.ts
+          imports:
+            - cross
+            - dot
+            - length
+            - sub
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - scalar
+            - vector
+          typeOnly: false
+        - file: functions/src/continuum/linear-tetra.ts
+          imports:
+            - linearTetra
+          typeOnly: false
+      exports:
+        - ScalarMatrix
+        - scalarTensor
+        - scalarIndices
+        - denseScalarMatrix
+        - scalarMesh
+        - addScalarBlock
     functions/src/continuum/section-differential.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -10509,6 +10627,7 @@ modules:
         - SoftFractureOptions
         - fractureMinimum
         - tensilePartition
+        - tensileBatch
         - fractureSoftCell
     functions/src/continuum/soft-match-set.ts:
       externalDependencies: []
@@ -10717,6 +10836,33 @@ modules:
           typeOnly: true
       exports:
         - prepareParticleCopy
+    functions/src/continuum/soft-pending.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/soft-body.ts
+          imports:
+            - SoftBody
+          typeOnly: true
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+          typeOnly: false
+        - file: functions/src/continuum/soft-cell-split.ts
+          imports:
+            - validateMesh
+          typeOnly: false
+        - file: functions/src/continuum/soft-rope-split.ts
+          imports:
+            - strandSides
+          typeOnly: false
+      exports:
+        - SoftRopeFractureOptions
+        - SoftTearRequest
+        - ropeLimits
+        - checkPending
+        - setPendingSoftTears
+        - getPendingSoftTears
     functions/src/continuum/soft-pieces.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -10737,6 +10883,10 @@ modules:
         - file: functions/src/continuum/soft-cell-split.ts
           imports:
             - cellSeams
+          typeOnly: false
+        - file: functions/src/continuum/soft-pending.ts
+          imports:
+            - getPendingSoftTears
           typeOnly: false
         - file: functions/src/continuum/soft-rope-split.ts
           imports:
@@ -10966,6 +11116,7 @@ modules:
         - SoftRopeSplit
         - RopeSeam
         - ropeSeams
+        - strandSides
         - splitSoftRope
         - restoreRopeSeam
     functions/src/continuum/soft-skin-query.ts:
@@ -11133,18 +11284,30 @@ modules:
             - SoftBody
             - SoftEdge
           typeOnly: true
-        - file: functions/src/continuum/soft-cell-split.ts
+        - file: functions/src/continuum/soft-rope-split.ts
           imports:
-            - cellSeams
+            - splitSoftRope
+            - strandSides
+            - SoftRopeSplit
+          typeOnly: false
+        - file: functions/src/continuum/soft-pending.ts
+          imports:
+            - checkPending
+            - ropeLimits
+            - getPendingSoftTears
+            - setPendingSoftTears
+            - SoftRopeFractureOptions
           typeOnly: false
         - file: functions/src/continuum/soft-fracture.ts
           imports:
             - fractureMinimum
+            - tensileBatch
             - tensilePartition
             - SoftFractureOptions
           typeOnly: false
         - file: functions/src/continuum/soft-cell-split.ts
           imports:
+            - cellSeams
             - openCellSeam
             - validateMesh
             - SoftCellSplit
@@ -12551,10 +12714,8 @@ modules:
       internalDependencies:
         - file: functions/src/collision/vector.ts
           imports:
-            - cross
             - dot
             - length
-            - sub
           typeOnly: false
         - file: functions/src/continuum/common.ts
           imports:
@@ -12563,9 +12724,13 @@ modules:
             - scalar
             - vector
           typeOnly: false
-        - file: functions/src/continuum/linear-tetra.ts
+        - file: functions/src/continuum/scalar-tetra.ts
           imports:
-            - linearTetra
+            - scalarMesh
+            - denseScalarMatrix
+            - scalarTensor
+            - addScalarBlock
+            - ScalarMatrix
           typeOnly: false
         - file: functions/src/continuum/sparse-solver.ts
           imports:
@@ -13181,6 +13346,8 @@ modules:
         - file: core/src/index.ts
           imports:
             - BODY_TYPES
+            - BodyHandle
+            - ContactManifold
             - JointRecord
             - JointHandle
             - World
@@ -13223,6 +13390,9 @@ modules:
         - file: functions/src/dynamics/solver.ts
           imports:
             - allocatedContacts
+            - responds
+            - retainedContactPatch
+            - ContactMaterial
             - JointResponse
             - Row
             - SolverBatch
@@ -13233,6 +13403,10 @@ modules:
           imports:
             - overflow
             - removeSerial
+          typeOnly: false
+        - file: functions/src/world/handles.ts
+          imports:
+            - requireSlot
           typeOnly: false
         - file: functions/src/box-contact-events.ts
           imports:
@@ -15713,6 +15887,13 @@ modules:
             - DistributedInertia
             - DruckerPragerOptions
             - DruckerPragerResponse
+            - Electrostatic
+            - ElectrostaticElectrode
+            - ElectrostaticElement
+            - ElectrostaticNode
+            - ElectrostaticOptions
+            - ElectrostaticReport
+            - ElectrostaticSurface
             - ElementStress
             - FinitePlastic
             - FinitePlasticElementResponse
@@ -15820,6 +16001,7 @@ modules:
             - SoftRecoveryOptions
             - SoftRecoveryReport
             - SoftRigidOverlapContact
+            - SoftRopeFractureOptions
             - SoftRopeSplit
             - SoftSkin
             - SoftSkinBuffers
@@ -15834,6 +16016,7 @@ modules:
             - SoftSurfaceContactOptions
             - SoftSurfaceLocation
             - SoftTear
+            - SoftTearRequest
             - Solid
             - SolidCorotation
             - SolidElementResponse
@@ -15846,6 +16029,7 @@ modules:
             - SparseAncfBeam
             - SparseAncfCable
             - SparseAncfShell
+            - SparseElectrostatic
             - SparseFinitePlastic
             - SparseFinitePlasticResponse
             - SparseFinitePlasticSolveResult
@@ -15963,6 +16147,7 @@ modules:
             - ancfShellPointLoad
             - ancfShellResponse
             - ancfShellResultant
+            - appliedElectrostaticCharge
             - applySoftSkinForce
             - applySoftSkinImpulse
             - attachSoftParticle
@@ -15982,6 +16167,7 @@ modules:
             - createAncfShell
             - createAncfShellCoupling
             - createContinuum
+            - createElectrostatic
             - createFinitePlastic
             - createFluid
             - createFluidCoupling
@@ -15997,6 +16183,7 @@ modules:
             - createSparseAncfBeam
             - createSparseAncfCable
             - createSparseAncfShell
+            - createSparseElectrostatic
             - createSparseFinitePlastic
             - createSparsePlanarBeam
             - createSparsePlastic
@@ -16017,6 +16204,9 @@ modules:
             - cutSoftBody
             - detachSoftParticle
             - discoverAncfCablePairs
+            - electrodeCapacitance
+            - electrostaticForces
+            - electrostaticResponse
             - elementStress
             - finitePlasticResponse
             - fluidTimeStep
@@ -16025,6 +16215,7 @@ modules:
             - frameForces
             - frameModes
             - frameSection
+            - getPendingSoftTears
             - getSoftClusterJointControl
             - getSoftClusterJointState
             - getSoftClusterShapeMatching
@@ -16056,6 +16247,7 @@ modules:
             - sampleSoftSkin
             - separateSoftPieces
             - serializeContinuum
+            - setPendingSoftTears
             - setSoftClusterJointLimits
             - setSoftClusterJointMotor
             - setSoftClusterMaterial
@@ -16100,6 +16292,7 @@ modules:
             - solveAncfBeam
             - solveAncfCable
             - solveAncfShell
+            - solveElectrostatic
             - solveFinitePlastic
             - solveFrame
             - solvePlanarBeam
@@ -16109,6 +16302,7 @@ modules:
             - solveSparseAncfBeam
             - solveSparseAncfCable
             - solveSparseAncfShell
+            - solveSparseElectrostatic
             - solveSparseFinitePlastic
             - solveSparsePlanarBeam
             - solveSparsePlastic
@@ -16397,6 +16591,11 @@ modules:
           imports:
             - AutomaticTransmissionOptions
             - AxleHalfShafts
+            - CVTPowertrainOptions
+            - CVTRange
+            - CVTState
+            - CVTTransmissionOptions
+            - CVTVehicleOptions
             - ConicalGearState
             - DifferentialLocks
             - DrivenAxleOptions
@@ -21223,6 +21422,12 @@ modules:
             - softRope
             - SoftMesh
           typeOnly: false
+        - file: functions/src/continuum/soft-pending.ts
+          imports:
+            - getPendingSoftTears
+            - setPendingSoftTears
+            - SoftTearRequest
+          typeOnly: false
         - file: functions/src/continuum/soft-cell-split.ts
           imports:
             - cellSeams
@@ -23020,7 +23225,11 @@ modules:
           typeOnly: false
       exports:
         - AutomaticTransmissionOptions
+        - CVTRange
+        - CVTTransmissionOptions
+        - CVTState
         - MappedPowertrainOptions
+        - CVTPowertrainOptions
         - PowertrainState
         - MappedPowertrain
         - PowertrainInput
@@ -23925,6 +24134,7 @@ modules:
             - previewPowertrain
             - setPowertrainState
             - AutomaticTransmissionOptions
+            - CVTTransmissionOptions
             - MappedPowertrain
             - PowertrainState
             - PowertrainTelemetry
@@ -24123,6 +24333,10 @@ modules:
         - file: functions/src/vehicle-powertrain.ts
           imports:
             - AutomaticTransmissionOptions
+            - CVTPowertrainOptions
+            - CVTRange
+            - CVTState
+            - CVTTransmissionOptions
             - MappedPowertrain
             - MappedPowertrainOptions
             - PowertrainInput
@@ -24327,6 +24541,7 @@ modules:
         - VehicleState
         - getVehicleState
         - setVehicleState
+        - CVTVehicleOptions
         - createVehicle
         - applyVehicle
     functions/src/wasm-bytes.ts:
@@ -25480,6 +25695,7 @@ modules:
           typeOnly: false
         - file: functions/src/dynamics/box-planar.ts
           imports:
+            - OrderedGraph
             - validatePlanar
           typeOnly: false
         - file: functions/src/dynamics/box-settings.ts
@@ -25516,6 +25732,7 @@ modules:
         - file: functions/src/dynamics/solver.ts
           imports:
             - prepareConstraints
+            - pairKey
             - allocatedContacts
             - recordBoxImpulses
             - normalizedRotation
@@ -25573,6 +25790,7 @@ modules:
         - beginBoxFrame
         - beginIslandStep
         - beginDetection
+        - refreshBoxContacts
         - beginStep
     functions/src/world/storage.ts:
       externalDependencies: []
@@ -27969,6 +28187,35 @@ modules:
             - deferredSweeps
           typeOnly: false
       exports: []
+    functions/tests/box-refresh.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - box2DJointEvents
+            - box3DJointEvents
+            - checksum
+            - createWasmStepper
+            - decodeBoxSnapshot
+            - getLinearVelocity
+            - getPosition
+            - inspectBoxRecording
+            - replayBoxCommands
+            - replayBoxRecording
+            - restore
+            - seekFrame
+            - snapshot
+            - step
+            - BoxFilterShape
+          typeOnly: false
+        - file: functions/tests/box-frame.ts
+          imports:
+            - commandsAfterFrame
+          typeOnly: false
+      exports: []
     functions/tests/box-removal.test.ts:
       externalDependencies:
         - bun:test
@@ -30093,6 +30340,50 @@ modules:
           imports:
             - sweepAndPrune
             - treePairs
+          typeOnly: false
+      exports: []
+    functions/tests/electrostatic-chrono.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createElectrostatic
+            - createSparseElectrostatic
+            - solveElectrostatic
+            - solveSparseElectrostatic
+            - appliedElectrostaticCharge
+            - electrodeCapacitance
+            - electrostaticForces
+            - electrostaticResponse
+            - ElectrostaticNode
+            - ElectrostaticElement
+            - ElectrostaticOptions
+          typeOnly: false
+      exports: []
+    functions/tests/electrostatic.test.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createElectrostatic
+            - createSparseElectrostatic
+            - solveElectrostatic
+            - solveSparseElectrostatic
+            - electrodeCapacitance
+            - electrostaticForces
+            - electrostaticResponse
+            - appliedElectrostaticCharge
+            - loadContinuum
+            - serializeContinuum
+            - SparseSolveError
+            - ElectrostaticOptions
           typeOnly: false
       exports: []
     functions/tests/endpoint-sweep.test.ts:
@@ -34740,6 +35031,8 @@ modules:
             - createWasmSoftStepper
             - stepSoftBodies
             - setSoftMaterial
+            - getPendingSoftTears
+            - setPendingSoftTears
             - snapshotScenario
             - restoreScenario
             - loadScenario
@@ -34804,6 +35097,32 @@ modules:
             - setPosition
             - fractureSoftCell
             - softPieces
+          typeOnly: false
+      exports: []
+    functions/tests/soft-pending.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createWasmSoftStepper
+            - stepSoftBodies
+            - createWorld
+            - addSoftBody
+            - softRope
+            - setPosition
+            - setLinearVelocity
+            - softPieces
+            - getPendingSoftTears
+            - setPendingSoftTears
+            - separateSoftPieces
+            - serializeScenario
+            - loadScenario
+            - snapshotScenario
+            - restoreScenario
+            - Scenario
           typeOnly: false
       exports: []
     functions/tests/soft-pieces.test.ts:
@@ -36657,6 +36976,34 @@ modules:
             - VehicleOptions
             - VehicleColumnOptions
             - LoadedScenario
+          typeOnly: false
+      exports: []
+    functions/tests/vehicle-cvt.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - advancePowertrain
+            - applyVehicle
+            - createMappedPowertrain
+            - createVehicle
+            - createWasmStepper
+            - getVehicleState
+            - loadScenario
+            - previewPowertrain
+            - restoreScenario
+            - serializeScenario
+            - setPowertrainState
+            - snapshotScenario
+            - step
+            - CVTTransmissionOptions
+            - CVTPowertrainOptions
+            - VehicleOptions
+            - LoadedScenario
+            - MappedPowertrainOptions
           typeOnly: false
       exports: []
     functions/tests/vehicle-driveline.test.ts:
@@ -39074,6 +39421,20 @@ modules:
             - sparsePlasticResponse
           typeOnly: false
       exports: []
+    examples/electrostatic.ts:
+      externalDependencies: []
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - loadContinuum
+            - solveSparseElectrostatic
+            - electrodeCapacitance
+            - electrostaticForces
+            - electrostaticResponse
+          typeOnly: false
+      exports: []
     examples/fiber-beam.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -40031,38 +40392,38 @@ modules:
       internalDependencies: []
       exports: []
 statistics:
-  totalTypeScriptFiles: 975
-  totalSourceFiles: 975
+  totalTypeScriptFiles: 984
+  totalSourceFiles: 984
   totalModules: 5
-  totalLinesOfCode: 236001
-  totalExports: 4124
+  totalLinesOfCode: 238226
+  totalExports: 4164
   entryRoots: 2
-  reachableFiles: 418
+  reachableFiles: 421
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
   runtimeCircularDeps: 1003
   typeOnlyCircularDeps: 1187
-  totalTypeOnlyImports: 661
+  totalTypeOnlyImports: 662
   noImporterFileCount: 6
   unusedExportsCount: 16
   circularDepsTruncated: true
   runtimeCyclicComponents: 4
   typeOnlyCyclicComponents: 20
   runtimeFilesInCycles: 41
-  typeOnlyFilesInCycles: 226
+  typeOnlyFilesInCycles: 227
   totalClasses: 31
-  totalInterfaces: 903
-  totalFunctions: 1831
+  totalInterfaces: 916
+  totalFunctions: 1851
   totalTypeGuards: 11
   totalEnums: 0
   totalConstants: 147
-  totalReExports: 1078
+  totalReExports: 1083
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 418
+  reachableCount: 421
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs

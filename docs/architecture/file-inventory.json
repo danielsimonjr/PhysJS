@@ -1,27 +1,27 @@
 {
-  "totalFiles": 975,
+  "totalFiles": 984,
   "byDisposition": {
-    "reachable": 416,
+    "reachable": 419,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 443,
+    "test": 448,
     "tool": 4,
     "config": 5,
     "bench": 0,
-    "example": 99
+    "example": 100
   },
   "byArea": {
-    "src": 424,
-    "tests": 443,
+    "src": 427,
+    "tests": 448,
     "config": 5,
-    "examples": 99,
+    "examples": 100,
     "tools": 4
   },
   "byPackage": {
-    "(root)": 116,
+    "(root)": 117,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 832
+    "@danielsimonjr/physjs": 840
   },
   "files": [
     {
@@ -506,6 +506,13 @@
       "area": "examples",
       "disposition": "example",
       "loc": 35
+    },
+    {
+      "file": "examples/electrostatic.ts",
+      "package": "(root)",
+      "area": "examples",
+      "disposition": "example",
+      "loc": 31
     },
     {
       "file": "examples/fiber-beam.ts",
@@ -1058,7 +1065,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 607
+      "loc": 616
     },
     {
       "file": "functions/src/box-joint-image.ts",
@@ -1142,7 +1149,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1906
+      "loc": 1916
     },
     {
       "file": "functions/src/box-safety.ts",
@@ -1831,6 +1838,13 @@
       "loc": 187
     },
     {
+      "file": "functions/src/continuum/electrostatic.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 485
+    },
+    {
       "file": "functions/src/continuum/finite-plastic.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
@@ -1891,7 +1905,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 384
+      "loc": 408
     },
     {
       "file": "functions/src/continuum/laminate.ts",
@@ -1990,6 +2004,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 389
+    },
+    {
+      "file": "functions/src/continuum/scalar-tetra.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 125
     },
     {
       "file": "functions/src/continuum/section-differential.ts",
@@ -2192,7 +2213,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 154
+      "loc": 209
     },
     {
       "file": "functions/src/continuum/soft-match-set.ts",
@@ -2237,11 +2258,18 @@
       "loc": 51
     },
     {
+      "file": "functions/src/continuum/soft-pending.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 71
+    },
+    {
       "file": "functions/src/continuum/soft-pieces.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 88
+      "loc": 91
     },
     {
       "file": "functions/src/continuum/soft-plastic.ts",
@@ -2290,7 +2318,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 607
+      "loc": 675
     },
     {
       "file": "functions/src/continuum/soft-surface.ts",
@@ -2423,7 +2451,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 529
+      "loc": 455
     },
     {
       "file": "functions/src/continuum/thermoelastic.ts",
@@ -2500,7 +2528,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 685
+      "loc": 744
     },
     {
       "file": "functions/src/dynamics/box-settings.ts",
@@ -3228,7 +3256,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 435
+      "loc": 446
     },
     {
       "file": "functions/src/soft-separation.ts",
@@ -3452,7 +3480,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 343
+      "loc": 462
     },
     {
       "file": "functions/src/vehicle-shafts.ts",
@@ -3536,7 +3564,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1656
+      "loc": 1679
     },
     {
       "file": "functions/src/wasm-bytes.ts",
@@ -3683,7 +3711,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 486
+      "loc": 513
     },
     {
       "file": "functions/src/world/storage.ts",
@@ -4288,6 +4316,13 @@
       "loc": 174
     },
     {
+      "file": "functions/tests/box-refresh.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 273
+    },
+    {
       "file": "functions/tests/box-removal.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -4776,6 +4811,20 @@
       "area": "tests",
       "disposition": "test",
       "loc": 190
+    },
+    {
+      "file": "functions/tests/electrostatic-chrono.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 164
+    },
+    {
+      "file": "functions/tests/electrostatic.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 241
     },
     {
       "file": "functions/tests/endpoint-sweep.test.ts",
@@ -6007,7 +6056,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 216
+      "loc": 305
     },
     {
       "file": "functions/tests/soft-matching.test.ts",
@@ -6022,6 +6071,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 168
+    },
+    {
+      "file": "functions/tests/soft-pending.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 144
     },
     {
       "file": "functions/tests/soft-pieces.test.ts",
@@ -6463,6 +6519,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 263
+    },
+    {
+      "file": "functions/tests/vehicle-cvt.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 268
     },
     {
       "file": "functions/tests/vehicle-driveline.test.ts",

@@ -121,9 +121,15 @@ export function fractureGroups(s: SoftBody, seeds: readonly number[]) {
   return [kept.concat(remaining).sort((a, b) => a - b), ...reached];
 }
 
-export function transferSoftPieces(s: SoftBody, groups: number[][], sortByMass = true) {
+export function transferSoftPieces(
+  s: SoftBody,
+  groups: number[][],
+  sortByMass = true,
+  moving?: ReadonlySet<import('./soft-cluster').SoftCluster>
+) {
   if (groups.length < 2) return [];
-  if (proxies.get(s)?.size) throw new RangeError('remove cluster proxies before renumbering');
+  for (const cluster of proxies.get(s)?.keys() ?? [])
+    if (!moving?.has(cluster)) throw new RangeError('remove cluster proxies before renumbering');
   if (getPendingSoftTears(s))
     throw new RangeError('consume or cancel pending tears before renumbering');
   const mass = (ids: number[]) => ids.reduce((m, i) => m + s.masses[i]!, 0);

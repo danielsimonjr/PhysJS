@@ -11,6 +11,7 @@ import {
   setLinearVelocity,
   setAngularVelocity,
 } from '../world/bodies';
+import { getColliderPose, setColliderPoses } from '../world/colliders';
 import { requireSlot } from '../world/handles';
 import type { SoftBody } from './soft-body';
 import type { SoftCluster } from './soft-cluster';
@@ -43,6 +44,13 @@ function sync(cluster: SoftCluster, h: BodyHandle, state: Motion) {
 // Scenario proxies borrow an authored instance so its shape and joint
 // names continue to resolve on restart. A borrowed instance outlives its binding.
 export function bindScenarioProxy(cluster: SoftCluster, h: BodyHandle) {
+  checkProxy(cluster, h);
+  sync(cluster, h, mobileCluster(cluster));
+  register(cluster, h);
+  borrowed.add(cluster);
+}
+
+function checkProxy(cluster: SoftCluster, h: BodyHandle) {
   const { body } = cluster;
   if (
     getBodyType(body.world, h) !== 'kinematic-velocity' ||
@@ -50,11 +58,56 @@ export function bindScenarioProxy(cluster: SoftCluster, h: BodyHandle) {
     body.world.locks?.has(h)
   )
     throw new RangeError('expected enabled kinematic velocity proxy');
-  sync(cluster, h, mobileCluster(cluster));
+}
+
+function register(cluster: SoftCluster, h: BodyHandle) {
+  const { body } = cluster;
   const entries = records.get(body) ?? new Map<SoftCluster, BodyHandle>();
   entries.set(cluster, h);
   records.set(body, entries);
-  borrowed.add(cluster);
+}
+
+// The rigid world has already been restored. Register only, leaving all
+// poses, velocities, event buffers and cached impulses as restored.
+export function restoreGeneratedProxy(cluster: SoftCluster, h: BodyHandle) {
+  checkProxy(cluster, h);
+  register(cluster, h);
+}
+
+export function canTransferProxy(cluster: SoftCluster) {
+  const h = getSoftClusterProxy(cluster);
+  if (h === undefined) return !records.get(cluster.body)?.has(cluster);
+  const { world } = cluster.body;
+  // An ordinary joint needs an endpoint transfer. A chain or a packed
+  // voxel collider requires an edit of its parent, not an individual child.
+  for (const j of world.joints.byHandle.values()) if (j.bodyA === h || j.bodyB === h) return false;
+  for (const c of world.colliders.chains?.byHandle.values() ?? []) if (c.body === h) return false;
+  for (const c of world.colliders.byHandle.values()) if (c.body === h && c.voxel) return false;
+  return true;
+}
+
+/** Preserve the old world poses and the original handle even if the
+ * heaviest selection moves to a different body. Fragments start empty. */
+export function prepareProxyTransfer(old: SoftCluster, restoring: boolean) {
+  const h = getSoftClusterProxy(old);
+  if (h === undefined) return;
+  const { world } = old.body;
+  const poses = restoring
+    ? []
+    : [...world.colliders.byHandle].flatMap(([handle, c]) => {
+        if (c.body !== h) return [];
+        const { position, rotation } = getColliderPose(world, handle);
+        return [{ handle, position, rotation }];
+      });
+  return (next: SoftCluster) => {
+    records.get(old.body)!.delete(old);
+    if (borrowed.delete(old)) borrowed.add(next);
+    register(next, h);
+    if (!restoring) {
+      syncSoftClusterProxy(next);
+      if (poses.length) setColliderPoses(world, poses);
+    }
+  };
 }
 
 /** Add a massless world handle for the cluster. Advance its lattice with the soft stepper. */
@@ -70,9 +123,7 @@ export function addSoftClusterProxy(cluster: SoftCluster) {
     removeBody(body.world, h);
     throw error;
   }
-  const entries = records.get(body) ?? new Map<SoftCluster, BodyHandle>();
-  entries.set(cluster, h);
-  records.set(body, entries);
+  register(cluster, h);
   return h;
 }
 

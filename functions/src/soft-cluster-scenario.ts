@@ -46,7 +46,13 @@ import {
   type SoftClusterJoint,
   type SoftClusterJointOptions,
 } from './continuum/soft-cluster-joint';
-import { getSoftClusterProxy } from './continuum/soft-cluster-proxy';
+import {
+  addSoftClusterProxy,
+  canTransferProxy,
+  getSoftClusterProxy,
+  prepareProxyTransfer,
+  restoreGeneratedProxy,
+} from './continuum/soft-cluster-proxy';
 import type { LoadedScenario } from './scenario';
 import { requireRecord } from './world/validate';
 
@@ -78,6 +84,8 @@ export interface ScenarioSoftCluster {
 }
 
 interface Binding {
+  proxy?: boolean;
+  generated?: boolean;
   id: string;
   owner: string;
   definition: string;
@@ -96,10 +104,19 @@ export interface ScenarioClusterPiece {
   readonly particles: readonly number[];
 }
 
-export function mayTransferClusters(scene: LoadedScenario, body: SoftBody, jointFrames = false) {
+export function mayTransferClusters(
+  scene: LoadedScenario,
+  body: SoftBody,
+  jointFrames = false,
+  restoring = false
+) {
   for (const cluster of scene.softClusters.values()) {
     if (cluster.body !== body) continue;
-    if (getSoftClusterProxy(cluster) !== undefined) return false;
+    if (
+      (!restoring && !canTransferProxy(cluster)) ||
+      (getSoftClusterProxy(cluster) !== undefined && !bindings.get(cluster)?.proxy)
+    )
+      return false;
     if (softClusterMeshes(cluster).length !== bindings.get(cluster)?.indices.size) return false;
     for (const joint of scene.softClusterJoints.values())
       if (joint.cluster === cluster || joint.target === cluster) {
@@ -298,7 +315,16 @@ export function planClusterTransfer(
         return row;
       }
     );
-    return [{ old, binding, spring, pieces, inputs } as const];
+    return [
+      {
+        old,
+        binding,
+        spring,
+        pieces,
+        inputs,
+        transfer: prepareProxyTransfer(old, saved !== undefined),
+      } as const,
+    ];
   });
   if (removed !== undefined && JSON.stringify(removed) !== JSON.stringify(dropped))
     throw new RangeError('invalid removed mesh binding');
@@ -306,12 +332,13 @@ export function planClusterTransfer(
   if (!moves) return null;
   const applyJoints = prepareJointTransfers(scene, moves);
   return {
+    moving: new Set(assignments.filter((a) => a.transfer).map((a) => a.old)),
     moves,
     dropped,
     rebind(parts: SoftPiece[]) {
       const list = children.get(scene) ?? [];
       const byName = new Map(owners.map((id, i) => [id, parts[i]!]));
-      for (const { old, binding, spring, pieces, inputs } of assignments) {
+      for (const { old, binding, spring, pieces, inputs, transfer } of assignments) {
         const destinations = pieces.map(({ owner, particles }) => {
           const piece = byName.get(owner)!;
           const cluster = addSoftCluster(piece.body, particles, old.frame);
@@ -319,11 +346,20 @@ export function planClusterTransfer(
           return { cluster, piece };
         });
         const meshes = transferMeshes(inputs, binding.indices, destinations, copies);
+        transfer?.(destinations[0]!.cluster);
         removeSoftCluster(old);
         for (const [k, { source, id, owner }] of pieces.entries()) {
           const { cluster } = destinations[k]!;
           const definition = source === id ? binding.definition : JSON.stringify(id);
-          bindings.set(cluster, { id, owner, definition, indices: meshes[k]! });
+          const generated = !!binding.proxy && (source !== id || !!binding.generated);
+          if (generated && source !== id && saved === undefined) addSoftClusterProxy(cluster);
+          bindings.set(cluster, {
+            id,
+            owner,
+            definition,
+            indices: meshes[k]!,
+            ...(binding.proxy && { proxy: true, generated }),
+          });
           if (id !== source) list.push(id);
           if (scene.softClusters instanceof Map) scene.softClusters.set(id, cluster);
         }
@@ -365,6 +401,7 @@ export function instantiateSoftCluster(
   if (spec.pinned !== undefined) setSoftClusterPinned(cluster, spec.pinned);
   if (spec.target !== undefined) fields('cluster target', spec.target, ['position', 'rotation']);
   bindings.set(cluster, {
+    ...(spec.proxy !== undefined && { proxy: true }),
     id: spec.id,
     owner: spec.body,
     definition: JSON.stringify(spec),
@@ -402,6 +439,7 @@ export function getScenarioSoftClusterMesh(
 
 type MeshState = 'enabled' | 'disabled' | 'removed';
 interface History {
+  readonly generatedProxy?: BodyHandle;
   readonly shapeMatching?: SoftSpring | false;
   readonly body: string;
   readonly particles: readonly number[];
@@ -418,8 +456,11 @@ export function packSoftClusters(scene: LoadedScenario) {
   for (const [id, cluster] of scene.softClusters) {
     const { binding, slots } = named(scene, id);
     const proxy = specs[states.size]?.proxy;
+    const handle = getSoftClusterProxy(cluster);
     if (
-      getSoftClusterProxy(cluster) !== (proxy === undefined ? undefined : scene.bodies.get(proxy))
+      binding.generated
+        ? handle === undefined
+        : handle !== (proxy === undefined ? undefined : scene.bodies.get(proxy))
     )
       throw new RangeError('checkpoint soft cluster proxy changed');
     // Stable order matters for the contact report's cluster and mesh indices.
@@ -437,6 +478,7 @@ export function packSoftClusters(scene: LoadedScenario) {
       meshes.push({ id: name, state: !mesh ? 'removed' : mesh.enabled ? 'enabled' : 'disabled' });
     }
     states.set(id, {
+      ...(binding.generated && handle !== undefined && { generatedProxy: handle }),
       body: binding.owner,
       particles: cluster.particles,
       shapeMatching: getSoftClusterShapeMatching(cluster),
@@ -452,6 +494,8 @@ export function unpackSoftClusters(scene: LoadedScenario, states?: Map<string, H
   if (!(states instanceof Map) || states.size !== scene.softClusters.size)
     throw new RangeError('invalid soft cluster count');
   const order = states.keys();
+  const claimed = new Set(scene.bodies.values());
+  for (const body of scene.softBodies.values()) for (const h of body.particles) claimed.add(h);
   for (const [id, cluster] of scene.softClusters) {
     if (order.next().value !== id) throw new RangeError('invalid soft cluster order');
     const { binding, slots } = named(scene, id);
@@ -466,7 +510,20 @@ export function unpackSoftClusters(scene: LoadedScenario, states?: Map<string, H
       data.meshes.length !== slots.length
     )
       throw new RangeError('invalid soft cluster binding');
-    fields('checkpoint cluster', data, ['body', 'particles', 'meshes', 'shapeMatching']);
+    fields('checkpoint cluster', data, [
+      'body',
+      'particles',
+      'meshes',
+      'shapeMatching',
+      'generatedProxy',
+    ]);
+    if (binding.generated) {
+      const h = data.generatedProxy;
+      if (h === undefined || claimed.has(h)) throw new RangeError('invalid generated proxy');
+      restoreGeneratedProxy(cluster, h);
+      claimed.add(h);
+    } else if (data.generatedProxy !== undefined)
+      throw new RangeError('unexpected generated proxy');
     if (data.shapeMatching !== undefined) setSoftClusterShapeMatching(cluster, data.shapeMatching);
     for (const [name, index] of binding.indices) {
       const entry = data.meshes[index];

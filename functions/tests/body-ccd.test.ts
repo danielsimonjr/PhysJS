@@ -11,6 +11,7 @@ import {
   checksum,
   getPosition,
   getLinearVelocity,
+  SolverFlags,
   setBodySolverOptions,
   findContacts,
   restoreScenario,
@@ -173,4 +174,41 @@ instances:
   }
   expect(() => stepContinuous(w, dt, { onlyEnabled: 1 as unknown as boolean })).toThrow();
   expect(checksum(w)).toBe(initial);
+});
+
+it('keeps an unrelated overlap correction independent of a short impact slice', () => {
+  for (const dims of [2, 3] as const)
+    for (const advance of [step, createWasmStepper()]) {
+      for (const substeps of [1, 2]) {
+        const w = createWorld({
+          dims,
+          gravity: vec(dims, 0),
+          solver: { contactMargin: 0, slop: 0.005, baumgarte: 0.2 },
+        });
+        const wall = addBody(w, { type: 'static' });
+        addCollider(w, wall, {
+          shape:
+            dims === 2
+              ? { type: 'rectangle', halfExtents: [0.02, 2] }
+              : { type: 'box', halfExtents: [0.02, 2, 2] },
+          density: 1,
+        });
+        const overlap = shot(w, -0.09, 0, 1);
+        const bullet = shot(w, -0.120001, 400, -1);
+        setBodySolverOptions(w, bullet, { ccdEnabled: true });
+        const count = stepContinuous(w, dt, {
+          advance,
+          substeps,
+          onlyEnabled: true,
+          filterContactPair: () => SolverFlags.COMPUTE_IMPULSE,
+        });
+        expect(count).toBeGreaterThan(substeps);
+        // A 1 µm gap at 400 m/s causes a 2.5 ns first slice.
+        const correction = (0.2 * (0.03 - 0.005)) / (dt / substeps);
+        expect(getLinearVelocity(w, overlap)[0]).toBeCloseTo(-correction, 8);
+        expect(getPosition(w, overlap)[0]).toBeCloseTo(-0.09 - correction * dt, 8);
+        expect(getPosition(w, bullet)[0]).toBeCloseTo(-0.12, 7);
+        expect(Math.abs(getLinearVelocity(w, bullet)[0]!)).toBeLessThan(1e-6);
+      }
+    }
 });

@@ -1340,13 +1340,14 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   );
   const advance = options.advance ?? step;
   const patches = world.dims === 3 ? boxPatchMixer(shapeFilters, surfaces, mixed) : undefined;
-  const substep: typeof step = (destination, dt) => {
+  const substep: typeof step = (destination, dt, timing) => {
     if (destination === world && (contacts || mixed)) {
       transitions?.prepare(afterFrame + 1);
       events.prepare(afterFrame + 1, mixed);
     }
     if (!mixed || passes === 1) masses.inertia.beforeSubstep(destination, dt);
     advance(destination, dt, {
+      ...timing,
       ...control.hooks(options.useContactDefaults, mixed ? passes : undefined),
       ...(boxTurn && {
         [normalizedRotation]: { maxSpeed: Math.PI / (4 * frameDuration), fastRotation },

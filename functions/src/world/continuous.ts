@@ -17,7 +17,7 @@ import { groupsMatch, aabbOverlap } from '../collision/broadphase';
 import { targetRotationAt } from './targets';
 import { bodyPose, colliderPose, pointToWorld, type Pose } from '../collision/pose';
 import { colliderProxy } from '../collision/contacts';
-import { add, length, scale, sub, neg } from '../collision/vector';
+import { add, length, scale, sub, neg, cross } from '../collision/vector';
 import { hasVoxelLinks } from '../collision/voxel-contact';
 import { contactFaces, acceptSurfaceContact } from '../collision/surface-contact';
 import { contactPadding, pairSkin } from '../collision/skin';
@@ -31,6 +31,7 @@ import {
   sample,
   type Motion,
 } from '../collision/rigid-sweep';
+import { recoveryPeriod } from '../dynamics/solver';
 import { worldInverseInertia } from '../dynamics/sample';
 import { positionModel } from '../dynamics/integrators';
 import { acceptsBodyTypes, filterPair, type PairHooks } from '../collision/interaction';
@@ -174,6 +175,24 @@ function contactRadius(shape: ColliderRecord['shape']): number {
     default:
       return 0;
   }
+}
+
+// A triangular surface has no thickness. For a contact already carrying a
+// normal impulse, bound the possible advance both by the solid's inner
+// radius (crossing the plane) and the facet's inradius (sliding off an
+// edge). A pair of surfaces still requires full refinement.
+function pairRadius(a: ColliderRecord['shape'], b: ColliderRecord['shape']) {
+  const face = a.type === 'triangle' ? a : b.type === 'triangle' ? b : undefined;
+  if (!face) return Math.min(contactRadius(a), contactRadius(b));
+  const solid = contactRadius(face === a ? b : a);
+  if (!solid) return 0;
+  const x = Array.from(face.vertices[0]),
+    y = Array.from(face.vertices[1]),
+    z = Array.from(face.vertices[2]);
+  const u = sub(y, x),
+    v = sub(z, x);
+  const perimeter = length(u) + length(v) + length(sub(z, y));
+  return Math.min(solid, length(cross(u, v)) / perimeter);
 }
 
 /** Sweep actual solved displacements, including any rebound or joint impulse. */
@@ -339,7 +358,7 @@ export function firstImpact(
           const remainingTravel = (fraction - hit.fraction) * travel;
           if (
             trial.solver.cache.get(key)?.some((p) => p.normal > 0) &&
-            remainingTravel < Math.min(contactRadius(a.c.shape), contactRadius(b.c.shape)) / 16
+            remainingTravel < pairRadius(a.c.shape, b.c.shape) / 16
           )
             continue;
         }
@@ -371,7 +390,7 @@ export function stepContinuous(world: World, dt: number, options: ContinuousOpti
     dt,
     {
       ...options,
-      advance: (w, h) => advance(w, h, options),
+      advance: (w, h, timing) => advance(w, h, { ...options, ...timing }),
     },
     (_a, _b, _ma, _mb, ha, hb) => filterPair(world, options, ha, hb) === SolverFlags.COMPUTE_IMPULSE
   );
@@ -393,10 +412,12 @@ export function stepSelected(
   const sweepPairs =
     !onlyEnabled || [...(world.solver.bodyOptions?.values() ?? [])].some((o) => o.ccdEnabled);
   const hints = recording ?? sweepPass(options.simplexCache, world.dims === 2);
+  const period = dt / (options.substeps ?? 1);
   const count = continuousSlices(world, dt, options, (slice, _offset, _final, retry) => {
+    const timing = slice < period ? { [recoveryPeriod]: period } : undefined;
     if (sweepPairs && world.colliders.byHandle.size > 1) {
       const trial = structuredClone(world);
-      advance(trial, slice);
+      advance(trial, slice, timing);
       const fraction = firstImpact(
         world,
         trial,
@@ -411,7 +432,7 @@ export function stepSelected(
       );
       if (fraction < 1) return fraction;
     }
-    advance(world, slice);
+    advance(world, slice, timing);
     return 1;
   });
   if (!recording) hints?.finish();
@@ -488,7 +509,10 @@ export function continuousSlices(
           interpolate(world, slice);
           const fraction = attempt(slice, dt - remaining, slice === remaining, retry);
           if (fraction === 1) break;
-          slice *= fraction;
+          // A speculative solve can make the TOI approach the end of
+          // each shorter trial asymptotically. Bisect a stalled retry
+          // and sweep it again, retaining the same convergence threshold.
+          slice *= retry >= 6 && fraction > 0.95 ? 0.5 : fraction;
         }
         remaining = slice === window ? boundary : remaining - slice;
       }

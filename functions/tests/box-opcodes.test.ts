@@ -27,7 +27,17 @@ for (const dims of [2, 3] as const) {
         const { frames } = inspectBoxRecording(bytes);
         // This native snapshot starts with sleeping kinematics in a
         // non-awake solver set, which requires island restoration.
-        const mode = filename.startsWith('island-sleep-4.') ? { sleepOrder: 'box' as const } : {};
+        // The simultaneous rotating triangles exercise native deferred
+        // impacts. Check the whole frame with its original solve order.
+        const mode = filename.startsWith('island-sleep-4.')
+          ? { sleepOrder: 'box' as const }
+          : dims === 3 && filename.startsWith('edge-impact-')
+            ? {
+                constraintOrder: 'box' as const,
+                sweepOrder: 'box' as const,
+                toiRefinement: 'box' as const,
+              }
+            : {};
         const options = { ...mode, capacity: frames + 1 };
         const ts = replayBoxRecording(bytes, options);
         const simd = replayBoxRecording(bytes, { ...options, advance: wasm });

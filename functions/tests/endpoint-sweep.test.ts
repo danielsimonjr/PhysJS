@@ -314,3 +314,73 @@ it('follows a rotating support face through a one-micrometre grazing pass', () =
     expect(Math.abs(hit!.separation)).toBeLessThan(1e-9);
   }
 });
+
+it('crosses hundreds of free revolutions without losing the first impact', () => {
+  const turns = 512;
+  const rotor = {
+    shape: { type: 'capsule2d', halfHeight: 1, radius: 0.1 },
+    angularDisplacement: [turns * 2 * Math.PI],
+  } as const;
+  const ball = {
+    shape: { type: 'circle', radius: 0.2 },
+    position: [0, 2.8],
+    displacement: [0, -2],
+  } as const;
+  // The centres are 1.3 m apart after 384 turns. The tip faces the
+  // approaching ball then, and no orientation reaches the ball sooner.
+  for (const [a, b] of [
+    [rotor, ball],
+    [ball, rotor],
+  ] as const) {
+    expect(timeOfImpact(a, b, { maxFraction: 0.749 })).toBeUndefined();
+    expect(timeOfImpact(a, b)!.fraction).toBeCloseTo(0.75, 7);
+  }
+  expect(timeOfImpact(rotor, { ...ball, displacement: [0, 1] })).toBeUndefined();
+});
+
+it('follows two rotating edges through a near miss and a later impact', () => {
+  // Isolated from the immediate-response replay of edge-impact-1.b3rec.
+  // Replace its rectangular convex hull with the equivalent analytic box.
+  const triangle = {
+    shape: {
+      type: 'triangle',
+      vertices: [
+        [0, 0.15666666626930237, -0.4266666571299235],
+        [0, -0.31333333253860474, 0.21333332856496173],
+        [0, 0.15666666626930237, 0.21333332856496173],
+      ],
+    },
+    position: [0.12355707832038124, 9.305729007617847, 0.10254553531414048],
+    rotation: [
+      0.9881461014186863, -0.014000216937837937, -0.06156621111326635, -0.13993168985580676,
+    ],
+    pivot: [0.048926376614966904, 9, 0],
+    displacement: [0.031073621596893752, 0, 0],
+    angularDisplacement: [0, 0, -0.06214724319378751],
+  } as const;
+  const box = {
+    shape: {
+      type: 'box',
+      halfExtents: [0.21500000357627874, 0.08500000089406969, 0.12999999523162842],
+    },
+    position: [-0.08888151848475549, 9.290539307194129, 0.269932191828434],
+    rotation: [
+      0.9173093074859059, -0.0006868396877246295, -0.0007851047283122123, 0.398174015050627,
+    ],
+    pivot: [-0.08888151848475549, 9.290539307194129, 0.269932191828434],
+    displacement: [0.2848264805816272, -0.12189439963162663, -0.05540100582560842],
+    angularDisplacement: [-0.3527807316485584, -0.7342856826654574, 1.4250134891103148],
+  } as const;
+  // Independent 13-axis projection brackets the crossing between
+  // 0.21415783817078063 and 0.21415783817078066.
+  expect(shapeDistance(triangle, box).separation).toBeCloseTo(2.36381315638e-6, 11);
+  for (const [a, b] of [
+    [triangle, box],
+    [box, triangle],
+  ] as const) {
+    expect(timeOfImpact(a, b, { maxFraction: 0.21 })).toBeUndefined();
+    const hit = timeOfImpact(a, b)!;
+    expect(Math.abs(hit.fraction - 0.21415783817078065)).toBeLessThan(5e-8);
+    expect(Math.abs(hit.separation)).toBeLessThan(1e-9);
+  }
+});

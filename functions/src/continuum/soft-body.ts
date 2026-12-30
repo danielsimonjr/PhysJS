@@ -48,6 +48,10 @@ export interface SoftMaterial {
   readonly plasticYield?: number;
   readonly plasticCreep?: number;
   readonly plasticMax?: number;
+  /** Restrict permanent changes to tensile or compressive strain. */
+  readonly plasticFlow?: 'both' | 'compression' | 'tension';
+  /** Exponential relaxation of final strain or Rapier's rate-limited initial return. */
+  readonly plasticModel?: 'exponential' | 'rapier';
 }
 
 /** Particle and constraint inputs for a soft body. */
@@ -94,6 +98,8 @@ export interface SoftEdge {
   stress: number;
   /** Last signed impulse in N s, positive for tension. */
   impulse: number;
+  /** Impulse after the plastic rest-length correction, in N s. */
+  retainedImpulse: number;
   active: boolean;
 }
 
@@ -154,6 +160,8 @@ function material(input: SoftMaterial): Required<SoftMaterial> {
     'plasticYield',
     'plasticCreep',
     'plasticMax',
+    'plasticFlow',
+    'plasticModel',
   ]);
   const {
     edgeHertz = 30,
@@ -168,6 +176,8 @@ function material(input: SoftMaterial): Required<SoftMaterial> {
     plasticYield = 0,
     plasticCreep = 0,
     plasticMax = 1,
+    plasticFlow = 'both',
+    plasticModel = 'exponential',
   } = input;
   const m = {
     edgeHertz,
@@ -184,7 +194,17 @@ function material(input: SoftMaterial): Required<SoftMaterial> {
   for (const [name, value] of Object.entries(m)) scalar(name, value, 'nonNegative');
   if (tearSampling !== 'end' && tearSampling !== 'rapier')
     throw new RangeError('invalid tear sampling');
-  return { ...m, tearSampling, tensionOnly: bool('tensionOnly', tensionOnly) };
+  if (plasticFlow !== 'both' && plasticFlow !== 'compression' && plasticFlow !== 'tension')
+    throw new RangeError('invalid plastic flow');
+  if (plasticModel !== 'exponential' && plasticModel !== 'rapier')
+    throw new RangeError('invalid plastic model');
+  return {
+    ...m,
+    tearSampling,
+    plasticFlow,
+    plasticModel,
+    tensionOnly: bool('tensionOnly', tensionOnly),
+  };
 }
 
 /** Change whole-body shape matching without resetting the rest pose. */
@@ -353,6 +373,7 @@ export function addSoftBody(world: World, options: SoftBodyOptions): SoftBody {
       tearResistance: 1,
       stress: 0,
       impulse: 0,
+      retainedImpulse: 0,
       active: true,
     });
   }
@@ -543,6 +564,13 @@ export function softState(s: SoftBody) {
     if (cell.active && simplex(cell.nodes.map((j) => positions[j]!)).value <= 0)
       invertedCells.push(i);
   return { positions, velocities, mass, center, volume, invertedCells };
+}
+
+/** Signed relative permanent change of a spring's authored length. */
+export function softEdgePlasticStrain(s: SoftBody, i: number) {
+  if (!Number.isInteger(i) || !s.edges[i]) throw new RangeError('invalid soft edge');
+  const e = s.edges[i]!;
+  return e.restLength / e.originalLength - 1;
 }
 
 /** Restore the original rest geometry of the constraints. */

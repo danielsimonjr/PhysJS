@@ -213,6 +213,7 @@ interface SoftHistory {
   readonly edges: {
     rest: number;
     impulse: number;
+    retainedImpulse?: number;
     hertz?: number;
     dampingRatio?: number;
     tearResistance?: number;
@@ -261,6 +262,7 @@ export function packSoftBodies(world: World, bodies: SoftBindings): Map<string, 
       edges: s.edges.map((e) => ({
         rest: e.restLength,
         impulse: e.impulse,
+        ...(e.retainedImpulse !== e.impulse && { retainedImpulse: e.retainedImpulse }),
         active: e.active,
         ...(e.hertz !== null && { hertz: e.hertz }),
         ...(e.dampingRatio !== null && { dampingRatio: e.dampingRatio }),
@@ -309,6 +311,9 @@ export function unpackSoftBodies(
         !Number.isFinite(edge.rest) ||
         edge.rest <= 0 ||
         !Number.isFinite(edge.impulse) ||
+        (edge.retainedImpulse !== undefined &&
+          (!Number.isFinite(edge.retainedImpulse) ||
+            (!edge.active && edge.retainedImpulse !== 0))) ||
         typeof edge.active !== 'boolean' ||
         (!edge.active && edge.impulse !== 0)
       )
@@ -324,6 +329,7 @@ export function unpackSoftBodies(
         edge.stress === undefined ? 0 : scalar('stress', edge.stress, 'nonNegative');
       s.edges[i]!.restLength = edge.rest;
       s.edges[i]!.impulse = edge.impulse;
+      s.edges[i]!.retainedImpulse = edge.retainedImpulse ?? edge.impulse;
       if (!edge.active) removed.push(i);
     }
     // Cuts are monotone. Rebuild cells, exposed faces and the reference volume

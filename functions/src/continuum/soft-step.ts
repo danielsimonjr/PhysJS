@@ -181,7 +181,7 @@ function schedule(s: SoftBody): SoftEdge[] {
   return edges;
 }
 
-type InitialLoad = { strain: number; impulse: number };
+type InitialLoad = { length: number; impulse: number };
 function assemble(
   s: SoftBody,
   nodes: Particle[],
@@ -195,9 +195,10 @@ function assemble(
       b = nodes[edge.b]!;
     const d = sub(b.position, a.position),
       l = length(d);
-    if (m.tearSampling === 'rapier' && !edge.bend)
-      initial.set(edge, { strain: l / edge.restLength - 1, impulse: edge.impulse });
+    if ((m.tearSampling === 'rapier' || m.plasticModel === 'rapier') && !edge.bend)
+      initial.set(edge, { length: l, impulse: edge.retainedImpulse });
     edge.impulse = 0;
+    edge.retainedImpulse = 0;
     const axis = l
       ? d.map((x) => x / l)
       : sub(s.rest[edge.b]!, s.rest[edge.a]!).map((x) => x / edge.originalLength);
@@ -247,6 +248,29 @@ function assemble(
   }
 }
 
+function relaxEdge(e: SoftEdge, m: SoftBody['material'], dt: number, current: number) {
+  if (!m.plasticYield || !m.plasticCreep) return;
+  const rest = e.restLength;
+  const strain = current / rest - 1;
+  if (Math.abs(strain) <= m.plasticYield) return;
+  if (strain < 0 ? m.tensionOnly || m.plasticFlow === 'tension' : m.plasticFlow === 'compression')
+    return;
+  const signedYield = Math.sign(strain) * m.plasticYield;
+  const rate = dt * m.plasticCreep;
+  // Under compression the yield surface can only be reached for yield < 1.
+  const increment =
+    m.plasticModel === 'rapier'
+      ? (current / (1 + signedYield) - rest) * Math.min(1, rate)
+      : (strain - signedYield) * rest * -Math.expm1(-rate);
+  const min = e.originalLength * Math.max(1e-9, 1 - m.plasticMax);
+  const max = e.originalLength * (1 + m.plasticMax);
+  e.restLength = Math.min(max, Math.max(min, rest + increment));
+  // The already applied impulse controls momentum. Rapier scales its stored
+  // impulse by the fraction of the original extension left after yielding.
+  if (m.plasticModel === 'rapier' && current !== rest)
+    e.retainedImpulse = e.impulse * ((current - e.restLength) / (current - rest));
+}
+
 function finishMaterial(
   s: SoftBody,
   body: number,
@@ -264,9 +288,9 @@ function finishMaterial(
     report.maxStrain = Math.max(report.maxStrain, strain);
     // Rapier samples strain before integration and holds the larger of
     // the preceding and current tensile impulses for one step.
-    const start = initial.get(e);
+    const start = m.tearSampling === 'rapier' ? initial.get(e) : undefined;
     const load = Math.max(0, e.impulse, start?.impulse ?? 0) / dt;
-    const extension = Math.max(0, start?.strain ?? strain);
+    const extension = Math.max(0, start ? start.length / e.originalLength - 1 : strain);
     const stress =
       Math.max(m.tearStrain ? extension / m.tearStrain : 0, m.tearForce ? load / m.tearForce : 0) /
       e.tearResistance;
@@ -276,20 +300,7 @@ function finishMaterial(
       : stress;
     if (e.stress > 1) {
       torn.push(i);
-    } else if (
-      m.plasticYield &&
-      m.plasticCreep &&
-      Math.abs(strain) > m.plasticYield &&
-      (!m.tensionOnly || strain > 0)
-    ) {
-      // Flow toward the nearest point on the elastic interval, capped relative
-      // to the authored length, and never allow a nonpositive rest length.
-      const flow = -Math.expm1(-dt * m.plasticCreep);
-      const increment = (strain - Math.sign(strain) * m.plasticYield) * e.restLength * flow;
-      const min = e.originalLength * Math.max(1e-9, 1 - m.plasticMax),
-        max = e.originalLength * (1 + m.plasticMax);
-      e.restLength = Math.min(max, Math.max(min, e.restLength + increment));
-    }
+    } else relaxEdge(e, m, dt, m.plasticModel === 'rapier' ? initial.get(e)!.length : current);
   }
   if (torn.length) report.tears.push({ body, ...tearSoftEdges(s, torn) });
 }
@@ -495,7 +506,11 @@ function advanceSoft(
       for (const contact of overlaps) contact.sweep();
       for (const contact of rigidOverlaps) contact.sweep();
     }
-  for (const row of rows) if (row.edge) row.edge.impulse = row.impulse;
+  for (const row of rows)
+    if (row.edge) {
+      row.edge.impulse = row.impulse;
+      row.edge.retainedImpulse = row.impulse;
+    }
   const notify = pending.finish();
   for (const c of attachments) c.commit();
   const report: SoftStepReport = {

@@ -66,8 +66,14 @@ export interface VehicleLeafAxleState {
   readonly carrierTorque: Vec;
 }
 
-export function checkedLeafAxle(a: VehicleLeafAxleOptions, track: number, initialLength: number) {
-  fields('rear leaf axle', a, [
+export function checkedLeafAxle(
+  a: VehicleLeafAxleOptions,
+  track: number,
+  initialLength: number,
+  extra: readonly string[] = []
+) {
+  fields('rear axle', a, [
+    ...extra,
     'mass',
     'inertia',
     'springTrack',
@@ -98,7 +104,7 @@ export function checkedLeafAxle(a: VehicleLeafAxleOptions, track: number, initia
 
 const mask = JointAxesMask.LinX | JointAxesMask.LinZ | JointAxesMask.AngY | JointAxesMask.AngZ;
 
-export function mountLeafAxle(
+export function mountAxleTube(
   world: World,
   chassis: BodyHandle,
   pose: Pose,
@@ -119,19 +125,7 @@ export function mountLeafAxle(
     angularVelocity: getAngularVelocity(world, chassis),
     enabled: isBodyEnabled(world, chassis),
   });
-  // Body A supplies the moving frame. Native leaf guidance translates
-  // along the tilted axle's +Y. Fixing this axis to the chassis would
-  // incorrectly suppress the lateral motion during combined roll and heave.
-  const guide = addJoint(world, {
-    type: 'generic',
-    bodyA: body,
-    bodyB: chassis,
-    axis: directionToWorld(pose, [0, 0, 1]),
-    secondaryAxis: directionToWorld(pose, [0, 1, 0]),
-    anchorA: position,
-    lockedAxes: mask,
-  });
-  return (hub: BodyHandle, center: Vec, side: number) => {
+  const sideAssembly = (hub: BodyHandle, center: Vec, side: number) => {
     const carrier = addJoint(world, { type: 'fixed', bodyA: body, bodyB: hub, anchorA: center });
     const x = (side * a.springTrack) / 2;
     const shock = addJoint(world, {
@@ -146,27 +140,49 @@ export function mountLeafAxle(
       maxMotorForce: Number.MAX_VALUE,
     });
     attachStops(world, shock, a.stops);
+    return { carrier, shock };
+  };
+  return { body, position, sideAssembly };
+}
+
+export function mountLeafAxle(
+  world: World,
+  chassis: BodyHandle,
+  pose: Pose,
+  o: VehicleOptions,
+  initialLength: number,
+  a: VehicleLeafAxleOptions
+) {
+  const { body, position, sideAssembly } = mountAxleTube(world, chassis, pose, o, initialLength, a);
+  // Body A supplies the moving frame. Native leaf guidance translates
+  // along the tilted axle's +Y. Fixing this axis to the chassis would
+  // incorrectly suppress the lateral motion during combined roll and heave.
+  const guide = addJoint(world, {
+    type: 'generic',
+    bodyA: body,
+    bodyB: chassis,
+    axis: directionToWorld(pose, [0, 0, 1]),
+    secondaryAxis: directionToWorld(pose, [0, 1, 0]),
+    anchorA: position,
+    lockedAxes: mask,
+  });
+  return (hub: BodyHandle, center: Vec, side: number) => {
+    const { carrier, shock } = sideAssembly(hub, center, side);
     return { leafAxle: Object.freeze({ body, guide, carrier }), shock };
   };
 }
 
-export function checkLeafAxle(
+export function checkAxleTube(
   world: World,
   chassis: BodyHandle,
   hub: BodyHandle,
-  a: VehicleLeafAxle,
+  a: Pick<VehicleLeafAxle, 'body' | 'carrier'>,
   shock: JointHandle | undefined,
   active: boolean
 ) {
-  const g = getJoint(world, a.guide),
-    c = getJoint(world, a.carrier),
+  const c = getJoint(world, a.carrier),
     s = shock === undefined ? undefined : getJoint(world, shock);
   if (
-    g?.type !== 'generic' ||
-    g.bodyA !== a.body ||
-    g.bodyB !== chassis ||
-    g.lockedAxes !== mask ||
-    g.axisControls ||
     c?.type !== 'fixed' ||
     c.bodyA !== a.body ||
     c.bodyB !== hub ||
@@ -178,8 +194,51 @@ export function checkLeafAxle(
     s.limits ||
     getBodyType(world, a.body) !== 'dynamic'
   )
-    throw new RangeError('rear leaf axle is missing, modified or detached');
+    throw new RangeError('rear axle is missing, modified or detached');
   if (active && !isBodyEnabled(world, a.body)) throw new RangeError('disabled rear axle tube');
+}
+
+export function checkLeafAxle(
+  world: World,
+  chassis: BodyHandle,
+  hub: BodyHandle,
+  a: VehicleLeafAxle,
+  shock: JointHandle | undefined,
+  active: boolean
+) {
+  checkAxleTube(world, chassis, hub, a, shock, active);
+  const g = getJoint(world, a.guide);
+  if (
+    g?.type !== 'generic' ||
+    g.bodyA !== a.body ||
+    g.bodyB !== chassis ||
+    g.lockedAxes !== mask ||
+    g.axisControls
+  )
+    throw new RangeError('leaf axle guide is missing, modified or detached');
+}
+
+export function axleTubeState(
+  world: World,
+  hub: BodyHandle,
+  a: Pick<VehicleLeafAxle, 'body' | 'carrier'>
+) {
+  const tube = bodyPose(world, a.body),
+    carrier = getJoint(world, a.carrier)!;
+  const cr = getJointReaction(world, a.carrier);
+  return {
+    center: tube.position,
+    velocity: getLinearVelocity(world, a.body),
+    axle: directionToWorld(tube, [1, 0, 0]),
+    carrierGap: length(
+      sub(
+        pointToWorld(tube, carrier.localAnchorA),
+        pointToWorld(bodyPose(world, hub), carrier.localAnchorB)
+      )
+    ),
+    carrierForce: cr.force,
+    carrierTorque: cr.torque,
+  };
 }
 
 export function leafAxleState(
@@ -187,16 +246,11 @@ export function leafAxleState(
   hub: BodyHandle,
   a: VehicleLeafAxle
 ): VehicleLeafAxleState {
-  const tube = bodyPose(world, a.body),
-    carrier = getJoint(world, a.carrier)!;
   const roll = getJointAxisCoordinate(world, a.guide, 'AngX'),
     heave = getJointAxisCoordinate(world, a.guide, 'LinY');
-  const gr = getJointReaction(world, a.guide),
-    cr = getJointReaction(world, a.carrier);
+  const gr = getJointReaction(world, a.guide);
   return {
-    center: tube.position,
-    velocity: getLinearVelocity(world, a.body),
-    axle: directionToWorld(tube, [1, 0, 0]),
+    ...axleTubeState(world, hub, a),
     heave: -heave.position,
     heaveSpeed: -heave.speed,
     roll: -roll.position,
@@ -205,15 +259,7 @@ export function leafAxleState(
       getJointAxisCoordinate(world, a.guide, 'LinX').position,
       getJointAxisCoordinate(world, a.guide, 'LinZ').position
     ),
-    carrierGap: length(
-      sub(
-        pointToWorld(tube, carrier.localAnchorA),
-        pointToWorld(bodyPose(world, hub), carrier.localAnchorB)
-      )
-    ),
     guideForce: neg(gr.force),
     guideTorque: neg(gr.torque),
-    carrierForce: cr.force,
-    carrierTorque: cr.torque,
   };
 }

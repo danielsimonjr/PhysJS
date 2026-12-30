@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "world": {
+    "dims": 3,
+    "gravity": [0, -9.81, 0],
+    "solver": {
+      "iterations": 128,
+      "sleeping": false
+    }
+  },
+  "assets": [
+    {
+      "id": "road",
+      "body": {
+        "type": "static"
+      },
+      "colliders": [
+        {
+          "density": 1,
+          "friction": 0,
+          "shape": {
+            "type": "halfSpace",
+            "normal": [0, 1, 0]
+          }
+        }
+      ]
+    },
+    {
+      "id": "body",
+      "body": {
+        "type": "dynamic",
+        "mass": 1200,
+        "inertia": [1100, 1100, 1100]
+      }
+    }
+  ],
+  "instances": [
+    {
+      "id": "road",
+      "asset": "road",
+      "position": [0, 0, 0]
+    },
+    {
+      "id": "car",
+      "asset": "body",
+      "position": [0, 0.604, 0],
+      "axisLocks": {
+        "translation": [true, false, true],
+        "rotation": [true, true, true]
+      }
+    }
+  ],
+  "controllers": [
+    {
+      "id": "rig",
+      "type": "wheeled",
+      "chassis": "car",
+      "options": {
+        "wheelbase": 2.6,
+        "track": 1.6,
+        "anchorY": 0,
+        "radius": 0.32,
+        "restLength": 0.4,
+        "stiffness": 30000,
+        "damping": 1800,
+        "friction": 0.8,
+        "cornering": 6000,
+        "maxSteer": 0.5,
+        "maxBrakeTorque": 230,
+        "frontBrake": 0,
+        "frontDrive": 0,
+        "torqueCurve": [
+          [800, 220],
+          [5000, 220]
+        ],
+        "gears": [1],
+        "reverseRatio": 3,
+        "finalDrive": 1,
+        "efficiency": 1,
+        "wheelInertia": 1.22,
+        "drivetrainInertia": 0,
+        "tire": {
+          "model": "chronoFiala",
+          "width": 0.2,
+          "radialStiffness": 200000,
+          "rollingLever": 0,
+          "longitudinalStiffness": 64000,
+          "lateralStiffness": 54000,
+          "minFriction": 0.62,
+          "maxFriction": 0.94,
+          "referenceFriction": 0.8
+        },
+        "frictionRule": "min",
+        "tireContact": "ray",
+        "suspension": {
+          "unsprungMass": 36,
+          "inertia": [1.22, 0.85, 0.85],
+          "initialLength": 0.3,
+          "limits": [0.12, 0.46],
+          "tireDamping": 1200,
+          "rearThreeLinkAxle": {
+            "mass": 58,
+            "inertia": [2, 14, 14],
+            "springTrack": 1.25,
+            "linkTrack": 1.2,
+            "triangle": {
+              "mass": 12,
+              "inertia": [0.6, 0.6, 0.6],
+              "axle": [0.16, 0],
+              "chassis": [0.145, 0.48]
+            },
+            "lower": {
+              "mass": 7,
+              "inertia": [0.26, 0.26, 0.26],
+              "axle": [-0.14, 0],
+              "chassis": [-0.09, 0.62]
+            }
+          }
+        },
+        "tireIntegration": "explicit",
+        "spinTransport": true
+      }
+    }
+  ]
+}

@@ -636,6 +636,7 @@ Add `suspension` to a TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala vehicle for
 | `wishbone` | Optional [double wishbone](#double-wishbone-suspension) geometry, arm inertias and bearing compliance. |
 | `rearTrailingArm` | Optional [semi-trailing rear suspension](#semi-trailing-rear-suspension) with swept hinges and independent spring geometry. |
 | `rearLeafAxle` | Optional [leaf-sprung rear axle](#leaf-sprung-rear-axle) for a rigid beam with coupled heave and roll. |
+| `rearThreeLinkAxle` | Optional [three-link solid rear axle](#three-link-solid-rear-axle) with upper triangle, lower rods and passive roll steer. |
 | `shock`, `antiRoll` | Optional [offset shocks and axle bars](#anti-roll-bars-and-offset-shocks) for guided or wishbone carriers. |
 | `steering` | Optional [rack, tie rods and front kingpins](#physical-steering-rack) for either type of suspension. |
 
@@ -725,7 +726,7 @@ This symmetric linkage uses diagonal translational bushings and a projected hub 
 
 ### Semi-trailing rear suspension
 
-Set `suspension.rearTrailingArm` to mount two independent rear arms. Each arm rotates about a line through two chassis hardpoints. The sweep of this line couples wheel travel, wheelbase, track, camber and toe. Use equal heights and equal forward positions at the two pivots for a transverse axis and a simple trailing arm. The rear arm replaces each rear guide or wishbone and carries its own axial spring and damper. The front keeps its existing guide or wishbone, optional offset shock and steering system. Omit both `rearTrailingArm` and `rearLeafAxle` to keep the same suspension design front and rear.
+Set `suspension.rearTrailingArm` to mount two independent rear arms. Each arm rotates about a line through two chassis hardpoints. The sweep of this line couples wheel travel, wheelbase, track, camber and toe. Use equal heights and equal forward positions at the two pivots for a transverse axis and a simple trailing arm. The rear arm replaces each rear guide or wishbone and carries its own axial spring and damper. The front keeps its existing guide or wishbone, optional offset shock and steering system. Omit all three rear overrides to keep the same suspension design front and rear.
 
 The [test rig](../../examples/vehicle-trailing-arm.json) lets the chassis move vertically. The road is frictionless to isolate suspension motion. Load the file directly as JSON or serialize it to YAML. In this example an upward force pulse at the left rear hub compresses the spring.
 
@@ -786,7 +787,7 @@ Hinge reactions require an independent iteration check. At 0.5 ms, increasing fr
 
 ### Leaf-sprung rear axle
 
-Use `suspension.rearLeafAxle` for two rear wheels sharing a rigid tube. A force at one hub can accelerate the other even with a fixed chassis. The front wheels retain their guides or wishbones, shocks and steering. Choose either this beam or `rearTrailingArm`. The [four-wheel example](../../examples/vehicle-leaf-axle.json) uses a vertically guided chassis on a frictionless road to isolate suspension reactions. To drive on the road, remove the chassis axis locks and raise its road collider's friction.
+Use `suspension.rearLeafAxle` for two rear wheels sharing a rigid tube. A force at one hub can accelerate the other even with a fixed chassis. The front wheels retain their guides or wishbones, shocks and steering. Choose at most one of `rearLeafAxle`, `rearTrailingArm` and `rearThreeLinkAxle`. The [four-wheel example](../../examples/vehicle-leaf-axle.json) uses a vertically guided chassis on a frictionless road to isolate suspension reactions. To drive on the road, remove the chassis axis locks and raise its road collider's friction.
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -846,6 +847,59 @@ Peak differences below cover both sides at step one and every 10 ms. Chrono uses
 The loaded guide moment includes the effect of changing the bearing direction. As a separate check, the native yaw moment differed from the continuous angular momentum balance by 0.727, 0.362 and 0.181 N m at the three timesteps. PhysJS transports the combined shaft and spindle spin about a predicted bearing axis. Chrono represents shaft inertia separately from the turning spindle. Both 1 kHz TypeScript runs matched the Wasm repeats in every sample, controller state and final world checksum. The repeats round-tripped YAML and restored scenario checkpoints at 85, 173 and 246 ms. Both use the JavaScript vehicle controller.
 
 The [fixture](../../functions/tests/fixtures/chrono-leaf-axle.csv) retains the first 40 ms of both 500 Hz controls. [Tests](../../functions/tests/vehicle-leaf.test.ts) also check exact initial heave and roll inertia, load transfer, front rack and rear bar operation, tilted rolling contact, stops, live preload and restart. The native controls cover a driven rear axle under radial loading. They exclude tangential road forces, free chassis turning and simultaneous steering. This ideal guided model assumes a rigid tube, symmetric seats and a common spring and damper line. Individual leaf bending, shackles, interleaf friction, axle wind-up and compliant bushings require additional mechanics.
+
+### Three-link solid rear axle
+
+Set `suspension.rearThreeLinkAxle` to carry the rear beam on a hinged triangular upper arm and two lower rods. This layout has two suspension degrees of freedom. As the wheels travel, the three links also determine wheelbase change, lateral displacement, pinion pitch and passive rear steering. The [example](../../examples/vehicle-three-link.json) weighs 1428 kg including chassis, four carriers, tube and links. It keeps the front guides and radial contact settings of the leaf-sprung stand. Front wishbones, steering, recovery from JSON or YAML and rear anti-roll pickups are supported.
+
+Use the same tube mass and inertia, spring track, spring rate, rest length, damping and optional spring buffers as for the [leaf-sprung rear axle](#leaf-sprung-rear-axle). The three links replace the ideal guide. Add the following geometry and masses.
+
+| Field in `suspension.rearThreeLinkAxle` | Meaning |
+| --- | --- |
+| `linkTrack` | Lateral separation of the two parallel lower rods in m. At least 1 µm and at most the wheel track. |
+| `triangle.chassis`, `triangle.axle` | Midpoint of the transverse chassis hinge and position of the upper ball joint on the tube. Use [up, forward] coordinates in m from the assembled axle centre. Both lie on the centre plane. |
+| `lower.chassis`, `lower.axle` | Position of one universal joint and its ball on the tube, in the same coordinates. The joints lie at ±`linkTrack` / 2. |
+| `triangle.mass`, `triangle.inertia` | Upper arm mass in kg and three positive principal moments in kg m² about the midpoint between the hinge and the ball. |
+| `lower.mass`, `lower.inertia` | Mass and principal moments for **one** lower rod at its midpoint. All principal axes initially follow the chassis axes. |
+
+Put each chassis pivot ahead of its ball, and the upper ball above the lower pair. Avoid a side-view geometry in which the extended upper and lower links cross at the axle longitudinal station. This would leave no pitch leverage there. At assembly, the two projected lengths along the vehicle must each exceed 1 µm and the side-view lines must be at least 1 µm apart at the axle longitudinal station. Pick `suspension.limits` to stay clear of binding throughout travel. Hard stops and optional projected buffers act at the hubs. Spring and damper loads act at the two seats on the tube.
+
+Use the same loop as the leaf example with `vehicle-three-link.json`. After stepping, inspect the rear suspension.
+
+```ts
+const left = getVehicleSuspensionState(world, car)[2]!;
+const axle = left.threeLink!;
+console.log(axle.heading, axle.camber, axle.triangle.ballForce, axle.lower.ballForce);
+```
+
+Each rear `strut.threeLinkAxle` exposes the tube `body`, its rigid `carrier` connection and the `triangle` and `lower` members. Each member carries `body`, `pivot` and `ball` handles. The triangle and tube are shared. Count their mass and reactions once. In `threeLink`, read the tube centre and velocity, world bearing axis `axle`, forward axis and angular velocity. `heading` measures the projected rolling heading toward chassis +X. `camber` measures the bearing tilt above the chassis XZ plane. Both use radians before any additional tyre camber. Each member reports centre, velocity, attachment points, anchor gaps in m, the chassis pivot wrench acting on the link and the ball force acting on the tube. Forces and torques are last-step world values in N and N m.
+
+#### Native three-link measurements
+
+The control mounts Chrono Vehicle 10.0.0 `ChSolidThreeLinkAxle` on a `ChRigidChassis` in a `ChVehicle`. The upper triangle weighs 12 kg and each lower rod weighs 7 kg. The native lower Cardan frames align the rod journal with the lateral axis and the chassis journal with the perpendicular to the initial rod in side view. Measurements of the native joint frames and mass centres determined these conventions. The example reproduces the rig geometry. Apply the asymmetric loading separately. The parking brake locks each spindle to the tube. The shaft speed is the negative component of carrier angular velocity along the rightward bearing axis.
+
+The two stands use the same radial road law and support masses as the leaf-sprung comparison. For 160 ms, apply [280 p, A p + 850 sin(4πt / 0.16), 450 p] N at each rear hub, where p = sin(2πt / 0.16) and A is 1450 N left and −850 N right. Add 3827.53 N vertically per side on the fixed stand with no road. The loaded stand permits chassis heave. Front guides, imposed loading and radial support are host controls. The complete rear assembly, including joints, shafts and spring elements, uses Chrono Vehicle. Peak differences include the first step and every 10 ms. Chrono uses full implicit Euler with sparse LU. PhysJS uses 128 solver iterations.
+
+| Maximum difference | 2 ms | 1 ms | 0.5 ms |
+| --- | ---: | ---: | ---: |
+| Fixed hub position (µm) | 24.13 | 11.83 | 5.921 |
+| Fixed upper arm centre (µm) | 5.414 | 1.931 | 0.9045 |
+| Fixed lower rod centre (µm) | 9.769 | 4.906 | 2.493 |
+| Fixed upper ball force (N) | 5.877 | 2.67 | 1.293 |
+| Fixed lower ball force (N) | 0.9676 | 0.6792 | 0.6203 |
+| Loaded hub position (µm) | 3.483 | 1.159 | 0.479 |
+| Loaded chassis height (µm) | 0.272 | 0.1412 | 0.07239 |
+| Loaded spring and damper force (N) | 0.1965 | 0.08786 | 0.041 |
+| Loaded upper ball force (N) | 2.765 | 1.264 | 0.6033 |
+| Loaded lower ball force (N) | 0.6418 | 0.364 | 0.2802 |
+| Loaded shaft rate (rad/s) | 6.931e-05 | 2.048e-05 | 5.992e-06 |
+| Rear radial force (N) | 0.4418 | 0.1951 | 0.09171 |
+
+At 1 kHz, the direct TypeScript and resumed Wasm runs agreed on all samples, final wheel states and world checksums. The repeats used the same JavaScript vehicle controller, loaded the scenario through YAML and restored checkpoints at 25, 93 and 126 ms.
+
+At 2 kHz, native peak rear steering under the asymmetric load was 0.128° on the fixed stand and 0.0401° on the moving chassis. The first loaded upper ball force at 500 Hz differed by 3.81, 1.94, 0.545 and 0.0132 N at 32, 64, 128 and 320 iterations. Check both iteration count and timestep when evaluating reactions.
+
+The [fixture](../../functions/tests/fixtures/chrono-three-link.csv) covers both stands through 20 ms at 500 Hz. [Tests](../../functions/tests/vehicle-three-link.test.ts) also check instantaneous pitch and roll steer, force balance on each rod and the beam, live steering, tyre contact, bar pickups, validation and restart. The native controls cover parked spindles and vertical road loads. Rolling traction, bushing compliance, arbitrary skewed rods and separate damper locations remain outside this comparison.
 
 ### Yielding bushings and progressive stops
 
@@ -912,7 +966,7 @@ Set `suspension.antiRoll.front`, `suspension.antiRoll.rear` or both. Each axle a
 | `lever`, `drop` | Positive lengths in metres. At assembly the tip is `drop` above the suspension pickup and `lever` ahead of its bearing along chassis +Z. |
 | `mass`, `inertia` | Mass of each crank in kg and its three positive moments in kg m² at the midpoint, in the initial chassis axes. Exclude those masses from the chassis. |
 | `stiffness`, `damping` | Positive torsional stiffness in N m/rad and nonnegative damping in N m s/rad for the whole axle. |
-| `pickup` | Omit to connect each link to its hub centre. On a wishbone, a value in (0, 1] attaches to the lower arm at this fraction of the distance from inboard pivot to ball. On a rear trailing arm or leaf axle use the corresponding fraction from the pivot midpoint or tube centre to the carrier. |
+| `pickup` | Omit to connect each link to its hub centre. On a wishbone, a value in (0, 1] attaches to the lower arm at this fraction of the distance from inboard pivot to ball. On a rear trailing arm or rear beam use the corresponding fraction from the pivot midpoint or tube centre to the carrier. |
 
 A positive crank angle about +X lowers its tip. Define twist q as the right angle minus the left angle, and rate w as its derivative. The torque on the right crank is −k q − c w with an equal opposite torque on the left. Equal wheel travel in symmetric heave produces no torsional load, though the cranks still have inertia. Near the horizontal assembly pose with direct hub pickups and lever length r, the bar resists relative wheel displacement with stiffness k/r². The wheel force depends on actual linkage angles as travel increases.
 

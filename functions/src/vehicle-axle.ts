@@ -116,7 +116,7 @@ export interface VehicleShockState {
 export function checkedAxles(s: VehicleSuspensionOptions) {
   const pickup = (x: number | undefined, rear = false) => {
     if (x === undefined) return {};
-    if (!s.wishbone && !(rear && (s.rearTrailingArm || s.rearLeafAxle)))
+    if (!s.wishbone && !(rear && (s.rearTrailingArm || s.rearLeafAxle || s.rearThreeLinkAxle)))
       throw new RangeError('lower arm pickup requires a wishbone');
     if (scalar('arm pickup', x) > 1) throw new RangeError('arm pickup exceeds one');
     return { pickup: x };
@@ -170,11 +170,17 @@ export function checkedAxles(s: VehicleSuspensionOptions) {
   };
 }
 
+/** A rear carrier can follow one of several physical linkages. */
+export function rearLinkage(s: VehicleStrut | undefined) {
+  return s?.trailingArm ?? s?.leafAxle ?? s?.threeLinkAxle;
+}
+
 // Follow the material point on the selected arm or beam throughout travel.
 function attachment(world: World, s: VehicleStrut, fraction?: number) {
   if (fraction === undefined) return { body: s.body, point: bodyPose(world, s.body).position };
-  if (s.leafAxle) {
-    const { body, carrier } = s.leafAxle;
+  const beam = s.leafAxle ?? s.threeLinkAxle;
+  if (beam) {
+    const { body, carrier } = beam;
     return {
       body,
       point: pointToWorld(
@@ -205,7 +211,7 @@ export function mountAxles(
   const { shock, antiRoll } = s;
   if (shock)
     for (const [i, strut] of struts.entries()) {
-      if (strut.trailingArm || strut.leafAxle) continue;
+      if (rearLinkage(strut)) continue;
       const { body, point } = attachment(world, strut, shock.pickup);
       const [x, y, z] = shock.offset;
       const offset = directionToWorld(pose, [i % 2 ? x! : -x!, y!, z!]);
@@ -299,11 +305,10 @@ export function checkAxles(
 ) {
   if (!suspension.shock && !suspension.antiRoll) return;
   for (const [i, strut] of struts.entries()) {
+    const rear = rearLinkage(strut);
     const target = (pickup?: number) =>
-      pickup === undefined
-        ? strut.body
-        : (strut.trailingArm?.body ?? strut.leafAxle?.body ?? strut.wishbone!.lower.body);
-    if (suspension.shock && !strut.trailingArm && !strut.leafAxle) {
+      pickup === undefined ? strut.body : (rear?.body ?? strut.wishbone!.lower.body);
+    if (suspension.shock && !rear) {
       const shock = strut.shock === undefined ? undefined : getJoint(world, strut.shock);
       if (
         shock?.type !== 'distance' ||

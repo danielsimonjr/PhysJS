@@ -212,6 +212,32 @@ function integrate(profile: Profile, lo: number, hi: number, faces: Plane[], out
   return bisect(0, 1, 0);
 }
 
+/** Signed distance into an axial collider, positive inside. The meridian
+ * includes the caps and rim. The symmetry axis is not a boundary. */
+export function axialDepth(point: number[], shape: AxialShape, pose: Pose) {
+  const p = pointToLocal(pose, point);
+  const r = shape.radius,
+    h = shape.halfHeight;
+  const rho = Math.hypot(p[0]!, p[2] ?? 0),
+    y = p[1]!;
+  const radial = rho - r,
+    end = Math.abs(y) - h;
+  if (shape.type === 'cylinder') {
+    if (radial > 0 && end > 0) return -Math.hypot(radial, end);
+    return -Math.max(radial, end);
+  }
+  if (shape.type !== 'cone') return r - Math.hypot(rho, Math.max(end, 0));
+  // The pose is at the center of mass, one quarter of the height
+  // from the base. Project onto the finite generator from rim to tip.
+  const height = 2 * h,
+    aboveBase = y + h / 2;
+  const t = Math.min(1, Math.max(0, (height * aboveBase - r * radial) / (r * r + height * height)));
+  const side = Math.hypot(radial + t * r, aboveBase - t * height);
+  const base = Math.hypot(Math.max(radial, 0), aboveBase);
+  const inside = aboveBase >= 0 && height * radial + r * aboveBase <= 0;
+  return (inside ? 1 : -1) * Math.min(side, base);
+}
+
 /** Compute the intersection of a soft shell and an axial shape. */
 export function axialIntersection(shell: Shell, shape: AxialShape, pose: Pose) {
   const r = shape.radius,

@@ -34,7 +34,7 @@ export interface SoftRecoveryOptions {
   /** Closed soft pairs only. Rapier modes distribute a clipped patch to its
    * vertices and can impart a net impulse. Default balanced. */
   readonly pairResponse?: 'balanced' | 'rapier-normal' | 'rapier-gradient';
-  /** Patch response for solid planes, balls and convex polytopes. Default balanced. */
+  /** Patch response for half-spaces, balls, capsules, cylinders, cones and convex polytopes. Default balanced. */
   readonly rigidResponse?: 'balanced' | 'rapier-normal' | 'rapier-gradient';
   /** Bias cap in m/s for the Rapier pair modes. Default 3. */
   readonly maxPatchSpeed?: number;
@@ -373,12 +373,15 @@ function* samples(
     }
     const normal = near.normal;
     // A planar patch already resolves transverse penetration. Retain
-    // approaching edge supports along the exit direction only.
+    // approaching edge supports along the exit direction only. An axial
+    // shape can also have a cap with a normal opposing the pressure
+    // resultant. Keep its transverse supports but skip opposing rows.
     if (
       approach &&
       (fraction ||
         near.separation > skin + tolerance ||
-        (planar && dot(normal, approach) <= tolerance))
+        (planar && dot(normal, approach) <= tolerance) ||
+        (!planar && 'halfHeight' in motion.shape && dot(normal, approach) < -tolerance))
     )
       continue;
     const limit = skin + (fraction ? tolerance : margin);

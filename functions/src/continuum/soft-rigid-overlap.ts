@@ -12,7 +12,7 @@ import { pointToWorld, type Pose } from '../collision/pose';
 import { shapeProxy } from '../collision/proxy';
 import { neg, dot, length, sub, unit } from '../collision/vector';
 import { wakeBody } from '../dynamics/sleep';
-import { axialIntersection } from './soft-axial-overlap';
+import { axialIntersection, axialDepth } from './soft-axial-overlap';
 import { ballIntersection } from './soft-ball-overlap';
 import { nearest } from './soft-skin-query';
 import { facetNormal } from './soft-skin';
@@ -117,7 +117,10 @@ function probe(
     shape.type === 'cylinder' ||
     shape.type === 'cone'
   )
-    return withPatch((shell: Shell) => axialIntersection(shell, shape, pose));
+    return withPatch(
+      (shell: Shell) => axialIntersection(shell, shape, pose),
+      (x) => axialDepth(x, shape, pose)
+    );
   const poly = rigidPolytope(shape, pose);
   if (poly)
     return withPatch(
@@ -160,7 +163,9 @@ export function rigidRecovery(
       // The reference has a penetration response for spatial half-spaces,
       // but no local velocity constraints on their unbounded faces.
       const velocity = overlap.patch && !(isHalfSpace(c.shape) && source.s.world.dims === 3);
-      covered.set(i, velocity ? overlap.normal : 'skip');
+      const axis =
+        source.s.world.dims === 3 && 'halfHeight' in c.shape ? overlap.patch?.direction : undefined;
+      covered.set(i, velocity ? (axis ?? overlap.normal) : 'skip');
       active.set(collider, covered);
       hits.push({
         ...overlap,

@@ -347,7 +347,7 @@ For an independent geometry check, intersect a ball of radius 0.5 m at the origi
 
 #### Patch reaction on a rigid support
 
-Use `surfaceContacts.recovery.rigidResponse` to select `'rapier-normal'` or `'rapier-gradient'` independently from `pairResponse`. The default is `'balanced'`. The two patch modes use signed distances to a finite ball, a half-space or a convex polytope. Cylinders, capsules and cones retain their balanced volume response. The patch applies the opposing resultant **and** the moment of the particle impulses about the rigid center of mass. The `rigidOverlaps` report covers that correction alone. Add the impulses in `surfaceContacts` when measuring the total reaction.
+Use `surfaceContacts.recovery.rigidResponse` to select `'rapier-normal'` or `'rapier-gradient'` independently from `pairResponse`. The default is `'balanced'`. The two patch modes use signed distances to a ball, a half-space, a convex polytope, a capsule, a cylinder or a cone. The patch applies the opposing resultant **and** the moment of the particle impulses about the rigid center of mass. The `rigidOverlaps` report covers that correction alone. Add the impulses in `surfaceContacts` when measuring the total reaction.
 
 After the pressure update, contact rows limit approach without a second correction for buried depth. In 2D the response uses supporting edge directions and the two ends of a segment across a disk tangent. An unbounded 3D plane uses the patch alone. This reproduces a measured difference on a support moving at 0.8 m/s. For a 3 mm overlap the narrow box's leading corners reach 0.8 m/s against a finite solid but only 0.051 to 0.103 m/s against the plane.
 
@@ -365,6 +365,21 @@ On a direct 3D mesh a sphere can touch several facets at one edge. Reject intern
 The 20 remaining differences occur on spatial side contacts and curved support features. Changing the number or order of those contacts can alter the torque even at fixed overlap volume. These measurements do not establish long-run stability or matching friction on rolling supports.
 
 The [rotated-surface controls](../../functions/tests/fixtures/rapier-sphere-sites.csv) add 192 three-dimensional trials. Rotate the soft box around X by 0.17 rad and use sphere radii 0.24, 0.35, 0.5 and 0.8 m. All 128 fixed and dynamic cases and 58 of the 64 moving support cases match within the same tolerance. The six remaining differences are below 0.22 m/s with a prescribed velocity of 0.7 m/s.
+
+#### Patch reaction on an axial support
+
+For a capsule measure distance from the central segment. For a cylinder or cone use the nearer of the side and the cap in an axial section, including the rim and tip. The local origin of a PhysJS cone lies a quarter of its height above the base. A spatial contact opposing the total pressure direction stands down so that a cap impulse cannot cancel the overlap correction. A perpendicular contact can still carry load. Balanced recovery continues to use integrated volumes.
+
+The [axial trials](../../functions/tests/fixtures/rapier-axial-patch.csv) use radius 0.5 m, half-height 0.33 m and fixed, dynamic or moving supports at 120 Hz. Set the PhysJS cone offset to (0, −0.165, 0) m to align its base with the native cone. Each particle has mass 1 kg. Set the rigid mass to the total particle mass and each principal inertia to that mass times 1/6 m². The [tests](../../functions/tests/soft-rigid-patch.test.ts) check all particle velocities and rigid velocities and spins on both backends. The component tolerance is 0.000002 m/s or rad/s.
+
+| Support | Within tolerance of Rapier JS 0.21.0 | Peak absolute difference below |
+| --- | ---: | ---: |
+| Planar capsule | 72 of 72 | 0.000001 |
+| Spatial capsule | 64 of 72 | 0.250001 |
+| Cylinder | 52 of 72 | 0.364 |
+| Cone | 46 of 72 | 2.11 |
+
+The remaining capsule discrepancies occur on prescribed motion. Near a cone base, local contact points and their weights can change the impulse appreciably even when the pressure result agrees. For example, at X = 0.53 m with the narrow box lowered by 0.16 m the fixed cone gives a peak component difference above 2 m/s. The tests check both linear and angular momentum for the free configurations. The separated cone cases check zero contacts and unchanged motion.
 
 ### Capsule, cylinder and cone measurements
 

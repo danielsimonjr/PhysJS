@@ -158,10 +158,26 @@ export class BoxContactEvents {
   }
   /** Solver snapshots are independent of the event subscription policy. */
   allocation() {
+    const graph = this.world.solver.box2D ?? this.world.solver.box3D;
+    const old = graph?.allocated;
+    const free = [...(old?.free ?? [])];
+    let next = (old?.pairs.length ?? 0) + free.length;
+    const slots = new Map<string, number>();
+    for (const [i, p] of (old?.pairs ?? []).entries()) slots.set(pairKey(p), p.slot ?? i);
+    // Broadphase insertions precede geometric separations. A freed slot
+    // from the latter is only available on the next detection interval.
+    const pairs = [];
+    for (const [key, { colliderA, colliderB }] of this.pairs) {
+      const slot = slots.get(key) ?? free.pop() ?? next++;
+      slots.delete(key);
+      pairs.push({ colliderA, colliderB, slot });
+    }
+    for (const slot of [...slots.values()].sort((a, b) => a - b)) free.push(slot);
     return {
       bounds: this.bounds,
       ...(this.deferred.size && { deferred: this.deferred }),
-      pairs: [...this.pairs.values()].map(({ colliderA, colliderB }) => ({ colliderA, colliderB })),
+      ...(free.length && { free }),
+      pairs,
     };
   }
   checkpoint(): BoxContactState {

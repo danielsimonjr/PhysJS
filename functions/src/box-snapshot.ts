@@ -143,6 +143,7 @@ export class Image extends Payload {
     return {
       size,
       live: size - n,
+      free,
       check(index: number, id: number) {
         if (id !== (free.has(index) ? -1 : index)) throw new RangeError('invalid sparse ID');
         return id !== -1;
@@ -569,7 +570,8 @@ function tail(
     } else {
       colors.push(r.array(444));
       r.array(4);
-      r.array(12);
+      // Spatial mesh contacts and every overflow contact use scalar specifications.
+      contactColors.push(r.array(12));
     }
   }
   if (r.at !== r.view.byteLength) throw new RangeError('unexpected trailing bytes');
@@ -1085,6 +1087,7 @@ function restore(
     overflowJoints
   );
   const meshPairs = new Map<string, readonly [ColliderHandle, ColliderHandle]>();
+  const overflowContacts: string[] = [];
   const pairs = restoreContacts(
     r,
     world,
@@ -1097,7 +1100,8 @@ function restore(
     bodyFrames,
     trackSubscriptions,
     graphColors,
-    meshPairs
+    meshPairs,
+    overflowContacts
   );
   if (graphColors)
     world.solver[r.planar ? 'box2D' : 'box3D'] = {
@@ -1113,6 +1117,7 @@ function restore(
       }
     : undefined;
   const graph = world.solver.box2D ?? world.solver.box3D;
+  if (graph && overflowContacts.length) graph.overflowContacts = overflowContacts;
   if (graph && overflowJoints.length) graph.overflowJoints = overflowJoints;
   if (graph && attachments?.size) {
     const ids = new Map<number, JointHandle>();
@@ -1124,7 +1129,12 @@ function restore(
   if (contactState && graph)
     graph.allocated = {
       bounds: structuredClone(contactState.bounds),
-      pairs: contactState.pairs.map(({ colliderA, colliderB }) => ({ colliderA, colliderB })),
+      ...(contactPool.free.size && { free: [...contactPool.free] }),
+      pairs: contactState.pairs.map(({ colliderA, colliderB }, i) => ({
+        colliderA,
+        colliderB,
+        slot: data.contactRows[i]!.index,
+      })),
     };
   if (meshPairs.size && world.solver.box3D) world.solver.box3D.meshPairs = meshPairs;
   // Geometry edits, especially chain insertion, can wake neighbouring bodies.
@@ -1230,6 +1240,7 @@ export function replayBoxRecording(
     | 'rotationIntegration'
     | 'weldSolver'
     | 'constraintOrder'
+    | 'reportContactImpulses'
     | 'cornerPolicy'
     | 'pairDiscovery'
     | 'materialEdits'

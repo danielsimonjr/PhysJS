@@ -650,7 +650,7 @@ removeJoint(world, link);
 step(world, 0.01, hooks);
 ```
 
-Omit the setter to wait for movement. A stationary pair can remain suppressed indefinitely. This matches the [measured native removal behaviour](DIAGNOSTICS.md#joint-removal-and-overflow). The ordinary solver discovers eligible pairs each step. `findContacts` continues to check current geometry independently of any waiting list. Snapshots and scenario checkpoints retain pending requests, the order of reactivated links, and serial joint order in the overflow colour. Use the same hooks after restoring.
+Omit the setter to wait for movement. A stationary pair can remain suppressed indefinitely. This matches the [measured native removal behaviour](DIAGNOSTICS.md#joint-removal-and-overflow). The ordinary solver discovers eligible pairs each step. `findContacts` continues to check current geometry independently of any waiting list. Snapshots and scenario checkpoints retain pending requests, the order of reactivated links, and separate serial lists for joints and contacts in the overflow colour. Use the same hooks after restoring. [Ordered recording diagnostics](DIAGNOSTICS.md#serial-contacts-and-impulses) distinguish the net impulse transferred in one frame from the native contact accumulator.
 
 ### Cold-start contact lifetime
 

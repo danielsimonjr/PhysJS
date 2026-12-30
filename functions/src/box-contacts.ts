@@ -14,6 +14,7 @@ import type { Image } from './box-snapshot';
 import { findContacts } from './collision/contacts';
 import { bodyPose, directionToLocal, makePose, pointToWorld } from './collision/pose';
 import { add, dot, length, scale } from './collision/vector';
+import { overflow } from './dynamics/box-topology';
 import { pairKey, tangents } from './dynamics/solver';
 
 interface Block {
@@ -178,9 +179,11 @@ export function restoreContacts(
   bodyFrames: ReadonlyMap<BodyHandle, BoxBodyFrame>,
   trackSubscriptions = false,
   graphColors?: Map<string, number>,
-  meshPairs?: Map<string, readonly [ColliderHandle, ColliderHandle]>
+  meshPairs?: Map<string, readonly [ColliderHandle, ColliderHandle]>,
+  serial?: string[]
 ) {
   const pairs: BoxContactState['pairs'][number][] = [];
+  let serialCount = 0;
   const split = new Map<bigint, Set<bigint>>();
   function register(a: bigint, b: bigint, sensor: boolean) {
     const left = parts.get(a),
@@ -258,6 +261,15 @@ export function restoreContacts(
         const key = mesh
           ? 'mesh:' + a.id + ':' + child + ':' + right[0]
           : 'c' + pair.colliderA + ',' + pair.colliderB;
+        if (color === overflow && serial) {
+          const local = r.i32(set + 8);
+          const block = data.contactColors[color]!;
+          const at = block.start + local * (r.planar ? 200 : 12);
+          if (local < 0 || local >= block.count || r.i32(at) !== c.index || serial[local])
+            throw new RangeError('invalid overflow contact index');
+          serial[local] = key;
+          serialCount++;
+        }
         graphColors.set(key, color);
         if (mesh) meshPairs?.set(key, [pair.colliderA, pair.colliderB]);
       }
@@ -287,6 +299,8 @@ export function restoreContacts(
       }
     }
   }
+  if (graphColors && serial && serialCount !== data.contactColors[overflow]!.count)
+    throw new RangeError('invalid overflow contact count');
   for (const { sensor, start, count } of data.visitors) {
     const owner = shapes.get(sensor)!;
     for (let i = 0; i < count; i++) {

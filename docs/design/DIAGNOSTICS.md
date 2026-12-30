@@ -684,7 +684,7 @@ The default `'legacy'` path still calls the stepper once per recorded substep. O
 - `decodeBoxSnapshot(bytes, { constraintOrder: 'box' })` reads awake joint and touching contact colours, as well as the [loaded weld](#loaded-welds-and-joint-checkpoints), [axis](#loaded-distance-prismatic-and-revolute-joints) and [drive impulses](#loaded-motors-wheels-and-bearings). Pass its result to `replayBoxCommands` to keep these choices. Choosing ordered playback only after decoding starts with a rebuilt graph and no imported weld, axis or drive impulses. Later PhysJS snapshots retain graph colours, compatible relaxed row impulses and the latest compression samples. A restart still needs the corresponding bindings and world controls.
 - Joint events report the first qualifying one-based `substep`, including 1 for a single pass. Each joint can report once per frame. Box3D hinge and parallel thresholds use the [native quaternion-row convention](MOTION.md#reading-spatial-joint-loads). Use `getJointReaction` for the final signed physical loads.
 - The ordered schedule uses recorded contact tuning even at default values, normalized Box rotation and [frame-end CCD](#deferred-impacts). Explicit conflicting options are rejected. Use semi-implicit Euler, sequential friction and a common pass count for the world. The ordinary replay options for sensor timing, contact subscriptions, materials and filters remain separate.
-- Regular graph colours reserve each participating dynamic body for one constraint. When all regular colours fill, overflow joints run in [serial list order](#joint-removal-and-overflow). Overflow contacts still use PhysJS detection order. Native allocation order, sleeping islands and singular joint axes can also change results.
+- Regular graph colours reserve each participating dynamic body for one constraint. When all regular colours fill, [overflow joints](#joint-removal-and-overflow) run first, followed by [overflow contacts](#serial-contacts-and-impulses). Both use their own serial lists. Native allocation order, sleeping islands and singular joint axes can also change results.
 
 #### Connected contacts and reactivation
 
@@ -708,7 +708,38 @@ When a joint uses colour 23, its serial index determines when it runs. Removing 
 
 The [overflow probes](../../functions/tests/box-overflow.test.ts) put 20 filter joints on a dynamic hub, then attach five distance links and remove the first. Both the [planar](../../functions/tests/fixtures/overflow.b2rec) and [spatial](../../functions/tests/fixtures/overflow.b3rec) recordings change the overflow order through removal, reinsertion and a spoke disable/enable cycle. In the [native traces](../../functions/tests/fixtures/overflow.txt), the four loaded links emit no threshold reports in overflow. All four report when the hub re-enters on frame five with those links in regular colours. Both steppers matched the masks, with errors under 0.0000019 m, 0.0000086 m/s and 0.003 N. Restarts after insertion preserved the final checksums.
 
-These controls cover finite, active pairs. Motion checks use the poses sampled at detection. Intermediate teleports, split compound proxies, previously removed joints absent from an initial image, sleeping-island migration and native contact overflow order can differ.
+These controls cover finite, active pairs. Motion checks use the poses sampled at detection. Intermediate teleports, split compound proxies, previously removed joints absent from an initial image and sleeping-island migration can differ.
+
+#### Serial contacts and impulses
+
+The ordered graph retains a serial list of contacts in colour 23. The initial native image supplies each active contact's position in that list. A point can separate while its padded pair keeps its broadphase slot. As in the [planar](https://github.com/erincatto/box2d/blob/v3.2.0/src/constraint_graph.c) and [spatial](https://github.com/erincatto/box3d/blob/v0.1.0/src/constraint_graph.c) graphs, removal fills the vacancy with the last contact. Re-entering contacts append in increasing slot order. Snapshots retain this order and the available slots.
+
+Use `reportContactImpulses: true` with `constraintOrder: 'box'` for per-point diagnostics. The map follows the recording capacity and starts at frame one. The initial image has no measured interval in PhysJS. With reporting off, the map is empty. The option does not change the solver or warm start.
+
+```ts
+const replay = replayBoxRecording(bytes, {
+  constraintOrder: 'box',
+  reportContactImpulses: true,
+});
+for (const point of replay.contactImpulseHistory.get(1) ?? []) {
+  const { colliderA, colliderB, normalImpulse, transferredNormalImpulse, totalNormalImpulse } = point;
+  console.log(colliderA, colliderB, normalImpulse, transferredNormalImpulse, totalNormalImpulse);
+}
+```
+
+Each `BoxContactImpulse` gives the detection position and unit normal from A to B as world-space triples. Planar Z is zero. All three scalar readings are in N s.
+
+| Field | Reading |
+| --- | --- |
+| `normalImpulse` | Final pass accumulator after relaxation and restitution. This supplies the next warm start when enabled. |
+| `transferredNormalImpulse` | Sum of the normal impulses transferred across the frame. Use this for momentum balance. |
+| `totalNormalImpulse` | Native manifold diagnostic. Box2D 3.2.0 sums physical transfer. [Box3D 0.1.0](https://github.com/erincatto/box3d/blob/v0.1.0/src/contact_solver.c) also counts the biased compression accumulator on every pass. |
+
+The [tests](../../functions/tests/box-contact-overflow.test.ts) load a dynamic hub with twenty passive links, a driven distance joint and four independently filtered balls. Contacts enter in spoke order 2, 0, 3, 1. The first point separates and returns before recording, so the image has solver order 1, 0, 3, 2. The [zero-restitution](../../functions/tests/fixtures/crowded.txt) and [0.5-restitution](../../functions/tests/fixtures/crowded-bounce.txt) captures use 10 ms steps with one or four passes. Both include a paused spoke, two same-frame reactivations, three simultaneous re-entries and a released contact slot. In the 3D zero-restitution run, the first spoke transferred 0.500569 N s in frame one. The reported native total was 1.067334 N s.
+
+Through frame 13 both steppers stayed within 0.00000013 m, 0.0000034 m/s and 0.0008 N of the native positions, velocities and joint forces. Errors were below 0.000006 N s for the final pass, 0.0000032 N s for the native total and 0.000003 N s for the impulse estimated independently from the spoke's mass and velocity change. Restarts on the other stepper after frames 10 and 12 reproduced the final checksums and per-point readings.
+
+The zero-restitution runs add a separate stress case in frames 14–16. Disabling and immediately re-enabling the hub replaces all four pairs. Fresh native tree traversals assigned the four spokes slots 1, 3, 2, 4 in Box2D and 4, 3, 1, 2 in Box3D. PhysJS uses its own broadphase order for new allocations. In this case speed differences reached 0.465 m/s in 2D and 0.181 m/s in 3D. Simultaneous mesh transitions and sleeping contact transfers can also differ.
 
 #### Recorded mixed impacts and angular response
 

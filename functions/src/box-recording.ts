@@ -4,6 +4,8 @@ export type { BoxProxy, BoxProxyState } from './box-proxies';
 import { boxPatchMixer } from './box-patch';
 import {
   allocatedContacts,
+  recordBoxImpulses,
+  type SolverBatch,
   normalizedRotation,
   cachedConstraintInertia,
   mixContactPatches,
@@ -97,11 +99,56 @@ export interface BoxContinuousImpact extends ContinuousImpact {
   readonly shapeIdB?: bigint;
 }
 
+/** One solved contact point in an ordered recording frame. All impulses are in N s. */
+export interface BoxContactImpulse {
+  readonly colliderA: ColliderHandle;
+  readonly colliderB: ColliderHandle;
+  /** Detection position and normal from A to B, in world coordinates. */
+  readonly position: readonly number[];
+  readonly normal: readonly number[];
+  /** Relaxed impulse on the final pass, including restitution. */
+  readonly normalImpulse: number;
+  /** Sum of impulses transferred to B along the normal, across all passes. */
+  readonly transferredNormalImpulse: number;
+  /** Native manifold readback. Box3D includes each compression accumulator again. */
+  readonly totalNormalImpulse: number;
+}
+
+function contactImpulses() {
+  // Each substep retains exactly the same anchor objects. The order of
+  // grouped mesh points can differ before and after relaxation.
+  const totals = new Map<readonly number[], BoxContactImpulse>();
+  return {
+    record(points: SolverBatch['points'], compression: boolean) {
+      for (const { contact, position, normal } of points) {
+        const prior = totals.get(position);
+        const impulse = compression ? 0 : normal.impulse;
+        totals.set(position, {
+          colliderA: contact.colliderA,
+          colliderB: contact.colliderB,
+          position: prior?.position ?? [...position],
+          normal: prior?.normal ?? [...normal.linear],
+          normalImpulse: impulse,
+          transferredNormalImpulse: (prior?.transferredNormalImpulse ?? 0) + impulse,
+          totalNormalImpulse: (prior?.totalNormalImpulse ?? 0) + normal.impulse,
+        });
+      }
+    },
+    finish() {
+      const result = [...totals.values()];
+      totals.clear();
+      return result;
+    },
+  };
+}
+
 /** Settings for replaying a box recording. */
 export interface BoxReplayOptions {
   /** 'box' schedules mixed contacts and joints in one ordered frame.
    * Uses Box rotation, deferred CCD and recorded contact settings. */
   readonly constraintOrder?: 'legacy' | 'box';
+  /** Record native and physically transferred normal impulses on ordered frames. */
+  readonly reportContactImpulses?: boolean;
   /** Normalized Euler for native turns or the default exponential map. */
   readonly rotationIntegration?: 'exponential' | 'box';
   /** Native IDs exempt from the angular speed cap at the start of replay. */
@@ -917,6 +964,15 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
   )
     throw new RangeError('invalid Box rotation integration');
   const mixed = checkBoxOrder(options);
+  if (
+    options.reportContactImpulses !== undefined &&
+    typeof options.reportContactImpulses !== 'boolean'
+  )
+    throw new TypeError('expected a boolean contact impulse setting');
+  if (options.reportContactImpulses && !mixed)
+    throw new RangeError('contact impulse diagnostics require ordered Box replay');
+  const impulses = options.reportContactImpulses ? contactImpulses() : undefined;
+  const contactImpulseHistory = new Map<number, readonly BoxContactImpulse[]>();
   const boxTurn = mixed || options.rotationIntegration === 'box';
   if (boxTurn && world.integrator !== 'semi-implicit-euler')
     throw new RangeError('Box rotation integration requires semi-implicit Euler');
@@ -1038,6 +1094,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
       }),
       ...(masses.inertia.pending.size && { [cachedConstraintInertia]: masses.inertia.pending }),
       ...events.hooks(),
+      ...(destination === world && impulses && { [recordBoxImpulses]: impulses.record }),
       ...(mixed && {
         [allocatedContacts]: (current: World) =>
           contacts ?? orderedContacts(current, shapeParts, surfaces, accepts),
@@ -1175,6 +1232,10 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
           if (frameSensors) events.sampleSensors(afterFrame + 1, crossings);
           masses.inertia.finishFrame();
           const { index } = recordFrame(world, history);
+          if (impulses) {
+            contactImpulseHistory.set(index, impulses.finish());
+            contactImpulseHistory.delete(index - history.capacity);
+          }
           jointHistory.set(index, joints.checkpoint());
           jointHistory.delete(index - history.capacity);
           subscriptionHistory.set(index, events.bindings());
@@ -1378,6 +1439,7 @@ export function replayBoxCommands(source: Source, initial: World, options: BoxRe
     pairEvents: events.reports,
     subscriptionHistory,
     contactHistory,
+    contactImpulseHistory,
     sensorHistory,
     fastRotation: new Set(
       [...bodies].filter(([, body]) => fastRotation.has(body)).map(([id]) => id)

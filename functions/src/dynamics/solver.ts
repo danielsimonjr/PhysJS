@@ -505,14 +505,17 @@ export interface JointResponse {
   readonly hertz: number;
   readonly dampingRatio: number;
 }
-export const allocatedContacts = Symbol('Box3D contact lifetimes');
+export const allocatedContacts = Symbol('Box contact lifetimes');
+export const recordBoxImpulses = Symbol('Box contact impulse diagnostics');
 export const normalizedRotation = Symbol('normalized Euler rotation');
 export const cachedConstraintInertia = Symbol('cached world inverse inertia');
 /** Internal contact pass for grouped mesh faces and convex manifolds. */
 export const mixContactPatches = Symbol('mix contact patches');
 /** Callbacks for the phases of a simulation step. */
 export interface StepHooks extends PairHooks {
-  /** Padded spatial pairs present before applying joint exclusions. */
+  /** Optional replay readback before and after post-motion relaxation. */
+  readonly [recordBoxImpulses]?: (points: SolverBatch['points'], compression: boolean) => void;
+  /** Padded pairs present before applying joint exclusions. */
   readonly [allocatedContacts]?: (world: World) => RetainedPairs;
   /** Advance native Box orientations with a normalized Euler increment. */
   readonly [normalizedRotation]?: {
@@ -647,7 +650,8 @@ export function prepareConstraints(
   response?: ContactResponse,
   jointResponse?: StepHooks['jointResponse'],
   deferCorrection = false,
-  worldTensors?: StepHooks[typeof cachedConstraintInertia]
+  worldTensors?: StepHooks[typeof cachedConstraintInertia],
+  allocated?: NonNullable<World['solver']['box2D']>['allocated']
 ) {
   const { iterations, baumgarte, slop, restitutionThreshold, warmStartRadius } =
     world.solver.options ?? SOLVER_DEFAULTS;
@@ -1018,7 +1022,7 @@ export function prepareConstraints(
     schedule?.responses ?? jointResponse,
     deferCorrection
   );
-  schedule?.prepare(points, patches);
+  schedule?.prepare(points, patches, allocated);
   const orderedPatches =
     schedule && patches.length ? new Map(patches.map((p) => [p.start, p.rows])) : undefined;
   // A persistent joint row may carry an impulse from the previous step.

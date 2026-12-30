@@ -28,45 +28,75 @@ const TAGS = [
   'Uint8Array',
 ] as const;
 type Tag = (typeof TAGS)[number];
-const TAG_OF = new Map<Tag, number>(TAGS.map((tag, i) => [tag, i]));
+const TAG = Object.fromEntries(TAGS.map((tag, i) => [tag, i])) as Record<Tag, number>;
 const TYPED = {
   Float64Array: Float64Array,
   Uint32Array: Uint32Array,
   Uint8Array: Uint8Array,
 } as const;
-type TypedName = keyof typeof TYPED;
 
 class Writer {
-  private bytes = new Uint8Array(1024);
-  private view = new DataView(this.bytes.buffer);
-  length = 0;
+  private bytes: Uint8Array;
+  private view: DataView;
+  private length = 0;
+  constructor(size = 1024) {
+    this.bytes = new Uint8Array(size);
+    this.view = new DataView(this.bytes.buffer);
+  }
   private reserve(n: number) {
     if (this.length + n <= this.bytes.length) return;
     let size = this.bytes.length * 2;
     while (size < this.length + n) size *= 2;
     const next = new Uint8Array(size);
-    next.set(this.bytes);
+    next.set(this.bytes.subarray(0, this.length));
     this.bytes = next;
     this.view = new DataView(next.buffer);
   }
   u8(x: number) {
     this.reserve(1);
-    this.view.setUint8(this.length++, x);
+    this.bytes[this.length++] = x;
   }
-  u32(x: number) {
-    this.reserve(4);
-    this.view.setUint32(this.length, x, true);
+  count(tag: number, n: number) {
+    this.reserve(5);
+    this.bytes[this.length++] = tag;
+    this.view.setUint32(this.length, n, true);
     this.length += 4;
   }
-  f64(x: number) {
-    this.reserve(8);
+  number(x: number) {
+    this.reserve(9);
+    this.bytes[this.length++] = TAG.number;
     this.view.setFloat64(this.length, x, true);
     this.length += 8;
+  }
+  string(value: string) {
+    // Object keys dominate frame recordings. Write ASCII directly without
+    // a temporary encoded array. Non-ASCII uses the original UTF-8 codec.
+    const n = value.length;
+    this.reserve(n + 5);
+    const start = this.length + 5;
+    for (let i = 0; i < n; i++) {
+      const c = value.charCodeAt(i);
+      if (c > 127) {
+        const data = text.encode(value);
+        this.count(TAG.string, data.length);
+        this.raw(data);
+        return;
+      }
+      this.bytes[start + i] = c;
+    }
+    this.bytes[this.length++] = TAG.string;
+    this.view.setUint32(this.length, n, true);
+    this.length += 4 + n;
   }
   raw(data: Uint8Array) {
     this.reserve(data.length);
     this.bytes.set(data, this.length);
     this.length += data.length;
+  }
+  checksum() {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < this.length; i++) hash = Math.imul(hash ^ this.bytes[i]!, 0x01000193);
+    return (hash >>> 0).toString(16).padStart(8, '0');
   }
   result(): ArrayBuffer {
     return this.bytes.slice(0, this.length).buffer;
@@ -112,60 +142,52 @@ class Reader {
 const text = new TextEncoder();
 const untext = new TextDecoder();
 
-function tagOf(value: unknown): Tag {
-  if (value === undefined) return 'undefined';
-  if (typeof value === 'number') return 'number';
-  if (typeof value === 'string') return 'string';
-  if (typeof value === 'boolean') return 'boolean';
-  if (Array.isArray(value)) return 'array';
-  if (value instanceof Map) return 'map';
-  for (const name of Object.keys(TYPED) as TypedName[])
-    if (value instanceof TYPED[name]) return name;
-  if (typeof value === 'object' && value !== null) return 'object';
-  throw new TypeError(`snapshot cannot store a ${typeof value}`);
-}
-
 function write(w: Writer, value: unknown): void {
-  const tag = tagOf(value);
-  w.u8(TAG_OF.get(tag)!);
-  switch (tag) {
-    case 'undefined':
-      return;
-    case 'number':
-      return w.f64(value as number);
-    case 'boolean':
-      return w.u8(value ? 1 : 0);
-    case 'string': {
-      const data = text.encode(value as string);
-      w.u32(data.length);
-      return w.raw(data);
-    }
-    case 'array':
-      w.u32((value as unknown[]).length);
-      for (const item of value as unknown[]) write(w, item);
-      return;
-    case 'map':
-      w.u32((value as Map<unknown, unknown>).size);
-      for (const [k, v] of value as Map<unknown, unknown>) {
-        write(w, k);
-        write(w, v);
-      }
-      return;
-    case 'object': {
-      const entries = Object.entries(value as object);
-      w.u32(entries.length);
-      for (const [k, v] of entries) {
-        write(w, k);
-        write(w, v);
-      }
-      return;
-    }
-    default: {
-      const typed = value as Float64Array | Uint32Array | Uint8Array;
-      w.u32(typed.length);
-      w.raw(new Uint8Array(typed.buffer, typed.byteOffset, typed.byteLength));
-    }
+  if (typeof value === 'number') return w.number(value);
+  if (typeof value === 'string') return w.string(value);
+  if (value === undefined) return w.u8(TAG.undefined);
+  if (typeof value === 'boolean') {
+    w.u8(TAG.boolean);
+    return w.u8(value ? 1 : 0);
   }
+  if (Array.isArray(value)) {
+    w.count(TAG.array, value.length);
+    for (const item of value) write(w, item);
+    return;
+  }
+  if (value instanceof Map) {
+    w.count(TAG.map, value.size);
+    for (const [k, v] of value) {
+      write(w, k);
+      write(w, v);
+    }
+    return;
+  }
+  if (
+    value instanceof Float64Array ||
+    value instanceof Uint32Array ||
+    value instanceof Uint8Array
+  ) {
+    const type =
+      value instanceof Float64Array
+        ? TAG.Float64Array
+        : value instanceof Uint32Array
+          ? TAG.Uint32Array
+          : TAG.Uint8Array;
+    w.count(type, value.length);
+    return w.raw(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+  }
+  if (typeof value === 'object' && value !== null) {
+    const fields = value as Record<string, unknown>;
+    const keys = Object.keys(fields);
+    w.count(TAG.object, keys.length);
+    for (const key of keys) {
+      w.string(key);
+      write(w, fields[key]);
+    }
+    return;
+  }
+  throw new TypeError(`snapshot cannot store a ${typeof value}`);
 }
 
 function read(r: Reader): unknown {
@@ -215,6 +237,19 @@ const header = (world: World) => ({
   integrator: world.integrator,
 });
 
+// Reserve the typed body columns up front. The remaining space grows
+// on demand for variable-size collider, solver and joint records.
+const columnBytes =
+  Uint32Array.BYTES_PER_ELEMENT +
+  2 * Uint8Array.BYTES_PER_ELEMENT +
+  Float64Array.BYTES_PER_ELEMENT * Object.values(BODY_FIELDS).reduce((n, f) => n + f.components, 0);
+function writeWorld(world: World) {
+  const w = new Writer(4096 + columnBytes * world.bodies.alive.length);
+  write(w, header(world));
+  write(w, { ...world });
+  return w;
+}
+
 /**
  * The whole world as bytes.
  *
@@ -225,10 +260,7 @@ const header = (world: World) => ({
  * ```
  */
 export function snapshot(world: World): ArrayBuffer {
-  const w = new Writer();
-  write(w, header(world));
-  write(w, { ...world });
-  return w.result();
+  return writeWorld(world).result();
 }
 
 /**
@@ -256,10 +288,7 @@ export function restore(world: World, data: ArrayBuffer | Uint8Array): void {
 
 /** 32-bit FNV-1a of the world's snapshot, as 8 hex digits. Equal worlds give equal checksums. */
 export function checksum(world: World): string {
-  const bytes = new Uint8Array(snapshot(world));
-  let hash = 0x811c9dc5;
-  for (const byte of bytes) hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
-  return hash.toString(16).padStart(8, '0');
+  return writeWorld(world).checksum();
 }
 
 /** Internal envelope for trusted local checkpoints that include a world snapshot. */

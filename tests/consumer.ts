@@ -30,6 +30,9 @@ import {
   type Ros2Socket,
   type Vehicle,
   type VehicleSuspensionState,
+  type VehicleWishboneOptions,
+  type ShellPlasticPoint,
+  type ShellPlasticity,
   createRos2Bridge,
   createRos2VelocityController,
   ros2Clock,
@@ -483,6 +486,7 @@ export function compareProxyState(
 ): BoxProxyState | undefined {
   const result = replayBoxRecording(bytes, {
     cornerPolicy,
+    weldSolver: 'box',
     pairDiscovery: 'proxy',
     materialEdits: [edit],
   });
@@ -497,4 +501,24 @@ export function readPlasticState(yaml: string) {
   const mesh = loadContinuum(yaml, 'yaml');
   if (mesh.type !== 'sparse-finite-plastic') throw Error('unexpected model');
   return { mass: mesh.massMatrix, history: mesh.elements[0]?.quadratic?.integration };
+}
+
+export function cornerLoads(world: World, vehicle: Vehicle, geometry: VehicleWishboneOptions) {
+  const corner = getVehicleSuspensionState(world, vehicle)[0]?.linkage;
+  return {
+    damping: geometry.bushing?.damping,
+    camber: corner?.camber,
+    deflection: corner?.lower.deflection,
+  };
+}
+export function readShellLayer(yaml: string, material: ShellPlasticity) {
+  const shell = loadContinuum(yaml, 'yaml');
+  if (shell.type !== 'sparse-spatial-shell') throw Error('expected a sparse shell');
+  const section = sparseSpatialShellResponse(shell);
+  const point: ShellPlasticPoint | undefined = section.elements[0]?.layers[0]?.points?.[0];
+  return {
+    yieldStress: material.yieldStress,
+    plasticStrain: point?.plasticStrain,
+    loss: section.plasticDissipation,
+  };
 }

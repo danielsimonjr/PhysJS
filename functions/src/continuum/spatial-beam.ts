@@ -19,6 +19,7 @@ import {
 import { InvalidDeformation } from './nonlinear';
 import { shellKinetic as spatialKinetic } from './spatial-inertia';
 import { sectionResult, type BeamSectionResult } from './timoshenko';
+import { profileLump, profileSection } from './tapered-beam';
 import { beamGeometry } from './beam-geometry';
 import type { BeamElement } from './frame';
 import type { SolidSolverOptions, SolidSolveResult } from './solid';
@@ -34,6 +35,9 @@ export interface SpatialBeamOptions {
   readonly nodes: readonly SpatialBeamNode[];
   readonly elements: readonly BeamElement[];
   readonly gravity?: readonly number[];
+  /** Tapered mass and rotary inertia lumping. 'linear' integrates the linear
+   * shares of both nodes (default). 'endpoint' uses trapezoidal quadrature. */
+  readonly massLumping?: 'linear' | 'endpoint';
   /** Mass-proportional damping in 1/s. */
   readonly damping?: number;
 }
@@ -65,7 +69,10 @@ export interface SparseSpatialBeamResponse extends Omit<SpatialBeamResponse, 'ta
 type Model = SpatialBeam | SparseSpatialBeam;
 
 function initialize(options: SpatialBeamOptions, sparse: boolean) {
-  fields('spatial beam', options, ['nodes', 'elements', 'gravity', 'damping']);
+  fields('spatial beam', options, ['nodes', 'elements', 'gravity', 'damping', 'massLumping']);
+  const { massLumping } = options;
+  if (massLumping !== undefined && massLumping !== 'linear' && massLumping !== 'endpoint')
+    throw new RangeError('Expected linear or endpoint massLumping');
   const { nodes, elements } = options;
   if (!Array.isArray(nodes) || nodes.length < 2)
     throw new RangeError('Expected at least two spatial beam nodes');
@@ -77,7 +84,7 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
   let rotaryProducts: Float64Array | undefined;
   const state = spatialState(options, (points, mass) => {
     for (const beam of elements) {
-      const { ids, edge, length, basis, transverse } = beamGeometry(beam, points);
+      const { ids, edge, length, basis, transverse, profile } = beamGeometry(beam, points);
       const { young, shear, area, iy, iz, torsion, density } = beam;
       const stiffness = [young * area, shear * torsion, young * iy, young * iz].map((v) =>
         scalar('section stiffness', v / length)
@@ -89,22 +96,29 @@ function initialize(options: SpatialBeamOptions, sparse: boolean) {
         length,
         stiffness,
         ...(transverse && { transverse }),
+        ...(profile && { profile }),
       });
       if (transverse) {
-        // Each end carries half of the reference section tensor.
+        // Integrate each end’s share of the reference section tensor.
         // Rotate to the common nodal reference axes before assembly.
         rotaryProducts ??= new Float64Array(nodes.length * 3);
         const half = 0.5 * density * length;
-        for (const i of ids)
+        for (const [side, i] of ids.entries()) {
+          const lump = profile && profileLump(profile, length, side, massLumping === 'endpoint');
+          const nodalMass = lump ? lump[0]! : half * area;
+          const inertia = lump
+            ? [lump[1]! + lump[2]!, lump[1]!, lump[2]!]
+            : [half * (iy + iz), half * iy, half * iz];
           for (let k = 0; k < 3; k++) {
-            mass[6 * i + k]! += half * area;
-            for (const [j, I] of [iy + iz, iy, iz].entries()) {
+            mass[6 * i + k]! += nodalMass;
+            for (const [j, I] of inertia.entries()) {
               const axis = basis[j]!;
-              const m = half * I * axis[k]!;
+              const m = I * axis[k]!;
               mass[6 * i + 3 + k]! += m * axis[k]!;
               rotaryProducts[3 * i + k]! += m * axis[(k + 1) % 3]!;
             }
           }
+        }
         continue;
       }
       for (const i of ids)
@@ -235,5 +249,6 @@ export function spatialBeamSection(s: Model, element: number, t: number): BeamSe
   const k = 3 * e.nodes[0]!;
   const origin = [0, 1, 2].map((i) => s.rest[k + i]! + s.displacement[k + i]!);
   const u = [0, 0, 0, ...result.localRotations[0]!, extension, 0, 0, ...result.localRotations[1]!];
+  if (e.profile) return profileSection(e.profile, t, e.length, origin, result.axes, u);
   return sectionResult(t, e.length, origin, result.axes, u, e.stiffness, e.transverse);
 }

@@ -2,7 +2,7 @@
 
 Use `spatial-beam` for three-dimensional frames that undergo large rigid rotations while each member bends, stretches and twists elastically. Multiple members can share one joint orientation, including at corners. Run `bun run build` and `bun examples/spatial-beam.ts` for a cantilever under combined force and rotating torque. The example also releases the loads and integrates the return motion.
 
-Set [`shearRigidity`](TIMOSHENKO.md) on a member to include transverse shear and anisotropic rotary inertia. Use `spatialBeamSection` for local section fields.
+Set [`shearRigidity`](TIMOSHENKO.md) on a member to include transverse shear and anisotropic rotary inertia. Supply [endSection and offset centers](TAPERED_BEAMS.md) for a variable or eccentric section. Use `spatialBeamSection` for local section fields.
 
 Use [`sparse-spatial-beam`](SPARSE_SPATIAL.md) for sparse LU, larger meshes and per-correction residual reports.
 

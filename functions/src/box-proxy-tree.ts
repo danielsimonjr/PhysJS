@@ -9,7 +9,7 @@ type Node = Tree['nodes'] extends Map<number, infer T> ? T : never;
 type Kids = [number, number];
 const F = Math.fround;
 
-function union(a: Aabb, b: Aabb): Aabb {
+export function union(a: Aabb, b: Aabb): Aabb {
   return {
     min: [Math.min(a.min[0], b.min[0]), Math.min(a.min[1], b.min[1]), Math.min(a.min[2], b.min[2])],
     max: [Math.max(a.max[0], b.max[0]), Math.max(a.max[1], b.max[1]), Math.max(a.max[2], b.max[2])],

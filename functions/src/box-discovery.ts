@@ -1,6 +1,7 @@
 /** Pair allocation and sweep order for Box recordings. Separate from the shape
  * filtering and from the broadphase used for PhysJS scene queries. */
 import type { Aabb, BodyHandle, ColliderHandle, World } from '@danielsimonjr/physjs-core';
+import { createDynamicTree } from './collision/dynamic-tree';
 import { compoundEventBounds } from './box-contact-events';
 import { boxPadding, containsBox, type BoxProxyState } from './box-proxies';
 import { ProxyTree, type Discovery } from './box-proxy-tree';
@@ -405,6 +406,31 @@ export class SpatialDiscovery {
       this.moves.clear();
       this.state.moves.length = 0;
     }
+  }
+  /** A native custom filter sees an outer proxy even when all its children miss.
+   * Keep this read-only view separate from geometric bounds and sensor slots. */
+  sweepFilterIndex(bullets: boolean) {
+    const index = createDynamicTree<ColliderHandle>();
+    for (const handles of this.parts.values()) {
+      const h = handles[0]!,
+        leaf = this.leaves.get(h);
+      if (!leaf || (!bullets && leaf.tree !== 0)) continue;
+      const c = this.world.colliders.byHandle.get(h)!;
+      if (this.world.solver.bodyOptions?.get(c.body)?.ccdEnabled) continue;
+      let bounds = this.trees[leaf.tree]!.tree.nodes.get(leaf.id)!.bounds;
+      // Ordinary bodies have already reached their final pose before
+      // bullets run. Preview the same enlargement as finish() below.
+      if (leaf.tree !== 0) {
+        const planar = this.world.dims === 2;
+        const moved = compoundEventBounds(this.world, handles, planar ? Math.fround(0.02) : 0.02);
+        if (!containsBox(bounds, moved)) bounds = pad(moved, boxPadding(c), planar);
+      }
+      index.upsert(h, bounds);
+    }
+    return index;
+  }
+  sweepOwner(h: ColliderHandle) {
+    return this.owners.get(h) ?? h;
   }
   /** Native CCD queries static, kinematic, then dynamic targets. */
   sweepOrder() {

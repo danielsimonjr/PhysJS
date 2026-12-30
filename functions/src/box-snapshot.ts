@@ -1465,6 +1465,7 @@ export function decodeBoxSnapshot(
     | 'reportContactEvents'
     | 'sensorTiming'
     | 'sweepOrder'
+    | 'sweepCallbacks'
     | 'toiRefinement'
     | 'sleepOrder'
   > & {
@@ -1506,7 +1507,7 @@ export function decodeBoxSnapshot(
       options.weldSolver,
       options.constraintOrder,
       options.sensorTiming,
-      options.sweepOrder,
+      options.sweepCallbacks === 'box' ? 'box' : options.sweepOrder,
       options.sleepOrder,
       options.reportJointReactions,
       options.reportContactEvents,
@@ -1515,6 +1516,7 @@ export function decodeBoxSnapshot(
     return {
       ...initial,
       ...(options.toiRefinement !== undefined && { toiRefinement: options.toiRefinement }),
+      ...(options.sweepCallbacks !== undefined && { sweepCallbacks: options.sweepCallbacks }),
       ...(options.reportContactEvents !== undefined && {
         reportContactEvents: options.reportContactEvents,
       }),
@@ -1560,6 +1562,7 @@ export function replayBoxRecording(
     | 'materialEdits'
     | 'sensorTiming'
     | 'sweepOrder'
+    | 'sweepCallbacks'
     | 'sleepOrder'
     | 'contactSubscriptions'
     | 'customFilter'

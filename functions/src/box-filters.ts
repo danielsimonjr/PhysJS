@@ -41,6 +41,8 @@ export interface BoxFilterShape extends BoxShapeFilter {
   readonly collider: ColliderHandle;
   readonly body: BodyHandle;
   readonly sensor: boolean;
+  /** Set only for a target-first, shape-level native sweep decision. */
+  readonly sweep?: true;
 }
 
 /** A pure decision on an otherwise eligible contact, sensor or CCD pair. */
@@ -187,6 +189,22 @@ export function boxContactFilter(world: World, filters: Filters, custom?: BoxCus
     if (typeof accept !== 'boolean') throw new TypeError('custom Box filter must return a boolean');
     return accept;
   };
+}
+
+/** The swept filter sees the parent shape before any child or triangle wins. */
+export function boxSweepFilter(world: World, filters: Filters, custom: BoxCustomFilter) {
+  function parent({
+    childOrder: _rank,
+    childIndex: _child,
+    triangleIndex: _face,
+    meshFace: _mesh,
+    ...shape
+  }: BoxFilterShape) {
+    return { ...shape, sweep: true as const };
+  }
+  return boxContactFilter(world, filters, (target, projectile) =>
+    custom(parent(target), parent(projectile))
+  );
 }
 
 /** Queries use the two mask intersections without group overrides or host callbacks. */

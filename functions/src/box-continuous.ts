@@ -7,8 +7,16 @@ import {
   quaternionSlerp,
 } from '@danielsimonjr/mathts-functions';
 import { SOLVER_DEFAULTS } from '@danielsimonjr/physjs-core';
-import type { BodyHandle, ColliderHandle, ColliderRecord, World } from '@danielsimonjr/physjs-core';
+import type {
+  Aabb,
+  BodyHandle,
+  ColliderHandle,
+  ColliderRecord,
+  World,
+} from '@danielsimonjr/physjs-core';
 import { refineBoxImpact } from './box-toi';
+import { compoundEventBounds } from './box-contact-events';
+import { union } from './box-proxy-tree';
 import type { SpatialDiscovery } from './box-discovery';
 import type { BoxEvents } from './box-events';
 import { boxExtents, type BoxExtent } from './box-safety';
@@ -156,17 +164,20 @@ export function deferredSweeps(
   bindings?: ReadonlyMap<ColliderHandle, BoxShapeFilter>,
   hints?: SweepPass,
   sweepTree?: SpatialDiscovery,
-  refine = false
+  refine = false,
+  callbacks?: { readonly filter: boolean }
 ) {
   const parts = new Map<ColliderHandle, BoxExtent>();
   const extents = boxExtents(world, parts);
   const margin = world.solver.options?.contactMargin ?? SOLVER_DEFAULTS.contactMargin;
   const initial = new Map<BodyHandle, Pose>();
   const starts = new Map<ColliderHandle, Pose>();
+  const filterBounds = callbacks?.filter ? new Map<ColliderHandle, Aabb>() : undefined;
   for (const [h, c] of world.colliders.byHandle) {
     if (!activeCollider(world, c) || c.sensor || !extents.has(c.body)) continue;
     if (!initial.has(c.body)) initial.set(c.body, bodyPose(world, c.body));
     starts.set(h, colliderPose(world, c));
+    filterBounds?.set(h, compoundEventBounds(world, [h]));
   }
   const bullet = (body: BodyHandle) => world.solver.bodyOptions?.get(body)?.ccdEnabled;
 
@@ -236,6 +247,7 @@ export function deferredSweeps(
       }
     }
     for (const bullets of [false, true]) {
+      const outer = filterBounds && sweepTree?.sweepFilterIndex(bullets);
       for (const a of shapeOrder ?? starts.keys()) {
         const pose = starts.get(a)!;
         const ca = world.colliders.byHandle.get(a)!;
@@ -247,6 +259,15 @@ export function deferredSweeps(
         // approaching the segment's expanded box as closely as the target.
         const band = refine && world.dims === 2 ? slop / 4 : 0;
         const candidates = tree.query(motionBounds(mover, band));
+        // Merge native proxy visits for the callback only. A miss or a
+        // gap in a compound can invoke the filter but never generate a hit.
+        const physical = outer && new Set([...candidates, ...planes]);
+        if (physical && filterBounds) {
+          const swept = union(filterBounds.get(a)!, compoundEventBounds(world, [a], 0));
+          for (const target of outer.query(swept)) {
+            if (!physical.has(target)) candidates.push(target);
+          }
+        }
         // The sweep buffer keeps the first eight visitors in traversal order.
         if (rank) candidates.sort((a, b) => rank(a) - rank(b));
         const extent = parts.get(a)!;
@@ -285,16 +306,20 @@ export function deferredSweeps(
             (NonNullable<ReturnType<typeof boxImpact>> & { b: ColliderHandle }) | undefined;
           let sensor: ColliderHandle | undefined;
           let children: Crossing[] | undefined;
+          let decision: boolean | undefined;
           for (const b of group) {
             const cb = world.colliders.byHandle.get(b)!;
             if (
               (cb.sensor && !sensors?.wantsSensor(a, b)) ||
               (!bullets && getBodyType(world, cb.body) !== 'static') ||
               !eligiblePair(world, ca, cb) ||
-              !groupsMatch(ca.solverGroups, cb.solverGroups) ||
-              !accepts({ colliderA: a, colliderB: b })
+              !groupsMatch(ca.solverGroups, cb.solverGroups)
             )
               continue;
+            if (callbacks) {
+              decision ??= accepts({ colliderA: sweepTree?.sweepOwner(b) ?? b, colliderB: a });
+              if (!decision || (physical && !physical.has(b))) continue;
+            } else if (!accepts({ colliderA: a, colliderB: b })) continue;
             if (cb.sensor) {
               sensor = b;
               if (rank && group.length > 1 && bindings?.get(b)?.compound) children ??= [];
@@ -349,7 +374,18 @@ export function deferredSweeps(
           // The first accepted shape owns a tie at native float precision.
           if (rank && Math.fround(hit.fraction) >= Math.fround(track.fraction)) continue;
           if (preContinuous) {
-            const report = continuousImpact(world, a, b, hit, seconds, 0);
+            const witness = continuousImpact(world, a, b, hit, seconds, 0);
+            const report =
+              callbacks && witness.colliderA !== b
+                ? {
+                    ...witness,
+                    colliderA: b,
+                    colliderB: a,
+                    bodyA: witness.bodyB,
+                    bodyB: witness.bodyA,
+                    normal: [-witness.normal[0], -witness.normal[1], -witness.normal[2]] as const,
+                  }
+                : witness;
             const candidate = recoveryRadius === undefined ? report : { ...report, recoveryRadius };
             if (!preContinuous(candidate)) continue;
           }

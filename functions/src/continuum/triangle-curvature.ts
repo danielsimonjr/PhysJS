@@ -138,3 +138,84 @@ export function edgeBending(h: TriangleHinge, p: Points) {
   contribute(g, n, h.height, h.other, native);
   return { current, change, ...g, weight: h.weight, index: i };
 }
+
+/** Reflection of a face across a fixed boundary tangent plane. An imposed
+ * rotation turns that plane around the supported edge. Angles are specified
+ * about the user-supplied edge direction, which may reverse the face winding. */
+export function triangleSlope(reference: Points, i: number, grad: Vec, sign: number, id: number) {
+  const m = side(reference, i, (i + 1) % 3, (i + 2) % 3, 1);
+  const x = grad[0]!,
+    y = grad[1]!,
+    k = -2 * m.height;
+  return {
+    ...m,
+    id,
+    orientation: sign,
+    inward: cross(m.normal, m.axis),
+    weight: [k * x * x, k * y * y, 2 * k * x * y],
+  };
+}
+export type TriangleSlope = ReturnType<typeof triangleSlope>;
+
+export function slopeBending(s: TriangleSlope, p: Points, target: number) {
+  // With the endpoints fixed, measure the face rotation by the angle of
+  // the third vertex in the support's normal plane. Resolve endpoint
+  // forces at the current perpendicular foot. Its movement is essential
+  // for torque balance when the opposite vertex slides along the edge.
+  const { a, b, c, normal, inward } = s;
+  const edge = sub(p[c]!, p[b]!),
+    offset = sub(p[a]!, p[b]!);
+  const length2 = dot(edge, edge),
+    q = dot(edge, offset) / length2;
+  const arm = axes.map((k) => offset[k]! - q * edge[k]!);
+  const x = dot(arm, inward),
+    y = dot(arm, normal),
+    square = x * x + y * y;
+  if (!(square > 1e-24 * s.height * s.height && Number.isFinite(square)))
+    throw new InvalidDeformation('Collapsed triangle shell slope');
+  const current = Math.atan2(y, x);
+  const raw = current - s.orientation * target;
+  const change = Math.atan2(Math.sin(raw), Math.cos(raw));
+  if (Math.abs(Math.abs(change) - Math.PI) < 1e-12)
+    throw new InvalidDeformation('Ambiguous triangle shell slope');
+  const grad = axes.map((k) => (x * normal[k]! - y * inward[k]!) / square);
+  const radial = axes.map((k) => (x * inward[k]! + y * normal[k]!) / square);
+  const weights = new Array<number>(p.length).fill(0);
+  weights[a] = 1;
+  weights[b] = q - 1;
+  weights[c] = -q;
+  // Differentiate the foot q = (offset · edge) / (edge · edge).
+  // Include even the constrained columns for the full reaction tangent.
+  const de = new Array<number>(p.length).fill(0);
+  de[b] = -1;
+  de[c] = 1;
+  const dq = weights.flatMap((w, i) =>
+    axes.map((k) => (w * edge[k]! + de[i]! * arm[k]!) / length2)
+  );
+  const pullback = (v: Vec) => {
+    const projection = dot(v, edge);
+    return weights.flatMap((w, i) => axes.map((k) => w * v[k]! - projection * dq[3 * i + k]!));
+  };
+  const actual = pullback(grad),
+    r = pullback(radial);
+  const parallel = dot(grad, edge);
+  const derivative = actual.map((v, i) =>
+    actual.map((u, j) => {
+      const di = Math.floor(i / 3),
+        dj = Math.floor(j / 3),
+        k = i % 3,
+        l = j % 3;
+      const ei = de[di]!,
+        ej = de[dj]!;
+      const d2q =
+        ((k === l ? weights[di]! * ej + weights[dj]! * ei : 0) -
+          2 * (ei * edge[k]! * dq[j]! + ej * edge[l]! * dq[i]!)) /
+        length2;
+      // Hessian of atan2 plus the second derivative of offset − q edge.
+      return (
+        -v * r[j]! - u * r[i]! - ei * grad[k]! * dq[j]! - ej * grad[l]! * dq[i]! - parallel * d2q
+      );
+    })
+  );
+  return { current, change, actual, work: actual, derivative, weight: s.weight, index: a };
+}

@@ -1,3 +1,4 @@
+import { checkTriangleTargets, commitTriangleTargets } from './triangle-boundary';
 import {
   stepTriangleShell,
   stepSparseTriangleShell,
@@ -152,6 +153,17 @@ function fork(s: VectorModel): VectorModel {
     reaction: s.reaction.slice(),
   };
   if (s.type === 'solid' || s.type === 'sparse-solid') return { ...s, ...motion };
+  if (s.type === 'triangle-shell' || s.type === 'sparse-triangle-shell')
+    return {
+      ...s,
+      ...motion,
+      prescribed: s.prescribed.slice(),
+      previousLoad: s.previousLoad.slice(),
+      slopeAngle: s.slopeAngle.slice(),
+      previousSlopeAngle: s.previousSlopeAngle.slice(),
+      previousEdgeScale: s.previousEdgeScale.slice(),
+      previousFollowerPressure: s.previousFollowerPressure.slice(),
+    };
   return {
     ...s,
     ...motion,
@@ -345,6 +357,7 @@ export function stepAdaptive(
   finite(s.displacement);
   finite(s.velocity);
   finite(s.load);
+  if (s.type === 'triangle-shell' || s.type === 'sparse-triangle-shell') checkTriangleTargets(s);
   const fixed: number[] = [];
   const spatial = isSpatial(s) ? adaptiveSpatial(s, dt, method, options, tol, gamma) : undefined;
   if (!isSpatial(s) && 'prescribed' in s) {
@@ -378,6 +391,15 @@ export function stepAdaptive(
       const fraction = target / dt;
       for (const i of fixed)
         work.prescribed[i] = (1 - fraction) * s.displacement[i]! + fraction * s.prescribed[i]!;
+    }
+    if (
+      (work.type === 'triangle-shell' || work.type === 'sparse-triangle-shell') &&
+      (s.type === 'triangle-shell' || s.type === 'sparse-triangle-shell')
+    ) {
+      const fraction = target / dt;
+      for (const i of work.slopeAngle.keys())
+        work.slopeAngle[i] =
+          (1 - fraction) * s.previousSlopeAngle[i]! + fraction * s.slopeAngle[i]!;
     }
     report.solves++;
     if (work.type === 'solid') stepSolid(work, h, newton);
@@ -490,6 +512,7 @@ export function stepAdaptive(
   s.velocity.set(accepted.velocity);
   s.reaction.set(accepted.reaction);
   if ('previousLoad' in s && 'previousLoad' in accepted) s.previousLoad.set(accepted.previousLoad);
+  if (s.type === 'triangle-shell' || s.type === 'sparse-triangle-shell') commitTriangleTargets(s);
   if (smallPlastic(s) && smallPlastic(accepted)) s.history = accepted.history;
   if (finitePlastic(s) && finitePlastic(accepted)) s.history = accepted.history;
   if (

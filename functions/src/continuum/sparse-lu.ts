@@ -21,7 +21,12 @@ export function solveSparseLU<History>(
     prior: History,
     add: SpatialAdd,
     rate?: TrialRate
-  ) => { internal: Float64Array; elements: History; staticPotential?: number },
+  ) => {
+    internal: Float64Array;
+    elements: History;
+    staticPotential?: number;
+    followerWork?: (to: Float64Array) => number;
+  },
   options: SparseSolidSolverOptions,
   dt?: number,
   incrementalDynamics = false,
@@ -49,7 +54,7 @@ export function solveSparseLU<History>(
       ...(model.prescribed && { prescribed: model.prescribed }),
       evaluate(u, prior, rate) {
         const matrix = system(model.free.length);
-        const { internal, elements, staticPotential } = assemble(
+        const { internal, elements, staticPotential, followerWork } = assemble(
           u,
           prior,
           (row, col, v) => {
@@ -62,6 +67,7 @@ export function solveSparseLU<History>(
         return {
           internal,
           history: elements,
+          ...(followerWork && { followerWork }),
           ...(staticPotential === undefined ? {} : { strainEnergy: staticPotential }),
           tangent(inertia, rhs, massScale) {
             if (model.massMatrix)

@@ -22,7 +22,19 @@ import {
   type SparseSpatialSolverOptions,
 } from './spatial-linear';
 import type { StructureNode } from './structure';
-import { triangleHinge, edgeBending, type TriangleHinge } from './triangle-curvature';
+import { triangleHinge, edgeBending, slopeBending, type TriangleHinge } from './triangle-curvature';
+import {
+  checkTriangleTargets,
+  commitTriangleTargets,
+  triangleBoundaries,
+  triangleTargets,
+  triangleFollower,
+  surfaceForces,
+  type Boundary,
+  type TriangleShellEdgeLoad,
+  type TriangleShellSlope,
+} from './triangle-boundary';
+export type { TriangleShellEdgeLoad, TriangleShellSlope } from './triangle-boundary';
 
 /** Three translation coordinates per vertex. */
 export interface TriangleShellNode extends StructureNode {
@@ -39,6 +51,10 @@ interface Face {
   readonly bottom?: number;
   /** Uniform dead pressure in Pa along the positive reference normal. */
   readonly pressure?: number;
+  /** Follower pressure in Pa, positive along the current face normal. */
+  readonly followerPressure?: number;
+  /** Measure follower pressure per current (default) or reference area. */
+  readonly pressureArea?: 'current' | 'reference';
 }
 /** An isotropic face or an ordered layup, from bottom to top. */
 export type TriangleShellElement = Face &
@@ -57,6 +73,13 @@ export type TriangleShellFormulation = 'variational' | 'chrono-10';
 export interface TriangleShellOptions {
   readonly nodes: readonly TriangleShellNode[];
   readonly elements: readonly TriangleShellElement[];
+  /** Scatter distributed loads to the face vertices (default) or reproduce
+   * the active-only local indexing of ChLoad in Chrono 10. */
+  readonly loadAssembly?: 'consistent' | 'chrono-10';
+  /** Distributed boundary forces in N/m. */
+  readonly edgeLoads?: readonly TriangleShellEdgeLoad[];
+  /** Prescribed tangent planes on stationary exterior edges. */
+  readonly slopes?: readonly TriangleShellSlope[];
   /** Defaults to variational. */
   readonly formulation?: TriangleShellFormulation;
   /** Lump one third of each face's mass on each vertex by default. */
@@ -84,6 +107,17 @@ export interface TriangleShell {
   readonly type: 'triangle-shell';
   readonly formulation: TriangleShellFormulation;
   readonly elements: readonly Triangle[];
+  readonly boundary: readonly Boundary[];
+  readonly loadAssembly: 'consistent' | 'chrono-10';
+  /** Target follower pressures in Pa, one per triangle. */
+  readonly followerPressure: Float64Array;
+  readonly previousFollowerPressure: Float64Array;
+  /** Scale factors in edgeLoads order. */
+  readonly edgeScale: Float64Array;
+  readonly previousEdgeScale: Float64Array;
+  /** Target boundary rotations in radians, in slopes order. */
+  readonly slopeAngle: Float64Array;
+  readonly previousSlopeAngle: Float64Array;
   readonly rest: Float64Array;
   readonly free: readonly number[];
   /** Row-sum mass per vertex in kg. */
@@ -125,6 +159,10 @@ export interface TriangleShellResponse {
   internal: Float64Array;
   tangent: number[][];
   elements: TriangleShellResult[];
+  /** Support moments on the shell, in N m about the specified boundary edge directions. */
+  slopeReactions: Float64Array;
+  /** Actual constant face rotations from rest about the prescribed slope axes, in radians. */
+  slopeRotations: Float64Array;
 }
 export interface SparseTriangleShellResponse extends Omit<TriangleShellResponse, 'tangent'> {
   tangent: CsrMatrix;
@@ -193,6 +231,8 @@ function adjacency(faces: readonly TriangleShellElement[], count: number) {
     fields('triangle shell element', face, [
       'nodes',
       'pressure',
+      'followerPressure',
+      'pressureArea',
       'bottom',
       ...(face && 'layers' in face ? ['layers'] : ['thickness', 'density', 'young', 'poisson']),
     ]);
@@ -287,6 +327,9 @@ function initialize(options: TriangleShellOptions, sparse: boolean) {
     'elements',
     'formulation',
     'massModel',
+    'loadAssembly',
+    'edgeLoads',
+    'slopes',
     'gravity',
     'damping',
   ]);
@@ -363,6 +406,7 @@ function initialize(options: TriangleShellOptions, sparse: boolean) {
     prescribed,
     damping: scalar('damping', damping, 'nonNegative'),
     elements: triangles,
+    ...triangleBoundaries(options, triangles),
     time: 0,
     previousLoad: new Float64Array(n),
     displacement: new Float64Array(n),
@@ -383,7 +427,15 @@ export function createSparseTriangleShell(options: TriangleShellOptions): Sparse
 // One constant membrane strain and a curvature inferred from all adjacent
 // faces. B linearizes strain. W maps section resultants to virtual work.
 // In the variational formulation W = B and the tangent is the exact Hessian.
-function patch(face: Triangle, u: Float64Array, out: Output, insert: SpatialAdd, report: boolean) {
+function patch(
+  face: Triangle,
+  group: Boundary,
+  targets: Float64Array,
+  u: Float64Array,
+  out: Output,
+  insert: SpatialAdd,
+  report: boolean
+) {
   const { nodes, area, gradients, basis, stiffness, hinges } = face;
   const origin = coordinates(u, nodes[0]!);
   const shift = nodes.map((i) => sub(coordinates(u, i), origin));
@@ -404,6 +456,11 @@ function patch(face: Triangle, u: Float64Array, out: Output, insert: SpatialAdd,
     dot(basis[0]!, dy) + dot(basis[1]!, dx) + dot(dx, dy),
   ];
   const bends = hinges.map((h) => edgeBending(h, current));
+  for (const slope of group.slopes) {
+    const bend = slopeBending(slope, current, targets[slope.id]!);
+    bends.push(bend);
+    if (report) out.slopeRotations[slope.id] = slope.orientation * bend.current;
+  }
   const curvature = axes.map((j) => bends.reduce((s, e) => s + e.change * e.weight[j]!, 0));
   const strains = [...strain, ...curvature];
   const stress = stiffness.map((r) => dot(r, strains));
@@ -443,8 +500,10 @@ function patch(face: Triangle, u: Float64Array, out: Output, insert: SpatialAdd,
     }
   }
   if (report) {
+    for (const slope of group.slopes)
+      out.slopeReactions[slope.id] = -area * slope.orientation * dot(slope.weight, moment);
     const angles = [0, 0, 0];
-    for (const e of bends) angles[e.index] = e.current;
+    for (let j = 0; j < hinges.length; j++) angles[bends[j]!.index] = bends[j]!.current;
     out.elements.push({
       strain,
       curvature,
@@ -456,12 +515,26 @@ function patch(face: Triangle, u: Float64Array, out: Output, insert: SpatialAdd,
     });
   }
 }
-function assemble(s: Model, u: Float64Array, insert: SpatialAdd, report: boolean) {
+function assemble(
+  s: Model,
+  u: Float64Array,
+  insert: SpatialAdd,
+  report: boolean,
+  targets = s.slopeAngle
+) {
   if (u.length !== s.rest.length)
     throw new RangeError('Expected one displacement per degree of freedom');
   finite(u);
-  const out: Output = { internal: new Float64Array(u.length), elastic: 0, elements: [] };
-  for (const face of s.elements) patch(face, u, out, insert, report);
+  finite(targets);
+  const out: Output = {
+    internal: new Float64Array(u.length),
+    elastic: 0,
+    elements: [],
+    slopeReactions: new Float64Array(report ? targets.length : 0),
+    slopeRotations: new Float64Array(report ? targets.length : 0),
+  };
+  for (const [i, face] of s.elements.entries())
+    patch(face, s.boundary[i]!, targets, u, out, insert, report);
   finite(out.internal);
   if (!Number.isFinite(out.elastic))
     throw new InvalidDeformation('Nonfinite triangle shell energy');
@@ -485,23 +558,92 @@ export function sparseTriangleShellResponse(
   const matrix = sparseTangent(s.rest.length);
   return { ...assemble(s, u, matrix.add, true), tangent: matrix.finish() };
 }
+/**
+ * Additional nodal forces from follower pressures and edge loads. The tangent
+ * is d(force)/du. Dead pressures, gravity and point loads remain in s.load.
+ */
+export function triangleShellLoadResponse(s: TriangleShell, u: Float64Array = s.displacement) {
+  if (s.type !== 'triangle-shell') throw new TypeError('Expected a dense triangle shell');
+  checkTriangleTargets(s);
+  const matrix = denseTangent(s.rest.length);
+  return { force: surfaceForces(s, s, u, matrix.add), tangent: matrix.finish() };
+}
+/** Additional pressures and line loads, with the sparse derivative of their nodal force. */
+export function sparseTriangleShellLoadResponse(
+  s: SparseTriangleShell,
+  u: Float64Array = s.displacement
+) {
+  checkTriangleTargets(s);
+  const matrix = sparseTangent(s.rest.length);
+  return { force: surfaceForces(s, s, u, matrix.add), tangent: matrix.finish() };
+}
+
+// History holds the last accepted load increment. Every backtracking trial
+// reuses the same targets until convergence. The tangent is K − dF/du.
+function equilibrium(
+  s: Model,
+  u: Float64Array,
+  insert: SpatialAdd,
+  step: number,
+  steps: number,
+  dynamic: boolean
+) {
+  const targets = triangleTargets(s, step / steps, dynamic);
+  const { internal, elastic } = assemble(s, u, insert, false, targets.slopeAngle);
+  let potential: number | undefined = s.formulation === 'variational' ? elastic : undefined;
+  let followerWork: ((to: Float64Array) => number) | undefined;
+  if (targets.followerPressure.some(Boolean) || targets.edgeScale.some(Boolean)) {
+    const force = surfaceForces(s, targets, u, (i, j, v) => insert(i, j, -v));
+    // Integrate the work along each individual Newton trial. Simpson's
+    // rule is exact for current-area pressure, whose oriented area vector
+    // is quadratic along a straight displacement segment. This is a local
+    // descent test, never a global potential for an open loaded patch.
+    if (potential !== undefined && triangleFollower(s, targets))
+      followerWork = (to) => {
+        const mid = surfaceForces(
+          s,
+          targets,
+          u.map((v, i) => 0.5 * (v + to[i]!))
+        );
+        const end = surfaceForces(s, targets, to);
+        let work = 0;
+        for (const i of s.free)
+          work += ((to[i]! - u[i]!) * (force[i]! + 4 * mid[i]! + end[i]!)) / 6;
+        return work;
+      };
+    for (let i = 0; i < internal.length; i++) {
+      internal[i]! -= force[i]!;
+      if (potential !== undefined && !followerWork) potential -= force[i]! * u[i]!;
+    }
+  }
+  return { internal, potential, followerWork };
+}
 function dense(s: TriangleShell, options: SolidSolverOptions, dt?: number) {
   if (s.type !== 'triangle-shell') throw new TypeError('Expected a dense triangle shell');
+  checkTriangleTargets(s);
   const { report } = solveNonlinear(
     s,
     {
-      initial: null,
+      initial: 0,
       prescribed: s.prescribed,
       previousLoad: s.previousLoad,
       incrementalDynamics: true,
-      evaluate(u) {
+      evaluate(u, prior) {
         const matrix = denseTangent(s.rest.length);
-        const { internal, elastic } = assemble(s, u, matrix.add, false);
+        const { internal, potential, followerWork } = equilibrium(
+          s,
+          u,
+          matrix.add,
+          prior + 1,
+          options.steps ?? 1,
+          dt !== undefined
+        );
         return {
           internal,
           tangent: matrix.finish(),
-          history: null,
-          ...(s.formulation === 'variational' && { strainEnergy: elastic }),
+          history: prior + 1,
+          ...(followerWork && { followerWork }),
+          ...(potential !== undefined && { strainEnergy: potential }),
         };
       },
     },
@@ -509,18 +651,28 @@ function dense(s: TriangleShell, options: SolidSolverOptions, dt?: number) {
     dt
   );
   s.previousLoad.set(s.load);
+  commitTriangleTargets(s);
   return report;
 }
 function sparse(s: SparseTriangleShell, options: SparseSpatialSolverOptions, dt?: number) {
+  checkTriangleTargets(s);
   const { report } = solveSparseLU(
     s,
-    null,
-    (u, _, insert) => {
-      const { internal, elastic } = assemble(s, u, insert, false);
+    0,
+    (u, prior, insert) => {
+      const { internal, potential, followerWork } = equilibrium(
+        s,
+        u,
+        insert,
+        prior + 1,
+        options.steps ?? 1,
+        dt !== undefined
+      );
       return {
         internal,
-        elements: null,
-        ...(s.formulation === 'variational' && { staticPotential: elastic }),
+        elements: prior + 1,
+        ...(followerWork && { followerWork }),
+        ...(potential !== undefined && { staticPotential: potential }),
       };
     },
     options,
@@ -528,6 +680,7 @@ function sparse(s: SparseTriangleShell, options: SparseSpatialSolverOptions, dt?
     true
   );
   s.previousLoad.set(s.load);
+  commitTriangleTargets(s);
   return report;
 }
 /** Ramp loads and support displacements from their last accepted values. */
@@ -559,6 +712,8 @@ export function stepSparseTriangleShell(
 }
 /** Undamped modes of an equilibrated variational shell, including geometric stiffness. */
 export function triangleShellModes(s: TriangleShell) {
+  if (triangleFollower(s, s))
+    throw new RangeError('Triangle shell modes cannot include follower loads');
   if (s.formulation !== 'variational')
     throw new RangeError('Triangle shell modes require variational forces');
   return eigenmodes(
@@ -573,6 +728,8 @@ export function sparseTriangleShellModes(
   count: number,
   options: SparseModeOptions = {}
 ) {
+  if (triangleFollower(s, s))
+    throw new RangeError('Triangle shell modes cannot include follower loads');
   if (s.formulation !== 'variational')
     throw new RangeError('Triangle shell modes require variational forces');
   return sparseLinearModes(

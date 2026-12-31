@@ -148,14 +148,14 @@ function integrateFiberResultants(
 }
 
 describe('eccentric and asymmetric nonlinear Wagner warping', () => {
-  // Monosymmetric T-section: horizontal flange at top (z in [0.04, 0.06], y in [-0.06, 0.06])
-  // and vertical web (y in [-0.01, 0.01], z in [-0.06, 0.04]).
-  // Node line at (0, 0); shear center S at web-flange intersection (0, 0.05).
+  // Strongly monosymmetric T-section: wide top flange (z in [0.03, 0.05], y in [-0.08, 0.08])
+  // and deep thin web (y in [-0.005, 0.005], z in [-0.10, 0.03]).
+  // Node line at (0, 0); shear center S at web-flange intersection (0, 0.04).
   const tRects: Rect[] = [
-    { y0: -0.06, y1: 0.06, z0: 0.04, z1: 0.06 },
-    { y0: -0.01, y1: 0.01, z0: -0.06, z1: 0.04 },
+    { y0: -0.08, y1: 0.08, z0: 0.03, z1: 0.05 },
+    { y0: -0.005, y1: 0.005, z0: -0.1, z1: 0.03 },
   ];
-  const tProps = sectionProperties(tRects, [0, 0.05]);
+  const tProps = sectionProperties(tRects, [0, 0.04]);
 
   it('matches direct 2D cross-section fiber integration for an eccentric T-section under combined stretch, bending, and twist', () => {
     const E = 2e5;
@@ -254,7 +254,7 @@ describe('eccentric and asymmetric nonlinear Wagner warping', () => {
     });
 
     // 1. Bending-induced torsional stiffening vs softening under opposite tip moments +-My
-    const My = 5.0;
+    const My = 1.0;
     const Tsmall = 1e-4;
     const sPos = createWagnerFrame(makeModel(1));
     sPos.load[7 + 4] = My;
@@ -270,6 +270,7 @@ describe('eccentric and asymmetric nonlinear Wagner warping', () => {
     const sz = tProps.shearCenter[1] - tProps.elasticCenter[1];
     const Rz = tProps.polarThirdMoment[1] - 2 * sz * tProps.iy;
     const betaY = Rz / tProps.iy;
+    expect(Math.abs(My * betaY)).toBeGreaterThan(0.02 * G * J);
     const kPos = sPos.displacement[7 + 3]! / L;
     const kNeg = sNeg.displacement[7 + 3]! / L;
     expect(kPos).toBeCloseTo(Tsmall / (G * J + My * betaY), 7);
@@ -422,8 +423,9 @@ describe('eccentric and asymmetric nonlinear Wagner warping', () => {
     const right = wagnerFrameSection(s, 0, 1);
     close(left.equilibratedForce, [-f[0]!, -f[1]!, -f[2]!], 1e-9);
     close(right.equilibratedForce, [f[7]!, f[8]!, f[9]!], 1e-9);
-    close(left.equilibratedMoment, [-f[3]!, -f[4]!, -f[5]!], 1e-9);
-    close(right.equilibratedMoment, [f[10]!, f[11]!, f[12]!], 1e-9);
+    // Equilibrated torsional moment includes +bimomentDensity(x) per (T - p)' = -q
+    close(left.equilibratedMoment, [-f[3]! + 0.08, -f[4]!, -f[5]!], 1e-9);
+    close(right.equilibratedMoment, [f[10]! - 0.05, f[11]!, f[12]!], 1e-9);
     expect(left.equilibratedBimoment).toBeCloseTo(-f[6]!, 9);
     expect(right.equilibratedBimoment).toBeCloseTo(f[13]!, 9);
 

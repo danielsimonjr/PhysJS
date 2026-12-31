@@ -1,19 +1,19 @@
 {
-  "totalFiles": 1205,
+  "totalFiles": 1211,
   "byDisposition": {
-    "reachable": 484,
+    "reachable": 487,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 573,
+    "test": 576,
     "tool": 8,
     "config": 5,
     "bench": 0,
     "example": 127
   },
   "byArea": {
-    "src": 492,
-    "tests": 573,
+    "src": 495,
+    "tests": 576,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1030
+    "@danielsimonjr/physjs": 1036
   },
   "files": [
     {
@@ -155,7 +155,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 44
+      "loc": 51
     },
     {
       "file": "core/src/types/collider.ts",
@@ -1205,7 +1205,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 486
+      "loc": 504
     },
     {
       "file": "functions/src/box-discovery.ts",
@@ -1464,7 +1464,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 344
+      "loc": 327
     },
     {
       "file": "functions/src/collision/chain-patch.ts",
@@ -1478,7 +1478,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 115
+      "loc": 123
     },
     {
       "file": "functions/src/collision/character-box.ts",
@@ -1506,7 +1506,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 553
+      "loc": 604
     },
     {
       "file": "functions/src/collision/cubic-motion.ts",
@@ -1549,6 +1549,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 370
+    },
+    {
+      "file": "functions/src/collision/group-masks.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 15
     },
     {
       "file": "functions/src/collision/half-space.ts",
@@ -1604,7 +1611,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 339
+      "loc": 377
     },
     {
       "file": "functions/src/collision/offset-ray.ts",
@@ -1667,7 +1674,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1250
+      "loc": 1268
     },
     {
       "file": "functions/src/collision/query-bvh.ts",
@@ -1800,7 +1807,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 47
+      "loc": 89
     },
     {
       "file": "functions/src/collision/surface-kernels.ts",
@@ -1828,7 +1835,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 466
+      "loc": 486
+    },
+    {
+      "file": "functions/src/collision/triangle-edges.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 554
     },
     {
       "file": "functions/src/collision/vector.ts",
@@ -2808,7 +2822,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 775
+      "loc": 778
     },
     {
       "file": "functions/src/continuum/soft-volume.ts",
@@ -3382,7 +3396,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 512
+      "loc": 513
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -4208,7 +4222,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 210
+      "loc": 211
     },
     {
       "file": "functions/src/wmm2025.ts",
@@ -4222,7 +4236,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 309
+      "loc": 329
     },
     {
       "file": "functions/src/world/body-solver.ts",
@@ -4257,14 +4271,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1852
+      "loc": 1944
     },
     {
       "file": "functions/src/world/continuous.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1024
+      "loc": 1032
     },
     {
       "file": "functions/src/world/create-world.ts",
@@ -4295,6 +4309,13 @@
       "loc": 563
     },
     {
+      "file": "functions/src/world/inertia.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 196
+    },
+    {
       "file": "functions/src/world/island-step.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
@@ -4306,14 +4327,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 235
+      "loc": 234
     },
     {
       "file": "functions/src/world/mobility.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 247
+      "loc": 299
     },
     {
       "file": "functions/src/world/observations.ts",
@@ -6325,6 +6346,13 @@
       "loc": 253
     },
     {
+      "file": "functions/tests/live-inertia-tensor.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 347
+    },
+    {
       "file": "functions/tests/materials.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -7683,6 +7711,13 @@
       "loc": 50
     },
     {
+      "file": "functions/tests/terrain-internal-edges.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 731
+    },
+    {
       "file": "functions/tests/terrain.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -7933,6 +7968,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 334
+    },
+    {
+      "file": "functions/tests/triangle-edge-cache-regression.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 203
     },
     {
       "file": "functions/tests/triangle-load-chrono.test.ts",

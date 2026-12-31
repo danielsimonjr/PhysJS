@@ -337,3 +337,41 @@ export function manifoldPoints(
   }
   return reduce(points, COLLISION_DEFAULTS.maxManifoldPoints);
 }
+
+/**
+ * Clip an incident proxy against a triangle face along a projected face normal.
+ * Returns an empty array if the incident feature does not overlap the triangle
+ * within `margin`, avoiding unprojected witness fallbacks across flat seams.
+ */
+export function projectedTriangleManifold(
+  A: Proxy,
+  B: Proxy,
+  triangleIsA: boolean,
+  worldNormal: Vec,
+  margin: number
+): ContactPoint[] {
+  const refProxy = triangleIsA ? A : B;
+  const incProxy = triangleIsA ? B : A;
+  const plane = triangleIsA ? worldNormal : neg(worldNormal);
+  const ref = refProxy.feature(plane);
+  if (ref.length < 3) return [];
+  const inc = incProxy.feature(neg(plane));
+  const planes = sidePlanes(ref, plane);
+  let clipped: number[][];
+  if (inc.length === 1) {
+    const q = inc[0]!;
+    const inside = planes.every(([origin, inward]) => {
+      const tol = COLLISION_DEFAULTS.tolerance * Math.max(1, length(inward));
+      return dot(sub(q, origin), inward) >= -tol;
+    });
+    clipped = inside ? [q] : [];
+  } else {
+    clipped = planes.reduce((poly, [origin, inward]) => clip(poly, origin, inward), inc);
+  }
+  const points: ContactPoint[] = [];
+  for (const q of clipped) {
+    const gap = dot(sub(q, ref[0]!), plane) - refProxy.radius - incProxy.radius;
+    if (gap <= margin) points.push(toPoint(sub(q, scale(plane, incProxy.radius + gap / 2)), -gap));
+  }
+  return points.length ? reduce(points, COLLISION_DEFAULTS.maxManifoldPoints) : [];
+}

@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1205,
+    "totalFiles": 1211,
     "totalModules": 5,
-    "totalExports": 4863
+    "totalExports": 4887
   },
   "modules": {
     "src": {
@@ -2362,6 +2362,13 @@
               "acceptSurfaceContact"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/triangle-edges.ts",
+            "imports": [
+              "TriangleEdgePass"
+            ],
+            "typeOnly": true
           }
         ],
         "exports": [
@@ -5783,7 +5790,6 @@
               "ColliderHandle",
               "BodyHandle",
               "ColliderRecord",
-              "GroupMask",
               "InteractionGroups",
               "World"
             ],
@@ -5795,6 +5801,14 @@
               "createDynamicTree",
               "aabbOverlap",
               "DynamicTree"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/group-masks.ts",
+            "imports": [
+              "FULL_MASK",
+              "groupsEqual"
             ],
             "typeOnly": false
           },
@@ -5870,8 +5884,8 @@
         ],
         "exports": [
           "aabbOverlap",
-          "treeMask",
           "groupsEqual",
+          "treeMask",
           "groupsMatch",
           "poseAabb",
           "colliderAabb",
@@ -6212,9 +6226,17 @@
             "file": "functions/src/collision/surface-contact.ts",
             "imports": [
               "contactFaces",
-              "acceptSurfaceContact"
+              "acceptSurfaceContact",
+              "resolveSurfaceContact"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/triangle-edges.ts",
+            "imports": [
+              "TriangleEdgePass"
+            ],
+            "typeOnly": true
           },
           {
             "file": "functions/src/collision/vector.ts",
@@ -6251,6 +6273,7 @@
             "file": "functions/src/collision/narrowphase.ts",
             "imports": [
               "manifoldPoints",
+              "projectedTriangleManifold",
               "proximity",
               "witnessPoint"
             ],
@@ -6571,6 +6594,24 @@
           "GjkSampling",
           "gjk",
           "epa"
+        ]
+      },
+      "functions/src/collision/group-masks.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "GroupMask",
+              "InteractionGroups"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "FULL_MASK",
+          "groupsEqual"
         ]
       },
       "functions/src/collision/half-space.ts": {
@@ -6980,7 +7021,8 @@
           "proximity",
           "clip",
           "witnessPoint",
-          "manifoldPoints"
+          "manifoldPoints",
+          "projectedTriangleManifold"
         ]
       },
       "functions/src/collision/offset-ray.ts": {
@@ -7521,6 +7563,15 @@
             "imports": [
               "acceptChainContact",
               "acceptChainRay"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/triangle-edges.ts",
+            "imports": [
+              "acceptTriangleRay",
+              "resolveTriangleContact",
+              "TriangleEdgePass"
             ],
             "typeOnly": false
           },
@@ -8952,6 +9003,18 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/triangle-edges.ts",
+            "imports": [
+              "acceptTriangleSensor",
+              "resolveTriangleContact",
+              "triangleFaces",
+              "TriangleContactDecision",
+              "TriangleEdgePass",
+              "TriangleSurfaceRecord"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "core/src/index.ts",
             "imports": [
               "ColliderRecord",
@@ -8998,7 +9061,9 @@
           }
         ],
         "exports": [
+          "ContactSurfaceRecord",
           "contactFaces",
+          "resolveSurfaceContact",
           "acceptSurfaceContact"
         ]
       },
@@ -9178,6 +9243,7 @@
         "exports": [
           "SurfaceOptions",
           "ChainOptions",
+          "TriangleMeshOptions",
           "TerrainMaterial",
           "HeightfieldOptions",
           "Heightfield2dOptions",
@@ -9189,6 +9255,83 @@
           "TriangleMeshBinding",
           "addTriangleMesh",
           "setTriangleMeshVertices"
+        ]
+      },
+      "functions/src/collision/triangle-edges.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "COLLISION_DEFAULTS",
+              "BodyHandle",
+              "ColliderHandle",
+              "ColliderRecord",
+              "NumericInput",
+              "TriangleShape",
+              "World"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/group-masks.ts",
+            "imports": [
+              "groupsEqual"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/narrowphase.ts",
+            "imports": [
+              "Proximity"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "directionToLocal",
+              "directionToWorld",
+              "makePose",
+              "pointToLocal",
+              "pointToWorld"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/proxy.ts",
+            "imports": [
+              "Proxy"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "cross",
+              "dot",
+              "length",
+              "neg",
+              "sub",
+              "unit",
+              "Vec"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "TriangleBlockedEdge",
+          "TriangleEdgeNeighbor",
+          "TriangleEdgeData",
+          "TriangleSurfaceRecord",
+          "TriangleContactDecision",
+          "TriangleEdgePass",
+          "invalidateTriangleEdges",
+          "triangleFaces",
+          "acceptTriangleRay",
+          "acceptTriangleSensor",
+          "resolveTriangleContact"
         ]
       },
       "functions/src/collision/vector.ts": {
@@ -20490,6 +20633,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/triangle-edges.ts",
+            "imports": [
+              "TriangleEdgePass"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "functions/src/collision/vector.ts",
             "imports": [
               "add",
@@ -28656,6 +28806,7 @@
               "getAxisLocks",
               "setAxisLocks",
               "setMassProperties",
+              "MassPropertiesOptions",
               "setBodyType",
               "sleepBody",
               "setGravity",
@@ -28698,6 +28849,7 @@
               "SurfaceOptions",
               "TerrainMaterial",
               "TriangleMeshBinding",
+              "TriangleMeshOptions",
               "addTriangleMesh",
               "chain2d",
               "heightfield",
@@ -30120,6 +30272,7 @@
           "getAxisLocks",
           "setAxisLocks",
           "setMassProperties",
+          "MassPropertiesOptions",
           "setBodyType",
           "sleepBody",
           "setGravity",
@@ -41165,6 +41318,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/world/inertia.ts",
+            "imports": [
+              "resolveInertia"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/dynamics/sleep.ts",
             "imports": [
               "wakeSlot"
@@ -41605,6 +41765,14 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/triangle-edges.ts",
+            "imports": [
+              "invalidateTriangleEdges",
+              "TriangleEdgePass"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/query-bvh.ts",
             "imports": [
               "markQueryBodyDirty",
@@ -41841,7 +42009,8 @@
           "commitChainSegments",
           "commitHeightfieldParts",
           "validateVoxelTemplate",
-          "commitVoxelBoxes"
+          "commitVoxelBoxes",
+          "reframeBodyForMass"
         ]
       },
       "functions/src/world/continuous.ts": {
@@ -41960,6 +42129,13 @@
               "acceptSurfaceContact"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/triangle-edges.ts",
+            "imports": [
+              "TriangleEdgePass"
+            ],
+            "typeOnly": true
           },
           {
             "file": "functions/src/collision/skin.ts",
@@ -42297,6 +42473,28 @@
           "removeHeightfield"
         ]
       },
+      "functions/src/world/inertia.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "NumericInput",
+              "World"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "SingularInertiaPolicy",
+          "ResolvedInertia",
+          "readManualMass",
+          "resolveInertia"
+        ]
+      },
       "functions/src/world/island-step.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -42532,7 +42730,17 @@
             "file": "functions/src/world/colliders.ts",
             "imports": [
               "clearBodyImpulses",
-              "recomputeMass"
+              "recomputeMass",
+              "reframeBodyForMass"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/inertia.ts",
+            "imports": [
+              "readManualMass",
+              "resolveInertia",
+              "SingularInertiaPolicy"
             ],
             "typeOnly": false
           },
@@ -42547,7 +42755,6 @@
           {
             "file": "functions/src/world/planar.ts",
             "imports": [
-              "readWorldValue",
               "readWorldVector"
             ],
             "typeOnly": false
@@ -42586,6 +42793,7 @@
           "setGravity",
           "sleepBody",
           "setBodyType",
+          "MassPropertiesOptions",
           "setMassProperties",
           "setDamping",
           "setGravityScale",
@@ -53367,6 +53575,45 @@
         ],
         "exports": []
       },
+      "functions/tests/live-inertia-tensor.test.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions",
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addJoint",
+              "applyAngularImpulse",
+              "applyForce",
+              "applyImpulse",
+              "applyTorque",
+              "checksum",
+              "createWasmStepper",
+              "createWorld",
+              "effectiveMassAtPoint",
+              "getAngularVelocity",
+              "getBodyMassFrame",
+              "getBodyMassProperties",
+              "getBodyOriginPose",
+              "getJoint",
+              "getLinearVelocity",
+              "getPosition",
+              "raycast",
+              "restore",
+              "setMassProperties",
+              "snapshot",
+              "step"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/materials.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -59959,6 +60206,73 @@
         ],
         "exports": []
       },
+      "functions/tests/terrain-internal-edges.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addColliders",
+              "addTriangleMesh",
+              "checksum",
+              "collideMover",
+              "createParallelStepper",
+              "createScenario",
+              "createWasmStepper",
+              "createWorld",
+              "drainEvents",
+              "findContacts",
+              "getCollider",
+              "getLinearVelocity",
+              "getPosition",
+              "heightfield",
+              "loadScenario",
+              "moveCharacter",
+              "overlap",
+              "raycast",
+              "removeCollider",
+              "restore",
+              "runPhysicsJob",
+              "serializeScenario",
+              "setActiveEvents",
+              "setBodySolverOptions",
+              "setColliderEnabled",
+              "setColliderEventThresholds",
+              "setCollisionGroups",
+              "setSensor",
+              "setTriangleMeshVertices",
+              "shapeCast",
+              "snapshot",
+              "step",
+              "stepContinuous",
+              "triangleMesh",
+              "SolverWorker",
+              "World"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/contacts.ts",
+            "imports": [
+              "planContacts"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/surface-contact.ts",
+            "imports": [
+              "contactFaces"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/terrain.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -61309,6 +61623,36 @@
               "loadContinuum",
               "serializeContinuum",
               "TriangleShellOptions"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/triangle-edge-cache-regression.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addColliders",
+              "addHeightfield",
+              "createWorld",
+              "findContacts",
+              "getCollider",
+              "getHeightfieldColliders",
+              "heightfield",
+              "replayBoxCommands",
+              "setCollisionGroups",
+              "setHeightfieldHeights",
+              "setHeightfieldHoles",
+              "BodyHandle",
+              "World"
             ],
             "typeOnly": false
           }
@@ -66833,40 +67177,40 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1205,
-    "totalSourceFiles": 1205,
+    "totalTypeScriptFiles": 1211,
+    "totalSourceFiles": 1211,
     "totalModules": 5,
-    "totalLinesOfCode": 296384,
-    "totalExports": 4863,
+    "totalLinesOfCode": 298791,
+    "totalExports": 4887,
     "entryRoots": 2,
-    "reachableFiles": 486,
+    "reachableFiles": 489,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
     "runtimeCircularDeps": 4090,
     "typeOnlyCircularDeps": 904,
-    "totalTypeOnlyImports": 792,
+    "totalTypeOnlyImports": 800,
     "noImporterFileCount": 6,
-    "unusedExportsCount": 24,
+    "unusedExportsCount": 29,
     "circularDepsTruncated": true,
     "runtimeCyclicComponents": 5,
     "typeOnlyCyclicComponents": 21,
     "runtimeFilesInCycles": 49,
     "typeOnlyFilesInCycles": 283,
     "totalClasses": 33,
-    "totalInterfaces": 1053,
-    "totalFunctions": 2204,
+    "totalInterfaces": 1059,
+    "totalFunctions": 2214,
     "totalTypeGuards": 20,
     "totalEnums": 0,
-    "totalConstants": 164,
-    "totalReExports": 1249
+    "totalConstants": 165,
+    "totalReExports": 1250
   },
   "reachability": {
     "roots": [
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 486,
+    "reachableCount": 489,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",

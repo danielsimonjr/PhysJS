@@ -7,7 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- `splitResponse: 'material'` with two or more patches now solves friction at each contact point, so opposing conveyor zones turn a straddling body instead of being cancelled by the twist limit.
+- `splitResponse: 'material'` with two or more patches now solves friction at each contact point, so opposing conveyor zones turn a straddling body instead of being cancelled by the twist limit. Warm-start impulses are not pooled across the patch in this mode.
 - The `body-casts` test matches the reworded stale-handle error (`not a live body in this world`); it still expected `stale` and failed on `main`.
 
 ### Removed

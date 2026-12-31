@@ -827,12 +827,13 @@ export function prepareConstraints(
       (warmStart || coldStart) && patch && !patch.recycled && !(frame?.spatial && frame.index)
         ? new Map(Array.from(new Set(patch.sources), (source) => [source, previous(source)]))
         : undefined;
-    const center = patch && !patch.pointFriction
-      ? scale(
-          m.points.reduce((sum, p) => add(sum, p.position), ZERO3()),
-          1 / m.points.length
-        )
-      : undefined;
+    const center =
+      patch && !patch.pointFriction
+        ? scale(
+            m.points.reduce((sum, p) => add(sum, p.position), ZERO3()),
+            1 / m.points.length
+          )
+        : undefined;
     const arms =
       patch && frame?.spatial
         ? m.points.map((p) => frame.anchors.get(p.position)!.arms)

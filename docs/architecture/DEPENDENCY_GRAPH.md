@@ -4782,7 +4782,8 @@ The codebase is organized into the following modules:
 
   ```text
   RayOptions, SceneRayHit, RayCastHit, CastVisit, OverlapVisit, MoverOptions, MoverPlane,
-  PointProjection, ProjectionOptions, FeatureProjection, ShapeHit, ShapeCastHit, CastOptions
+  PointProjection, ProjectionOptions, FeatureProjection, ShapeHit, ShapeCastHit, CastOptions,
+  MoverCastOptions, MoverCastResult
   ```
 
 - Types: `OverlapVisitor`
@@ -4791,7 +4792,7 @@ The codebase is organized into the following modules:
   ```text
   raycast, raycastAll, visitRayHits, overlap, visitOverlaps, characterContacts,
   characterContactPatches, collideMover, pointQuery, visitPointHits, queryAabb, visitAabb,
-  projectPointAndGetFeature, projectPoint, shapeCast, shapeCastAll, visitShapeHits
+  projectPointAndGetFeature, projectPoint, castMover, shapeCast, shapeCastAll, visitShapeHits
   ```
 
 - Re-exports: `SurfaceRayOptions`, `SurfaceRayHit`, `ShapeFeature`, `SurfaceProjection`, `QueryFilter`
@@ -4835,6 +4836,7 @@ The codebase is organized into the following modules:
 | `./pose` | `makePose` | Import |
 | `./rigid-sweep` | `castMotion` | Import |
 | `./half-space` | `halfSpaceBounds, isHalfSpace` | Import |
+| `./planes` | `moverSlop` | Import |
 | `./shape-kernels` | `kernelOf` | Import |
 | `./shapes` | `validateShape` | Import |
 | `./local-ray` | `normalizeRay` | Import |
@@ -12586,14 +12588,14 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1185 |
+| Total Source Files | 1186 |
 | Subsystems | 13 |
-| Total Lines of Code | 283624 |
-| Total Exports | 4705 |
+| Total Lines of Code | 283822 |
+| Total Exports | 4708 |
 | Total Re-exports | 1215 |
 | Total Classes | 33 |
-| Total Interfaces | 1023 |
-| Total Functions | 2127 |
+| Total Interfaces | 1025 |
+| Total Functions | 2128 |
 | Total Type Guards | 16 |
 | Total Enums | 0 |
 | Type-only Imports | 795 |

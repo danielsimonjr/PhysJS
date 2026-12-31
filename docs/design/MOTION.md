@@ -360,7 +360,7 @@ The last row isolates contact ordering and the sequential impulse calculation. T
 
 ### Mover collision planes
 
-Use `collideMover` to collect contacts at the mover's current pose, `solvePlanes` to correct a proposed translation, and `clipVector` to remove motion into active obstacles. These functions leave the world and input planes unchanged. The example starts a capsule 5 cm inside the floor.
+Use `castMover` to sweep a mover along a translation with mover slop and sliding initial-contact rules (returning `{ fraction, hit? }`, defaulting to `excludeSensors: true`), `collideMover` to collect contacts at the mover's current pose, `solvePlanes` to correct a proposed translation, and `clipVector` to remove motion into active obstacles. These functions leave the world and input planes unchanged. Both `castMover` and `collideMover` are also available on `createQueryIndex(world)`. The example starts a capsule 5 cm inside the floor.
 
 ```ts
 import {

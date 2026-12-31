@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1185
+  totalFiles: 1186
   totalModules: 5
-  totalExports: 4705
+  totalExports: 4708
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -5133,6 +5133,9 @@ modules:
         - ShapeHit
         - ShapeCastHit
         - CastOptions
+        - MoverCastOptions
+        - MoverCastResult
+        - castMover
         - shapeCast
         - shapeCastAll
         - visitShapeHits
@@ -5215,6 +5218,10 @@ modules:
           imports:
             - halfSpaceBounds
             - isHalfSpace
+          typeOnly: false
+        - file: functions/src/collision/planes.ts
+          imports:
+            - moverSlop
           typeOnly: false
         - file: functions/src/collision/shape-kernels.ts
           imports:
@@ -18441,6 +18448,8 @@ modules:
             - CastOptions
             - CastVisit
             - FeatureProjection
+            - MoverCastOptions
+            - MoverCastResult
             - MoverOptions
             - MoverPlane
             - OverlapVisit
@@ -18457,6 +18466,7 @@ modules:
             - SurfaceProjection
             - SurfaceRayHit
             - SurfaceRayOptions
+            - castMover
             - characterContactPatches
             - characterContacts
             - collideMover
@@ -34267,6 +34277,25 @@ modules:
             - makeStack
           typeOnly: false
       exports: []
+    functions/tests/cast-mover.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addChain
+            - addCollider
+            - castMover
+            - clipVector
+            - collideMover
+            - createQueryIndex
+            - createWorld
+            - solvePlanes
+            - ShapeDescriptor
+          typeOnly: false
+      exports: []
     functions/tests/cast-visitors.test.ts:
       externalDependencies:
         - bun:test
@@ -47784,11 +47813,11 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1185
-  totalSourceFiles: 1185
+  totalTypeScriptFiles: 1186
+  totalSourceFiles: 1186
   totalModules: 5
-  totalLinesOfCode: 283624
-  totalExports: 4705
+  totalLinesOfCode: 283822
+  totalExports: 4708
   entryRoots: 2
   reachableFiles: 482
   dormantFiles: 6
@@ -47805,8 +47834,8 @@ statistics:
   runtimeFilesInCycles: 45
   typeOnlyFilesInCycles: 281
   totalClasses: 33
-  totalInterfaces: 1023
-  totalFunctions: 2127
+  totalInterfaces: 1025
+  totalFunctions: 2128
   totalTypeGuards: 16
   totalEnums: 0
   totalConstants: 159

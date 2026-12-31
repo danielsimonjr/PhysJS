@@ -1,11 +1,11 @@
 {
-  "totalFiles": 1185,
+  "totalFiles": 1186,
   "byDisposition": {
     "reachable": 480,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 557,
+    "test": 558,
     "tool": 8,
     "config": 5,
     "bench": 0,
@@ -13,7 +13,7 @@
   },
   "byArea": {
     "src": 488,
-    "tests": 557,
+    "tests": 558,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1010
+    "@danielsimonjr/physjs": 1011
   },
   "files": [
     {
@@ -1667,7 +1667,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 818
+      "loc": 872
     },
     {
       "file": "functions/src/collision/query-filter.ts",
@@ -1681,7 +1681,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 328
+      "loc": 337
     },
     {
       "file": "functions/src/collision/recycle.ts",
@@ -5448,6 +5448,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 231
+    },
+    {
+      "file": "functions/tests/cast-mover.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 135
     },
     {
       "file": "functions/tests/cast-visitors.test.ts",

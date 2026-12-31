@@ -2070,7 +2070,7 @@ The codebase is organized into the following modules:
 | `./world/bodies` | `addBody, bodyCount, getAngularVelocity, getBodyType, getLinearVelocity, getMass, getPosition, getRotation, hasBody, isBodyEnabled, setBodyEnabled, removeBody, setAngularVelocity, setLinearVelocity, setPosition, setRotation` | Re-export |
 | `./world/bodies` | `FieldGetter, FieldSetter` | Re-export (type-only) |
 | `./world/colliders` | `addColliders, removeColliders, setColliderEnabled, setSensor, setActiveCollisionTypes, setActiveEvents, setActiveHooks, setCollisionGroups, setSolverGroups, addCollider, applyMassFromShapes, getCollider, removeCollider, MassUpdateOptions` | Re-export |
-| `./joints/joints` | `setMoverDrive, setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles, setWheelSuspension, setWheelSteeringLimits, getWheelState, setJointSpring, setMotorDrive, getJointCoordinate, getJointAxisCoordinate, getUniversalJointState, isJointEnabled, setJointEnabled, setJointCollideConnected, setJointLockedAxes, setJointAxisMotor, setJointAxisLimits, setJointMotor, setJointLimits, setJointFrames, getJointSeparation, getJointReaction, getTransmissionState, addJoint, getJoint, removeJoint, JointFrameEdit, JointSeparation` | Re-export |
+| `./joints/joints` | `setMoverDrive, setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles, setWheelSuspension, setWheelSteeringLimits, getWheelState, setJointSpring, setMotorDrive, getJointCoordinate, getJointAxisCoordinate, getUniversalJointState, isJointEnabled, setJointEnabled, setJointCollideConnected, setJointLockedAxes, setJointAxisMotor, setJointAxisLimits, setJointMotor, setJointLimits, setCylindricalAngularMotor, setCylindricalAngularLimits, setCylindricalAngularServo, setCylindricalAngularSpring, getCylindricalState, getScrewState, setJointFrames, getJointSeparation, getJointReaction, getTransmissionState, addJoint, getJoint, removeJoint, JointFrameEdit, JointSeparation` | Re-export |
 | `./joints/planetary` | `addPlanetary, removePlanetary, getPlanetaryState, PlanetaryDescriptor, PlanetaryMesh, PlanetaryMeshState, PlanetaryState` | Re-export |
 | `./joints/clutch` | `addClutch, removeClutch, setClutch, getClutchState, ClutchDescriptor, ClutchSettings, ClutchState` | Re-export |
 | `./joints/clutch-thermal` | `ClutchThermalOptions, ClutchThermalState` | Re-export (type-only) |
@@ -2210,13 +2210,15 @@ The codebase is organized into the following modules:
   setWheelSteeringLimits, getWheelState, setJointSpring, setMotorDrive, getJointCoordinate,
   getJointAxisCoordinate, getUniversalJointState, isJointEnabled, setJointEnabled,
   setJointCollideConnected, setJointLockedAxes, setJointAxisMotor, setJointAxisLimits, setJointMotor,
-  setJointLimits, setJointFrames, getJointSeparation, getJointReaction, getTransmissionState,
-  addJoint, getJoint, removeJoint, JointFrameEdit, JointSeparation, addPlanetary, removePlanetary,
-  getPlanetaryState, PlanetaryDescriptor, PlanetaryMesh, PlanetaryMeshState, PlanetaryState,
-  addClutch, removeClutch, setClutch, getClutchState, ClutchDescriptor, ClutchSettings, ClutchState,
-  ClutchThermalOptions, ClutchThermalState, addShaftGearbox, setShaftGearbox, removeShaftGearbox,
-  getShaftGearboxState, ShaftGearboxDescriptor, ShaftGearSelector, ShaftGearboxState, addShaftEngine,
-  setShaftEngine, removeShaftEngine, getShaftEngineState, ShaftEngineDescriptor, ShaftEngineCommand,
+  setJointLimits, setCylindricalAngularMotor, setCylindricalAngularLimits, setCylindricalAngularServo,
+  setCylindricalAngularSpring, getCylindricalState, getScrewState, setJointFrames, getJointSeparation,
+  getJointReaction, getTransmissionState, addJoint, getJoint, removeJoint, JointFrameEdit,
+  JointSeparation, addPlanetary, removePlanetary, getPlanetaryState, PlanetaryDescriptor,
+  PlanetaryMesh, PlanetaryMeshState, PlanetaryState, addClutch, removeClutch, setClutch,
+  getClutchState, ClutchDescriptor, ClutchSettings, ClutchState, ClutchThermalOptions,
+  ClutchThermalState, addShaftGearbox, setShaftGearbox, removeShaftGearbox, getShaftGearboxState,
+  ShaftGearboxDescriptor, ShaftGearSelector, ShaftGearboxState, addShaftEngine, setShaftEngine,
+  removeShaftEngine, getShaftEngineState, ShaftEngineDescriptor, ShaftEngineCommand,
   ShaftEngineGovernor, ShaftEngineState, addTorqueConverter, removeTorqueConverter,
   getTorqueConverterState, evaluateTorqueConverter, TorqueConverterMap, TorqueConverterDescriptor,
   TorqueConverterFlow, TorqueConverterState, createWorld, drainEvents, * from ./world/observations,
@@ -10497,7 +10499,7 @@ The codebase is organized into the following modules:
 | `../collision/vector` | `add, cross, dot, length, scale, sub, unit` | Import |
 | `../dynamics/box-topology` | `editBoxConnection, removeBoxConnection` | Import |
 | `../world/storage` | `readColumn` | Import |
-| `./settings` | `param, stops, motor, servo, drives, angularLimits, frequency, sphericalDrive, sphericalLimits, steeringDrive, moverDrive, specialControls, vectorDrive, checkedSpringModel, checkedSpringJointSettings, checkedSpringSettings, JointSpring, MotorDrive, SphericalDrive, SphericalLimits, SteeringDrive` | Import |
+| `./settings` | `param, stops, motor, servo, drives, angularLimits, frequency, sphericalDrive, sphericalLimits, steeringDrive, moverDrive, specialControls, vectorDrive, checkedSpringModel, checkedSpringJointSettings, checkedSpringSettings, cylindricalAngularStops, cylindricalAngularMotor, cylindricalAngularServo, cylindricalAngularSpring, cylindricalRotaryControls, JointSpring, MotorDrive, SphericalDrive, SphericalLimits, SteeringDrive` | Import |
 | `./shaft-gearbox` | `removeShaftGearbox` | Import |
 | `./shaft-engine` | `removeShaftEngine` | Import |
 | `./torque-converter` | `removeTorqueConverter` | Import |
@@ -10519,10 +10521,12 @@ The codebase is organized into the following modules:
   addJoint, buildJointRecord, unlinkJoint, removeJoint, getJoint, updateHingeAngles, replaceJoint,
   isJointEnabled, setJointEnabled, setJointCollideConnected, setJointLockedAxes, setJointAxisMotor,
   setJointAxisLimits, getUniversalJointState, getJointAxisCoordinate, setJointMotor, setJointServo,
-  setJointSpring, setMotorDrive, getTransmissionState, getJointCoordinate, setMoverDrive,
-  setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles,
-  setWheelSuspension, setWheelSteering, setWheelSteeringLimits, getWheelState, setJointFrames,
-  getJointSeparation, setJointLimits, getJointReaction, removeBodyJoints, jointExcludes
+  setJointSpring, setMotorDrive, getTransmissionState, getJointCoordinate, setCylindricalAngularMotor,
+  setCylindricalAngularLimits, setCylindricalAngularServo, setCylindricalAngularSpring,
+  getCylindricalState, getScrewState, setMoverDrive, setPogoSpring, getPogoState, setSphericalDrive,
+  setSphericalLimits, getSphericalAngles, setWheelSuspension, setWheelSteering,
+  setWheelSteeringLimits, getWheelState, setJointFrames, getJointSeparation, setJointLimits,
+  getJointReaction, removeBodyJoints, jointExcludes
   ```
 
 
@@ -10681,7 +10685,9 @@ The codebase is organized into the following modules:
   ```text
   param, stops, motor, servo, vectorDrive, drives, angularLimits, frequency, sphericalDrive,
   sphericalLimits, steeringDrive, moverDrive, checkedSpringModel, springSettings,
-  checkedSpringJointSettings, checkedSpringSettings, specialControls
+  checkedSpringJointSettings, checkedSpringSettings, specialControls, cylindricalAngularStops,
+  cylindricalAngularMotor, cylindricalAngularServo, cylindricalAngularSpring,
+  cylindricalRotaryControls
   ```
 
 
@@ -12691,14 +12697,14 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1199 |
+| Total Source Files | 1200 |
 | Subsystems | 13 |
-| Total Lines of Code | 291443 |
-| Total Exports | 4804 |
-| Total Re-exports | 1243 |
+| Total Lines of Code | 292350 |
+| Total Exports | 4821 |
+| Total Re-exports | 1249 |
 | Total Classes | 33 |
 | Total Interfaces | 1040 |
-| Total Functions | 2174 |
+| Total Functions | 2185 |
 | Total Type Guards | 20 |
 | Total Enums | 0 |
 | Type-only Imports | 792 |

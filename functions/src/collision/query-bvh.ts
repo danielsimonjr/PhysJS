@@ -27,6 +27,7 @@ interface QueryBvhState {
   readonly planes: Set<ColliderHandle>;
   readonly byBody: Map<BodyHandle, Set<ColliderHandle>>;
   readonly ownerByCollider: Map<ColliderHandle, BodyHandle>;
+  readonly records: Map<ColliderHandle, ColliderRecord>;
   readonly movingBodies: Set<BodyHandle>;
   readonly bodyPoses: Map<BodyHandle, Float64Array>;
   readonly dirtyColliders: Set<ColliderHandle>;
@@ -176,6 +177,7 @@ function indexCollider(
   }
   set.add(handle);
   state.ownerByCollider.set(handle, c.body);
+  state.records.set(handle, c);
   trackBodyMembership(state, world, c.body);
   if (!activeCollider(world, c)) {
     state.tree.remove(handle);
@@ -204,6 +206,7 @@ function buildState(world: World): QueryBvhState {
     planes: new Set(),
     byBody: new Map(),
     ownerByCollider: new Map(),
+    records: new Map(),
     movingBodies: new Set(),
     bodyPoses: new Map(),
     dirtyColliders: new Set(),
@@ -273,6 +276,14 @@ export function syncQueryBvh(world: World): LiveQueryBvh {
       state.dirtyBodies.clear();
     }
 
+    // Direct record replacements, including Box3D replay filter writes, do not mark the BVH dirty.
+    for (const [handle, c] of world.colliders.byHandle) {
+      if (state.records.get(handle) !== c) state.dirtyColliders.add(handle);
+    }
+    for (const handle of state.records.keys()) {
+      if (!world.colliders.byHandle.has(handle)) state.dirtyColliders.add(handle);
+    }
+
     if (state.dirtyColliders.size > 0) {
       for (const handle of state.dirtyColliders) {
         const c = world.colliders.byHandle.get(handle);
@@ -280,6 +291,7 @@ export function syncQueryBvh(world: World): LiveQueryBvh {
         if (!c) {
           state.tree.remove(handle);
           if (state.planes.delete(handle)) state.planesSorted = undefined;
+          state.records.delete(handle);
           if (prevBody !== undefined) {
             state.ownerByCollider.delete(handle);
             const set = state.byBody.get(prevBody);

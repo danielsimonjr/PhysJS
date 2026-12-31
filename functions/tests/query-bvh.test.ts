@@ -483,4 +483,59 @@ describe('incremental DynamicTree BVH for live scene queries', () => {
       expect(checksum(a)).toBe(checksum(b));
     }
   });
+
+  it('does not return boxes an infinite ray misses', () => {
+    const tree = createDynamicTree<number>(0);
+    for (let i = 0; i < 20; i++) {
+      const y = 2 + i * 2;
+      tree.upsert(i + 1, { min: [-0.4, y - 0.4, -0.4], max: [0.4, y + 0.4, 0.4] }, 1);
+    }
+    tree.rebuild();
+    expect(tree.queryRay([0, 0, 0], [0, -1, 0], Infinity)).toEqual([]);
+    expect(tree.queryRay([0, 0, 0], [0, -1, 0], 1e9)).toEqual([]);
+    const visits: Array<[number, number]> = [];
+    tree.visitRay([0, 0, 0], [0, -1, 0], Infinity, (id, entry) => {
+      visits.push([id, entry]);
+      return Infinity;
+    });
+    expect(visits).toEqual([]);
+  });
+
+  it('finds a collider after a direct collisionGroups record write changes its mask', () => {
+    function scene() {
+      const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+      const handles: number[] = [];
+      for (let i = 0; i < 10; i++) {
+        const body = addBody(world, { type: 'static', position: [i * 2, 0, 0] });
+        handles.push(
+          addCollider(world, body, {
+            shape: { type: 'sphere', radius: 0.4 },
+            density: 1,
+            collisionGroups: { membership: 0b0001, filter: 0xffffffff },
+          })
+        );
+      }
+      return { world, handles };
+    }
+    const query = (world: ReturnType<typeof createWorld>, bit: number) =>
+      queryAabb(world, [-2, -2, -2], [30, 2, 2], {
+        groups: { membership: 0xffffffff, filter: bit },
+      });
+
+    const direct = scene();
+    expect(query(direct.world, 0b0001)).toHaveLength(10);
+    const target = direct.handles[3]!;
+    const old = direct.world.colliders.byHandle.get(target)!;
+    direct.world.colliders.byHandle.set(target, {
+      ...old,
+      collisionGroups: { membership: 0b0011, filter: 0xffffffff },
+    });
+    expect(query(direct.world, 0b0010)).toContain(target);
+
+    const setter = scene();
+    expect(query(setter.world, 0b0001)).toHaveLength(10);
+    const other = setter.handles[3]!;
+    setCollisionGroups(setter.world, other, { membership: 0b0011, filter: 0xffffffff });
+    expect(query(setter.world, 0b0010)).toContain(other);
+  });
 });

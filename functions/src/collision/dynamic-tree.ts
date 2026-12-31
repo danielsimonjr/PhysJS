@@ -178,6 +178,11 @@ function rayEntry(
   return lo;
 }
 
+/** A miss is reported as Infinity, and Infinity <= Infinity, so reject non-finite entries. */
+function rayHits(entry: number, limit: number): boolean {
+  return entry <= limit && Number.isFinite(entry);
+}
+
 /** Euclidean distance from `point` to `box` (0 when inside). */
 function pointBoxDistance(point: readonly number[], box: Aabb): number {
   const dx = Math.max(0, box.min[0]! - point[0]!, point[0]! - box.max[0]!);
@@ -328,7 +333,7 @@ export function createDynamicTree<T extends number = number>(padding = 0): Dynam
       if (!(node.mask & mask)) return;
       if ('id' in node) {
         const t = rayEntry(origin, direction, node.exact, limit);
-        if (t <= limit) {
+        if (rayHits(t, limit)) {
           const next = visitor(node.id, t);
           if (next < limit) limit = next;
         }
@@ -338,14 +343,14 @@ export function createDynamicTree<T extends number = number>(padding = 0): Dynam
       const dL = left.mask & mask ? rayEntry(origin, direction, left.box, limit) : Infinity;
       const dR = right.mask & mask ? rayEntry(origin, direction, right.box, limit) : Infinity;
       if (dL <= dR) {
-        if (dL <= limit) walk(left);
-        if (dR <= limit) walk(right);
+        if (rayHits(dL, limit)) walk(left);
+        if (rayHits(dR, limit)) walk(right);
       } else {
-        if (dR <= limit) walk(right);
-        if (dL <= limit) walk(left);
+        if (rayHits(dR, limit)) walk(right);
+        if (rayHits(dL, limit)) walk(left);
       }
     }
-    if (rayEntry(origin, direction, root.box, limit) <= limit) walk(root);
+    if (rayHits(rayEntry(origin, direction, root.box, limit), limit)) walk(root);
   }
   function queryRay(
     origin: readonly number[],
@@ -360,9 +365,9 @@ export function createDynamicTree<T extends number = number>(padding = 0): Dynam
     const result: T[] = [];
     visit(
       mask,
-      (b) => rayEntry(origin, direction, b, maxDistance) <= maxDistance,
+      (b) => rayHits(rayEntry(origin, direction, b, maxDistance), maxDistance),
       (leaf) => {
-        if (rayEntry(origin, direction, leaf.exact, maxDistance) <= maxDistance)
+        if (rayHits(rayEntry(origin, direction, leaf.exact, maxDistance), maxDistance))
           result.push(leaf.id);
       }
     );

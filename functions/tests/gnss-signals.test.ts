@@ -192,6 +192,7 @@ describe('GNSS satellite signals and WLS navigation fix', () => {
     const sensorRoof = addBody(world, { type: 'static', position: [0, 10, 0] });
     addCollider(world, sensorRoof, {
       shape: { type: 'box', halfExtents: [500, 0.5, 500] },
+      density: 1,
       sensor: true,
     });
     const openSky = readGnssSignal(world, { body: receiver }, MADISON, {
@@ -204,6 +205,7 @@ describe('GNSS satellite signals and WLS navigation fix', () => {
     const wall = addBody(world, { type: 'static', position: [3, 50, 0] });
     addCollider(world, wall, {
       shape: { type: 'box', halfExtents: [0.5, 50, 500] },
+      density: 1,
     });
     const blocked = readGnssSignal(world, { body: receiver }, MADISON, {
       occlusion: { enabled: true },
@@ -229,6 +231,7 @@ describe('GNSS satellite signals and WLS navigation fix', () => {
     const solidRoof = addBody(world, { type: 'static', position: [0, 12, 0] });
     addCollider(world, solidRoof, {
       shape: { type: 'box', halfExtents: [500, 0.5, 500] },
+      density: 1,
     });
     const indoors = readGnssSignal(world, { body: receiver }, MADISON, {
       occlusion: { enabled: true },
@@ -249,6 +252,7 @@ describe('GNSS satellite signals and WLS navigation fix', () => {
         type: 'gnss',
         id: 'gps',
         mount: { body },
+        reference: MADISON,
         rateHz: 5,
         seed: 42,
         signals: {

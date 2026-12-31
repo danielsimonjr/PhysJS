@@ -2,10 +2,10 @@
 
 **A TypeScript physics engine built on [MathTS](https://github.com/danielsimonjr/MathTS).**
 
-**Website** [PhysJS](https://danielsimonjr.com/PhysJS/) · [API reference](https://danielsimonjr.com/PhysJS/api/) · [Buy me a coffee](https://buymeacoffee.com/danielsimonjr)
-
 [![npm version](https://img.shields.io/npm/v/@danielsimonjr/physjs.svg)](https://www.npmjs.com/package/@danielsimonjr/physjs)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+[Website](https://danielsimonjr.com/PhysJS/) · [API reference](https://danielsimonjr.com/PhysJS/reference/) · [Buy me a coffee](https://buymeacoffee.com/danielsimonjr)
 
 PhysJS simulates 2D and 3D rigid bodies with collision detection, friction, restitution, joints, queries and snapshot replay. Use the TypeScript stepper or opt into an AssemblyScript WebAssembly kernel. MathTS supplies physical constants, shape properties and quaternion operations.
 

@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1184
+  totalFiles: 1185
   totalModules: 5
-  totalExports: 4709
+  totalExports: 4705
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -16990,6 +16990,7 @@ modules:
           imports:
             - packHandle
             - requireSlot
+            - slotOf
             - disabledSlot
           typeOnly: false
         - file: functions/src/collision/vector.ts
@@ -18539,6 +18540,11 @@ modules:
             - isSleeping
             - wakeBody
           typeOnly: false
+        - file: functions/src/world/wake.ts
+          imports:
+            - wakeTouching
+            - WakeTouchingOptions
+          typeOnly: false
         - file: functions/src/world/bodies.ts
           imports:
             - addBody
@@ -18600,15 +18606,11 @@ modules:
             - setJointAxisLimits
             - setJointMotor
             - setJointLimits
-            - setJointFrames
-            - getJointSeparation
             - getJointReaction
             - getTransmissionState
             - addJoint
             - getJoint
             - removeJoint
-            - JointFrameEdit
-            - JointSeparation
           typeOnly: false
         - file: functions/src/joints/planetary.ts
           imports:
@@ -20711,6 +20713,8 @@ modules:
         - LoadAdder
         - isSleeping
         - wakeBody
+        - wakeTouching
+        - WakeTouchingOptions
         - addBody
         - bodyCount
         - getAngularVelocity
@@ -20761,15 +20765,11 @@ modules:
         - setJointAxisLimits
         - setJointMotor
         - setJointLimits
-        - setJointFrames
-        - getJointSeparation
         - getJointReaction
         - getTransmissionState
         - addJoint
         - getJoint
         - removeJoint
-        - JointFrameEdit
-        - JointSeparation
         - addPlanetary
         - removePlanetary
         - getPlanetaryState
@@ -21287,7 +21287,6 @@ modules:
         - file: core/src/index.ts
           imports:
             - JOINT_TYPES
-            - JointAxesMask
             - BodyHandle
             - JointAxis
             - JointAxisMotor
@@ -21312,7 +21311,6 @@ modules:
             - cross
             - dot
             - length
-            - scale
             - sub
             - unit
           typeOnly: false
@@ -21376,7 +21374,6 @@ modules:
             - sphereCoordinates
             - wheelCoordinates
             - hingeAngle
-            - rotationError
           typeOnly: false
         - file: functions/src/joints/axes.ts
           imports:
@@ -21397,7 +21394,6 @@ modules:
           typeOnly: false
         - file: functions/src/world/planar.ts
           imports:
-            - readWorldRotation
             - readWorldVector
           typeOnly: false
         - file: functions/src/world/validate.ts
@@ -21436,10 +21432,6 @@ modules:
         - setWheelSteering
         - setWheelSteeringLimits
         - getWheelState
-        - JointFrameEdit
-        - JointSeparation
-        - setJointFrames
-        - getJointSeparation
         - setJointLimits
         - getJointReaction
         - removeBodyJoints
@@ -28667,6 +28659,10 @@ modules:
           imports:
             - updateSleep
           typeOnly: false
+        - file: functions/src/joints/rows.ts
+          imports:
+            - jointLinks
+          typeOnly: false
         - file: functions/src/dynamics/solver.ts
           imports:
             - normalizedRotation
@@ -29859,6 +29855,45 @@ modules:
         - separateVoxelStates
         - removeVoxelGrid
         - detachVoxelNeighbors
+    functions/src/world/wake.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BODY_TYPES
+            - SOLVER_DEFAULTS
+            - BodyHandle
+            - ContactManifold
+            - World
+          typeOnly: false
+        - file: functions/src/collision/contacts.ts
+          imports:
+            - findContacts
+          typeOnly: false
+        - file: functions/src/dynamics/sleep.ts
+          imports:
+            - isSleeping
+            - wakeBody
+          typeOnly: false
+        - file: functions/src/joints/rows.ts
+          imports:
+            - jointLinks
+          typeOnly: false
+        - file: functions/src/world/handles.ts
+          imports:
+            - disabledSlot
+            - requireSlot
+            - slotOf
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - rejectUnknownKeys
+            - requireRecord
+          typeOnly: false
+      exports:
+        - WakeTouchingOptions
+        - wakeTouching
   tests:
     core/tests/catalog.test.ts:
       externalDependencies:
@@ -37075,6 +37110,36 @@ modules:
             - setSolverGroups
           typeOnly: false
       exports: []
+    functions/tests/island-sleep.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addJoint
+            - applyTorque
+            - box2DContactHooks
+            - box3DContactHooks
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - drainEvents
+            - isSleeping
+            - removeJoint
+            - restore
+            - setBodySolverOptions
+            - setPosition
+            - sleepBody
+            - snapshot
+            - step
+            - wakeTouching
+            - BodyHandle
+            - World
+          typeOnly: false
+      exports: []
     functions/tests/island-substeps.test.ts:
       externalDependencies:
         - bun:test
@@ -37151,37 +37216,6 @@ modules:
             - setSphericalLimits
             - setWheelSteeringLimits
             - setWheelSuspension
-          typeOnly: false
-      exports: []
-    functions/tests/joint-frames.test.ts:
-      externalDependencies:
-        - bun:test
-      nodeDependencies: []
-      internalDependencies:
-        - file: functions/src/index.ts
-          imports:
-            - addBody
-            - addCollider
-            - addJoint
-            - box2DContactHooks
-            - box3DContactHooks
-            - checksum
-            - createWasmStepper
-            - createWorld
-            - getJoint
-            - getJointSeparation
-            - getPosition
-            - getRotation
-            - isSleeping
-            - JointAxesMask
-            - restore
-            - setJointFrames
-            - setPosition
-            - setRotation
-            - sleepBody
-            - snapshot
-            - step
-            - JointHandle
           typeOnly: false
       exports: []
     functions/tests/joint-springs.test.ts:
@@ -47750,18 +47784,18 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1184
-  totalSourceFiles: 1184
+  totalTypeScriptFiles: 1185
+  totalSourceFiles: 1185
   totalModules: 5
-  totalLinesOfCode: 283813
-  totalExports: 4709
+  totalLinesOfCode: 283624
+  totalExports: 4705
   entryRoots: 2
-  reachableFiles: 481
+  reachableFiles: 482
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
   runtimeCircularDeps: 1767
-  typeOnlyCircularDeps: 799
+  typeOnlyCircularDeps: 1027
   totalTypeOnlyImports: 795
   noImporterFileCount: 6
   unusedExportsCount: 15
@@ -47771,17 +47805,17 @@ statistics:
   runtimeFilesInCycles: 45
   typeOnlyFilesInCycles: 281
   totalClasses: 33
-  totalInterfaces: 1024
-  totalFunctions: 2128
+  totalInterfaces: 1023
+  totalFunctions: 2127
   totalTypeGuards: 16
   totalEnums: 0
   totalConstants: 159
-  totalReExports: 1217
+  totalReExports: 1215
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 481
+  reachableCount: 482
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs
@@ -47793,7 +47827,7 @@ reachability:
   testOnly: []
 warnings:
   - >-
-    find_cycles: simple-cycle enumeration hit its safety cap (found 799 cycles / 2000001 backtracking steps) and stopped
-    early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This
-    repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
+    find_cycles: simple-cycle enumeration hit its safety cap (found 1027 cycles / 2000001 backtracking steps) and
+    stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total.
+    This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
     enumeration became impractical.

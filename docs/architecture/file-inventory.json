@@ -1,7 +1,7 @@
 {
-  "totalFiles": 1184,
+  "totalFiles": 1185,
   "byDisposition": {
-    "reachable": 479,
+    "reachable": 480,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
@@ -12,7 +12,7 @@
     "example": 127
   },
   "byArea": {
-    "src": 487,
+    "src": 488,
     "tests": 557,
     "config": 5,
     "examples": 127,
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1009
+    "@danielsimonjr/physjs": 1010
   },
   "files": [
     {
@@ -3179,7 +3179,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 123
+      "loc": 173
     },
     {
       "file": "functions/src/dynamics/solver.ts",
@@ -3361,7 +3361,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 494
+      "loc": 491
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -3410,7 +3410,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1237
+      "loc": 891
     },
     {
       "file": "functions/src/joints/mimic.ts",
@@ -4215,7 +4215,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 259
+      "loc": 263
     },
     {
       "file": "functions/src/world/chains.ts",
@@ -4320,7 +4320,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 553
+      "loc": 558
     },
     {
       "file": "functions/src/world/storage.ts",
@@ -4349,6 +4349,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 691
+    },
+    {
+      "file": "functions/src/world/wake.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 132
     },
     {
       "file": "functions/tests/acquisition.test.ts",
@@ -6164,6 +6171,13 @@
       "loc": 274
     },
     {
+      "file": "functions/tests/island-sleep.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 316
+    },
+    {
       "file": "functions/tests/island-substeps.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -6176,13 +6190,6 @@
       "area": "tests",
       "disposition": "test",
       "loc": 297
-    },
-    {
-      "file": "functions/tests/joint-frames.test.ts",
-      "package": "@danielsimonjr/physjs",
-      "area": "tests",
-      "disposition": "test",
-      "loc": 347
     },
     {
       "file": "functions/tests/joint-springs.test.ts",
@@ -8315,6 +8322,6 @@
   ],
   "skippedLinks": [],
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 799 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 1027 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

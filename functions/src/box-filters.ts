@@ -289,7 +289,7 @@ export function boxQueryFilter(filters: Filters, query: BoxQueryFilter): QueryFi
   if (!check(query.categoryBits) || !check(query.maskBits))
     throw new RangeError('invalid Box query filter');
   return {
-    groups: projected(query),
+    groups: { membership: query.categoryBits, filter: query.maskBits },
     predicate: (h, c) => {
       const f = filters.get(h);
       return (

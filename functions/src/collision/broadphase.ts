@@ -52,7 +52,7 @@ const sameMask = (x: GroupMask | undefined, y: GroupMask | undefined) => {
   if (typeof x === 'bigint' || typeof y === 'bigint') {
     return (x === undefined ? FULL_MASK : BigInt(x)) === (y === undefined ? FULL_MASK : BigInt(y));
   }
-  return (x ?? 0xffffffff) === (y ?? 0xffffffff);
+  return (x === undefined ? FULL_MASK : BigInt(x)) === (y === undefined ? FULL_MASK : BigInt(y));
 };
 
 /** Whether two optional interaction group descriptors are functionally identical. */

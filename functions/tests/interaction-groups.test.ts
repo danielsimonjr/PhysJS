@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
   addBody,
+  boxQueryFilter,
   addCollider,
   checksum,
   createWasmStepper,
@@ -330,5 +331,31 @@ describe('InteractionGroups 64-bit bigint masks and signed groupIndex', () => {
         })
       ).toThrow(RangeError);
     }
+  });
+
+  it('keeps an unbound collider on bit 40 in a Box query for that bit', () => {
+    const bit40 = 1n << 40n;
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, { type: 'static', position: [0, 0, 0] });
+    const high = addCollider(world, body, {
+      shape: { type: 'sphere', radius: 0.4 },
+      density: 1,
+      collisionGroups: { membership: bit40, filter: bit40 },
+    });
+    const plainBody = addBody(world, { type: 'static', position: [3, 0, 0] });
+    addCollider(world, plainBody, {
+      shape: { type: 'sphere', radius: 0.4 },
+      density: 1,
+    });
+    const filter = boxQueryFilter(new Map(), { categoryBits: bit40, maskBits: bit40 });
+    const hits = queryAabb(world, [-2, -2, -2], [5, 2, 2], filter);
+    expect(hits).toContain(high);
+  });
+
+  it('does not treat omitted groups as equal to numeric 0xffffffff', async () => {
+    const { groupsEqual } = await import('../src/collision/broadphase');
+    expect(groupsEqual(undefined, { membership: 0xffffffff, filter: 0xffffffff })).toBe(false);
+    expect(groupsEqual({ membership: 0xffffffff, filter: 0xffffffff }, undefined)).toBe(false);
+    expect(groupsEqual(undefined, { membership: 0xffffffffffffffffn, filter: 0xffffffffffffffffn })).toBe(true);
   });
 });

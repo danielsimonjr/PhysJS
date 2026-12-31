@@ -354,6 +354,7 @@ export class OrderedGraph {
       return { a: { slot: a }, b: { slot: b } };
     };
     for (const [handle, joint] of world.joints.byHandle) {
+      if (joint.enabled === false) continue;
       const pair = endpoints(joint);
       if (!pair) continue;
       graph.groups.push({

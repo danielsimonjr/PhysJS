@@ -1108,6 +1108,7 @@ function jointRows(
   };
   for (const [handle, joint] of world.joints.byHandle) {
     if (
+      joint.enabled === false ||
       !joint.mimic ||
       world.bodies.disabled?.has(joint.bodyA) ||
       world.bodies.disabled?.has(joint.bodyB)

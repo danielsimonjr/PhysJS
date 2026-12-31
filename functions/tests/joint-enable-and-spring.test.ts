@@ -3,10 +3,13 @@ import {
   addBody,
   addCollider,
   addJoint,
+  applyTorque,
   checksum,
+  createScenario,
   createWasmStepper,
   createWorld,
   getJoint,
+  getJointCoordinate,
   getJointReaction,
   getLinearVelocity,
   getPosition,
@@ -103,6 +106,94 @@ describe('setJointEnabled and isJointEnabled', () => {
     expect(() => isJointEnabled(world, 9999 as JointHandle)).toThrow();
     expect(() => setJointEnabled(world, 9999 as JointHandle, false)).toThrow();
     expect(() => setJointEnabled(world, spring, 'no' as never)).toThrow();
+  });
+
+  it('suspends mimic coupling when either the mimic follower or source joint is disabled', () => {
+    const runCase = (disable?: 'follower' | 'source', multiplier = 1, offset = 0) => {
+      const scene = createScenario({
+        version: 1,
+        world: { dims: 2, gravity: [0, 0] },
+        assets: [
+          { id: 'support', body: { type: 'static' } },
+          { id: 'left', body: { type: 'dynamic', mass: 1, inertia: [1] } },
+          { id: 'right', body: { type: 'dynamic', mass: 1, inertia: [3] } },
+        ],
+        instances: [
+          { id: 'frame', asset: 'support' },
+          { id: 'left', asset: 'left', position: [-2, 0] },
+          { id: 'right', asset: 'right', position: [2, 0] },
+        ],
+        joints: [
+          {
+            id: 'l',
+            type: 'revolute',
+            bodyA: 'frame',
+            bodyB: 'left',
+            anchorA: [-2, 0],
+            continuousAngle: true,
+            mimic: { joint: 'r', multiplier, offset },
+          },
+          {
+            id: 'r',
+            type: 'revolute',
+            bodyA: 'frame',
+            bodyB: 'right',
+            anchorA: [2, 0],
+            continuousAngle: true,
+          },
+        ],
+      });
+      const { world } = scene;
+      const rightBody = scene.bodies.get('right')!;
+      const follower = scene.joints.get('l')!;
+      const source = scene.joints.get('r')!;
+
+      if (disable === 'follower') setJointEnabled(world, follower, false);
+      if (disable === 'source') setJointEnabled(world, source, false);
+
+      for (let i = 0; i < 30; i++) {
+        applyTorque(world, rightBody, [5]);
+        step(world, 1 / 60);
+      }
+      return {
+        scene,
+        follower,
+        source,
+        rightBody,
+        rightAngle: getJointCoordinate(world, source).position,
+        leftAngle: getJointCoordinate(world, follower).position,
+        mimicTorque: getJointReaction(world, follower, 'mimic').torque[0]!,
+      };
+    };
+
+    const bothEnabled = runCase();
+    expect(bothEnabled.rightAngle).toBeGreaterThan(0.1);
+    expect(bothEnabled.leftAngle).toBeCloseTo(bothEnabled.rightAngle, 6);
+
+    const followerDisabled = runCase('follower');
+    expect(isJointEnabled(followerDisabled.scene.world, followerDisabled.follower)).toBe(false);
+    expect(followerDisabled.leftAngle).toBeCloseTo(0, 12);
+    expect(followerDisabled.mimicTorque).toBe(0);
+    expect(followerDisabled.rightAngle).toBeGreaterThan(bothEnabled.rightAngle);
+
+    const sourceDisabled = runCase('source');
+    expect(isJointEnabled(sourceDisabled.scene.world, sourceDisabled.source)).toBe(false);
+    expect(sourceDisabled.leftAngle).toBeCloseTo(0, 12);
+    expect(sourceDisabled.rightAngle).toBeCloseTo(followerDisabled.rightAngle, 12);
+
+    // Re-enabling the follower re-engages the mimic coupling.
+    setJointEnabled(followerDisabled.scene.world, followerDisabled.follower, true);
+    for (let i = 0; i < 30; i++) step(followerDisabled.scene.world, 1 / 60);
+    expect(
+      getJointCoordinate(followerDisabled.scene.world, followerDisabled.follower).position
+    ).toBeCloseTo(
+      getJointCoordinate(followerDisabled.scene.world, followerDisabled.source).position,
+      2
+    );
+
+    // Constant-target mimic (multiplier: 0) is also suspended when the follower is disabled.
+    const constantDisabled = runCase('follower', 0, 0.5);
+    expect(constantDisabled.leftAngle).toBeCloseTo(0, 12);
   });
 });
 

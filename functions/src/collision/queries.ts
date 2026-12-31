@@ -1128,7 +1128,7 @@ export function visitShapeHits(
   return stats;
 }
 
-function scanShapes(
+export function scanShapes(
   world: World,
   shape: ShapeDescriptor,
   origin: NumericInput,

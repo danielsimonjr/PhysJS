@@ -126,6 +126,7 @@ export {
   type ContactSimplexCache,
 } from './collision/contact-simplex';
 export * from './collision/queries';
+export * from './collision/body-queries';
 export * from './collision/shape-pair';
 export {
   solvePlanes,

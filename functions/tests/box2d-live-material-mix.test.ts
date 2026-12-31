@@ -9,6 +9,7 @@ import {
   createWorld,
   getChainMaterial,
   getChainSegments,
+  getAngularVelocity,
   getLinearVelocity,
   getPosition,
   materialMixHooks,
@@ -135,10 +136,16 @@ describe('Live Box2D/3D materialMixHooks, 2D normal-following tangentSpeeds and 
     expect(getChainMaterial(world, chain, 1).userMaterialId).toBe(102);
 
     const ball = addBody(world, { type: 'dynamic', position: [-0.5, 0.5] });
+    // Ball setup from the Box2D v3 TangentSpeed sample (erincatto/box2d@3fb7f9d,
+    // samples/sample_shapes.cpp, class TangentSpeed): a free circle with rollingResistance 0.3.
+    // Without slip v.t + omega * r = tangentSpeed. A free disc settles at v = tangentSpeed / 3
+    // (x about 0.44 here). Rolling resistance (torque up to 0.3 * r * N) removes the spin, so
+    // the belt carries the ball toward the full tangentSpeed and up the ramp.
     addCollider(world, ball, {
       shape: { type: 'circle', radius: 0.5 },
       density: 1,
       friction: 0.9,
+      rollingResistance: 0.3,
     });
 
     const tangentSpeeds = new Map<ColliderHandle, number>(segments.map((h) => [h, 3.0]));
@@ -148,6 +155,11 @@ describe('Live Box2D/3D materialMixHooks, 2D normal-following tangentSpeeds and 
     const pos = getPosition(world, ball);
     expect(pos[0]).toBeGreaterThan(1.0);
     expect(pos[1]).toBeGreaterThan(0.55);
+    // The ball rolls on the ramp without sliding: the contact point moves with the belt.
+    const length = Math.hypot(3, 1);
+    const velocity = getLinearVelocity(world, ball);
+    const along = (velocity[0]! * 3 + velocity[1]!) / length;
+    expect(along + getAngularVelocity(world, ball)[0]! * 0.5).toBeCloseTo(3, 1);
   });
 
   it('persists chain userMaterialId across setChainMaterial, vertex edits, snapshot/restore and TS/WASM', () => {

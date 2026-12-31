@@ -13,6 +13,7 @@ import {
   loadContinuum,
   restore,
   serializeContinuum,
+  setMassProperties,
   snapshot,
   stepCoupledGranular,
   stepGranular,
@@ -282,24 +283,42 @@ describe('Chrono-style Granular DEM', () => {
     const spec = {
       type: 'granular' as const,
       version: 1 as const,
-      positions: [
-        [0, 0.12, 0],
-        [0.25, 0.32, 0],
-        [-0.25, 0.22, 0],
-      ],
-      radii: [0.1, 0.3, 0.2],
-      contactModel: 'hertz' as const,
-      cohesionModel: 'dmt' as const,
-      materials: [
-        { density: 2500, young: 1e6, poisson: 0.3, restitution: 0.7, friction: 0.4, surfaceEnergy: 0.1 },
-        { density: 5000, young: 4e6, poisson: 0.25, restitution: 0.5, friction: 0.6, surfaceEnergy: 0.2 },
-      ],
-      materialIds: [0, 1, 0],
-      gravity: [0, -9.81, 0],
-      bounds: { min: [-1, 0, -1], max: [1, 2, 1] },
+      options: {
+        positions: [
+          [0, 0.12, 0],
+          [0.25, 0.32, 0],
+          [-0.25, 0.22, 0],
+        ],
+        radii: [0.1, 0.3, 0.2],
+        contactModel: 'hertz' as const,
+        cohesionModel: 'dmt' as const,
+        materials: [
+          {
+            density: 2500,
+            young: 1e6,
+            poisson: 0.3,
+            restitution: 0.7,
+            friction: 0.4,
+            surfaceEnergy: 0.1,
+          },
+          {
+            density: 5000,
+            young: 4e6,
+            poisson: 0.25,
+            restitution: 0.5,
+            friction: 0.6,
+            surfaceEnergy: 0.2,
+          },
+        ],
+        materialIds: [0, 1, 0],
+        gravity: [0, -9.81, 0],
+        bounds: { min: [-1, 0, -1], max: [1, 2, 1] },
+      },
     };
     const yaml = serializeContinuum(spec);
-    const g = loadContinuum(yaml) as Granular;
+    const loaded = loadContinuum(yaml);
+    expect(loaded.type).toBe('granular');
+    const g = createGranular(loaded.options as Parameters<typeof createGranular>[0]);
     expect(g.maxRadius).toBeCloseTo(0.3, 12);
     expect(g.masses[0]!).toBeCloseTo((4 / 3) * Math.PI * 0.1 ** 3 * 2500, 12);
     expect(g.masses[1]!).toBeCloseTo((4 / 3) * Math.PI * 0.3 ** 3 * 5000, 12);
@@ -321,13 +340,16 @@ describe('Chrono-style Granular DEM', () => {
       });
       addCollider(world, body, {
         shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] },
+        density: 1,
         restitution: 0.8,
         friction: 0.4,
       });
+      setMassProperties(world, body, 2, [0.5, 0.5, 0.5]);
       // Sensor collider and mismatched group collider must be ignored.
       const sensorBody = addBody(world, { type: 'static', position: [0.52, 0.25, 0] });
       addCollider(world, sensorBody, {
         shape: { type: 'sphere', radius: 0.5 },
+        density: 1,
         sensor: true,
       });
 
@@ -399,7 +421,7 @@ describe('Chrono-style Granular DEM', () => {
     // Default impulse mode projects overlapping grain outside collider surface.
     const wProj = createWorld({ dims: 3, gravity: [0, 0, 0] });
     const box = addBody(wProj, { type: 'static', position: [0, 0, 0] });
-    addCollider(wProj, box, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] } });
+    addCollider(wProj, box, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });
     const gProj = createGranular({
       positions: [[0.56, 0, 0]],
       velocities: [[-1, 0, 0]],

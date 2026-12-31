@@ -38,6 +38,12 @@ export const MATERIAL_FIELDS = deepFreeze({
   spinningFriction: { initial: 0, rule: 'nonNegative', combine: 'max' },
   /** Coefficient of restitution: 0 is perfectly inelastic, 1 perfectly elastic. */
   restitution: { initial: 0, rule: 'unitInterval', combine: 'max' },
+  /** Young's modulus (Pa) for Smooth Contact (SMC). Omitted or Infinity denotes a rigid partner. */
+  youngModulus: { initial: Infinity, rule: 'positiveOrInfinite', combine: 'min' },
+  /** Poisson's ratio in [0, 0.5) for Smooth Contact (SMC). Defaults to 0.3 when SMC is active. */
+  poissonRatio: { initial: 0.3, rule: 'poisson', combine: 'average' },
+  /** Adhesive strength for Smooth Contact (N for 'constant', J/m^2 work of adhesion for 'dmt'). */
+  adhesion: { initial: 0, rule: 'nonNegative', combine: 'min' },
 } as const satisfies Readonly<Record<string, MaterialFieldRecord>>);
 
 /** A material field name. */

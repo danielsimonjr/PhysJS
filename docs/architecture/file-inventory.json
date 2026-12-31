@@ -1,19 +1,19 @@
 {
-  "totalFiles": 1202,
+  "totalFiles": 1204,
   "byDisposition": {
-    "reachable": 482,
+    "reachable": 483,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 572,
+    "test": 573,
     "tool": 8,
     "config": 5,
     "bench": 0,
     "example": 127
   },
   "byArea": {
-    "src": 490,
-    "tests": 572,
+    "src": 491,
+    "tests": 573,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1027
+    "@danielsimonjr/physjs": 1029
   },
   "files": [
     {
@@ -120,7 +120,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 44
+      "loc": 50
     },
     {
       "file": "core/src/catalog/shapes.ts",
@@ -134,7 +134,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 39
+      "loc": 43
     },
     {
       "file": "core/src/config.ts",
@@ -162,7 +162,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 289
+      "loc": 295
     },
     {
       "file": "core/src/types/collision.ts",
@@ -204,7 +204,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 229
+      "loc": 246
     },
     {
       "file": "core/src/types/world.ts",
@@ -218,7 +218,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "tests",
       "disposition": "test",
-      "loc": 268
+      "loc": 269
     },
     {
       "file": "core/tests/index.test.ts",
@@ -3172,7 +3172,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 229
+      "loc": 243
     },
     {
       "file": "functions/src/dynamics/sample.ts",
@@ -3189,11 +3189,18 @@
       "loc": 173
     },
     {
+      "file": "functions/src/dynamics/smc.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 220
+    },
+    {
       "file": "functions/src/dynamics/solver.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1712
+      "loc": 1828
     },
     {
       "file": "functions/src/dynamics/web-block.ts",
@@ -4229,7 +4236,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 305
+      "loc": 317
     },
     {
       "file": "functions/src/world/collider-mass.ts",
@@ -4243,7 +4250,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1849
+      "loc": 1852
     },
     {
       "file": "functions/src/world/continuous.ts",
@@ -4257,7 +4264,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 147
+      "loc": 171
     },
     {
       "file": "functions/src/world/events.ts",
@@ -7128,6 +7135,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 297
+    },
+    {
+      "file": "functions/tests/smc-material.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 572
     },
     {
       "file": "functions/tests/snapshot-codec.test.ts",

@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1202,
+    "totalFiles": 1204,
     "totalModules": 5,
-    "totalExports": 4824
+    "totalExports": 4835
   },
   "modules": {
     "src": {
@@ -24945,6 +24945,7 @@
         ],
         "exports": [
           "rollingLength",
+          "contactLoad",
           "RollingBlock",
           "pointResistance",
           "rollingBlock",
@@ -25038,6 +25039,45 @@
           "updateSleep",
           "isSleeping",
           "wakeBody"
+        ]
+      },
+      "functions/src/dynamics/smc.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "ColliderRecord",
+              "ShapeDescriptor",
+              "World"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "add",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "Vec"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "SmcForceModel",
+          "SmcTangentialModel",
+          "SmcAdhesionModel",
+          "SmcPairParams",
+          "SmcPointEvaluation",
+          "shapeCurvatureRadius",
+          "resolveSmcPair",
+          "evaluateSmc",
+          "projectShear",
+          "updateShearHistory"
         ]
       },
       "functions/src/dynamics/solver.ts": {
@@ -25188,7 +25228,19 @@
               "sweepResistance",
               "cacheResistance",
               "totalResistance",
+              "contactLoad",
               "RollingBlock"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/smc.ts",
+            "imports": [
+              "evaluateSmc",
+              "projectShear",
+              "resolveSmcPair",
+              "updateShearHistory",
+              "SmcTangentialModel"
             ],
             "typeOnly": false
           },
@@ -57015,6 +57067,48 @@
         ],
         "exports": []
       },
+      "functions/tests/smc-material.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "applyForce",
+              "checksum",
+              "createWasmStepper",
+              "createWorld",
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "getPosition",
+              "restore",
+              "setAxisLocks",
+              "setColliderMaterial",
+              "snapshot",
+              "step",
+              "BodyHandle",
+              "ShapeDescriptor",
+              "World"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/rolling.ts",
+            "imports": [
+              "cacheResistance",
+              "rollingBlock",
+              "seedResistance",
+              "sweepResistance"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/snapshot-codec.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -66555,29 +66649,29 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1202,
-    "totalSourceFiles": 1202,
+    "totalTypeScriptFiles": 1204,
+    "totalSourceFiles": 1204,
     "totalModules": 5,
-    "totalLinesOfCode": 293859,
-    "totalExports": 4824,
+    "totalLinesOfCode": 294854,
+    "totalExports": 4835,
     "entryRoots": 2,
-    "reachableFiles": 484,
+    "reachableFiles": 485,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
     "runtimeCircularDeps": 4090,
     "typeOnlyCircularDeps": 904,
-    "totalTypeOnlyImports": 791,
+    "totalTypeOnlyImports": 792,
     "noImporterFileCount": 6,
-    "unusedExportsCount": 17,
+    "unusedExportsCount": 22,
     "circularDepsTruncated": true,
     "runtimeCyclicComponents": 5,
     "typeOnlyCyclicComponents": 21,
     "runtimeFilesInCycles": 49,
     "typeOnlyFilesInCycles": 283,
     "totalClasses": 33,
-    "totalInterfaces": 1041,
-    "totalFunctions": 2187,
+    "totalInterfaces": 1043,
+    "totalFunctions": 2193,
     "totalTypeGuards": 20,
     "totalEnums": 0,
     "totalConstants": 160,
@@ -66588,7 +66682,7 @@
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 484,
+    "reachableCount": 485,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",

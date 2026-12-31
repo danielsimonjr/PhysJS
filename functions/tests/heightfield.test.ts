@@ -305,4 +305,116 @@ describe('2D/3D heightfields with holes, material palettes and live edits', () =
       expect(getCollider(world, h)!.restitution).toBeCloseTo(0.7, 12);
     }
   });
+
+  it('deduplicates and reclaims heightfield material palette entries across edits (#245)', () => {
+    // Exact Issue #245 minimal repro: alternating edits on cell [0, 0] must not grow the palette.
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, { type: 'static' });
+    const hf = addHeightfield(
+      world,
+      body,
+      [
+        [0, 0, 0],
+        [0, 0, 0],
+        [0, 0, 0],
+      ],
+      {
+        materials: [{ friction: 0.2 }, { friction: 0.8 }],
+        materialIds: [
+          [0, 1],
+          [0, 1],
+        ],
+      }
+    );
+    expect(getHeightfield(world, hf)!.materials).toHaveLength(2);
+    for (let i = 0; i < 20; i++) {
+      setHeightfieldMaterial(world, hf, { friction: i % 2 === 0 ? 0.4 : 0.2 }, [0, 0]);
+      const rec = getHeightfield(world, hf)!;
+      expect(rec.materials!.length).toBeLessThanOrEqual(3);
+      if (i % 2 === 1) expect(rec.materials!).toHaveLength(2);
+    }
+
+    // Sweeping a single cell through many distinct values overwrites its unshared slot in place.
+    for (let i = 0; i < 50; i++) {
+      setHeightfieldMaterial(world, hf, { friction: 0.3 + i * 0.01 }, [0, 0]);
+    }
+    expect(getHeightfield(world, hf)!.materials!).toHaveLength(3);
+
+    // Painting all cells to the same material collapses the palette to 1 entry.
+    for (const cell of [
+      [0, 0],
+      [0, 1],
+      [1, 0],
+      [1, 1],
+    ] as const) {
+      setHeightfieldMaterial(world, hf, { friction: 0.9 }, cell);
+    }
+    expect(getHeightfield(world, hf)!.materials).toEqual([{ friction: 0.9 }]);
+    expect(Array.from(getHeightfield(world, hf)!.materialIds!)).toEqual([0, 0, 0, 0]);
+
+    // Whole-field override that makes distinct palette entries identical collapses the palette.
+    const hfWhole = addHeightfield(
+      world,
+      body,
+      [
+        [0, 0, 0],
+        [0, 0, 0],
+      ],
+      {
+        materials: [{ friction: 0.2 }, { friction: 0.8 }],
+        materialIds: [[0, 1]],
+      }
+    );
+    setHeightfieldMaterial(world, hfWhole, { friction: 0.5 });
+    expect(getHeightfield(world, hfWhole)!.materials).toEqual([{ friction: 0.5 }]);
+    expect(Array.from(getHeightfield(world, hfWhole)!.materialIds!)).toEqual([0, 0]);
+
+    // No-op empty patch on a heightfield without materials does not allocate a palette.
+    const hfPlain = addHeightfield(world, body, [
+      [0, 0, 0],
+      [0, 0, 0],
+    ]);
+    setHeightfieldMaterial(world, hfPlain, {}, [0, 0]);
+    expect(getHeightfield(world, hfPlain)!.materials).toBeUndefined();
+
+    // Key-order independence and full MATERIAL_FIELDS sensitivity (including Infinity).
+    setHeightfieldMaterial(world, hfPlain, { friction: 0.2 }, [0, 0]);
+    setHeightfieldMaterial(world, hfPlain, { restitution: 0.5 }, [0, 0]);
+    setHeightfieldMaterial(world, hfPlain, { restitution: 0.5 }, [0, 1]);
+    setHeightfieldMaterial(world, hfPlain, { friction: 0.2 }, [0, 1]);
+    expect(getHeightfield(world, hfPlain)!.materials).toEqual([
+      { friction: 0.2, restitution: 0.5 },
+    ]);
+
+    setHeightfieldMaterial(world, hfPlain, { youngModulus: Infinity }, [0, 0]);
+    expect(getHeightfield(world, hfPlain)!.materials!).toHaveLength(2);
+    setHeightfieldMaterial(world, hfPlain, { youngModulus: Infinity }, [0, 1]);
+    expect(getHeightfield(world, hfPlain)!.materials!).toHaveLength(1);
+    setHeightfieldMaterial(world, hfPlain, { adhesion: 1.5, rollingFriction: 0.05 }, [0, 0]);
+    expect(getHeightfield(world, hfPlain)!.materials!).toHaveLength(2);
+
+    // 1-cell 2D heightfield + hole toggle + height edit + snapshot/restore & WASM parity.
+    const world2 = createWorld({ dims: 2 });
+    const g2 = addBody(world2, { type: 'static' });
+    const hf2 = addHeightfield(world2, g2, [0, 0], { origin: [0, 0], spacing: 2 });
+    for (let i = 0; i < 10; i++) {
+      setHeightfieldMaterial(world2, hf2, { friction: 0.1 + i * 0.05 }, 0);
+    }
+    expect(getHeightfield(world2, hf2)!.materials!).toHaveLength(1);
+    setHeightfieldHoles(world2, hf2, [true]);
+    setHeightfieldHoles(world2, hf2, [false]);
+    setHeightfieldHeights(world2, hf2, [0, 0.2]);
+    expect(getCollider(world2, getHeightfieldColliders(world2, hf2)[0]!)!.friction).toBeCloseTo(
+      0.55,
+      12
+    );
+    const saved = snapshot(world2);
+    const clone = createWorld({ dims: 2 });
+    restore(clone, saved);
+    expect(checksum(clone)).toBe(checksum(world2));
+    const wasm = createWasmStepper();
+    step(world2, 1 / 60);
+    wasm(clone, 1 / 60);
+    expect(checksum(clone)).toBe(checksum(world2));
+  });
 });

@@ -2,9 +2,9 @@ name: CI gate
 
 # Always-running gate for branch protection. Publishes the commit status
 # "ci-gate" on every pull request head commit, summarising every other workflow
-# run on that commit. Today the only pull request workflow is CI ("bun workspace"),
-# which the existing ruleset already requires; the gate also covers any workflow
-# added later.
+# run on that commit. The pull request workflows are CI ("bun workspace"), which the existing ruleset
+# requires, and Doc Gates. Every new pull request workflow must also be added to
+# the workflow_run list below, or its completion will not refresh this status.
 #
 # ci-gate is a commit status, not this job's check run, because a job's check run
 # completes when the job ends and cannot stay pending afterwards. The gate looks
@@ -28,6 +28,7 @@ on:
   workflow_run:
     workflows:
       - 'CI'
+      - 'Doc Gates'
     types: [completed]
 
 permissions:
@@ -36,7 +37,7 @@ permissions:
 jobs:
   evaluate-ci-gate:
     name: evaluate-ci-gate
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || fromJSON('["self-hosted","a10-gate"]') }}
     timeout-minutes: 30
     concurrency:
       # One evaluation at a time per commit, so a stale result cannot overwrite a newer one.

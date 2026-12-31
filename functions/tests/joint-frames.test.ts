@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { quaternionRotate } from '@danielsimonjr/mathts-functions';
 import {
   addBody,
   addCollider,
@@ -9,12 +10,14 @@ import {
   createWasmStepper,
   createWorld,
   getJoint,
+  getJointCoordinate,
   getJointSeparation,
   getPosition,
   getRotation,
   isSleeping,
   JointAxesMask,
   restore,
+  setAngularVelocity,
   setJointFrames,
   setPosition,
   setRotation,
@@ -243,6 +246,146 @@ describe('setJointFrames', () => {
     expect(() => setJointFrames(world, hinge, { axle: [1, 0, 0] })).toThrow();
     expect(() => setJointFrames(world, hinge, { reference: [0, 0, 0, 0] })).toThrow();
     expect(checksum(world)).toBe(before);
+  });
+
+  it('keeps rotated 3D hinge and wheel axes aligned under ordered Box3D solver after world-space axis/axle edits', () => {
+    // Rotated 3D hinge: world-space axis edit must refresh reference orientation
+    // so orderedAlignment stays consistent with the new axes.
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const ground = addBody(world, { type: 'static', position: [0, 0, 0] });
+    const arm = addBody(world, {
+      type: 'dynamic',
+      position: [0, 0, 0],
+      mass: 1,
+      inertia: [1, 1, 1],
+    });
+    const hinge = addJoint(world, {
+      type: 'hinge',
+      bodyA: ground,
+      bodyB: arm,
+      anchorA: [0, 0, 0],
+      anchorB: [0, 0, 0],
+      axis: [0, 0, 1],
+    });
+
+    const q90z = [Math.SQRT1_2, 0, 0, Math.SQRT1_2];
+    setRotation(world, arm, q90z);
+
+    // Re-passing the existing aligned world axis keeps the 90-degree angle reference intact.
+    setJointFrames(world, hinge, { axis: [0, 0, 1] });
+    expect(getJointCoordinate(world, hinge).position).toBeCloseTo(Math.PI / 2, 10);
+
+    // Switching to a new world axis refreshes reference so ordered Box3D keeps axes aligned.
+    setJointFrames(world, hinge, { axis: [1, 0, 0] });
+    const hooks = box3DContactHooks(world, { substeps: 4, orderedJoints: true });
+    for (let i = 0; i < 120; i++) step(world, 1 / 60, hooks);
+
+    const rec = getJoint(world, hinge)!;
+    const axisA = quaternionRotate(getRotation(world, ground), [...rec.localAxisA]);
+    const axisB = quaternionRotate(getRotation(world, arm), [...rec.localAxisB]);
+    const alignmentDot =
+      axisA[0]! * axisB[0]! + axisA[1]! * axisB[1]! + axisA[2]! * axisB[2]!;
+    expect(alignmentDot).toBeCloseTo(1, 6);
+    expect(getJointSeparation(world, hinge).angular).toBeLessThan(1e-6);
+    expect(getRotation(world, arm)[0]!).toBeCloseTo(Math.SQRT1_2, 5);
+    expect(getRotation(world, arm)[3]!).toBeCloseTo(Math.SQRT1_2, 5);
+
+    // Rotated 3D unsteered wheel: world-space axle edit must also stay aligned under ordered Box3D.
+    const hub = addBody(world, {
+      type: 'dynamic',
+      position: [3, 0, 0],
+      mass: 1,
+      inertia: [1, 1, 1],
+    });
+    const wheel = addJoint(world, {
+      type: 'wheel',
+      bodyA: ground,
+      bodyB: hub,
+      anchorA: [3, 0, 0],
+      anchorB: [3, 0, 0],
+      axis: [0, 1, 0],
+      axle: [1, 0, 0],
+    });
+    const q90y = [Math.SQRT1_2, 0, Math.SQRT1_2, 0];
+    setRotation(world, hub, q90y);
+    setJointFrames(world, wheel, { axle: [0, 0, 1] });
+    for (let i = 0; i < 120; i++) step(world, 1 / 60, hooks);
+
+    const wRec = getJoint(world, wheel)!;
+    const axleA = quaternionRotate(getRotation(world, ground), [...wRec.axle!.a]);
+    const axleB = quaternionRotate(getRotation(world, hub), [...wRec.axle!.b]);
+    const axleDot = axleA[0]! * axleB[0]! + axleA[1]! * axleB[1]! + axleA[2]! * axleB[2]!;
+    expect(axleDot).toBeCloseTo(1, 6);
+    expect(getJointSeparation(world, wheel).angular).toBeLessThan(1e-6);
+  });
+
+  it('preserves accumulated multi-turn winding on continuous joints across frame edits', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const ground = addBody(world, { type: 'static', position: [0, 0, 0] });
+    const arm = addBody(world, {
+      type: 'dynamic',
+      position: [0, 0, 0],
+      mass: 1,
+      inertia: [1, 1, 1],
+    });
+    const hinge = addJoint(world, {
+      type: 'hinge',
+      bodyA: ground,
+      bodyB: arm,
+      anchorA: [0, 0, 0],
+      anchorB: [0, 0, 0],
+      axis: [0, 0, 1],
+      continuousAngle: true,
+    });
+
+    setAngularVelocity(world, arm, [0, 0, 2 * Math.PI]);
+    for (let i = 0; i < 180; i++) step(world, 1 / 60);
+    setAngularVelocity(world, arm, [0, 0, 0]);
+
+    const turnsBefore = getJoint(world, hinge)!.unwrappedAngle!;
+    expect(turnsBefore).toBeCloseTo(6 * Math.PI, 3);
+
+    // Anchor-only edit must keep the 3-turn winding intact.
+    setJointFrames(world, hinge, { anchorA: [0, 0, 0] });
+    expect(getJoint(world, hinge)!.unwrappedAngle!).toBeCloseTo(turnsBefore, 10);
+
+    // Advance another quarter turn and check non-integer multi-turn winding across anchor edit.
+    setAngularVelocity(world, arm, [0, 0, 2 * Math.PI]);
+    for (let i = 0; i < 15; i++) step(world, 1 / 60);
+    setAngularVelocity(world, arm, [0, 0, 0]);
+    const quarterBefore = getJoint(world, hinge)!.unwrappedAngle!;
+    expect(quarterBefore).toBeCloseTo(6.5 * Math.PI, 3);
+    setJointFrames(world, hinge, { anchorB: [0, 0, 0] });
+    expect(getJoint(world, hinge)!.unwrappedAngle!).toBeCloseTo(quarterBefore, 10);
+
+    // Also verify a generic joint with continuousAxis keeps its winding across anchor edits.
+    const arm2 = addBody(world, {
+      type: 'dynamic',
+      position: [2, 0, 0],
+      mass: 1,
+      inertia: [1, 1, 1],
+    });
+    const gen = addJoint(world, {
+      type: 'generic',
+      bodyA: ground,
+      bodyB: arm2,
+      anchorA: [2, 0, 0],
+      anchorB: [2, 0, 0],
+      lockedAxes:
+        JointAxesMask.LinX |
+        JointAxesMask.LinY |
+        JointAxesMask.LinZ |
+        JointAxesMask.AngX |
+        JointAxesMask.AngY,
+      continuousAxis: 'AngZ',
+    });
+    setAngularVelocity(world, arm2, [0, 0, 2 * Math.PI]);
+    for (let i = 0; i < 180; i++) step(world, 1 / 60);
+    setAngularVelocity(world, arm2, [0, 0, 0]);
+    const genBefore = getJoint(world, gen)!.unwrappedAngle!;
+    expect(genBefore).toBeCloseTo(6 * Math.PI, 3);
+    setJointFrames(world, gen, { anchorA: [2, 0, 0] });
+    expect(getJoint(world, gen)!.unwrappedAngle!).toBeCloseTo(genBefore, 10);
   });
 });
 

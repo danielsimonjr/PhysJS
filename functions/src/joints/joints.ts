@@ -986,12 +986,28 @@ export function setJointFrames(world: World, handle: JointHandle, edit: JointFra
     if (!axisUnit) throw new RangeError(`${row.name}.axis must not be the zero vector`);
     if (space === 'world') {
       localAxisA = triple(directionToLocal(poseA, axisUnit));
-      if (row.angular !== 'universal') localAxisB = triple(directionToLocal(poseB, axisUnit));
+      if (row.angular !== 'universal') {
+        if (editRef !== undefined) {
+          localAxisB = triple(
+            quaternionRotate(quaternionConjugate([...reference]), [...localAxisA])
+          );
+        } else {
+          localAxisB = triple(directionToLocal(poseB, axisUnit));
+          if (
+            (row.angular === 'hinge' || row.angular === 'spherical') &&
+            dot(quaternionRotate([...reference], [...localAxisB]), localAxisA) < 1 - 1e-12
+          ) {
+            reference = quad(qProd(quaternionConjugate(poseA.rotation), poseB.rotation));
+          }
+        }
+      }
     } else {
       localAxisA = toSolverDir(frameA, axisUnit);
       if (row.angular !== 'universal')
         localAxisB = triple(quaternionRotate(quaternionConjugate([...reference]), [...localAxisA]));
     }
+  } else if (editRef !== undefined && (row.angular === 'hinge' || row.angular === 'spherical')) {
+    localAxisB = triple(quaternionRotate(quaternionConjugate([...reference]), [...localAxisA]));
   }
 
   if (secondaryAxis !== undefined) {
@@ -1032,11 +1048,17 @@ export function setJointFrames(world: World, handle: JointHandle, edit: JointFra
       const worldAxisA = directionToWorld(poseA, localAxisA);
       if (Math.abs(dot(worldAxisA, axleUnit)) > 1e-9)
         throw new RangeError('axle must be nonzero and perpendicular to axis');
-      axle = {
-        ...axle,
-        a: directionToLocal(poseA, axleUnit),
-        b: directionToLocal(poseB, axleUnit),
-      };
+      const aLocal = directionToLocal(poseA, axleUnit);
+      if (editRef !== undefined) {
+        const bLocal = quaternionRotate(quaternionConjugate([...reference]), [...aLocal]);
+        axle = { ...axle, a: aLocal, b: bLocal };
+      } else {
+        const bLocal = directionToLocal(poseB, axleUnit);
+        axle = { ...axle, a: aLocal, b: bLocal };
+        if (dot(quaternionRotate([...reference], [...bLocal]), aLocal) < 1 - 1e-12) {
+          reference = quad(qProd(quaternionConjugate(poseA.rotation), poseB.rotation));
+        }
+      }
     } else {
       const aLocal = toSolverDir(frameA, axleUnit);
       if (Math.abs(dot(localAxisA, aLocal)) > 1e-9)
@@ -1044,9 +1066,12 @@ export function setJointFrames(world: World, handle: JointHandle, edit: JointFra
       const bLocal = quaternionRotate(quaternionConjugate([...reference]), [...aLocal]);
       axle = { ...axle, a: aLocal, b: bLocal };
     }
-  } else if (axis !== undefined && axle) {
-    if (Math.abs(dot(localAxisA, axle.a)) > 1e-9)
+  } else if (axle) {
+    if (axis !== undefined && Math.abs(dot(localAxisA, axle.a)) > 1e-9)
       throw new RangeError('axle must be nonzero and perpendicular to axis');
+    if (editRef !== undefined) {
+      axle = { ...axle, b: quaternionRotate(quaternionConjugate([...reference]), [...axle.a]) };
+    }
   }
 
   const { reaction: _last, ...rest } = joint;
@@ -1063,10 +1088,9 @@ export function setJointFrames(world: World, handle: JointHandle, edit: JointFra
   if (next.transmission && !transmissionGeometry(next, poseA, poseB))
     throw new RangeError('shaft centres must be distinct and coplanar with a valid tangent');
   if (next.unwrappedAngle !== undefined) {
-    const { unwrappedAngle: _prev, ...reset } = next;
-    const angle = reset.continuousAxis
-      ? axisGeometry(reset, poseA, poseB, reset.continuousAxis).position
-      : hingeAngle(reset, poseA, poseB, directionToWorld(poseA, reset.localAxisA));
+    const angle = next.continuousAxis
+      ? axisGeometry(next, poseA, poseB, next.continuousAxis).position
+      : hingeAngle(next, poseA, poseB, directionToWorld(poseA, next.localAxisA));
     next = { ...next, unwrappedAngle: angle };
   }
   replaceJoint(world, handle, next);

@@ -26,10 +26,19 @@ export interface ChainRecord {
   readonly handles: readonly ColliderHandle[];
 }
 
-/** Both unsigned 32-bit masks must accept the other collider's membership. */
+/** Unsigned 32-bit integer or unsigned 64-bit bigint bitmask. */
+export type GroupMask = number | bigint;
+
+/**
+ * Two-way collision or solver filter. Each mask may be an unsigned 32-bit `number`
+ * (`0..0xffffffff`) or an unsigned 64-bit `bigint` (`0n..0xffffffffffffffffn`).
+ * When both colliders share a non-zero signed 32-bit `groupIndex`, positive overrides
+ * the bitmasks to always allow and negative overrides to always exclude.
+ */
 export interface InteractionGroups {
-  readonly membership: number;
-  readonly filter: number;
+  readonly membership: GroupMask;
+  readonly filter: GroupMask;
+  readonly groupIndex?: number;
 }
 
 /** Combination rules for contact materials. */
@@ -56,6 +65,8 @@ interface InteractionSettings extends ContactEventThresholds {
   readonly rollingFriction?: number;
   /** Maximum twisting angular impulse per unit normal impulse, metres. */
   readonly spinningFriction?: number;
+  /** Optional application-defined non-negative integer material ID for custom contact mixing callbacks. Defaults to 0. */
+  readonly userMaterialId?: number;
   /** Outward distance in metres added to physical contacts only. Defaults to zero. */
   readonly contactSkin?: number;
   /** Request sensor events instead of force-producing contacts. Defaults to false. */

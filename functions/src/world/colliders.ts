@@ -48,7 +48,7 @@ import { acceptsBodyTypes, checkedMask } from '../collision/interaction';
 import { chainSettings } from '../collision/chain';
 import { contactFaces, acceptSurfaceContact } from '../collision/surface-contact';
 import { pairSkin, skinRoundoff } from '../collision/skin';
-import { contactAabb, groupsMatch } from '../collision/broadphase';
+import { contactAabb, groupsMatch, treeMask } from '../collision/broadphase';
 import { createDynamicTree } from '../collision/dynamic-tree';
 import { proximity } from '../collision/narrowphase';
 import { colliderPose, pointToLocal } from '../collision/pose';
@@ -93,6 +93,7 @@ const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
   'activeHooks',
   'collisionGroups',
   'solverGroups',
+  'userMaterialId',
   ...MATERIAL_NAMES,
 ]);
 const PARAMS = new Map(SHAPES.map((row) => [row.type as string, row.params]));
@@ -138,22 +139,39 @@ export function setColliderEventThresholds(
   world.colliders.byHandle.set(handle, { ...rest, ...thresholds(settings) });
 }
 
-const GROUP_KEYS = new Set(['membership', 'filter']);
+const GROUP_KEYS = new Set(['membership', 'filter', 'groupIndex']);
+const MAX_U64 = 0xffffffffffffffffn;
 
 function flag(label: string, value: boolean): boolean {
   if (typeof value !== 'boolean') throw new TypeError(`${label} must be boolean`);
   return value;
 }
 
-/** Validate the membership and filter groups. */
+/** Validate the membership/filter bitmasks (uint32 number or uint64 bigint) and optional signed int32 groupIndex. */
 export function groups(label: string, value: InteractionGroups): InteractionGroups {
   requireRecord(label, value);
   rejectUnknownKeys(label, value, GROUP_KEYS);
   for (const mask of [value.membership, value.filter]) {
-    if (!Number.isInteger(mask) || mask < 0 || mask > 0xffffffff)
-      throw new RangeError(`${label} masks must be unsigned 32-bit integers`);
+    if (typeof mask === 'bigint') {
+      if (mask < 0n || mask > MAX_U64)
+        throw new RangeError(`${label} bigint masks must be unsigned 64-bit integers`);
+    } else if (!Number.isInteger(mask) || mask < 0 || mask > 0xffffffff) {
+      throw new RangeError(`${label} masks must be unsigned 32-bit integers or 64-bit bigints`);
+    }
   }
-  return { membership: value.membership, filter: value.filter };
+  if (value.groupIndex !== undefined) {
+    if (
+      !Number.isInteger(value.groupIndex) ||
+      value.groupIndex < -0x80000000 ||
+      value.groupIndex > 0x7fffffff
+    )
+      throw new RangeError(`${label} groupIndex must be a signed 32-bit integer`);
+  }
+  return {
+    membership: value.membership,
+    filter: value.filter,
+    ...(value.groupIndex ? { groupIndex: value.groupIndex } : undefined),
+  };
 }
 
 function materialRules(rules: MaterialRules): MaterialRules {
@@ -166,6 +184,12 @@ function materialRules(rules: MaterialRules): MaterialRules {
 
 function surfaceVelocity(world: World, velocity: NumericInput) {
   return readWorldVector(world, 'surfaceVelocity', velocity) as [number, number, number];
+}
+
+function readUserMaterialId(value: number): number {
+  if (!Number.isSafeInteger(value) || value < 0)
+    throw new RangeError('userMaterialId must be a non-negative safe integer');
+  return value;
 }
 
 function readSkin(value: number) {
@@ -344,8 +368,10 @@ function buildRecord(
     activeCollisionTypes,
     activeEvents,
     activeHooks,
+    userMaterialId,
   } = previous ?? descriptor;
   const skin = contactSkin === undefined ? 0 : readSkin(contactSkin);
+  const materialId = userMaterialId === undefined ? 0 : readUserMaterialId(userMaterialId);
   const velocity =
     descriptor.surfaceVelocity === undefined
       ? previous?.surfaceVelocity
@@ -371,6 +397,7 @@ function buildRecord(
     ...((tensor[3] !== 0 || tensor[6] !== 0 || tensor[7] !== 0) &&
       props.dims === 3 && { crossInertia: [tensor[3]!, tensor[6]!, tensor[7]!] as const }),
     ...(skin > 0 && { contactSkin: skin }),
+    ...(materialId > 0 && { userMaterialId: materialId }),
     ...(sensor !== undefined && { sensor: flag('sensor', sensor) }),
     ...(enabled !== undefined && { enabled: flag('enabled', enabled) }),
     ...(contributesMass !== undefined && {
@@ -830,9 +857,15 @@ export function removeCollider(
   removeColliders(world, [handle], options);
 }
 
-function replace(world: World, handle: ColliderHandle, patch: Partial<ColliderRecord>): void {
+function replace(
+  world: World,
+  handle: ColliderHandle,
+  patch: Partial<ColliderRecord>,
+  omit?: readonly (keyof ColliderRecord)[]
+): void {
   const record = editable(world, handle);
   const next = { ...record, ...patch };
+  if (omit) for (const key of omit) delete (next as Record<string, unknown>)[key];
   const wake =
     physical(next) && !physical(record)
       ? editWakeList(world, new Map([[handle, next]]), 'activate')
@@ -1092,9 +1125,19 @@ export function setSurfaceVelocity(world: World, handle: ColliderHandle, velocit
 export function setColliderMaterial(
   world: World,
   handle: ColliderHandle,
-  material: Partial<Record<MaterialFieldName, number>>
+  material: Partial<Record<MaterialFieldName, number>> & { readonly userMaterialId?: number }
 ): void {
-  replace(world, handle, readMaterial(material));
+  requireRecord('material', material);
+  const hasId = 'userMaterialId' in material;
+  const materialId = hasId ? readUserMaterialId(material.userMaterialId!) : undefined;
+  const { userMaterialId: _id, ...coeffs } = material;
+  const patch = readMaterial(coeffs);
+  if (!hasId) {
+    replace(world, handle, patch);
+    return;
+  }
+  if (materialId! > 0) replace(world, handle, { ...patch, userMaterialId: materialId! });
+  else replace(world, handle, patch, ['userMaterialId']);
 }
 
 /** Copy only validated coefficients for collider and chain material patches. */
@@ -1367,7 +1410,7 @@ function editWakeList(
       !world.bodies.fields.asleep[requireSlot(world.bodies, c.body)]
     )
       continue;
-    sleepers.upsert(h, contactAabb(world, c), c.collisionGroups?.membership);
+    sleepers.upsert(h, contactAabb(world, c), treeMask(c.collisionGroups, 'membership'));
   }
   if (!sleepers.size) return wake;
   for (const c of edits.values()) {
@@ -1376,7 +1419,7 @@ function editWakeList(
     const a = shapeProxy(c.shape, colliderPose(world, c));
     const candidates = isHalfSpace(c.shape)
       ? byHandle.keys()
-      : sleepers.query(box, c.collisionGroups?.filter);
+      : sleepers.query(box, treeMask(c.collisionGroups, 'filter'));
     for (const h of candidates) {
       const other = after(h);
       if (

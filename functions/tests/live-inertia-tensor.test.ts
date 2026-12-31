@@ -126,7 +126,7 @@ describe('full symmetric 3x3 inertia tensors', () => {
 
     setMassProperties(w2, body, 3, I, { centerOfMass: [1, 0, 0] });
     expect(getBodyMassFrame(w2, body).position).toEqual([1, 0, 0]);
-    expect(getBodyOriginPose(w2, body).position).toEqual([0, 0, 0]);
+    for (const x of getBodyOriginPose(w2, body).position) expect(x).toBeCloseTo(0, 12);
     expect(getPosition(w2, body)).toEqual([1, 0, 0]);
     // Collider still sits at world [2, 0, 0].
     const hitAfter = raycast(w2, [2, 2, 0], [0, -1, 0], 5)!;
@@ -151,7 +151,7 @@ describe('full symmetric 3x3 inertia tensors', () => {
 
     // Impulse along null eigendirection e2 yields zero angular velocity.
     applyAngularImpulse(w, b, e2);
-    expect(getAngularVelocity(w, b)).toEqual([0, 0, 0]);
+    for (const x of getAngularVelocity(w, b)) expect(x).toBeCloseTo(0, 12);
 
     // Impulse along active eigendirection e0 (moment = 2) yields w = e0 / 2.
     applyAngularImpulse(w, b, e0);

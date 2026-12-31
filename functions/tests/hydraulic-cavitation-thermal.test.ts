@@ -298,13 +298,11 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
       hydraulics: [
         {
           id: 'ram',
-          attachment: {
-            bodyA: 'base',
-            bodyB: 'piston',
-            anchorA: [0, 0, 0],
-            anchorB: [0, 0, 0],
-            referenceLength: 1,
-          },
+          bodyA: 'base',
+          bodyB: 'piston',
+          anchorA: [0, 0, 0],
+          anchorB: [0, 0, 0],
+          referenceLength: 1,
           options: {
             supply: 1e7,
             tank: 1e5,

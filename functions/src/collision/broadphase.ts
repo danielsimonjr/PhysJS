@@ -16,6 +16,7 @@ import {
   type ColliderHandle,
   type BodyHandle,
   type ColliderRecord,
+  type GroupMask,
   type InteractionGroups,
   type World,
 } from '@danielsimonjr/physjs-core';
@@ -32,12 +33,62 @@ import { colliderPose, type Pose } from './pose';
 
 export { aabbOverlap };
 
-/** Two-way mask test used by collision detection, the solver and scene queries. */
+const FULL_MASK = 0xffffffffffffffffn;
+
+/** Fold a 32-bit or 64-bit mask into a DynamicTree uint32 bitmask, setting bit 31
+ * whenever `groupIndex > 0` so positive-group pairs are never pruned by the BVH. */
+export function treeMask(
+  g: InteractionGroups | undefined,
+  field: 'membership' | 'filter'
+): number | undefined {
+  if (!g) return undefined;
+  const raw = g[field];
+  const folded = typeof raw === 'bigint' ? Number((raw | (raw >> 32n)) & 0xffffffffn) : raw;
+  return ((g.groupIndex ?? 0) > 0 ? folded | 0x80000000 : folded) >>> 0;
+}
+
+const sameMask = (x: GroupMask | undefined, y: GroupMask | undefined) => {
+  if (x === y) return true;
+  if (typeof x === 'bigint' || typeof y === 'bigint') {
+    return (
+      (x === undefined ? FULL_MASK : BigInt(x)) === (y === undefined ? FULL_MASK : BigInt(y))
+    );
+  }
+  return (x ?? 0xffffffff) === (y ?? 0xffffffff);
+};
+
+/** Whether two optional interaction group descriptors are functionally identical. */
+export function groupsEqual(a?: InteractionGroups, b?: InteractionGroups): boolean {
+  if (a === b) return true;
+  if ((a?.groupIndex ?? 0) !== (b?.groupIndex ?? 0)) return false;
+  return sameMask(a?.membership, b?.membership) && sameMask(a?.filter, b?.filter);
+}
+
+/** Two-way mask and signed-group test used by collision detection, the solver and scene queries. */
 export function groupsMatch(a?: InteractionGroups, b?: InteractionGroups): boolean {
-  return (
-    ((a?.membership ?? 0xffffffff) & (b?.filter ?? 0xffffffff)) !== 0 &&
-    ((b?.membership ?? 0xffffffff) & (a?.filter ?? 0xffffffff)) !== 0
-  );
+  const gA = a?.groupIndex ?? 0;
+  const gB = b?.groupIndex ?? 0;
+  if (gA !== 0 && gA === gB) return gA > 0;
+  if (
+    typeof a?.membership !== 'bigint' &&
+    typeof a?.filter !== 'bigint' &&
+    typeof b?.membership !== 'bigint' &&
+    typeof b?.filter !== 'bigint'
+  ) {
+    return (
+      (((a?.membership as number | undefined) ?? 0xffffffff) &
+        ((b?.filter as number | undefined) ?? 0xffffffff)) !==
+        0 &&
+      (((b?.membership as number | undefined) ?? 0xffffffff) &
+        ((a?.filter as number | undefined) ?? 0xffffffff)) !==
+        0
+    );
+  }
+  const mA = a ? BigInt(a.membership) : FULL_MASK;
+  const fA = a ? BigInt(a.filter) : FULL_MASK;
+  const mB = b ? BigInt(b.membership) : FULL_MASK;
+  const fB = b ? BigInt(b.filter) : FULL_MASK;
+  return (mA & fB) !== 0n && (mB & fA) !== 0n;
 }
 
 /** The world bounding box of `shape`'s local box with half sizes `half` at `pose`, grown by `margin`. */
@@ -267,7 +318,7 @@ export function treePairs(
       continue;
     }
     const box = contactAabb(world, c, margin, predict);
-    tree.upsert(h, box, held?.unmasked?.(h) ? undefined : c.collisionGroups?.membership);
+    tree.upsert(h, box, held?.unmasked?.(h) ? undefined : treeMask(c.collisionGroups, 'membership'));
     ids.add(h);
     // A fixed or kinematic collider may request a pair with another
     // prescribed body. Its partner need not request the same pair.
@@ -279,7 +330,7 @@ export function treePairs(
     const a = byHandle.get(h)!;
     for (const other of tree.query(
       box,
-      held?.unmasked?.(h) ? undefined : a.collisionGroups?.filter
+      held?.unmasked?.(h) ? undefined : treeMask(a.collisionGroups, 'filter')
     )) {
       if (other === h || (other < h && active.has(other))) continue;
       if (eligiblePair(world, a, byHandle.get(other)!, extra, held?.policy(h, other)))

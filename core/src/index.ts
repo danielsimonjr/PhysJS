@@ -72,6 +72,7 @@ export type {
   VoxelGridHandle,
   VoxelGridRecord,
   VoxelSettings,
+  GroupMask,
   InteractionGroups,
   MaterialRules,
   ColliderStore,

@@ -27,6 +27,7 @@ const TAGS = [
   'Float64Array',
   'Uint32Array',
   'Uint8Array',
+  'bigint',
 ] as const;
 type Tag = (typeof TAGS)[number];
 const TAG = Object.fromEntries(TAGS.map((tag, i) => [tag, i])) as Record<Tag, number>;
@@ -68,6 +69,21 @@ class Writer {
     this.bytes[this.length++] = TAG.number;
     this.view.setFloat64(this.length, x, true);
     this.length += 8;
+  }
+  bigint(x: bigint) {
+    const negative = x < 0n;
+    let mag = negative ? -x : x;
+    const chunks: number[] = [];
+    while (mag > 0n) {
+      chunks.push(Number(mag & 0xffn));
+      mag >>= 8n;
+    }
+    this.reserve(6 + chunks.length);
+    this.bytes[this.length++] = TAG.bigint;
+    this.bytes[this.length++] = negative ? 1 : 0;
+    this.view.setUint32(this.length, chunks.length, true);
+    this.length += 4;
+    for (let i = 0; i < chunks.length; i++) this.bytes[this.length++] = chunks[i]!;
   }
   string(value: string) {
     // Object keys dominate frame recordings. Write ASCII directly without
@@ -145,6 +161,7 @@ const untext = new TextDecoder();
 
 function write(w: Writer, value: unknown): void {
   if (typeof value === 'number') return w.number(value);
+  if (typeof value === 'bigint') return w.bigint(value);
   if (typeof value === 'string') return w.string(value);
   if (value === undefined) return w.u8(TAG.undefined);
   if (typeof value === 'boolean') {
@@ -198,6 +215,13 @@ function read(r: Reader): unknown {
       return undefined;
     case 'number':
       return r.f64();
+    case 'bigint': {
+      const negative = r.u8() === 1;
+      const raw = r.raw(r.u32());
+      let mag = 0n;
+      for (let i = raw.length - 1; i >= 0; i--) mag = (mag << 8n) | BigInt(raw[i]!);
+      return negative ? -mag : mag;
+    }
     case 'boolean':
       return r.u8() === 1;
     case 'string':

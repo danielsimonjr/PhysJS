@@ -562,7 +562,7 @@ These are upper bounds over both bodies. The first four cases matched the native
 For rotating supports beyond 10 degrees or multi-material/multi-slope meshes, `box3DContactHooks` also provides two opt-in controls (both off/merged by default to preserve Box3D 0.1.0 trace parity):
 
 - `persistMovingPatches: true` (requires `movingSupports: true`): co-rotates cached mesh normals and anchor frames with the moving support so persistence depends only on relative solid-to-support rotation/slip, recycles clusters independently rather than all-or-nothing, and retains cache-backed triangles across transient single-triangle narrowphase drops within `contactRecycleDistance`.
-- `splitResponse: 'merged' | 'cluster' | 'material'` (default `'merged'`): `'cluster'` averages friction, restitution and conveyor velocity independently per slope/normal cluster with distinct graph keys, and `'material'` additionally partitions coplanar seams by effective material, belt velocity and `userMaterialId` so opposing belts or dissimilar friction zones apply independent impulses.
+- `splitResponse: 'merged' | 'cluster' | 'material'` (default `'merged'`): `'cluster'` averages friction, restitution and conveyor velocity independently per slope/normal cluster with distinct graph keys, and `'material'` additionally partitions coplanar seams by effective material, belt velocity and `userMaterialId` so opposing belts or dissimilar friction zones apply independent impulses. When `'material'` yields more than one patch, Coulomb friction is solved at each contact point and the patch has no separate twist limit.
 
 #### Several Box3D solves per contact update
 

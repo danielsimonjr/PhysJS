@@ -772,7 +772,8 @@ function retain(
   overrides: Map<ContactManifold, ContactMaterial>,
   interleave: boolean,
   movingSupports: boolean,
-  graphKey: string
+  graphKey: string,
+  pointFriction = false
 ) {
   for (const { contact } of group) overrides.get(contact)![retainedContactPatch] = false;
   const usedOriginals = new Set<ContactManifold>();
@@ -799,6 +800,7 @@ function retain(
     if (!targetOverride) continue;
     targetOverride[retainedContactPatch] = {
       graphKey: clusters.length > 1 ? graphKey + ':' + clusterIndex : graphKey,
+      ...(pointFriction && clusters.length > 1 && { pointFriction: true as const }),
       ...(movingSupports && { moving: true as const }),
       ...(points[0]!.recycled && { recycled: points.map((p) => p.recycled!) }),
       vertexFrames: points.map(({ vertex, face }) =>
@@ -1234,7 +1236,16 @@ function patchMixer(
             groupOwnerKey !== undefined ? movingGroups?.get(groupOwnerKey) : undefined
           )
         : [];
-      if (solve) retain(group, clusters, overrides, live, !!(movingGroups || slot), 'mesh:' + key);
+      if (solve)
+        retain(
+          group,
+          clusters,
+          overrides,
+          live,
+          !!(movingGroups || slot),
+          'mesh:' + key,
+          splitResponse === 'material'
+        );
       if ((uniform && !meshMix && !liveMix && !slot) || !clusters.length) continue;
       if (splitResponse !== 'merged') {
         for (const cl of clusters) {

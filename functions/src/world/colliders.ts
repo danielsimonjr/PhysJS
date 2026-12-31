@@ -41,6 +41,7 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { isHalfSpace } from '../collision/half-space';
+import { markQueryBodyDirty, markQueryColliderDirty } from '../collision/query-bvh';
 import { trackPair } from '../collision/pocket';
 import { acceptsBodyTypes, checkedMask } from '../collision/interaction';
 import { chainSettings } from '../collision/chain';
@@ -746,6 +747,7 @@ export function addColliders(
   return records.map((c) => {
     const handle = world.colliders.next++ as ColliderHandle;
     world.colliders.byHandle.set(handle, c);
+    markQueryColliderDirty(world, handle);
     return handle;
   });
 }
@@ -812,6 +814,7 @@ export function removeColliders(
   for (const h of removed) {
     wakeDependents(world, h, live(world, h));
     world.colliders.byHandle.delete(h);
+    markQueryColliderDirty(world, h);
   }
 }
 
@@ -848,8 +851,10 @@ function replace(world: World, handle: ColliderHandle, patch: Partial<ColliderRe
     (next.enabled ?? true) !== (record.enabled ?? true) ||
     !!next.sensor !== !!record.sensor ||
     next.collisionGroups !== record.collisionGroups
-  )
+  ) {
+    markQueryColliderDirty(world, handle);
     dropBoxProxies(world, (h) => h === handle);
+  }
   // Sensor pairs ignore both skins. Unpadded contacts remain reusable.
   const cache = world.solver.manifolds;
   if (cache && !!next.sensor !== !!record.sensor) {
@@ -997,6 +1002,7 @@ export function removeBodyColliders(world: World, body: BodyHandle): void {
     if (collider.body === body) {
       wakeDependents(world, handle, collider);
       world.colliders.byHandle.delete(handle);
+      markQueryColliderDirty(world, handle);
     }
   }
 }
@@ -1153,6 +1159,7 @@ function changeMass(world: World, edit: ColliderShapeEdit, old: ColliderRecord) 
   // Replace the complete record so returning to density drops obsolete
   // centroid shifts and off-diagonal moments as well as the override itself.
   world.colliders.byHandle.set(edit.handle, next);
+  markQueryColliderDirty(world, edit.handle);
   wakeBody(world, old.body);
 }
 
@@ -1430,7 +1437,11 @@ function editColliderShapes(
   // All validation and geometric queries have finished. Tree leaves refresh
   // from the live records before the next candidate search.
   for (const update of updates) update();
-  for (const [h, c] of replacements) world.colliders.byHandle.set(h, c);
+  for (const [h, c] of replacements) {
+    world.colliders.byHandle.set(h, c);
+    markQueryColliderDirty(world, h);
+  }
+  for (const body of massBodies) markQueryBodyDirty(world, body);
   for (const body of wake) wakeBody(world, body);
   // A native mass-only update preserves the local anchors and warm
   // impulses of unaffected contacts. A frame change invalidates anchors.
@@ -1612,9 +1623,13 @@ export function commitChainSegments(
   for (const h of removed) {
     wakeDependents(world, h, byHandle.get(h)!);
     byHandle.delete(h);
+    markQueryColliderDirty(world, h);
   }
   world.colliders.next = next;
-  for (const [h, record] of records) byHandle.set(h, record);
+  for (const [h, record] of records) {
+    byHandle.set(h, record);
+    markQueryColliderDirty(world, h);
+  }
   for (const h of wake) wakeBody(world, h);
   if (old.length && (removed.size || records.size))
     invalidateGeometry(world, (h) => removed.has(h) || records.has(h));
@@ -1668,9 +1683,13 @@ export function commitVoxelBoxes(
   for (const h of removed) {
     wakeDependents(world, h, live(world, h));
     byHandle.delete(h);
+    markQueryColliderDirty(world, h);
   }
   let index = 0;
-  for (const h of records.keys()) byHandle.set(h, staged[index++]!);
+  for (const h of records.keys()) {
+    byHandle.set(h, staged[index++]!);
+    markQueryColliderDirty(world, h);
+  }
   world.colliders.next = next;
   for (const who of wake) wakeBody(world, who);
   invalidateGeometry(

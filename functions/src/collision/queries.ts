@@ -194,7 +194,8 @@ export function raycast(
   if (useLinearQuery(world)) {
     for (const [handle, collider] of world.colliders.byHandle) {
       if (!passesFilter(world, handle, collider, flt, flags)) continue;
-      if (rayAabb(o, d, colliderAabb(world, collider), limit) === undefined) continue;
+      const pad = collider.shape.type === 'segment' ? tolerance : 0;
+      if (rayAabb(o, d, colliderAabb(world, collider, pad), limit) === undefined) continue;
       const result = rayOnPose(collider.shape, colliderPose(world, collider), o, d, limit, filter);
       if (
         !result ||
@@ -332,7 +333,8 @@ function scanRay(
   const flags = prepareFilter(flt);
   if (useLinearQuery(world)) {
     for (const [handle, collider] of candidates(world, flt)) {
-      if (rayAabb(o, d, colliderAabb(world, collider), limit) === undefined) continue;
+      const pad = collider.shape.type === 'segment' ? tolerance : 0;
+      if (rayAabb(o, d, colliderAabb(world, collider, pad), limit) === undefined) continue;
       const result = rayOnPose(collider.shape, colliderPose(world, collider), o, d, limit, filter);
       if (
         !result ||

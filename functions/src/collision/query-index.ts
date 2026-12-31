@@ -110,7 +110,8 @@ function capture(world: World) {
     if (!activeCollider(scene, record)) continue;
     freeze(record);
     const leaves = isHalfSpace(record.shape) ? planes : items;
-    leaves.push({ handle, box: colliderAabb(scene, record) });
+    const pad = record.shape.type === 'segment' ? COLLISION_DEFAULTS.tolerance : 0;
+    leaves.push({ handle, box: colliderAabb(scene, record, pad) });
   }
   return {
     scene,

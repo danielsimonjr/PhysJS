@@ -381,6 +381,83 @@ describe('3D segment shape', () => {
       expect(raycastAll(w, [0, 3, 0], [0, -1, 0])).toHaveLength(1);
       expect(idx.raycast([0, 3, 0], [0, -1, 0])?.collider).toBe(h);
 
+      // Oblique ray aimed at an axis-aligned 3D segment (flat on Y and Z) must not be
+      // rejected by the broadphase / BVH AABB slab test before the kernel tolerance applies.
+      const obliqueOrigin: [number, number, number] = [0, 4, 1];
+      const obliqueDir: [number, number, number] = [0, -3, -1];
+      const shapeHit = castRayOnShape({ shape: seg, position: [0, 1, 0] }, obliqueOrigin, obliqueDir);
+      expect(shapeHit).toBeDefined();
+      const obliqueHit = raycast(w, obliqueOrigin, obliqueDir, 10, { features: true });
+      expect(obliqueHit?.collider).toBe(h);
+      expect(obliqueHit?.distance).toBeCloseTo(shapeHit!.distance, 9);
+      expect(raycastAll(w, obliqueOrigin, obliqueDir)).toHaveLength(1);
+      expect(idx.raycast(obliqueOrigin, obliqueDir)?.collider).toBe(h);
+      expect(idx.raycastAll(obliqueOrigin, obliqueDir)).toHaveLength(1);
+
+      // Sweep 150 deterministic oblique aimed rays across x-, y-, and z-aligned segments.
+      let seed = 0x51a7c0de;
+      const rnd = () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 0x100000000;
+      };
+      for (let i = 0; i < 150; i++) {
+        const tx = -0.9 + 1.8 * rnd();
+        const oy = 1 + (rnd() > 0.5 ? 1 : -1) * (0.5 + 4 * rnd());
+        const oz = (rnd() > 0.5 ? 1 : -1) * (0.5 + 4 * rnd());
+        const ox = tx + (rnd() - 0.5) * 4;
+        const dir: [number, number, number] = [tx - ox, 1 - oy, -oz];
+        const expected = castRayOnShape({ shape: seg, position: [0, 1, 0] }, [ox, oy, oz], dir);
+        expect(expected).toBeDefined();
+        const hit = raycast(w, [ox, oy, oz], dir);
+        expect(hit?.collider).toBe(h);
+        expect(hit?.distance).toBeCloseTo(expected!.distance, 8);
+        expect(raycastAll(w, [ox, oy, oz], dir)).toHaveLength(1);
+        expect(idx.raycast([ox, oy, oz], dir)?.collider).toBe(h);
+      }
+
+      // Verify y- and z-aligned segments also hit 100% of aimed oblique rays.
+      for (const verts of [
+        [
+          [0, -1, 0],
+          [0, 1, 0],
+        ],
+        [
+          [0, 0, -1],
+          [0, 0, 1],
+        ],
+      ] as const) {
+        const wa = createWorld({ dims: 3, solver: { broadphase: 'tree' } });
+        const segAxis = { type: 'segment' as const, vertices: verts };
+        const ha = addCollider(wa, addBody(wa, { type: 'static' }), { shape: segAxis, density: 1 });
+        for (let i = 0; i < extra; i++)
+          addCollider(wa, addBody(wa, { type: 'static', position: [20 + i * 2, 0, 0] }), {
+            shape: { type: 'sphere', radius: 0.2 },
+            density: 1,
+          });
+        const idxa = createQueryIndex(wa);
+        for (let i = 0; i < 40; i++) {
+          const t = -0.8 + 1.6 * rnd();
+          const target: [number, number, number] = [
+            verts[1][0] * t,
+            verts[1][1] * t,
+            verts[1][2] * t,
+          ];
+          const origin: [number, number, number] = [
+            target[0] + (rnd() > 0.5 ? 1 : -1) * (1 + 3 * rnd()),
+            target[1] + (rnd() > 0.5 ? 1 : -1) * (1 + 3 * rnd()),
+            target[2] + (rnd() > 0.5 ? 1 : -1) * (1 + 3 * rnd()),
+          ];
+          const dir: [number, number, number] = [
+            target[0] - origin[0],
+            target[1] - origin[1],
+            target[2] - origin[2],
+          ];
+          expect(raycast(wa, origin, dir)?.collider).toBe(ha);
+          expect(raycastAll(wa, origin, dir)).toHaveLength(1);
+          expect(idxa.raycast(origin, dir)?.collider).toBe(ha);
+        }
+      }
+
       expect(projectPoint(w, [0, 2, 0])?.point).toEqual([0, 1, 0]);
       expect(projectPointAndGetFeature(w, [0, 2, 0])?.feature.type).toBe('edge');
       expect(overlap(w, { type: 'sphere', radius: 0.5 }, [0, 1.25, 0])).toEqual([h]);

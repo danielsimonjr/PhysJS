@@ -89,9 +89,9 @@ export function shapeProxy(shape: ShapeDescriptor, pose: Pose): Proxy {
     planeNormal,
     halfSpace: isHalfSpace(shape) ? planeAt(shape, pose).normal : undefined,
     radius: kernel.radius(shape),
-    // Off-origin segments need their world midpoint for analytic crossing/collinear contacts.
+    // Off-origin 3-D segments need their world midpoint for analytic crossing/collinear contacts.
     center:
-      worldEnds && (shape.type === 'segment' || shape.type === 'segment2d')
+      worldEnds && shape.type === 'segment'
         ? scale(add(worldEnds[0], worldEnds[1]), 0.5)
         : pose.position,
     support: (d) => pointToWorld(pose, kernel.support(shape, directionToLocal(pose, d))),

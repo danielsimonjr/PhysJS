@@ -5,6 +5,7 @@
  */
 import {
   BODY_TYPES,
+  COLLISION_DEFAULTS,
   type Aabb,
   type BodyHandle,
   type ColliderHandle,
@@ -194,7 +195,7 @@ function indexCollider(
   if (state.planes.delete(handle)) state.planesSorted = undefined;
   state.tree.upsert(
     handle,
-    colliderAabb(world, c, 0),
+    colliderAabb(world, c, c.shape.type === 'segment' ? COLLISION_DEFAULTS.tolerance : 0),
     treeMask(c.collisionGroups, 'membership') ?? 0xffffffff
   );
 }

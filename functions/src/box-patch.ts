@@ -1337,7 +1337,10 @@ export function box3DContactHooks(world: World, options: Box3DContactOptions = {
     throw new TypeError('expected a boolean one-sided setting');
   if (options.frictionCallback !== undefined && typeof options.frictionCallback !== 'function')
     throw new TypeError('expected a function frictionCallback');
-  if (options.restitutionCallback !== undefined && typeof options.restitutionCallback !== 'function')
+  if (
+    options.restitutionCallback !== undefined &&
+    typeof options.restitutionCallback !== 'function'
+  )
     throw new TypeError('expected a function restitutionCallback');
   const liveMix =
     options.frictionCallback || options.restitutionCallback

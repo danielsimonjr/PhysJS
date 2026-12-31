@@ -253,8 +253,8 @@ describe('Live Box3D userMaterialId, custom mixing callbacks and rounded hull pa
         userMaterialId: 1.5,
       })
     ).toThrow(RangeError);
-    expect(() =>
-      box3DContactHooks(world, { frictionCallback: 'not-a-fn' as never })
-    ).toThrow(TypeError);
+    expect(() => box3DContactHooks(world, { frictionCallback: 'not-a-fn' as never })).toThrow(
+      TypeError
+    );
   });
 });

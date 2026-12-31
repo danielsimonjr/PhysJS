@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1186,
+    "totalFiles": 1187,
     "totalModules": 5,
-    "totalExports": 4708
+    "totalExports": 4710
   },
   "modules": {
     "src": {
@@ -3526,6 +3526,8 @@
               "ContactManifold",
               "ContactPoint",
               "ConvexPolyhedronShape",
+              "RoundedBoxShape",
+              "RoundedConvexPolyhedronShape",
               "World"
             ],
             "typeOnly": false
@@ -3660,6 +3662,7 @@
           "Face",
           "meshCallbacks",
           "boxPatchMixer",
+          "Box3DMixCallback",
           "Box3DContactOptions",
           "box3DContactHooks"
         ]
@@ -29009,7 +29012,8 @@
             "file": "functions/src/box-patch.ts",
             "imports": [
               "box3DContactHooks",
-              "Box3DContactOptions"
+              "Box3DContactOptions",
+              "Box3DMixCallback"
             ],
             "typeOnly": false
           },
@@ -29676,6 +29680,7 @@
           "Box2DJointThreshold",
           "box3DContactHooks",
           "Box3DContactOptions",
+          "Box3DMixCallback",
           "ContactResponse",
           "NscContactOptions",
           "NscJointOptions",
@@ -48211,6 +48216,36 @@
         ],
         "exports": []
       },
+      "functions/tests/box3d-live-material-patches.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "box3DContactHooks",
+              "checksum",
+              "createWasmStepper",
+              "createWorld",
+              "getLinearVelocity",
+              "getPosition",
+              "restore",
+              "setColliderMaterial",
+              "setContactRecycleDistance",
+              "snapshot",
+              "step",
+              "ColliderHandle",
+              "SolvedContact"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/box3d-live.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -65505,11 +65540,11 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1186,
-    "totalSourceFiles": 1186,
+    "totalTypeScriptFiles": 1187,
+    "totalSourceFiles": 1187,
     "totalModules": 5,
-    "totalLinesOfCode": 283822,
-    "totalExports": 4708,
+    "totalLinesOfCode": 284226,
+    "totalExports": 4710,
     "entryRoots": 2,
     "reachableFiles": 482,
     "dormantFiles": 6,
@@ -65531,7 +65566,7 @@
     "totalTypeGuards": 16,
     "totalEnums": 0,
     "totalConstants": 159,
-    "totalReExports": 1215
+    "totalReExports": 1216
   },
   "reachability": {
     "roots": [

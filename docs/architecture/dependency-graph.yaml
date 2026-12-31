@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1186
+  totalFiles: 1187
   totalModules: 5
-  totalExports: 4708
+  totalExports: 4710
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -2419,6 +2419,8 @@ modules:
             - ContactManifold
             - ContactPoint
             - ConvexPolyhedronShape
+            - RoundedBoxShape
+            - RoundedConvexPolyhedronShape
             - World
           typeOnly: false
         - file: functions/src/box-recycle.ts
@@ -2508,6 +2510,7 @@ modules:
         - Face
         - meshCallbacks
         - boxPatchMixer
+        - Box3DMixCallback
         - Box3DContactOptions
         - box3DContactHooks
     functions/src/box-proxies.ts:
@@ -20373,6 +20376,7 @@ modules:
           imports:
             - box3DContactHooks
             - Box3DContactOptions
+            - Box3DMixCallback
           typeOnly: false
         - file: functions/src/dynamics/contact-response.ts
           imports:
@@ -20979,6 +20983,7 @@ modules:
         - Box2DJointThreshold
         - box3DContactHooks
         - Box3DContactOptions
+        - Box3DMixCallback
         - ContactResponse
         - NscContactOptions
         - NscJointOptions
@@ -34167,6 +34172,30 @@ modules:
         - file: functions/tests/fixtures/box3d-substeps.ts
           imports:
             - makeSpatial
+          typeOnly: false
+      exports: []
+    functions/tests/box3d-live-material-patches.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - box3DContactHooks
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - getLinearVelocity
+            - getPosition
+            - restore
+            - setColliderMaterial
+            - setContactRecycleDistance
+            - snapshot
+            - step
+            - ColliderHandle
+            - SolvedContact
           typeOnly: false
       exports: []
     functions/tests/box3d-live.test.ts:
@@ -47813,11 +47842,11 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1186
-  totalSourceFiles: 1186
+  totalTypeScriptFiles: 1187
+  totalSourceFiles: 1187
   totalModules: 5
-  totalLinesOfCode: 283822
-  totalExports: 4708
+  totalLinesOfCode: 284226
+  totalExports: 4710
   entryRoots: 2
   reachableFiles: 482
   dormantFiles: 6
@@ -47839,7 +47868,7 @@ statistics:
   totalTypeGuards: 16
   totalEnums: 0
   totalConstants: 159
-  totalReExports: 1215
+  totalReExports: 1216
 reachability:
   roots:
     - core/src/index.ts

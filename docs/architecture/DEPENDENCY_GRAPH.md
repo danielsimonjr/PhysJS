@@ -2056,7 +2056,7 @@ The codebase is organized into the following modules:
 | `./world/wake` | `wakeTouching, WakeTouchingOptions` | Re-export |
 | `./world/bodies` | `addBody, bodyCount, getAngularVelocity, getBodyType, getLinearVelocity, getMass, getPosition, getRotation, hasBody, isBodyEnabled, setBodyEnabled, removeBody, setAngularVelocity, setLinearVelocity, setPosition, setRotation` | Re-export |
 | `./world/bodies` | `FieldGetter, FieldSetter` | Re-export (type-only) |
-| `./world/colliders` | `addColliders, removeColliders, setColliderEnabled, setSensor, setActiveCollisionTypes, setActiveEvents, setActiveHooks, setCollisionGroups, setSolverGroups, addCollider, getCollider, removeCollider` | Re-export |
+| `./world/colliders` | `addColliders, removeColliders, setColliderEnabled, setSensor, setActiveCollisionTypes, setActiveEvents, setActiveHooks, setCollisionGroups, setSolverGroups, addCollider, applyMassFromShapes, getCollider, removeCollider, MassUpdateOptions` | Re-export |
 | `./joints/joints` | `setMoverDrive, setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles, setWheelSuspension, setWheelSteeringLimits, getWheelState, setJointSpring, setMotorDrive, getJointCoordinate, getJointAxisCoordinate, getUniversalJointState, setJointCollideConnected, setJointLockedAxes, setJointAxisMotor, setJointAxisLimits, setJointMotor, setJointLimits, getJointReaction, getTransmissionState, addJoint, getJoint, removeJoint` | Re-export |
 | `./joints/planetary` | `addPlanetary, removePlanetary, getPlanetaryState, PlanetaryDescriptor, PlanetaryMesh, PlanetaryMeshState, PlanetaryState` | Re-export |
 | `./joints/clutch` | `addClutch, removeClutch, setClutch, getClutchState, ClutchDescriptor, ClutchSettings, ClutchState` | Re-export |
@@ -2189,22 +2189,22 @@ The codebase is organized into the following modules:
   getMass, getPosition, getRotation, hasBody, isBodyEnabled, setBodyEnabled, removeBody,
   setAngularVelocity, setLinearVelocity, setPosition, setRotation, FieldGetter, FieldSetter,
   addColliders, removeColliders, setColliderEnabled, setSensor, setActiveCollisionTypes,
-  setActiveEvents, setActiveHooks, setCollisionGroups, setSolverGroups, addCollider, getCollider,
-  removeCollider, setMoverDrive, setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits,
-  getSphericalAngles, setWheelSuspension, setWheelSteeringLimits, getWheelState, setJointSpring,
-  setMotorDrive, getJointCoordinate, getJointAxisCoordinate, getUniversalJointState,
-  setJointCollideConnected, setJointLockedAxes, setJointAxisMotor, setJointAxisLimits, setJointMotor,
-  setJointLimits, getJointReaction, getTransmissionState, addJoint, getJoint, removeJoint,
-  addPlanetary, removePlanetary, getPlanetaryState, PlanetaryDescriptor, PlanetaryMesh,
-  PlanetaryMeshState, PlanetaryState, addClutch, removeClutch, setClutch, getClutchState,
-  ClutchDescriptor, ClutchSettings, ClutchState, ClutchThermalOptions, ClutchThermalState,
-  addShaftGearbox, setShaftGearbox, removeShaftGearbox, getShaftGearboxState, ShaftGearboxDescriptor,
-  ShaftGearSelector, ShaftGearboxState, addShaftEngine, setShaftEngine, removeShaftEngine,
-  getShaftEngineState, ShaftEngineDescriptor, ShaftEngineCommand, ShaftEngineGovernor,
-  ShaftEngineState, addTorqueConverter, removeTorqueConverter, getTorqueConverterState,
-  evaluateTorqueConverter, TorqueConverterMap, TorqueConverterDescriptor, TorqueConverterFlow,
-  TorqueConverterState, createWorld, drainEvents, * from ./world/observations, MAX_BODIES,
-  SNAPSHOT_FORMAT, checksum, restore, snapshot, step, * from ./poses, * from ./scenario,
+  setActiveEvents, setActiveHooks, setCollisionGroups, setSolverGroups, addCollider,
+  applyMassFromShapes, getCollider, removeCollider, MassUpdateOptions, setMoverDrive, setPogoSpring,
+  getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles, setWheelSuspension,
+  setWheelSteeringLimits, getWheelState, setJointSpring, setMotorDrive, getJointCoordinate,
+  getJointAxisCoordinate, getUniversalJointState, setJointCollideConnected, setJointLockedAxes,
+  setJointAxisMotor, setJointAxisLimits, setJointMotor, setJointLimits, getJointReaction,
+  getTransmissionState, addJoint, getJoint, removeJoint, addPlanetary, removePlanetary,
+  getPlanetaryState, PlanetaryDescriptor, PlanetaryMesh, PlanetaryMeshState, PlanetaryState,
+  addClutch, removeClutch, setClutch, getClutchState, ClutchDescriptor, ClutchSettings, ClutchState,
+  ClutchThermalOptions, ClutchThermalState, addShaftGearbox, setShaftGearbox, removeShaftGearbox,
+  getShaftGearboxState, ShaftGearboxDescriptor, ShaftGearSelector, ShaftGearboxState, addShaftEngine,
+  setShaftEngine, removeShaftEngine, getShaftEngineState, ShaftEngineDescriptor, ShaftEngineCommand,
+  ShaftEngineGovernor, ShaftEngineState, addTorqueConverter, removeTorqueConverter,
+  getTorqueConverterState, evaluateTorqueConverter, TorqueConverterMap, TorqueConverterDescriptor,
+  TorqueConverterFlow, TorqueConverterState, createWorld, drainEvents, * from ./world/observations,
+  MAX_BODIES, SNAPSHOT_FORMAT, checksum, restore, snapshot, step, * from ./poses, * from ./scenario,
   * from ./scenario-snapshot, * from ./tensor, createWasmStepper, WasmOptions, WasmStepper,
   frustumHull, * from ./dynamics/actions, * from ./dynamics/mass-properties, applyWind, WindLoad,
   WindOptions, setKinematicTarget, getNextBodyOriginPose, setKinematicOriginTarget,
@@ -11775,7 +11775,7 @@ The codebase is organized into the following modules:
 | `../collision/vector` | `length, add, sub` | Import |
 
 **Exports:**
-- Interfaces: `PrincipalCompound`, `ColliderPoseEdit`
+- Interfaces: `PrincipalCompound`, `MassUpdateOptions`, `ColliderPoseEdit`
 - Types: `ColliderShapeEdit`
 - Functions:
 
@@ -11784,10 +11784,11 @@ The codebase is organized into the following modules:
   removeColliders, removeCollider, getColliderContactSkin, setColliderContactSkin, setColliderEnabled,
   setSensor, setActiveCollisionTypes, setActiveHooks, setActiveEvents, setCollisionGroups,
   setSolverGroups, getCollider, removeBodyColliders, requireWorldShape, setAdditionalMass,
-  getAdditionalMass, recomputeMass, setMaterialRules, setSurfaceVelocity, setColliderMaterial,
-  readMaterial, setDensity, setColliderMass, setColliderShapes, reframeBoxColliders,
-  clearBodyImpulses, clearContactImpulses, refreshBodyCollisions, getColliderPose, setColliderPoses,
-  setColliderShape, commitChainSegments, validateVoxelTemplate, commitVoxelBoxes
+  getAdditionalMass, recomputeMass, applyMassFromShapes, setMaterialRules, setSurfaceVelocity,
+  setColliderMaterial, readMaterial, setDensity, setColliderMass, setColliderShapes,
+  reframeBoxColliders, clearBodyImpulses, clearContactImpulses, refreshBodyCollisions,
+  getColliderPose, setColliderPoses, setColliderShape, commitChainSegments, validateVoxelTemplate,
+  commitVoxelBoxes
   ```
 
 
@@ -12593,14 +12594,14 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1188 |
+| Total Source Files | 1189 |
 | Subsystems | 13 |
-| Total Lines of Code | 284267 |
-| Total Exports | 4718 |
-| Total Re-exports | 1220 |
+| Total Lines of Code | 284471 |
+| Total Exports | 4722 |
+| Total Re-exports | 1222 |
 | Total Classes | 33 |
-| Total Interfaces | 1026 |
-| Total Functions | 2131 |
+| Total Interfaces | 1027 |
+| Total Functions | 2132 |
 | Total Type Guards | 16 |
 | Total Enums | 0 |
 | Type-only Imports | 793 |

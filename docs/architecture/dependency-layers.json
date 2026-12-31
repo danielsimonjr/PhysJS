@@ -7172,8 +7172,10 @@
               "setCollisionGroups",
               "setSolverGroups",
               "addCollider",
+              "applyMassFromShapes",
               "getCollider",
-              "removeCollider"
+              "removeCollider",
+              "MassUpdateOptions"
             ],
             "reExport": true
           },
@@ -8352,8 +8354,10 @@
           "setCollisionGroups",
           "setSolverGroups",
           "addCollider",
+          "applyMassFromShapes",
           "getCollider",
           "removeCollider",
+          "MassUpdateOptions",
           "setMoverDrive",
           "setPogoSpring",
           "getPogoState",
@@ -8767,8 +8771,10 @@
           "setCollisionGroups",
           "setSolverGroups",
           "addCollider",
+          "applyMassFromShapes",
           "getCollider",
           "removeCollider",
+          "MassUpdateOptions",
           "setMoverDrive",
           "setPogoSpring",
           "getPogoState",
@@ -43681,6 +43687,7 @@
           "setAdditionalMass",
           "getAdditionalMass",
           "recomputeMass",
+          "applyMassFromShapes",
           "setMaterialRules",
           "setSurfaceVelocity",
           "setColliderMaterial",
@@ -43701,6 +43708,7 @@
         ],
         "interfaces": [
           "PrincipalCompound",
+          "MassUpdateOptions",
           "ColliderPoseEdit"
         ],
         "functions": [
@@ -43727,6 +43735,7 @@
           "setAdditionalMass",
           "getAdditionalMass",
           "recomputeMass",
+          "applyMassFromShapes",
           "setMaterialRules",
           "setSurfaceVelocity",
           "setColliderMaterial",

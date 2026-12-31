@@ -19,6 +19,8 @@ export interface ResolvedInertia {
   readonly inertia: [number, number, number];
   readonly rotation: [number, number, number, number];
   readonly isMatrix: boolean;
+  /** Symmetrized 9-entry row-major 3x3 tensor as authored (present for 3x3 or singular diagonal inputs). */
+  readonly rawTensor?: readonly number[];
 }
 
 const IDENTITY_ROTATION: [number, number, number, number] = [1, 0, 0, 0];
@@ -78,19 +80,26 @@ export function resolveInertia(
   }
 
   if (raw.length === 3 && !requireMatrix) {
-    const m0 = diagonalEntry('inertia', raw[0] as number);
-    const m1 = diagonalEntry('inertia', raw[1] as number);
-    const m2 = diagonalEntry('inertia', raw[2] as number);
-    if (policy === 'zero' && (!Number.isFinite(m0) || !Number.isFinite(m1) || !Number.isFinite(m2)))
+    const r0 = raw[0] as number;
+    const r1 = raw[1] as number;
+    const r2 = raw[2] as number;
+    const m0 = diagonalEntry('inertia', r0);
+    const m1 = diagonalEntry('inertia', r1);
+    const m2 = diagonalEntry('inertia', r2);
+    const isSingular = !Number.isFinite(m0) || !Number.isFinite(m1) || !Number.isFinite(m2);
+    const rawTensor = isSingular ? [r0, 0, 0, 0, r1, 0, 0, 0, r2] : undefined;
+    if (policy === 'zero' && isSingular)
       return {
         inertia: [...IMMOBILE_INERTIA],
         rotation: [...IDENTITY_ROTATION],
         isMatrix: false,
+        ...(rawTensor && { rawTensor }),
       };
     return {
       inertia: [m0, m1, m2],
       rotation: [...IDENTITY_ROTATION],
       isMatrix: false,
+      ...(rawTensor && { rawTensor }),
     };
   }
 
@@ -118,6 +127,7 @@ export function resolveInertia(
       inertia: [...IMMOBILE_INERTIA],
       rotation: [...IDENTITY_ROTATION],
       isMatrix: true,
+      rawTensor: [...tensor],
     };
   }
 
@@ -177,6 +187,7 @@ export function resolveInertia(
       inertia: [...IMMOBILE_INERTIA],
       rotation: [...IDENTITY_ROTATION],
       isMatrix: true,
+      rawTensor: [...tensor],
     };
   }
 
@@ -189,8 +200,9 @@ export function resolveInertia(
       inertia: [...IMMOBILE_INERTIA],
       rotation: [...IDENTITY_ROTATION],
       isMatrix: true,
+      rawTensor: [...tensor],
     };
   }
 
-  return { inertia: principal, rotation, isMatrix: true };
+  return { inertia: principal, rotation, isMatrix: true, rawTensor: [...tensor] };
 }

@@ -45,11 +45,16 @@ export interface ChainOptions extends SurfaceOptions {
   readonly ghostBefore?: NumericInput;
   readonly ghostAfter?: NumericInput;
 }
+/** Settings for an indexed 3D triangle mesh. */
+export interface TriangleMeshOptions extends SurfaceOptions {
+  /** Keep only the front side of each triangle, facing `(v1 - v0) × (v2 - v0)`. */
+  readonly oneSided?: boolean;
+}
 /** Per-cell material overrides for terrain heightfields. */
 export type TerrainMaterial = HeightfieldMaterial;
 
 /** Grid and sampling settings for a 3D height field. */
-export interface HeightfieldOptions extends SurfaceOptions {
+export interface HeightfieldOptions extends TriangleMeshOptions {
   /** Local [x,y,z] of the grid origin. Heights are displacements along +y. */
   readonly origin?: NumericInput;
   /** Grid cell sizes [dx,dz] in metres. */
@@ -90,7 +95,13 @@ function points(vertices: readonly NumericInput[], dims: number, min: number): n
   );
 }
 
-function face(vertices: number[][], options: SurfaceOptions): ColliderDescriptor {
+function face(
+  vertices: number[][],
+  options: SurfaceOptions | TriangleMeshOptions
+): ColliderDescriptor {
+  const { oneSided, ...rest } = options as TriangleMeshOptions;
+  if (oneSided !== undefined && typeof oneSided !== 'boolean')
+    throw new TypeError('oneSided must be boolean');
   const offset = vertices[0]!.map((_, k) =>
     vertices.reduce((sum, v) => sum + v[k]! / vertices.length, 0)
   );
@@ -105,7 +116,14 @@ function face(vertices: number[][], options: SurfaceOptions): ColliderDescriptor
           vertices: [centered[0]!, centered[1]!, centered[2]!] as const,
         };
   validateShape(shape);
-  return { ...options, shape, offset, density: 1, contributesMass: false };
+  return {
+    ...rest,
+    ...(shape.type === 'triangle' && oneSided !== undefined && { oneSided }),
+    shape,
+    offset,
+    density: 1,
+    contributesMass: false,
+  };
 }
 
 /** An open polyline by default. Supply each vertex once when closed. */
@@ -173,7 +191,7 @@ export function polyline3d(
 export function triangleMesh(
   vertices: readonly NumericInput[],
   indices: NumericInput,
-  options: SurfaceOptions = {}
+  options: TriangleMeshOptions = {}
 ): ColliderDescriptor[] {
   const p = points(vertices, 3, 3);
   if (!Number.isSafeInteger(indices.length) || indices.length <= 0 || indices.length % 3 !== 0)
@@ -439,7 +457,9 @@ export function setTerrainGeometry(
       shape: d.shape,
       offset: d.offset !== undefined ? d.offset : segment2d ? [0, 0] : [0, 0, 0],
       rotation: d.rotation !== undefined ? d.rotation : segment2d ? [0] : [1, 0, 0, 0],
-      ...(segment2d && { oneSided: d.oneSided !== undefined ? d.oneSided : false }),
+      ...(segment2d
+        ? { oneSided: d.oneSided !== undefined ? d.oneSided : false }
+        : d.oneSided !== undefined && { oneSided: d.oneSided }),
       ...(d.cornerPolicy !== undefined && { cornerPolicy: d.cornerPolicy }),
       ...(d.ghostBefore !== undefined && { ghostBefore: d.ghostBefore }),
       ...(d.ghostAfter !== undefined && { ghostAfter: d.ghostAfter }),
@@ -462,7 +482,7 @@ export function addTriangleMesh(
   body: BodyHandle,
   vertices: readonly NumericInput[],
   indices: NumericInput,
-  options: SurfaceOptions = {}
+  options: TriangleMeshOptions = {}
 ): TriangleMeshBinding {
   const faces = triangleMesh(vertices, indices, options);
   const connectivity = Object.freeze(Array.from(indices));

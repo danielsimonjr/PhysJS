@@ -292,8 +292,7 @@ function voxelize(
 
 function hullFromPoints(pts: Point[]): { vertices: Point[]; volume: number } {
   const faces = convexHull3D(pts);
-  const used = new Map<number, number>();
-  const vertices: Point[] = [];
+  const star = new Map<number, Point[]>();
   let signed6 = 0;
   const origin = pts[faces[0]![0]!]!;
   const rel = (idx: number) => {
@@ -301,13 +300,55 @@ function hullFromPoints(pts: Point[]): { vertices: Point[]; volume: number } {
     return [p[0]! - origin[0]!, p[1]! - origin[1]!, p[2]! - origin[2]!];
   };
   for (const [a, b, c] of faces) {
+    const pa = pts[a!]!,
+      pb = pts[b!]!,
+      pc = pts[c!]!;
     signed6 += triple(rel(a!), rel(b!), rel(c!));
+    const ux = pb[0]! - pa[0]!,
+      uy = pb[1]! - pa[1]!,
+      uz = pb[2]! - pa[2]!;
+    const vx = pc[0]! - pa[0]!,
+      vy = pc[1]! - pa[1]!,
+      vz = pc[2]! - pa[2]!;
+    const nx = uy * vz - uz * vy,
+      ny = uz * vx - ux * vz,
+      nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz);
+    if (!(len > 1e-12)) continue;
+    const n: Point = [nx / len, ny / len, nz / len];
     for (const idx of [a!, b!, c!]) {
-      if (!used.has(idx)) {
-        used.set(idx, vertices.length);
-        vertices.push(pts[idx]!);
+      let list = star.get(idx);
+      if (!list) {
+        list = [];
+        star.set(idx, list);
+      }
+      list.push(n);
+    }
+  }
+  // Keep only true extreme vertices whose incident hull face normals span 3D
+  // (removes any coplanar vertices retained on flat faces by Quickhull).
+  const vertices: Point[] = [];
+  for (const [idx, normals] of star) {
+    const n0 = normals[0]!;
+    let n1: Point | undefined;
+    let isCorner = false;
+    for (let i = 1; i < normals.length; i++) {
+      const ni = normals[i]!;
+      if (!n1) {
+        const cx = n0[1]! * ni[2]! - n0[2]! * ni[1]!;
+        const cy = n0[2]! * ni[0]! - n0[0]! * ni[2]!;
+        const cz = n0[0]! * ni[1]! - n0[1]! * ni[0]!;
+        if (Math.hypot(cx, cy, cz) > 1e-5) n1 = ni;
+      } else if (Math.abs(triple(n0, n1, ni)) > 1e-5) {
+        isCorner = true;
+        break;
       }
     }
+    if (isCorner) vertices.push(pts[idx]!);
+  }
+  // Fallback to all referenced vertices if numerical tolerance dropped below 4.
+  if (vertices.length < 4) {
+    for (const idx of star.keys()) vertices.push(pts[idx]!);
   }
   return { vertices, volume: Math.abs(signed6) / 6 };
 }
@@ -473,9 +514,22 @@ export function vhacdMesh(
   const hullOfVoxels = (list: Int32Array, downsample: number) => {
     const myTag = ++tag;
     for (let m = 0; m < list.length; m++) stamp[list[m]!] = myTag;
-    const boundaryVoxels: number[] = [];
+    // Exact voxel-hull theorem: a grid corner (ci, cj, ck) can only be an extreme
+    // vertex of conv(voxels) if exactly ONE of its 8 incident octant voxels is occupied
+    // (any corner shared by >= 2 occupied voxels lies on a segment/face/interior of the union).
+    const myCTag = ++cTag;
+    const cornerPts: Point[] = [];
     const strideY = nx,
       strideZ = nx * ny;
+    const isOccupied = (vi: number, vj: number, vk: number) =>
+      vi >= 0 &&
+      vi < nx &&
+      vj >= 0 &&
+      vj < ny &&
+      vk >= 0 &&
+      vk < nz &&
+      stamp[(vk * ny + vj) * nx + vi] === myTag;
+
     for (let m = 0; m < list.length; m++) {
       const idx = list[m]!;
       const [i, j, k] = decode(idx);
@@ -492,13 +546,7 @@ export function vhacdMesh(
         stamp[idx + strideY] === myTag &&
         stamp[idx - strideZ] === myTag &&
         stamp[idx + strideZ] === myTag;
-      if (!interior) boundaryVoxels.push(idx);
-    }
-    const step = downsample > 1 && boundaryVoxels.length > 32 ? downsample : 1;
-    const myCTag = ++cTag;
-    const pts: Point[] = [];
-    const emitVoxel = (idx: number) => {
-      const [i, j, k] = decode(idx);
+      if (interior) continue;
       for (let dk = 0; dk <= 1; dk++) {
         const ck = k + dk;
         const kOff = ck * cyStride;
@@ -508,63 +556,42 @@ export function vhacdMesh(
           for (let di = 0; di <= 1; di++) {
             const ci = i + di;
             const cIdx = row + ci;
-            if (cornerStamp[cIdx] !== myCTag) {
-              cornerStamp[cIdx] = myCTag;
-              pts.push([ci * dx, cj * dy, ck * dz]);
-            }
+            if (cornerStamp[cIdx] === myCTag) continue;
+            cornerStamp[cIdx] = myCTag;
+            // Count how many of the 8 voxels around (ci, cj, ck) are occupied.
+            let occ = 0;
+            for (let oz = -1; oz <= 0; oz++)
+              for (let oy = -1; oy <= 0; oy++)
+                for (let ox = -1; ox <= 0; ox++)
+                  if (isOccupied(ci + ox, cj + oy, ck + oz)) occ++;
+            if (occ === 1) cornerPts.push([ci * dx, cj * dy, ck * dz]);
           }
         }
       }
-    };
-    if (step === 1) {
-      for (const idx of boundaryVoxels) emitVoxel(idx);
-    } else {
-      // Keep the 6 extremal boundary voxels so downsampling never shrinks the AABB.
-      let eMinX = 0,
-        eMaxX = 0,
-        eMinY = 0,
-        eMaxY = 0,
-        eMinZ = 0,
-        eMaxZ = 0;
-      const [i0, j0, k0] = decode(boundaryVoxels[0]!);
-      let bMinX = i0,
-        bMaxX = i0,
-        bMinY = j0,
-        bMaxY = j0,
-        bMinZ = k0,
-        bMaxZ = k0;
-      for (let m = 0; m < boundaryVoxels.length; m++) {
-        const idx = boundaryVoxels[m]!;
-        const [i, j, k] = decode(idx);
-        if (i < bMinX) {
-          bMinX = i;
-          eMinX = m;
-        }
-        if (i > bMaxX) {
-          bMaxX = i;
-          eMaxX = m;
-        }
-        if (j < bMinY) {
-          bMinY = j;
-          eMinY = m;
-        }
-        if (j > bMaxY) {
-          bMaxY = j;
-          eMaxY = m;
-        }
-        if (k < bMinZ) {
-          bMinZ = k;
-          eMinZ = m;
-        }
-        if (k > bMaxZ) {
-          bMaxZ = k;
-          eMaxZ = m;
-        }
-        if (m % step === 0) emitVoxel(idx);
-      }
-      for (const e of [eMinX, eMaxX, eMinY, eMaxY, eMinZ, eMaxZ]) emitVoxel(boundaryVoxels[e]!);
     }
-    return hullFromPoints(pts);
+    if (downsample > 1 && cornerPts.length > 64) {
+      // Keep extremal points along +/-X, +/-Y, +/-Z plus strided corners.
+      const keep = new Set<number>();
+      let iMinX = 0,
+        iMaxX = 0,
+        iMinY = 0,
+        iMaxY = 0,
+        iMinZ = 0,
+        iMaxZ = 0;
+      for (let m = 0; m < cornerPts.length; m++) {
+        const p = cornerPts[m]!;
+        if (p[0]! < cornerPts[iMinX]![0]!) iMinX = m;
+        if (p[0]! > cornerPts[iMaxX]![0]!) iMaxX = m;
+        if (p[1]! < cornerPts[iMinY]![1]!) iMinY = m;
+        if (p[1]! > cornerPts[iMaxY]![1]!) iMaxY = m;
+        if (p[2]! < cornerPts[iMinZ]![2]!) iMinZ = m;
+        if (p[2]! > cornerPts[iMaxZ]![2]!) iMaxZ = m;
+        if (m % downsample === 0) keep.add(m);
+      }
+      for (const e of [iMinX, iMaxX, iMinY, iMaxY, iMinZ, iMaxZ]) keep.add(e);
+      return hullFromPoints([...keep].map((m) => cornerPts[m]!));
+    }
+    return hullFromPoints(cornerPts);
   };
 
   const splitConnected = (list: Int32Array): Int32Array[] => {

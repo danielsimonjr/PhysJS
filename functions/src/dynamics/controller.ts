@@ -39,6 +39,8 @@ export interface CharacterOptions extends Omit<CastOptions, 'pivot' | 'angularDi
   readonly autostep?: CharacterAutostep;
   /** Seconds of kinematic point velocity to transfer after a blocking hit. Default zero. */
   readonly platformDt?: number;
+  /** Carry a standing or horizontally moving character on a supporting kinematic platform when `platformDt > 0`. Default false (preserves Rapier 0.21 blocking-hit-only behavior). */
+  readonly carryStanding?: boolean;
   /** Extra distance beyond skin used for support, without snapping the character. Default zero. */
   readonly groundPrediction?: number;
   /** Total correction budget in metres for a stationary overlapping character. Default zero. */
@@ -128,6 +130,7 @@ function proposeCharacter(
     !(Number.isFinite(nudge) && nudge >= 0) ||
     !(Number.isFinite(slideSlope) && slideSlope >= 0 && slideSlope <= Math.PI / 2) ||
     (options.slide !== undefined && typeof options.slide !== 'boolean') ||
+    (options.carryStanding !== undefined && typeof options.carryStanding !== 'boolean') ||
     !(Number.isFinite(slope) && slope >= 0 && slope <= Math.PI / 2)
   )
     throw new RangeError('invalid character options');
@@ -165,12 +168,19 @@ function proposeCharacter(
     }
   }
   const carried = [0, 0, 0];
-  function carry() {
+  function carry(standingOnly = false) {
     const margin = cast.skin + prediction + COLLISION_DEFAULTS.tolerance;
+    const requested = delta;
     const patches = characterContactPatches(world, shape, trim(p), cast, margin);
     for (const { body, normal, contacts } of patches) {
       const type = getBodyType(world, body);
       if (type !== 'kinematic-position' && type !== 'kinematic-velocity') continue;
+      if (
+        standingOnly &&
+        (dot(up!, normal) >= -COLLISION_DEFAULTS.tolerance ||
+          dot(requested, normal) > COLLISION_DEFAULTS.tolerance)
+      )
+        continue;
       const active = contacts.filter((c) => c.gap <= margin);
       if (!active.length) continue;
       const travel = (point: number[]) => {
@@ -183,7 +193,8 @@ function proposeCharacter(
       // Projecting sequentially onto one common normal leaves the last
       // witness's normal motion. Tangential motion uses the patch centroid.
       const last = travel(active[active.length - 1]!.point);
-      delta = add(delta, scale(normal, dot(sub(last, delta), normal)));
+      const normalDelta = dot(sub(last, delta), normal);
+      if (!standingOnly || normalDelta < 0) delta = add(delta, scale(normal, normalDelta));
       const center =
         active.length === 1
           ? last
@@ -259,6 +270,7 @@ function proposeCharacter(
     if (obstruction && obstruction.distance < landing.distance - 1e-8) return;
     return { position: add(lifted, forward), remaining: sub(rest, forward) };
   }
+  if (platformDt && options.carryStanding && !jumping) carry(true);
   for (let i = 0; i < limit; i++) {
     const hit = probe(p, delta);
     if (!hit) {

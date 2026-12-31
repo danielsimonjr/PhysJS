@@ -10,6 +10,8 @@ import {
   getPosition,
   getSensorOverlaps,
   setBodySolverOptions,
+  setKinematicTarget,
+  step,
   stepContinuous,
 } from '../src/index';
 
@@ -237,5 +239,61 @@ describe('live stepContinuous swept sensor crossings and deferred CCD mode', () 
     );
     expect(() => stepContinuous(w3, 1 / 60, { mode: 'bad' as never })).toThrow(RangeError);
     expect(checksum(w3)).toBe(before);
+  });
+
+  it('interpolates kinematic-position targets evenly across substeps in deferred mode', () => {
+    function run(mode: 'adaptive' | 'deferred') {
+      const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+      const platform = addBody(world, { type: 'kinematic-position', position: [0, 0, 0] });
+      addCollider(world, platform, {
+        shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] },
+        density: 1,
+      });
+      setKinematicTarget(world, platform, [1, 0, 0]);
+      const xs: number[] = [];
+      stepContinuous(world, 1 / 60, {
+        mode,
+        substeps: 4,
+        advance(w, h, hooks) {
+          step(w, h, hooks);
+          xs.push(getPosition(w, platform)[0]!);
+        },
+      });
+      return xs;
+    }
+
+    const adaptiveXs = run('adaptive');
+    const deferredXs = run('deferred');
+    expect(adaptiveXs).toHaveLength(4);
+    expect(deferredXs).toHaveLength(4);
+    for (let i = 0; i < 4; i++) {
+      expect(deferredXs[i]!).toBeCloseTo((i + 1) * 0.25, 10);
+      expect(deferredXs[i]!).toBeCloseTo(adaptiveXs[i]!, 10);
+    }
+  });
+
+  it('preserves discrete substep sensor begin/end events when sweepSensors is true in deferred mode', () => {
+    for (const sweepSensors of [false, true] as const) {
+      const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+      const gate = addBody(world, { type: 'static', position: [0, 0, 0] });
+      addCollider(world, gate, {
+        shape: { type: 'box', halfExtents: [0.02, 1, 1] },
+        density: 1,
+        sensor: true,
+      });
+      const ball = addBody(world, {
+        type: 'dynamic',
+        position: [-0.6, 0, 0],
+        linearVelocity: [96, 0, 0],
+      });
+      addCollider(world, ball, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });
+
+      stepContinuous(world, 1 / 60, {
+        mode: 'deferred',
+        substeps: 8,
+        sweepSensors,
+      });
+      expect(drainEvents(world).map((e) => e.type)).toEqual(['sensorBegin', 'sensorEnd']);
+    }
   });
 });

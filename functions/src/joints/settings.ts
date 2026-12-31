@@ -220,6 +220,9 @@ const springKeys = [
   'targetTranslation',
   'targetAngle',
   'restLength',
+  'stiffness',
+  'damping',
+  'springModel',
   'lowerSpringForce',
   'upperSpringForce',
   'linearHertz',
@@ -229,6 +232,18 @@ const springKeys = [
   'maxSpringForce',
   'maxSpringTorque',
 ] as const;
+
+const SPRING_MODELS = new Set(['explicit', 'force', 'acceleration']);
+
+/** Validate an optional spring integration model. */
+export function checkedSpringModel(
+  value: unknown
+): 'explicit' | 'force' | 'acceleration' | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || !SPRING_MODELS.has(value))
+    throw new RangeError("springModel must be 'explicit', 'force' or 'acceleration'");
+  return value as 'explicit' | 'force' | 'acceleration';
+}
 
 /** Spring parameters for a joint. */
 export type JointSpring = Pick<JointDescriptor, (typeof springKeys)[number]>;
@@ -279,6 +294,36 @@ export function springSettings(row: JointTypeRecord, d: JointSpring, continuous 
   };
 }
 
+/** Validate runtime spring settings for `type: 'spring'` joints. */
+export function checkedSpringJointSettings(row: JointTypeRecord, input: JointSpring) {
+  const raw: unknown = input;
+  requireRecord('spring settings', raw);
+  rejectUnknownKeys(
+    'spring settings',
+    raw,
+    new Set(['stiffness', 'damping', 'restLength', 'springModel'])
+  );
+  const stiffness =
+    input.stiffness !== undefined
+      ? readValue('spring.stiffness', input.stiffness, row.params.stiffness!)[0]!
+      : undefined;
+  const damping =
+    input.damping !== undefined
+      ? readValue('spring.damping', input.damping, row.params.damping!)[0]!
+      : undefined;
+  const restLength =
+    input.restLength !== undefined
+      ? readValue('spring.restLength', input.restLength, row.params.restLength!)[0]!
+      : undefined;
+  const springModel = checkedSpringModel(input.springModel);
+  return {
+    ...(stiffness !== undefined ? { stiffness } : {}),
+    ...(damping !== undefined ? { damping } : {}),
+    ...(restLength !== undefined ? { restLength } : {}),
+    ...(springModel !== undefined ? { springModel } : {}),
+  };
+}
+
 /** Validate spring settings against the joint definition. */
 export function checkedSpringSettings(
   row: JointTypeRecord,
@@ -290,8 +335,18 @@ export function checkedSpringSettings(
     (!row.params.hertz || row.linear === 'pogo' || row.angular === 'spherical')
   )
     throw new RangeError('setJointSpring does not apply to ' + row.name);
-  requireRecord('spring settings', input);
-  rejectUnknownKeys('spring settings', input, new Set(springKeys.filter((key) => row.params[key])));
+  const raw: unknown = input;
+  requireRecord('spring settings', raw);
+  rejectUnknownKeys(
+    'spring settings',
+    raw,
+    new Set(
+      springKeys.filter(
+        (key) =>
+          key !== 'stiffness' && key !== 'damping' && key !== 'springModel' && row.params[key]
+      )
+    )
+  );
   const restLength = param(row, input, 'restLength')?.[0];
   return {
     ...springSettings(row, input, continuous),

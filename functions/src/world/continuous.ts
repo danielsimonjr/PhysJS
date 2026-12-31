@@ -571,7 +571,7 @@ function endSensorOverlaps(
 function reconcileSweptSensors(
   world: World,
   options: ContinuousOptions,
-  crossed: ReadonlyMap<string, readonly [ColliderHandle, ColliderHandle]>,
+  crossed: Map<string, readonly [ColliderHandle, ColliderHandle]>,
   crossingMode: 'immediate' | 'frame-end',
   priorSensors: ReadonlyMap<
     string,
@@ -587,13 +587,24 @@ function reconcileSweptSensors(
 ): void {
   const byHandle = world.colliders.byHandle;
   const endOverlaps = endSensorOverlaps(world, options);
-  // Strip start-of-step sensor transitions emitted by advance() during this step;
-  // we emit the single authoritative reconciled sensor sequence below.
+  // Strip start-of-step sensor transitions emitted by advance() during this step,
+  // preserving any discrete substep crossings in `crossed` before emitting the
+  // single authoritative reconciled sensor sequence below.
   if (world.events.length > eventBaseline) {
     let write = eventBaseline;
     for (let i = eventBaseline; i < world.events.length; i++) {
       const ev = world.events[i]!;
-      if (ev.type === 'sensorBegin' || ev.type === 'sensorEnd') continue;
+      if (ev.type === 'sensorBegin' || ev.type === 'sensorEnd') {
+        if (ev.type === 'sensorBegin') {
+          const [lo, hi] =
+            ev.colliderA < ev.colliderB
+              ? [ev.colliderA, ev.colliderB]
+              : [ev.colliderB, ev.colliderA];
+          if (byHandle.has(lo) && byHandle.has(hi))
+            crossed.set('sensor:' + pairKey({ colliderA: lo, colliderB: hi }), [lo, hi]);
+        }
+        continue;
+      }
       world.events[write++] = ev;
     }
     world.events.length = write;
@@ -722,6 +733,39 @@ function snapshotSensors(world: World) {
   return out;
 }
 
+function interpolateTargets(
+  world: World,
+  targets: World['targets'],
+  remaining: number,
+  seconds: number,
+  dt: number
+): void {
+  if (!targets) return;
+  world.targets = new Map();
+  for (const [h, target] of targets) {
+    const pose = bodyPose(world, h);
+    if (world.bodies.disabled?.has(h)) {
+      world.targets.set(h, target);
+      continue;
+    }
+    const t = Math.min(1, seconds / remaining);
+    const cap =
+      target.angularStepLimit === undefined
+        ? {}
+        : { angularStepLimit: target.angularStepLimit * (seconds / dt) };
+    world.targets.set(
+      h,
+      t === 1
+        ? { ...target, ...cap }
+        : {
+            ...cap,
+            position: add(pose.position, scale(sub(target.position, pose.position), t)),
+            rotation: targetRotationAt(world, pose.rotation, target, t),
+          }
+    );
+  }
+}
+
 function stepDeferred(
   world: World,
   dt: number,
@@ -744,10 +788,10 @@ function stepDeferred(
   const initial = snapshot(world);
   const forces = world.bodies.fields.force.slice();
   const torques = world.bodies.fields.torque.slice();
+  const targets = world.targets;
   const startTime = world.time;
   const factors = options.safetyFactors ?? new Map<BodyHandle, number>();
   const hints = sweepPass(options.simplexCache, world.dims === 2);
-  const h = dt / substeps;
   const priorSensors = sweepSensors ? snapshotSensors(world) : undefined;
   const eventBaseline = world.events.length;
   const crossed = new Map<string, readonly [ColliderHandle, ColliderHandle]>();
@@ -776,13 +820,17 @@ function stepDeferred(
       }
     : undefined;
 
+  let remaining = dt;
   try {
-    for (let s = 0; s < substeps; s++) {
+    for (let s = 1; s <= substeps; s++) {
+      const boundary = dt * ((substeps - s) / substeps);
+      const slice = remaining - boundary;
       world.bodies.fields.force.set(forces);
       world.bodies.fields.torque.set(torques);
+      interpolateTargets(world, targets, remaining, slice, dt);
       const clip = deferredSweeps(
         world,
-        h,
+        slice,
         factors,
         accepts,
         options.preContinuous,
@@ -795,18 +843,25 @@ function stepDeferred(
         onlyEnabled
       );
       const hooks = hasFilters
-        ? { ...options, ...(substeps > 1 ? { [recoveryPeriod]: h } : {}) }
+        ? { ...options, ...(substeps > 1 ? { [recoveryPeriod]: slice } : {}) }
         : substeps > 1
-          ? { [recoveryPeriod]: h }
+          ? { [recoveryPeriod]: slice }
           : undefined;
-      advance(world, h, hooks);
+      advance(world, slice, hooks);
       const hits = clip();
       if (sweepSensors) {
         for (const [ha, hb] of hits) {
           const [lo, hi] = ha < hb ? [ha, hb] : [hb, ha];
           crossed.set('sensor:' + pairKey({ colliderA: lo, colliderB: hi }), [lo, hi]);
         }
+        for (const [k, v] of world.solver.touching) {
+          if (!k.startsWith('sensor:') || priorSensors!.has(k)) continue;
+          const [lo, hi] =
+            v.colliderA < v.colliderB ? [v.colliderA, v.colliderB] : [v.colliderB, v.colliderA];
+          crossed.set(k, [lo, hi]);
+        }
       }
+      remaining = boundary;
     }
     world.time = startTime + dt;
     if (sweepSensors)
@@ -935,32 +990,6 @@ export function continuousSlices(
   const startTime = world.time;
   let count = 0,
     remaining = dt;
-  function interpolate(destination: World, seconds: number) {
-    if (!targets) return;
-    destination.targets = new Map();
-    for (const [h, target] of targets) {
-      const pose = bodyPose(world, h);
-      if (world.bodies.disabled?.has(h)) {
-        destination.targets.set(h, target);
-        continue;
-      }
-      const t = Math.min(1, seconds / remaining);
-      const cap =
-        target.angularStepLimit === undefined
-          ? {}
-          : { angularStepLimit: target.angularStepLimit * (seconds / dt) };
-      destination.targets.set(
-        h,
-        t === 1
-          ? { ...target, ...cap }
-          : {
-              ...cap,
-              position: add(pose.position, scale(sub(target.position, pose.position), t)),
-              rotation: targetRotationAt(world, pose.rotation, target, t),
-            }
-      );
-    }
-  }
   try {
     for (let index = 1; index <= substeps; index++) {
       const boundary = dt * ((substeps - index) / substeps);
@@ -975,7 +1004,7 @@ export function continuousSlices(
             throw new RangeError('CCD step too small');
           world.bodies.fields.force.set(forces);
           world.bodies.fields.torque.set(torques);
-          interpolate(world, slice);
+          interpolateTargets(world, targets, remaining, slice, dt);
           const fraction = attempt(slice, dt - remaining, slice === remaining, retry);
           if (fraction === 1) break;
           // A speculative solve can make the TOI approach the end of

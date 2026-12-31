@@ -8,6 +8,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - `splitResponse: 'material'` with two or more patches now solves friction at each contact point, so opposing conveyor zones turn a straddling body instead of being cancelled by the twist limit. Warm-start impulses are not pooled across the patch in this mode.
+- Rocker-bogie vehicles keep the lever arm of soil forces, load tread strips through the tire with per-axle values, and leave no linkage bodies after an invalid `soilShear`; two-axle steering and engine speed use the four-wheel arithmetic again.
 - The `body-casts` test matches the reworded stale-handle error (`not a live body in this world`); it still expected `stale` and failed on `main`.
 
 ### Removed

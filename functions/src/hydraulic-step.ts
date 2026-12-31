@@ -26,6 +26,7 @@ import { linkEdges, resolveHydraulicLinks } from './hydraulic-links';
 import type { LoadedScenario } from './scenario';
 import { getBodyType, isBodyEnabled } from './world/bodies';
 import { step } from './world/step';
+import { pruneUserData } from './world/user-data';
 
 /** Actuator attachment and control inputs for a coupled step. */
 export interface HydraulicDrive {
@@ -271,6 +272,7 @@ export function stepHydraulicWorld(
   // longer have an entry on that world.
   delete world.targets;
   Object.assign(world, current.trial);
+  pruneUserData(world);
   return {
     iterations,
     evaluations,

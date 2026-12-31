@@ -28,8 +28,8 @@ type HandleFor<K extends UserDataKind> = K extends 'bodies'
 const STORE = new WeakMap<World, WorldUserData>();
 const KNOWN_WORLDS = new WeakSet<World>();
 const SNAPSHOT_META = new WeakMap<
-  ArrayBuffer | Uint8Array,
-  { source?: World; live?: WorldUserData; fromClone?: boolean }
+  ArrayBufferLike | Uint8Array,
+  { source?: World; live?: WorldUserData | undefined; fromClone?: boolean }
 >();
 
 /** Mark a world returned by `createWorld` so `snapshot`/`restore` can distinguish live worlds from internal clones. */

@@ -191,7 +191,16 @@ function normalizeShaftCurve(pairs: readonly Pair[], loss: boolean): Pair[] {
   const nonNeg = pairs
     .filter(([x]) => x >= 0)
     .map(([x, y]) => [x, loss ? Math.min(0, y) : Math.max(0, y)] as const);
-  if (nonNeg.length === 0) return loss ? [[0, 0], [100, -10]] : [[0, 100], [100, 100]];
+  if (nonNeg.length === 0)
+    return loss
+      ? [
+          [0, 0],
+          [100, -10],
+        ]
+      : [
+          [0, 100],
+          [100, 100],
+        ];
   if (nonNeg[0]![0] > 0) {
     nonNeg.unshift([0, loss ? 0 : nonNeg[0]![1]]);
   } else if (loss && nonNeg[0]![1] !== 0) {
@@ -221,9 +230,10 @@ function normalizeConverterCurve(pairs: readonly Pair[], isTorqueRatio: boolean)
   return clipped;
 }
 
-function splitAxlePair(
-  value: ChronoAxlePair<ChronoJsonSource> | undefined
-): { readonly front?: ChronoJsonSource; readonly rear?: ChronoJsonSource } {
+function splitAxlePair(value: ChronoAxlePair<ChronoJsonSource> | undefined): {
+  readonly front?: ChronoJsonSource;
+  readonly rear?: ChronoJsonSource;
+} {
   if (value === undefined) return {};
   if (Array.isArray(value)) {
     if (value.length !== 2) throw new TypeError('axle pair array must have length 2');
@@ -340,7 +350,11 @@ function parseSpringDamper(doc: JsonRecord): {
   const spring = recordAt(doc, 'Spring') ?? {};
   const shock = recordAt(doc, 'Shock') ?? {};
   const chassisRaw = spring['Location Chassis'] ?? shock['Location Chassis'];
-  const armRaw = spring['Location Arm'] ?? shock['Location Arm'] ?? spring['Location Axle'] ?? shock['Location Axle'];
+  const armRaw =
+    spring['Location Arm'] ??
+    shock['Location Arm'] ??
+    spring['Location Axle'] ??
+    shock['Location Axle'];
   const chassisPoint = chassisRaw !== undefined ? vec3('Location Chassis', chassisRaw) : undefined;
   const armPoint = armRaw !== undefined ? vec3('Location Arm', armRaw) : undefined;
   const geomLen = chassisPoint && armPoint ? dist3(chassisPoint, armPoint) : 0.4;
@@ -371,17 +385,32 @@ function parseSuspension(
   ignored: string[],
   warnings: string[]
 ): ParsedSuspension {
-  const template = expectTemplate(doc, 'Suspension', isFront ? 'front suspension' : 'rear suspension');
-  if (doc.Visualization !== undefined) ignored.push(`${isFront ? 'front' : 'rear'}Suspension.Visualization`);
+  const template = expectTemplate(
+    doc,
+    'Suspension',
+    isFront ? 'front suspension' : 'rear suspension'
+  );
+  if (doc.Visualization !== undefined)
+    ignored.push(`${isFront ? 'front' : 'rear'}Suspension.Visualization`);
   const spindle = recordAt(doc, 'Spindle');
-  const spindleLoc = spindle?.['Location'] !== undefined ? vec3('Spindle Location', spindle['Location']) : [0, 0.9, 0] as Triple;
+  const spindleLoc =
+    spindle?.['Location'] !== undefined
+      ? vec3('Spindle Location', spindle['Location'])
+      : ([0, 0.9, 0] as Triple);
   const track = scalar('suspension track', 2 * Math.abs(spindleLoc[1]!));
   const spindleZ = spindleLoc[2]!;
   const spindleMass = spindle?.['Mass'] !== undefined ? scalar('Spindle Mass', spindle['Mass']) : 5;
-  const spindleInertiaIso = spindle?.['Inertia'] !== undefined ? posVec3('Spindle Inertia', spindle['Inertia']) : [0.05, 0.05, 0.05] as Triple;
+  const spindleInertiaIso =
+    spindle?.['Inertia'] !== undefined
+      ? posVec3('Spindle Inertia', spindle['Inertia'])
+      : ([0.05, 0.05, 0.05] as Triple);
   const upright = recordAt(doc, 'Upright');
-  const uprightMass = upright?.['Mass'] !== undefined ? scalar('Upright Mass', upright['Mass']) : 10;
-  const uprightInertiaIso = upright?.['Inertia'] !== undefined ? posVec3('Upright Inertia', upright['Inertia']) : [0.1, 0.1, 0.1] as Triple;
+  const uprightMass =
+    upright?.['Mass'] !== undefined ? scalar('Upright Mass', upright['Mass']) : 10;
+  const uprightInertiaIso =
+    upright?.['Inertia'] !== undefined
+      ? posVec3('Upright Inertia', upright['Inertia'])
+      : ([0.1, 0.1, 0.1] as Triple);
   const unsprungMass = spindleMass + uprightMass;
   const carrierInertia: Triple = [
     spindleInertiaIso[1] + uprightInertiaIso[1],
@@ -400,12 +429,30 @@ function parseSuspension(
   if (template === 'DoubleWishbone' || template === 'DoubleWishboneReduced') {
     const uca = recordAt(doc, 'Upper Control Arm') ?? {};
     const lca = recordAt(doc, 'Lower Control Arm') ?? {};
-    const ucaUp = uca['Location Upright'] !== undefined ? vec3('UCA Location Upright', uca['Location Upright']) : [spindleLoc[0], spindleLoc[1] - 0.1, spindleLoc[2] + 0.15] as Triple;
-    const ucaFront = uca['Location Chassis Front'] !== undefined ? vec3('UCA Chassis Front', uca['Location Chassis Front']) : [spindleLoc[0] + 0.15, spindleLoc[1] - 0.45, spindleLoc[2] + 0.15] as Triple;
-    const ucaBack = uca['Location Chassis Back'] !== undefined ? vec3('UCA Chassis Back', uca['Location Chassis Back']) : [spindleLoc[0] - 0.15, spindleLoc[1] - 0.45, spindleLoc[2] + 0.15] as Triple;
-    const lcaUp = lca['Location Upright'] !== undefined ? vec3('LCA Location Upright', lca['Location Upright']) : [spindleLoc[0], spindleLoc[1] - 0.1, spindleLoc[2] - 0.15] as Triple;
-    const lcaFront = lca['Location Chassis Front'] !== undefined ? vec3('LCA Chassis Front', lca['Location Chassis Front']) : [spindleLoc[0] + 0.15, spindleLoc[1] - 0.5, spindleLoc[2] - 0.15] as Triple;
-    const lcaBack = lca['Location Chassis Back'] !== undefined ? vec3('LCA Chassis Back', lca['Location Chassis Back']) : [spindleLoc[0] - 0.15, spindleLoc[1] - 0.5, spindleLoc[2] - 0.15] as Triple;
+    const ucaUp =
+      uca['Location Upright'] !== undefined
+        ? vec3('UCA Location Upright', uca['Location Upright'])
+        : ([spindleLoc[0], spindleLoc[1] - 0.1, spindleLoc[2] + 0.15] as Triple);
+    const ucaFront =
+      uca['Location Chassis Front'] !== undefined
+        ? vec3('UCA Chassis Front', uca['Location Chassis Front'])
+        : ([spindleLoc[0] + 0.15, spindleLoc[1] - 0.45, spindleLoc[2] + 0.15] as Triple);
+    const ucaBack =
+      uca['Location Chassis Back'] !== undefined
+        ? vec3('UCA Chassis Back', uca['Location Chassis Back'])
+        : ([spindleLoc[0] - 0.15, spindleLoc[1] - 0.45, spindleLoc[2] + 0.15] as Triple);
+    const lcaUp =
+      lca['Location Upright'] !== undefined
+        ? vec3('LCA Location Upright', lca['Location Upright'])
+        : ([spindleLoc[0], spindleLoc[1] - 0.1, spindleLoc[2] - 0.15] as Triple);
+    const lcaFront =
+      lca['Location Chassis Front'] !== undefined
+        ? vec3('LCA Chassis Front', lca['Location Chassis Front'])
+        : ([spindleLoc[0] + 0.15, spindleLoc[1] - 0.5, spindleLoc[2] - 0.15] as Triple);
+    const lcaBack =
+      lca['Location Chassis Back'] !== undefined
+        ? vec3('LCA Chassis Back', lca['Location Chassis Back'])
+        : ([spindleLoc[0] - 0.15, spindleLoc[1] - 0.5, spindleLoc[2] - 0.15] as Triple);
 
     const ucaMidY = 0.5 * (ucaFront[1] + ucaBack[1]);
     const ucaMidZ = 0.5 * (ucaFront[2] + ucaBack[2]);
@@ -470,23 +517,52 @@ function parseSuspension(
     const lca = recordAt(doc, 'Lower Control Arm') ?? {};
     const strut = recordAt(doc, 'Strut') ?? {};
     const lcaFront = leftDelta(
-      vec3('LCA Chassis Front', lca['Location Chassis Front'] ?? [spindleLoc[0] + 0.12, spindleLoc[1] - 0.45, spindleLoc[2] - 0.12]),
+      vec3(
+        'LCA Chassis Front',
+        lca['Location Chassis Front'] ?? [
+          spindleLoc[0] + 0.12,
+          spindleLoc[1] - 0.45,
+          spindleLoc[2] - 0.12,
+        ]
+      ),
       spindleLoc
     );
     const lcaBack = leftDelta(
-      vec3('LCA Chassis Back', lca['Location Chassis Back'] ?? [spindleLoc[0] - 0.12, spindleLoc[1] - 0.45, spindleLoc[2] - 0.12]),
+      vec3(
+        'LCA Chassis Back',
+        lca['Location Chassis Back'] ?? [
+          spindleLoc[0] - 0.12,
+          spindleLoc[1] - 0.45,
+          spindleLoc[2] - 0.12,
+        ]
+      ),
       spindleLoc
     );
     const lcaBall = leftDelta(
-      vec3('LCA Upright', lca['Location Upright'] ?? [spindleLoc[0], spindleLoc[1] - 0.08, spindleLoc[2] - 0.12]),
+      vec3(
+        'LCA Upright',
+        lca['Location Upright'] ?? [spindleLoc[0], spindleLoc[1] - 0.08, spindleLoc[2] - 0.12]
+      ),
       spindleLoc
     );
     const mount = leftDelta(
-      vec3('Strut Mount', sd.chassisPoint ?? strut['Location Chassis'] ?? [spindleLoc[0] - 0.02, spindleLoc[1] - 0.15, spindleLoc[2] + 0.45]),
+      vec3(
+        'Strut Mount',
+        sd.chassisPoint ??
+          strut['Location Chassis'] ?? [
+            spindleLoc[0] - 0.02,
+            spindleLoc[1] - 0.15,
+            spindleLoc[2] + 0.45,
+          ]
+      ),
       spindleLoc
     );
     const seat = leftDelta(
-      vec3('Strut Seat', sd.armPoint ?? strut['Location Upright'] ?? [spindleLoc[0], spindleLoc[1] - 0.05, spindleLoc[2] + 0.05]),
+      vec3(
+        'Strut Seat',
+        sd.armPoint ??
+          strut['Location Upright'] ?? [spindleLoc[0], spindleLoc[1] - 0.05, spindleLoc[2] + 0.05]
+      ),
       spindleLoc
     );
     const frontMacPherson: VehicleMacPhersonOptions | undefined = isFront
@@ -497,14 +573,18 @@ function parseSuspension(
             ball: lcaBall,
             mass: lca['Mass'] !== undefined ? scalar('LCA Mass', lca['Mass']) : 5,
             inertia: isoInertia(
-              lca['Inertia'] !== undefined ? posVec3('LCA Inertia', lca['Inertia']) : [0.05, 0.05, 0.05]
+              lca['Inertia'] !== undefined
+                ? posVec3('LCA Inertia', lca['Inertia'])
+                : [0.05, 0.05, 0.05]
             ),
           },
           mount,
           seat,
           mass: strut['Mass'] !== undefined ? scalar('Strut Mass', strut['Mass']) : 4,
           inertia: isoInertia(
-            strut['Inertia'] !== undefined ? posVec3('Strut Inertia', strut['Inertia']) : [0.04, 0.04, 0.04]
+            strut['Inertia'] !== undefined
+              ? posVec3('Strut Inertia', strut['Inertia'])
+              : [0.04, 0.04, 0.04]
           ),
           restLength: sd.restLength,
           stiffness: sd.stiffness,
@@ -530,15 +610,32 @@ function parseSuspension(
   if (template === 'SemiTrailingArm') {
     const arm = recordAt(doc, 'Trailing Arm') ?? {};
     const inner = leftDelta(
-      vec3('Trailing Arm Chassis Inner', arm['Location Chassis Inner'] ?? [spindleLoc[0] + 0.35, spindleLoc[1] - 0.55, spindleLoc[2] - 0.02]),
+      vec3(
+        'Trailing Arm Chassis Inner',
+        arm['Location Chassis Inner'] ?? [
+          spindleLoc[0] + 0.35,
+          spindleLoc[1] - 0.55,
+          spindleLoc[2] - 0.02,
+        ]
+      ),
       spindleLoc
     );
     const outer = leftDelta(
-      vec3('Trailing Arm Chassis Outer', arm['Location Chassis Outer'] ?? [spindleLoc[0] + 0.25, spindleLoc[1] - 0.2, spindleLoc[2] - 0.02]),
+      vec3(
+        'Trailing Arm Chassis Outer',
+        arm['Location Chassis Outer'] ?? [
+          spindleLoc[0] + 0.25,
+          spindleLoc[1] - 0.2,
+          spindleLoc[2] - 0.02,
+        ]
+      ),
       spindleLoc
     );
     const center = leftDelta(
-      vec3('Trailing Arm COM', arm['COM'] ?? [spindleLoc[0] + 0.15, spindleLoc[1] - 0.25, spindleLoc[2]]),
+      vec3(
+        'Trailing Arm COM',
+        arm['COM'] ?? [spindleLoc[0] + 0.15, spindleLoc[1] - 0.25, spindleLoc[2]]
+      ),
       spindleLoc
     );
     const mount = leftDelta(
@@ -556,7 +653,9 @@ function parseSuspension(
           center,
           mass: arm['Mass'] !== undefined ? scalar('Trailing Arm Mass', arm['Mass']) : 8,
           inertia: isoInertia(
-            arm['Inertia'] !== undefined ? posVec3('Trailing Arm Inertia', arm['Inertia']) : [0.08, 0.08, 0.08]
+            arm['Inertia'] !== undefined
+              ? posVec3('Trailing Arm Inertia', arm['Inertia'])
+              : [0.08, 0.08, 0.08]
           ),
           shock: {
             mount,
@@ -581,7 +680,11 @@ function parseSuspension(
     };
   }
 
-  if (template === 'LeafspringAxle' || template === 'SolidAxle' || template === 'SolidThreeLinkAxle') {
+  if (
+    template === 'LeafspringAxle' ||
+    template === 'SolidAxle' ||
+    template === 'SolidThreeLinkAxle'
+  ) {
     const tube = recordAt(doc, 'Axle Tube') ?? {};
     const tubeMass = tube['Mass'] !== undefined ? scalar('Axle Tube Mass', tube['Mass']) : 60;
     const tubeInertia = isoInertia(
@@ -593,10 +696,22 @@ function parseSuspension(
     if (template === 'SolidThreeLinkAxle' && !isFront) {
       const tri = recordAt(doc, 'Triangular Link') ?? {};
       const low = recordAt(doc, 'Lower Link') ?? {};
-      const triC = vec3('Triangular Link Chassis', tri['Location Chassis'] ?? [spindleLoc[0] + 0.5, 0, spindleLoc[2] + 0.14]);
-      const triA = vec3('Triangular Link Axle', tri['Location Axle'] ?? [spindleLoc[0], 0, spindleLoc[2] + 0.16]);
-      const lowC = vec3('Lower Link Chassis', low['Location Chassis'] ?? [spindleLoc[0] + 0.55, spindleLoc[1] * 0.6, spindleLoc[2] - 0.08]);
-      const lowA = vec3('Lower Link Axle', low['Location Axle'] ?? [spindleLoc[0], spindleLoc[1] * 0.6, spindleLoc[2] - 0.08]);
+      const triC = vec3(
+        'Triangular Link Chassis',
+        tri['Location Chassis'] ?? [spindleLoc[0] + 0.5, 0, spindleLoc[2] + 0.14]
+      );
+      const triA = vec3(
+        'Triangular Link Axle',
+        tri['Location Axle'] ?? [spindleLoc[0], 0, spindleLoc[2] + 0.16]
+      );
+      const lowC = vec3(
+        'Lower Link Chassis',
+        low['Location Chassis'] ?? [spindleLoc[0] + 0.55, spindleLoc[1] * 0.6, spindleLoc[2] - 0.08]
+      );
+      const lowA = vec3(
+        'Lower Link Axle',
+        low['Location Axle'] ?? [spindleLoc[0], spindleLoc[1] * 0.6, spindleLoc[2] - 0.08]
+      );
       const linkTrack = Math.max(0.1, 2 * Math.abs(lowA[1]));
       const rearThreeLinkAxle: VehicleThreeLinkAxleOptions = {
         mass: tubeMass,
@@ -611,7 +726,9 @@ function parseSuspension(
           axle: [triA[2] - spindleZ, triA[0] - spindleLoc[0]],
           mass: tri['Mass'] !== undefined ? scalar('Triangular Link Mass', tri['Mass']) : 8,
           inertia: isoInertia(
-            tri['Inertia'] !== undefined ? posVec3('Triangular Link Inertia', tri['Inertia']) : [0.08, 0.08, 0.08]
+            tri['Inertia'] !== undefined
+              ? posVec3('Triangular Link Inertia', tri['Inertia'])
+              : [0.08, 0.08, 0.08]
           ),
         },
         lower: {
@@ -619,7 +736,9 @@ function parseSuspension(
           axle: [lowA[2] - spindleZ, lowA[0] - spindleLoc[0]],
           mass: low['Mass'] !== undefined ? scalar('Lower Link Mass', low['Mass']) : 5,
           inertia: isoInertia(
-            low['Inertia'] !== undefined ? posVec3('Lower Link Inertia', low['Inertia']) : [0.05, 0.05, 0.05]
+            low['Inertia'] !== undefined
+              ? posVec3('Lower Link Inertia', low['Inertia'])
+              : [0.05, 0.05, 0.05]
           ),
         },
       };
@@ -707,7 +826,10 @@ function parseSteering(
     const maxPinion = readAngle(pinion, ['Maximum Angle (deg)', 'Maximum Angle'], 0.8);
     const maxRackTravel = pinionRadius * maxPinion;
     const armLever = Math.max(0.05, Math.hypot(arm[0], arm[2]));
-    const maxSteer = Math.min(0.75, Math.max(0.1, Math.asin(Math.min(0.9, maxRackTravel / armLever))));
+    const maxSteer = Math.min(
+      0.75,
+      Math.max(0.1, Math.asin(Math.min(0.9, maxRackTravel / armLever)))
+    );
     const mount: [number, number] = [
       steerLoc[2] - (frontAxleLoc[2] + frontSusp.spindleZ),
       steerLoc[0] - frontAxleLoc[0],
@@ -758,7 +880,10 @@ function parseSteering(
       steerLoc[2] + universal[2] - (frontAxleLoc[2] + frontSusp.spindleZ),
       steerLoc[0] + universal[0] - frontAxleLoc[0],
     ];
-    const span = scalar('Steering Link Length', linkRec['Length'] ?? Math.max(width, frontSusp.track * 0.5));
+    const span = scalar(
+      'Steering Link Length',
+      linkRec['Length'] ?? Math.max(width, frontSusp.track * 0.5)
+    );
     return {
       template,
       maxSteer,
@@ -818,7 +943,8 @@ function parseTire(
     const loaded = loadPac02Tir(tirText, opts.pac02);
     for (const k of loaded.ignored) ignored.push(`tire.${k}`);
     const mass = doc.Mass !== undefined ? scalar('Tire Mass', doc.Mass) : 12;
-    const inertia = doc.Inertia !== undefined ? posVec3('Tire Inertia', doc.Inertia) : ([1, 1.5, 1] as Triple);
+    const inertia =
+      doc.Inertia !== undefined ? posVec3('Tire Inertia', doc.Inertia) : ([1, 1.5, 1] as Triple);
     return {
       template,
       radius: loaded.radius,
@@ -840,7 +966,10 @@ function parseTire(
     const inertia = posVec3('Inertia', doc.Inertia ?? p.Inertia ?? [1, 1.5, 1]);
     const nomLoad = scalar('Nominal Load', p['Nominal Load'] ?? p['Load'] ?? 4000);
     const maxLoad = scalar('Max Load', p['Max Load'] ?? nomLoad * 3);
-    const refFric = scalar('Coefficient of Friction', doc['Coefficient of Friction'] ?? p['Coefficient of Friction'] ?? 0.8);
+    const refFric = scalar(
+      'Coefficient of Friction',
+      doc['Coefficient of Friction'] ?? p['Coefficient of Friction'] ?? 0.8
+    );
     const radialStiffness = scalar('Vertical Stiffness', p['Vertical Stiffness']);
     const tireDamping = scalar('Vertical Damping', p['Vertical Damping'] ?? 50, 'nonNegative');
     const lon = recordAt(p, 'Longitudinal') ?? {};
@@ -857,7 +986,11 @@ function parseTire(
       referenceFriction: refFric,
       radialStiffness,
       width,
-      rollingResistance: scalar('Rolling Resistance', p['Rolling Resistance'] ?? 0.01, 'nonNegative'),
+      rollingResistance: scalar(
+        'Rolling Resistance',
+        p['Rolling Resistance'] ?? 0.01,
+        'nonNegative'
+      ),
       longitudinal: {
         stiffness: pair2(lon, 'Initial Slope', [80000, 140000]),
         peakForce: pair2(lon, 'Peak Force', [nomLoad * 1.0, nomLoad * 1.8]),
@@ -922,7 +1055,10 @@ function parseTire(
     const radius = scalar('Unloaded Radius', p['Unloaded Radius']);
     const nomLoad = scalar('Nominal Load', p['Nominal Load'] ?? 4000);
     const maxLoad = scalar('Max Load', p['Max Load'] ?? nomLoad * 3);
-    const refFric = scalar('Coefficient of Friction', doc['Coefficient of Friction'] ?? p['Coefficient of Friction'] ?? 0.8);
+    const refFric = scalar(
+      'Coefficient of Friction',
+      doc['Coefficient of Friction'] ?? p['Coefficient of Friction'] ?? 0.8
+    );
     const radialStiffness = scalar('Vertical Stiffness', p['Vertical Stiffness']);
     const tireDamping = scalar('Vertical Damping', p['Vertical Damping'] ?? 50, 'nonNegative');
     const lon = recordAt(p, 'Longitudinal') ?? {};
@@ -939,7 +1075,11 @@ function parseTire(
       referenceFriction: refFric,
       radialStiffness,
       width: p['Width'] !== undefined ? scalar('Width', p['Width']) : 0.22,
-      rollingResistance: scalar('Rolling Resistance', p['Rolling Resistance'] ?? 0.01, 'nonNegative'),
+      rollingResistance: scalar(
+        'Rolling Resistance',
+        p['Rolling Resistance'] ?? 0.01,
+        'nonNegative'
+      ),
       longitudinal: {
         stiffness: pair2(lon, 'Initial Slope', [80000, 140000]),
         peakForce: pair2(lon, 'Peak Force', [nomLoad * 1.0, nomLoad * 1.8]),
@@ -968,15 +1108,25 @@ function parseTire(
     const radius = scalar('Unloaded Radius', p['Unloaded Radius']);
     const mass = scalar('Mass', doc.Mass ?? 12);
     const inertia = posVec3('Inertia', doc.Inertia ?? [1, 1.5, 1]);
-    const refFric = scalar('Coefficient of Friction', doc['Coefficient of Friction'] ?? p['Coefficient of Friction'] ?? 0.8);
+    const refFric = scalar(
+      'Coefficient of Friction',
+      doc['Coefficient of Friction'] ?? p['Coefficient of Friction'] ?? 0.8
+    );
     const tire: Pac89Model = checkedPac89({
       model: 'pac89',
       width: scalar('Width', p['Width'] ?? 0.25),
       referenceFriction: refFric,
       lateralStiffness: scalar('Lateral Stiffness', p['Lateral Stiffness'] ?? 150000),
       radialStiffness: scalar('Vertical Stiffness', p['Vertical Stiffness']),
-      rollingResistance: scalar('Rolling Resistance', p['Rolling Resistance'] ?? 0.01, 'nonNegative'),
-      longitudinal: readValue('Longitudinal', p['Longitudinal'], { components: 11, rule: 'finite' }),
+      rollingResistance: scalar(
+        'Rolling Resistance',
+        p['Rolling Resistance'] ?? 0.01,
+        'nonNegative'
+      ),
+      longitudinal: readValue('Longitudinal', p['Longitudinal'], {
+        components: 11,
+        rule: 'finite',
+      }),
       lateral: readValue('Lateral', p['Lateral'], { components: 14, rule: 'finite' }),
       aligning: readValue('Aligning', p['Aligning'], { components: 18, rule: 'finite' }),
     });
@@ -1038,7 +1188,10 @@ export function importChronoVehicleJson(
   requireRecord('front axle', frontAxle);
   requireRecord('rear axle', rearAxle);
 
-  const frontLoc = vec3('front Suspension Location', frontAxle['Suspension Location'] ?? [1.5, 0, 0]);
+  const frontLoc = vec3(
+    'front Suspension Location',
+    frontAxle['Suspension Location'] ?? [1.5, 0, 0]
+  );
   const rearLoc = vec3('rear Suspension Location', rearAxle['Suspension Location'] ?? [-1.5, 0, 0]);
   const wheelbase = scalar('wheelbase', frontLoc[0] - rearLoc[0]);
 
@@ -1090,7 +1243,9 @@ export function importChronoVehicleJson(
   const firstSteer = steerList[0];
   if (firstSteer !== undefined) requireRecord('steering subsystem', firstSteer);
   const steerLoc =
-    firstSteer?.['Location'] !== undefined ? vec3('Steering Location', firstSteer['Location']) : frontLoc;
+    firstSteer?.['Location'] !== undefined
+      ? vec3('Steering Location', firstSteer['Location'])
+      : frontLoc;
   const steerDoc = input.steering
     ? parseChronoJson('steering', input.steering)
     : typeof firstSteer?.['Input File'] === 'string'
@@ -1131,7 +1286,10 @@ export function importChronoVehicleJson(
     const doc = override ? parseChronoJson(label, override) : resolveDoc(file as string, label);
     expectTemplate(doc, 'Wheel', label);
     const mass = scalar(`${label} Mass`, doc.Mass ?? 0, 'nonNegative');
-    const inertia = doc.Inertia !== undefined ? posVec3(`${label} Inertia`, doc.Inertia) : ([0.1, 0.1, 0.1] as Triple);
+    const inertia =
+      doc.Inertia !== undefined
+        ? posVec3(`${label} Inertia`, doc.Inertia)
+        : ([0.1, 0.1, 0.1] as Triple);
     return { mass, spinInertia: inertia[1] };
   };
   const frontWheel = loadWheel(wheelOverrides.front, frontAxle, 'front wheel');
@@ -1188,30 +1346,53 @@ export function importChronoVehicleJson(
     const tmpl = expectTemplate(driveDoc, 'Driveline', 'driveline');
     templates.driveline = tmpl;
     if (tmpl === 'SimpleDriveline' || tmpl === 'SimpleDrivelineXWD') {
-      frontDrive = scalar('Front Torque Fraction', driveDoc['Front Torque Fraction'] ?? 0.5, 'nonNegative');
+      frontDrive = scalar(
+        'Front Torque Fraction',
+        driveDoc['Front Torque Fraction'] ?? 0.5,
+        'nonNegative'
+      );
       if (frontDrive > 1) throw new RangeError('Front Torque Fraction must be in [0, 1]');
-      const conical = driveDoc['Conical Gear Ratio'] !== undefined ? Math.abs(scalar('Conical Gear Ratio', driveDoc['Conical Gear Ratio'], 'finite')) : 1 / 3.5;
+      const conical =
+        driveDoc['Conical Gear Ratio'] !== undefined
+          ? Math.abs(scalar('Conical Gear Ratio', driveDoc['Conical Gear Ratio'], 'finite'))
+          : 1 / 3.5;
       finalDrive = conical < 1 ? 1 / conical : conical;
     } else if (tmpl === 'ShaftsDriveline2WD' || tmpl === 'ShaftsDriveline4WD') {
       const ratioRaw = Math.abs(
         scalar('Conical Gear Ratio', driveDoc['Conical Gear Ratio'] ?? 0.3, 'finite')
       );
       const ratio = ratioRaw > 1 ? 1 / ratioRaw : ratioRaw;
-      if (!(ratio > 0 && ratio < 1)) throw new RangeError('Conical Gear Ratio must yield ratio in (0, 1)');
+      if (!(ratio > 0 && ratio < 1))
+        throw new RangeError('Conical Gear Ratio must yield ratio in (0, 1)');
       finalDrive = 1 / ratio;
-      const carrierInertia = scalar('Differential Box Inertia', driveDoc['Differential Box Inertia'] ?? 0.6);
+      const carrierInertia = scalar(
+        'Differential Box Inertia',
+        driveDoc['Differential Box Inertia'] ?? 0.6
+      );
       const lockingTorque =
         driveDoc['Axle Differential Locking Limit'] !== undefined
-          ? scalar('Axle Differential Locking Limit', driveDoc['Axle Differential Locking Limit'], 'nonNegative')
+          ? scalar(
+              'Axle Differential Locking Limit',
+              driveDoc['Axle Differential Locking Limit'],
+              'nonNegative'
+            )
           : undefined;
       if (tmpl === 'ShaftsDriveline4WD') {
-        frontDrive = scalar('Front Torque Fraction', driveDoc['Front Torque Fraction'] ?? 0.5, 'nonNegative');
+        frontDrive = scalar(
+          'Front Torque Fraction',
+          driveDoc['Front Torque Fraction'] ?? 0.5,
+          'nonNegative'
+        );
         if (!(frontDrive > 0 && frontDrive < 1)) frontDrive = 0.5;
         const frontShaft = scalar('Front Shaft Inertia', driveDoc['Front Shaft Inertia'] ?? 0.4);
         const rearShaft = scalar('Rear Shaft Inertia', driveDoc['Rear Shaft Inertia'] ?? 0.4);
         const centerLock =
           driveDoc['Central Differential Locking Limit'] !== undefined
-            ? scalar('Central Differential Locking Limit', driveDoc['Central Differential Locking Limit'], 'nonNegative')
+            ? scalar(
+                'Central Differential Locking Limit',
+                driveDoc['Central Differential Locking Limit'],
+                'nonNegative'
+              )
             : undefined;
         const axle = (shaftInertia: number): DrivenAxleOptions => ({
           ratio,
@@ -1241,7 +1422,9 @@ export function importChronoVehicleJson(
 
   // Engine + Transmission
   const engDoc = input.engine ? parseChronoJson('engine', input.engine) : undefined;
-  const transDoc = input.transmission ? parseChronoJson('transmission', input.transmission) : undefined;
+  const transDoc = input.transmission
+    ? parseChronoJson('transmission', input.transmission)
+    : undefined;
   let torqueCurve: Pair[] = [
     [800, 220],
     [3500, 340],
@@ -1257,15 +1440,21 @@ export function importChronoVehicleJson(
     templates.engine = tmpl;
     if (tmpl === 'EngineSimpleMap' || tmpl === 'EngineShafts') {
       const fullMap = engDoc['Map Full Throttle'] ?? engDoc['Torque Map'];
-      if (fullMap !== undefined) torqueCurve = readCurvePairs('Map Full Throttle', fullMap, RAD_S_TO_RPM);
+      if (fullMap !== undefined)
+        torqueCurve = readCurvePairs('Map Full Throttle', fullMap, RAD_S_TO_RPM);
       const zeroMap = engDoc['Map Zero Throttle'] ?? engDoc['Losses Map'];
       if (zeroMap !== undefined) {
         closedThrottle = readCurvePairs('Map Zero Throttle', zeroMap, RAD_S_TO_RPM);
-        lossCurve = readCurvePairs('Losses Map', zeroMap, 1).map(([w, t]) => [w, Math.min(0, t)] as const);
+        lossCurve = readCurvePairs('Losses Map', zeroMap, 1).map(
+          ([w, t]) => [w, Math.min(0, t)] as const
+        );
       }
       if (tmpl === 'EngineShafts') {
         useShaftDrive = true;
-        drivetrainInertia = scalar('Motor Block Inertia', engDoc['Motor Block Inertia'] ?? engDoc['Crankshaft Inertia'] ?? 0.4);
+        drivetrainInertia = scalar(
+          'Motor Block Inertia',
+          engDoc['Motor Block Inertia'] ?? engDoc['Crankshaft Inertia'] ?? 0.4
+        );
       }
     } else {
       throw new RangeError(`unsupported Chrono engine template '${tmpl}'`);
@@ -1337,7 +1526,9 @@ export function importChronoVehicleJson(
       );
       const shiftBands =
         Array.isArray(shiftRaw) && shiftRaw.length === gears.length
-          ? shiftRaw.map((row) => readValue('Shift Points', row, { components: 2, rule: 'positive' }))
+          ? shiftRaw.map((row) =>
+              readValue('Shift Points', row, { components: 2, rule: 'positive' })
+            )
           : gears.map(() => [140, 420]);
       shaftDrive = {
         initialSpeed: 100,
@@ -1405,10 +1596,9 @@ export function importChronoVehicleJson(
   }
 
   const needsExplicit =
-    useShaftDrive ||
-    parsedTire?.tire.model === 'chronoFiala' ||
-    parsedTire?.tire.model === 'pac02';
-  const tireIntegration = importOptions.tireIntegration ?? (needsExplicit ? 'explicit' : 'implicit');
+    useShaftDrive || parsedTire?.tire.model === 'chronoFiala' || parsedTire?.tire.model === 'pac02';
+  const tireIntegration =
+    importOptions.tireIntegration ?? (needsExplicit ? 'explicit' : 'implicit');
   const camber =
     frontSusp.camber !== 0 || rearSusp.camber !== 0
       ? [frontSusp.camber, frontSusp.camber, rearSusp.camber, rearSusp.camber]

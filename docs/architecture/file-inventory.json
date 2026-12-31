@@ -1,19 +1,19 @@
 {
-  "totalFiles": 1191,
+  "totalFiles": 1193,
   "byDisposition": {
-    "reachable": 480,
+    "reachable": 481,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 563,
+    "test": 564,
     "tool": 8,
     "config": 5,
     "bench": 0,
     "example": 127
   },
   "byArea": {
-    "src": 488,
-    "tests": 563,
+    "src": 489,
+    "tests": 564,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1016
+    "@danielsimonjr/physjs": 1018
   },
   "files": [
     {
@@ -1443,7 +1443,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 266
+      "loc": 276
+    },
+    {
+      "file": "functions/src/chrono-vehicle.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1454
     },
     {
       "file": "functions/src/collision/box-cylinder.ts",
@@ -3361,7 +3368,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 497
+      "loc": 506
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -5546,6 +5553,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 345
+    },
+    {
+      "file": "functions/tests/chrono-vehicle.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 560
     },
     {
       "file": "functions/tests/clutch-thermal.test.ts",

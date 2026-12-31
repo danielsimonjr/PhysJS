@@ -42,7 +42,7 @@ The codebase is organized into the following modules:
 - **core**: 3 files
 - **core/catalog**: 11 files
 - **core/types**: 9 files
-- **functions**: 126 files
+- **functions**: 127 files
 - **functions/collision**: 57 files
 - **functions/continuum**: 167 files
 - **functions/dynamics**: 24 files
@@ -1783,7 +1783,41 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Interfaces: `ChronoFialaModel`
-- Functions: `checkedChronoFiala`, `fialaLoad`, `fialaDepth`, `chronoFialaNormalForce`, `prepareChronoFiala`, `loadFialaTireJson`
+- Functions: `checkedChronoFiala`, `fialaLoad`, `fialaDepth`, `chronoFialaNormalForce`, `prepareChronoFiala`, `stripChronoJsonComments`, `parseChronoJson`, `loadFialaTireJson`
+
+---
+
+### `functions/src/chrono-vehicle.ts` - Chrono::Vehicle 10 JSON template importer.
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./chrono-fiala` | `loadFialaTireJson, parseChronoJson` | Import |
+| `./continuum/common` | `fields, scalar` | Import |
+| `./pac89` | `checkedPac89, Pac89Model` | Import |
+| `./pac02-tir` | `loadPac02Tir, Pac02TirOptions` | Import |
+| `./tires` | `TireModel` | Import (type-only) |
+| `./tmeasy` | `TMeasyModel, TMsimpleModel` | Import (type-only) |
+| `./tmsimple` | `estimateTMsimpleTire` | Import |
+| `./vehicle` | `VehicleOptions` | Import (type-only) |
+| `./vehicle-axle` | `VehicleAntiRollOptions, VehicleAxles, VehicleShockOptions` | Import (type-only) |
+| `./vehicle-driveline` | `DrivenAxleOptions, ShaftDrivelineOptions` | Import (type-only) |
+| `./vehicle-leaf` | `VehicleLeafAxleOptions` | Import (type-only) |
+| `./vehicle-macpherson` | `VehicleMacPhersonOptions` | Import (type-only) |
+| `./vehicle-pitman` | `VehiclePitmanOptions` | Import (type-only) |
+| `./vehicle-powertrain` | `AutomaticTransmissionOptions` | Import (type-only) |
+| `./vehicle-shafts` | `VehicleShaftDriveOptions` | Import (type-only) |
+| `./vehicle-steering` | `VehicleSteeringOptions` | Import (type-only) |
+| `./vehicle-suspension` | `VehicleSuspensionOptions` | Import (type-only) |
+| `./vehicle-three-link` | `VehicleThreeLinkAxleOptions` | Import (type-only) |
+| `./vehicle-trailing` | `VehicleTrailingArmOptions` | Import (type-only) |
+| `./vehicle-wishbone` | `VehicleWishboneOptions` | Import (type-only) |
+| `./world/validate` | `readValue, requireRecord` | Import |
+
+**Exports:**
+- Interfaces: `ChronoVehicleJsonInput`, `ChronoVehicleImportOptions`, `ImportedChronoChassis`, `ImportedChronoVehicle`
+- Types: `ChronoJsonSource`, `ChronoAxlePair`
+- Functions: `importChronoVehicleJson`
 
 ---
 
@@ -2114,6 +2148,7 @@ The codebase is organized into the following modules:
 | `./hydraulic-step` | `*` | Re-export |
 | `./tmeasy` | `pac02NormalForce, pac89NormalForce, tmeasyNormalForce, tmsimpleNormalForce, TMeasyCurve, TMeasyModel, TMsimpleCurve, TMsimpleModel` | Re-export |
 | `./chrono-fiala` | `loadFialaTireJson, chronoFialaNormalForce, ChronoFialaModel` | Re-export |
+| `./chrono-vehicle` | `importChronoVehicleJson, ChronoAxlePair, ChronoJsonSource, ChronoVehicleImportOptions, ChronoVehicleJsonInput, ImportedChronoChassis, ImportedChronoVehicle` | Re-export |
 | `./pac02-tir` | `loadPac02Tir, Pac02TirOptions` | Re-export |
 | `./pac02` | `pac02RelaxationLengths, Pac02Model, Pac02Coefficient` | Re-export |
 | `./pac89` | `Pac89Model` | Re-export (type-only) |
@@ -2227,29 +2262,30 @@ The codebase is organized into the following modules:
   solveIslandJob, IslandJob, IslandResult, * from ./world/parallel, * from ./soil, * from ./tracks,
   * from ./hydraulics, * from ./hydraulic-step, pac02NormalForce, pac89NormalForce, tmeasyNormalForce,
   tmsimpleNormalForce, TMeasyCurve, TMeasyModel, TMsimpleCurve, TMsimpleModel, loadFialaTireJson,
-  chronoFialaNormalForce, ChronoFialaModel, loadPac02Tir, Pac02TirOptions, pac02RelaxationLengths,
-  Pac02Model, Pac02Coefficient, Pac89Model, estimateTMsimpleTire, TMsimpleEstimateOptions,
-  sampleTireSinglePoint, TireSinglePointContact, sampleTireFourPoint, TireFourPointContact,
-  TireFourPointOptions, TireFourPointSample, sampleTireEnvelope, sampleTireTread, TireTreadOptions,
-  TireTreadSample, TireEnvelopeContact, TireEnvelopeOptions, evaluateTire, stepPac02Tire,
-  stepPac89Tire, stepTMeasyTire, stepTMsimpleTire, TireModel, TireInput, TireForces,
-  * from ./continuum/webgpu, setContactRecycleDistance, getContactRecycleDistance,
-  setBodyContactRecycling, isBodyContactRecyclingEnabled, BoxGeometryEdit, BoxSurface, BoxMixCallback,
-  BoxMaterialEdit, inspectBoxRecording, replayBoxCommands, BoxContinuousImpact, BoxContactImpulse,
-  BoxReplayOptions, BoxProxy, BoxProxyState, boxContactFilter, boxQueryFilter, BoxShapeFilter,
-  BoxQueryFilter, BoxFilterShape, BoxCustomFilter, BoxHitEvent, BoxContactEvent, BoxContactState,
-  BoxSubscriptions, BoxIslandState, BoxBodyEvent, BoxSleepEvent, BoxShapeSlots, BoxSensorEvent,
-  BoxSensorState, BoxSweepState, BoxWorldSettings, box2DContactHooks, box2DJointEvents,
-  box3DJointEvents, Box3DJointEvent, Box3DJointThreshold, Box2DContactOptions, Box2DJointEvent,
-  Box2DJointThreshold, box3DContactHooks, Box3DContactOptions, ContactResponse, NscContactOptions,
-  NscJointOptions, BoxQuery, boxSceneQueries, createBoxQueryIndex, firstBoxHits, BoxSceneQueries,
-  BoxQueryIndex, BoxQueryBindings, BoxHitIdentity, BoxOverlapHit, BoxRayHit, BoxShapeHit,
-  BoxSceneOptions, BoxRayOptions, BoxCastOptions, BoxBodyQueries, BoxBodyHit, BoxBodyPlane,
-  BoxBodyTransform, BoxBodyOptions, BoxBodyCastOptions, BoxBodyMoverOptions, BoxShapeProxy,
-  BoxQueryShape, BoxQueryTag, getBoxBodyPose, BoxBodyFrame, BoxJointState, BoxJointSettings,
-  decodeBoxSnapshot, replayBoxRecording, * from ./ros2/messages, * from ./ros2/chrono,
-  * from ./ros2/rover, * from ./ros2/rover-drive, * from ./ros2/mcap, * from ./ros2/bridge,
-  * from ./ros2/lifecycle, * from ./ros2/velocity, * from ./pid, * from ./fmi
+  chronoFialaNormalForce, ChronoFialaModel, importChronoVehicleJson, ChronoAxlePair, ChronoJsonSource,
+  ChronoVehicleImportOptions, ChronoVehicleJsonInput, ImportedChronoChassis, ImportedChronoVehicle,
+  loadPac02Tir, Pac02TirOptions, pac02RelaxationLengths, Pac02Model, Pac02Coefficient, Pac89Model,
+  estimateTMsimpleTire, TMsimpleEstimateOptions, sampleTireSinglePoint, TireSinglePointContact,
+  sampleTireFourPoint, TireFourPointContact, TireFourPointOptions, TireFourPointSample,
+  sampleTireEnvelope, sampleTireTread, TireTreadOptions, TireTreadSample, TireEnvelopeContact,
+  TireEnvelopeOptions, evaluateTire, stepPac02Tire, stepPac89Tire, stepTMeasyTire, stepTMsimpleTire,
+  TireModel, TireInput, TireForces, * from ./continuum/webgpu, setContactRecycleDistance,
+  getContactRecycleDistance, setBodyContactRecycling, isBodyContactRecyclingEnabled, BoxGeometryEdit,
+  BoxSurface, BoxMixCallback, BoxMaterialEdit, inspectBoxRecording, replayBoxCommands,
+  BoxContinuousImpact, BoxContactImpulse, BoxReplayOptions, BoxProxy, BoxProxyState, boxContactFilter,
+  boxQueryFilter, BoxShapeFilter, BoxQueryFilter, BoxFilterShape, BoxCustomFilter, BoxHitEvent,
+  BoxContactEvent, BoxContactState, BoxSubscriptions, BoxIslandState, BoxBodyEvent, BoxSleepEvent,
+  BoxShapeSlots, BoxSensorEvent, BoxSensorState, BoxSweepState, BoxWorldSettings, box2DContactHooks,
+  box2DJointEvents, box3DJointEvents, Box3DJointEvent, Box3DJointThreshold, Box2DContactOptions,
+  Box2DJointEvent, Box2DJointThreshold, box3DContactHooks, Box3DContactOptions, ContactResponse,
+  NscContactOptions, NscJointOptions, BoxQuery, boxSceneQueries, createBoxQueryIndex, firstBoxHits,
+  BoxSceneQueries, BoxQueryIndex, BoxQueryBindings, BoxHitIdentity, BoxOverlapHit, BoxRayHit,
+  BoxShapeHit, BoxSceneOptions, BoxRayOptions, BoxCastOptions, BoxBodyQueries, BoxBodyHit,
+  BoxBodyPlane, BoxBodyTransform, BoxBodyOptions, BoxBodyCastOptions, BoxBodyMoverOptions,
+  BoxShapeProxy, BoxQueryShape, BoxQueryTag, getBoxBodyPose, BoxBodyFrame, BoxJointState,
+  BoxJointSettings, decodeBoxSnapshot, replayBoxRecording, * from ./ros2/messages,
+  * from ./ros2/chrono, * from ./ros2/rover, * from ./ros2/rover-drive, * from ./ros2/mcap,
+  * from ./ros2/bridge, * from ./ros2/lifecycle, * from ./ros2/velocity, * from ./pid, * from ./fmi
   ```
 
 
@@ -12251,17 +12287,17 @@ The codebase is organized into the following modules:
 | File | Imports From | Exports To |
 |------|--------------|------------|
 | `functions/src/collision/vector` | 0 files | 229 files |
-| `functions/src/continuum/common` | 1 file | 185 files |
+| `functions/src/continuum/common` | 1 file | 186 files |
 | `functions/src/collision/pose` | 3 files | 118 files |
+| `functions/src/world/validate` | 0 files | 119 files |
 | `functions/src/world/bodies` | 11 files | 107 files |
-| `functions/src/world/validate` | 0 files | 118 files |
-| `functions/src/index` | 110 files | 0 files |
+| `functions/src/index` | 111 files | 0 files |
 | `functions/src/world/handles` | 0 files | 82 files |
 | `functions/src/dynamics/solver` | 17 files | 52 files |
 | `functions/src/joints/joints` | 17 files | 44 files |
 | `functions/src/continuum/nonlinear` | 4 files | 56 files |
 | `functions/src/continuum/index` | 55 files | 1 file |
-| `functions/src/vehicle` | 40 files | 15 files |
+| `functions/src/vehicle` | 40 files | 16 files |
 | `functions/src/continuum/soft-body` | 19 files | 33 files |
 | `functions/src/scenario` | 37 files | 15 files |
 | `functions/src/world/colliders` | 24 files | 27 files |
@@ -12397,7 +12433,7 @@ graph TD
         N34[box-chain-slots]
         N35[box-contact-events]
         N36[box-contacts]
-        N37[...116 more]
+        N37[...117 more]
     end
 
     subgraph Functions/collision
@@ -12596,17 +12632,17 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1191 |
+| Total Source Files | 1193 |
 | Subsystems | 13 |
-| Total Lines of Code | 285185 |
-| Total Exports | 4732 |
-| Total Re-exports | 1224 |
+| Total Lines of Code | 287218 |
+| Total Exports | 4748 |
+| Total Re-exports | 1231 |
 | Total Classes | 33 |
-| Total Interfaces | 1029 |
-| Total Functions | 2138 |
+| Total Interfaces | 1033 |
+| Total Functions | 2141 |
 | Total Type Guards | 17 |
 | Total Enums | 0 |
-| Type-only Imports | 793 |
+| Type-only Imports | 808 |
 | Runtime Cyclic Components | 4 |
 | Type-only Cyclic Components | 21 |
 | Files in Runtime Cycles | 45 |

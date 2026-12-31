@@ -8,22 +8,22 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 1191
+**Total files**: 1193
 
 ## Disposition counts
 
 | Disposition | Count | Meaning |
 | --- | --: | --- |
-| `reachable` | 480 | A `src`-area file that an entry root reaches. |
+| `reachable` | 481 | A `src`-area file that an entry root reaches. |
 | `build-entry` | 2 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
 | `test-only` | 0 | A `src`-area file that only a test reaches. |
 | `orphan` | 6 | A `src`-area file that nothing reaches. Delete it, or wire it to a root. |
-| `test` | 563 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file. |
+| `test` | 564 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file. |
 | `tool` | 8 | A file in a `tools/` or `scripts/` folder outside `src/`. |
 | `config` | 5 | A `*.config.*` file of TypeScript or JavaScript. |
 | `example` | 127 | A file in `examples/` or `docs/`. |
 | `bench` | 0 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file. |
-| **Total** | **1191** | |
+| **Total** | **1193** | |
 
 ## Per-area counts
 
@@ -31,8 +31,8 @@ This report lists each source file that the map census finds, with a disposition
 | --- | --: |
 | `config` | 5 |
 | `examples` | 127 |
-| `src` | 488 |
-| `tests` | 563 |
+| `src` | 489 |
+| `tests` | 564 |
 | `tools` | 8 |
 
 ## Per-package counts
@@ -40,7 +40,7 @@ This report lists each source file that the map census finds, with a disposition
 | Package | Files |
 | --- | --: |
 | `(root)` | 148 |
-| `@danielsimonjr/physjs` | 1016 |
+| `@danielsimonjr/physjs` | 1018 |
 | `@danielsimonjr/physjs-core` | 27 |
 
 ## All files
@@ -249,7 +249,8 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/box-transitions.ts` | @danielsimonjr/physjs | src | reachable | 135 |
 | `functions/src/box-wind.ts` | @danielsimonjr/physjs | src | reachable | 219 |
 | `functions/src/box-world.ts` | @danielsimonjr/physjs | src | reachable | 190 |
-| `functions/src/chrono-fiala.ts` | @danielsimonjr/physjs | src | reachable | 266 |
+| `functions/src/chrono-fiala.ts` | @danielsimonjr/physjs | src | reachable | 276 |
+| `functions/src/chrono-vehicle.ts` | @danielsimonjr/physjs | src | reachable | 1454 |
 | `functions/src/collision/box-cylinder.ts` | @danielsimonjr/physjs | src | reachable | 126 |
 | `functions/src/collision/box-plane.ts` | @danielsimonjr/physjs | src | reachable | 58 |
 | `functions/src/collision/broadphase.ts` | @danielsimonjr/physjs | src | reachable | 291 |
@@ -523,7 +524,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/hydraulic-rail.ts` | @danielsimonjr/physjs | src | reachable | 363 |
 | `functions/src/hydraulic-step.ts` | @danielsimonjr/physjs | src | reachable | 361 |
 | `functions/src/hydraulics.ts` | @danielsimonjr/physjs | src | reachable | 477 |
-| `functions/src/index.ts` | @danielsimonjr/physjs | src | build-entry | 497 |
+| `functions/src/index.ts` | @danielsimonjr/physjs | src | build-entry | 506 |
 | `functions/src/instrument-options.ts` | @danielsimonjr/physjs | src | reachable | 57 |
 | `functions/src/instruments.ts` | @danielsimonjr/physjs | src | reachable | 311 |
 | `functions/src/joints/axes.ts` | @danielsimonjr/physjs | src | reachable | 197 |
@@ -836,6 +837,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/character-tilted.test.ts` | @danielsimonjr/physjs | tests | test | 119 |
 | `functions/tests/character.test.ts` | @danielsimonjr/physjs | tests | test | 97 |
 | `functions/tests/chrono-fiala.test.ts` | @danielsimonjr/physjs | tests | test | 345 |
+| `functions/tests/chrono-vehicle.test.ts` | @danielsimonjr/physjs | tests | test | 560 |
 | `functions/tests/clutch-thermal.test.ts` | @danielsimonjr/physjs | tests | test | 523 |
 | `functions/tests/clutch.test.ts` | @danielsimonjr/physjs | tests | test | 455 |
 | `functions/tests/cohesive.test.ts` | @danielsimonjr/physjs | tests | test | 387 |

@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1191
+  totalFiles: 1193
   totalModules: 5
-  totalExports: 4732
+  totalExports: 4748
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -3783,7 +3783,114 @@ modules:
         - fialaDepth
         - chronoFialaNormalForce
         - prepareChronoFiala
+        - stripChronoJsonComments
+        - parseChronoJson
         - loadFialaTireJson
+    functions/src/chrono-vehicle.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/chrono-fiala.ts
+          imports:
+            - loadFialaTireJson
+            - parseChronoJson
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+          typeOnly: false
+        - file: functions/src/pac89.ts
+          imports:
+            - checkedPac89
+            - Pac89Model
+          typeOnly: false
+        - file: functions/src/pac02-tir.ts
+          imports:
+            - loadPac02Tir
+            - Pac02TirOptions
+          typeOnly: false
+        - file: functions/src/tires.ts
+          imports:
+            - TireModel
+          typeOnly: true
+        - file: functions/src/tmeasy.ts
+          imports:
+            - TMeasyModel
+            - TMsimpleModel
+          typeOnly: true
+        - file: functions/src/tmsimple.ts
+          imports:
+            - estimateTMsimpleTire
+          typeOnly: false
+        - file: functions/src/vehicle.ts
+          imports:
+            - VehicleOptions
+          typeOnly: true
+        - file: functions/src/vehicle-axle.ts
+          imports:
+            - VehicleAntiRollOptions
+            - VehicleAxles
+            - VehicleShockOptions
+          typeOnly: true
+        - file: functions/src/vehicle-driveline.ts
+          imports:
+            - DrivenAxleOptions
+            - ShaftDrivelineOptions
+          typeOnly: true
+        - file: functions/src/vehicle-leaf.ts
+          imports:
+            - VehicleLeafAxleOptions
+          typeOnly: true
+        - file: functions/src/vehicle-macpherson.ts
+          imports:
+            - VehicleMacPhersonOptions
+          typeOnly: true
+        - file: functions/src/vehicle-pitman.ts
+          imports:
+            - VehiclePitmanOptions
+          typeOnly: true
+        - file: functions/src/vehicle-powertrain.ts
+          imports:
+            - AutomaticTransmissionOptions
+          typeOnly: true
+        - file: functions/src/vehicle-shafts.ts
+          imports:
+            - VehicleShaftDriveOptions
+          typeOnly: true
+        - file: functions/src/vehicle-steering.ts
+          imports:
+            - VehicleSteeringOptions
+          typeOnly: true
+        - file: functions/src/vehicle-suspension.ts
+          imports:
+            - VehicleSuspensionOptions
+          typeOnly: true
+        - file: functions/src/vehicle-three-link.ts
+          imports:
+            - VehicleThreeLinkAxleOptions
+          typeOnly: true
+        - file: functions/src/vehicle-trailing.ts
+          imports:
+            - VehicleTrailingArmOptions
+          typeOnly: true
+        - file: functions/src/vehicle-wishbone.ts
+          imports:
+            - VehicleWishboneOptions
+          typeOnly: true
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+            - requireRecord
+          typeOnly: false
+      exports:
+        - ChronoJsonSource
+        - ChronoAxlePair
+        - ChronoVehicleJsonInput
+        - ChronoVehicleImportOptions
+        - ImportedChronoChassis
+        - ImportedChronoVehicle
+        - importChronoVehicleJson
     functions/src/collision/box-cylinder.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -20260,6 +20367,16 @@ modules:
             - chronoFialaNormalForce
             - ChronoFialaModel
           typeOnly: false
+        - file: functions/src/chrono-vehicle.ts
+          imports:
+            - importChronoVehicleJson
+            - ChronoAxlePair
+            - ChronoJsonSource
+            - ChronoVehicleImportOptions
+            - ChronoVehicleJsonInput
+            - ImportedChronoChassis
+            - ImportedChronoVehicle
+          typeOnly: false
         - file: functions/src/pac02-tir.ts
           imports:
             - loadPac02Tir
@@ -20947,6 +21064,13 @@ modules:
         - loadFialaTireJson
         - chronoFialaNormalForce
         - ChronoFialaModel
+        - importChronoVehicleJson
+        - ChronoAxlePair
+        - ChronoJsonSource
+        - ChronoVehicleImportOptions
+        - ChronoVehicleJsonInput
+        - ImportedChronoChassis
+        - ImportedChronoVehicle
         - loadPac02Tir
         - Pac02TirOptions
         - pac02RelaxationLengths
@@ -34701,6 +34825,25 @@ modules:
             - LoadedScenario
           typeOnly: false
       exports: []
+    functions/tests/chrono-vehicle.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - applyVehicle
+            - createVehicle
+            - createWorld
+            - getPosition
+            - importChronoVehicleJson
+            - loadFialaTireJson
+            - step
+          typeOnly: false
+      exports: []
     functions/tests/clutch-thermal.test.ts:
       externalDependencies:
         - bun:test
@@ -47989,38 +48132,38 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1191
-  totalSourceFiles: 1191
+  totalTypeScriptFiles: 1193
+  totalSourceFiles: 1193
   totalModules: 5
-  totalLinesOfCode: 285185
-  totalExports: 4732
+  totalLinesOfCode: 287218
+  totalExports: 4748
   entryRoots: 2
-  reachableFiles: 482
+  reachableFiles: 483
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
   runtimeCircularDeps: 1950
   typeOnlyCircularDeps: 1024
-  totalTypeOnlyImports: 793
+  totalTypeOnlyImports: 808
   noImporterFileCount: 6
-  unusedExportsCount: 15
+  unusedExportsCount: 16
   circularDepsTruncated: true
   runtimeCyclicComponents: 4
   typeOnlyCyclicComponents: 21
   runtimeFilesInCycles: 45
   typeOnlyFilesInCycles: 281
   totalClasses: 33
-  totalInterfaces: 1029
-  totalFunctions: 2138
+  totalInterfaces: 1033
+  totalFunctions: 2141
   totalTypeGuards: 17
   totalEnums: 0
   totalConstants: 160
-  totalReExports: 1224
+  totalReExports: 1231
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 482
+  reachableCount: 483
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs

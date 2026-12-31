@@ -6125,6 +6125,8 @@
           "fialaDepth",
           "chronoFialaNormalForce",
           "prepareChronoFiala",
+          "stripChronoJsonComments",
+          "parseChronoJson",
           "loadFialaTireJson"
         ],
         "interfaces": [
@@ -6136,7 +6138,179 @@
           "fialaDepth",
           "chronoFialaNormalForce",
           "prepareChronoFiala",
+          "stripChronoJsonComments",
+          "parseChronoJson",
           "loadFialaTireJson"
+        ]
+      },
+      "functions/src/chrono-vehicle.ts": {
+        "description": "Chrono::Vehicle 10 JSON template importer.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./chrono-fiala",
+            "imports": [
+              "loadFialaTireJson",
+              "parseChronoJson"
+            ]
+          },
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./pac89",
+            "imports": [
+              "checkedPac89",
+              "Pac89Model"
+            ]
+          },
+          {
+            "file": "./pac02-tir",
+            "imports": [
+              "loadPac02Tir",
+              "Pac02TirOptions"
+            ]
+          },
+          {
+            "file": "./tires",
+            "imports": [
+              "TireModel"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./tmeasy",
+            "imports": [
+              "TMeasyModel",
+              "TMsimpleModel"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./tmsimple",
+            "imports": [
+              "estimateTMsimpleTire"
+            ]
+          },
+          {
+            "file": "./vehicle",
+            "imports": [
+              "VehicleOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-axle",
+            "imports": [
+              "VehicleAntiRollOptions",
+              "VehicleAxles",
+              "VehicleShockOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-driveline",
+            "imports": [
+              "DrivenAxleOptions",
+              "ShaftDrivelineOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-leaf",
+            "imports": [
+              "VehicleLeafAxleOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-macpherson",
+            "imports": [
+              "VehicleMacPhersonOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-pitman",
+            "imports": [
+              "VehiclePitmanOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-powertrain",
+            "imports": [
+              "AutomaticTransmissionOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-shafts",
+            "imports": [
+              "VehicleShaftDriveOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-steering",
+            "imports": [
+              "VehicleSteeringOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-suspension",
+            "imports": [
+              "VehicleSuspensionOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-three-link",
+            "imports": [
+              "VehicleThreeLinkAxleOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-trailing",
+            "imports": [
+              "VehicleTrailingArmOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-wishbone",
+            "imports": [
+              "VehicleWishboneOptions"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue",
+              "requireRecord"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "importChronoVehicleJson"
+        ],
+        "interfaces": [
+          "ChronoVehicleJsonInput",
+          "ChronoVehicleImportOptions",
+          "ImportedChronoChassis",
+          "ImportedChronoVehicle"
+        ],
+        "functions": [
+          "importChronoVehicleJson"
         ]
       },
       "functions/src/debug-render.ts": {
@@ -7710,6 +7884,19 @@
             "reExport": true
           },
           {
+            "file": "./chrono-vehicle",
+            "imports": [
+              "importChronoVehicleJson",
+              "ChronoAxlePair",
+              "ChronoJsonSource",
+              "ChronoVehicleImportOptions",
+              "ChronoVehicleJsonInput",
+              "ImportedChronoChassis",
+              "ImportedChronoVehicle"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./pac02-tir",
             "imports": [
               "loadPac02Tir",
@@ -8517,6 +8704,13 @@
           "loadFialaTireJson",
           "chronoFialaNormalForce",
           "ChronoFialaModel",
+          "importChronoVehicleJson",
+          "ChronoAxlePair",
+          "ChronoJsonSource",
+          "ChronoVehicleImportOptions",
+          "ChronoVehicleJsonInput",
+          "ImportedChronoChassis",
+          "ImportedChronoVehicle",
           "loadPac02Tir",
           "Pac02TirOptions",
           "pac02RelaxationLengths",
@@ -8964,6 +9158,13 @@
           "loadFialaTireJson",
           "chronoFialaNormalForce",
           "ChronoFialaModel",
+          "importChronoVehicleJson",
+          "ChronoAxlePair",
+          "ChronoJsonSource",
+          "ChronoVehicleImportOptions",
+          "ChronoVehicleJsonInput",
+          "ImportedChronoChassis",
+          "ImportedChronoVehicle",
           "loadPac02Tir",
           "Pac02TirOptions",
           "pac02RelaxationLengths",
@@ -45980,6 +46181,7 @@
         "functions/src/box-wind.ts",
         "functions/src/box-world.ts",
         "functions/src/chrono-fiala.ts",
+        "functions/src/chrono-vehicle.ts",
         "functions/src/debug-render.ts",
         "functions/src/diagnostics.ts",
         "functions/src/geomagnetic.ts",

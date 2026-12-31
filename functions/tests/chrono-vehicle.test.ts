@@ -133,10 +133,7 @@ const minimalVehicle = {
   Name: 'Base2Axle',
   Type: 'Vehicle',
   Template: 'WheeledVehicle',
-  Axles: [
-    { 'Suspension Location': [1.689, 0, 0] },
-    { 'Suspension Location': [-1.689, 0, 0] },
-  ],
+  Axles: [{ 'Suspension Location': [1.689, 0, 0] }, { 'Suspension Location': [-1.689, 0, 0] }],
 };
 
 describe('importChronoVehicleJson', () => {
@@ -298,7 +295,13 @@ describe('importChronoVehicleJson', () => {
         Template: 'TMsimpleTire',
         Mass: 10,
         Inertia: [0.7, 1.2, 0.7],
-        Estimate: { Class: 'passenger', Width: 0.225, 'Aspect Ratio': 45, 'Rim Diameter': 17, 'Load Index': 94 },
+        Estimate: {
+          Class: 'passenger',
+          Width: 0.225,
+          'Aspect Ratio': 45,
+          'Rim Diameter': 17,
+          'Load Index': 94,
+        },
       }),
     };
 
@@ -482,7 +485,10 @@ describe('importChronoVehicleJson', () => {
             'Lateral Stiffness': 140000,
             Longitudinal: [1.65, 0, 1688, 0, 229, 0, 0, 0, -10, 0, 0],
             Lateral: [1.3, 0, 1688, 1788, 6.026, 0, -0.359, 1, 0, 0, 0, 0, 0, 0],
-            Aligning: [2.4, -2.72, -2.28, -1.86, -2.73, 0.11, -0.07, 0.643, -4.04, 0.015, -0.066, 0.945, 0.03, 0.07, 0.02, -0.1, 0.05, 0],
+            Aligning: [
+              2.4, -2.72, -2.28, -1.86, -2.73, 0.11, -0.07, 0.643, -4.04, 0.015, -0.066, 0.945,
+              0.03, 0.07, 0.02, -0.1, 0.05, 0,
+            ],
           },
         },
       },
@@ -531,21 +537,16 @@ describe('importChronoVehicleJson', () => {
         vehicle: { Type: 'Vehicle', Template: 'WheeledVehicle', Axles: [{}, {}, {}] },
       })
     ).toThrow(RangeError);
-    expect(() =>
-      importChronoVehicleJson({ vehicle: hmmwvVehicle })
-    ).toThrow(/missing Chrono input file/);
-    expect(() =>
-      importChronoVehicleJson({ vehicle: '/* unterminated' })
-    ).toThrow(SyntaxError);
+    expect(() => importChronoVehicleJson({ vehicle: hmmwvVehicle })).toThrow(
+      /missing Chrono input file/
+    );
+    expect(() => importChronoVehicleJson({ vehicle: '/* unterminated' })).toThrow(SyntaxError);
     expect(() =>
       importChronoVehicleJson({
         vehicle: {
           Type: 'Vehicle',
           Template: 'WheeledVehicle',
-          Axles: [
-            { 'Suspension Location': [1.3, 0, 0] },
-            { 'Suspension Location': [-1.3, 0, 0] },
-          ],
+          Axles: [{ 'Suspension Location': [1.3, 0, 0] }, { 'Suspension Location': [-1.3, 0, 0] }],
         },
         chassis: hmmwvChassis,
         suspensions: {

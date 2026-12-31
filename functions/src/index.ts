@@ -441,7 +441,15 @@ export {
   isBodyContactRecyclingEnabled,
 } from './collision/recycle';
 export type { BoxGeometryEdit } from './box-geometry';
-export type { BoxSurface, BoxMixCallback, BoxMaterialEdit } from './box-material';
+export {
+  materialMixHooks,
+  withMaterialMix,
+  type BoxSurface,
+  type BoxMixCallback,
+  type BoxMaterialEdit,
+  type MaterialMixCallback,
+  type MaterialMixOptions,
+} from './box-material';
 export {
   inspectBoxRecording,
   replayBoxCommands,

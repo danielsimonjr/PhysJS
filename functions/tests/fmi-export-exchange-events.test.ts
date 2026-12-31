@@ -10,13 +10,18 @@ import {
 /** Minimal XML parser for self-contained FMI 3.0 modelDescription.xml round-trip checks. */
 function parseXml(xml: string): FmiXmlNode {
   const cleaned = xml.replace(/<\?[\s\S]*?\?>/g, '').trim();
-  const stack: { name: string; attributes: Record<string, string>; children: FmiXmlNode[] }[] = [];
+  const stack: {
+    nodeName: string;
+    nodeType: number;
+    childNodes: FmiXmlNode[];
+    getAttribute(name: string): string | null;
+  }[] = [];
   let root: FmiXmlNode | undefined;
   const tagRe = /<\/?([A-Za-z_][\w:.-]*)([^>]*?)(\/?)>/g;
   let m: RegExpExecArray | null;
   while ((m = tagRe.exec(cleaned)) !== null) {
     const raw = m[0]!;
-    const name = m[1]!;
+    const nodeName = m[1]!;
     const attrStr = m[2]!;
     const selfClosing = m[3] === '/';
     if (raw.startsWith('</')) {
@@ -30,8 +35,13 @@ function parseXml(xml: string): FmiXmlNode {
     while ((am = attrRe.exec(attrStr)) !== null) {
       attributes[am[1]!] = am[2]!;
     }
-    const node = { name, attributes, children: [] as FmiXmlNode[] };
-    if (stack.length > 0) stack[stack.length - 1]!.children.push(node);
+    const node = {
+      nodeName,
+      nodeType: 1,
+      childNodes: [] as FmiXmlNode[],
+      getAttribute: (name: string) => attributes[name] ?? null,
+    };
+    if (stack.length > 0) stack[stack.length - 1]!.childNodes.push(node);
     if (!selfClosing) stack.push(node);
     else if (stack.length === 0) root = node;
   }

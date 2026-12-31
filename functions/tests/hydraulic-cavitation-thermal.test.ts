@@ -287,14 +287,13 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
     const doc = {
       version: 1 as const,
       world: { dims: 3 as const, gravity: [0, 0, 0] as [number, number, number] },
-      bodies: [
-        { id: 'base', type: 'static' as const, position: [0, 0, 0] as [number, number, number] },
-        {
-          id: 'piston',
-          type: 'dynamic' as const,
-          mass: 50,
-          position: [1, 0, 0] as [number, number, number],
-        },
+      assets: [
+        { id: 'fixed', body: { type: 'static' as const } },
+        { id: 'slider', body: { type: 'dynamic' as const, mass: 50, inertia: [5, 5, 5] } },
+      ],
+      instances: [
+        { id: 'base', asset: 'fixed', position: [0, 0, 0] as [number, number, number] },
+        { id: 'piston', asset: 'slider', position: [1, 0, 0] as [number, number, number] },
       ],
       hydraulics: [
         {
@@ -360,9 +359,9 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
       expect(outB.rail!.next.pressure).toBeCloseTo(outA.rail!.next.pressure, 8);
       expect(a.hydraulicRail!.state.thermal!.temperature).toBeGreaterThan(300);
 
-      restoreScenario(a, mark);
-      expect(a.hydraulicRail!.state.thermal!.temperature).toBe(300);
-      expect(a.hydraulicRail!.state.thermal!.generatedHeat).toBe(0);
+      const restored = restoreScenario(mark);
+      expect(restored.hydraulicRail!.state.thermal!.temperature).toBe(300);
+      expect(restored.hydraulicRail!.state.thermal!.generatedHeat).toBe(0);
     }
   });
 

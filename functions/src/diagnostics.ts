@@ -22,9 +22,8 @@ import { copyShape } from './world/colliders';
 import { packHandle, activeCollider } from './world/handles';
 import { snapshot, restore } from './world/snapshot';
 import { step } from './world/step';
-import { renderLines, type DebugRenderBuffers } from './debug-render';
-import type { QueryFilter } from './collision/query-filter';
-export type { DebugRenderBuffers } from './debug-render';
+import { renderLines, type DebugRenderBuffers, type DebugRenderOptions } from './debug-render';
+export { DebugRenderMode, type DebugRenderBuffers, type DebugRenderOptions } from './debug-render';
 
 /** Captured state of one recorded frame. */
 export interface RecordedFrame {
@@ -467,8 +466,8 @@ export function debugDraw(world: World, draw: DebugDrawCallbacks): void {
 }
 
 /** Return independent packed line segments and RGBA colours for the current scene.
- * Disabled geometry stays visible in grey. Use a pure query predicate.
+ * Disabled geometry stays visible in grey. Use a pure query predicate and optional `DebugRenderMode` flags.
  */
-export function debugRender(world: World, filter: QueryFilter = {}): DebugRenderBuffers {
-  return renderLines(world, filter, wire);
+export function debugRender(world: World, options: DebugRenderOptions = {}): DebugRenderBuffers {
+  return renderLines(world, options, wire);
 }

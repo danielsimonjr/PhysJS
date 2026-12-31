@@ -382,8 +382,9 @@ export function rigidSweep(
   initialTolerance: number = COLLISION_DEFAULTS.tolerance,
   work?: SimplexWork
 ) {
+  const state = { leaving: false };
   if (!a.curve?.interval && !b.curve?.interval)
-    return sweepInterval(a, b, skin, 0, limit, slide, initialTolerance, work);
+    return sweepInterval(a, b, skin, 0, limit, slide, initialTolerance, state, work);
 
   // A separating-plane Taylor bound may only advance to the next velocity
   // jump. Restart there with the outgoing rate and a fresh iteration budget.
@@ -399,7 +400,7 @@ export function rigidSweep(
     };
     const left = piece(a),
       right = piece(b);
-    const hit = sweepInterval(left, right, skin, start, end, slide, initialTolerance, work);
+    const hit = sweepInterval(left, right, skin, start, end, slide, initialTolerance, state, work);
     if (hit || end === limit) return hit;
     start = end;
   }
@@ -413,9 +414,11 @@ function sweepInterval(
   limit: number,
   slide: boolean,
   initialTolerance: number,
+  state: { leaving: boolean },
   work?: SimplexWork
 ) {
   const { maxIterations, tolerance } = COLLISION_DEFAULTS;
+  let leaving = state.leaving;
   for (let i = 0; i < 4 * maxIterations; i++) {
     const A = sample(a, fraction),
       B = sample(b, fraction);
@@ -429,10 +432,14 @@ function sweepInterval(
       const wa = cross(A.spin, sub(near.pointA, A.center));
       const wb = cross(B.spin, sub(near.pointB, B.center));
       const closing = speed + dot(n, sub(wa, wb));
-      // A tangential initial touch may persist through multiple waypoints.
-      // Reconsider the outgoing velocity at the beginning of each interval.
-      departing = slide && i === 0 && closing <= tolerance;
+      // A tangential or penetrating initial overlap may persist through
+      // multiple iterations and waypoints while separating. Keep ignoring it
+      // until the shapes separate (gap > tolerance) or begin closing again.
+      departing = slide && (i === 0 || leaving) && closing <= tolerance;
       if (!departing) return { fraction, near, proxyA: A.proxy, proxyB: B.proxy, closing };
+      leaving = true;
+    } else {
+      leaving = false;
     }
     // Over many revolutions the instantaneous support speed can be
     // arbitrarily larger than translation. Bound both swept cores by
@@ -503,7 +510,10 @@ function sweepInterval(
     const target = Math.max(0, gap) * factor;
     // Bisect the safe interval, which starts at dt = 0.
     let hi = limit - fraction;
-    if (advance(hi) < target - tolerance * factor) return undefined;
+    if (advance(hi) < target - tolerance * factor) {
+      state.leaving = leaving;
+      return undefined;
+    }
     let lo = 0;
     for (let k = 0; k < maxIterations; k++) {
       const mid = (lo + hi) / 2;
@@ -511,7 +521,10 @@ function sweepInterval(
       else hi = mid;
       if (hi - lo <= 0.001 * lo) break;
     }
-    if (departing && lo === 0) return undefined;
+    if (departing && lo === 0) {
+      state.leaving = leaving;
+      return undefined;
+    }
     if (lo === 0 || fraction + lo <= fraction) break;
     fraction += lo;
   }

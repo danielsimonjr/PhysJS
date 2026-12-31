@@ -24,7 +24,14 @@ import { colliderProxy } from './contacts';
 import { halfSpaceBounds, isHalfSpace, planeAt, sharedSpace, touchesPlane } from './half-space';
 import { kernelOf } from './shape-kernels';
 import { proximity, manifoldPoints } from './narrowphase';
-import { colliderPose, directionToLocal, directionToWorld, makePose } from './pose';
+import {
+  bodyPose,
+  colliderPose,
+  composeColliderPose,
+  directionToLocal,
+  directionToWorld,
+  makePose,
+} from './pose';
 import { pointProxy, shapeProxy, type Proxy } from './proxy';
 import { copyShape, requireWorldShape } from '../world/colliders';
 import { validateShape } from './shapes';
@@ -328,6 +335,55 @@ export function visitOverlaps(
 ): OverlapVisit {
   const { probe, box } = placedShape(world, shape, position, rotation);
   return visit(touching(world, probe, box, filter), visitor);
+}
+
+/** Optional hypothetical body transform and filter for `overlapBody`. */
+export interface BodyOverlapOptions extends QueryFilter {
+  /** Hypothetical world position to test the body at (defaults to the body's current position). */
+  readonly position?: NumericInput;
+  /** Hypothetical world orientation to test the body at (defaults to the body's current rotation). */
+  readonly rotation?: NumericInput;
+}
+
+/**
+ * Colliders overlapping any enabled collider attached to `body`, tested at its
+ * current pose or an optional hypothetical `position` / `rotation`, in handle
+ * order. Never mutates or wakes `body` and always excludes `body`'s own shapes.
+ */
+export function overlapBody(
+  world: World,
+  body: BodyHandle,
+  options: BodyOverlapOptions = {}
+): ColliderHandle[] {
+  const current = bodyPose(world, body);
+  const parent =
+    options.position === undefined && options.rotation === undefined
+      ? current
+      : makePose(
+          options.position === undefined
+            ? current.position
+            : readWorldVector(world, 'position', options.position),
+          options.rotation === undefined
+            ? current.rotation
+            : readWorldRotation(world, 'rotation', options.rotation)
+        );
+  const userPredicate = options.predicate;
+  const filter: QueryFilter = {
+    ...options,
+    predicate: (handle, record) =>
+      record.body !== body && (userPredicate === undefined || userPredicate(handle, record)),
+  };
+  const hits = new Set<ColliderHandle>();
+  for (const [, collider] of world.colliders.byHandle) {
+    if (collider.body !== body || collider.enabled === false) continue;
+    const pose = composeColliderPose(parent, collider);
+    const box = isHalfSpace(collider.shape)
+      ? halfSpaceBounds(collider.shape, pose, 0)
+      : poseAabb(pose, kernelOf(collider.shape).halfExtents(collider.shape), 0);
+    const probe = shapeProxy(collider.shape, pose);
+    for (const [handle] of touching(world, probe, box, filter)) hits.add(handle);
+  }
+  return Array.from(hits).sort((a, b) => a - b);
 }
 
 /** Initial orientation and query settings for a moving shape. */
@@ -696,6 +752,59 @@ export interface CastOptions extends QueryFilter {
   readonly slide?: boolean;
 }
 
+/** Options for {@link castMover}. */
+export interface MoverCastOptions extends MoverOptions {
+  /** Linear slop used for conservative encroachment, metres. Defaults to 0.005 m. */
+  readonly linearSlop?: number;
+  /** Whether the mover may encroach within `linearSlop`. Defaults to true in 2D or for rounded/curved 3D movers. */
+  readonly canEncroach?: boolean;
+  /** Maximum fraction in (0, 1] along `translation`. Defaults to 1. */
+  readonly maxFraction?: number;
+}
+
+/** Result of {@link castMover}. On a miss, `fraction` equals `maxFraction` and `hit` is omitted. */
+export interface MoverCastResult {
+  /** Earliest blocking travel fraction in `[0, maxFraction]`. */
+  readonly fraction: number;
+  /** Earliest blocking hit, if any. */
+  readonly hit?: ShapeCastHit;
+}
+
+/**
+ * Cast a finite mover along `translation` with Box2D/Box3D mover slop and
+ * sliding initial-contact semantics. Ignores sensors unless `excludeSensors: false`.
+ * Returns `{ fraction: maxFraction }` when unobstructed.
+ */
+export function castMover(
+  world: World,
+  shape: ShapeDescriptor,
+  origin: NumericInput,
+  translation: NumericInput,
+  options: MoverCastOptions = {}
+): MoverCastResult {
+  validateShape(shape);
+  requireWorldShape(world, shape);
+  if (isHalfSpace(shape)) throw new RangeError('the mover must be a finite shape');
+  const maxFraction = options.maxFraction ?? 1;
+  if (!Number.isFinite(maxFraction) || maxFraction <= 0 || maxFraction > 1)
+    throw new RangeError('maxFraction must lie in (0, 1]');
+  const local = copyShape(shape);
+  const linearSlop = options.linearSlop ?? moverSlop;
+  const canEncroach =
+    options.canEncroach ??
+    (world.dims === 2 ||
+      shapeProxy(local, makePose([0, 0, 0], BODY_FIELDS.rotation.initial)).radius > 0);
+  const castOptions: CastOptions = {
+    ...options,
+    excludeSensors: options.excludeSensors ?? true,
+    linearSlop,
+    canEncroach,
+    slide: true,
+  };
+  const hit = scanShapes(world, local, origin, translation, castOptions, undefined, maxFraction);
+  return hit ? { fraction: hit.fraction, hit } : { fraction: maxFraction };
+}
+
 /** Conservative advancement using the current separating plane as a lower bound on travel. */
 export function shapeCast(
   world: World,
@@ -747,7 +856,8 @@ function scanShapes(
   origin: NumericInput,
   displacement: NumericInput,
   options: CastOptions,
-  emit?: (hit: ShapeCastHit) => number
+  emit?: (hit: ShapeCastHit) => number,
+  maxFraction = 1
 ) {
   checkSkipInitial(options.skipInitial);
   if (options.stopAtPenetration !== undefined && typeof options.stopAtPenetration !== 'boolean')
@@ -760,7 +870,7 @@ function scanShapes(
     slop === undefined ? undefined : { linearSlop: slop, canEncroach: !!options.canEncroach };
   const { tolerance } = COLLISION_DEFAULTS;
   let best: ShapeCastHit | undefined;
-  let limit = 1;
+  let limit = maxFraction;
   const filtered = options.slide ? filteredNeighbours(world, options) : undefined;
   for (const [handle, c] of filtered ?? candidates(world, options)) {
     if (isHalfSpace(local) && isHalfSpace(c.shape))

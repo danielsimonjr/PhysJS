@@ -104,6 +104,80 @@ describe('CastOptions.stopAtPenetration on scene shape casts', () => {
     ).toThrow(TypeError);
   });
 
+  test('ignores separating initial overlap throughout rotating and curved casts until separated or closing again', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const leftWall = addBody(world, { type: 'static', position: [0, 0, 0] });
+    const leftCollider = addCollider(world, leftWall, {
+      shape: { type: 'box', halfExtents: [1, 1, 1] },
+      density: 1,
+    });
+    const rightWall = addBody(world, { type: 'static', position: [5, 0, 0] });
+    const rightCollider = addCollider(world, rightWall, {
+      shape: { type: 'box', halfExtents: [1, 1, 1] },
+      density: 1,
+    });
+
+    // Sphere overlapping leftWall by 0.25 m, moving away by 0.3 m while rotating about Z through
+    // its centre line (pivot [1.25, 0, 2]): never closes on leftWall and never reaches rightWall.
+    const sphere = { type: 'sphere' as const, radius: 0.5 };
+    const sphereDefault = shapeCast(world, sphere, [1.25, 0, 0], [0.3, 0, 0], {
+      angularDisplacement: [0, 0, 1],
+      pivot: [1.25, 0, 2],
+    });
+    expect(sphereDefault?.collider).toBe(leftCollider);
+    expect(sphereDefault?.fraction).toBe(0);
+    expect(sphereDefault?.initialOverlap).toBe(true);
+
+    expect(
+      shapeCast(world, sphere, [1.25, 0, 0], [0.3, 0, 0], {
+        angularDisplacement: [0, 0, 1],
+        pivot: [1.25, 0, 2],
+        stopAtPenetration: false,
+      })
+    ).toBeUndefined();
+
+    // Cube overlapping leftWall by 0.30 m, moving away by 1 m while spinning 1.5 rad about Z:
+    // stays separating until clear of leftWall.
+    const cube = { type: 'box' as const, halfExtents: [0.5, 0.5, 0.5] };
+    const cubeDefault = shapeCast(world, cube, [1.2, 0, 0], [1, 0, 0], {
+      angularDisplacement: [0, 0, 1.5],
+    });
+    expect(cubeDefault?.collider).toBe(leftCollider);
+    expect(cubeDefault?.fraction).toBe(0);
+    expect(cubeDefault?.initialOverlap).toBe(true);
+
+    expect(
+      shapeCast(world, cube, [1.2, 0, 0], [1, 0, 0], {
+        angularDisplacement: [0, 0, 1.5],
+        stopAtPenetration: false,
+      })
+    ).toBeUndefined();
+
+    // Same rotating cube cast farther (+4 m) clears leftWall and catches rightWall.
+    const cubeFar = shapeCast(world, cube, [1.2, 0, 0], [4, 0, 0], {
+      angularDisplacement: [0, 0, 1.5],
+      stopAtPenetration: false,
+    });
+    expect(cubeFar?.collider).toBe(rightCollider);
+    expect(cubeFar?.initialOverlap).toBe(false);
+    expect(cubeFar?.fraction).toBeGreaterThan(0);
+
+    // Curved cast that starts penetrating leftWall, pulls away, and arcs back into leftWall
+    // must ignore the initial separation and catch the return impact.
+    const boomerang = shapeCast(world, sphere, [1.25, 0, 0], [0, 0, 0], {
+      tangents: {
+        linear: [
+          [2, 0, 0],
+          [-2, 0, 0],
+        ],
+      },
+      stopAtPenetration: false,
+    });
+    expect(boomerang?.collider).toBe(leftCollider);
+    expect(boomerang?.fraction).toBeGreaterThan(0.5);
+    expect(boomerang?.initialOverlap).toBe(false);
+  });
+
   test('works in 2D worlds as well', () => {
     const world = createWorld({ dims: 2, gravity: [0, 0] });
     const a = addBody(world, { type: 'static', position: [0, 0] });

@@ -29,10 +29,7 @@ function addFlatQuadMesh(world: ReturnType<typeof createWorld>, body: BodyHandle
       [half, 0, half],
       [half, 0, -half],
     ],
-    [
-      [0, 1, 2],
-      [0, 2, 3],
-    ]
+    [0, 1, 2, 0, 2, 3]
   );
 }
 

@@ -56,6 +56,8 @@ interface InteractionSettings extends ContactEventThresholds {
   readonly rollingFriction?: number;
   /** Maximum twisting angular impulse per unit normal impulse, metres. */
   readonly spinningFriction?: number;
+  /** Optional application-defined non-negative integer material ID for custom contact mixing callbacks. Defaults to 0. */
+  readonly userMaterialId?: number;
   /** Outward distance in metres added to physical contacts only. Defaults to zero. */
   readonly contactSkin?: number;
   /** Request sensor events instead of force-producing contacts. Defaults to false. */

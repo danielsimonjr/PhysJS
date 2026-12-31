@@ -91,6 +91,7 @@ const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
   'activeHooks',
   'collisionGroups',
   'solverGroups',
+  'userMaterialId',
   ...MATERIAL_NAMES,
 ]);
 const PARAMS = new Map(SHAPES.map((row) => [row.type as string, row.params]));
@@ -164,6 +165,12 @@ function materialRules(rules: MaterialRules): MaterialRules {
 
 function surfaceVelocity(world: World, velocity: NumericInput) {
   return readWorldVector(world, 'surfaceVelocity', velocity) as [number, number, number];
+}
+
+function readUserMaterialId(value: number): number {
+  if (!Number.isSafeInteger(value) || value < 0)
+    throw new RangeError('userMaterialId must be a non-negative safe integer');
+  return value;
 }
 
 function readSkin(value: number) {
@@ -342,8 +349,10 @@ function buildRecord(
     activeCollisionTypes,
     activeEvents,
     activeHooks,
+    userMaterialId,
   } = previous ?? descriptor;
   const skin = contactSkin === undefined ? 0 : readSkin(contactSkin);
+  const materialId = userMaterialId === undefined ? 0 : readUserMaterialId(userMaterialId);
   const velocity =
     descriptor.surfaceVelocity === undefined
       ? previous?.surfaceVelocity
@@ -369,6 +378,7 @@ function buildRecord(
     ...((tensor[3] !== 0 || tensor[6] !== 0 || tensor[7] !== 0) &&
       props.dims === 3 && { crossInertia: [tensor[3]!, tensor[6]!, tensor[7]!] as const }),
     ...(skin > 0 && { contactSkin: skin }),
+    ...(materialId > 0 && { userMaterialId: materialId }),
     ...(sensor !== undefined && { sensor: flag('sensor', sensor) }),
     ...(enabled !== undefined && { enabled: flag('enabled', enabled) }),
     ...(contributesMass !== undefined && {
@@ -1027,9 +1037,24 @@ export function setSurfaceVelocity(world: World, handle: ColliderHandle, velocit
 export function setColliderMaterial(
   world: World,
   handle: ColliderHandle,
-  material: Partial<Record<MaterialFieldName, number>>
+  material: Partial<Record<MaterialFieldName, number>> & { readonly userMaterialId?: number }
 ): void {
-  replace(world, handle, readMaterial(material));
+  requireRecord('material', material);
+  const hasId = 'userMaterialId' in material;
+  const materialId = hasId ? readUserMaterialId(material.userMaterialId!) : undefined;
+  const { userMaterialId: _id, ...coeffs } = material;
+  const patch = readMaterial(coeffs);
+  if (!hasId) {
+    replace(world, handle, patch);
+    return;
+  }
+  const record = editable(world, handle);
+  const { userMaterialId: _old, ...rest } = record;
+  replace(world, handle, {
+    ...rest,
+    ...patch,
+    ...(materialId! > 0 && { userMaterialId: materialId! }),
+  });
 }
 
 /** Copy only validated coefficients for collider and chain material patches. */

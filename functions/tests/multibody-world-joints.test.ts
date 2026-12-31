@@ -189,12 +189,16 @@ describe('multibody-to-rigid-body world joints', () => {
       motorSpeed: 6,
       maxMotorTorque: 100,
     });
+    // First step is torque-limited: cap = 100 * 0.01 = 1 N*m*s -> d(wRotor - wArm) = (1/2 + 1/1) * 1 = 1.5 rad/s.
     stepMultibodyScene(sMotor, 0.01, { iterations: 40 });
+    expect(getAngularVelocity(wMotor, rotor)[2]! - arm.velocity[0]!).toBeCloseTo(1.5, 5);
+    expect(getJointReaction(wMotor, hinge, 'motor').torque[2]!).toBeCloseTo(100, 5);
+    // Four more steps reach the 6 rad/s target speed with zero net angular momentum.
+    for (let i = 0; i < 4; i++) stepMultibodyScene(sMotor, 0.01, { iterations: 40 });
     const wArm = arm.velocity[0]!;
     const wRotor = getAngularVelocity(wMotor, rotor)[2]!;
     expect(wRotor - wArm).toBeCloseTo(6, 5);
     expect(2 * wArm + 1 * wRotor).toBeCloseTo(0, 6);
-    expect(getJointReaction(wMotor, hinge, 'motor').torque[2]!).toBeGreaterThan(0);
 
     // 4. Rope stays slack below maxLength, pulls taut above maxLength, and breakForce detaches cleanly.
     const wRope = createWorld({ dims: 3, gravity: zero });

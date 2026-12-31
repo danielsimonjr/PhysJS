@@ -10,6 +10,7 @@ import {
   createScenario,
   createWasmStepper,
   createWorld,
+  drainEvents,
   findContacts,
   getCollider,
   getLinearVelocity,
@@ -36,7 +37,10 @@ import {
   stepContinuous,
   triangleMesh,
   type SolverWorker,
+  type World,
 } from '../src/index';
+import { planContacts } from '../src/collision/contacts';
+import { contactFaces } from '../src/collision/surface-contact';
 
 function flatGrid(rows: number, cols: number): number[][] {
   return Array.from({ length: rows }, () => Array.from({ length: cols }, () => 0));
@@ -58,7 +62,149 @@ function inlineWorker(): SolverWorker {
   };
 }
 
+/** A box over or under a flat 3x3 heightfield with seams at x = 0 and z = 0. */
+function boxAtSeam(
+  position: [number, number, number],
+  angle: number,
+  {
+    fixInternalEdges = true,
+    oneSided = true,
+    sensor = true,
+    linearVelocity = [0, 0, 0] as [number, number, number],
+  } = {}
+) {
+  const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+  const ground = addBody(world, { type: 'static' });
+  const triangles = addColliders(
+    world,
+    ground,
+    heightfield(flatGrid(3, 3), {
+      origin: [-1, 0, -1],
+      spacing: [1, 1],
+      fixInternalEdges,
+      oneSided,
+    })
+  );
+  const body = addBody(world, {
+    type: 'dynamic',
+    position,
+    rotation: [Math.cos(angle / 2), 0, 0, Math.sin(angle / 2)],
+    linearVelocity,
+  });
+  const box = addCollider(world, body, {
+    shape: { type: 'box', halfExtents: [0.25, 0.25, 0.25] },
+    density: 1,
+    sensor,
+  });
+  return { world, triangles, box };
+}
+
+const sensorSteppers = [
+  ['step', (world: World) => step(world, 1 / 60)],
+  ['adaptive sweep', (world: World) => stepContinuous(world, 1 / 60, { sweepSensors: true })],
+  [
+    'deferred sweep',
+    (world: World) => stepContinuous(world, 1 / 60, { mode: 'deferred', sweepSensors: true }),
+  ],
+] as const;
+
 describe('3D triangle internal-edge filtering and oneSided triangles', () => {
+  it('detects a front-side sensor on a one-sided filtered seam', () => {
+    const variants: Parameters<typeof boxAtSeam>[2][] = [
+      {},
+      { fixInternalEdges: false },
+      { oneSided: false },
+    ];
+    for (const [name, advance] of sensorSteppers) {
+      for (const options of variants) {
+        const { world } = boxAtSeam([0, 0.34, 0], Math.PI / 4, options);
+        advance(world);
+        const keys = [...world.solver.touching.keys()];
+        expect([name, options, keys.length]).toEqual([name, options, 6]);
+        expect(keys.every((key) => key.startsWith('sensor:'))).toBe(true);
+      }
+    }
+  });
+
+  it('does not detect a back-side sensor on a one-sided triangle', () => {
+    const quarter = Math.PI / 4;
+    const cases: [position: [number, number, number], angle: number][] = [
+      // The sharp edge pokes up through the seam.
+      [[0, -0.34, 0], quarter],
+      // A side face is nearest to the seam triangle, so the normal lies in its plane.
+      [[0.2, -0.1, 0.5], 0],
+    ];
+    for (const [name, advance] of sensorSteppers) {
+      for (const [[x, y, z], angle] of cases) {
+        for (const fixInternalEdges of [true, false]) {
+          const back = boxAtSeam([x, y, z], angle, { fixInternalEdges });
+          advance(back.world);
+          expect([name, y, angle, back.world.solver.touching.size]).toEqual([name, y, angle, 0]);
+
+          const front = boxAtSeam([x, -y, z], angle, { fixInternalEdges });
+          advance(front.world);
+          expect(front.world.solver.touching.size).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it('detects a long sensor resting on the outer edge of a one-sided ramp', () => {
+    for (const fixInternalEdges of [true, false]) {
+      const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+      const ramp = addBody(world, { type: 'static' });
+      const vertices = [
+        [0, 0, -1],
+        [-1, -1, 0],
+        [0, 0, 1],
+      ];
+      addColliders(
+        world,
+        ramp,
+        triangleMesh(vertices, [0, 1, 2], { oneSided: true, fixInternalEdges })
+      );
+      // Most of the box is behind the ramp's infinite plane, but the contact is on the front.
+      const body = addBody(world, { type: 'dynamic', position: [4.5, 0.49, 0] });
+      addCollider(world, body, {
+        shape: { type: 'box', halfExtents: [5, 0.5, 0.5] },
+        density: 1,
+        sensor: true,
+      });
+      step(world, 1 / 60);
+      expect(world.solver.touching.size).toBe(1);
+    }
+  });
+
+  it('reports swept sensor crossings of a one-sided filtered seam from the front only', () => {
+    for (const side of [1, -1]) {
+      // Travels 2 m through the surface in one step.
+      const { world } = boxAtSeam([0, side, 0], Math.PI / 4, {
+        linearVelocity: [0, -side * 120, 0],
+      });
+      stepContinuous(world, 1 / 60, { sweepSensors: true });
+      const begins = drainEvents(world).filter((e) => e.type === 'sensorBegin');
+      if (side > 0) expect(begins.length).toBeGreaterThan(0);
+      else expect(begins).toEqual([]);
+    }
+  });
+
+  it('attaches triangle edge data to solid pairs only', () => {
+    for (const sensor of [true, false]) {
+      const { world, triangles, box } = boxAtSeam([0, 0.34, 0], Math.PI / 4, { sensor });
+      const triangle = world.colliders.byHandle.get(triangles[0]!)!;
+      const faces = contactFaces(world, triangle, world.colliders.byHandle.get(box)!);
+      expect(faces === triangle).toBe(sensor);
+      expect(faces.triangleEdges === undefined).toBe(sensor);
+
+      const { pending } = planContacts(world, 0, false);
+      expect(pending.length).toBeGreaterThan(0);
+      for (const pair of pending) {
+        const { record } = pair.find((shape) => shape.handle !== box)!;
+        expect('triangleEdges' in record).toBe(!sensor);
+      }
+    }
+  });
+
   it('lets frictionless spheres, boxes and capsules slide across flat heightfield seams without snagging', () => {
     const shapes = [
       { type: 'sphere' as const, radius: 0.25 },

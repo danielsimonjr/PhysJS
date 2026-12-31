@@ -3,7 +3,7 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1202,
+    "totalFiles": 1203,
     "totalModules": 5,
     "totalExports": 4865
   },
@@ -41755,6 +41755,7 @@
             "imports": [
               "bodyPose",
               "colliderPose",
+              "makePose",
               "pointToWorld",
               "Pose"
             ],
@@ -41764,6 +41765,13 @@
             "file": "functions/src/collision/contacts.ts",
             "imports": [
               "colliderProxy"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/proxy.ts",
+            "imports": [
+              "shapeProxy"
             ],
             "typeOnly": false
           },
@@ -41812,9 +41820,10 @@
           {
             "file": "functions/src/collision/narrowphase.ts",
             "imports": [
+              "proximity",
               "Proximity"
             ],
-            "typeOnly": true
+            "typeOnly": false
           },
           {
             "file": "functions/src/collision/contact-simplex.ts",
@@ -41846,6 +41855,7 @@
           {
             "file": "functions/src/dynamics/solver.ts",
             "imports": [
+              "pairKey",
               "recoveryPeriod"
             ],
             "typeOnly": false
@@ -41869,6 +41879,7 @@
             "imports": [
               "acceptsBodyTypes",
               "filterPair",
+              "wantsTransitions",
               "PairHooks"
             ],
             "typeOnly": false
@@ -41877,6 +41888,20 @@
             "file": "functions/src/joints/joints.ts",
             "imports": [
               "jointExcludes"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/box-continuous.ts",
+            "imports": [
+              "deferredSweeps"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/events.ts",
+            "imports": [
+              "emit"
             ],
             "typeOnly": false
           },
@@ -50116,6 +50141,34 @@
               "stepContinuous",
               "ShapeDescriptor",
               "SolverWorker"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/continuous-sensors.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "ActiveEvents",
+              "ActiveHooks",
+              "addBody",
+              "addCollider",
+              "checksum",
+              "createWorld",
+              "drainEvents",
+              "getPosition",
+              "getSensorOverlaps",
+              "setBodySolverOptions",
+              "setKinematicTarget",
+              "step",
+              "stepContinuous"
             ],
             "typeOnly": false
           }
@@ -66652,25 +66705,25 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1202,
-    "totalSourceFiles": 1202,
+    "totalTypeScriptFiles": 1203,
+    "totalSourceFiles": 1203,
     "totalModules": 5,
-    "totalLinesOfCode": 293021,
+    "totalLinesOfCode": 293816,
     "totalExports": 4865,
     "entryRoots": 2,
     "reachableFiles": 485,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
-    "runtimeCircularDeps": 4089,
-    "typeOnlyCircularDeps": 1000,
-    "totalTypeOnlyImports": 793,
+    "runtimeCircularDeps": 4090,
+    "typeOnlyCircularDeps": 904,
+    "totalTypeOnlyImports": 792,
     "noImporterFileCount": 6,
     "unusedExportsCount": 18,
     "circularDepsTruncated": true,
-    "runtimeCyclicComponents": 4,
+    "runtimeCyclicComponents": 5,
     "typeOnlyCyclicComponents": 21,
-    "runtimeFilesInCycles": 47,
+    "runtimeFilesInCycles": 49,
     "typeOnlyFilesInCycles": 283,
     "totalClasses": 33,
     "totalInterfaces": 1041,
@@ -66698,6 +66751,6 @@
     "testOnly": []
   },
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 1000 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 904 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

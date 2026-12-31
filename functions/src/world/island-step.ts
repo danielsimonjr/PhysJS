@@ -245,7 +245,7 @@ export function integrateIslands(
   events.sort((a, b) => a.offset - b.offset);
   for (const { event } of events) trial.events.push(event);
   // Timers describe rest at frame boundaries, independent of the rate.
-  updateSleep(trial, dt);
+  updateSleep(trial, dt, undefined, [...selected.solving, ...jointLinks(trial)]);
   trial.steps++;
   trial.time += dt;
   return () => {

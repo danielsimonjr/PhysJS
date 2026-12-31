@@ -22,6 +22,7 @@ import { validateShape } from './shapes';
 import { normalizeRay } from './local-ray';
 import { checkedMask } from './interaction';
 import { markPreFilteredScene } from './query-bvh';
+import * as bodyQueries from './body-queries';
 import * as queries from './queries';
 
 type Indexed<F> = F extends (world: World, ...args: infer A) => infer R ? (...args: A) => R : never;
@@ -46,6 +47,12 @@ export interface QueryIndex {
   queryAabb: Indexed<typeof queries.queryAabb>;
   overlap: Indexed<typeof queries.overlap>;
   overlapBody: Indexed<typeof queries.overlapBody>;
+  castBody: Indexed<typeof bodyQueries.castBody>;
+  castBodyAll: Indexed<typeof bodyQueries.castBodyAll>;
+  raycastBody: Indexed<typeof bodyQueries.raycastBody>;
+  shapeCastBody: Indexed<typeof bodyQueries.shapeCastBody>;
+  projectPointOnBody: Indexed<typeof bodyQueries.projectPointOnBody>;
+  collideMoverBody: Indexed<typeof bodyQueries.collideMoverBody>;
   visitPointHits: Indexed<typeof queries.visitPointHits>;
   visitAabb: Indexed<typeof queries.visitAabb>;
   visitOverlaps: Indexed<typeof queries.visitOverlaps>;
@@ -343,6 +350,99 @@ export function queryCapture(world: World) {
         for (const h of queries.overlap(around(box), collider.shape, pos, rot, filter)) hits.add(h);
       }
       return Array.from(hits).sort((a, b) => a - b);
+    },
+    castBody(body, displacement, options = {}) {
+      const parent = bodyQueries.resolveBodyPose(
+        data.scene,
+        body,
+        options.position,
+        options.rotation,
+        options.frame
+      );
+      readWorldVector(data.scene, 'displacement', displacement);
+      let best: bodyQueries.BodyCastHit | undefined;
+      let limit = 1;
+      for (const [sourceCollider, collider] of data.scene.colliders.byHandle) {
+        if (collider.body !== body || collider.enabled === false) continue;
+        const { origin, castOptions } = bodyQueries.bodyPartCastOptions(
+          data.scene,
+          body,
+          parent,
+          collider,
+          options
+        );
+        const { box } = castMotion(data.scene, collider.shape, origin, displacement, castOptions);
+        const hit = queries.scanShapes(
+          around(box),
+          collider.shape,
+          origin,
+          displacement,
+          castOptions,
+          undefined,
+          limit
+        );
+        if (!hit) continue;
+        if (
+          !best ||
+          hit.fraction < best.fraction ||
+          (hit.fraction === best.fraction &&
+            (hit.collider < best.collider ||
+              (hit.collider === best.collider && sourceCollider < best.sourceCollider)))
+        ) {
+          best = { ...hit, sourceCollider };
+          limit = hit.fraction;
+        }
+      }
+      return best;
+    },
+    castBodyAll(body, displacement, options: bodyQueries.BodyCastOptions = {}) {
+      const parent = bodyQueries.resolveBodyPose(
+        data.scene,
+        body,
+        options.position,
+        options.rotation,
+        options.frame
+      );
+      readWorldVector(data.scene, 'displacement', displacement);
+      const hits: bodyQueries.BodyCastHit[] = [];
+      for (const [sourceCollider, collider] of data.scene.colliders.byHandle) {
+        if (collider.body !== body || collider.enabled === false) continue;
+        const { origin, castOptions } = bodyQueries.bodyPartCastOptions(
+          data.scene,
+          body,
+          parent,
+          collider,
+          options
+        );
+        const { box } = castMotion(data.scene, collider.shape, origin, displacement, castOptions);
+        queries.scanShapes(
+          around(box),
+          collider.shape,
+          origin,
+          displacement,
+          castOptions,
+          (hit) => {
+            hits.push({ ...hit, sourceCollider });
+            return 1;
+          }
+        );
+      }
+      return hits.sort(
+        (a, b) =>
+          a.fraction - b.fraction || a.collider - b.collider || a.sourceCollider - b.sourceCollider
+      );
+    },
+    raycastBody(body, origin, direction, maxDistance, options) {
+      return bodyQueries.raycastBody(data.scene, body, origin, direction, maxDistance, options);
+    },
+    shapeCastBody(body, shape, origin, displacement, options) {
+      return bodyQueries.shapeCastBody(data.scene, body, shape, origin, displacement, options);
+    },
+    projectPointOnBody(body, point, options) {
+      return bodyQueries.projectPointOnBody(data.scene, body, point, options);
+    },
+    collideMoverBody(body, shape, origin, options) {
+      return bodyQueries.collideMoverBody(data.scene, body, shape, origin, options);
     },
     visitOverlaps(shape, position, visitor, rotation, filter) {
       const box = bounds(data.scene, shape, position, rotation);

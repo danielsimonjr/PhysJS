@@ -11,6 +11,7 @@ import {
   getMass,
   shapeCast,
   shapeCastAll,
+  timeOfImpact,
   visitShapeHits,
 } from '../src/index';
 
@@ -178,6 +179,103 @@ describe('CastOptions.stopAtPenetration on scene shape casts', () => {
     expect(boomerang?.initialOverlap).toBe(false);
   });
 
+  test('does not throw when a separating rotating overlap turns back to closing while still overlapped', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const wall = addBody(world, { type: 'static', position: [0, 0, 0] });
+    const wallCollider = addCollider(world, wall, {
+      shape: { type: 'box', halfExtents: [1, 1, 1] },
+      density: 1,
+    });
+
+    const cube = { type: 'box' as const, halfExtents: [0.5, 0.5, 0.5] };
+    // Exact repro: cube starts overlapping wall and moves away (+0.2 X) while spinning +0.5 rad about Z.
+    // Must not throw 'rotating sweep failed to converge' under slide, stopAtPenetration: false, or timeOfImpact.
+    const slideHit = shapeCast(world, cube, [1.2, 0.2, 0], [0.2, 0, 0], {
+      angularDisplacement: [0, 0, 0.5],
+      slide: true,
+    });
+    const stopHit = shapeCast(world, cube, [1.2, 0.2, 0], [0.2, 0, 0], {
+      angularDisplacement: [0, 0, 0.5],
+      stopAtPenetration: false,
+    });
+    expect(stopHit?.fraction).toBe(slideHit?.fraction);
+
+    const pairHit = timeOfImpact(
+      {
+        shape: cube,
+        position: [1.2, 0.2, 0],
+        displacement: [0.2, 0, 0],
+        angularDisplacement: [0, 0, 0.5],
+      },
+      { shape: { type: 'box', halfExtents: [1, 1, 1] }, position: [0, 0, 0] },
+      { stopAtPenetration: false }
+    );
+    expect(pairHit?.fraction).toBe(slideHit?.fraction);
+
+    // Curved overlap that genuinely separates first and then reverses into closing while still overlapped
+    // must converge to the turning-point hit instead of exhausting iterations.
+    const closingHit = shapeCast(world, cube, [1.15, 0, 0], [-0.1, 0, 0], {
+      angularDisplacement: [0, 0, 0.4],
+      tangents: {
+        linear: [
+          [1.2, 0, 0],
+          [-1.5, 0, 0],
+        ],
+      },
+      stopAtPenetration: false,
+    });
+    expect(closingHit?.collider).toBe(wallCollider);
+    expect(closingHit?.fraction).toBeGreaterThan(0);
+    expect(closingHit?.fraction).toBeLessThan(1);
+
+    // Sweep a deterministic family of 3D overlapping spinning casts (constant spin and curved tangents).
+    let state = 0x12345678;
+    const next = () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 0x100000000;
+    };
+    const range = (lo: number, hi: number) => lo + (hi - lo) * next();
+    for (let i = 0; i < 80; i++) {
+      const origin: [number, number, number] = [
+        range(1.05, 1.45),
+        range(-0.6, 0.6),
+        range(-0.6, 0.6),
+      ];
+      const displacement: [number, number, number] = [
+        range(-0.5, 0.8),
+        range(-0.5, 0.5),
+        range(-0.5, 0.5),
+      ];
+      const angularDisplacement: [number, number, number] = [
+        range(-1.2, 1.2),
+        range(-1.2, 1.2),
+        range(-1.2, 1.2),
+      ];
+      expect(() =>
+        shapeCast(world, cube, origin, displacement, {
+          angularDisplacement,
+          slide: true,
+        })
+      ).not.toThrow();
+      expect(() =>
+        shapeCast(world, cube, origin, displacement, {
+          angularDisplacement,
+          tangents: {
+            linear: [
+              [range(-1, 1), range(-1, 1), range(-1, 1)],
+              [range(-1, 1), range(-1, 1), range(-1, 1)],
+            ],
+            angular: [
+              [range(-1, 1), range(-1, 1), range(-1, 1)],
+              [range(-1, 1), range(-1, 1), range(-1, 1)],
+            ],
+          },
+          stopAtPenetration: false,
+        })
+      ).not.toThrow();
+    }
+  });
+
   test('works in 2D worlds as well', () => {
     const world = createWorld({ dims: 2, gravity: [0, 0] });
     const a = addBody(world, { type: 'static', position: [0, 0] });
@@ -278,5 +376,87 @@ describe('convexPolygon and convexHull unrounded helpers', () => {
         [1, 1, 0],
       ])
     ).toThrow(RangeError);
+  });
+
+  test('convexPolygon handles rotated collinear grids without failing strict convexity checks', () => {
+    const rotate2d = (x: number, y: number, a: number): [number, number] => [
+      x * Math.cos(a) - y * Math.sin(a),
+      x * Math.sin(a) + y * Math.cos(a),
+    ];
+    // Specific failing angle reported for a 3x3 unit grid.
+    const grid3: [number, number][] = [];
+    for (let ix = 0; ix < 3; ix++) {
+      for (let iy = 0; iy < 3; iy++) grid3.push(rotate2d(ix, iy, 0.38));
+    }
+    const poly3 = convexPolygon(grid3);
+    expect(poly3.vertices.length).toBeGreaterThanOrEqual(4);
+
+    // Sweep 60 rotated 5x5 grids at off-origin positions.
+    const world = createWorld({ dims: 2, gravity: [0, 0] });
+    for (let k = 0; k < 60; k++) {
+      const angle = (k * 0.1047) % (2 * Math.PI);
+      const pts: [number, number][] = [];
+      for (let ix = -2; ix <= 2; ix++) {
+        for (let iy = -2; iy <= 2; iy++) {
+          const [rx, ry] = rotate2d(ix, iy, angle);
+          pts.push([rx + 100, ry - 50]);
+        }
+      }
+      const poly = convexPolygon(pts);
+      const b = addBody(world, { type: 'dynamic' });
+      addCollider(world, b, { shape: poly, density: 1 });
+      expect(getMass(world, b)).toBeCloseTo(16, 4);
+    }
+  });
+
+  test('convexHull handles rotated offset cubes and float32-rounded point clouds', () => {
+    const unitCube: [number, number, number][] = [];
+    for (const x of [-0.5, 0.5]) {
+      for (const y of [-0.5, 0.5]) {
+        for (const z of [-0.5, 0.5]) unitCube.push([x, y, z]);
+      }
+    }
+    const rotate3d = (
+      [x, y, z]: [number, number, number],
+      ax: number,
+      ay: number,
+      az: number
+    ): [number, number, number] => {
+      const cx = Math.cos(ax),
+        sx = Math.sin(ax);
+      const cy = Math.cos(ay),
+        sy = Math.sin(ay);
+      const cz = Math.cos(az),
+        sz = Math.sin(az);
+      const y1 = y * cx - z * sx;
+      const z1 = y * sx + z * cx;
+      const x2 = x * cy + z1 * sy;
+      const z2 = -x * sy + z1 * cy;
+      return [x2 * cz - y1 * sz, x2 * sz + y1 * cz, z2];
+    };
+
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    for (let k = 0; k < 40; k++) {
+      const ax = k * 0.37 + 0.1;
+      const ay = k * 0.53 + 0.2;
+      const az = k * 0.71 + 0.3;
+      const offsetPts = unitCube.map((p) => {
+        const [rx, ry, rz] = rotate3d(p, ax, ay, az);
+        return [rx + 1000, ry - 1000, rz + 1000];
+      });
+      const hull = convexHull(offsetPts);
+      const b1 = addBody(world, { type: 'dynamic', massFrame: 'automatic' });
+      addCollider(world, b1, { shape: hull, density: 1 });
+      expect(getMass(world, b1)).toBeCloseTo(1, 5);
+
+      const f32Pts = unitCube.map((p) => {
+        const [rx, ry, rz] = rotate3d(p, ax, ay, az);
+        return [Math.fround(rx + 10), Math.fround(ry - 10), Math.fround(rz + 10)];
+      });
+      const hullF32 = convexHull(f32Pts);
+      const b2 = addBody(world, { type: 'dynamic', massFrame: 'automatic' });
+      addCollider(world, b2, { shape: hullF32, density: 1 });
+      expect(getMass(world, b2)).toBeCloseTo(1, 4);
+    }
   });
 });

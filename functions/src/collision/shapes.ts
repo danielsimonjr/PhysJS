@@ -13,6 +13,7 @@ import {
   type RoundedConvexPolyhedronShape,
 } from '@danielsimonjr/physjs-core';
 import { readParam, readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
+import { checkHullIndices } from './hull';
 import { roundedHullMass } from './rounded-hull-mass';
 import { polygonMass } from './rounded-mass';
 import { kernelOf } from './shape-kernels';
@@ -100,6 +101,34 @@ function readPointCloud(
   return points.map((p, i) => readValue(`${label}[${i}]`, p, { components: dims, rule: 'finite' }));
 }
 
+function pruneCollinear2D(vertices: number[][]): number[][] {
+  let pts = vertices.map((v) => [v[0]!, v[1]!]);
+  let changed = true;
+  while (changed && pts.length >= 3) {
+    changed = false;
+    const next: number[][] = [];
+    const n = pts.length;
+    for (let i = 0; i < n; i++) {
+      const prev = pts[(i + n - 1) % n]!;
+      const curr = pts[i]!;
+      const succ = pts[(i + 1) % n]!;
+      const ax = curr[0]! - prev[0]!;
+      const ay = curr[1]! - prev[1]!;
+      const bx = succ[0]! - curr[0]!;
+      const by = succ[1]! - curr[1]!;
+      const turn = ax * by - ay * bx;
+      const scale = Math.hypot(ax, ay) * Math.hypot(bx, by);
+      if (turn > 1e-12 * scale) {
+        next.push(curr);
+      } else {
+        changed = true;
+      }
+    }
+    pts = next;
+  }
+  return pts;
+}
+
 /** Compute a counter-clockwise 2D convex polygon centred on its area centroid. */
 export function convexPolygon(points: readonly NumericInput[]): PolygonShape {
   const raw = readPointCloud('points', points, 2, 3);
@@ -107,7 +136,7 @@ export function convexPolygon(points: readonly NumericInput[]): PolygonShape {
   const local = raw.map((p) => [p[0]! - origin[0]!, p[1]! - origin[1]!]);
   let hull: number[][];
   try {
-    hull = convexHull2D(local);
+    hull = pruneCollinear2D(convexHull2D(local));
   } catch {
     throw new RangeError('convexPolygon requires at least three noncollinear points');
   }
@@ -117,15 +146,20 @@ export function convexPolygon(points: readonly NumericInput[]): PolygonShape {
   validateShape(candidate);
   const { centroid } = massProperties(candidate, 1);
   if (!centroid.every(Number.isFinite)) throw new RangeError('invalid convex polygon centroid');
+  const centeredVerts = pruneCollinear2D(
+    hull.map((v) => [v[0]! - centroid[0]!, v[1]! - centroid[1]!])
+  );
+  if (centeredVerts.length < 3)
+    throw new RangeError('convexPolygon requires at least three noncollinear points');
   const centered: PolygonShape = {
     type: 'polygon',
-    vertices: hull.map((v) => [v[0]! - centroid[0]!, v[1]! - centroid[1]!]),
+    vertices: centeredVerts,
   };
   validateShape(centered);
   return centered;
 }
 
-/** Compute a 3D outward-indexed convex hull centred on its volume centroid. */
+/** Compute a 3D convex hull centred on its volume centroid. */
 export function convexHull(points: readonly NumericInput[]): ConvexPolyhedronShape {
   const raw = readPointCloud('points', points, 3, 4);
   const origin = raw[0]!;
@@ -152,26 +186,30 @@ export function convexHull(points: readonly NumericInput[]): ConvexPolyhedronSha
     };
     return [mapIndex(i), mapIndex(j), mapIndex(k)];
   });
-  const candidate = {
-    type: 'convexPolyhedron' as const,
-    vertices: hullVertices,
-    indices,
-  };
-  validateShape(candidate);
   const { centroid } = massProperties(
     { type: 'convexPolyhedron', vertices: hullVertices, faces: indices },
     1
   );
   if (!centroid.every(Number.isFinite)) throw new RangeError('invalid convex hull centroid');
-  const centered: ConvexPolyhedronShape = {
+  const centeredVertices = hullVertices.map((v) => [
+    v[0]! - centroid[0]!,
+    v[1]! - centroid[1]!,
+    v[2]! - centroid[2]!,
+  ]);
+  const indexed: ConvexPolyhedronShape = {
     type: 'convexPolyhedron',
-    vertices: hullVertices.map((v) => [
-      v[0]! - centroid[0]!,
-      v[1]! - centroid[1]!,
-      v[2]! - centroid[2]!,
-    ]),
+    vertices: centeredVertices,
     indices,
   };
+  let strict = true;
+  try {
+    checkHullIndices(indexed);
+  } catch {
+    strict = false;
+  }
+  const centered: ConvexPolyhedronShape = strict
+    ? indexed
+    : { type: 'convexPolyhedron', vertices: centeredVertices };
   validateShape(centered);
   return centered;
 }

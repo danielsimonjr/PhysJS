@@ -133,6 +133,14 @@ export function getColliderContacts(world: World, collider: ColliderHandle) {
   return contactsFor(world, (p) => p.colliderA === collider || p.colliderB === collider);
 }
 
+/** Active sensor overlap pair involving a queried body. */
+export interface BodySensorOverlap {
+  readonly sensor: ColliderHandle;
+  readonly sensorBody: BodyHandle;
+  readonly visitor: ColliderHandle;
+  readonly visitorBody: BodyHandle;
+}
+
 /** Live visitors observed in the last sensor pass. This does not re-run the application filter. */
 export function getSensorOverlaps(world: World, sensor: ColliderHandle): ColliderHandle[] {
   if (!live(world, sensor).sensor) throw new RangeError('expected a sensor collider');
@@ -142,6 +150,34 @@ export function getSensorOverlaps(world: World, sensor: ColliderHandle): Collide
     else if (pair.colliderB === sensor) visitors.push(pair.colliderA);
   }
   return visitors;
+}
+
+/** All active sensor overlap pairs involving any collider owned by `body` from the last sensor pass. */
+export function getBodySensorOverlaps(world: World, body: BodyHandle): BodySensorOverlap[] {
+  requireSlot(world.bodies, body);
+  const out: BodySensorOverlap[] = [];
+  for (const { pair } of pairs(world, true)) {
+    if (pair.bodyA !== body && pair.bodyB !== body) continue;
+    const a = world.colliders.byHandle.get(pair.colliderA)!;
+    const b = world.colliders.byHandle.get(pair.colliderB)!;
+    const aIsSensor = a.sensor === true || b.sensor !== true;
+    out.push(
+      aIsSensor
+        ? {
+            sensor: pair.colliderA,
+            sensorBody: pair.bodyA,
+            visitor: pair.colliderB,
+            visitorBody: pair.bodyB,
+          }
+        : {
+            sensor: pair.colliderB,
+            sensorBody: pair.bodyB,
+            visitor: pair.colliderA,
+            visitorBody: pair.bodyA,
+          }
+    );
+  }
+  return out.sort((x, y) => x.sensor - y.sensor || x.visitor - y.visitor);
 }
 
 /** Re-test a sensor at the current poses, after integration or a teleport.

@@ -1444,15 +1444,16 @@ function solveCone(p: PointRows, metric: ConeMetric) {
         relaxation * m * (row.target - rowSpeed(row) - (row.softness ?? 0) * row.impulse);
   const tx = next(x, tangentMass),
     ty = next(y, tangentMass);
+  const adhesion = p.smc?.adhesionImpulse ?? 0;
   const { normal, shrink } = projectFrictionCone(
-    next(n, n.mass),
+    next(n, n.mass) + adhesion,
     Math.hypot(tx, ty),
     mu,
     n.mass,
     tangentMass
   );
   for (const [row, value] of [
-    [n, normal],
+    [n, normal - adhesion],
     [x, tx * shrink],
     [y, ty * shrink],
   ] as const) {

@@ -50,4 +50,4 @@ The [duplicate report](duplicate-symbols.md) distinguishes shared names from mod
 | --- | ---: | --- |
 | reachableFiles | 483 | dependency-graph.json |
 | orphanedFiles | 6 | dependency-graph.json |
-| totalInterfaces | 1025 | dependency-graph.json |
+| totalInterfaces | 1033 | dependency-graph.json |

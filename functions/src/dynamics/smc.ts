@@ -160,8 +160,11 @@ export function evaluateSmc(
 
   let cn: number;
   if (forceModel === 'flores' && e > 1e-4) {
-    const v0 = Math.max(impactSpeed, 1e-6);
-    cn = ((8 * (1 - e)) / (5 * e * v0)) * fnElastic;
+    // Floor impactSpeed by the equivalent elastic separation speed sqrt(2*U/mEff)
+    // so an initially overlapped contact at rest does not blow up the Flores dashpot.
+    const vElastic = Math.sqrt((4 * fnElastic * depth) / (5 * mEff));
+    const v0 = Math.max(impactSpeed, vElastic);
+    cn = v0 > 0 ? ((8 * (1 - e)) / (5 * e * v0)) * fnElastic : 0;
   } else {
     cn = 2 * SQRT_5_6 * beta * Math.sqrt(sn * mEff);
   }

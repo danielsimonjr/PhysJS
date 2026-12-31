@@ -6145,6 +6145,18 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./collision/broadphase",
+            "imports": [
+              "colliderAabb"
+            ]
+          },
+          {
+            "file": "./collision/contacts",
+            "imports": [
+              "findContacts"
+            ]
+          },
+          {
             "file": "./collision/pose",
             "imports": [
               "bodyPose",
@@ -6163,7 +6175,8 @@
           {
             "file": "./collision/vector",
             "imports": [
-              "add"
+              "add",
+              "scale"
             ]
           },
           {
@@ -6205,13 +6218,18 @@
           }
         ],
         "exports": [
+          "DebugRenderMode",
           "renderLines"
         ],
         "interfaces": [
+          "DebugRenderOptions",
           "DebugRenderBuffers"
         ],
         "functions": [
           "renderLines"
+        ],
+        "constants": [
+          "DebugRenderMode"
         ]
       },
       "functions/src/diagnostics.ts": {
@@ -6304,23 +6322,18 @@
             "file": "./debug-render",
             "imports": [
               "renderLines",
-              "DebugRenderBuffers"
+              "DebugRenderBuffers",
+              "DebugRenderOptions"
             ]
-          },
-          {
-            "file": "./collision/query-filter",
-            "imports": [
-              "QueryFilter"
-            ],
-            "typeOnly": true
           },
           {
             "file": "./debug-render",
             "imports": [
-              "DebugRenderBuffers"
+              "DebugRenderMode",
+              "DebugRenderBuffers",
+              "DebugRenderOptions"
             ],
-            "reExport": true,
-            "typeOnly": true
+            "reExport": true
           }
         ],
         "workspaceDependencies": [
@@ -6341,7 +6354,9 @@
           }
         ],
         "exports": [
+          "DebugRenderMode",
           "DebugRenderBuffers",
+          "DebugRenderOptions",
           "createRecording",
           "recordFrame",
           "recordStep",
@@ -6353,7 +6368,9 @@
           "debugRender"
         ],
         "reExported": [
-          "DebugRenderBuffers"
+          "DebugRenderMode",
+          "DebugRenderBuffers",
+          "DebugRenderOptions"
         ],
         "interfaces": [
           "RecordedFrame",
@@ -7001,7 +7018,8 @@
           {
             "file": "./collision/broadphase",
             "imports": [
-              "colliderAabb"
+              "colliderAabb",
+              "resetBroadphaseTree"
             ],
             "reExport": true
           },
@@ -7154,8 +7172,10 @@
               "setCollisionGroups",
               "setSolverGroups",
               "addCollider",
+              "applyMassFromShapes",
               "getCollider",
-              "removeCollider"
+              "removeCollider",
+              "MassUpdateOptions"
             ],
             "reExport": true
           },
@@ -7176,17 +7196,23 @@
               "getJointCoordinate",
               "getJointAxisCoordinate",
               "getUniversalJointState",
+              "isJointEnabled",
+              "setJointEnabled",
               "setJointCollideConnected",
               "setJointLockedAxes",
               "setJointAxisMotor",
               "setJointAxisLimits",
               "setJointMotor",
               "setJointLimits",
+              "setJointFrames",
+              "getJointSeparation",
               "getJointReaction",
               "getTransmissionState",
               "addJoint",
               "getJoint",
-              "removeJoint"
+              "removeJoint",
+              "JointFrameEdit",
+              "JointSeparation"
             ],
             "reExport": true
           },
@@ -7467,6 +7493,8 @@
               "setGravity",
               "setDamping",
               "setGravityScale",
+              "getWorldSolverOptions",
+              "setWorldSolverOptions",
               "AxisLocks"
             ],
             "reExport": true
@@ -8274,6 +8302,7 @@
           "PACKAGE_NAME",
           "VERSION",
           "colliderAabb",
+          "resetBroadphaseTree",
           "findContacts",
           "ContactOptions",
           "createContactSimplexCache",
@@ -8331,8 +8360,10 @@
           "setCollisionGroups",
           "setSolverGroups",
           "addCollider",
+          "applyMassFromShapes",
           "getCollider",
           "removeCollider",
+          "MassUpdateOptions",
           "setMoverDrive",
           "setPogoSpring",
           "getPogoState",
@@ -8347,17 +8378,23 @@
           "getJointCoordinate",
           "getJointAxisCoordinate",
           "getUniversalJointState",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
           "setJointAxisLimits",
           "setJointMotor",
           "setJointLimits",
+          "setJointFrames",
+          "getJointSeparation",
           "getJointReaction",
           "getTransmissionState",
           "addJoint",
           "getJoint",
           "removeJoint",
+          "JointFrameEdit",
+          "JointSeparation",
           "addPlanetary",
           "removePlanetary",
           "getPlanetaryState",
@@ -8439,6 +8476,8 @@
           "setGravity",
           "setDamping",
           "setGravityScale",
+          "getWorldSolverOptions",
+          "setWorldSolverOptions",
           "AxisLocks",
           "setColliderShape",
           "getColliderPose",
@@ -8684,6 +8723,7 @@
           "WorldOptions",
           "* from ./collision/dynamic-tree",
           "colliderAabb",
+          "resetBroadphaseTree",
           "findContacts",
           "ContactOptions",
           "createContactSimplexCache",
@@ -8743,8 +8783,10 @@
           "setCollisionGroups",
           "setSolverGroups",
           "addCollider",
+          "applyMassFromShapes",
           "getCollider",
           "removeCollider",
+          "MassUpdateOptions",
           "setMoverDrive",
           "setPogoSpring",
           "getPogoState",
@@ -8759,17 +8801,23 @@
           "getJointCoordinate",
           "getJointAxisCoordinate",
           "getUniversalJointState",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
           "setJointAxisLimits",
           "setJointMotor",
           "setJointLimits",
+          "setJointFrames",
+          "getJointSeparation",
           "getJointReaction",
           "getTransmissionState",
           "addJoint",
           "getJoint",
           "removeJoint",
+          "JointFrameEdit",
+          "JointSeparation",
           "addPlanetary",
           "removePlanetary",
           "getPlanetaryState",
@@ -8862,6 +8910,8 @@
           "setGravity",
           "setDamping",
           "setGravityScale",
+          "getWorldSolverOptions",
+          "setWorldSolverOptions",
           "AxisLocks",
           "setColliderShape",
           "getColliderPose",
@@ -18288,7 +18338,9 @@
           {
             "file": "./pose",
             "imports": [
+              "bodyPose",
               "colliderPose",
+              "composeColliderPose",
               "directionToLocal",
               "directionToWorld",
               "makePose"
@@ -18447,6 +18499,7 @@
           "visitRayHits",
           "overlap",
           "visitOverlaps",
+          "overlapBody",
           "characterContacts",
           "characterContactPatches",
           "collideMover",
@@ -18456,6 +18509,7 @@
           "visitAabb",
           "projectPointAndGetFeature",
           "projectPoint",
+          "castMover",
           "shapeCast",
           "shapeCastAll",
           "visitShapeHits"
@@ -18473,6 +18527,7 @@
           "RayCastHit",
           "CastVisit",
           "OverlapVisit",
+          "BodyOverlapOptions",
           "MoverOptions",
           "MoverPlane",
           "PointProjection",
@@ -18480,7 +18535,9 @@
           "FeatureProjection",
           "ShapeHit",
           "ShapeCastHit",
-          "CastOptions"
+          "CastOptions",
+          "MoverCastOptions",
+          "MoverCastResult"
         ],
         "functions": [
           "raycast",
@@ -18488,6 +18545,7 @@
           "visitRayHits",
           "overlap",
           "visitOverlaps",
+          "overlapBody",
           "characterContacts",
           "characterContactPatches",
           "collideMover",
@@ -18497,6 +18555,7 @@
           "visitAabb",
           "projectPointAndGetFeature",
           "projectPoint",
+          "castMover",
           "shapeCast",
           "shapeCastAll",
           "visitShapeHits"
@@ -18573,6 +18632,7 @@
           {
             "file": "../world/planar",
             "imports": [
+              "PLANAR_VIEWS",
               "readWorldRotation",
               "readWorldVector"
             ]
@@ -18588,6 +18648,8 @@
           {
             "file": "./pose",
             "imports": [
+              "bodyPose",
+              "composeColliderPose",
               "makePose"
             ]
           },
@@ -18602,6 +18664,12 @@
             "imports": [
               "halfSpaceBounds",
               "isHalfSpace"
+            ]
+          },
+          {
+            "file": "./planes",
+            "imports": [
+              "moverSlop"
             ]
           },
           {
@@ -38749,7 +38817,9 @@
             "package": "@danielsimonjr/mathts-functions",
             "imports": [
               "quaternionConjugate",
-              "quaternionMultiply"
+              "quaternionMultiply",
+              "quaternionNormalize",
+              "quaternionRotate"
             ]
           }
         ],
@@ -38772,6 +38842,7 @@
               "cross",
               "dot",
               "length",
+              "scale",
               "sub",
               "unit"
             ]
@@ -38805,6 +38876,8 @@
               "moverDrive",
               "specialControls",
               "vectorDrive",
+              "checkedSpringModel",
+              "checkedSpringJointSettings",
               "checkedSpringSettings",
               "JointSpring",
               "MotorDrive",
@@ -38854,7 +38927,8 @@
             "imports": [
               "sphereCoordinates",
               "wheelCoordinates",
-              "hingeAngle"
+              "hingeAngle",
+              "rotationError"
             ]
           },
           {
@@ -38883,6 +38957,7 @@
           {
             "file": "../world/planar",
             "imports": [
+              "readWorldRotation",
               "readWorldVector"
             ]
           },
@@ -38901,6 +38976,7 @@
             "directory": "core",
             "imports": [
               "JOINT_TYPES",
+              "JointAxesMask",
               "BodyHandle",
               "JointAxis",
               "JointAxisMotor",
@@ -38921,6 +38997,8 @@
           "getJoint",
           "updateHingeAngles",
           "replaceJoint",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -38943,10 +39021,16 @@
           "setWheelSteering",
           "setWheelSteeringLimits",
           "getWheelState",
+          "setJointFrames",
+          "getJointSeparation",
           "setJointLimits",
           "getJointReaction",
           "removeBodyJoints",
           "jointExcludes"
+        ],
+        "interfaces": [
+          "JointFrameEdit",
+          "JointSeparation"
         ],
         "functions": [
           "addJoint",
@@ -38956,6 +39040,8 @@
           "getJoint",
           "updateHingeAngles",
           "replaceJoint",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -38978,6 +39064,8 @@
           "setWheelSteering",
           "setWheelSteeringLimits",
           "getWheelState",
+          "setJointFrames",
+          "getJointSeparation",
           "setJointLimits",
           "getJointReaction",
           "removeBodyJoints",
@@ -39506,7 +39594,9 @@
           "sphericalLimits",
           "steeringDrive",
           "moverDrive",
+          "checkedSpringModel",
           "springSettings",
+          "checkedSpringJointSettings",
           "checkedSpringSettings",
           "specialControls"
         ],
@@ -39523,7 +39613,9 @@
           "sphericalLimits",
           "steeringDrive",
           "moverDrive",
+          "checkedSpringModel",
           "springSettings",
+          "checkedSpringJointSettings",
           "checkedSpringSettings",
           "specialControls"
         ]
@@ -43702,6 +43794,7 @@
           "setAdditionalMass",
           "getAdditionalMass",
           "recomputeMass",
+          "applyMassFromShapes",
           "setMaterialRules",
           "setSurfaceVelocity",
           "setColliderMaterial",
@@ -43722,6 +43815,7 @@
         ],
         "interfaces": [
           "PrincipalCompound",
+          "MassUpdateOptions",
           "ColliderPoseEdit"
         ],
         "functions": [
@@ -43748,6 +43842,7 @@
           "setAdditionalMass",
           "getAdditionalMass",
           "recomputeMass",
+          "applyMassFromShapes",
           "setMaterialRules",
           "setSurfaceVelocity",
           "setColliderMaterial",
@@ -44038,9 +44133,11 @@
           }
         ],
         "exports": [
+          "resolveSolverOptions",
           "createWorld"
         ],
         "functions": [
+          "resolveSolverOptions",
           "createWorld"
         ]
       },
@@ -44323,10 +44420,22 @@
         ]
       },
       "functions/src/world/mobility.ts": {
-        "description": "mobility module",
+        "description": "Update world-level solver, threshold and sleep settings atomically at runtime.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "../collision/broadphase",
+            "imports": [
+              "resetBroadphaseTree"
+            ]
+          },
+          {
+            "file": "./create-world",
+            "imports": [
+              "resolveSolverOptions"
+            ]
+          },
           {
             "file": "./events",
             "imports": [
@@ -44384,10 +44493,13 @@
             "imports": [
               "BODY_TYPES",
               "BODY_FIELDS",
+              "SOLVER_DEFAULTS",
               "BodyHandle",
               "BodyTypeName",
               "NumericInput",
-              "World"
+              "SolverState",
+              "World",
+              "WorldOptions"
             ]
           }
         ],
@@ -44403,6 +44515,8 @@
           "setMassProperties",
           "setDamping",
           "setGravityScale",
+          "getWorldSolverOptions",
+          "setWorldSolverOptions",
           "locksAt"
         ],
         "interfaces": [
@@ -44420,6 +44534,8 @@
           "setMassProperties",
           "setDamping",
           "setGravityScale",
+          "getWorldSolverOptions",
+          "setWorldSolverOptions",
           "locksAt"
         ]
       },
@@ -44510,18 +44626,21 @@
           "getBodyContacts",
           "getColliderContacts",
           "getSensorOverlaps",
+          "getBodySensorOverlaps",
           "querySensorOverlaps"
         ],
         "interfaces": [
           "BodyMoveEvent",
           "RigidStepReport",
-          "ActiveContact"
+          "ActiveContact",
+          "BodySensorOverlap"
         ],
         "functions": [
           "stepWithReports",
           "getBodyContacts",
           "getColliderContacts",
           "getSensorOverlaps",
+          "getBodySensorOverlaps",
           "querySensorOverlaps"
         ]
       },

@@ -332,4 +332,76 @@ describe('Chrono per-collider SMC contact model (Hertz, Hooke, Flores, adhesion,
       createWorld({ dims: 3, solver: { contactForceModel: 'invalid' as never } })
     ).toThrow(RangeError);
   });
+
+  it('preserves SMC constant adhesion under frictionModel: cone', () => {
+    const R = 0.1;
+    function pullCone(pullForce: number) {
+      const world = createWorld({
+        dims: 3,
+        gravity: [0, 0, 0],
+        solver: {
+          contactForceModel: 'hertz',
+          adhesionModel: 'constant',
+          frictionModel: 'cone',
+          tangentialDisplacementModel: 'none',
+        },
+      });
+      const floor = addBody(world, { type: 'static' });
+      addCollider(world, floor, {
+        shape: { type: 'halfSpace', normal: [0, 1, 0] },
+        density: 1,
+        friction: 0.5,
+        adhesion: 20,
+      });
+      const ball = addBody(world, { type: 'dynamic', position: [0, R - 0.001, 0] });
+      addCollider(world, ball, {
+        shape: { type: 'sphere', radius: R },
+        density: 1,
+        massOverride: 1,
+        youngModulus: 1e6,
+        poissonRatio: 0.3,
+        friction: 0.5,
+        adhesion: 20,
+        restitution: 0.2,
+      });
+      for (let i = 0; i < 150; i++) step(world, 1 / 1000);
+      for (let i = 1; i <= 250; i++) {
+        const frac = Math.min(1, i / 50);
+        applyForce(world, ball, [0, pullForce * frac, 0]);
+        step(world, 1 / 1000);
+      }
+      return getPosition(world, ball)[1]!;
+    }
+
+    expect(pullCone(5)).toBeLessThan(R + 0.002);
+    expect(pullCone(15)).toBeLessThan(R + 0.002);
+    expect(pullCone(26)).toBeGreaterThan(R + 0.05);
+  });
+
+  it('separates cleanly when a Flores contact starts overlapped at rest', () => {
+    const R = 0.1;
+    const world = createWorld({
+      dims: 3,
+      gravity: [0, 0, 0],
+      solver: { contactForceModel: 'flores', tangentialDisplacementModel: 'none', sleeping: false },
+    });
+    const floor = addBody(world, { type: 'static' });
+    addCollider(world, floor, {
+      shape: { type: 'halfSpace', normal: [0, 1, 0] },
+      density: 1,
+      restitution: 0.5,
+    });
+    const ball = addBody(world, { type: 'dynamic', position: [0, R - 0.001, 0] });
+    addCollider(world, ball, {
+      shape: { type: 'sphere', radius: R },
+      density: 1,
+      massOverride: 1,
+      youngModulus: 1e6,
+      poissonRatio: 0.3,
+      restitution: 0.5,
+    });
+    for (let i = 0; i < 1000; i++) step(world, 1 / 1000);
+    expect(getPosition(world, ball)[1]!).toBeGreaterThan(R + 0.02);
+    expect(getLinearVelocity(world, ball)[1]!).toBeGreaterThan(0.02);
+  });
 });

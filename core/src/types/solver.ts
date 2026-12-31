@@ -146,6 +146,10 @@ export interface SolverState {
     readonly characteristicImpactVelocity?: number;
     /** Characteristic curvature radius (m) for flat-on-flat SMC pairs. Defaults to 0.05. */
     readonly characteristicRadius?: number;
+    /** Optional world-wide linear speed cap applied after constraint solves, m/s. */
+    readonly maxLinearSpeed?: number;
+    /** Optional default hit-event approach speed threshold, m/s. */
+    readonly hitSpeedThreshold?: number;
     readonly warmStart: boolean;
     readonly sleeping: boolean;
   };

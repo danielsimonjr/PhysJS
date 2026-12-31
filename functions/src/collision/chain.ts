@@ -39,6 +39,14 @@ export function chainSettings(d: ColliderDescriptor) {
   checkCornerPolicy(d.cornerPolicy, d.oneSided);
   if (d.oneSided === undefined && d.ghostBefore === undefined && d.ghostAfter === undefined)
     return {};
+  if (d.shape.type === 'triangle') {
+    if (d.cornerPolicy !== undefined) throw new TypeError('cornerPolicy requires a segment2d');
+    if (d.ghostBefore !== undefined || d.ghostAfter !== undefined)
+      throw new TypeError('ghost vertices require a segment2d');
+    if (d.oneSided !== undefined && typeof d.oneSided !== 'boolean')
+      throw new TypeError('oneSided must be boolean');
+    return d.oneSided !== undefined ? { oneSided: d.oneSided } : {};
+  }
   if (d.shape.type !== 'segment2d') throw new TypeError('chain settings require a segment2d');
   if (d.oneSided !== undefined && typeof d.oneSided !== 'boolean')
     throw new TypeError('oneSided must be boolean');
@@ -81,7 +89,7 @@ export function acceptChainContact(
   isA: boolean,
   sensorPair = false
 ): boolean {
-  if (!c.oneSided) return true;
+  if (!c.oneSided || c.shape.type !== 'segment2d') return true;
   if (sensorPair && c.cornerPolicy === 'box2d') return true;
   const [a, b] = proxy.ends!;
   const edge = sub(b, a);

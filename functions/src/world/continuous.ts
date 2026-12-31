@@ -49,7 +49,6 @@ import { emit } from './events';
 import { requireSlot, activeCollider } from './handles';
 import { step } from './step';
 import { restore, snapshot } from './snapshot';
-import { captureLiveUserData, reattachLiveUserData } from './user-data';
 
 /** Contact manifold with the time of first contact in the interval. */
 export interface ContinuousImpact extends ContactManifold {
@@ -993,7 +992,6 @@ export function continuousSlices(
   )
     throw new RangeError('invalid continuous step parameters');
   const initial = snapshot(world);
-  const liveUserData = captureLiveUserData(world);
   const forces = world.bodies.fields.force.slice(),
     torques = world.bodies.fields.torque.slice();
   const targets = world.targets;
@@ -1029,7 +1027,6 @@ export function continuousSlices(
     return count;
   } catch (error) {
     restore(world, initial);
-    reattachLiveUserData(world, liveUserData);
     throw error;
   }
 }

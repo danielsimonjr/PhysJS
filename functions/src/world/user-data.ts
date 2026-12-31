@@ -9,6 +9,7 @@
  */
 
 import type { BodyHandle, ColliderHandle, JointHandle, World } from '@danielsimonjr/physjs-core';
+import { slotOf } from './handles';
 
 export interface WorldUserData {
   bodies?: Map<BodyHandle, unknown>;
@@ -25,6 +26,41 @@ type HandleFor<K extends UserDataKind> = K extends 'bodies'
     : JointHandle;
 
 const STORE = new WeakMap<World, WorldUserData>();
+const KNOWN_WORLDS = new WeakSet<World>();
+const SNAPSHOT_META = new WeakMap<
+  ArrayBuffer | Uint8Array,
+  { source?: World; live?: WorldUserData; fromClone?: boolean }
+>();
+
+/** Mark a world returned by `createWorld` so `snapshot`/`restore` can distinguish live worlds from internal clones. */
+export function registerWorld(world: World): void {
+  KNOWN_WORLDS.add(world);
+}
+
+/** Drop any stored `userData` whose body, collider or joint handle is no longer live in `world`. */
+export function pruneUserData(world: World): void {
+  const entry = STORE.get(world);
+  if (!entry) return;
+  if (entry.bodies) {
+    for (const handle of entry.bodies.keys()) {
+      if (slotOf(world.bodies, handle) < 0) entry.bodies.delete(handle);
+    }
+    if (!entry.bodies.size) delete entry.bodies;
+  }
+  if (entry.colliders) {
+    for (const handle of entry.colliders.keys()) {
+      if (!world.colliders.byHandle.has(handle)) entry.colliders.delete(handle);
+    }
+    if (!entry.colliders.size) delete entry.colliders;
+  }
+  if (entry.joints) {
+    for (const handle of entry.joints.keys()) {
+      if (!world.joints.byHandle.has(handle)) entry.joints.delete(handle);
+    }
+    if (!entry.joints.size) delete entry.joints;
+  }
+  if (!entry.bodies && !entry.colliders && !entry.joints) STORE.delete(world);
+}
 
 function ensureBucket(world: World): WorldUserData {
   let entry = STORE.get(world);
@@ -172,10 +208,11 @@ function decodeSnapshotValue(value: unknown): unknown {
   return out;
 }
 
-function filterMap<H>(map: Map<H, unknown> | undefined): Map<H, unknown> | undefined {
+function filterMap<H extends number>(map: Map<H, unknown> | undefined): Map<H, unknown> | undefined {
   if (!map?.size) return undefined;
   let out: Map<H, unknown> | undefined;
-  for (const [k, v] of map) {
+  const entries = [...map.entries()].sort((a, b) => a[0] - b[0]);
+  for (const [k, v] of entries) {
     if (isSnapshotable(v)) (out ??= new Map()).set(k, encodeSnapshotValue(v));
   }
   return out;
@@ -188,8 +225,9 @@ function decodeMap<H>(map: Map<H, unknown> | undefined): Map<H, unknown> | undef
   return out;
 }
 
-/** Extract only the snapshotable subset of live `userData` for `snapshot`/`checksum`. */
+/** Extract only the snapshotable subset of live `userData` for `snapshot`. */
 export function snapshotUserData(world: World): WorldUserData | undefined {
+  pruneUserData(world);
   const entry = STORE.get(world);
   if (!entry) return undefined;
   const bodies = filterMap(entry.bodies);
@@ -201,6 +239,37 @@ export function snapshotUserData(world: World): WorldUserData | undefined {
     ...(colliders && { colliders }),
     ...(joints && { joints }),
   };
+}
+
+/** Record provenance of a snapshot buffer so same-world rollbacks and structuredClone commits keep live host references. */
+export function recordSnapshotMeta(world: World, bytes: ArrayBuffer): void {
+  if (!KNOWN_WORLDS.has(world) && !STORE.has(world)) {
+    SNAPSHOT_META.set(bytes, { fromClone: true });
+  } else {
+    SNAPSHOT_META.set(bytes, { source: world, live: captureLiveUserData(world) });
+  }
+}
+
+/** Replace or reconcile `world`'s host `userData` after `restore(world, data)` has populated `world`'s handles. */
+export function applySnapshotUserData(
+  world: World,
+  data: ArrayBuffer | Uint8Array,
+  savedUserData: WorldUserData | undefined
+): void {
+  const meta =
+    SNAPSHOT_META.get(data) ??
+    (data instanceof Uint8Array ? SNAPSHOT_META.get(data.buffer) : undefined);
+  if (meta?.fromClone) {
+    pruneUserData(world);
+    return;
+  }
+  if (meta && meta.source === world) {
+    reattachLiveUserData(world, meta.live);
+    pruneUserData(world);
+    return;
+  }
+  restoreUserData(world, savedUserData);
+  pruneUserData(world);
 }
 
 /** Replace `world`'s host `userData` from a decoded snapshot payload. */

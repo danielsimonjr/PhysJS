@@ -8,6 +8,13 @@ import {
   box3DContactHooks,
   checksum,
   colliderHandles,
+  createFluid,
+  createFluidCoupling,
+  createMultibody,
+  createMultibodyScene,
+  createParallelStepper,
+  createShellCoupling,
+  createSpatialShell,
   createWorld,
   getAngularVelocity,
   getBodyColliders,
@@ -28,6 +35,7 @@ import {
   resetForces,
   resetTorques,
   restore,
+  runPhysicsJob,
   setBodyUserData,
   setColliderUserData,
   setDamping,
@@ -37,9 +45,13 @@ import {
   snapshot,
   step,
   stepContinuous,
+  stepCoupledFluid,
+  stepCoupledShell,
+  stepMultibodyScenes,
   type BodyHandle,
   type ColliderHandle,
   type JointHandle,
+  type SolverWorker,
 } from '../src/index';
 
 describe('userData on bodies, colliders and joints', () => {
@@ -179,6 +191,263 @@ describe('userData on bodies, colliders and joints', () => {
         stepContinuous(world, 1 / 60);
         expect(get()).toBe(value);
       }
+    }
+  });
+
+  it('preserves userData across coupled shell and fluid steps, multibody CCD retries, and deferred CCD rollback', () => {
+    class HostRef {
+      constructor(public readonly id: string) {}
+    }
+
+    // 1a. Coupled shell step (probe-coupling.ts: restore(world, snapshot(clone)))
+    {
+      const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+      const center = [0.72, 0.38, 0.048];
+      const inertia = Array<number>(3).fill(0.4 * 0.25 * 0.025 ** 2);
+      const fixed = Array<boolean>(6).fill(true);
+      const shell = createSpatialShell({
+        nodes: [
+          ...[
+            [0, 0],
+            [1, 0],
+            [1, 1],
+            [0, 1],
+          ].map((xy) => ({ position: [...xy, 0], fixed })),
+          { position: center, fixed },
+        ],
+        elements: [
+          {
+            nodes: [0, 1, 2, 3],
+            young: 60000,
+            poisson: 0.2,
+            thickness: 0.05,
+            density: 40,
+            formulation: 'reissner',
+          },
+        ],
+        sphereContact: { normalStiffness: 5000, spheres: [{ node: 4, radius: 0.025 }] },
+      });
+      const obj = { tag: 'shell-body' };
+      const ref = new HostRef('shell');
+      const body = addBody(world, {
+        type: 'dynamic',
+        mass: 0.25,
+        inertia,
+        position: center,
+        userData: obj,
+      });
+      const other = addBody(world, { type: 'static', userData: ref });
+      const coupling = createShellCoupling(world, shell, [{ body, node: 4 }]);
+      stepCoupledShell(coupling, 0.001);
+      expect(getBodyUserData(world, body)).toBe(obj);
+      expect(getBodyUserData(world, other)).toBe(ref);
+    }
+
+    // 1b. Coupled fluid step (fluid-boundary.ts: restore(world, snapshot(work)))
+    {
+      const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+      const fn = () => 'fluid-cb';
+      const body = addBody(world, { type: 'dynamic', mass: 1, userData: 'paddle' });
+      const col = addCollider(world, body, {
+        shape: { type: 'sphere', radius: 0.1 },
+        density: 1,
+        userData: fn,
+      });
+      const fluid = createFluid({
+        particleMass: 2,
+        radius: 0.2,
+        gravity: [0, 0, 0],
+        restDensity: 400,
+        stiffness: 9,
+        viscosity: 1,
+        positions: [[0, 0.05, 0]],
+      });
+      const coupling = createFluidCoupling(world, fluid, [
+        { body, shape: { type: 'points', points: [[0, 0, 0]] } },
+      ]);
+      stepCoupledFluid(coupling, 1e-5);
+      expect(getBodyUserData(world, body)).toBe('paddle');
+      expect(getColliderUserData(world, col)).toBe(fn);
+    }
+
+    // 2. Multibody CCD TOI retry (multibody/scene.ts: restore(world, saved))
+    {
+      const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+      const ref = new HostRef('mb-slider');
+      const obj = { role: 'wall' };
+      const sliderBody = addBody(world, { type: 'static', position: [0, 0, 0], userData: ref });
+      const sliderCol = addCollider(world, sliderBody, {
+        shape: { type: 'sphere', radius: 0.2 },
+        density: 1,
+        userData: obj,
+      });
+      const wall = addBody(world, { type: 'static', position: [1, 0, 0], userData: 'wall-tag' });
+      addCollider(world, wall, { shape: { type: 'box', halfExtents: [0.2, 1, 1] }, density: 1 });
+      const mb = createMultibody({
+        dims: 3,
+        links: [
+          {
+            id: 'slider',
+            parent: null,
+            joint: { type: 'prismatic', axis: [1, 0, 0] },
+            mass: 1,
+            inertia: [1, 1, 1],
+            velocity: [20, 0, 0],
+          },
+        ],
+      });
+      const scene = createMultibodyScene(world, mb, new Map([['slider', [sliderCol]]]));
+      stepMultibodyScenes([scene], 0.1, { continuous: true });
+      expect(getBodyUserData(world, sliderBody)).toBe(ref);
+      expect(getColliderUserData(world, sliderCol)).toBe(obj);
+      expect(getBodyUserData(world, wall)).toBe('wall-tag');
+    }
+
+    // 3. Deferred CCD rollback (world/continuous.ts: stepDeferred catch restore(world, initial))
+    {
+      const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+      const fn = () => 'deferred-fn';
+      const obj = { alive: true };
+      const body = addBody(world, {
+        type: 'dynamic',
+        mass: 1,
+        position: [0, 0, 0],
+        linearVelocity: [10, 0, 0],
+        userData: fn,
+      });
+      const col = addCollider(world, body, {
+        shape: { type: 'sphere', radius: 0.2 },
+        density: 1,
+        userData: obj,
+      });
+      expect(() =>
+        stepContinuous(world, 0.1, {
+          mode: 'deferred',
+          advance() {
+            throw new Error('forced rollback');
+          },
+        })
+      ).toThrow('forced rollback');
+      expect(getBodyUserData(world, body)).toBe(fn);
+      expect(getColliderUserData(world, col)).toBe(obj);
+    }
+  });
+
+  it('prunes broken joint userData after transactional substeps, ignores metadata edits during parallel steps, and keeps checksum order-independent', async () => {
+    // 4. Stale userData after a joint breaks inside a transactional Box3D substep.
+    {
+      const world = createWorld({ dims: 3, gravity: [0, -100, 0] });
+      const anchor = addBody(world, { type: 'static', position: [0, 0, 0] });
+      const weight = addBody(world, { type: 'dynamic', mass: 10, position: [0, -1, 0] });
+      addJoint(world, {
+        type: 'fixed',
+        bodyA: anchor,
+        bodyB: weight,
+        anchorA: [0, 0, 0],
+        anchorB: [0, 1, 0],
+        breakForce: 1,
+        userData: 'broken-joint-tag-sentinel',
+      });
+      step(world, 0.1, box3DContactHooks(world, { substeps: 2 }));
+      expect(jointHandles(world)).toHaveLength(0);
+      const text = new TextDecoder().decode(new Uint8Array(snapshot(world)));
+      expect(text).not.toContain('broken-joint-tag-sentinel');
+    }
+
+    // 5. Editing metadata in place while a parallel step is in flight must not fail the step.
+    {
+      const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });
+      const meta = { hp: 100 };
+      const a = addBody(world, {
+        type: 'dynamic',
+        mass: 1,
+        position: [0, 0, 0],
+        userData: meta,
+      });
+      const b = addBody(world, { type: 'dynamic', mass: 1, position: [0.5, 0, 0] });
+      addCollider(world, a, { shape: { type: 'sphere', radius: 0.4 }, density: 1 });
+      addCollider(world, b, { shape: { type: 'sphere', radius: 0.4 }, density: 1 });
+      let mutated = false;
+      const makeWorker = (): SolverWorker => {
+        const listeners = new Set<(event: { data: unknown }) => void>();
+        return {
+          postMessage(msg: unknown) {
+            queueMicrotask(() => {
+              if (!mutated) {
+                mutated = true;
+                meta.hp = 50;
+                setBodyUserData(world, b, { added: true });
+              }
+              const data = runPhysicsJob(msg as Parameters<typeof runPhysicsJob>[0]);
+              for (const fn of listeners) fn({ data });
+            });
+          },
+          addEventListener(type: string, fn: (event: { data: unknown }) => void) {
+            if (type === 'message') listeners.add(fn);
+          },
+          removeEventListener(type: string, fn: (event: { data: unknown }) => void) {
+            if (type === 'message') listeners.delete(fn);
+          },
+        };
+      };
+      const parallel = createParallelStepper([makeWorker(), makeWorker()], { minPairs: 1 });
+      await parallel(world, 1 / 60);
+      expect(mutated).toBe(true);
+      expect(getBodyUserData(world, a)).toBe(meta);
+      expect((getBodyUserData(world, a) as { hp: number }).hp).toBe(50);
+      expect(getBodyUserData(world, b)).toEqual({ added: true });
+    }
+
+    // 6. checksum is independent of metadata and its insertion order; snapshot bytes are order-independent.
+    {
+      const build = () => {
+        const w = createWorld({ dims: 3, gravity: [0, -9.81, 0] });
+        const b0 = addBody(w, { type: 'dynamic', mass: 1, position: [0, 1, 0] });
+        const b1 = addBody(w, { type: 'dynamic', mass: 1, position: [2, 1, 0] });
+        return { w, b0, b1 };
+      };
+      const plain = build();
+      const order01 = build();
+      setBodyUserData(order01.w, order01.b0, 'first');
+      setBodyUserData(order01.w, order01.b1, 'second');
+      const order10 = build();
+      setBodyUserData(order10.w, order10.b1, 'second');
+      setBodyUserData(order10.w, order10.b0, 'first');
+
+      expect(checksum(order01.w)).toBe(checksum(plain.w));
+      expect(checksum(order10.w)).toBe(checksum(plain.w));
+      expect(new Uint8Array(snapshot(order01.w))).toEqual(new Uint8Array(snapshot(order10.w)));
+    }
+
+    // 7. Functions and class instances passed directly through descriptors survive steps and same-world restore.
+    {
+      class DescriptorTag {
+        constructor(public readonly label: string) {}
+      }
+      const bFn = () => 'body';
+      const cTag = new DescriptorTag('collider');
+      const jFn = () => 'joint';
+      const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+      const a = addBody(world, { type: 'dynamic', mass: 1, userData: bFn });
+      const b = addBody(world, { type: 'static' });
+      const c = addCollider(world, a, {
+        shape: { type: 'sphere', radius: 0.5 },
+        density: 1,
+        userData: cTag,
+      });
+      const j = addJoint(world, {
+        type: 'distance',
+        bodyA: a,
+        bodyB: b,
+        anchorA: [0, 0, 0],
+        userData: jFn,
+      });
+      const saved = snapshot(world);
+      setBodyUserData(world, a, 'mutated');
+      restore(world, saved);
+      expect(getBodyUserData(world, a)).toBe(bFn);
+      expect(getColliderUserData(world, c)).toBe(cTag);
+      expect(getJointUserData(world, j)).toBe(jFn);
     }
   });
 });

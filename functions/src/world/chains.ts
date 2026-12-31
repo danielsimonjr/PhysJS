@@ -273,7 +273,16 @@ export function getChainMaterial(
   world: World,
   handle: ChainHandle,
   index: number
-): Required<ChainMaterial> {
+): {
+  friction: number;
+  restitution: number;
+  rollingResistance: number;
+  rollingFriction: number;
+  spinningFriction: number;
+  youngModulus?: number;
+  poissonRatio?: number;
+  adhesion?: number;
+} {
   const segment = getCollider(world, segmentAt(live(world, handle), index))!;
   return {
     friction: segment.friction,
@@ -281,6 +290,9 @@ export function getChainMaterial(
     rollingResistance: segment.rollingResistance ?? 0,
     rollingFriction: segment.rollingFriction ?? 0,
     spinningFriction: segment.spinningFriction ?? 0,
+    ...(segment.youngModulus !== undefined && { youngModulus: segment.youngModulus }),
+    ...(segment.poissonRatio !== undefined && { poissonRatio: segment.poissonRatio }),
+    ...(segment.adhesion !== undefined && { adhesion: segment.adhesion }),
   };
 }
 

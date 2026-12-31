@@ -531,4 +531,174 @@ describe('Chrono-style Granular DEM', () => {
     const w3 = createWorld({ dims: 3, gravity: [0, -9.81, 0] });
     expect(() => coupleGranular(w3, g, { mode: 'penalty' })).toThrow();
   });
+
+  it('inherits and validates top-level material defaults when a palette omits top-level stiffness or young', () => {
+    const hertz = createGranular({
+      positions: [
+        [0, 0, 0],
+        [1, 0, 0],
+      ],
+      radius: 0.1,
+      particleMass: 1,
+      contactModel: 'hertz',
+      friction: 0.5,
+      restitution: 0.3,
+      rollingFriction: 0.12,
+      spinningFriction: 0.08,
+      poisson: 0.25,
+      materials: [{ young: 1e6 }, { young: 4e6, friction: 0.7 }],
+      materialIds: [0, 1],
+    });
+    expect(hertz.materials![0]!.friction).toBe(0.5);
+    expect(hertz.materials![0]!.restitution).toBe(0.3);
+    expect(hertz.materials![0]!.rollingFriction).toBe(0.12);
+    expect(hertz.materials![0]!.spinningFriction).toBe(0.08);
+    expect(hertz.materials![0]!.poisson).toBe(0.25);
+    expect(hertz.materials![1]!.friction).toBe(0.7);
+    expect(hertz.materials![1]!.restitution).toBe(0.3);
+    expect(hertz.friction).toBe(0.5);
+    expect(hertz.restitution).toBe(0.3);
+
+    const hooke = createGranular({
+      positions: [[0, 0, 0]],
+      radius: 0.1,
+      particleMass: 1,
+      contactModel: 'hooke',
+      damping: 3,
+      friction: 0.4,
+      materials: [{ stiffness: 2e4 }],
+      materialIds: [0],
+    });
+    expect(hooke.materials![0]!.damping).toBe(3);
+    expect(hooke.materials![0]!.friction).toBe(0.4);
+    expect(hooke.damping).toBe(3);
+    expect(hooke.friction).toBe(0.4);
+
+    // Invalid top-level fields must still be rejected even when top-level young/stiffness is omitted.
+    expect(() =>
+      createGranular({
+        positions: [[0, 0, 0]],
+        radius: 0.1,
+        particleMass: 1,
+        contactModel: 'hertz',
+        friction: -1,
+        materials: [{ young: 1e6 }],
+        materialIds: [0],
+      })
+    ).toThrow(RangeError);
+    expect(() =>
+      createGranular({
+        positions: [[0, 0, 0]],
+        radius: 0.1,
+        particleMass: 1,
+        contactModel: 'hertz',
+        materials: [{}],
+        materialIds: [0],
+      })
+    ).toThrow();
+  });
+
+  it('caps penalty rolling resistance with rolling-axis inertia and re-reads body spin across multiple grains', () => {
+    // 1. Anisotropic body: huge inertia around contact normal (+X), small inertia around rolling axis (+Z).
+    // High rolling friction must stop relative rolling spin without overshooting/reversing body spin.
+    const wAniso = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const bodyAniso = addBody(wAniso, {
+      type: 'dynamic',
+      position: [0, 0, 0],
+      angularVelocity: [0, 0, 2],
+    });
+    addCollider(wAniso, bodyAniso, {
+      shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] },
+      density: 1,
+      friction: 0,
+    });
+    setMassProperties(wAniso, bodyAniso, 10, [100, 100, 0.01]);
+    const heavyGrain = createGranular({
+      positions: [[0.55, 0, 0]],
+      velocities: [[0, 0, 0]],
+      spins: [[0, 0, 0]],
+      radius: 0.1,
+      particleMass: 1000,
+      contactModel: 'hooke',
+      stiffness: 1e6,
+      friction: 0,
+      rollingFriction: 10,
+      gravity: [0, 0, 0],
+    });
+    const rotEnergy = (
+      w: typeof wAniso,
+      b: typeof bodyAniso,
+      g: Granular,
+      I: readonly number[]
+    ) => {
+      const bw = getAngularVelocity(w, b);
+      let ke = 0.5 * (I[0]! * bw[0]! ** 2 + I[1]! * bw[1]! ** 2 + I[2]! * bw[2]! ** 2);
+      for (let i = 0; i < g.masses.length; i++) {
+        const s = 3 * i;
+        ke += 0.5 * g.inertias[i]! * (g.spin[s]! ** 2 + g.spin[s + 1]! ** 2 + g.spin[s + 2]! ** 2);
+      }
+      return ke;
+    };
+    const keAniso0 = rotEnergy(wAniso, bodyAniso, heavyGrain, [100, 100, 0.01]);
+    expect(coupleGranular(wAniso, heavyGrain, { mode: 'penalty', dt: 0.01 })).toBe(1);
+    const wzAniso = getAngularVelocity(wAniso, bodyAniso)[2]!;
+    expect(wzAniso).toBeGreaterThanOrEqual(-1e-9);
+    expect(wzAniso).toBeLessThanOrEqual(2);
+    expect(rotEnergy(wAniso, bodyAniso, heavyGrain, [100, 100, 0.01])).toBeLessThanOrEqual(
+      keAniso0 + 1e-9
+    );
+
+    // 2. Multiple grains hitting the same spinning body in one call must not reverse spin or add energy.
+    for (const mode of ['impulse', 'penalty'] as const) {
+      const wMulti = createWorld({ dims: 3, gravity: [0, 0, 0] });
+      const bMulti = addBody(wMulti, {
+        type: 'dynamic',
+        position: [0, 0, 0],
+        angularVelocity: [0, 0, 4],
+      });
+      addCollider(wMulti, bMulti, {
+        shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] },
+        density: 1,
+        friction: 0,
+      });
+      setMassProperties(wMulti, bMulti, 10, [1, 1, 0.02]);
+      const grains = createGranular({
+        positions: [
+          [0.56, 0, 0],
+          [-0.56, 0, 0],
+          [0, 0.56, 0],
+        ],
+        velocities: [
+          [-2, 0, 0],
+          [2, 0, 0],
+          [0, -2, 0],
+        ],
+        spins: [
+          [0, 0, 0],
+          [0, 0, 0],
+          [0, 0, 0],
+        ],
+        radius: 0.1,
+        particleMass: 50,
+        contactModel: 'hooke',
+        stiffness: 1e6,
+        friction: 0,
+        rollingFriction: 5,
+        gravity: [0, 0, 0],
+      });
+      const ke0 = rotEnergy(wMulti, bMulti, grains, [1, 1, 0.02]);
+      const hits = coupleGranular(
+        wMulti,
+        grains,
+        mode === 'penalty'
+          ? { mode: 'penalty', dt: 0.01 }
+          : { mode: 'impulse', projectPosition: false }
+      );
+      expect(hits).toBe(3);
+      const wz = getAngularVelocity(wMulti, bMulti)[2]!;
+      expect(wz).toBeGreaterThanOrEqual(0);
+      expect(wz).toBeLessThan(0.5);
+      expect(rotEnergy(wMulti, bMulti, grains, [1, 1, 0.02])).toBeLessThanOrEqual(ke0 + 1e-9);
+    }
+  });
 });

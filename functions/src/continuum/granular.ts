@@ -160,15 +160,45 @@ function readRestitution(value: number | undefined, fallback: number): number {
   return value;
 }
 
+function resolveBaseMaterial(input: GranularMaterial): Partial<ResolvedGranularMaterial> {
+  const density = input.density !== undefined ? scalar('density', input.density) : undefined;
+  return {
+    ...(input.stiffness !== undefined ? { stiffness: scalar('stiffness', input.stiffness) } : {}),
+    ...(input.young !== undefined ? { young: scalar('young', input.young) } : {}),
+    damping: input.damping !== undefined ? scalar('damping', input.damping, 'nonNegative') : 0,
+    poisson: readPoisson(input.poisson, 0.3),
+    restitution: readRestitution(input.restitution, 1),
+    friction: input.friction !== undefined ? scalar('friction', input.friction, 'nonNegative') : 0,
+    rollingFriction:
+      input.rollingFriction !== undefined
+        ? scalar('rollingFriction', input.rollingFriction, 'nonNegative')
+        : 0,
+    spinningFriction:
+      input.spinningFriction !== undefined
+        ? scalar('spinningFriction', input.spinningFriction, 'nonNegative')
+        : 0,
+    cohesion: input.cohesion !== undefined ? scalar('cohesion', input.cohesion, 'nonNegative') : 0,
+    surfaceEnergy:
+      input.surfaceEnergy !== undefined
+        ? scalar('surfaceEnergy', input.surfaceEnergy, 'nonNegative')
+        : 0,
+    cohesionRange:
+      input.cohesionRange !== undefined
+        ? scalar('cohesionRange', input.cohesionRange, 'nonNegative')
+        : 0,
+    ...(density !== undefined ? { density } : {}),
+  };
+}
+
 function resolveMaterial(
   input: GranularMaterial,
   contactModel: GranularContactModel,
-  base?: ResolvedGranularMaterial
+  base?: Partial<ResolvedGranularMaterial>
 ): ResolvedGranularMaterial {
   const stiffness =
     input.stiffness !== undefined
       ? scalar('stiffness', input.stiffness)
-      : base !== undefined
+      : base?.stiffness !== undefined
         ? base.stiffness
         : contactModel === 'hooke'
           ? scalar('stiffness', input.stiffness)
@@ -176,7 +206,7 @@ function resolveMaterial(
   const young =
     input.young !== undefined
       ? scalar('young', input.young)
-      : base !== undefined
+      : base?.young !== undefined
         ? base.young
         : contactModel === 'hertz'
           ? scalar('young', input.young)
@@ -251,9 +281,7 @@ export function createGranular(options: GranularOptions): Granular {
       throw new TypeError('Expected non-empty materials array');
     const hasTopRequired =
       contactModel === 'hooke' ? options.stiffness !== undefined : options.young !== undefined;
-    const fallbackBase: ResolvedGranularMaterial | undefined = hasTopRequired
-      ? resolveMaterial(options, contactModel)
-      : undefined;
+    const fallbackBase = resolveBaseMaterial(options);
     materials = options.materials.map((m) => {
       fields('granular material', m, MATERIAL_KEYS);
       return resolveMaterial(m, contactModel, fallbackBase);
@@ -267,7 +295,7 @@ export function createGranular(options: GranularOptions): Granular {
         throw new RangeError(`Invalid materialIds[${i}]`);
       materialIds[i] = id;
     }
-    defaultMat = fallbackBase ?? materials[0]!;
+    defaultMat = hasTopRequired ? resolveMaterial(options, contactModel) : materials[0]!;
   } else {
     defaultMat = resolveMaterial(options, contactModel);
   }
@@ -492,9 +520,14 @@ export function granularResistanceTorque(
   rollingFriction: number,
   spinningFriction: number,
   dt: number,
-  inverseInertia: number
+  inverseInertia: number,
+  spinInverseInertia = inverseInertia
 ): number[] {
-  if (load <= 0 || inverseInertia <= 0 || (rollingFriction <= 0 && spinningFriction <= 0))
+  if (
+    load <= 0 ||
+    (inverseInertia <= 0 && spinInverseInertia <= 0) ||
+    (rollingFriction <= 0 && spinningFriction <= 0)
+  )
     return [0, 0, 0];
   const spinRate = dot(relativeSpin, normal);
   const twistVec = scale(normal, spinRate);
@@ -504,17 +537,17 @@ export function granularResistanceTorque(
   let tx = 0,
     ty = 0,
     tz = 0;
-  if (rollingFriction > 0 && rollMag > 0) {
+  if (rollingFriction > 0 && rollMag > 0 && inverseInertia > 0) {
     const cap = Math.min(rollingFriction * effectiveRadius * load, rollMag / (dt * inverseInertia));
     const factor = -cap / rollMag;
     tx += rollVec[0]! * factor;
     ty += rollVec[1]! * factor;
     tz += rollVec[2]! * factor;
   }
-  if (spinningFriction > 0 && spinMag > 0) {
+  if (spinningFriction > 0 && spinMag > 0 && spinInverseInertia > 0) {
     const cap = Math.min(
       spinningFriction * effectiveRadius * load,
-      spinMag / (dt * inverseInertia)
+      spinMag / (dt * spinInverseInertia)
     );
     const factor = -cap * Math.sign(spinRate);
     tx += normal[0]! * factor;

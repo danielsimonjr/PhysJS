@@ -2576,6 +2576,12 @@
             ]
           },
           {
+            "file": "./collision/query-bvh",
+            "imports": [
+              "markQueryBodyDirty"
+            ]
+          },
+          {
             "file": "./collision/contact-simplex",
             "imports": [
               "SweepPass"
@@ -3719,6 +3725,18 @@
             "imports": [
               "add",
               "sub"
+            ]
+          },
+          {
+            "file": "./collision/query-bvh",
+            "imports": [
+              "markQueryBodyDirty"
+            ]
+          },
+          {
+            "file": "./world/handles",
+            "imports": [
+              "packHandle"
             ]
           },
           {
@@ -6145,6 +6163,18 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./collision/broadphase",
+            "imports": [
+              "colliderAabb"
+            ]
+          },
+          {
+            "file": "./collision/contacts",
+            "imports": [
+              "findContacts"
+            ]
+          },
+          {
             "file": "./collision/pose",
             "imports": [
               "bodyPose",
@@ -6163,7 +6193,8 @@
           {
             "file": "./collision/vector",
             "imports": [
-              "add"
+              "add",
+              "scale"
             ]
           },
           {
@@ -6205,13 +6236,18 @@
           }
         ],
         "exports": [
+          "DebugRenderMode",
           "renderLines"
         ],
         "interfaces": [
+          "DebugRenderOptions",
           "DebugRenderBuffers"
         ],
         "functions": [
           "renderLines"
+        ],
+        "constants": [
+          "DebugRenderMode"
         ]
       },
       "functions/src/diagnostics.ts": {
@@ -6304,23 +6340,18 @@
             "file": "./debug-render",
             "imports": [
               "renderLines",
-              "DebugRenderBuffers"
+              "DebugRenderBuffers",
+              "DebugRenderOptions"
             ]
-          },
-          {
-            "file": "./collision/query-filter",
-            "imports": [
-              "QueryFilter"
-            ],
-            "typeOnly": true
           },
           {
             "file": "./debug-render",
             "imports": [
-              "DebugRenderBuffers"
+              "DebugRenderMode",
+              "DebugRenderBuffers",
+              "DebugRenderOptions"
             ],
-            "reExport": true,
-            "typeOnly": true
+            "reExport": true
           }
         ],
         "workspaceDependencies": [
@@ -6341,7 +6372,9 @@
           }
         ],
         "exports": [
+          "DebugRenderMode",
           "DebugRenderBuffers",
+          "DebugRenderOptions",
           "createRecording",
           "recordFrame",
           "recordStep",
@@ -6353,7 +6386,9 @@
           "debugRender"
         ],
         "reExported": [
-          "DebugRenderBuffers"
+          "DebugRenderMode",
+          "DebugRenderBuffers",
+          "DebugRenderOptions"
         ],
         "interfaces": [
           "RecordedFrame",
@@ -7155,8 +7190,10 @@
               "setCollisionGroups",
               "setSolverGroups",
               "addCollider",
+              "applyMassFromShapes",
               "getCollider",
-              "removeCollider"
+              "removeCollider",
+              "MassUpdateOptions"
             ],
             "reExport": true
           },
@@ -7177,17 +7214,23 @@
               "getJointCoordinate",
               "getJointAxisCoordinate",
               "getUniversalJointState",
+              "isJointEnabled",
+              "setJointEnabled",
               "setJointCollideConnected",
               "setJointLockedAxes",
               "setJointAxisMotor",
               "setJointAxisLimits",
               "setJointMotor",
               "setJointLimits",
+              "setJointFrames",
+              "getJointSeparation",
               "getJointReaction",
               "getTransmissionState",
               "addJoint",
               "getJoint",
-              "removeJoint"
+              "removeJoint",
+              "JointFrameEdit",
+              "JointSeparation"
             ],
             "reExport": true
           },
@@ -8335,8 +8378,10 @@
           "setCollisionGroups",
           "setSolverGroups",
           "addCollider",
+          "applyMassFromShapes",
           "getCollider",
           "removeCollider",
+          "MassUpdateOptions",
           "setMoverDrive",
           "setPogoSpring",
           "getPogoState",
@@ -8351,17 +8396,23 @@
           "getJointCoordinate",
           "getJointAxisCoordinate",
           "getUniversalJointState",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
           "setJointAxisLimits",
           "setJointMotor",
           "setJointLimits",
+          "setJointFrames",
+          "getJointSeparation",
           "getJointReaction",
           "getTransmissionState",
           "addJoint",
           "getJoint",
           "removeJoint",
+          "JointFrameEdit",
+          "JointSeparation",
           "addPlanetary",
           "removePlanetary",
           "getPlanetaryState",
@@ -8750,8 +8801,10 @@
           "setCollisionGroups",
           "setSolverGroups",
           "addCollider",
+          "applyMassFromShapes",
           "getCollider",
           "removeCollider",
+          "MassUpdateOptions",
           "setMoverDrive",
           "setPogoSpring",
           "getPogoState",
@@ -8766,17 +8819,23 @@
           "getJointCoordinate",
           "getJointAxisCoordinate",
           "getUniversalJointState",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
           "setJointAxisLimits",
           "setJointMotor",
           "setJointLimits",
+          "setJointFrames",
+          "getJointSeparation",
           "getJointReaction",
           "getTransmissionState",
           "addJoint",
           "getJoint",
           "removeJoint",
+          "JointFrameEdit",
+          "JointSeparation",
           "addPlanetary",
           "removePlanetary",
           "getPlanetaryState",
@@ -17179,7 +17238,7 @@
         ]
       },
       "functions/src/collision/dynamic-tree.ts": {
-        "description": "dynamic-tree module",
+        "description": "Nearer-child-first ray traversal supporting finite or infinite maxDistance.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [],
@@ -18297,7 +18356,9 @@
           {
             "file": "./pose",
             "imports": [
+              "bodyPose",
               "colliderPose",
+              "composeColliderPose",
               "directionToLocal",
               "directionToWorld",
               "makePose"
@@ -18329,6 +18390,12 @@
             "imports": [
               "contactFaces",
               "acceptSurfaceContact"
+            ]
+          },
+          {
+            "file": "./voxel-contact",
+            "imports": [
+              "hasVoxelLinks"
             ]
           },
           {
@@ -18378,6 +18445,17 @@
             ]
           },
           {
+            "file": "./query-bvh",
+            "imports": [
+              "isFiniteAabb",
+              "mergeSortedHandles",
+              "queryTreeMask",
+              "syncQueryBvh",
+              "useLinearQuery",
+              "LiveQueryBvh"
+            ]
+          },
+          {
             "file": "./character-box",
             "imports": [
               "boxFacePatch"
@@ -18396,6 +18474,8 @@
             "file": "./query-filter",
             "imports": [
               "candidates",
+              "passesFilter",
+              "prepareFilter",
               "QueryFilter"
             ]
           },
@@ -18456,6 +18536,7 @@
           "visitRayHits",
           "overlap",
           "visitOverlaps",
+          "overlapBody",
           "characterContacts",
           "characterContactPatches",
           "collideMover",
@@ -18483,6 +18564,7 @@
           "RayCastHit",
           "CastVisit",
           "OverlapVisit",
+          "BodyOverlapOptions",
           "MoverOptions",
           "MoverPlane",
           "PointProjection",
@@ -18500,6 +18582,7 @@
           "visitRayHits",
           "overlap",
           "visitOverlaps",
+          "overlapBody",
           "characterContacts",
           "characterContactPatches",
           "collideMover",
@@ -18515,8 +18598,82 @@
           "visitShapeHits"
         ]
       },
+      "functions/src/collision/query-bvh.ts": {
+        "description": "Lazy, incrementally synchronized DynamicTree BVH for live scene queries.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/handles",
+            "imports": [
+              "activeCollider",
+              "slotOf"
+            ]
+          },
+          {
+            "file": "./broadphase",
+            "imports": [
+              "colliderAabb"
+            ]
+          },
+          {
+            "file": "./dynamic-tree",
+            "imports": [
+              "createDynamicTree",
+              "DynamicTree"
+            ]
+          },
+          {
+            "file": "./half-space",
+            "imports": [
+              "isHalfSpace"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BODY_TYPES",
+              "Aabb",
+              "BodyHandle",
+              "ColliderHandle",
+              "ColliderRecord",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "markPreFilteredScene",
+          "isPreFilteredScene",
+          "useLinearQuery",
+          "markQueryBodyDirty",
+          "markQueryColliderDirty",
+          "resetQueryBvh",
+          "isFiniteAabb",
+          "queryTreeMask",
+          "mergeSortedHandles",
+          "syncQueryBvh"
+        ],
+        "interfaces": [
+          "LiveQueryBvh"
+        ],
+        "functions": [
+          "markPreFilteredScene",
+          "isPreFilteredScene",
+          "useLinearQuery",
+          "markQueryBodyDirty",
+          "markQueryColliderDirty",
+          "resetQueryBvh",
+          "isFiniteAabb",
+          "queryTreeMask",
+          "mergeSortedHandles",
+          "syncQueryBvh"
+        ]
+      },
       "functions/src/collision/query-filter.ts": {
-        "description": "Type definitions (1 interfaces, 0 type aliases)",
+        "description": "query-filter module",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -18560,9 +18717,16 @@
             ]
           }
         ],
-        "exports": [],
+        "exports": [
+          "prepareFilter",
+          "passesFilter"
+        ],
         "interfaces": [
           "QueryFilter"
+        ],
+        "functions": [
+          "prepareFilter",
+          "passesFilter"
         ]
       },
       "functions/src/collision/query-index.ts": {
@@ -18586,6 +18750,7 @@
           {
             "file": "../world/planar",
             "imports": [
+              "PLANAR_VIEWS",
               "readWorldRotation",
               "readWorldVector"
             ]
@@ -18601,6 +18766,8 @@
           {
             "file": "./pose",
             "imports": [
+              "bodyPose",
+              "composeColliderPose",
               "makePose"
             ]
           },
@@ -18645,6 +18812,12 @@
             "file": "./interaction",
             "imports": [
               "checkedMask"
+            ]
+          },
+          {
+            "file": "./query-bvh",
+            "imports": [
+              "markPreFilteredScene"
             ]
           },
           {
@@ -38777,7 +38950,9 @@
             "package": "@danielsimonjr/mathts-functions",
             "imports": [
               "quaternionConjugate",
-              "quaternionMultiply"
+              "quaternionMultiply",
+              "quaternionNormalize",
+              "quaternionRotate"
             ]
           }
         ],
@@ -38800,6 +38975,7 @@
               "cross",
               "dot",
               "length",
+              "scale",
               "sub",
               "unit"
             ]
@@ -38833,6 +39009,8 @@
               "moverDrive",
               "specialControls",
               "vectorDrive",
+              "checkedSpringModel",
+              "checkedSpringJointSettings",
               "checkedSpringSettings",
               "JointSpring",
               "MotorDrive",
@@ -38882,7 +39060,8 @@
             "imports": [
               "sphereCoordinates",
               "wheelCoordinates",
-              "hingeAngle"
+              "hingeAngle",
+              "rotationError"
             ]
           },
           {
@@ -38911,6 +39090,7 @@
           {
             "file": "../world/planar",
             "imports": [
+              "readWorldRotation",
               "readWorldVector"
             ]
           },
@@ -38929,6 +39109,7 @@
             "directory": "core",
             "imports": [
               "JOINT_TYPES",
+              "JointAxesMask",
               "BodyHandle",
               "JointAxis",
               "JointAxisMotor",
@@ -38949,6 +39130,8 @@
           "getJoint",
           "updateHingeAngles",
           "replaceJoint",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -38971,10 +39154,16 @@
           "setWheelSteering",
           "setWheelSteeringLimits",
           "getWheelState",
+          "setJointFrames",
+          "getJointSeparation",
           "setJointLimits",
           "getJointReaction",
           "removeBodyJoints",
           "jointExcludes"
+        ],
+        "interfaces": [
+          "JointFrameEdit",
+          "JointSeparation"
         ],
         "functions": [
           "addJoint",
@@ -38984,6 +39173,8 @@
           "getJoint",
           "updateHingeAngles",
           "replaceJoint",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -39006,6 +39197,8 @@
           "setWheelSteering",
           "setWheelSteeringLimits",
           "getWheelState",
+          "setJointFrames",
+          "getJointSeparation",
           "setJointLimits",
           "getJointReaction",
           "removeBodyJoints",
@@ -39534,7 +39727,9 @@
           "sphericalLimits",
           "steeringDrive",
           "moverDrive",
+          "checkedSpringModel",
           "springSettings",
+          "checkedSpringJointSettings",
           "checkedSpringSettings",
           "specialControls"
         ],
@@ -39551,7 +39746,9 @@
           "sphericalLimits",
           "steeringDrive",
           "moverDrive",
+          "checkedSpringModel",
           "springSettings",
+          "checkedSpringJointSettings",
           "checkedSpringSettings",
           "specialControls"
         ]
@@ -43066,6 +43263,12 @@
             ]
           },
           {
+            "file": "../collision/query-bvh",
+            "imports": [
+              "markQueryBodyDirty"
+            ]
+          },
+          {
             "file": "./handles",
             "imports": [
               "packHandle",
@@ -43521,6 +43724,13 @@
             ]
           },
           {
+            "file": "../collision/query-bvh",
+            "imports": [
+              "markQueryBodyDirty",
+              "markQueryColliderDirty"
+            ]
+          },
+          {
             "file": "../collision/pocket",
             "imports": [
               "trackPair"
@@ -43730,6 +43940,7 @@
           "setAdditionalMass",
           "getAdditionalMass",
           "recomputeMass",
+          "applyMassFromShapes",
           "setMaterialRules",
           "setSurfaceVelocity",
           "setColliderMaterial",
@@ -43750,6 +43961,7 @@
         ],
         "interfaces": [
           "PrincipalCompound",
+          "MassUpdateOptions",
           "ColliderPoseEdit"
         ],
         "functions": [
@@ -43776,6 +43988,7 @@
           "setAdditionalMass",
           "getAdditionalMass",
           "recomputeMass",
+          "applyMassFromShapes",
           "setMaterialRules",
           "setSurfaceVelocity",
           "setColliderMaterial",
@@ -44310,6 +44523,12 @@
             "imports": [
               "writeColumn"
             ]
+          },
+          {
+            "file": "../collision/query-bvh",
+            "imports": [
+              "markQueryBodyDirty"
+            ]
           }
         ],
         "workspaceDependencies": [
@@ -44416,6 +44635,12 @@
             "file": "../dynamics/sleep",
             "imports": [
               "wakeSlot"
+            ]
+          },
+          {
+            "file": "../collision/query-bvh",
+            "imports": [
+              "markQueryBodyDirty"
             ]
           }
         ],
@@ -44559,18 +44784,21 @@
           "getBodyContacts",
           "getColliderContacts",
           "getSensorOverlaps",
+          "getBodySensorOverlaps",
           "querySensorOverlaps"
         ],
         "interfaces": [
           "BodyMoveEvent",
           "RigidStepReport",
-          "ActiveContact"
+          "ActiveContact",
+          "BodySensorOverlap"
         ],
         "functions": [
           "stepWithReports",
           "getBodyContacts",
           "getColliderContacts",
           "getSensorOverlaps",
+          "getBodySensorOverlaps",
           "querySensorOverlaps"
         ]
       },
@@ -44734,6 +44962,12 @@
             "file": "../collision/roller-patch",
             "imports": [
               "validateRollerPatches"
+            ]
+          },
+          {
+            "file": "../collision/query-bvh",
+            "imports": [
+              "resetQueryBvh"
             ]
           }
         ],
@@ -45345,6 +45579,7 @@
           "functions/src/box-recycle.ts",
           "functions/src/collision/broadphase.ts",
           "functions/src/collision/contacts.ts",
+          "functions/src/collision/query-bvh.ts",
           "functions/src/collision/surface-contact.ts",
           "functions/src/collision/voxel-contact.ts",
           "functions/src/dynamics/box-planar.ts",
@@ -45482,6 +45717,7 @@
           "functions/src/collision/cubic-motion.ts",
           "functions/src/collision/pocket.ts",
           "functions/src/collision/queries.ts",
+          "functions/src/collision/query-bvh.ts",
           "functions/src/collision/query-filter.ts",
           "functions/src/collision/query-index.ts",
           "functions/src/collision/rigid-sweep.ts",
@@ -46111,6 +46347,7 @@
         "functions/src/collision/projection.ts",
         "functions/src/collision/proxy.ts",
         "functions/src/collision/queries.ts",
+        "functions/src/collision/query-bvh.ts",
         "functions/src/collision/query-filter.ts",
         "functions/src/collision/query-index.ts",
         "functions/src/collision/recycle.ts",

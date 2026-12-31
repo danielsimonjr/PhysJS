@@ -227,7 +227,6 @@ function coupleGranularInternal(
     const inverse = Array.from(inverseInertia.subarray(3 * slot, 3 * slot + 3));
     const lock = world.locks?.get(c.body);
 
-    const bodySpin = readColumn(world.bodies, 'angularVelocity', slot, [0, 0, 0]);
     const freeAlong = (dir: readonly number[]) =>
       !dynamic
         ? 0
@@ -322,7 +321,11 @@ function coupleGranularInternal(
         }
 
         const totalJ = add(scale(normal, jn), jt);
-        const relSpin = sub(wi, bodySpin);
+        applyImpulse(world, c.body, neg(totalJ), pointA);
+        v.set(add(vi, scale(totalJ, 1 / mi)), offset);
+        const wiAfter = add(wi, scale(cross(leverGrain, totalJ), 1 / Ii));
+        const bodySpin = readColumn(world.bodies, 'angularVelocity', slot, [0, 0, 0]);
+        const relSpin = sub(wiAfter, bodySpin);
         const spinRate = dot(relSpin, normal);
         const twistVec = scale(normal, spinRate);
         const rollVec = sub(relSpin, twistVec);
@@ -340,11 +343,8 @@ function coupleGranularInternal(
           resImp = add(resImp, scale(normal, -cap * Math.sign(spinRate)));
         }
 
-        applyImpulse(world, c.body, neg(totalJ), pointA);
         if (resImp[0] || resImp[1] || resImp[2]) applyAngularImpulse(world, c.body, neg(resImp));
-        v.set(add(vi, scale(totalJ, 1 / mi)), offset);
-        const dW = scale(add(cross(leverGrain, totalJ), resImp), 1 / Ii);
-        w.set(add(wi, dW), offset);
+        w.set(add(wiAfter, scale(resImp, 1 / Ii)), offset);
         continue;
       }
 
@@ -386,8 +386,17 @@ function coupleGranularInternal(
       const totalF = add(scale(normal, normalForce), ft);
       const totalJ = scale(totalF, dt!);
 
-      const relSpin = sub(wi, bodySpin);
-      const invRot = 1 / Ii + (dynamic ? Math.max(rotInvAlong(normal), 0) : 0);
+      applyImpulse(world, c.body, neg(totalJ), pointA);
+      v.set(add(vi, scale(totalJ, 1 / mi)), offset);
+      const wiAfter = add(wi, scale(cross(leverGrain, totalJ), 1 / Ii));
+      const bodySpin = readColumn(world.bodies, 'angularVelocity', slot, [0, 0, 0]);
+      const relSpin = sub(wiAfter, bodySpin);
+      const rollVec = sub(relSpin, scale(normal, dot(relSpin, normal)));
+      const rollMag = length(rollVec);
+      const invRotRoll =
+        1 / Ii +
+        (dynamic && rollMag > 0 ? Math.max(rotInvAlong(scale(rollVec, 1 / rollMag)), 0) : 0);
+      const invRotSpin = 1 / Ii + (dynamic ? Math.max(rotInvAlong(normal), 0) : 0);
       const resTorque = granularResistanceTorque(
         normal,
         relSpin,
@@ -396,15 +405,13 @@ function coupleGranularInternal(
         muRoll,
         muSpin,
         dt!,
-        invRot
+        invRotRoll,
+        invRotSpin
       );
       const resImp = scale(resTorque, dt!);
 
-      applyImpulse(world, c.body, neg(totalJ), pointA);
       if (resImp[0] || resImp[1] || resImp[2]) applyAngularImpulse(world, c.body, neg(resImp));
-      v.set(add(vi, scale(totalJ, 1 / mi)), offset);
-      const dW = scale(add(cross(leverGrain, totalJ), resImp), 1 / Ii);
-      w.set(add(wi, dW), offset);
+      w.set(add(wiAfter, scale(resImp, 1 / Ii)), offset);
 
       const bodyTorqueImp = add(cross(leverBody, neg(totalJ)), neg(resImp));
       accumulateLoad(c.body, neg(totalJ), bodyTorqueImp);

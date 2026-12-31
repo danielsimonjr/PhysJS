@@ -131,8 +131,9 @@ export function createWasmPhases(options: WasmOptions = {}) {
         data[offset + 9 + k] = w[j + k]!;
         data[offset + 13 + k] = alpha?.[k] ?? 0;
       }
-      data[offset + 6] = fields.inverseMass[slot]!;
-      data[offset + 7] = fields.gravityScale[slot]!;
+      const im = fields.inverseMass[slot]!;
+      data[offset + 6] = im;
+      data[offset + 7] = im === 0 ? 0 : fields.gravityScale[slot]!;
       data[offset + 8] = deferDamping ? 0 : fields.linearDamping[slot]!;
       data[offset + 12] = deferDamping ? 0 : fields.angularDamping[slot]!;
       if (count === BATCH) flush();

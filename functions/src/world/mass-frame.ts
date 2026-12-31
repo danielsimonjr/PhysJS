@@ -192,8 +192,7 @@ export function stageMassFrame(
   frame: { position: number[]; rotation: number[] }
 ) {
   const slot = requireSlot(world.bodies, body);
-  const frames = world.bodies.massFrames!;
-  const before = frames.get(body)!;
+  const before = world.bodies.massFrames?.get(body) ?? identity;
   const delta = relative(before, frame);
   const pose = bodyPose(world, body);
   const next = compose(pose, delta);
@@ -223,7 +222,7 @@ export function stageMassFrame(
     });
   }
   return () => {
-    frames.set(body, frame);
+    (world.bodies.massFrames ??= new Map()).set(body, frame);
     if (nextTarget) world.targets!.set(body, nextTarget);
     writeColumn(world.bodies, 'position', slot, next.position);
     writeColumn(world.bodies, 'rotation', slot, next.rotation);

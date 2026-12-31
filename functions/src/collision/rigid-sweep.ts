@@ -209,12 +209,12 @@ function angularBound(
   const curvature = m.curve
     ? m.curve.acceleration + (m.angle ** 2 + m.curve.angularAcceleration) * m.radius
     : length(rate) * m.angle * m.radius;
-  const height = (d: Vec) => dot(sub(proxy.support(d), center), d);
-  const initial = height(n);
+  const initial = dot(sub(proxy.support(n), center), n);
   return (dt: number) => {
     const rates = m.curve?.rotation?.rates(t, dt);
     const bound = rates ? (rates.speed ** 2 + rates.acceleration) * m.radius : curvature;
-    return height(add(n, scale(rate, dt))) - initial + 0.5 * bound * dt * dt;
+    const rel = sub(proxy.support(add(n, scale(rate, dt))), center);
+    return dot(rel, n) - initial + dt * dot(rel, rate) + 0.5 * bound * dt * dt;
   };
 }
 
@@ -292,11 +292,11 @@ function rotatingPlaneBound(
     (plane.angle + solid.angle) ** 2 * solid.radius;
   const d = neg(n);
   const turn = sub(cross(S.spin, n), rate);
-  const height = (axis: Vec) => dot(sub(S.proxy.support(axis), S.center), axis);
-  const initial = height(d);
+  const initial = dot(sub(S.proxy.support(d), S.center), d);
   return (dt: number) => {
     const bound = dynamic?.(dt) ?? curvature;
-    return height(add(d, scale(turn, dt))) - initial - dt * derivative + 0.5 * bound * dt * dt;
+    const rel = sub(S.proxy.support(add(d, scale(turn, dt))), S.center);
+    return dot(rel, d) - initial + dt * (dot(rel, turn) - derivative) + 0.5 * bound * dt * dt;
   };
 }
 
@@ -416,6 +416,9 @@ function sweepInterval(
   work?: SimplexWork
 ) {
   const { maxIterations, tolerance } = COLLISION_DEFAULTS;
+  let leaving = false;
+  let prevDepartingLo = 0;
+  let departingSteps = 0;
   for (let i = 0; i < 4 * maxIterations; i++) {
     const A = sample(a, fraction),
       B = sample(b, fraction);
@@ -429,10 +432,14 @@ function sweepInterval(
       const wa = cross(A.spin, sub(near.pointA, A.center));
       const wb = cross(B.spin, sub(near.pointB, B.center));
       const closing = speed + dot(n, sub(wa, wb));
-      // A tangential initial touch may persist through multiple waypoints.
-      // Reconsider the outgoing velocity at the beginning of each interval.
-      departing = slide && i === 0 && closing <= tolerance;
+      // A tangential or penetrating initial overlap may persist through
+      // multiple iterations and waypoints while separating. Keep ignoring it
+      // until the shapes separate (gap > tolerance) or begin closing again.
+      departing = slide && (i === 0 || leaving) && closing <= tolerance;
       if (!departing) return { fraction, near, proxyA: A.proxy, proxyB: B.proxy, closing };
+      leaving = true;
+    } else {
+      leaving = false;
     }
     // Over many revolutions the instantaneous support speed can be
     // arbitrarily larger than translation. Bound both swept cores by
@@ -511,7 +518,39 @@ function sweepInterval(
       else hi = mid;
       if (hi - lo <= 0.001 * lo) break;
     }
-    if (departing && lo === 0) return undefined;
+    if (departing) {
+      if (lo === 0 || fraction + lo <= fraction) return undefined;
+      departingSteps++;
+      if (gap < -tolerance && !A.proxy.halfSpace && !B.proxy.halfSpace) {
+        const maxRate =
+          (a.curve?.speed ?? length(a.move)) +
+          (b.curve?.speed ?? length(b.move)) +
+          a.angle * a.radius +
+          b.angle * b.radius;
+        const safe = maxRate > 0 ? (-gap - tolerance) / (2 * maxRate) : limit - fraction;
+        const ratio = prevDepartingLo > 0 && lo < prevDepartingLo ? lo / prevDepartingLo : 0;
+        if (ratio > 0.5 && ratio < 1) {
+          // Zeno approach to a turning point while still overlapped: step
+          // directly past the geometric limit when overlap cannot clear first.
+          const jump = Math.min(limit - fraction, safe, lo / (1 - ratio) + tolerance);
+          if (jump > lo) {
+            fraction += jump;
+            prevDepartingLo = 0;
+            continue;
+          }
+        } else if (departingSteps >= 8 && safe > lo) {
+          // Slow pinch valley while deep in overlap: accelerate within the
+          // guaranteed-overlapped window so the sweep clears the pinch.
+          fraction += Math.min(limit - fraction, safe, 4 * lo);
+          prevDepartingLo = lo;
+          continue;
+        }
+      }
+      prevDepartingLo = lo;
+    } else {
+      prevDepartingLo = 0;
+      departingSteps = 0;
+    }
     if (lo === 0 || fraction + lo <= fraction) break;
     fraction += lo;
   }

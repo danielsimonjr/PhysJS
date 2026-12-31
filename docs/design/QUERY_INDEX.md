@@ -227,7 +227,7 @@ const hit = castShapePair(
 console.log(hit?.timeOfImpact, hit?.localPointB); // 3.5 seconds, [-0.5, 0]
 ```
 
-For both `castShapePair` and `timeOfImpact`, set `stopAtPenetration: false` to ignore initial contact at rest or moving apart. An initial approach still reports zero. A waypoint reversal can produce a later hit. The rotational search uses the closing velocity at the current witnesses. A tangential start on a rotating or curved path can hide a later return when the supporting plane cannot bound a separating interval.
+For both `castShapePair` and `timeOfImpact` (as well as scene `shapeCast`, `shapeCastAll`, `visitShapeHits` and `QueryIndex` casts), set `stopAtPenetration: false` (or `slide: true` on scene casts) to ignore initial contact at rest or moving apart. An initial approach still reports zero. On rotating and curved paths, an initially separating overlap continues to be ignored across iterations until the shapes clear or turn back to closing; a waypoint reversal or turning point can produce a later hit. The rotational search uses the closing velocity at the current witnesses. A tangential start on a rotating or curved path can hide a later return when the supporting plane cannot bound a separating interval.
 
 #### Rapier velocity cast comparison
 

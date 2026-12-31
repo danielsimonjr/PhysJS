@@ -176,8 +176,10 @@ export {
   setCollisionGroups,
   setSolverGroups,
   addCollider,
+  applyMassFromShapes,
   getCollider,
   removeCollider,
+  type MassUpdateOptions,
 } from './world/colliders';
 export {
   setMoverDrive,

@@ -16,7 +16,7 @@ Every collider has a shape and positive density. The optional `offset` and `rota
 | `solverGroups` | `setSolverGroups` | all bits | Keep detected contacts and events but skip impulses for rejected pairs. |
 | `contributesMass` | Set at creation | true for solids | Set to false to attach geometry without changing mass or inertia. |
 
-Use `setColliderMaterial` to edit friction, restitution, rolling friction or spinning friction without recreating the handle. `setDensity` recomputes the mass contribution of one solid and rejects changes that disturb the compound balance.
+Use `setColliderMaterial` to edit friction, restitution, rolling friction or spinning friction without recreating the handle. `setDensity` recomputes the mass contribution of one solid and rejects changes that disturb the compound balance. Pass `{ updateMass: false }` to `addCollider`, `addColliders`, `removeCollider`, `removeColliders`, or `setDensity` to defer mass aggregation across multiple edits, then call `applyMassFromShapes(world, body)` once to rebuild mass, inertia, and any automatic mass frame.
 
 Pass each setter the world, collider handle and new value. Both group fields take `{ membership, filter }` with unsigned 32-bit integer masks. Each side's membership must share a bit with the other side's filter. For example, two layers with memberships 1 and 2 and filters 2 and 1 interact only across layers. A filter of zero rejects every pair.
 

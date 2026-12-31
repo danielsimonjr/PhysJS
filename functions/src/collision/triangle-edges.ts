@@ -1,7 +1,8 @@
 /**
  * Shared-edge topology and Voronoi normal filtering for 3D triangle meshes and heightfields.
  * Derived edge data stays outside the world snapshot and is cached per collider map reference
- * so restores, clones and filtered queries stay isolated automatically.
+ * so restores, clones and filtered queries stay isolated automatically. Collider records are
+ * immutable, so a record comparison finds every edit, whichever function wrote the map.
  */
 import {
   COLLISION_DEFAULTS,
@@ -12,6 +13,7 @@ import {
   type TriangleShape,
   type World,
 } from '@danielsimonjr/physjs-core';
+import { groupsEqual } from './group-masks';
 import type { Proximity } from './narrowphase';
 import { directionToLocal, directionToWorld, makePose, pointToLocal, pointToWorld } from './pose';
 import type { Proxy } from './proxy';
@@ -68,10 +70,19 @@ export type TriangleContactDecision =
 
 const ZERO = [0, 0, 0];
 const IDENTITY = [1, 0, 0, 0];
-const cacheByMap = new WeakMap<
-  ReadonlyMap<ColliderHandle, ColliderRecord>,
-  Map<BodyHandle, WeakMap<ColliderRecord, TriangleEdgeData>>
->();
+type ColliderMap = ReadonlyMap<ColliderHandle, ColliderRecord>;
+
+interface EdgeCache {
+  /** Every opted-in triangle at the last comparison, including disabled and sensor triangles. */
+  readonly records: Map<ColliderHandle, ColliderRecord>;
+  /** Adjacency of each body. A triangle without edge data (degenerate, disabled) has no entry. */
+  readonly bodies: Map<BodyHandle, WeakMap<ColliderRecord, TriangleEdgeData>>;
+}
+const cacheByMap = new WeakMap<ColliderMap, EdgeCache>();
+
+/** Collider maps whose edge cache is already current. Share one set between the lookups of a
+ * single detection or query pass, and discard it before the next collider edit. */
+export type TriangleEdgePass = Set<ColliderMap>;
 
 function toTriple(v: Vec | NumericInput): readonly [number, number, number] {
   return [v[0]!, v[1]!, v[2]!];
@@ -80,11 +91,9 @@ function toTriple(v: Vec | NumericInput): readonly [number, number, number] {
 function sameMasks(a: ColliderRecord, b: ColliderRecord): boolean {
   if (a.activeCollisionTypes !== b.activeCollisionTypes) return false;
   if (!!a.oneSided !== !!b.oneSided) return false;
-  for (const key of ['collisionGroups', 'solverGroups'] as const) {
-    for (const field of ['membership', 'filter'] as const)
-      if ((a[key]?.[field] ?? 0xffffffff) !== (b[key]?.[field] ?? 0xffffffff)) return false;
-  }
-  return true;
+  return (
+    groupsEqual(a.collisionGroups, b.collisionGroups) && groupsEqual(a.solverGroups, b.solverGroups)
+  );
 }
 
 function triangleLocalNormal(shape: TriangleShape): readonly [number, number, number] {
@@ -97,10 +106,44 @@ function triangleLocalNormal(shape: TriangleShape): readonly [number, number, nu
 
 /** Drop cached triangle adjacency for one body (or the whole world). */
 export function invalidateTriangleEdges(world: World, body?: BodyHandle): void {
-  const mapCache = cacheByMap.get(world.colliders.byHandle);
-  if (!mapCache) return;
-  if (body === undefined) mapCache.clear();
-  else mapCache.delete(body);
+  const bodies = cacheByMap.get(world.colliders.byHandle)?.bodies;
+  if (!bodies) return;
+  if (body === undefined) bodies.clear();
+  else bodies.delete(body);
+}
+
+/**
+ * Compare the opted-in triangles of `source` with those the cache was built from, and drop the
+ * adjacency of each body with an added, removed or replaced triangle. An edited neighbour thus
+ * also refreshes the triangles beside it, whose own records did not change.
+ */
+function currentEdges(source: ColliderMap): EdgeCache {
+  let cache = cacheByMap.get(source);
+  if (!cache) {
+    cache = { records: new Map(), bodies: new Map() };
+    cacheByMap.set(source, cache);
+  }
+  const { records, bodies } = cache;
+  let count = 0;
+  for (const [handle, record] of source) {
+    const tracked = record.shape.type === 'triangle' && record.fixInternalEdges;
+    if (tracked) count++;
+    const old = records.get(handle);
+    if (old === record) continue;
+    if (old) bodies.delete(old.body);
+    if (tracked) {
+      bodies.delete(record.body);
+      records.set(handle, record);
+    } else if (old) records.delete(handle);
+  }
+  // Every tracked triangle now has an entry, so any surplus was deleted from the source.
+  if (records.size !== count)
+    for (const [handle, old] of records) {
+      if (source.has(handle)) continue;
+      records.delete(handle);
+      bodies.delete(old.body);
+    }
+  return cache;
 }
 
 interface IndexedTriangle {
@@ -353,24 +396,29 @@ function buildBodyCache(
   return out;
 }
 
-/** Attach derived triangle edge adjacency to a triangle collider record. */
+/**
+ * Attach derived triangle edge adjacency to a triangle collider record. Each call compares the
+ * cache with the collider map, or only the first call of a `pass` does.
+ */
 export function triangleFaces(
   world: World,
   c: ColliderRecord,
-  selected?: ReadonlyMap<ColliderHandle, ColliderRecord>
+  selected?: ReadonlyMap<ColliderHandle, ColliderRecord>,
+  pass?: TriangleEdgePass
 ): TriangleSurfaceRecord {
   if (c.shape.type !== 'triangle' || !c.fixInternalEdges || c.sensor) return c;
   const source = selected ?? world.colliders.byHandle;
-  let mapCache = cacheByMap.get(source);
-  if (!mapCache) {
-    mapCache = new Map();
-    cacheByMap.set(source, mapCache);
+  let cache = pass?.has(source) ? cacheByMap.get(source) : undefined;
+  if (!cache) {
+    cache = currentEdges(source);
+    pass?.add(source);
   }
-  let bodyCache = mapCache.get(c.body);
+  let bodyCache = cache.bodies.get(c.body);
   if (!bodyCache) {
     bodyCache = buildBodyCache(source, c.body);
-    mapCache.set(c.body, bodyCache);
+    cache.bodies.set(c.body, bodyCache);
   }
+  // A missing entry now means that this triangle has no edge data, not that the cache is stale.
   const triangleEdges = bodyCache.get(c);
   return triangleEdges ? { ...c, triangleEdges } : c;
 }

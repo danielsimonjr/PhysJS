@@ -25,6 +25,7 @@ import { filterPair, type PairHooks } from './interaction';
 import { transport, getContactRecycleDistance } from './recycle';
 import { hasVoxelLinks } from './voxel-contact';
 import { contactFaces, acceptSurfaceContact, resolveSurfaceContact } from './surface-contact';
+import type { TriangleEdgePass } from './triangle-edges';
 import { neg } from './vector';
 import { chainPatch } from './chain-patch';
 import { pairSkin, skinRoundoff } from './skin';
@@ -400,6 +401,7 @@ export function planContacts(
       (!excluded ||
         (!excluded.has(byHandle.get(a)!.body) && !excluded.has(byHandle.get(b)!.body))));
   const inputs = new Map<ColliderHandle, ContactShape>();
+  const pass: TriangleEdgePass = new Set();
   function input(handle: ColliderHandle) {
     let shape = inputs.get(handle);
     if (!shape) {
@@ -407,7 +409,9 @@ export function planContacts(
       const prediction = predict && world.solver.bodyOptions?.get(record.body)?.softCcdPrediction;
       shape = {
         handle,
-        record: record.fixInternalEdges ? contactFaces(world, record) : record,
+        record: record.fixInternalEdges
+          ? contactFaces(world, record, undefined, undefined, undefined, pass)
+          : record,
         pose: colliderPose(world, record),
         ...(prediction && { prediction }),
       };

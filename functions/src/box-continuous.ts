@@ -43,6 +43,7 @@ import {
   type Motion,
 } from './collision/rigid-sweep';
 import { contactFaces, acceptSurfaceContact } from './collision/surface-contact';
+import type { TriangleEdgePass } from './collision/triangle-edges';
 
 // The native TOI routines target max(slop, rA + rB - slop) between
 // the two cores. PhysJS sweeps measure the surface gap. Cap positive
@@ -249,6 +250,7 @@ export function deferredSweeps(
     }
     const planes: ColliderHandle[] = [];
     const movingTargets: ColliderHandle[] = [];
+    const edgePass: TriangleEdgePass = new Set();
     for (const [h, c] of world.colliders.byHandle) {
       if (!activeCollider(world, c) || (c.sensor && !sensors) || bullet(c.body)) continue;
       if (isHalfSpace(c.shape)) planes.push(h);
@@ -365,9 +367,19 @@ export function deferredSweeps(
             // Reserve angular ownership for ordinary sweeps and manifolds.
             const chain = refine && cb.oneSided && cb.shape.type === 'segment2d';
             if (
-              !acceptSurfaceContact(contactFaces(world, ca), hit.proxyA, hit.near, true) ||
+              !acceptSurfaceContact(
+                contactFaces(world, ca, undefined, undefined, undefined, edgePass),
+                hit.proxyA,
+                hit.near,
+                true
+              ) ||
               (!chain &&
-                !acceptSurfaceContact(contactFaces(world, cb), hit.proxyB, hit.near, false))
+                !acceptSurfaceContact(
+                  contactFaces(world, cb, undefined, undefined, undefined, edgePass),
+                  hit.proxyB,
+                  hit.near,
+                  false
+                ))
             )
               continue;
             // Keep true intermediate rotational impacts safe, including a

@@ -42,7 +42,7 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { isHalfSpace } from '../collision/half-space';
-import { invalidateTriangleEdges } from '../collision/triangle-edges';
+import { invalidateTriangleEdges, type TriangleEdgePass } from '../collision/triangle-edges';
 import { markQueryBodyDirty, markQueryColliderDirty } from '../collision/query-bvh';
 import { trackPair } from '../collision/pocket';
 import { acceptsBodyTypes, checkedMask } from '../collision/interaction';
@@ -1433,6 +1433,7 @@ function editWakeList(
     sleepers.upsert(h, contactAabb(world, c), treeMask(c.collisionGroups, 'membership'));
   }
   if (!sleepers.size) return wake;
+  const pass: TriangleEdgePass = new Set();
   for (const c of edits.values()) {
     if (ignored(c) || !physical(c)) continue;
     const box = contactAabb(world, c);
@@ -1462,8 +1463,18 @@ function editWakeList(
       const near = proximity(a, b);
       if (
         near.separation <= skin + skinRoundoff(skin) &&
-        acceptSurfaceContact(contactFaces(world, c, other), a, near, true) &&
-        acceptSurfaceContact(contactFaces(world, other, c), b, near, false)
+        acceptSurfaceContact(
+          contactFaces(world, c, other, undefined, undefined, pass),
+          a,
+          near,
+          true
+        ) &&
+        acceptSurfaceContact(
+          contactFaces(world, other, c, undefined, undefined, pass),
+          b,
+          near,
+          false
+        )
       )
         wake.add(other.body);
     }

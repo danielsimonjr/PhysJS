@@ -5,6 +5,7 @@ import {
   resolveTriangleContact,
   triangleFaces,
   type TriangleContactDecision,
+  type TriangleEdgePass,
   type TriangleSurfaceRecord,
 } from './triangle-edges';
 import type { ColliderRecord, World, ColliderHandle } from '@danielsimonjr/physjs-core';
@@ -17,17 +18,19 @@ import { neg } from './vector';
 /** Collider record with any derived compound, voxel or triangle surface data. */
 export type ContactSurfaceRecord = SurfaceRecord & VoxelSurfaces & TriangleSurfaceRecord;
 
-/** Get the faces of a collider for surface contact tests. */
+/** Get the faces of a collider for surface contact tests. Loops over many colliders share a
+ * `pass` so that they check the triangle edge cache against the collider map only once. */
 export function contactFaces(
   world: World,
   c: ColliderRecord,
   other?: ColliderRecord,
   atImpact?: VoxelPoseAtImpact,
-  selected?: ReadonlyMap<ColliderHandle, ColliderRecord>
+  selected?: ReadonlyMap<ColliderHandle, ColliderRecord>,
+  pass?: TriangleEdgePass
 ): ContactSurfaceRecord {
   if (c.fixInternalEdges && !c.sensor) {
     return c.shape.type === 'triangle'
-      ? triangleFaces(world, c, selected)
+      ? triangleFaces(world, c, selected, pass)
       : compoundFaces(world, c, selected);
   }
   return voxelFaces(world, c, other, atImpact, selected);

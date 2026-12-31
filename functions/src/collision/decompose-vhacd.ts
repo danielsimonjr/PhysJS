@@ -674,6 +674,29 @@ export function vhacdMesh(
       bestCut = -1,
       bestCost = Infinity;
 
+    const evaluateCut = (axis: number, cut: number, hullDownsample: number) => {
+      const lo = target.min[axis]!,
+        hi = target.max[axis]!;
+      const span = hi - lo + 1;
+      const left: number[] = [];
+      const right: number[] = [];
+      for (let m = 0; m < target.voxels.length; m++) {
+        const idx = target.voxels[m]!;
+        const coords = decode(idx);
+        if (coords[axis]! < cut) left.push(idx);
+        else right.push(idx);
+      }
+      if (!left.length || !right.length) return Infinity;
+      const hL = hullOfVoxels(Int32Array.from(left), hullDownsample);
+      const hR = hullOfVoxels(Int32Array.from(right), hullDownsample);
+      const vL = left.length * cellVolume;
+      const vR = right.length * cellVolume;
+      const concTerm = (Math.max(0, hL.volume - vL) + Math.max(0, hR.volume - vR)) / rootHullVolume;
+      const balTerm = (options.alpha * Math.abs(vL - vR)) / rootHullVolume;
+      const symTerm = (options.beta * Math.abs(cut - (lo + hi + 1) * 0.5)) / span;
+      return concTerm + balTerm + symTerm;
+    };
+
     for (let axis = 0; axis < 3; axis++) {
       const lo = target.min[axis]!,
         hi = target.max[axis]!;
@@ -685,29 +708,30 @@ export function vhacdMesh(
       cuts.add(mid);
       const sortedCuts = [...cuts].sort((a, b) => a - b);
       for (const cut of sortedCuts) {
-        const left: number[] = [];
-        const right: number[] = [];
-        for (let m = 0; m < target.voxels.length; m++) {
-          const idx = target.voxels[m]!;
-          const coords = decode(idx);
-          if (coords[axis]! < cut) left.push(idx);
-          else right.push(idx);
-        }
-        if (!left.length || !right.length) continue;
-        const hL = hullOfVoxels(Int32Array.from(left), options.convexHullDownsampling);
-        const hR = hullOfVoxels(Int32Array.from(right), options.convexHullDownsampling);
-        const vL = left.length * cellVolume;
-        const vR = right.length * cellVolume;
-        const concTerm = (Math.max(0, hL.volume - vL) + Math.max(0, hR.volume - vR)) / rootHullVolume;
-        const balTerm = (options.alpha * Math.abs(vL - vR)) / rootHullVolume;
-        const symTerm = (options.beta * Math.abs(cut - (lo + hi + 1) * 0.5)) / span;
-        const cost = concTerm + balTerm + symTerm;
+        const cost = evaluateCut(axis, cut, options.convexHullDownsampling);
         if (cost < bestCost) {
           bestCost = cost;
           bestAxis = axis;
           bestCut = cut;
         }
       }
+    }
+
+    // Mamou V-HACD local refinement: search every integer plane within +/- planeDownsampling
+    // around the winning coarse cut using exact (undownsampled) convex hulls.
+    if (bestAxis >= 0 && (options.planeDownsampling > 1 || options.convexHullDownsampling > 1)) {
+      const lo = Math.max(target.min[bestAxis]! + 1, bestCut - options.planeDownsampling);
+      const hi = Math.min(target.max[bestAxis]!, bestCut + options.planeDownsampling);
+      let refinedCut = bestCut;
+      let refinedCost = Infinity;
+      for (let cut = lo; cut <= hi; cut++) {
+        const cost = evaluateCut(bestAxis, cut, 1);
+        if (cost < refinedCost) {
+          refinedCost = cost;
+          refinedCut = cut;
+        }
+      }
+      bestCut = refinedCut;
     }
 
     if (bestAxis < 0) {

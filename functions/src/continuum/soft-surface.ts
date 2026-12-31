@@ -17,6 +17,7 @@ import { colliderPose } from '../collision/pose';
 import { pointProxy, type Proxy } from '../collision/proxy';
 import { motionBounds, rigidMotion, sample } from '../collision/rigid-sweep';
 import { contactFaces, acceptSurfaceContact } from '../collision/surface-contact';
+import type { TriangleEdgePass } from '../collision/triangle-edges';
 import { add, cross, dot, length, scale, sub, unit } from '../collision/vector';
 import { wakeBody } from '../dynamics/sleep';
 import { jointExcludes } from '../joints/joints';
@@ -665,6 +666,7 @@ export function surfaceHits(
   if (!motions.size) return hits;
   const shared = new Map<string, SurfaceHit[]>();
   const sphereSites = new Map<string, Map<number, number>>();
+  const edgePass: TriangleEdgePass = new Set();
   for (const f of facets) {
     const { vertices, start, moves, box } = f;
     const candidates = tree.query(box);
@@ -687,7 +689,8 @@ export function surfaceHits(
         options.recovery?.patchConstraints
       )) {
         const { hit, point, normal, weights, travel } = sample;
-        if (!acceptSurfaceContact(contactFaces(world, c), hit.b, hit.near, false)) continue;
+        const faces = contactFaces(world, c, undefined, undefined, undefined, edgePass);
+        if (!acceptSurfaceContact(faces, hit.b, hit.near, false)) continue;
         if (
           response &&
           c.shape.type === 'sphere' &&

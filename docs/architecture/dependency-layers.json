@@ -2681,6 +2681,13 @@
               "contactFaces",
               "acceptSurfaceContact"
             ]
+          },
+          {
+            "file": "./collision/triangle-edges",
+            "imports": [
+              "TriangleEdgePass"
+            ],
+            "typeOnly": true
           }
         ],
         "workspaceDependencies": [
@@ -16538,6 +16545,13 @@
             ]
           },
           {
+            "file": "./group-masks",
+            "imports": [
+              "FULL_MASK",
+              "groupsEqual"
+            ]
+          },
+          {
             "file": "./interaction",
             "imports": [
               "acceptsBodyTypes"
@@ -16611,7 +16625,6 @@
               "ColliderHandle",
               "BodyHandle",
               "ColliderRecord",
-              "GroupMask",
               "InteractionGroups",
               "World"
             ]
@@ -16619,8 +16632,8 @@
         ],
         "exports": [
           "aabbOverlap",
-          "treeMask",
           "groupsEqual",
+          "treeMask",
           "groupsMatch",
           "poseAabb",
           "colliderAabb",
@@ -16635,7 +16648,6 @@
         ],
         "functions": [
           "treeMask",
-          "groupsEqual",
           "groupsMatch",
           "poseAabb",
           "colliderAabb",
@@ -16994,8 +17006,16 @@
             "file": "./surface-contact",
             "imports": [
               "contactFaces",
-              "acceptSurfaceContact"
+              "acceptSurfaceContact",
+              "resolveSurfaceContact"
             ]
+          },
+          {
+            "file": "./triangle-edges",
+            "imports": [
+              "TriangleEdgePass"
+            ],
+            "typeOnly": true
           },
           {
             "file": "./vector",
@@ -17028,6 +17048,7 @@
             "file": "./narrowphase",
             "imports": [
               "manifoldPoints",
+              "projectedTriangleManifold",
               "proximity",
               "witnessPoint"
             ]
@@ -17421,6 +17442,32 @@
         "functions": [
           "gjk",
           "epa"
+        ]
+      },
+      "functions/src/collision/group-masks.ts": {
+        "description": "group-masks module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "GroupMask",
+              "InteractionGroups"
+            ]
+          }
+        ],
+        "exports": [
+          "FULL_MASK",
+          "groupsEqual"
+        ],
+        "functions": [
+          "groupsEqual"
+        ],
+        "constants": [
+          "FULL_MASK"
         ]
       },
       "functions/src/collision/half-space.ts": {
@@ -17901,7 +17948,8 @@
           "proximity",
           "clip",
           "witnessPoint",
-          "manifoldPoints"
+          "manifoldPoints",
+          "projectedTriangleManifold"
         ],
         "interfaces": [
           "Proximity"
@@ -17910,7 +17958,8 @@
           "proximity",
           "clip",
           "witnessPoint",
-          "manifoldPoints"
+          "manifoldPoints",
+          "projectedTriangleManifold"
         ]
       },
       "functions/src/collision/offset-ray.ts": {
@@ -18482,6 +18531,14 @@
             "imports": [
               "acceptChainContact",
               "acceptChainRay"
+            ]
+          },
+          {
+            "file": "./triangle-edges",
+            "imports": [
+              "acceptTriangleRay",
+              "resolveTriangleContact",
+              "TriangleEdgePass"
             ]
           },
           {
@@ -20076,6 +20133,17 @@
             ]
           },
           {
+            "file": "./triangle-edges",
+            "imports": [
+              "acceptTriangleSensor",
+              "resolveTriangleContact",
+              "triangleFaces",
+              "TriangleContactDecision",
+              "TriangleEdgePass",
+              "TriangleSurfaceRecord"
+            ]
+          },
+          {
             "file": "./chain",
             "imports": [
               "acceptChainContact"
@@ -20122,10 +20190,12 @@
         ],
         "exports": [
           "contactFaces",
+          "resolveSurfaceContact",
           "acceptSurfaceContact"
         ],
         "functions": [
           "contactFaces",
+          "resolveSurfaceContact",
           "acceptSurfaceContact"
         ]
       },
@@ -20336,6 +20406,7 @@
         ],
         "interfaces": [
           "ChainOptions",
+          "TriangleMeshOptions",
           "HeightfieldOptions",
           "Heightfield2dOptions",
           "TriangleMeshBinding"
@@ -20348,6 +20419,89 @@
           "setTerrainGeometry",
           "addTriangleMesh",
           "setTriangleMeshVertices"
+        ]
+      },
+      "functions/src/collision/triangle-edges.ts": {
+        "description": "Shared-edge topology and Voronoi normal filtering for 3D triangle meshes and heightfields.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./group-masks",
+            "imports": [
+              "groupsEqual"
+            ]
+          },
+          {
+            "file": "./narrowphase",
+            "imports": [
+              "Proximity"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./pose",
+            "imports": [
+              "directionToLocal",
+              "directionToWorld",
+              "makePose",
+              "pointToLocal",
+              "pointToWorld"
+            ]
+          },
+          {
+            "file": "./proxy",
+            "imports": [
+              "Proxy"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vector",
+            "imports": [
+              "cross",
+              "dot",
+              "length",
+              "neg",
+              "sub",
+              "unit",
+              "Vec"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "COLLISION_DEFAULTS",
+              "BodyHandle",
+              "ColliderHandle",
+              "ColliderRecord",
+              "NumericInput",
+              "TriangleShape",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "invalidateTriangleEdges",
+          "triangleFaces",
+          "acceptTriangleRay",
+          "acceptTriangleSensor",
+          "resolveTriangleContact"
+        ],
+        "interfaces": [
+          "TriangleBlockedEdge",
+          "TriangleEdgeNeighbor",
+          "TriangleEdgeData"
+        ],
+        "functions": [
+          "invalidateTriangleEdges",
+          "triangleFaces",
+          "acceptTriangleRay",
+          "acceptTriangleSensor",
+          "resolveTriangleContact"
         ]
       },
       "functions/src/collision/vector.ts": {
@@ -32194,6 +32348,13 @@
               "contactFaces",
               "acceptSurfaceContact"
             ]
+          },
+          {
+            "file": "../collision/triangle-edges",
+            "imports": [
+              "TriangleEdgePass"
+            ],
+            "typeOnly": true
           },
           {
             "file": "../collision/vector",
@@ -44118,6 +44279,13 @@
             ]
           },
           {
+            "file": "../collision/triangle-edges",
+            "imports": [
+              "invalidateTriangleEdges",
+              "TriangleEdgePass"
+            ]
+          },
+          {
             "file": "../collision/query-bvh",
             "imports": [
               "markQueryBodyDirty",
@@ -44503,6 +44671,13 @@
               "contactFaces",
               "acceptSurfaceContact"
             ]
+          },
+          {
+            "file": "../collision/triangle-edges",
+            "imports": [
+              "TriangleEdgePass"
+            ],
+            "typeOnly": true
           },
           {
             "file": "../collision/skin",
@@ -46863,6 +47038,7 @@
         "functions/src/collision/decomposition.ts",
         "functions/src/collision/dynamic-tree.ts",
         "functions/src/collision/gjk.ts",
+        "functions/src/collision/group-masks.ts",
         "functions/src/collision/half-space.ts",
         "functions/src/collision/hull.ts",
         "functions/src/collision/interaction.ts",
@@ -46903,6 +47079,7 @@
         "functions/src/collision/sweep-target.ts",
         "functions/src/collision/sweep.ts",
         "functions/src/collision/terrain.ts",
+        "functions/src/collision/triangle-edges.ts",
         "functions/src/collision/vector.ts",
         "functions/src/collision/voxel-contact.ts",
         "functions/src/collision/voxel-patch.ts"

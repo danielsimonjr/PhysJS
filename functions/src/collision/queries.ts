@@ -38,6 +38,7 @@ import { validateShape } from './shapes';
 import { contactFaces, acceptSurfaceContact } from './surface-contact';
 import { hasVoxelLinks } from './voxel-contact';
 import { acceptChainContact, acceptChainRay } from './chain';
+import { acceptTriangleRay, resolveTriangleContact, type TriangleEdgePass } from './triangle-edges';
 import { sweep } from './sweep';
 import { rigidMotion, castMotion, rigidSweep } from './rigid-sweep';
 import { sweepTarget } from './sweep-target';
@@ -62,6 +63,7 @@ export type { QueryFilter } from './query-filter';
 interface NeighbourCache {
   readonly byBody: Map<BodyHandle, ReadonlyMap<ColliderHandle, ColliderRecord>>;
   full?: ReadonlyMap<ColliderHandle, ColliderRecord>;
+  readonly pass: TriangleEdgePass;
 }
 
 // A filtered-out neighbour must not obscure an otherwise exposed face.
@@ -175,7 +177,8 @@ export function raycast(
     if (
       !result ||
       (filter?.skipInitial && result.hit.distance === 0) ||
-      !acceptChainRay(collider, result.localNormal)
+      !acceptChainRay(collider, result.localNormal) ||
+      !acceptTriangleRay(collider, result.localNormal)
     )
       return;
     const { distance } = result.hit;
@@ -196,7 +199,8 @@ export function raycast(
       if (
         !result ||
         (filter?.skipInitial && result.hit.distance === 0) ||
-        !acceptChainRay(collider, result.localNormal)
+        !acceptChainRay(collider, result.localNormal) ||
+        !acceptTriangleRay(collider, result.localNormal)
       )
         continue;
       const { distance } = result.hit;
@@ -333,7 +337,8 @@ function scanRay(
       if (
         !result ||
         (filter?.skipInitial && result.hit.distance === 0) ||
-        !acceptChainRay(collider, result.localNormal)
+        !acceptChainRay(collider, result.localNormal) ||
+        !acceptTriangleRay(collider, result.localNormal)
       )
         continue;
       const clip = emit({ collider: handle, body: collider.body, ...result.hit }, span);
@@ -360,7 +365,8 @@ function scanRay(
     if (
       !result ||
       (filter?.skipInitial && result.hit.distance === 0) ||
-      !acceptChainRay(collider, result.localNormal)
+      !acceptChainRay(collider, result.localNormal) ||
+      !acceptTriangleRay(collider, result.localNormal)
     )
       continue;
     const clip = emit({ collider: handle, body: collider.body, ...result.hit }, span);
@@ -424,7 +430,10 @@ function* touching(
       if (
         near.separation <= 0 &&
         ((probe.core === 'point' && probe.radius === 0) ||
-          acceptChainContact(collider, target, near, false))
+          (acceptChainContact(collider, target, near, false) &&
+            (!collider.oneSided ||
+              collider.shape.type !== 'triangle' ||
+              resolveTriangleContact(collider, target, near, false, false).action === 'accept')))
       )
         yield entry;
     }
@@ -447,7 +456,10 @@ function* touching(
     if (
       near.separation <= 0 &&
       ((probe.core === 'point' && probe.radius === 0) ||
-        acceptChainContact(collider, target, near, false))
+        (acceptChainContact(collider, target, near, false) &&
+          (!collider.oneSided ||
+            collider.shape.type !== 'triangle' ||
+            resolveTriangleContact(collider, target, near, false, false).action === 'accept')))
     )
       yield [handle, collider] as const;
   }
@@ -579,7 +591,7 @@ function* moverContacts(
   margin: number
 ) {
   const flags = prepareFilter(options);
-  const neighbours: NeighbourCache = { byBody: new Map() };
+  const neighbours: NeighbourCache = { byBody: new Map(), pass: new Set() };
   if (useLinearQuery(world) || !isFiniteAabb(box)) {
     for (const [collider, c] of candidates(world, options)) {
       if (!aabbOverlap(box, colliderAabb(world, c))) continue;
@@ -593,7 +605,8 @@ function* moverContacts(
             c,
             undefined,
             undefined,
-            resolveNeighbours(world, undefined, c, options, flags, neighbours)
+            resolveNeighbours(world, undefined, c, options, flags, neighbours),
+            neighbours.pass
           ),
           target,
           near,
@@ -622,7 +635,8 @@ function* moverContacts(
           c,
           undefined,
           undefined,
-          resolveNeighbours(world, bvh, c, options, flags, neighbours)
+          resolveNeighbours(world, bvh, c, options, flags, neighbours),
+          neighbours.pass
         ),
         target,
         near,
@@ -1136,7 +1150,7 @@ function scanShapes(
   const flags = prepareFilter(options);
   let best: ShapeCastHit | undefined;
   let limit = maxFraction;
-  const neighbours: NeighbourCache = { byBody: new Map() };
+  const neighbours: NeighbourCache = { byBody: new Map(), pass: new Set() };
   let stopped = false;
 
   function testCandidate(handle: ColliderHandle, c: ColliderRecord, bvh: LiveQueryBvh | undefined) {
@@ -1164,13 +1178,17 @@ function scanShapes(
               c,
               undefined,
               undefined,
-              resolveNeighbours(world, bvh, c, options, flags, neighbours)
+              resolveNeighbours(world, bvh, c, options, flags, neighbours),
+              neighbours.pass
             ),
             hit.proxyB,
             hit.near,
             false
           )
-        : !acceptChainContact(c, hit.proxyB, hit.near, false)
+        : !acceptChainContact(c, hit.proxyB, hit.near, false) ||
+          (c.oneSided &&
+            c.shape.type === 'triangle' &&
+            resolveTriangleContact(c, hit.proxyB, hit.near, false, false).action !== 'accept')
     )
       return;
     const { near, fraction, closing } = hit;

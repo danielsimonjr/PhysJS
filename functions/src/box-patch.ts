@@ -17,6 +17,8 @@ import {
   type ContactManifold,
   type ContactPoint,
   type ConvexPolyhedronShape,
+  type RoundedBoxShape,
+  type RoundedConvexPolyhedronShape,
   type World,
 } from '@danielsimonjr/physjs-core';
 import { checkedContactMaterial, type BoxSeparation } from './box-recycle';
@@ -164,13 +166,23 @@ interface Cluster {
   points: Point[];
 }
 
-type Hull = ConvexPolyhedronShape | BoxShape;
+type Hull = ConvexPolyhedronShape | BoxShape | RoundedConvexPolyhedronShape | RoundedBoxShape;
 function isHull(s: ColliderRecord['shape']): s is Hull {
-  return s.type === 'convexPolyhedron' || s.type === 'box';
+  return (
+    s.type === 'convexPolyhedron' ||
+    s.type === 'box' ||
+    s.type === 'roundedConvexPolyhedron' ||
+    s.type === 'roundedBox'
+  );
+}
+
+function hullRadius(s: Hull): number {
+  return s.type === 'roundedBox' || s.type === 'roundedConvexPolyhedron' ? s.borderRadius : 0;
 }
 
 function hullVertices(s: Hull) {
-  if (s.type === 'convexPolyhedron') return s.vertices.map((p) => Array.from(p));
+  if (s.type === 'convexPolyhedron' || s.type === 'roundedConvexPolyhedron')
+    return s.vertices.map((p) => Array.from(p));
   const [x, y, z] = [s.halfExtents[0]!, s.halfExtents[1]!, s.halfExtents[2]!];
   return [z, -z].flatMap((h) => [
     [x, y, h],
@@ -276,6 +288,7 @@ function incidentPoints(
   if (live && isHull(solid.shape) && alignment > 0.5 && alignment < 0.996) {
     const plane = incidentFace(solid.shape, directionToLocal(pose, scale(normal, -1)), 0.999999);
     if (!plane) return points;
+    const radius = hullRadius(solid.shape);
     const ref = plane.polygon.map((p) => pointToWorld(pose, p));
     let poly = triangle.map((p) => [...p]);
     for (let i = 0; i < ref.length && poly.length; i++) {
@@ -283,7 +296,7 @@ function incidentPoints(
       poly = clip(poly, a, cross(sub(ref[(i + 1) % ref.length]!, a), normal));
     }
     const clipped = poly.map((q): ContactPoint => {
-      const overlap = dot(normal, sub(q, ref[0]!));
+      const overlap = dot(normal, sub(q, ref[0]!)) + radius;
       const p = sub(q, scale(normal, overlap * 0.5));
       return { position: [p[0]!, p[1]!, p[2]!], depth: skin + overlap };
     });
@@ -296,6 +309,7 @@ function incidentPoints(
     live ? 0.5 : 0.996
   );
   if (!incident) return points;
+  const radius = hullRadius(solid.shape);
   let polygon = incident.polygon.map((p) => pointToWorld(pose, p));
   const corners = new Set(polygon);
   for (let i = 0; i < 3 && polygon.length; i++) {
@@ -305,9 +319,10 @@ function incidentPoints(
   }
   const candidates: ContactPoint[] = [];
   for (const q of polygon) {
-    const depth = dot(winding, sub(triangle[0]!, q)) + skin;
+    const depth = dot(winding, sub(triangle[0]!, q)) + radius + skin;
     if (!live && depth < -margin) continue;
-    const point: ContactPoint = { position: [q[0]!, q[1]!, q[2]!], depth };
+    const pos = radius > 0 ? sub(q, scale(winding, radius)) : q;
+    const point: ContactPoint = { position: [pos[0]!, pos[1]!, pos[2]!], depth };
     candidates.push(point);
     if (corners.has(q)) vertices.add(point);
   }
@@ -402,7 +417,7 @@ function recycle(
 
 function extendSolid(extent: number[], solid: ColliderRecord) {
   const shape = solid.shape;
-  if (isHull(shape)) extend(extent, solid, geometryOf(shape).corners);
+  if (isHull(shape)) extend(extent, solid, geometryOf(shape).corners, hullRadius(shape));
   else if (shape.type === 'sphere') extend(extent, solid, [[0, 0, 0]], shape.radius);
   else if (shape.type === 'capsule')
     extend(
@@ -826,14 +841,66 @@ function patchMixer(
   recycleSolids = false,
   orderedJoints = false,
   separation?: BoxSeparation,
-  meshMix?: ReturnType<typeof meshCallbacks>
+  meshMix?: ReturnType<typeof meshCallbacks>,
+  liveMix?: {
+    readonly friction?: Box3DMixCallback;
+    readonly restitution?: Box3DMixCallback;
+  }
 ) {
+  const sampleLiveMix = (
+    left: ColliderRecord,
+    right: ColliderRecord,
+    fallbackFriction: number,
+    fallbackRestitution: number,
+    override?: ContactMaterial
+  ) => {
+    const ia = left.userMaterialId ?? 0;
+    const ib = right.userMaterialId ?? 0;
+    const f =
+      override?.friction ??
+      (liveMix?.friction
+        ? liveMix.friction(left.friction, ia, right.friction, ib)
+        : fallbackFriction);
+    const r =
+      override?.restitution ??
+      (liveMix?.restitution
+        ? liveMix.restitution(left.restitution, ia, right.restitution, ib)
+        : fallbackRestitution);
+    if (!VALUE_RULES.nonNegative.test(f))
+      throw new RangeError('invalid contact coefficient friction');
+    if (!VALUE_RULES.unitInterval.test(r))
+      throw new RangeError('invalid contact coefficient restitution');
+    return { friction: f, restitution: r };
+  };
+  const applyLivePairMix = (
+    contact: ContactManifold,
+    left: ColliderRecord,
+    right: ColliderRecord,
+    overrides: Map<ContactManifold, ContactMaterial>
+  ) => {
+    if (!liveMix) return;
+    const material = overrides.get(contact) ?? {};
+    if (material.friction !== undefined && material.restitution !== undefined) return;
+    const mixed = sampleLiveMix(
+      left,
+      right,
+      contactCoefficient(worldRef!, contact, 'friction', material),
+      contactCoefficient(worldRef!, contact, 'restitution', material),
+      material
+    );
+    if (liveMix.friction && material.friction === undefined) material.friction = mixed.friction;
+    if (liveMix.restitution && material.restitution === undefined)
+      material.restitution = mixed.restitution;
+    overrides.set(contact, material);
+  };
+  let worldRef: World | undefined;
   return (
     world: World,
     contacts: readonly ContactManifold[],
     overrides: Map<ContactManifold, ContactMaterial>,
     solve = true
   ) => {
+    worldRef = world;
     if (live && (world.dims !== 3 || !solve))
       throw new RangeError('expected a live 3D sequential contact response');
     const patches = new Map<string, Face[]>();
@@ -916,14 +983,21 @@ function patchMixer(
           interleave: true,
         };
         overrides.set(contact, material);
+        applyLivePairMix(contact, left, right, overrides);
         continue;
       }
       const sign = left.shape.type === 'triangle' ? 1 : -1;
-      if ((left.shape.type === 'triangle') === (right.shape.type === 'triangle')) continue;
+      if ((left.shape.type === 'triangle') === (right.shape.type === 'triangle')) {
+        applyLivePairMix(contact, left, right, overrides);
+        continue;
+      }
       const mesh = sign === 1 ? a : b;
       const solid = sign === 1 ? right : left;
       const groupId = owner(mesh);
-      if (groupId === undefined) continue;
+      if (groupId === undefined) {
+        applyLivePairMix(contact, left, right, overrides);
+        continue;
+      }
       const key = groupId + ':' + (sign === 1 ? b : a);
       const material = overrides.get(contact) ?? {};
       // Only the opposing solid contributes rolling resistance. Mesh contacts
@@ -1000,7 +1074,7 @@ function patchMixer(
         ? samples(world, active, solve, live, eligible ? cache : undefined, extent, admitted)
         : [];
       if (solve) retain(group, clusters, overrides, live, !!(movingGroups || slot), 'mesh:' + key);
-      if ((uniform && !meshMix && !slot) || !clusters.length) continue;
+      if ((uniform && !meshMix && !liveMix && !slot) || !clusters.length) continue;
       const points = clusters.flatMap((group) => group.points);
       // Box3D 0.1.0 b3CollideTask transports the complete patch without
       // re-sampling either material until a new clip is necessary.
@@ -1026,7 +1100,19 @@ function patchMixer(
       const belt = [0, 0, 0];
       for (const [index, { face }] of points.entries()) {
         const count = index + 1;
-        const surface = meshMix?.sample(world, face) ?? face;
+        const surface = meshMix
+          ? meshMix.sample(world, face)
+          : liveMix
+            ? sampleLiveMix(
+                world.colliders.byHandle.get(face.mesh)!,
+                world.colliders.byHandle.get(
+                  face.sign === 1 ? face.contact.colliderB : face.contact.colliderA
+                )!,
+                face.friction,
+                face.restitution,
+                overrides.get(face.contact)
+              )
+            : face;
         friction = mean(friction, surface.friction, count);
         restitution = mean(restitution, surface.restitution, count);
         for (let i = 0; i < 3; i++) belt[i] = mean(belt[i]!, face.sign * face.belt[i]!, count);
@@ -1102,7 +1188,7 @@ function hullContact(
   const fixed = getBodyType(world, contact.bodyA) !== 'dynamic';
   function polygon(hull: Hull, face: HullFace, incident: boolean) {
     const points = face.polygon;
-    if (!features || hull.type !== 'box') return points;
+    if (!features || (hull.type !== 'box' && hull.type !== 'roundedBox')) return points;
     // With the box corners in hullVertices order, the public Box3D
     // half-edge winding starts here. An incident polygon starts one
     // vertex later, at the end of the first edge.
@@ -1123,20 +1209,25 @@ function hullContact(
     const p = reference[i]!;
     poly = clip(poly, p, cross(normal, sub(reference[(i + 1) % reference.length]!, p)));
   }
+  const rA = hullRadius(first),
+    rB = hullRadius(second);
+  const radius = rA + rB;
+  const rInc = fixed ? rB : rA;
   const skin = (a.contactSkin ?? 0) + (b.contactSkin ?? 0);
   const margin = world.solver.options?.contactMargin ?? SOLVER_DEFAULTS.contactMargin;
   const [u, v] = tangents(normal);
   const points: (Sample & { point: ContactPoint })[] = [];
   for (const q of poly) {
     const d = sub(q, reference[0]!);
-    const gap = dot(normal, d);
+    const coreGap = dot(normal, d);
+    const gap = coreGap - radius;
     if (gap > margin + skin) continue;
-    const p = sub(q, scale(normal, gap * 0.5));
+    const p = sub(q, scale(normal, rInc + gap * 0.5));
     if (points.some((x) => length(sub(x.point.position, p)) < 1e-8)) continue;
     const depth = skin - gap;
     const point: ContactPoint = { position: [p[0]!, p[1]!, p[2]!], depth };
     if (features) {
-      const projected = sub(q, scale(normal, gap));
+      const projected = sub(q, scale(normal, coreGap));
       const key = clipFeature(reference, incident, projected, q);
       if (key) {
         const ref = geometryOf(first).faces.indexOf(fa),
@@ -1160,6 +1251,14 @@ function hullContact(
   };
 }
 
+/** Custom friction or restitution mixer for live `box3DContactHooks` pairs and mesh patches. */
+export type Box3DMixCallback = (
+  valueA: number,
+  materialIdA: number,
+  valueB: number,
+  materialIdB: number
+) => number;
+
 /** Live Box3D rigid contact controls. A mesh is one group of triangle handles. */
 export interface Box3DContactOptions {
   /** Internal solves per discrete contact update. Default one. */
@@ -1179,6 +1278,10 @@ export interface Box3DContactOptions {
   readonly oneSided?: boolean;
   /** Resolve shared sphere features and near-flat lateral edge contacts. Default true. */
   readonly identifyEdges?: boolean;
+  /** Custom friction mixing callback receiving both coefficients and `userMaterialId`s. */
+  readonly frictionCallback?: Box3DMixCallback;
+  /** Custom restitution mixing callback receiving both coefficients and `userMaterialId`s. */
+  readonly restitutionCallback?: Box3DMixCallback;
   /** Normal spring frequency in Hz. Default 30. */
   readonly hertz?: number;
   /** Normal damping ratio. Default 10. */
@@ -1239,6 +1342,20 @@ export function box3DContactHooks(world: World, options: Box3DContactOptions = {
     throw new TypeError('expected a boolean solid recycling setting');
   if (options.oneSided !== undefined && typeof options.oneSided !== 'boolean')
     throw new TypeError('expected a boolean one-sided setting');
+  if (options.frictionCallback !== undefined && typeof options.frictionCallback !== 'function')
+    throw new TypeError('expected a function frictionCallback');
+  if (
+    options.restitutionCallback !== undefined &&
+    typeof options.restitutionCallback !== 'function'
+  )
+    throw new TypeError('expected a function restitutionCallback');
+  const liveMix =
+    options.frictionCallback || options.restitutionCallback
+      ? {
+          ...(options.frictionCallback && { friction: options.frictionCallback }),
+          ...(options.restitutionCallback && { restitution: options.restitutionCallback }),
+        }
+      : undefined;
   const parts = new Map(meshes.map((list, i) => [BigInt(i), list]));
   return {
     contactResponse,
@@ -1253,7 +1370,10 @@ export function box3DContactHooks(world: World, options: Box3DContactOptions = {
       options.oneSided ?? false,
       movingGroups,
       options.recycleSolids,
-      options.orderedJoints
+      options.orderedJoints,
+      undefined,
+      undefined,
+      liveMix
     ),
   };
 }

@@ -50,7 +50,7 @@ The codebase is organized into the following modules:
 - **functions/joints**: 17 files
 - **functions/multibody**: 20 files
 - **functions/ros2**: 11 files
-- **functions/world**: 23 files
+- **functions/world**: 24 files
 
 ---
 
@@ -147,7 +147,7 @@ The codebase is organized into the following modules:
 | `./config` | `COLLISION_DEFAULTS, SOLVER_DEFAULTS, SUPPORTED_DIMS, WORLD_DEFAULTS` | Re-export |
 | `./config` | `CollisionDefaults, SolverDefaults, SupportedDims, WorldDefaults` | Re-export (type-only) |
 | `./types/body` | `BodyDescriptor, BodyHandle` | Re-export (type-only) |
-| `./types/collider` | `ColliderDescriptor, ColliderMassProperties, ContactEventThresholds, ColliderHandle, ColliderRecord, ChainCornerPolicy, ChainHandle, ChainRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings, InteractionGroups, MaterialRules, ColliderStore` | Re-export (type-only) |
+| `./types/collider` | `ColliderDescriptor, ColliderMassProperties, ContactEventThresholds, ColliderHandle, ColliderRecord, ChainCornerPolicy, ChainHandle, ChainRecord, HeightfieldHandle, HeightfieldMaterial, HeightfieldRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings, GroupMask, InteractionGroups, MaterialRules, ColliderStore` | Re-export (type-only) |
 | `./types/collision` | `Aabb, BroadphaseState, ContactManifold, ContactPoint, RayHit` | Re-export (type-only) |
 | `./types/events` | `BodyEvent, PairEvent, ContactForceEvent, HitEvent, PhysicsEvent` | Re-export (type-only) |
 | `./types/solver` | `BodySolverOptions, CachedImpulse, CachedManifold, ContactSimplex, ContactSimplexState, SolverState, TouchingPair` | Re-export (type-only) |
@@ -171,14 +171,15 @@ The codebase is organized into the following modules:
   VALUE_RULES, ValueRule, ValueRuleRecord, COLLISION_DEFAULTS, SOLVER_DEFAULTS, SUPPORTED_DIMS,
   WORLD_DEFAULTS, CollisionDefaults, SolverDefaults, SupportedDims, WorldDefaults, BodyDescriptor,
   BodyHandle, ColliderDescriptor, ColliderMassProperties, ContactEventThresholds, ColliderHandle,
-  ColliderRecord, ChainCornerPolicy, ChainHandle, ChainRecord, VoxelBlock, VoxelGridHandle,
-  VoxelGridRecord, VoxelSettings, InteractionGroups, MaterialRules, ColliderStore, Aabb,
-  BroadphaseState, ContactManifold, ContactPoint, RayHit, BodyEvent, PairEvent, ContactForceEvent,
-  HitEvent, PhysicsEvent, BodySolverOptions, CachedImpulse, CachedManifold, ContactSimplex,
-  ContactSimplexState, SolverState, TouchingPair, JointAxisControl, JointAxisControls, JointAxisMotor,
-  JointDescriptor, JointHandle, JointRecord, PlanetaryRecord, ClutchRecord, TorqueConverterRecord,
-  ShaftEngineRecord, ShaftGearboxRecord, JointStore, NumericInput, NumericOutput, BoxShape,
-  RoundedBoxShape, RoundedRectangleShape, RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape,
+  ColliderRecord, ChainCornerPolicy, ChainHandle, ChainRecord, HeightfieldHandle, HeightfieldMaterial,
+  HeightfieldRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings, GroupMask,
+  InteractionGroups, MaterialRules, ColliderStore, Aabb, BroadphaseState, ContactManifold,
+  ContactPoint, RayHit, BodyEvent, PairEvent, ContactForceEvent, HitEvent, PhysicsEvent,
+  BodySolverOptions, CachedImpulse, CachedManifold, ContactSimplex, ContactSimplexState, SolverState,
+  TouchingPair, JointAxisControl, JointAxisControls, JointAxisMotor, JointDescriptor, JointHandle,
+  JointRecord, PlanetaryRecord, ClutchRecord, TorqueConverterRecord, ShaftEngineRecord,
+  ShaftGearboxRecord, JointStore, NumericInput, NumericOutput, BoxShape, RoundedBoxShape,
+  RoundedRectangleShape, RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape,
   RoundedTriangleShape, RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape,
   Segment2dShape, HalfSpaceShape, HalfSpace2dShape, TriangleShape, Capsule2dShape, CapsuleShape,
   CircleShape, PolygonShape, RectangleShape, ShapeDescriptor, SphereShape, BodyStore, World,
@@ -360,7 +361,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `core/src/types/collider.ts` - Type definitions (9 interfaces, 6 type aliases)
+### `core/src/types/collider.ts` - Two-way collision or solver filter. Each mask may be an unsigned 32-bit `number`
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -375,10 +376,16 @@ The codebase is organized into the following modules:
 
   ```text
   ChainRecord, InteractionGroups, ContactEventThresholds, ColliderMassProperties, ColliderDescriptor,
-  VoxelGridRecord, VoxelBlock, ColliderRecord, ColliderStore
+  HeightfieldRecord, VoxelGridRecord, VoxelBlock, ColliderRecord, ColliderStore
   ```
 
-- Types: `ColliderHandle`, `ChainHandle`, `ChainCornerPolicy`, `MaterialRules`, `VoxelGridHandle`, `VoxelSettings`
+- Types:
+
+  ```text
+  ColliderHandle, ChainHandle, ChainCornerPolicy, GroupMask, MaterialRules, VoxelGridHandle,
+  HeightfieldHandle, HeightfieldMaterial, VoxelSettings
+  ```
+
 
 ---
 
@@ -930,6 +937,7 @@ The codebase is organized into the following modules:
 | File | Imports | Type |
 |------|---------|------|
 | `./collision/queries` | `QueryFilter` | Import (type-only) |
+| `./collision/broadphase` | `groupsEqual` | Import |
 | `./world/colliders` | `setCollisionGroups` | Import |
 | `./box-recording` | `Payload` | Import (type-only) |
 
@@ -1238,7 +1246,7 @@ The codebase is organized into the following modules:
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `SOLVER_DEFAULTS, VALUE_RULES, BodyHandle, BoxShape, CachedImpulse, ColliderRecord, ColliderHandle, ContactManifold, ContactPoint, ConvexPolyhedronShape, World` |
+| `@danielsimonjr/physjs-core` | `SOLVER_DEFAULTS, VALUE_RULES, BodyHandle, BoxShape, CachedImpulse, ColliderRecord, ColliderHandle, ContactManifold, ContactPoint, ConvexPolyhedronShape, RoundedBoxShape, RoundedConvexPolyhedronShape, World` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -1260,6 +1268,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Interfaces: `Face`, `Box3DContactOptions`
+- Types: `Box3DMixCallback`
 - Functions: `meshCallbacks`, `boxPatchMixer`, `box3DContactHooks`
 - Constants: `meshRestOffset`
 
@@ -1636,6 +1645,7 @@ The codebase is organized into the following modules:
 | File | Imports | Type |
 |------|---------|------|
 | `./dynamics/solver` | `pairKey` | Import |
+| `./collision/broadphase` | `groupsEqual` | Import |
 | `./box-chain-slots` | `initialShapeSlots` | Import |
 | `./box-islands` | `BoxIslandState` | Import (type-only) |
 | `./box-sensors` | `BoxSensorState, BoxSweepState` | Import (type-only) |
@@ -2038,7 +2048,7 @@ The codebase is organized into the following modules:
 | Package | Import |
 |---------|--------|
 | `@danielsimonjr/physjs-core` | `ActiveCollisionTypes, ActiveEvents, ActiveHooks, SolverFlags, QueryFilterFlags, BODY_FIELDS, BODY_TYPES, COLLISION_CORES, COLLISION_DEFAULTS, EVENT_TYPES, INTEGRATOR_CATALOG, JOINT_TYPES, JointAxesMask, COMBINE_RULES, MATERIAL_FIELDS, PACKAGE_NAME, SHAPES, SOLVER_DEFAULTS, SUPPORTED_DIMS, VALUE_RULES, VERSION, WORLD_DEFAULTS` |
-| `@danielsimonjr/physjs-core` | `Aabb, BodyDescriptor, BodySolverOptions, BodyEvent, BodyHandle, BodyTypeName, BoxShape, RoundedBoxShape, RoundedRectangleShape, RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape, RoundedTriangleShape, RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape, Segment2dShape, HalfSpaceShape, HalfSpace2dShape, TriangleShape, CapsuleShape, Capsule2dShape, CircleShape, RectangleShape, PolygonShape, ShapeType, CombineRule, MaterialRules, MaterialFieldName, ColliderDescriptor, ColliderMassProperties, ContactEventThresholds, ColliderHandle, ColliderRecord, ChainCornerPolicy, ChainHandle, ChainRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings, InteractionGroups, CollisionCoreName, CollisionDefaults, ContactManifold, ContactPoint, IntegratorName, JointAxis, JointAxisControl, JointAxisControls, JointAxisMotor, JointDescriptor, JointHandle, JointRecord, JointTypeName, NumericInput, NumericOutput, PairEvent, ContactForceEvent, HitEvent, PhysicsEvent, RayHit, ShapeDescriptor, SolverDefaults, SphereShape, World, WorldOptions` |
+| `@danielsimonjr/physjs-core` | `Aabb, BodyDescriptor, BodySolverOptions, BodyEvent, BodyHandle, BodyTypeName, BoxShape, RoundedBoxShape, RoundedRectangleShape, RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape, RoundedTriangleShape, RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape, Segment2dShape, HalfSpaceShape, HalfSpace2dShape, TriangleShape, CapsuleShape, Capsule2dShape, CircleShape, RectangleShape, PolygonShape, ShapeType, CombineRule, MaterialRules, MaterialFieldName, ColliderDescriptor, ColliderMassProperties, ContactEventThresholds, ColliderHandle, ColliderRecord, ChainCornerPolicy, ChainHandle, ChainRecord, HeightfieldHandle, HeightfieldMaterial, HeightfieldRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings, GroupMask, InteractionGroups, CollisionCoreName, CollisionDefaults, ContactManifold, ContactPoint, IntegratorName, JointAxis, JointAxisControl, JointAxisControls, JointAxisMotor, JointDescriptor, JointHandle, JointRecord, JointTypeName, NumericInput, NumericOutput, PairEvent, ContactForceEvent, HitEvent, PhysicsEvent, RayHit, ShapeDescriptor, SolverDefaults, SphereShape, World, WorldOptions` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -2096,6 +2106,7 @@ The codebase is organized into the following modules:
 | `./collision/terrain` | `*` | Re-export |
 | `./collision/decomposition` | `*` | Re-export |
 | `./world/chains` | `*` | Re-export |
+| `./world/heightfields` | `*` | Re-export |
 | `./world/voxels` | `*` | Re-export |
 | `./diagnostics` | `*` | Re-export |
 | `./vehicle` | `*` | Re-export |
@@ -2140,7 +2151,7 @@ The codebase is organized into the following modules:
 | `./box-sensors` | `BoxSensorEvent, BoxSensorState, BoxSweepState` | Re-export (type-only) |
 | `./box-world` | `BoxWorldSettings` | Re-export (type-only) |
 | `./dynamics/box-planar` | `box2DContactHooks, box2DJointEvents, box3DJointEvents, Box3DJointEvent, Box3DJointThreshold, Box2DContactOptions, Box2DJointEvent, Box2DJointThreshold` | Re-export |
-| `./box-patch` | `box3DContactHooks, Box3DContactOptions` | Re-export |
+| `./box-patch` | `box3DContactHooks, Box3DContactOptions, Box3DMixCallback` | Re-export |
 | `./dynamics/contact-response` | `ContactResponse` | Re-export (type-only) |
 | `./dynamics/nsc` | `NscContactOptions, NscJointOptions` | Re-export (type-only) |
 | `./box-queries` | `BoxQuery` | Re-export (type-only) |
@@ -2176,14 +2187,15 @@ The codebase is organized into the following modules:
   HalfSpaceShape, HalfSpace2dShape, TriangleShape, CapsuleShape, Capsule2dShape, CircleShape,
   RectangleShape, PolygonShape, ShapeType, CombineRule, MaterialRules, MaterialFieldName,
   ColliderDescriptor, ColliderMassProperties, ContactEventThresholds, ColliderHandle, ColliderRecord,
-  ChainCornerPolicy, ChainHandle, ChainRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord,
-  VoxelSettings, InteractionGroups, CollisionCoreName, CollisionDefaults, ContactManifold,
-  ContactPoint, IntegratorName, JointAxis, JointAxisControl, JointAxisControls, JointAxisMotor,
-  JointDescriptor, JointHandle, JointRecord, JointTypeName, NumericInput, NumericOutput, PairEvent,
-  ContactForceEvent, HitEvent, PhysicsEvent, RayHit, ShapeDescriptor, SolverDefaults, SphereShape,
-  World, WorldOptions, * from ./collision/dynamic-tree, colliderAabb, resetBroadphaseTree,
-  findContacts, ContactOptions, createContactSimplexCache, getContactSimplexStats,
-  setContactSimplexCaching, isContactSimplexCachingEnabled, ContactSimplexStats, ContactSimplexCache,
+  ChainCornerPolicy, ChainHandle, ChainRecord, HeightfieldHandle, HeightfieldMaterial,
+  HeightfieldRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings, GroupMask,
+  InteractionGroups, CollisionCoreName, CollisionDefaults, ContactManifold, ContactPoint,
+  IntegratorName, JointAxis, JointAxisControl, JointAxisControls, JointAxisMotor, JointDescriptor,
+  JointHandle, JointRecord, JointTypeName, NumericInput, NumericOutput, PairEvent, ContactForceEvent,
+  HitEvent, PhysicsEvent, RayHit, ShapeDescriptor, SolverDefaults, SphereShape, World, WorldOptions,
+  * from ./collision/dynamic-tree, colliderAabb, resetBroadphaseTree, findContacts, ContactOptions,
+  createContactSimplexCache, getContactSimplexStats, setContactSimplexCaching,
+  isContactSimplexCachingEnabled, ContactSimplexStats, ContactSimplexCache,
   * from ./collision/queries, * from ./collision/shape-pair, solvePlanes, clipVector, CollisionPlane,
   SolvedPlane, PlaneSolverResult, roundedPolygon, roundedTriangle, roundedConvexHull, validateShape,
   applyForce, applyTorque, setPersistentLoad, addPersistentLoad, clearPersistentLoad,
@@ -2222,21 +2234,21 @@ The codebase is organized into the following modules:
   ColliderShapeEdit, setColliderMaterial, getColliderContactSkin, setColliderContactSkin,
   setColliderEventThresholds, setSurfaceVelocity, setMaterialRules, setDensity, getAdditionalMass,
   setAdditionalMass, setColliderMass, * from ./collision/terrain, * from ./collision/decomposition,
-  * from ./world/chains, * from ./world/voxels, * from ./diagnostics, * from ./vehicle,
-  * from ./shell-tire, setJointServo, setWheelSteering, * from ./instruments, enuToGeodetic,
-  geodeticToEnu, readGnss, readMagnetometer, GnssReference, GnssSample, MagnetometerSample,
-  * from ./geomagnetic, * from ./acquisition, * from ./urdf, createQueryIndex, QueryIndex,
-  * from ./multibody, SphericalDrive, SphericalLimits, SteeringDrive, JointSpring, MotorDrive,
-  solveIslandJob, IslandJob, IslandResult, * from ./world/parallel, * from ./soil, * from ./tracks,
-  * from ./hydraulics, * from ./hydraulic-step, pac02NormalForce, pac89NormalForce, tmeasyNormalForce,
-  tmsimpleNormalForce, TMeasyCurve, TMeasyModel, TMsimpleCurve, TMsimpleModel, loadFialaTireJson,
-  chronoFialaNormalForce, ChronoFialaModel, loadPac02Tir, Pac02TirOptions, pac02RelaxationLengths,
-  Pac02Model, Pac02Coefficient, Pac89Model, estimateTMsimpleTire, TMsimpleEstimateOptions,
-  sampleTireSinglePoint, TireSinglePointContact, sampleTireFourPoint, TireFourPointContact,
-  TireFourPointOptions, TireFourPointSample, sampleTireEnvelope, sampleTireTread, TireTreadOptions,
-  TireTreadSample, TireEnvelopeContact, TireEnvelopeOptions, evaluateTire, stepPac02Tire,
-  stepPac89Tire, stepTMeasyTire, stepTMsimpleTire, TireModel, TireInput, TireForces,
-  * from ./continuum/webgpu, setContactRecycleDistance, getContactRecycleDistance,
+  * from ./world/chains, * from ./world/heightfields, * from ./world/voxels, * from ./diagnostics,
+  * from ./vehicle, * from ./shell-tire, setJointServo, setWheelSteering, * from ./instruments,
+  enuToGeodetic, geodeticToEnu, readGnss, readMagnetometer, GnssReference, GnssSample,
+  MagnetometerSample, * from ./geomagnetic, * from ./acquisition, * from ./urdf, createQueryIndex,
+  QueryIndex, * from ./multibody, SphericalDrive, SphericalLimits, SteeringDrive, JointSpring,
+  MotorDrive, solveIslandJob, IslandJob, IslandResult, * from ./world/parallel, * from ./soil,
+  * from ./tracks, * from ./hydraulics, * from ./hydraulic-step, pac02NormalForce, pac89NormalForce,
+  tmeasyNormalForce, tmsimpleNormalForce, TMeasyCurve, TMeasyModel, TMsimpleCurve, TMsimpleModel,
+  loadFialaTireJson, chronoFialaNormalForce, ChronoFialaModel, loadPac02Tir, Pac02TirOptions,
+  pac02RelaxationLengths, Pac02Model, Pac02Coefficient, Pac89Model, estimateTMsimpleTire,
+  TMsimpleEstimateOptions, sampleTireSinglePoint, TireSinglePointContact, sampleTireFourPoint,
+  TireFourPointContact, TireFourPointOptions, TireFourPointSample, sampleTireEnvelope,
+  sampleTireTread, TireTreadOptions, TireTreadSample, TireEnvelopeContact, TireEnvelopeOptions,
+  evaluateTire, stepPac02Tire, stepPac89Tire, stepTMeasyTire, stepTMsimpleTire, TireModel, TireInput,
+  TireForces, * from ./continuum/webgpu, setContactRecycleDistance, getContactRecycleDistance,
   setBodyContactRecycling, isBodyContactRecyclingEnabled, BoxGeometryEdit, BoxSurface, BoxMixCallback,
   BoxMaterialEdit, inspectBoxRecording, replayBoxCommands, BoxContinuousImpact, BoxContactImpulse,
   BoxReplayOptions, BoxProxy, BoxProxyState, boxContactFilter, boxQueryFilter, BoxShapeFilter,
@@ -2244,15 +2256,15 @@ The codebase is organized into the following modules:
   BoxSubscriptions, BoxIslandState, BoxBodyEvent, BoxSleepEvent, BoxShapeSlots, BoxSensorEvent,
   BoxSensorState, BoxSweepState, BoxWorldSettings, box2DContactHooks, box2DJointEvents,
   box3DJointEvents, Box3DJointEvent, Box3DJointThreshold, Box2DContactOptions, Box2DJointEvent,
-  Box2DJointThreshold, box3DContactHooks, Box3DContactOptions, ContactResponse, NscContactOptions,
-  NscJointOptions, BoxQuery, boxSceneQueries, createBoxQueryIndex, firstBoxHits, BoxSceneQueries,
-  BoxQueryIndex, BoxQueryBindings, BoxHitIdentity, BoxOverlapHit, BoxRayHit, BoxShapeHit,
-  BoxSceneOptions, BoxRayOptions, BoxCastOptions, BoxBodyQueries, BoxBodyHit, BoxBodyPlane,
-  BoxBodyTransform, BoxBodyOptions, BoxBodyCastOptions, BoxBodyMoverOptions, BoxShapeProxy,
-  BoxQueryShape, BoxQueryTag, getBoxBodyPose, BoxBodyFrame, BoxJointState, BoxJointSettings,
-  decodeBoxSnapshot, replayBoxRecording, * from ./ros2/messages, * from ./ros2/chrono,
-  * from ./ros2/rover, * from ./ros2/rover-drive, * from ./ros2/mcap, * from ./ros2/bridge,
-  * from ./ros2/lifecycle, * from ./ros2/velocity, * from ./pid, * from ./fmi
+  Box2DJointThreshold, box3DContactHooks, Box3DContactOptions, Box3DMixCallback, ContactResponse,
+  NscContactOptions, NscJointOptions, BoxQuery, boxSceneQueries, createBoxQueryIndex, firstBoxHits,
+  BoxSceneQueries, BoxQueryIndex, BoxQueryBindings, BoxHitIdentity, BoxOverlapHit, BoxRayHit,
+  BoxShapeHit, BoxSceneOptions, BoxRayOptions, BoxCastOptions, BoxBodyQueries, BoxBodyHit,
+  BoxBodyPlane, BoxBodyTransform, BoxBodyOptions, BoxBodyCastOptions, BoxBodyMoverOptions,
+  BoxShapeProxy, BoxQueryShape, BoxQueryTag, getBoxBodyPose, BoxBodyFrame, BoxJointState,
+  BoxJointSettings, decodeBoxSnapshot, replayBoxRecording, * from ./ros2/messages,
+  * from ./ros2/chrono, * from ./ros2/rover, * from ./ros2/rover-drive, * from ./ros2/mcap,
+  * from ./ros2/bridge, * from ./ros2/lifecycle, * from ./ros2/velocity, * from ./pid, * from ./fmi
   ```
 
 
@@ -4124,7 +4136,7 @@ The codebase is organized into the following modules:
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `ActiveCollisionTypes, BODY_TYPES, Aabb, CachedManifold, ContactManifold, ColliderHandle, BodyHandle, ColliderRecord, InteractionGroups, World` |
+| `@danielsimonjr/physjs-core` | `ActiveCollisionTypes, BODY_TYPES, Aabb, CachedManifold, ContactManifold, ColliderHandle, BodyHandle, ColliderRecord, GroupMask, InteractionGroups, World` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -4142,7 +4154,13 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Interfaces: `RetainedPairs`
-- Functions: `groupsMatch`, `poseAabb`, `colliderAabb`, `contactAabb`, `sweepAndPrune`, `eligiblePair`, `resetBroadphaseTree`, `treePairs`
+- Functions:
+
+  ```text
+  treeMask, groupsEqual, groupsMatch, poseAabb, colliderAabb, contactAabb, sweepAndPrune,
+  eligiblePair, resetBroadphaseTree, treePairs
+  ```
+
 
 ---
 
@@ -4218,6 +4236,7 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `./broadphase` | `groupsEqual` | Import |
 | `./pose` | `makePose, pointToLocal, pointToWorld, directionToLocal, directionToWorld` | Import |
 | `./vector` | `add, cross, dot, length, scale, sub, unit, Vec` | Import |
 
@@ -4812,13 +4831,13 @@ The codebase is organized into the following modules:
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `BODY_TYPES, Aabb, BodyHandle, ColliderHandle, ColliderRecord, World` |
+| `@danielsimonjr/physjs-core` | `BODY_TYPES, Aabb, BodyHandle, ColliderHandle, ColliderRecord, InteractionGroups, World` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
 | `../world/handles` | `activeCollider, slotOf` | Import |
-| `./broadphase` | `colliderAabb` | Import |
+| `./broadphase` | `colliderAabb, treeMask` | Import |
 | `./dynamic-tree` | `createDynamicTree, DynamicTree` | Import |
 | `./half-space` | `isHalfSpace` | Import |
 
@@ -5327,25 +5346,25 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/collision/terrain.ts` - Replace an ordered set of triangle or segment geometries on one body.
+### `functions/src/collision/terrain.ts` - Construct 2D terrain segments from a 1D height sample array along +x.
 
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `BodyHandle, ChainCornerPolicy, ColliderDescriptor, ColliderHandle, NumericInput, World` |
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, BodyHandle, ChainCornerPolicy, ColliderDescriptor, ColliderHandle, HeightfieldMaterial, NumericInput, World` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
 | `../world/validate` | `readValue, requireRecord` | Import |
-| `../world/colliders` | `addColliders, getCollider, setColliderShapes, ColliderShapeEdit` | Import |
+| `../world/colliders` | `addColliders, getCollider, readMaterial, setColliderShapes, ColliderShapeEdit` | Import |
 | `./chain` | `checkCornerPolicy` | Import |
 | `./shapes` | `validateShape` | Import |
 
 **Exports:**
-- Interfaces: `ChainOptions`, `HeightfieldOptions`, `TriangleMeshBinding`
-- Types: `SurfaceOptions`
-- Functions: `chain2d`, `triangleMesh`, `heightfield`, `setTerrainGeometry`, `addTriangleMesh`, `setTriangleMeshVertices`
+- Interfaces: `ChainOptions`, `HeightfieldOptions`, `Heightfield2dOptions`, `TriangleMeshBinding`
+- Types: `SurfaceOptions`, `TerrainMaterial`
+- Functions: `chain2d`, `triangleMesh`, `heightfield2d`, `heightfield`, `setTerrainGeometry`, `addTriangleMesh`, `setTriangleMeshVertices`
 
 ---
 
@@ -11788,7 +11807,7 @@ The codebase is organized into the following modules:
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `BODY_FIELDS, BODY_TYPES, InteractionGroups, COMBINE_RULES, MaterialRules, NumericInput, MATERIAL_FIELDS, SHAPES, MaterialFieldName, BodyHandle, ChainHandle, ColliderDescriptor, ColliderMassProperties, ContactEventThresholds, ColliderHandle, ColliderRecord, VoxelBlock, ShapeDescriptor, World` |
+| `@danielsimonjr/physjs-core` | `BODY_FIELDS, BODY_TYPES, InteractionGroups, COMBINE_RULES, MaterialRules, NumericInput, MATERIAL_FIELDS, SHAPES, MaterialFieldName, BodyHandle, ChainHandle, HeightfieldHandle, ColliderDescriptor, ColliderMassProperties, ContactEventThresholds, ColliderHandle, ColliderRecord, VoxelBlock, ShapeDescriptor, World` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -11800,7 +11819,7 @@ The codebase is organized into the following modules:
 | `../collision/chain` | `chainSettings` | Import |
 | `../collision/surface-contact` | `contactFaces, acceptSurfaceContact` | Import |
 | `../collision/skin` | `pairSkin, skinRoundoff` | Import |
-| `../collision/broadphase` | `contactAabb, groupsMatch` | Import |
+| `../collision/broadphase` | `contactAabb, groupsMatch, treeMask` | Import |
 | `../collision/dynamic-tree` | `createDynamicTree` | Import |
 | `../collision/narrowphase` | `proximity` | Import |
 | `../collision/pose` | `colliderPose, pointToLocal` | Import |
@@ -11832,8 +11851,8 @@ The codebase is organized into the following modules:
   getAdditionalMass, recomputeMass, applyMassFromShapes, setMaterialRules, setSurfaceVelocity,
   setColliderMaterial, readMaterial, setDensity, setColliderMass, setColliderShapes,
   reframeBoxColliders, clearBodyImpulses, clearContactImpulses, refreshBodyCollisions,
-  getColliderPose, setColliderPoses, setColliderShape, commitChainSegments, validateVoxelTemplate,
-  commitVoxelBoxes
+  getColliderPose, setColliderPoses, setColliderShape, commitChainSegments, commitHeightfieldParts,
+  validateVoxelTemplate, commitVoxelBoxes
   ```
 
 
@@ -11857,7 +11876,7 @@ The codebase is organized into the following modules:
 | `../collision/hull` | `hullInnerRadius` | Import |
 | `../collision/half-space` | `isHalfSpace` | Import |
 | `../collision/dynamic-tree` | `createDynamicTree` | Import |
-| `../collision/broadphase` | `groupsMatch, aabbOverlap` | Import |
+| `../collision/broadphase` | `groupsMatch, aabbOverlap, treeMask` | Import |
 | `./targets` | `targetRotationAt` | Import |
 | `../collision/pose` | `bodyPose, colliderPose, pointToWorld, Pose` | Import |
 | `../collision/contacts` | `colliderProxy` | Import |
@@ -11939,6 +11958,35 @@ The codebase is organized into the following modules:
 **Exports:**
 - Functions: `packHandle`, `slotOf`, `requireSlot`, `disabledSlot`, `activeCollider`
 - Constants: `MAX_BODIES`, `GENERATION_LIMIT`
+
+---
+
+### `functions/src/world/heightfields.ts` - Live editable 2D and 3D heightfields attached to a body.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, MATERIAL_FIELDS, BodyHandle, ColliderDescriptor, ColliderHandle, HeightfieldHandle, HeightfieldMaterial, HeightfieldRecord, NumericInput, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/chain` | `checkCornerPolicy` | Import |
+| `../collision/shapes` | `validateShape` | Import |
+| `../collision/terrain` | `Heightfield2dOptions, HeightfieldOptions, SurfaceOptions, TerrainMaterial` | Import (type-only) |
+| `./colliders` | `commitHeightfieldParts, getCollider, readMaterial, setColliderMaterial` | Import |
+| `./handles` | `requireSlot` | Import |
+| `./validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
+
+**Exports:**
+- Functions:
+
+  ```text
+  addHeightfield, setHeightfieldHeights, setHeightfieldHoles, setHeightfieldMaterial, getHeightfield,
+  hasHeightfield, getHeightfieldColliders, getParentHeightfield, getBodyHeightfields,
+  removeHeightfield
+  ```
+
 
 ---
 
@@ -12247,6 +12295,7 @@ The codebase is organized into the following modules:
 | File | Imports | Type |
 |------|---------|------|
 | `./colliders` | `commitVoxelBoxes, validateVoxelTemplate` | Import |
+| `../collision/broadphase` | `groupsEqual` | Import |
 | `./mass-frame` | `originPose` | Import |
 | `../collision/voxel-patch` | `voxelBox, voxelBoundary` | Import |
 | `../collision/voxel-contact` | `latticeShift, parallelFrames` | Import |
@@ -12300,32 +12349,32 @@ The codebase is organized into the following modules:
 | `functions/src/continuum/common` | 1 file | 185 files |
 | `functions/src/collision/pose` | 3 files | 118 files |
 | `functions/src/world/bodies` | 12 files | 107 files |
-| `functions/src/world/validate` | 0 files | 118 files |
-| `functions/src/index` | 110 files | 0 files |
-| `functions/src/world/handles` | 0 files | 83 files |
+| `functions/src/world/validate` | 0 files | 119 files |
+| `functions/src/index` | 111 files | 0 files |
+| `functions/src/world/handles` | 0 files | 84 files |
 | `functions/src/dynamics/solver` | 17 files | 52 files |
 | `functions/src/joints/joints` | 17 files | 44 files |
 | `functions/src/continuum/nonlinear` | 4 files | 56 files |
 | `functions/src/continuum/index` | 55 files | 1 file |
 | `functions/src/vehicle` | 40 files | 15 files |
+| `functions/src/world/colliders` | 25 files | 28 files |
 | `functions/src/continuum/soft-body` | 19 files | 33 files |
 | `functions/src/scenario` | 37 files | 15 files |
-| `functions/src/world/colliders` | 25 files | 27 files |
 | `functions/src/dynamics/actions` | 10 files | 39 files |
 | `functions/src/box-recording` | 40 files | 6 files |
 | `functions/src/collision/contacts` | 19 files | 26 files |
 | `functions/src/world/step` | 23 files | 20 files |
+| `functions/src/collision/broadphase` | 10 files | 32 files |
 | `functions/src/collision/queries` | 26 files | 16 files |
 | `functions/src/continuum/spatial-linear` | 4 files | 38 files |
 | `functions/src/continuum/spatial-beam` | 28 files | 11 files |
-| `functions/src/collision/broadphase` | 10 files | 28 files |
 | `functions/src/world/planar` | 2 files | 36 files |
 | `functions/src/dynamics/sleep` | 3 files | 34 files |
 | `functions/src/continuum/solid` | 14 files | 18 files |
 | `functions/src/multibody/model` | 10 files | 22 files |
 | `functions/src/continuum/soft-step` | 28 files | 3 files |
+| `functions/src/box-snapshot` | 27 files | 3 files |
 | `functions/src/continuum/structure` | 8 files | 22 files |
-| `functions/src/box-snapshot` | 26 files | 3 files |
 | `functions/src/continuum/ancf-cable` | 17 files | 12 files |
 | `functions/src/world/continuous` | 24 files | 4 files |
 | `functions/src/world/mobility` | 10 files | 18 files |
@@ -12344,15 +12393,15 @@ The codebase is organized into the following modules:
 
 **25 cyclic components detected** (strongly connected components of the import graph):
 
-- **Runtime components**: 4 (46 files; require attention)
-- **Type-only components**: 21 (282 files; a type-only import closes each cycle)
+- **Runtime components**: 4 (47 files; require attention)
+- **Type-only components**: 21 (283 files; a type-only import closes each cycle)
 
 ### Runtime Cyclic Components
 
 Each component holds a cycle of runtime imports, and the cycle can cause issues. Each line shows the shortest cycle through the first member:
 
 - functions/src/box-axis-impulse.ts -> functions/src/dynamics/solver.ts -> functions/src/dynamics/box-planar.ts -> functions/src/box-axis-impulse.ts
-  - Members (34): `functions/src/box-axis-impulse.ts`, `functions/src/box-chain-recycling.ts`, `functions/src/box-contact-events.ts`, `functions/src/box-drive-impulse.ts`, `functions/src/box-filters.ts`, `functions/src/box-proxies.ts`, `functions/src/box-recycle.ts`, `functions/src/collision/broadphase.ts`, `functions/src/collision/contacts.ts`, `functions/src/collision/query-bvh.ts`, `functions/src/collision/surface-contact.ts`, `functions/src/collision/voxel-contact.ts`, `functions/src/dynamics/box-planar.ts`, `functions/src/dynamics/box-spatial.ts`, `functions/src/dynamics/contact-response.ts`, `functions/src/dynamics/persistent-loads.ts`, `functions/src/dynamics/sample.ts`, `functions/src/dynamics/sleep.ts`, `functions/src/dynamics/solver.ts`, `functions/src/joints/clutch-thermal.ts`, `functions/src/joints/clutch.ts`, `functions/src/joints/joints.ts`, `functions/src/joints/planetary.ts`, `functions/src/joints/shaft-engine.ts`, `functions/src/joints/shaft-gearbox.ts`, `functions/src/joints/shafts.ts`, `functions/src/joints/torque-converter.ts`, `functions/src/joints/weld-pass.ts`, `functions/src/world/bodies.ts`, `functions/src/world/colliders.ts`, `functions/src/world/events.ts`, `functions/src/world/mass-frame.ts`, `functions/src/world/mobility.ts`, `functions/src/world/voxels.ts`
+  - Members (35): `functions/src/box-axis-impulse.ts`, `functions/src/box-chain-recycling.ts`, `functions/src/box-contact-events.ts`, `functions/src/box-drive-impulse.ts`, `functions/src/box-filters.ts`, `functions/src/box-proxies.ts`, `functions/src/box-recycle.ts`, `functions/src/collision/broadphase.ts`, `functions/src/collision/compound-faces.ts`, `functions/src/collision/contacts.ts`, `functions/src/collision/query-bvh.ts`, `functions/src/collision/surface-contact.ts`, `functions/src/collision/voxel-contact.ts`, `functions/src/dynamics/box-planar.ts`, `functions/src/dynamics/box-spatial.ts`, `functions/src/dynamics/contact-response.ts`, `functions/src/dynamics/persistent-loads.ts`, `functions/src/dynamics/sample.ts`, `functions/src/dynamics/sleep.ts`, `functions/src/dynamics/solver.ts`, `functions/src/joints/clutch-thermal.ts`, `functions/src/joints/clutch.ts`, `functions/src/joints/joints.ts`, `functions/src/joints/planetary.ts`, `functions/src/joints/shaft-engine.ts`, `functions/src/joints/shaft-gearbox.ts`, `functions/src/joints/shafts.ts`, `functions/src/joints/torque-converter.ts`, `functions/src/joints/weld-pass.ts`, `functions/src/world/bodies.ts`, `functions/src/world/colliders.ts`, `functions/src/world/events.ts`, `functions/src/world/mass-frame.ts`, `functions/src/world/mobility.ts`, `functions/src/world/voxels.ts`
 - functions/src/continuum/soft-body.ts -> functions/src/continuum/soft-elastic.ts -> functions/src/continuum/soft-cluster-frame.ts -> functions/src/continuum/soft-cluster.ts -> functions/src/continuum/soft-body.ts
   - Members (5): `functions/src/continuum/soft-body.ts`, `functions/src/continuum/soft-cluster-frame.ts`, `functions/src/continuum/soft-cluster.ts`, `functions/src/continuum/soft-elastic.ts`, `functions/src/continuum/soft-plastic.ts`
 - functions/src/multibody/checkpoint.ts -> functions/src/multibody/integration.ts -> functions/src/scenario.ts -> functions/src/multibody/scenario.ts -> functions/src/multibody/checkpoint.ts
@@ -12367,7 +12416,7 @@ Each component needs a type-only import to close its cycle. Type imports are era
 - functions/src/articulated-track.ts -> functions/src/track-arm.ts -> functions/src/articulated-track.ts
   - Members (6): `functions/src/articulated-track.ts`, `functions/src/track-arm.ts`, `functions/src/track-band.ts`, `functions/src/track-distance-idler.ts`, `functions/src/track-idler.ts`, `functions/src/track-route.ts`
 - functions/src/box-awake.ts -> functions/src/box-sensors.ts -> functions/src/box-discovery.ts -> functions/src/box-awake.ts
-  - Members (96): `functions/src/box-awake.ts`, `functions/src/box-axis-impulse.ts`, `functions/src/box-body-query.ts`, `functions/src/box-chain-recycling.ts`, `functions/src/box-contact-events.ts`, `functions/src/box-contacts.ts`, `functions/src/box-continuous.ts`, `functions/src/box-discovery.ts`, `functions/src/box-drive-impulse.ts`, `functions/src/box-events.ts`, `functions/src/box-filters.ts`, `functions/src/box-geometry.ts`, `functions/src/box-hits.ts`, `functions/src/box-inertia.ts`, `functions/src/box-islands.ts`, `functions/src/box-joint-readback.ts`, `functions/src/box-joints.ts`, `functions/src/box-mass.ts`, `functions/src/box-material.ts`, `functions/src/box-mesh-edges.ts`, `functions/src/box-patch.ts`, `functions/src/box-proxies.ts`, `functions/src/box-queries.ts`, `functions/src/box-recording.ts`, `functions/src/box-recycle.ts`, `functions/src/box-safety.ts`, `functions/src/box-scene.ts`, `functions/src/box-sensor-geometry.ts`, `functions/src/box-sensors.ts`, `functions/src/box-sleep-motion.ts`, `functions/src/box-snapshot.ts`, `functions/src/box-toi.ts`, `functions/src/box-transitions.ts`, `functions/src/box-wind.ts`, `functions/src/box-world.ts`, `functions/src/collision/box-cylinder.ts`, `functions/src/collision/box-plane.ts`, `functions/src/collision/broadphase.ts`, `functions/src/collision/contact-simplex.ts`, `functions/src/collision/contacts.ts`, `functions/src/collision/cubic-motion.ts`, `functions/src/collision/pocket.ts`, `functions/src/collision/queries.ts`, `functions/src/collision/query-bvh.ts`, `functions/src/collision/query-filter.ts`, `functions/src/collision/query-index.ts`, `functions/src/collision/rigid-sweep.ts`, `functions/src/collision/roller-patch.ts`, `functions/src/collision/surface-contact.ts`, `functions/src/collision/terrain.ts`, `functions/src/collision/voxel-contact.ts`, `functions/src/debug-render.ts`, `functions/src/diagnostics.ts`, `functions/src/dynamics/actions.ts`, `functions/src/dynamics/box-planar.ts`, `functions/src/dynamics/box-settings.ts`, `functions/src/dynamics/box-spatial.ts`, `functions/src/dynamics/contact-response.ts`, `functions/src/dynamics/integrators.ts`, `functions/src/dynamics/islands.ts`, `functions/src/dynamics/joint-block.ts`, `functions/src/dynamics/loads.ts`, `functions/src/dynamics/nsc.ts`, `functions/src/dynamics/partition.ts`, `functions/src/dynamics/persistent-loads.ts`, `functions/src/dynamics/sample.ts`, `functions/src/dynamics/sleep.ts`, `functions/src/dynamics/solver.ts`, `functions/src/dynamics/web-block.ts`, `functions/src/joints/clutch-thermal.ts`, `functions/src/joints/clutch.ts`, `functions/src/joints/joints.ts`, `functions/src/joints/nsc-link.ts`, `functions/src/joints/pin-bushing.ts`, `functions/src/joints/planetary.ts`, `functions/src/joints/rows.ts`, `functions/src/joints/shaft-engine.ts`, `functions/src/joints/shaft-gearbox.ts`, `functions/src/joints/shafts.ts`, `functions/src/joints/torque-converter.ts`, `functions/src/joints/weld-pass.ts`, `functions/src/world/bodies.ts`, `functions/src/world/body-solver.ts`, `functions/src/world/box-frame.ts`, `functions/src/world/chains.ts`, `functions/src/world/colliders.ts`, `functions/src/world/continuous.ts`, `functions/src/world/events.ts`, `functions/src/world/island-step.ts`, `functions/src/world/mass-frame.ts`, `functions/src/world/mobility.ts`, `functions/src/world/observations.ts`, `functions/src/world/snapshot.ts`, `functions/src/world/step.ts`, `functions/src/world/targets.ts`, `functions/src/world/voxels.ts`
+  - Members (97): `functions/src/box-awake.ts`, `functions/src/box-axis-impulse.ts`, `functions/src/box-body-query.ts`, `functions/src/box-chain-recycling.ts`, `functions/src/box-contact-events.ts`, `functions/src/box-contacts.ts`, `functions/src/box-continuous.ts`, `functions/src/box-discovery.ts`, `functions/src/box-drive-impulse.ts`, `functions/src/box-events.ts`, `functions/src/box-filters.ts`, `functions/src/box-geometry.ts`, `functions/src/box-hits.ts`, `functions/src/box-inertia.ts`, `functions/src/box-islands.ts`, `functions/src/box-joint-readback.ts`, `functions/src/box-joints.ts`, `functions/src/box-mass.ts`, `functions/src/box-material.ts`, `functions/src/box-mesh-edges.ts`, `functions/src/box-patch.ts`, `functions/src/box-proxies.ts`, `functions/src/box-queries.ts`, `functions/src/box-recording.ts`, `functions/src/box-recycle.ts`, `functions/src/box-safety.ts`, `functions/src/box-scene.ts`, `functions/src/box-sensor-geometry.ts`, `functions/src/box-sensors.ts`, `functions/src/box-sleep-motion.ts`, `functions/src/box-snapshot.ts`, `functions/src/box-toi.ts`, `functions/src/box-transitions.ts`, `functions/src/box-wind.ts`, `functions/src/box-world.ts`, `functions/src/collision/box-cylinder.ts`, `functions/src/collision/box-plane.ts`, `functions/src/collision/broadphase.ts`, `functions/src/collision/compound-faces.ts`, `functions/src/collision/contact-simplex.ts`, `functions/src/collision/contacts.ts`, `functions/src/collision/cubic-motion.ts`, `functions/src/collision/pocket.ts`, `functions/src/collision/queries.ts`, `functions/src/collision/query-bvh.ts`, `functions/src/collision/query-filter.ts`, `functions/src/collision/query-index.ts`, `functions/src/collision/rigid-sweep.ts`, `functions/src/collision/roller-patch.ts`, `functions/src/collision/surface-contact.ts`, `functions/src/collision/terrain.ts`, `functions/src/collision/voxel-contact.ts`, `functions/src/debug-render.ts`, `functions/src/diagnostics.ts`, `functions/src/dynamics/actions.ts`, `functions/src/dynamics/box-planar.ts`, `functions/src/dynamics/box-settings.ts`, `functions/src/dynamics/box-spatial.ts`, `functions/src/dynamics/contact-response.ts`, `functions/src/dynamics/integrators.ts`, `functions/src/dynamics/islands.ts`, `functions/src/dynamics/joint-block.ts`, `functions/src/dynamics/loads.ts`, `functions/src/dynamics/nsc.ts`, `functions/src/dynamics/partition.ts`, `functions/src/dynamics/persistent-loads.ts`, `functions/src/dynamics/sample.ts`, `functions/src/dynamics/sleep.ts`, `functions/src/dynamics/solver.ts`, `functions/src/dynamics/web-block.ts`, `functions/src/joints/clutch-thermal.ts`, `functions/src/joints/clutch.ts`, `functions/src/joints/joints.ts`, `functions/src/joints/nsc-link.ts`, `functions/src/joints/pin-bushing.ts`, `functions/src/joints/planetary.ts`, `functions/src/joints/rows.ts`, `functions/src/joints/shaft-engine.ts`, `functions/src/joints/shaft-gearbox.ts`, `functions/src/joints/shafts.ts`, `functions/src/joints/torque-converter.ts`, `functions/src/joints/weld-pass.ts`, `functions/src/world/bodies.ts`, `functions/src/world/body-solver.ts`, `functions/src/world/box-frame.ts`, `functions/src/world/chains.ts`, `functions/src/world/colliders.ts`, `functions/src/world/continuous.ts`, `functions/src/world/events.ts`, `functions/src/world/island-step.ts`, `functions/src/world/mass-frame.ts`, `functions/src/world/mobility.ts`, `functions/src/world/observations.ts`, `functions/src/world/snapshot.ts`, `functions/src/world/step.ts`, `functions/src/world/targets.ts`, `functions/src/world/voxels.ts`
 - functions/src/chrono-fiala.ts -> functions/src/tires.ts -> functions/src/tmeasy.ts -> functions/src/chrono-fiala.ts
   - Members (6): `functions/src/chrono-fiala.ts`, `functions/src/pac02.ts`, `functions/src/pac89.ts`, `functions/src/tires.ts`, `functions/src/tmeasy.ts`, `functions/src/tread-state.ts`
 - functions/src/continuum/adaptive-spatial.ts -> functions/src/continuum/adaptive.ts -> functions/src/continuum/adaptive-spatial.ts
@@ -12555,7 +12604,7 @@ graph TD
         N122[create-world]
         N123[events]
         N124[handles]
-        N125[...13 more]
+        N125[...14 more]
     end
 
     N7 --> N11
@@ -12642,21 +12691,21 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1195 |
+| Total Source Files | 1199 |
 | Subsystems | 13 |
-| Total Lines of Code | 289309 |
-| Total Exports | 4774 |
-| Total Re-exports | 1233 |
+| Total Lines of Code | 291443 |
+| Total Exports | 4804 |
+| Total Re-exports | 1243 |
 | Total Classes | 33 |
-| Total Interfaces | 1038 |
-| Total Functions | 2160 |
+| Total Interfaces | 1040 |
+| Total Functions | 2174 |
 | Total Type Guards | 20 |
 | Total Enums | 0 |
 | Type-only Imports | 792 |
 | Runtime Cyclic Components | 4 |
 | Type-only Cyclic Components | 21 |
-| Files in Runtime Cycles | 46 |
-| Files in Type-only Cycles | 282 |
+| Files in Runtime Cycles | 47 |
+| Files in Type-only Cycles | 283 |
 
 ---
 

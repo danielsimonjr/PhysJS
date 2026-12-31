@@ -145,12 +145,26 @@ describe('Chrono per-collider SMC contact model (Hertz, Hooke, Flores, adhesion,
     expect(elastic.ratio).toBeLessThan(1.01);
     expect(Math.abs(elastic.tc - tcAnalytical) / tcAnalytical).toBeLessThan(0.05);
 
-    // Viscoelastic restitution calibration across Hertz (Tsuji), Flores, and Hooke.
+    // Unilateral (non-tensile) viscoelastic restitution: Hooke and Tsuji-Hertz match
+    // the Schwager-Poschel unilateral dashpot curve (early zero-force separation at low e),
+    // while Flores matches e directly across the range.
+    const unilateralAnalytic = (e: number) => {
+      const lnE = Math.log(e);
+      const beta = -lnE / Math.sqrt(lnE * lnE + Math.PI * Math.PI);
+      const s = Math.sqrt(1 - beta * beta);
+      const phase = Math.PI - Math.atan2(2 * beta * s, 1 - 2 * beta * beta);
+      return Math.exp((-beta / s) * phase);
+    };
     for (const model of ['hertz', 'flores', 'hooke'] as const) {
-      for (const e of [0.3, 0.6, 0.8]) {
+      const ratios = [0.3, 0.6, 0.8].map((e) => {
         const res = dropBounce(model, e);
-        expect(Math.abs(res.ratio - e)).toBeLessThan(0.05);
-      }
+        const expected = model === 'flores' ? e : unilateralAnalytic(e);
+        expect(Math.abs(res.ratio - expected)).toBeLessThan(0.05);
+        return res.ratio;
+      });
+      expect(ratios[0]!).toBeLessThan(ratios[1]!);
+      expect(ratios[1]!).toBeLessThan(ratios[2]!);
+      expect(ratios[2]!).toBeLessThan(elastic.ratio);
     }
   });
 

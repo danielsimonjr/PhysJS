@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1191
+  totalFiles: 1192
   totalModules: 5
-  totalExports: 4732
+  totalExports: 4740
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -18642,11 +18642,15 @@ modules:
             - setJointAxisLimits
             - setJointMotor
             - setJointLimits
+            - setJointFrames
+            - getJointSeparation
             - getJointReaction
             - getTransmissionState
             - addJoint
             - getJoint
             - removeJoint
+            - JointFrameEdit
+            - JointSeparation
           typeOnly: false
         - file: functions/src/joints/planetary.ts
           imports:
@@ -20812,11 +20816,15 @@ modules:
         - setJointAxisLimits
         - setJointMotor
         - setJointLimits
+        - setJointFrames
+        - getJointSeparation
         - getJointReaction
         - getTransmissionState
         - addJoint
         - getJoint
         - removeJoint
+        - JointFrameEdit
+        - JointSeparation
         - addPlanetary
         - removePlanetary
         - getPlanetaryState
@@ -21336,6 +21344,7 @@ modules:
         - file: core/src/index.ts
           imports:
             - JOINT_TYPES
+            - JointAxesMask
             - BodyHandle
             - JointAxis
             - JointAxisMotor
@@ -21360,6 +21369,7 @@ modules:
             - cross
             - dot
             - length
+            - scale
             - sub
             - unit
           typeOnly: false
@@ -21425,6 +21435,7 @@ modules:
             - sphereCoordinates
             - wheelCoordinates
             - hingeAngle
+            - rotationError
           typeOnly: false
         - file: functions/src/joints/axes.ts
           imports:
@@ -21445,6 +21456,7 @@ modules:
           typeOnly: false
         - file: functions/src/world/planar.ts
           imports:
+            - readWorldRotation
             - readWorldVector
           typeOnly: false
         - file: functions/src/world/validate.ts
@@ -21485,6 +21497,10 @@ modules:
         - setWheelSteering
         - setWheelSteeringLimits
         - getWheelState
+        - JointFrameEdit
+        - JointSeparation
+        - setJointFrames
+        - getJointSeparation
         - setJointLimits
         - getJointReaction
         - removeBodyJoints
@@ -37396,6 +37412,40 @@ modules:
             - JointHandle
           typeOnly: false
       exports: []
+    functions/tests/joint-frames.test.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addJoint
+            - box2DContactHooks
+            - box3DContactHooks
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - getJoint
+            - getJointCoordinate
+            - getJointSeparation
+            - getPosition
+            - getRotation
+            - isSleeping
+            - JointAxesMask
+            - restore
+            - setAngularVelocity
+            - setJointFrames
+            - setPosition
+            - setRotation
+            - sleepBody
+            - snapshot
+            - step
+            - JointHandle
+          typeOnly: false
+      exports: []
     functions/tests/joint-springs.test.ts:
       externalDependencies:
         - bun:test
@@ -47989,11 +48039,11 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1191
-  totalSourceFiles: 1191
+  totalTypeScriptFiles: 1192
+  totalSourceFiles: 1192
   totalModules: 5
-  totalLinesOfCode: 285185
-  totalExports: 4732
+  totalLinesOfCode: 286048
+  totalExports: 4740
   entryRoots: 2
   reachableFiles: 482
   dormantFiles: 6
@@ -48010,12 +48060,12 @@ statistics:
   runtimeFilesInCycles: 45
   typeOnlyFilesInCycles: 281
   totalClasses: 33
-  totalInterfaces: 1029
-  totalFunctions: 2138
+  totalInterfaces: 1031
+  totalFunctions: 2140
   totalTypeGuards: 17
   totalEnums: 0
   totalConstants: 160
-  totalReExports: 1224
+  totalReExports: 1228
 reachability:
   roots:
     - core/src/index.ts

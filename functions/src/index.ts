@@ -205,11 +205,15 @@ export {
   setJointAxisLimits,
   setJointMotor,
   setJointLimits,
+  setJointFrames,
+  getJointSeparation,
   getJointReaction,
   getTransmissionState,
   addJoint,
   getJoint,
   removeJoint,
+  type JointFrameEdit,
+  type JointSeparation,
 } from './joints/joints';
 export {
   addPlanetary,

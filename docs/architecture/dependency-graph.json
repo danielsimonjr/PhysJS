@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1178,
+    "totalFiles": 1184,
     "totalModules": 5,
-    "totalExports": 4695
+    "totalExports": 4701
   },
   "modules": {
     "src": {
@@ -41255,6 +41255,7 @@
             "imports": [
               "bodyPose",
               "colliderPose",
+              "makePose",
               "pointToWorld",
               "Pose"
             ],
@@ -41264,6 +41265,13 @@
             "file": "functions/src/collision/contacts.ts",
             "imports": [
               "colliderProxy"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/proxy.ts",
+            "imports": [
+              "shapeProxy"
             ],
             "typeOnly": false
           },
@@ -41312,9 +41320,10 @@
           {
             "file": "functions/src/collision/narrowphase.ts",
             "imports": [
+              "proximity",
               "Proximity"
             ],
-            "typeOnly": true
+            "typeOnly": false
           },
           {
             "file": "functions/src/collision/contact-simplex.ts",
@@ -41346,6 +41355,7 @@
           {
             "file": "functions/src/dynamics/solver.ts",
             "imports": [
+              "pairKey",
               "recoveryPeriod"
             ],
             "typeOnly": false
@@ -41369,6 +41379,7 @@
             "imports": [
               "acceptsBodyTypes",
               "filterPair",
+              "wantsTransitions",
               "PairHooks"
             ],
             "typeOnly": false
@@ -41377,6 +41388,20 @@
             "file": "functions/src/joints/joints.ts",
             "imports": [
               "jointExcludes"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/box-continuous.ts",
+            "imports": [
+              "deferredSweeps"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/events.ts",
+            "imports": [
+              "emit"
             ],
             "typeOnly": false
           },
@@ -42612,10 +42637,15 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -44525,10 +44555,15 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -44560,10 +44595,15 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -44648,10 +44688,16 @@
           "bun:test"
         ],
         "nodeDependencies": [
-          "node:fs",
-          "node:worker_threads"
+          "node:fs"
         ],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -48291,10 +48337,16 @@
           "bun:test"
         ],
         "nodeDependencies": [
-          "node:fs",
-          "node:worker_threads"
+          "node:fs"
         ],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -49162,10 +49214,16 @@
           "bun:test"
         ],
         "nodeDependencies": [
-          "node:fs",
-          "node:worker_threads"
+          "node:fs"
         ],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -49259,6 +49317,32 @@
               "stepContinuous",
               "ShapeDescriptor",
               "SolverWorker"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/continuous-sensors.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "ActiveEvents",
+              "ActiveHooks",
+              "addBody",
+              "addCollider",
+              "checksum",
+              "createWorld",
+              "drainEvents",
+              "getPosition",
+              "getSensorOverlaps",
+              "setBodySolverOptions",
+              "stepContinuous"
             ],
             "typeOnly": false
           }
@@ -50266,6 +50350,16 @@
           "model",
           "damped",
           "read"
+        ]
+      },
+      "functions/tests/fixtures/island-pool.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:worker_threads"
+        ],
+        "internalDependencies": [],
+        "exports": [
+          "withIslandWorkers"
         ]
       },
       "functions/tests/fixtures/island-worker.ts": {
@@ -53218,10 +53312,15 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -54131,9 +54230,7 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
           {
             "file": "functions/src/index.ts",
@@ -54152,6 +54249,13 @@
               "setSensor",
               "snapshot",
               "step"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
             ],
             "typeOnly": false
           }
@@ -65221,6 +65325,17 @@
         "internalDependencies": [],
         "exports": []
       },
+      "scripts/test-functions.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:child_process",
+          "node:fs",
+          "node:path",
+          "node:url"
+        ],
+        "internalDependencies": [],
+        "exports": []
+      },
       "scripts/verify-published.mjs": {
         "externalDependencies": [],
         "nodeDependencies": [
@@ -65230,36 +65345,91 @@
         ],
         "internalDependencies": [],
         "exports": []
+      },
+      "tools/api-docs/render.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:fs",
+          "node:path",
+          "node:url"
+        ],
+        "internalDependencies": [
+          {
+            "file": "tools/api-docs/site-symbol-page.mjs",
+            "imports": [
+              "escapeHtml",
+              "renderExample",
+              "renderSymbolPage"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "tools/api-docs/site-theme.mjs",
+            "imports": [
+              "THEME_CSS"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "renderAll"
+        ]
+      },
+      "tools/api-docs/site-symbol-page.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tools/api-docs/site-theme.mjs",
+            "imports": [
+              "THEME_CSS"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "escapeHtml",
+          "renderExample",
+          "renderSymbolPage"
+        ]
+      },
+      "tools/api-docs/site-theme.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": [
+          "THEME_CSS"
+        ]
       }
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1178,
-    "totalSourceFiles": 1178,
+    "totalTypeScriptFiles": 1184,
+    "totalSourceFiles": 1184,
     "totalModules": 5,
-    "totalLinesOfCode": 282047,
-    "totalExports": 4695,
+    "totalLinesOfCode": 283824,
+    "totalExports": 4701,
     "entryRoots": 2,
     "reachableFiles": 481,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
-    "runtimeCircularDeps": 1767,
-    "typeOnlyCircularDeps": 799,
-    "totalTypeOnlyImports": 795,
+    "runtimeCircularDeps": 1768,
+    "typeOnlyCircularDeps": 791,
+    "totalTypeOnlyImports": 794,
     "noImporterFileCount": 6,
     "unusedExportsCount": 15,
     "circularDepsTruncated": true,
-    "runtimeCyclicComponents": 4,
+    "runtimeCyclicComponents": 5,
     "typeOnlyCyclicComponents": 21,
-    "runtimeFilesInCycles": 45,
+    "runtimeFilesInCycles": 47,
     "typeOnlyFilesInCycles": 281,
     "totalClasses": 33,
     "totalInterfaces": 1022,
-    "totalFunctions": 2121,
+    "totalFunctions": 2126,
     "totalTypeGuards": 16,
     "totalEnums": 0,
-    "totalConstants": 158,
+    "totalConstants": 159,
     "totalReExports": 1213
   },
   "reachability": {
@@ -65280,6 +65450,6 @@
     "testOnly": []
   },
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 799 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 791 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

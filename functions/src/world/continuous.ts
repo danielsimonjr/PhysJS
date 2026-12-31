@@ -15,14 +15,15 @@ import { isHalfSpace } from '../collision/half-space';
 import { createDynamicTree } from '../collision/dynamic-tree';
 import { groupsMatch, aabbOverlap } from '../collision/broadphase';
 import { targetRotationAt } from './targets';
-import { bodyPose, colliderPose, pointToWorld, type Pose } from '../collision/pose';
+import { bodyPose, colliderPose, makePose, pointToWorld, type Pose } from '../collision/pose';
 import { colliderProxy } from '../collision/contacts';
+import { shapeProxy } from '../collision/proxy';
 import { add, length, scale, sub, neg, cross } from '../collision/vector';
 import { trackPair } from '../collision/pocket';
 import { hasVoxelLinks } from '../collision/voxel-contact';
 import { contactFaces, acceptSurfaceContact } from '../collision/surface-contact';
 import { contactPadding, pairSkin } from '../collision/skin';
-import type { Proximity } from '../collision/narrowphase';
+import { proximity, type Proximity } from '../collision/narrowphase';
 import { sweepPass, type SweepPass, type ContactSimplexCache } from '../collision/contact-simplex';
 import { sweep } from '../collision/sweep';
 import {
@@ -32,11 +33,18 @@ import {
   sample,
   type Motion,
 } from '../collision/rigid-sweep';
-import { recoveryPeriod } from '../dynamics/solver';
+import { pairKey, recoveryPeriod } from '../dynamics/solver';
 import { worldInverseInertia } from '../dynamics/sample';
 import { positionModel } from '../dynamics/integrators';
-import { acceptsBodyTypes, filterPair, type PairHooks } from '../collision/interaction';
+import {
+  acceptsBodyTypes,
+  filterPair,
+  wantsTransitions,
+  type PairHooks,
+} from '../collision/interaction';
 import { jointExcludes } from '../joints/joints';
+import { deferredSweeps } from '../box-continuous';
+import { emit } from './events';
 import { requireSlot, activeCollider } from './handles';
 import { step } from './step';
 import { restore, snapshot } from './snapshot';
@@ -63,6 +71,29 @@ export interface ContinuousOptions extends PairHooks {
   readonly onlyEnabled?: boolean;
   /** Reference or WASM stepper. */
   readonly advance?: typeof step;
+  /**
+   * CCD strategy:
+   * - `'adaptive'` (default): TOI substepping via conservative advancement.
+   * - `'deferred'`: Box2D/Box3D frame-end clipping via `deferredSweeps` after `advance()`.
+   */
+  readonly mode?: 'adaptive' | 'deferred';
+  /**
+   * TOI refinement used with `mode: 'deferred'`:
+   * - `'exact'` (default): conservative PhysJS sweep TOI.
+   * - `'box'`: Box2D/Box3D tolerance-band refinement (`BOX_LINEAR_SLOP`).
+   */
+  readonly toiRefinement?: 'exact' | 'box';
+  /** Sweep thin sensors against moving bodies so fast pass-through crossings emit events. Defaults to false. */
+  readonly sweepSensors?: boolean;
+  /**
+   * Event timing for transient pass-through sensor crossings when `sweepSensors` is true:
+   * - `'immediate'` (default): emits `sensorBegin` followed by `sensorEnd` in the same step when exited.
+   * - `'frame-end'`: Box2D/Box3D semantics — latches transient crossings as active at frame end so
+   *   `sensorBegin` fires on frame N and `sensorEnd` fires on frame N+1.
+   */
+  readonly sensorCrossingMode?: 'immediate' | 'frame-end';
+  /** Optional per-body safety factor overrides for `mode: 'deferred'` (default 0.5). */
+  readonly safetyFactors?: ReadonlyMap<BodyHandle, number>;
 }
 
 /** Recover the actual integrated turn. End orientations alone lose whole turns. */
@@ -382,8 +413,424 @@ export function firstImpact(
   return fraction;
 }
 
+function validateContinuousMode(options: ContinuousOptions) {
+  const mode = options.mode ?? 'adaptive';
+  if (mode !== 'adaptive' && mode !== 'deferred')
+    throw new RangeError("mode must be 'adaptive' or 'deferred'");
+  const toiRefinement = options.toiRefinement ?? 'exact';
+  if (toiRefinement !== 'exact' && toiRefinement !== 'box')
+    throw new RangeError("toiRefinement must be 'exact' or 'box'");
+  if (toiRefinement === 'box' && mode !== 'deferred')
+    throw new RangeError("toiRefinement 'box' requires mode 'deferred'");
+  const sweepSensors = options.sweepSensors ?? false;
+  if (typeof sweepSensors !== 'boolean') throw new TypeError('sweepSensors must be boolean');
+  const sensorCrossingMode = options.sensorCrossingMode ?? 'immediate';
+  if (sensorCrossingMode !== 'immediate' && sensorCrossingMode !== 'frame-end')
+    throw new RangeError("sensorCrossingMode must be 'immediate' or 'frame-end'");
+  if (options.safetyFactors !== undefined) {
+    if (!(options.safetyFactors instanceof Map)) throw new TypeError('safetyFactors must be a Map');
+    for (const factor of options.safetyFactors.values()) {
+      if (!Number.isFinite(factor) || factor <= 0)
+        throw new RangeError('safetyFactors must contain positive finite numbers');
+    }
+  }
+  return { mode, toiRefinement, sweepSensors, sensorCrossingMode };
+}
+
+function sensorPairAllowed(
+  world: World,
+  options: ContinuousOptions,
+  ha: ColliderHandle,
+  ca: ColliderRecord,
+  hb: ColliderHandle,
+  cb: ColliderRecord
+): boolean {
+  if (!ca.sensor && !cb.sensor) return false;
+  if (ca.body === cb.body) return false;
+  if (!acceptsBodyTypes(world, ca, cb)) return false;
+  if (!groupsMatch(ca.collisionGroups, cb.collisionGroups)) return false;
+  if (jointExcludes(world, ca.body, cb.body)) return false;
+  return filterPair(world, options, ha, hb) !== null;
+}
+
+function captureBodyPoses(world: World): Map<BodyHandle, Pose> {
+  const poses = new Map<BodyHandle, Pose>();
+  for (const c of world.colliders.byHandle.values()) {
+    if (!activeCollider(world, c) || poses.has(c.body)) continue;
+    poses.set(c.body, bodyPose(world, c.body));
+  }
+  return poses;
+}
+
+function sweepSliceSensors(
+  world: World,
+  startPoses: ReadonlyMap<BodyHandle, Pose>,
+  slice: number,
+  options: ContinuousOptions,
+  onlyEnabled: boolean,
+  boxTurn: boolean,
+  crossed: Map<string, readonly [ColliderHandle, ColliderHandle]>
+): void {
+  const active: {
+    handle: ColliderHandle;
+    c: ColliderRecord;
+    motion: Motion;
+    box: ReturnType<typeof motionBounds>;
+    selected: boolean;
+  }[] = [];
+  let hasSensor = false;
+  for (const [handle, c] of world.colliders.byHandle) {
+    if (!activeCollider(world, c)) continue;
+    if (c.sensor) hasSensor = true;
+    const start = startPoses.get(c.body) ?? bodyPose(world, c.body);
+    const end = bodyPose(world, c.body);
+    const slot = requireSlot(world.bodies, c.body);
+    const startColPose = makePose(
+      pointToWorld(start, c.offset ?? [0, 0, 0]),
+      c.rotation ? quaternionMultiply([...start.rotation], [...c.rotation]) : [...start.rotation]
+    );
+    const motion = rigidMotion(
+      c.shape,
+      startColPose,
+      sub(end.position, start.position),
+      rotationStep(world, slot, start, end, slice, boxTurn),
+      start.position
+    );
+    active.push({
+      handle,
+      c,
+      motion,
+      box: motionBounds(motion, 0),
+      selected: !onlyEnabled || Boolean(world.solver.bodyOptions?.get(c.body)?.ccdEnabled),
+    });
+  }
+  if (!hasSensor) return;
+
+  for (let i = 0; i < active.length; i++) {
+    const a = active[i]!;
+    for (let j = i + 1; j < active.length; j++) {
+      const b = active[j]!;
+      if (!a.c.sensor && !b.c.sensor) continue;
+      if (!a.selected && !b.selected) continue;
+      if (!aabbOverlap(a.box, b.box)) continue;
+      if (!sensorPairAllowed(world, options, a.handle, a.c, b.handle, b.c)) continue;
+      const delta = sub(a.motion.move, b.motion.move);
+      const distance = length(delta);
+      const turning = a.motion.angle + b.motion.angle;
+      if (!distance && !turning) continue;
+      const hit = turning
+        ? rigidSweep(a.motion, b.motion, 0, 1)
+        : sweep(a.c.shape, a.motion.pose, delta, shapeProxy(b.c.shape, b.motion.pose), 0, 1);
+      if (!hit) continue;
+      if (
+        !acceptSurfaceContact(contactFaces(world, a.c, b.c), hit.proxyA, hit.near, true, b.c) ||
+        !acceptSurfaceContact(contactFaces(world, b.c, a.c), hit.proxyB, hit.near, false, a.c)
+      )
+        continue;
+      const [ha, hb] = a.handle < b.handle ? [a.handle, b.handle] : [b.handle, a.handle];
+      const key = 'sensor:' + pairKey({ colliderA: ha, colliderB: hb });
+      crossed.set(key, [ha, hb]);
+    }
+  }
+}
+
+function endSensorOverlaps(
+  world: World,
+  options: ContinuousOptions
+): Map<string, readonly [ColliderHandle, ColliderHandle]> {
+  const result = new Map<string, readonly [ColliderHandle, ColliderHandle]>();
+  const active: [ColliderHandle, ColliderRecord][] = [];
+  let hasSensor = false;
+  for (const entry of world.colliders.byHandle) {
+    if (!activeCollider(world, entry[1])) continue;
+    if (entry[1].sensor) hasSensor = true;
+    active.push(entry);
+  }
+  if (!hasSensor) return result;
+  for (let i = 0; i < active.length; i++) {
+    const [ha, ca] = active[i]!;
+    for (let j = i + 1; j < active.length; j++) {
+      const [hb, cb] = active[j]!;
+      if (!sensorPairAllowed(world, options, ha, ca, hb, cb)) continue;
+      const pA = colliderProxy(world, ca);
+      const pB = colliderProxy(world, cb);
+      const near = proximity(pA, pB);
+      if (near.separation > 0) continue;
+      if (
+        !acceptSurfaceContact(contactFaces(world, ca, cb), pA, near, true, cb) ||
+        !acceptSurfaceContact(contactFaces(world, cb, ca), pB, near, false, ca)
+      )
+        continue;
+      const [lo, hi] = ha < hb ? [ha, hb] : [hb, ha];
+      result.set('sensor:' + pairKey({ colliderA: lo, colliderB: hi }), [lo, hi]);
+    }
+  }
+  return result;
+}
+
+function reconcileSweptSensors(
+  world: World,
+  options: ContinuousOptions,
+  crossed: ReadonlyMap<string, readonly [ColliderHandle, ColliderHandle]>,
+  crossingMode: 'immediate' | 'frame-end',
+  priorSensors: ReadonlyMap<
+    string,
+    {
+      readonly colliderA: ColliderHandle;
+      readonly colliderB: ColliderHandle;
+      readonly bodyA: BodyHandle;
+      readonly bodyB: BodyHandle;
+      readonly silentStart?: true;
+    }
+  >,
+  eventBaseline: number
+): void {
+  const byHandle = world.colliders.byHandle;
+  const endOverlaps = endSensorOverlaps(world, options);
+  // Strip start-of-step sensor transitions emitted by advance() during this step;
+  // we emit the single authoritative reconciled sensor sequence below.
+  if (world.events.length > eventBaseline) {
+    let write = eventBaseline;
+    for (let i = eventBaseline; i < world.events.length; i++) {
+      const ev = world.events[i]!;
+      if (ev.type === 'sensorBegin' || ev.type === 'sensorEnd') continue;
+      world.events[write++] = ev;
+    }
+    world.events.length = write;
+  }
+
+  // Remove all current sensor entries from world.solver.touching and rebuild cleanly.
+  for (const key of [...world.solver.touching.keys()]) {
+    if (key.startsWith('sensor:')) world.solver.touching.delete(key);
+  }
+
+  if (crossingMode === 'frame-end') {
+    const nowPairs = new Map(endOverlaps);
+    for (const [k, pair] of crossed) if (!nowPairs.has(k)) nowPairs.set(k, pair);
+
+    for (const [key, prior] of priorSensors) {
+      if (nowPairs.has(key)) continue;
+      const a = byHandle.get(prior.colliderA);
+      const b = byHandle.get(prior.colliderB);
+      const active = a && b && activeCollider(world, a) && activeCollider(world, b);
+      if (active ? wantsTransitions(a, b) : !prior.silentStart)
+        emit(world, {
+          type: 'sensorEnd',
+          colliderA: prior.colliderA,
+          colliderB: prior.colliderB,
+          bodyA: prior.bodyA,
+          bodyB: prior.bodyB,
+        });
+    }
+    for (const [key, [colliderA, colliderB]] of nowPairs) {
+      const a = byHandle.get(colliderA)!;
+      const b = byHandle.get(colliderB)!;
+      const prior = priorSensors.get(key);
+      const silent = prior ? prior.silentStart : !wantsTransitions(a, b);
+      world.solver.touching.set(key, {
+        colliderA,
+        colliderB,
+        bodyA: a.body,
+        bodyB: b.body,
+        ...(silent && { silentStart: true as const }),
+      });
+      if (!prior && !silent)
+        emit(world, {
+          type: 'sensorBegin',
+          colliderA,
+          colliderB,
+          bodyA: a.body,
+          bodyB: b.body,
+        });
+    }
+    return;
+  }
+
+  // Immediate mode:
+  // 1. Pairs that were touching before and are no longer touching at end -> sensorEnd.
+  for (const [key, prior] of priorSensors) {
+    if (endOverlaps.has(key)) continue;
+    const a = byHandle.get(prior.colliderA);
+    const b = byHandle.get(prior.colliderB);
+    const active = a && b && activeCollider(world, a) && activeCollider(world, b);
+    if (active ? wantsTransitions(a, b) : !prior.silentStart)
+      emit(world, {
+        type: 'sensorEnd',
+        colliderA: prior.colliderA,
+        colliderB: prior.colliderB,
+        bodyA: prior.bodyA,
+        bodyB: prior.bodyB,
+      });
+  }
+  // 2. Pairs that are touching at end -> keep in touching, emit sensorBegin if new.
+  for (const [key, [colliderA, colliderB]] of endOverlaps) {
+    const a = byHandle.get(colliderA)!;
+    const b = byHandle.get(colliderB)!;
+    const prior = priorSensors.get(key);
+    const silent = prior ? prior.silentStart : !wantsTransitions(a, b);
+    world.solver.touching.set(key, {
+      colliderA,
+      colliderB,
+      bodyA: a.body,
+      bodyB: b.body,
+      ...(silent && { silentStart: true as const }),
+    });
+    if (!prior && !silent)
+      emit(world, {
+        type: 'sensorBegin',
+        colliderA,
+        colliderB,
+        bodyA: a.body,
+        bodyB: b.body,
+      });
+  }
+  // 3. Transient pass-through crossings (neither before nor at end) -> sensorBegin then sensorEnd.
+  for (const [key, [colliderA, colliderB]] of crossed) {
+    if (priorSensors.has(key) || endOverlaps.has(key)) continue;
+    const a = byHandle.get(colliderA)!;
+    const b = byHandle.get(colliderB)!;
+    if (!wantsTransitions(a, b)) continue;
+    emit(world, {
+      type: 'sensorBegin',
+      colliderA,
+      colliderB,
+      bodyA: a.body,
+      bodyB: b.body,
+    });
+    emit(world, {
+      type: 'sensorEnd',
+      colliderA,
+      colliderB,
+      bodyA: a.body,
+      bodyB: b.body,
+    });
+  }
+}
+
+function snapshotSensors(world: World) {
+  const out = new Map<
+    string,
+    {
+      readonly colliderA: ColliderHandle;
+      readonly colliderB: ColliderHandle;
+      readonly bodyA: BodyHandle;
+      readonly bodyB: BodyHandle;
+      readonly silentStart?: true;
+    }
+  >();
+  for (const [k, v] of world.solver.touching) if (k.startsWith('sensor:')) out.set(k, v);
+  return out;
+}
+
+function stepDeferred(
+  world: World,
+  dt: number,
+  options: ContinuousOptions,
+  toiRefinement: 'exact' | 'box',
+  sweepSensors: boolean,
+  sensorCrossingMode: 'immediate' | 'frame-end'
+): number {
+  const { advance = step, onlyEnabled = false, substeps = 1 } = options;
+  if (
+    !(dt > 0 && Number.isFinite(dt)) ||
+    !Number.isSafeInteger(substeps) ||
+    substeps < 1 ||
+    typeof onlyEnabled !== 'boolean'
+  )
+    throw new RangeError('invalid continuous step parameters');
+  if (options.preContinuous !== undefined && typeof options.preContinuous !== 'function')
+    throw new TypeError('expected preContinuous callback');
+
+  const initial = snapshot(world);
+  const forces = world.bodies.fields.force.slice();
+  const torques = world.bodies.fields.torque.slice();
+  const startTime = world.time;
+  const factors = options.safetyFactors ?? new Map<BodyHandle, number>();
+  const hints = sweepPass(options.simplexCache, world.dims === 2);
+  const h = dt / substeps;
+  const priorSensors = sweepSensors ? snapshotSensors(world) : undefined;
+  const eventBaseline = world.events.length;
+  const crossed = new Map<string, readonly [ColliderHandle, ColliderHandle]>();
+  const hasFilters = Boolean(options.filterContactPair || options.filterIntersectionPair);
+
+  const accepts = ({
+    colliderA,
+    colliderB,
+  }: {
+    colliderA: ColliderHandle;
+    colliderB: ColliderHandle;
+  }) => {
+    const ca = world.colliders.byHandle.get(colliderA);
+    const cb = world.colliders.byHandle.get(colliderB);
+    if (!ca || !cb) return false;
+    const decision = filterPair(world, options, colliderA, colliderB);
+    return ca.sensor || cb.sensor ? decision !== null : decision === SolverFlags.COMPUTE_IMPULSE;
+  };
+  const sensors = sweepSensors
+    ? {
+        wantsSensor(a: ColliderHandle, b: ColliderHandle) {
+          const ca = world.colliders.byHandle.get(a);
+          const cb = world.colliders.byHandle.get(b);
+          return Boolean(ca && cb && sensorPairAllowed(world, options, a, ca, b, cb));
+        },
+      }
+    : undefined;
+
+  try {
+    for (let s = 0; s < substeps; s++) {
+      world.bodies.fields.force.set(forces);
+      world.bodies.fields.torque.set(torques);
+      const clip = deferredSweeps(
+        world,
+        h,
+        factors,
+        accepts,
+        options.preContinuous,
+        sensors,
+        undefined,
+        hints,
+        undefined,
+        toiRefinement === 'box',
+        undefined,
+        onlyEnabled
+      );
+      const hooks = hasFilters
+        ? { ...options, ...(substeps > 1 ? { [recoveryPeriod]: h } : {}) }
+        : substeps > 1
+          ? { [recoveryPeriod]: h }
+          : undefined;
+      advance(world, h, hooks);
+      const hits = clip();
+      if (sweepSensors) {
+        for (const [ha, hb] of hits) {
+          const [lo, hi] = ha < hb ? [ha, hb] : [hb, ha];
+          crossed.set('sensor:' + pairKey({ colliderA: lo, colliderB: hi }), [lo, hi]);
+        }
+      }
+    }
+    world.time = startTime + dt;
+    if (sweepSensors)
+      reconcileSweptSensors(
+        world,
+        options,
+        crossed,
+        sensorCrossingMode,
+        priorSensors!,
+        eventBaseline
+      );
+    hints?.finish();
+    return substeps;
+  } catch (error) {
+    restore(world, initial);
+    throw error;
+  }
+}
+
 /** Adaptive translational and rotational CCD with deterministic substeps. Each accepted substep counts in world.steps. */
 export function stepContinuous(world: World, dt: number, options: ContinuousOptions = {}): number {
+  const { mode, toiRefinement, sweepSensors, sensorCrossingMode } = validateContinuousMode(options);
+  if (mode === 'deferred')
+    return stepDeferred(world, dt, options, toiRefinement, sweepSensors, sensorCrossingMode);
   if (!options.filterContactPair && !options.filterIntersectionPair)
     return stepSelected(world, dt, options);
   // A sweep is only needed for pairs allowed to receive an impulse.
@@ -409,7 +856,8 @@ export function stepSelected(
   recording?: SweepPass,
   boxTurn = false
 ) {
-  const { advance = step, onlyEnabled = false } = options;
+  const { advance = step, onlyEnabled = false, sweepSensors = false } = options;
+  const sensorCrossingMode = options.sensorCrossingMode ?? 'immediate';
   if (options.preContinuous !== undefined && typeof options.preContinuous !== 'function')
     throw new TypeError('expected preContinuous callback');
   if (typeof onlyEnabled !== 'boolean') throw new RangeError('invalid continuous step parameters');
@@ -417,6 +865,11 @@ export function stepSelected(
     !onlyEnabled || [...(world.solver.bodyOptions?.values() ?? [])].some((o) => o.ccdEnabled);
   const hints = recording ?? sweepPass(options.simplexCache, world.dims === 2);
   const period = dt / (options.substeps ?? 1);
+  const priorSensors = sweepSensors ? snapshotSensors(world) : undefined;
+  const eventBaseline = world.events.length;
+  const crossed = sweepSensors
+    ? new Map<string, readonly [ColliderHandle, ColliderHandle]>()
+    : undefined;
   const count = continuousSlices(world, dt, options, (slice, _offset, _final, retry) => {
     const timing = slice < period ? { [recoveryPeriod]: period } : undefined;
     if (sweepPairs && world.colliders.byHandle.size > 1) {
@@ -436,9 +889,21 @@ export function stepSelected(
       );
       if (fraction < 1) return fraction;
     }
+    const startPoses = sweepSensors ? captureBodyPoses(world) : undefined;
     advance(world, slice, timing);
+    if (sweepSensors)
+      sweepSliceSensors(world, startPoses!, slice, options, onlyEnabled, boxTurn, crossed!);
     return 1;
   });
+  if (sweepSensors)
+    reconcileSweptSensors(
+      world,
+      options,
+      crossed!,
+      sensorCrossingMode,
+      priorSensors!,
+      eventBaseline
+    );
   if (!recording) hints?.finish();
   return count;
 }

@@ -1,73 +1,56 @@
 {
   "usage": "getChain(world, handle)",
-  "definition": "`getChain(world, handle)` returns an independent copy of the chain's topology record, or `undefined` when the handle is not live in the world.",
+  "definition": "`getChain(world, handle)` returns a copy of the topology of a chain, or `undefined` when `handle` names no live chain of `world`.",
   "details": [
-    "The record carries `body` (the owning body handle), `closed`, optional `cornerPolicy` (stored only when passed, since `'unique'` is the default), `vertices` (body-local `[x, y]` metres), optional endpoint ghosts `ghostBefore` / `ghostAfter` (open chains only) and `handles` (the segment collider handles; segment `i` leaves vertex `i`, so a chain of `n` vertices has `n - 1` handles when open and `n` when closed).",
-    "The return value is a deep `structuredClone` of the live record: mutating the copy never changes the world, and later world edits never flow into an earlier copy, so treat each result as a snapshot and re-read after `setChainVertices` or `spliceChainVertices`.",
-    "A stale handle (never allocated, or after `removeChain`) returns `undefined` and never throws; `getChainSegments` and `getChainMaterial` throw `RangeError: chain handle ... is not live in this world` for the same handle.",
-    "The stored record reflects the current topology: closing an open chain with `setChainVertices` clears the endpoint ghosts, and corner turns recompute under the new vertex list.",
-    "`handles` pairs with segment indices, so `record.handles[i]` can be resolved with `getCollider` to read a segment's material, sensor or collision settings, and compared with `getChainSegments`, which returns the same live list.",
-    "Used together with `getBodyChains` the accessor follows all chains of a body, which is how mass-follow code copies body-local vertices and ghosts to a moved pose before re-attaching them with `setChainVertices`."
+    "The record has `body`, `closed`, `vertices`, `handles` and, when they were set, `cornerPolicy`, `ghostBefore` and `ghostAfter`.",
+    "`vertices` are the `[x, y]` points in body coordinates, in metres. `handles` are the collider handles of the segments; segment `i` starts at vertex `i`.",
+    "The copy does not change when the chain changes, and a write to the copy does not change the world.",
+    "The function does not throw for a handle that is not live.",
+    "A chain handle holds no world identity. A handle from another world can return an unrelated chain."
   ],
-  "exampleImports": "import { addBody, addChain, createWorld, getBodyChains, getChain, getChainSegments, getCollider, hasChain, removeChain, setChainVertices } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addChain, createWorld, getChain, getChainSegments } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Reading an open chain returns the full record: body, the validated vertices, the endpoint ghost and the segment handles.",
-      "input": "const world = createWorld({ dims: 2 });\nconst frame = addBody(world, { type: 'static' });\nconst chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]], { ghostBefore: [3, 0] });\nconsole.log(chain);\nconsole.log(JSON.stringify(getChain(world, chain)));",
-      "output": "1\n{\"closed\":false,\"ghostBefore\":[3,0],\"body\":0,\"vertices\":[[2,0],[0,0],[-2,0]],\"handles\":[1,2]}",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "Field access on the returned record: cornerPolicy is stored only when passed, and handles lists one collider per segment.",
-      "input": "const world = createWorld({ dims: 2 });\nconst frame = addBody(world, { type: 'static' });\nconst loop = addChain(world, frame, [[0, 0], [2, 0], [2, 2], [0, 2]], { closed: true, cornerPolicy: 'box2d' });\nconst record = getChain(world, loop);\nconsole.log(record.body, record.closed, record.cornerPolicy, record.vertices.length, JSON.stringify(record.handles));",
-      "output": "0 true box2d 4 [1,2,3,4]",
-      "executed": true
+      "description": "Read the vertices of an open chain with 2 vertices.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst chain = addChain(world, addBody(world, { type: 'static' }), [[3, 0], [0, 0]]);\nconst { closed, vertices } = getChain(world, chain);\nassert.equal(closed, false);\nassert.deepEqual(vertices, [[3, 0], [0, 0]]);\nconsole.log(closed, vertices);",
+      "executed": true,
+      "output": "false [[3,0],[0,0]]"
     },
     {
       "section": "Scope",
-      "description": "The record mirrors the chain kind: an open chain keeps its endpoint ghosts, a closed loop omits them.",
-      "input": "const world = createWorld({ dims: 2 });\nconst frame = addBody(world, { type: 'static' });\nconst open = addChain(world, frame, [[2, 0], [-2, 0]], { ghostBefore: [3, 0], ghostAfter: [-3, 0] });\nconst loop = addChain(world, frame, [[0, 1], [2, 1], [2, 3], [0, 3]], { closed: true });\nconsole.log(JSON.stringify(getChain(world, open)));\nconst loopRecord = getChain(world, loop);\nconsole.log(loopRecord.closed, JSON.stringify(loopRecord.ghostBefore), JSON.stringify(loopRecord.ghostAfter));",
-      "output": "{\"closed\":false,\"ghostBefore\":[3,0],\"ghostAfter\":[-3,0],\"body\":0,\"vertices\":[[2,0],[-2,0]],\"handles\":[1]}\ntrue undefined undefined",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "The copy is independent: mutating it leaves the world record untouched.",
-      "input": "const world = createWorld({ dims: 2 });\nconst frame = addBody(world, { type: 'static' });\nconst chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);\nconst copy = getChain(world, chain);\ncopy.vertices[0][0] = 99;\nconsole.log(JSON.stringify(getChain(world, chain)));",
-      "output": "{\"closed\":false,\"body\":0,\"vertices\":[[2,0],[0,0],[-2,0]],\"handles\":[1,2]}",
-      "executed": true
+      "description": "The record of a chain with an end neighbour also has `ghostAfter`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst chain = addChain(world, addBody(world, { type: 'static' }), [[3, 0], [0, 0]], { ghostAfter: [-1, 1] });\nconst { ghostAfter } = getChain(world, chain);\nassert.deepEqual(ghostAfter, [-1, 1]);\nconsole.log(ghostAfter);",
+      "executed": true,
+      "output": "[-1,1]"
     },
     {
       "section": "Properties and Relations",
-      "description": "record.handles is the same list getChainSegments returns, and each handle resolves to its segment collider owned by the chain.",
-      "input": "const world = createWorld({ dims: 2 });\nconst frame = addBody(world, { type: 'static' });\nconst chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);\nconst record = getChain(world, chain);\nconsole.log(JSON.stringify(record.handles) === JSON.stringify(getChainSegments(world, chain)), record.body);\nconst second = getCollider(world, record.handles[1]);\nconsole.log(second.parentChain === chain, hasChain(world, chain));",
-      "output": "true 0\ntrue true",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "Combined with getBodyChains, one loop reads every chain attached to a body.",
-      "input": "const world = createWorld({ dims: 2 });\nconst frame = addBody(world, { type: 'static' });\naddChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);\naddChain(world, frame, [[0, 1], [0, 3]]);\nfor (const handle of getBodyChains(world, frame)) {\n  const record = getChain(world, handle);\n  console.log(handle, record.handles.length, JSON.stringify(record.vertices));\n}",
-      "output": "1 2 [[2,0],[0,0],[-2,0]]\n2 1 [[0,1],[0,3]]",
-      "executed": true
+      "description": "`handles` is equal to the result of `getChainSegments`. The chain has 3 segments.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\nconst { handles } = getChain(world, chain);\nassert.deepEqual(handles, getChainSegments(world, chain));\nassert.equal(handles.length, 3);\nconsole.log(handles.length);",
+      "executed": true,
+      "output": "3"
     },
     {
       "section": "Possible Issues",
-      "description": "An unknown or stale handle yields undefined instead of an error; only the live-handle helpers throw.",
-      "input": "const world = createWorld({ dims: 2 });\nconst frame = addBody(world, { type: 'static' });\nconst chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);\nconsole.log(getChain(world, 42));\nremoveChain(world, chain);\nconsole.log(getChain(world, chain), hasChain(world, chain));\ntry {\n  getChainSegments(world, chain);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
-      "output": "undefined\nundefined false\nRangeError: chain handle 1 is not live in this world",
-      "executed": true
+      "description": "The result is a copy. A write to it does not move the first vertex, which stays `[4, 0]`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\ngetChain(world, chain).vertices[0][0] = 99;\nconst [first] = getChain(world, chain).vertices;\nassert.deepEqual(first, [4, 0]);\nconsole.log(first);",
+      "executed": true,
+      "output": "[4,0]"
     },
     {
       "section": "Possible Issues",
-      "description": "The return value is a snapshot: later edits change the world record but never the copy taken earlier.",
-      "input": "const world = createWorld({ dims: 2 });\nconst frame = addBody(world, { type: 'static' });\nconst chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]], { ghostBefore: [3, 0] });\nconst snapshot = getChain(world, chain);\nsetChainVertices(world, chain, [[4, 0], [-4, 0]], { ghostBefore: [5, 0] });\nconsole.log(JSON.stringify(snapshot.vertices), JSON.stringify(getChain(world, chain).vertices));\nconsole.log(JSON.stringify(snapshot.ghostBefore), JSON.stringify(getChain(world, chain).ghostBefore));",
-      "output": "[[2,0],[0,0],[-2,0]] [[4,0],[-4,0]]\n[3,0] [5,0]",
-      "executed": true
+      "description": "A chain handle carries no world identity. The handle from world `a` returns the unrelated chain of world `b`, which has 3 vertices.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst ha = addChain(a, addBody(a, { type: 'static' }), [[1, 0], [0, 0]]);\nconst hb = addChain(b, addBody(b, { type: 'static' }), [[3, 0], [2, 0], [0, 0]]);\nassert.equal(ha, hb);\nconst counts = [getChain(a, ha).vertices.length, getChain(b, ha).vertices.length];\nassert.deepEqual(counts, [2, 3]);\nconsole.log(counts);",
+      "executed": true,
+      "output": "[2,3]"
     }
   ],
-  "seeAlsoText": "See [`addChain`](addChain.md) to attach the record's chain, [`getChainSegments`](getChainSegments.md) and [`getBodyChains`](getBodyChains.md) for the companion listings, [`setChainVertices`](setChainVertices.md) and [`spliceChainVertices`](spliceChainVertices.md) for the edits this record reflects, and [`removeChain`](removeChain.md) for the operation that makes the handle stale.",
-  "seeAlso": ["addChain", "getChainSegments", "getBodyChains", "hasChain", "setChainVertices", "spliceChainVertices", "removeChain", "getParentChain"]
+  "seeAlsoText": "See [`hasChain`](hasChain.md) to test a handle, [`getChainSegments`](getChainSegments.md) for the colliders, [`getBodyChains`](getBodyChains.md), and [`setChainVertices`](setChainVertices.md).",
+  "seeAlso": [
+    "hasChain",
+    "getChainSegments",
+    "getBodyChains",
+    "setChainVertices"
+  ]
 }

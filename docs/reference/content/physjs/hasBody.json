@@ -1,80 +1,48 @@
 {
   "usage": "hasBody(world, handle)",
-  "definition": "`hasBody(world, handle)` returns whether `handle` names a live body of `world`: `true` when the handle resolves to an allocated, not-yet-released slot of this world's body store, and `false` otherwise.",
+  "definition": "`hasBody(world, handle)` returns `true` when `handle` names a live body of `world`, and `false` if not.",
   "details": [
-    "A handle packs a slot index and the slot's generation into one safe integer, `generation * 2^24 + slotIndex`. `hasBody` returns `true` only when the slot index is inside the body store, `alive[index]` is 1, and the handle's generation equals the slot's current generation; any mismatch makes the handle stale and returns `false`.",
-    "It never throws. Numbers that were never live handles of this world — negative, fractional, non-safe-integer, `NaN`, or any number whose slot index is outside the store, including numbers beyond `MAX_BODIES` = 2^24 — return `false`, unlike the other body accessors (`getBodyType`, `getPosition`, `removeBody`), which throw a `RangeError` on the same inputs.",
-    "Handles are world-local: the body store owns its generation counters, so the same number can be live in one world and stale in another. A handle is only meaningful together with the world it came from.",
-    "A body disabled with `setBodyEnabled` is still live: `hasBody` reports `true`. Only `removeBody` retires a handle — it bumps the slot's generation, so the handle, and every copy of it, stop resolving immediately, before any `step`.",
-    "A later `addBody` reuses the freed slot at the bumped generation, so the old handle keeps resolving to `false`; the new handle carries the new generation and resolves to `true`.",
-    "Relations: `bodyCount(world)` is the number of live bodies, `bodyHandles(world)` lists their handles, and `hasBody` is the O(1) point check those views imply. Every accessor that takes a handle performs the same slot resolution internally and throws `RangeError: body handle <n> is stale or not from this world` exactly when `hasBody` would return `false`."
+    "The function does not throw. A negative number, a fraction, `NaN` or a stale handle gives `false`.",
+    "A disabled body and a sleeping body are live, so the result is `true`.",
+    "The generation in the handle makes the result `false` after a removal, also when a new body uses the same slot.",
+    "A handle holds no world identity. The function returns `true` for a handle from another world when `world` has a live body with the same slot and generation."
   ],
-  "exampleImports": "import { addBody, bodyCount, bodyHandles, createWorld, getBodyType, getPosition, hasBody, removeBody, setBodyEnabled } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, hasBody, isBodyEnabled, removeBody } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "A fresh world has no live handles; adding a body makes its handle live.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconsole.log(String(hasBody(world, 0)));\nconst h = addBody(world, { type: 'dynamic', mass: 1 });\nconsole.log(String(hasBody(world, h)));\nconsole.log(String(hasBody(world, 1)));",
-      "output": "false\ntrue\nfalse",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "`removeBody` retires the handle at once, and every other live handle keeps resolving.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nconst b = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, a);\nconsole.log(JSON.stringify([hasBody(world, a), hasBody(world, b)]));",
-      "output": "[false,true]",
-      "executed": true
+      "description": "Test a live body.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst live = hasBody(world, body);\nassert.equal(live, true);\nconsole.log(live);",
+      "executed": true,
+      "output": "true"
     },
     {
       "section": "Scope",
-      "description": "A body disabled with `setBodyEnabled` stays live: `hasBody` still reports `true`.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst h = addBody(world, { type: 'dynamic', mass: 1 });\nsetBodyEnabled(world, h, false);\nconsole.log(String(hasBody(world, h)));",
-      "output": "true",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "Staleness survives slot reuse: the freed slot returns at the bumped generation under a new handle.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, a);\nconst b = addBody(world, { type: 'dynamic', mass: 1 });\nconsole.log(JSON.stringify([a, b, hasBody(world, a), hasBody(world, b)]));",
-      "output": "[0,16777216,false,true]",
-      "executed": true
+      "description": "A stale handle gives `false`, also after a new body uses the slot.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst old = addBody(world, { type: 'static' });\nremoveBody(world, old);\nconst next = addBody(world, { type: 'static' });\nconst result = [hasBody(world, old), hasBody(world, next)];\nassert.deepEqual(result, [false, true]);\nconsole.log(result);",
+      "executed": true,
+      "output": "[false,true]"
     },
     {
       "section": "Properties and Relations",
-      "description": "`hasBody` is the accessor gate: the accessors that take a handle throw `RangeError` exactly where `hasBody` returns `false`.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nconst b = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, a);\ntry {\n  getBodyType(world, a);\n} catch (e) {\n  console.log(e.name + ' while hasBody: ' + hasBody(world, a));\n}\nconsole.log(getBodyType(world, b) + ' while hasBody: ' + hasBody(world, b));",
-      "output": "RangeError while hasBody: false\ndynamic while hasBody: true",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "`bodyCount` and `bodyHandles` agree with `hasBody`: every listed handle is live, and the count is their number.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\naddBody(world, { type: 'dynamic', mass: 1 });\naddBody(world, { type: 'dynamic', mass: 1 });\nconsole.log(JSON.stringify([bodyCount(world), bodyHandles(world).every((h) => hasBody(world, h))]));",
-      "output": "[2,true]",
-      "executed": true
+      "description": "A disabled body is still live.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, enabled: false });\nconst result = [hasBody(world, body), isBodyEnabled(world, body)];\nassert.deepEqual(result, [true, false]);\nconsole.log(result);",
+      "executed": true,
+      "output": "[true,false]"
     },
     {
       "section": "Possible Issues",
-      "description": "`hasBody` returns a boolean and never throws; handles are world-local, so a live handle of one world is `false` in another, and numbers that were never handles are `false` everywhere.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst h = addBody(world, { type: 'dynamic', mass: 1 });\nconst other = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconsole.log(JSON.stringify([hasBody(world, h), hasBody(other, h), hasBody(world, 12345), hasBody(world, 1.5), hasBody(world, NaN)]));",
-      "output": "[true,false,false,false,false]",
-      "executed": true
-    },
-    {
-      "section": "Possible Issues",
-      "description": "`hasBody` returning `false` means the accessors and `removeBody` will throw `RangeError`; guard a second removal with `hasBody` instead of removing a stale handle again.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst h = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, h);\nconsole.log(String(hasBody(world, h)));\ntry {\n  removeBody(world, h);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
-      "output": "false\nRangeError: body handle 0 is stale or not from this world",
-      "executed": true
+      "description": "The function cannot tell to which world a handle belongs. The handle 0 from world `a` gives `true` in world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'static' });\naddBody(b, { type: 'static' });\nconst live = hasBody(b, fromA);\nassert.equal(fromA, 0);\nassert.equal(live, true);\nconsole.log(fromA, live);",
+      "executed": true,
+      "output": "0 true"
     }
   ],
-  "seeAlsoText": "See [`addBody`](addBody.md) for what makes a handle live, [`removeBody`](removeBody.md) for what retires it, [`bodyHandles`](bodyHandles.md) for every live handle, [`bodyCount`](bodyCount.md) for how many there are, and [`setBodyEnabled`](setBodyEnabled.md) for the disabled state that `hasBody` still counts as live.",
+  "seeAlsoText": "See [`bodyHandles`](bodyHandles.md) for all live handles, [`bodyCount`](bodyCount.md), [`addBody`](addBody.md) and [`removeBody`](removeBody.md).",
   "seeAlso": [
-    { "name": "addBody" },
-    { "name": "removeBody" },
-    { "name": "bodyHandles" },
-    { "name": "bodyCount" },
-    { "name": "setBodyEnabled" },
-    { "name": "getBodyType" }
+    "bodyHandles",
+    "bodyCount",
+    "addBody",
+    "removeBody"
   ]
 }

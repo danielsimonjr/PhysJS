@@ -1,74 +1,57 @@
 {
   "usage": "clearPersistentLoad(world, body, component?, wake?)",
-  "definition": "`clearPersistentLoad(world, body, component?, wake?)` sets the held persistent load's `component` — `'force'`, `'torque'` or `'both'` by default — to zero, in newtons (N) and newton metres (N m) in the world frame, without consuming the one-step accumulators that `applyForce` and `applyTorque` fill.",
+  "definition": "`clearPersistentLoad(world, body, component?, wake?)` sets the persistent force, the persistent torque, or both to zero on a dynamic body.",
   "details": [
-    "The persistent load is a world-frame force in N and torque in N m that `step` applies on every step until cleared or overwritten. `component` defaults to `'both'`; any other string throws `TypeError` ('invalid load component'), and the check runs before the dynamic-body check in `setPersistentLoad`.",
-    "Internally the call reads the current components with `getPersistentLoad` and rewrites them through `setPersistentLoad`, keeping the retained component's value and zeroing the cleared one. If the net force and torque both end up zero, the stored entry is removed, so `snapshot` no longer carries load state for the body.",
-    "Persistent loads are independent of the one-step accumulators: `clearPersistentLoad` does not consume or alter what `applyForce` and `applyTorque` staged for the next step.",
-    "`wake` defaults to `true`, which wakes a sleeping body and restarts its sleep timer. `wake: false` clears the load and leaves the body asleep. A non-boolean `wake` throws `TypeError` ('wake must be boolean').",
-    "The body must be dynamic while the retained write is made: after the body's type changes to static or kinematic its stored load is dropped, so a later `clearPersistentLoad` throws `RangeError` ('expected dynamic body'). A handle that no longer names a body throws from the slot lookup before the component is checked.",
-    "Clearing a component the body does not hold is a no-op on the load (it stays zero) but still validates the arguments and honours `wake`.",
-    "Related: `setPersistentLoad` replaces both components, `addPersistentLoad` sums into them, `getPersistentLoad` reads them."
+    "`component` is `\"force\"`, `\"torque\"` or `\"both\"`. The default is `\"both\"`.",
+    "The other component keeps its value. A torque that came from the `point` of a force is part of the torque, so `\"force\"` does not clear it.",
+    "One-step loads from `applyForce` and `applyTorque` stay. The call does not remove them.",
+    "The velocity of the body does not change.",
+    "`wake` is `true` by default and wakes a sleeping body.",
+    "A body that is not dynamic throws a `RangeError`. An unknown component name throws a `TypeError`.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
   ],
-  "exampleImports": "import { addBody, applyForce, applyTorque, clearPersistentLoad, createWorld, getAngularVelocity, getLinearVelocity, getPersistentLoad, isSleeping, removeBody, setBodyType, setPersistentLoad, sleepBody, step } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, clearPersistentLoad, createWorld, getLinearVelocity, getPersistentLoad, setPersistentLoad, step } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Clear the torque component: the (0, 4) N force survives and accelerates the 2 kg body to 1 m/s over 0.5 s, while the torque reads as zero.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2 });\nsetPersistentLoad(world, body, { force: [0, 4], torque: [1] });\nclearPersistentLoad(world, body, 'torque');\nconsole.log(JSON.stringify(getPersistentLoad(world, body)));\nstep(world, 0.5);\nconsole.log(JSON.stringify(getLinearVelocity(world, body)));",
-      "output": "{\"force\":[0,4],\"torque\":[0]}\n[0,1]",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "Clear both components: the held load reads as zeros and the body coasts with unchanged velocity.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2, linearVelocity: [1, 0] });\nsetPersistentLoad(world, body, { force: [2, 0], torque: [1] });\nclearPersistentLoad(world, body);\nconsole.log(JSON.stringify(getPersistentLoad(world, body)));\nstep(world, 1);\nconsole.log(JSON.stringify(getLinearVelocity(world, body)));",
-      "output": "{\"force\":[0,0],\"torque\":[0]}\n[1,0]",
-      "executed": true
+      "description": "Clear both parts. The load becomes zero.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetPersistentLoad(world, body, { force: [3, 0], torque: [4] });\nclearPersistentLoad(world, body);\nconst load = getPersistentLoad(world, body);\nassert.deepEqual(load, { force: [0, 0], torque: [0] });\nconsole.log(load);",
+      "executed": true,
+      "output": "{\"force\":[0,0],\"torque\":[0]}"
     },
     {
       "section": "Scope",
-      "description": "The default component is 'both': clearing with and without the explicit argument leaves the same zeros.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nconst b = addBody(world, { type: 'dynamic', mass: 1 });\nsetPersistentLoad(world, a, { force: [1, 0], torque: [1] });\nsetPersistentLoad(world, b, { force: [1, 0], torque: [1] });\nclearPersistentLoad(world, a);\nclearPersistentLoad(world, b, 'both');\nconsole.log(JSON.stringify([getPersistentLoad(world, a), getPersistentLoad(world, b)]));",
-      "output": "[{\"force\":[0,0],\"torque\":[0]},{\"force\":[0,0],\"torque\":[0]}]",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "In a 3-D world clearing 'torque' keeps the full 3-vector force: clearing the load on the body holding (1, 0, 0) N and (0, 2, -1) N m leaves (1, 0, 0) N held.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2 });\nsetPersistentLoad(world, body, { force: [1, 0, 0], torque: [0, 2, -1] });\nclearPersistentLoad(world, body, 'torque');\nconsole.log(JSON.stringify(getPersistentLoad(world, body)));",
-      "output": "{\"force\":[1,0,0],\"torque\":[0,0,0]}",
-      "executed": true
+      "description": "Clear only the force. The torque of 4 N m stays.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetPersistentLoad(world, body, { force: [3, 0], torque: [4] });\nclearPersistentLoad(world, body, 'force');\nconst load = getPersistentLoad(world, body);\nassert.deepEqual(load, { force: [0, 0], torque: [4] });\nconsole.log(load);",
+      "executed": true,
+      "output": "{\"force\":[0,0],\"torque\":[4]}"
     },
     {
       "section": "Properties and Relations",
-      "description": "One-step accumulators survive the clear: with the persistent (0, 4) N force and 2 N m torque cleared, the staged applyForce of (0, 2) N on mass 2 gives v_y = 1 m/s and the staged applyTorque of 4 N m on inertia 2 gives omega = 2 rad/s after 1 s.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2, inertia: [2] });\nsetPersistentLoad(world, body, { force: [0, 4], torque: [2] });\napplyForce(world, body, [0, 2]);\napplyTorque(world, body, [4]);\nclearPersistentLoad(world, body, 'both');\nstep(world, 1);\nconsole.log(JSON.stringify(getLinearVelocity(world, body)));\nconsole.log(JSON.stringify(getAngularVelocity(world, body)));",
-      "output": "[0,1]\n[2]",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "The wake flag: clearing with the default wakes a sleeping body, while `wake: false` clears the load and leaves it asleep.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nconst b = addBody(world, { type: 'dynamic', mass: 1 });\nsleepBody(world, a);\nsleepBody(world, b);\nsetPersistentLoad(world, a, { force: [1, 0, 0] }, false);\nsetPersistentLoad(world, b, { force: [1, 0, 0] }, false);\nclearPersistentLoad(world, a);\nclearPersistentLoad(world, b, 'both', false);\nconsole.log(JSON.stringify([isSleeping(world, a), isSleeping(world, b)]));",
-      "output": "[false,true]",
-      "executed": true
+      "description": "The velocity stays. After the load of 1 N ends, the body continues at 1 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetPersistentLoad(world, body, { force: [1, 0] });\nstep(world, 1);\nclearPersistentLoad(world, body);\nstep(world, 1);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [1, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[1,0]"
     },
     {
       "section": "Possible Issues",
-      "description": "A `component` other than 'force', 'torque' or 'both' throws before anything is written, and a non-dynamic body throws on the retained write.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst wall = addBody(world, { type: 'static' });\nconst attempt = (run) => {\n  try {\n    run();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(() => clearPersistentLoad(world, body, 'velocity'));\nattempt(() => clearPersistentLoad(world, wall, 'both'));",
-      "output": "TypeError: invalid load component\nRangeError: expected dynamic body",
-      "executed": true
+      "description": "The moment of a force with a point is stored as torque. The clear of `force` leaves the 2 N m.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetPersistentLoad(world, body, { force: [0, 1], point: [2, 0] });\nclearPersistentLoad(world, body, 'force');\nconst load = getPersistentLoad(world, body);\nassert.deepEqual(load, { force: [0, 0], torque: [2] });\nconsole.log(load);",
+      "executed": true,
+      "output": "{\"force\":[0,0],\"torque\":[2]}"
     },
     {
       "section": "Possible Issues",
-      "description": "Stale load state: the stored load is dropped when the body stops being dynamic, so a later clear throws, and a re-used body slot reads no leftover load.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetPersistentLoad(world, body, { force: [1, 0] });\nsetBodyType(world, body, 'static');\nconsole.log(JSON.stringify(getPersistentLoad(world, body).force));\ntry {\n  clearPersistentLoad(world, body);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nremoveBody(world, body);\nconst next = addBody(world, { type: 'dynamic', mass: 1 });\nconsole.log(JSON.stringify(getPersistentLoad(world, next).force));",
-      "output": "[0,0]\nRangeError: expected dynamic body\n[0,0]",
-      "executed": true
+      "description": "A handle carries no world identity. A handle from world `a` clears the load of the unrelated first body of world `b`, which becomes 0 N.",
+      "input": "const a = createWorld({ dims: 2 });\nconst b = createWorld({ dims: 2 });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1 });\nsetPersistentLoad(b, other, { force: [9, 0] });\nclearPersistentLoad(b, fromA);\nconst { force } = getPersistentLoad(b, other);\nassert.deepEqual(force, [0, 0]);\nconsole.log(force);",
+      "executed": true,
+      "output": "[0,0]"
     }
   ],
-  "seeAlsoText": "See [`setPersistentLoad`](setPersistentLoad.md) to replace both components, [`addPersistentLoad`](addPersistentLoad.md) to sum into them, [`getPersistentLoad`](getPersistentLoad.md) to read them, and [`applyForce`](applyForce.md) for a one-step force that `step` consumes.",
-  "seeAlso": ["setPersistentLoad", "addPersistentLoad", "getPersistentLoad", "applyForce"]
+  "seeAlsoText": "See [`setPersistentLoad`](setPersistentLoad.md), [`addPersistentLoad`](addPersistentLoad.md) and [`getPersistentLoad`](getPersistentLoad.md).",
+  "seeAlso": [
+    "setPersistentLoad",
+    "addPersistentLoad",
+    "getPersistentLoad"
+  ]
 }

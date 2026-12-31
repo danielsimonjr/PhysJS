@@ -14,7 +14,7 @@
 setKinematicTarget(world, body, position, rotation?)
 ```
 
-`setKinematicTarget(world, body, position, rotation?)` queues the pose a `kinematic-position` body must reach during the next step: during that step the body moves at the velocity that reaches the target exactly at the end, transferring contact momentum to touching bodies, then the pose snaps to the target and the velocity is zeroed.
+`setKinematicTarget(world, body, position, rotation?)` sets the pose that a `kinematic-position` body reaches at the end of the next step. The step moves the body with a velocity, so the body pushes the bodies that it touches.
 
 ## Import
 
@@ -24,14 +24,17 @@ import { setKinematicTarget } from '@danielsimonjr/physjs';
 
 ## Details
 
-- `position` is the world-frame position of the body's solver frame (centre of mass), in metres: `[x, y, z]` in a 3-D world and `[x, y]` in a 2-D world. `rotation` is the world-frame orientation: a quaternion `[w, x, y, z]` in 3-D (normalized before storage) and an angle `[rad]` about +z in 2-D.
-- Omitting `rotation` retains the body's current orientation: the target rotation is read from the live pose at call time. The target stays pending until the next `step` applies it; the last call for a body wins.
-- During the next step the body is temporarily promoted to the `kinematic-velocity` type with linear velocity `(target - pose) / dt` and spin `2 / dt * quaternionLog(delta)`, where `delta` is the commanded orientation change. The contact solver sees those velocities, so momentum is transferred to touching dynamic bodies. At the end of the step the pose is set to the target exactly, both velocities are zeroed, the body returns to `kinematic-position`, and the pending target is cleared.
-- Unlike [`setKinematicOriginTarget`](setKinematicOriginTarget.md), this function takes solver coordinates and carries no `angularStepLimit`: the spin is not capped, and no motion record is written, so [`getKinematicMotion`](getKinematicMotion.md) reads zeros for a body commanded this way. Use `setKinematicTarget` for snap commands, `setKinematicOriginTarget` when the command velocity must be readable.
-- The pending target is expressed in solver coordinates, so with an automatic mass frame the authored origin lands offset from `position`. [`getNextBodyOriginPose`](getNextBodyOriginPose.md) converts it back to the authored frame; [`snapshot`](snapshot.md) / [`restore`](restore.md) carry pending targets.
-- A disabled body keeps its pending target queued, applies nothing while disabled, and moves on the first step after it is re-enabled.
-- Throws before recording anything: `RangeError: expected kinematic-position body` for static, dynamic and `kinematic-velocity` bodies, and `RangeError: body handle N is stale or not from this world` for stale or foreign handles. `TypeError` for a wrong-length `position` or `rotation` and `RangeError` naming `position[k]` / `rotation[k]` for a non-finite number.
-- The velocity check happens at step time, not here: a target that makes `(target - pose) / dt` non-finite (for example a position near 1e308 with `dt` 0.1) throws `RangeError: kinematic target velocity overflow` from `step`, before any body moves.
+- `position` is the target of the centre of mass in world coordinates, in metres: `[x, y, z]` in 3-D and `[x, y]` in 2-D. `getPosition` reads the same point.
+- `rotation` is a quaternion `[w, x, y, z]` in 3-D, and `[angle]` about +z in radians in 2-D. The function normalizes the quaternion. Without `rotation`, the target keeps the current orientation of the body.
+- During the step the body has the linear velocity `(target - position) / dt` in m/s and a spin in rad/s. The spin is the shortest turn to the target divided by `dt`.
+- At the end of the step the body has the target pose, and its velocities are 0. The target is then removed, so the body stays at rest in the next step.
+- A second call before the step replaces the complete target.
+- Contacts do not stop the body. The solver gives a body of this type an infinite mass.
+- The function stores no motion record. `getKinematicMotion` gives zeros after the step. Use `setKinematicOriginTarget` when the velocity is necessary later.
+- The body must have the type `kinematic-position`. Any other type throws a `RangeError`.
+- The step does not use the target of a disabled body. The target waits until the body is enabled again.
+- A `position` or `rotation` with a wrong length throws a `TypeError`. A component that is not finite throws a `RangeError`.
+- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -44,215 +47,156 @@ function setKinematicTarget(world: World, body: BodyHandle, position: NumericInp
 Additional imports for these examples
 
 ```ts
-import { addBody, addCollider, createWorld, getNextBodyOriginPose, getLinearVelocity, getPosition, getRotation, restore, setBodyEnabled, setKinematicTarget, snapshot, step } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addCollider, createWorld, getBodyOriginPose, getLinearVelocity, getPosition, getRotation, setKinematicTarget, step, worldPoint } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Command a 2-D platform to move to [5, 2] and turn 1 rad: at the end of the step the pose is exactly the target and the velocity is zeroed.
+A platform moves 1 m along x in one step of 0.5 s. In the next step it stays at `[1, 0]`.
 
 **In[1]:=**
 ```ts
-const round = (v) => Math.round(v * 1e9) / 1e9;
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'kinematic-position' });
-addCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });
-setKinematicTarget(world, body, [5, 2], [1]);
-step(world, 0.1);
-console.log(JSON.stringify({
-  position: getPosition(world, body),
-  rotation: getRotation(world, body).map(round),
-  linearVelocity: getLinearVelocity(world, body)
-}));
+const lift = addBody(world, { type: 'kinematic-position' });
+setKinematicTarget(world, lift, [1, 0]);
+step(world, 0.5);
+const first = getPosition(world, lift);
+step(world, 0.5);
+const second = getPosition(world, lift);
+assert.deepEqual([first, second], [[1, 0], [1, 0]]);
+console.log(first, second);
 ```
 **Out[1]=**
 ```text
-{"position":[5,2],"rotation":[1],"linearVelocity":[0,0]}
-```
-
-In a 3-D world the target rotation is a quaternion: move 2 m along y and turn 0.15 rad about x.
-
-**In[2]:=**
-```ts
-const round = (v) => Math.round(v * 1e9) / 1e9;
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(world, { type: 'kinematic-position' });
-addCollider(world, body, { density: 1, shape: { type: 'sphere', radius: 0.5 } });
-setKinematicTarget(world, body, [0, 2, 0], [Math.cos(0.15), 0, 0, Math.sin(0.15)]);
-step(world, 0.5);
-console.log(JSON.stringify({
-  position: getPosition(world, body),
-  rotation: getRotation(world, body).map(round)
-}));
-```
-**Out[2]=**
-```text
-{"position":[0,2,0],"rotation":[0.988771078,0,0,0.149438132]}
+[1,0] [1,0]
 ```
 
 ### Scope
 
-The target position refers to the solver's centre of mass, not the authored origin: with an automatic mass frame and a collider offset [1, 0], the target [3, 0] puts the authored origin at [2, 0].
+A 3-D target can include a turn. The quaternion `[cos(a/2), 0, 0, sin(a/2)]` with `a = pi/2` moves the body point `[1, 0, 0]` to `[0, 1, 0]`.
+
+**In[2]:=**
+```ts
+const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+const table = addBody(world, { type: 'kinematic-position' });
+const half = Math.PI / 4;
+setKinematicTarget(world, table, [0, 0, 0], [Math.cos(half), 0, 0, Math.sin(half)]);
+step(world, 1);
+const p = worldPoint(world, table, [1, 0, 0]);
+assert.ok(Math.hypot(p[0] - 0, p[1] - 1, p[2] - 0) < 1e-9);
+console.log(p.map((x) => Math.abs(x).toFixed(6)));
+```
+**Out[2]=**
+```text
+["0.000000","1.000000","0.000000"]
+```
+
+The body transfers its velocity in a contact. A wall that moves 0.1 m in 0.1 s pushes a ball to 1 m/s.
 
 **In[3]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'kinematic-position', massFrame: 'automatic' });
-addCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 }, offset: [1, 0] });
-setKinematicTarget(world, body, [3, 0]);
-console.log(JSON.stringify(getNextBodyOriginPose(world, body).position));
+const wall = addBody(world, { type: 'kinematic-position' });
+addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 1] }, density: 1 });
+const ball = addBody(world, { type: 'dynamic', position: [1, 0] });
+addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
+setKinematicTarget(world, wall, [0.1, 0]);
+step(world, 0.1);
+const v = getLinearVelocity(world, ball);
+assert.ok(Math.abs(v[0] - 1) < 1e-9);
+console.log(v[0].toFixed(6));
 ```
 **Out[3]=**
 ```text
-[2,0]
-```
-
-The command applies to kinematic-position bodies only; every other body type throws.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic' });
-addCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });
-try {
-  setKinematicTarget(world, body, [2, 0]);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
-```
-**Out[4]=**
-```text
-RangeError: expected kinematic-position body
+1.000000
 ```
 
 ### Properties and Relations
 
-The last call for a body wins, and the pending target is readable in authored coordinates through getNextBodyOriginPose before the step runs.
+The target is the centre of mass. When the mass centre is 1 m from the body origin, a target of `[3, 0]` puts the origin at `[2, 0]`.
 
-**In[5]:=**
-```ts
-const round = (v) => Math.round(v * 1e9) / 1e9;
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'kinematic-position' });
-addCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });
-setKinematicTarget(world, body, [2, 0]);
-setKinematicTarget(world, body, [4, 0], [0.5]);
-const pending = getNextBodyOriginPose(world, body);
-step(world, 0.1);
-console.log(JSON.stringify({
-  pending: { position: pending.position, rotation: pending.rotation.map(round) },
-  position: getPosition(world, body),
-  rotation: getRotation(world, body).map(round)
-}));
-```
-**Out[5]=**
-```text
-{"pending":{"position":[4,0],"rotation":[0.5]},"position":[4,0],"rotation":[0.5]}
-```
-
-Omitting rotation retains the current orientation; only the position changes.
-
-**In[6]:=**
+**In[4]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'kinematic-position' });
-addCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });
-setKinematicTarget(world, body, [2, 0]);
+const body = addBody(world, { type: 'kinematic-position', massFrame: 'automatic' });
+addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, offset: [1, 0] });
+setKinematicTarget(world, body, [3, 0]);
 step(world, 0.1);
-console.log(JSON.stringify({ position: getPosition(world, body), rotation: getRotation(world, body) }));
+const centre = getPosition(world, body);
+const origin = getBodyOriginPose(world, body).position;
+assert.deepEqual([centre, origin], [[3, 0], [2, 0]]);
+console.log({ centre, origin });
 ```
-**Out[6]=**
+**Out[4]=**
 ```text
-{"position":[2,0],"rotation":[0]}
-```
-
-A pending target is part of the snapshot: restoring a snapshot taken after the command still moves the body; restoring the earlier one cancels it.
-
-**In[7]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'kinematic-position' });
-addCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });
-const before = snapshot(world);
-setKinematicTarget(world, body, [5, 2], [1]);
-const after = snapshot(world);
-restore(world, before);
-step(world, 0.1);
-const cancelled = getPosition(world, body);
-restore(world, after);
-step(world, 0.1);
-const replayed = getPosition(world, body);
-console.log(JSON.stringify({ cancelled, replayed }));
-```
-**Out[7]=**
-```text
-{"cancelled":[0,0],"replayed":[5,2]}
+{"centre":[3,0],"origin":[2,0]}
 ```
 
 ### Possible Issues
 
-A disabled body keeps its pending target: it does not move while disabled and moves on the first step after it is re-enabled.
+A call without `rotation` replaces an earlier pending turn. The final angle is 0 rad, not 0.5 rad.
 
-**In[8]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'kinematic-position', enabled: false });
-addCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });
-setKinematicTarget(world, body, [4, 0]);
-step(world, 0.1);
-const paused = getPosition(world, body);
-setBodyEnabled(world, body, true);
-step(world, 0.1);
-const moved = getPosition(world, body);
-console.log(JSON.stringify({ paused, moved }));
-```
-**Out[8]=**
-```text
-{"paused":[0,0],"moved":[4,0]}
-```
-
-The velocity check is at step time: a target whose required velocity overflows throws from step, not from this call.
-
-**In[9]:=**
+**In[5]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'kinematic-position' });
-addCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });
-setKinematicTarget(world, body, [1e308, 0]);
-try {
-  step(world, 0.1);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
+setKinematicTarget(world, body, [0, 0], [0.5]);
+setKinematicTarget(world, body, [1, 0]);
+step(world, 0.1);
+const angle = getRotation(world, body)[0];
+assert.ok(Math.abs(angle) < 1e-12);
+console.log(Math.abs(angle));
 ```
-**Out[9]=**
+**Out[5]=**
 ```text
-RangeError: kinematic target velocity overflow
+0
 ```
 
-In a 2-D world the rotation is an angle about +z, not a quaternion: passing four components is a TypeError.
+A `kinematic-velocity` body is not accepted. Set the velocity of that body instead.
 
-**In[10]:=**
+**In[6]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'kinematic-position' });
-addCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });
+const body = addBody(world, { type: 'kinematic-velocity' });
+let message = '';
 try {
-  setKinematicTarget(world, body, [2, 0], [1, 0, 0, 0]);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
+  setKinematicTarget(world, body, [1, 0]);
+} catch (error) {
+  message = error.name + ': ' + error.message;
 }
+assert.equal(message, 'RangeError: expected kinematic-position body');
+console.log(message);
 ```
-**Out[10]=**
+**Out[6]=**
 ```text
-TypeError: rotation must be an array of 1 numbers; got [1,0,0,0]
+RangeError: expected kinematic-position body
+```
+
+A handle carries no world identity. A handle from world `a` moves an unrelated body of world `b` to `[7, 0]`.
+
+**In[7]:=**
+```ts
+const a = createWorld({ dims: 2 });
+const b = createWorld({ dims: 2 });
+const fromA = addBody(a, { type: 'kinematic-position' });
+const other = addBody(b, { type: 'kinematic-position' });
+setKinematicTarget(b, fromA, [7, 0]);
+step(b, 0.1);
+const p = getPosition(b, other);
+assert.deepEqual(p, [7, 0]);
+console.log(p);
+```
+**Out[7]=**
+```text
+[7,0]
 ```
 
 ## See Also
 
-See [`setKinematicOriginTarget`](setKinematicOriginTarget.md) for authored-coordinate commands with a readable motion record and spin limit, [`getNextBodyOriginPose`](getNextBodyOriginPose.md) for the pending target in authored coordinates, [`getKinematicMotion`](getKinematicMotion.md) for the command velocity of the origin command, and [`step`](step.md) for when the target is applied.
+See [`setKinematicOriginTarget`](setKinematicOriginTarget.md) for a target of the body origin, [`getNextBodyOriginPose`](getNextBodyOriginPose.md) to read the pending target, [`setPosition`](setPosition.md) for a move without a velocity, [`setLinearVelocity`](setLinearVelocity.md) for a `kinematic-velocity` body, and [`step`](step.md).
 
-[`setKinematicOriginTarget`](setKinematicOriginTarget.md) · [`getNextBodyOriginPose`](getNextBodyOriginPose.md) · [`getKinematicMotion`](getKinematicMotion.md) · [`step`](step.md)
+[`setKinematicOriginTarget`](setKinematicOriginTarget.md) · [`getNextBodyOriginPose`](getNextBodyOriginPose.md) · [`setPosition`](setPosition.md) · [`setLinearVelocity`](setLinearVelocity.md) · [`step`](step.md)
 
 ## Reference
 

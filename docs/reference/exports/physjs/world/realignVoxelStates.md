@@ -14,7 +14,7 @@
 realignVoxelStates(world, a, b)
 ```
 
-`realignVoxelStates(world, a, b)` adopts the current relative origin offset of two lattice-linked voxel grids on distinct bodies as their stored offset in `neighborShifts`, republishing the coupling so later occupancy edits and seam records follow the moved offset. The call returns `undefined`; it returns silently without republishing when the current offset already matches the stored one.
+`realignVoxelStates(world, a, b)` stores the current offset between two voxel grids that `combineVoxelStates` linked on two bodies. Later edits use the new offset.
 
 ## Import
 
@@ -24,13 +24,15 @@ import { realignVoxelStates } from '@danielsimonjr/physjs';
 
 ## Details
 
-- Both handles must be live in `world` (`RangeError: voxel grid handle is not live in this world`) and the pair must currently be lattice-linked: each record must hold a stored offset for the other in `neighborShifts`, which only [`combineVoxelStates`](combineVoxelStates.md) creates for grids on distinct bodies. Same-body joins, surface links from [`linkVoxelSurfaces`](linkVoxelSurfaces.md), unlinked pairs, and pairs after [`separateVoxelStates`](separateVoxelStates.md) hold no stored offsets, so the call throws `RangeError: expected linked grids on distinct bodies`.
-- The new offset is recomputed from the current origin poses through the same validation as combining: both grids must share one exact `voxelSize` per axis (`RangeError: neighboring voxel grids must share a voxel size`), one interaction set (`RangeError: neighboring voxels require matching interaction settings`), parallel origin frames (`RangeError: voxel body axes must be aligned`), and a whole-cell current offset (`RangeError: voxel origins must differ by whole cells`). There is no `shift` argument to override the computed offset.
-- When the current offset equals the stored one, the call returns before any publish: no repack, no collider churn, no [`checksum`](checksum.md) change.
-- Otherwise both records are republished with the reciprocal offsets kept anti-symmetric: `a` maps `b` to the current shift and `b` maps `a` to the componentwise negation. The repack revalidates the coupling at the adopted offset, and a surviving packed box keeps its collider handle, so an offset change with unchanged occupancy leaves [`getVoxelColliders`](getVoxelColliders.md) identical while future edits align to the new offset.
-- The repack recomputes the per-box seam records at the adopted offset. A face shared with a neighbor on the SAME body is stored as a `hidden` patch on the collider; a face shared with the distinct-body counterpart is stored instead as a cross-body entry in the collider's `adjacent` list (the counterpart body, its world offset, its collider handle and the patch rectangle). `voxel.hidden` therefore stays empty for a cross-body coupling.
-- Validation and the repack run before any commit, so a rejected call leaves both grids, their colliders and all world checksums untouched: if the current offset makes the coupled cells overlap, the repack throws `RangeError: coupled voxel grids must not overlap`. Because occupancy edits validate against the stored offset, a grid edited while its body was away from the rest offset can be rejected here.
-- Companions: [`combineVoxelStates`](combineVoxelStates.md) establishes the link and the stored offset, [`separateVoxelStates`](separateVoxelStates.md) removes it, [`setVoxel`](setVoxel.md) and [`setVoxels`](setVoxels.md) edit occupancy through the coupling, and [`getVoxelGrid`](getVoxelGrid.md) reads `neighbors` and `neighborShifts`.
+- The link holds an offset in whole cells from the time of `combineVoxelStates`. When a body moves, the stored offset stays the same until this call.
+- Edits are checked against the stored offset. With an old offset, an edit can be refused although there is free space.
+- Contacts do not need this call. They use the current poses, also at a new offset of whole cells.
+- The current offset must be a whole number of cells on each axis, and the two bodies must have the same orientation. If not, the call throws a `RangeError`.
+- Filled cells must not overlap at the new offset. If they do, the call throws a `RangeError`.
+- The function does not move a body and does not change a cell. When the offset is the same as the stored one, nothing changes.
+- The pair must be linked by `combineVoxelStates` and must be on two bodies. For an unlinked pair, a surface link or a pair on one body, the call throws a `RangeError`.
+- The change is atomic. When a check fails, the call throws and the world does not change.
+- The grid handles are counter values of one world. They hold no world identity. A handle from another world can name an unrelated live grid of `world`. The call then uses that grid and does not throw. A handle that names no live grid of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -43,195 +45,187 @@ function realignVoxelStates(world: World, a: VoxelGridHandle, b: VoxelGridHandle
 Additional imports for these examples
 
 ```ts
-import { addBody, addVoxelGrid, checksum, combineVoxelStates, createWorld, getCollider, getVoxelColliders, getVoxelGrid, linkVoxelSurfaces, realignVoxelStates, removeVoxelGrid, separateVoxelStates, setPosition, setVoxel } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addVoxelGrid, combineVoxelStates, createWorld, getVoxelColliders, getVoxelGrid, linkVoxelSurfaces, overlap, realignVoxelStates, setPosition, setVoxel } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Move one body and adopt the new offset: the stored shifts update reciprocally and anti-symmetrically while the collider handles survive unchanged.
+The left body moves 1 m to the left, so the offset changes from 1 cell to 2 cells. The record changes only after the call.
 
 **In[1]:=**
 ```ts
-const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const left = addBody(w, { type: 'static', position: [-1, 0, 0] });
-const right = addBody(w, { type: 'static', position: [1, 0, 0] });
-const a = addVoxelGrid(w, left, [[0, 0, 0]], [1, 1, 1]);
-const b = addVoxelGrid(w, right, [[0, 0, 0]], [1, 1, 1]);
-combineVoxelStates(w, a, b);
-console.log(JSON.stringify(getVoxelGrid(w, a).neighborShifts.get(b)));
-setPosition(w, left, [-4, 0, 0]);
-const handles = getVoxelColliders(w, a).join(',');
-realignVoxelStates(w, a, b);
-const A = getVoxelGrid(w, a), B = getVoxelGrid(w, b);
-console.log(JSON.stringify([A.neighborShifts.get(b), B.neighborShifts.get(a)]));
-console.log(getVoxelColliders(w, a).join(',') === handles);
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const left = addBody(world, { type: 'static', position: [-1, 0] });
+const right = addBody(world, { type: 'static' });
+const a = addVoxelGrid(world, left, [[0, -1]], [1, 1]);
+const b = addVoxelGrid(world, right, [[0, -1]], [1, 1]);
+combineVoxelStates(world, a, b);
+setPosition(world, left, [-2, 0]);
+const before = getVoxelGrid(world, a).neighborShifts.get(b);
+realignVoxelStates(world, a, b);
+const after = getVoxelGrid(world, a).neighborShifts.get(b);
+assert.deepEqual([before, after], [[1, 0], [2, 0]]);
+console.log(before, after);
 ```
 **Out[1]=**
 ```text
-[2,0,0]
-[[5,0,0],[-5,0,0]]
-true
-```
-
-Every world axis adopts the moved offset componentwise; here both x and y of a 2-D pair change.
-
-**In[2]:=**
-```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const left = addBody(w, { type: 'static', position: [-1, -2] });
-const right = addBody(w, { type: 'static' });
-const a = addVoxelGrid(w, left, [[0, 0]], [1, 1]);
-const b = addVoxelGrid(w, right, [[0, 0]], [1, 1]);
-combineVoxelStates(w, a, b);
-setPosition(w, left, [-2, -5]);
-realignVoxelStates(w, a, b);
-console.log(JSON.stringify(getVoxelGrid(w, a).neighborShifts.get(b)));
-```
-**Out[2]=**
-```text
-[2,5]
+[1,0] [2,0]
 ```
 
 ### Scope
 
-Only lattice links on distinct bodies qualify: an unlinked pair, a same-body join and a surface link hold no stored offsets, while a stale handle fails liveness first.
+In 3-D the offset has 3 components. After a move of the first body by 2 cells along y, the offset is `[1, -2, 0]`.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
-const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(w, { type: 'static' });
-const attempt = (fn) => {
-  try {
-    fn();
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-const a = addVoxelGrid(w, body, [[0, 0, 0]], [1, 1, 1]);
-const b = addVoxelGrid(w, body, [[0, 0, 0]], [1, 1, 1], { origin: [1, 0, 0] });
-attempt(() => realignVoxelStates(w, a, b));
-combineVoxelStates(w, a, b);
-attempt(() => realignVoxelStates(w, a, b));
-const c = addVoxelGrid(w, body, [[0, 0, 0]], [1, 1, 1], { origin: [5, 0, 0] });
-linkVoxelSurfaces(w, b, c);
-attempt(() => realignVoxelStates(w, b, c));
-removeVoxelGrid(w, c);
-attempt(() => realignVoxelStates(w, b, c));
+const world = createWorld({ dims: 3 });
+const left = addBody(world, { type: 'static', position: [-1, 0, 0] });
+const right = addBody(world, { type: 'static' });
+const a = addVoxelGrid(world, left, [[0, 0, 0]], [1, 1, 1]);
+const b = addVoxelGrid(world, right, [[0, 0, 0]], [1, 1, 1]);
+combineVoxelStates(world, a, b);
+setPosition(world, left, [-1, 2, 0]);
+realignVoxelStates(world, a, b);
+const shift = getVoxelGrid(world, a).neighborShifts.get(b);
+assert.deepEqual(shift, [1, -2, 0]);
+console.log(shift);
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-RangeError: expected linked grids on distinct bodies
-RangeError: expected linked grids on distinct bodies
-RangeError: expected linked grids on distinct bodies
-RangeError: voxel grid handle is not live in this world
+[1,-2,0]
 ```
 
 ### Properties and Relations
 
-After adoption, occupancy edits validate against the new offset: the occupied cell adjacent to the neighbor's cell is accepted, and the same edit one cell further overlaps and throws. The `hidden` probe stays 0 both times because the coupled grid is on another body; a cross-body seam face is recorded in the collider's `adjacent` list, not in `hidden`.
+After a move there is a free cell between the chunks. The edit that fills it is refused until the offset is stored again. The grid then has 2 cells.
+
+**In[3]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const left = addBody(world, { type: 'static', position: [-1, 0] });
+const right = addBody(world, { type: 'static' });
+const a = addVoxelGrid(world, left, [[0, -1]], [1, 1]);
+const b = addVoxelGrid(world, right, [[0, -1]], [1, 1]);
+combineVoxelStates(world, a, b);
+setPosition(world, left, [-2, 0]);
+assert.throws(() => setVoxel(world, a, [1, -1], true), /must not overlap/);
+realignVoxelStates(world, a, b);
+setVoxel(world, a, [1, -1], true);
+const count = getVoxelGrid(world, a).cells.length;
+assert.equal(count, 2);
+console.log(count);
+```
+**Out[3]=**
+```text
+2
+```
+
+The collider handles stay the same, because the boxes do not change.
 
 **In[4]:=**
 ```ts
-const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const left = addBody(w, { type: 'static', position: [-3, 0, 0] });
-const right = addBody(w, { type: 'static', position: [1, 0, 0] });
-const a = addVoxelGrid(w, left, [[0, 0, 0]], [1, 1, 1]);
-const b = addVoxelGrid(w, right, [[0, 0, 0]], [1, 1, 1]);
-combineVoxelStates(w, a, b);
-const attempt = (fn) => {
-  try {
-    fn();
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-const patches = () => getCollider(w, getVoxelColliders(w, a)[0]).voxel.hidden.length;
-console.log(patches());
-setPosition(w, left, [-1, 0, 0]);
-realignVoxelStates(w, a, b);
-setVoxel(w, a, [1, 0, 0], true);
-console.log(patches());
-attempt(() => setVoxel(w, a, [2, 0, 0], true));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const left = addBody(world, { type: 'static', position: [-1, 0] });
+const right = addBody(world, { type: 'static' });
+const a = addVoxelGrid(world, left, [[0, -1]], [1, 1]);
+const b = addVoxelGrid(world, right, [[0, -1]], [1, 1]);
+combineVoxelStates(world, a, b);
+const before = getVoxelColliders(world, a);
+setPosition(world, left, [-3, 0]);
+realignVoxelStates(world, a, b);
+const same = getVoxelColliders(world, a).every((h, i) => h === before[i]);
+assert.equal(before.length, 1);
+assert.equal(same, true);
+console.log(same);
 ```
 **Out[4]=**
 ```text
-0
-0
-RangeError: coupled voxel grids must not overlap
-```
-
-With the bodies at the rest offset the current offset already matches, so the call is a silent no-op with no checksum change; separating the pair removes the stored offsets on both sides.
-
-**In[5]:=**
-```ts
-const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const left = addBody(w, { type: 'static', position: [-1, 0, 0] });
-const right = addBody(w, { type: 'static', position: [1, 0, 0] });
-const a = addVoxelGrid(w, left, [[0, 0, 0]], [1, 1, 1]);
-const b = addVoxelGrid(w, right, [[0, 0, 0]], [1, 1, 1]);
-combineVoxelStates(w, a, b);
-const before = checksum(w);
-realignVoxelStates(w, a, b);
-console.log(checksum(w) === before);
-separateVoxelStates(w, a, b);
-const attempt = (fn) => {
-  try {
-    fn();
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt(() => realignVoxelStates(w, a, b));
-const A = getVoxelGrid(w, a);
-console.log(JSON.stringify([A.neighborShifts === undefined]));
-```
-**Out[5]=**
-```text
 true
-RangeError: expected linked grids on distinct bodies
-[true]
 ```
 
 ### Possible Issues
 
-A current offset that is not whole cells, or one that makes the coupled cells overlap, throws before any commit and leaves both records untouched.
+An offset of 2.25 cells cannot be stored. Move the body to a whole cell first.
+
+**In[5]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const left = addBody(world, { type: 'static', position: [-1, 0] });
+const right = addBody(world, { type: 'static' });
+const a = addVoxelGrid(world, left, [[0, -1]], [1, 1]);
+const b = addVoxelGrid(world, right, [[0, -1]], [1, 1]);
+combineVoxelStates(world, a, b);
+setPosition(world, left, [-2.25, 0]);
+let message = '';
+try {
+  realignVoxelStates(world, a, b);
+} catch (error) {
+  message = error.name + ': ' + error.message;
+}
+assert.equal(message, 'RangeError: voxel origins must differ by whole cells');
+assert.deepEqual(getVoxelGrid(world, a).neighborShifts.get(b), [1, 0]);
+console.log(message);
+```
+**Out[5]=**
+```text
+RangeError: voxel origins must differ by whole cells
+```
+
+A surface link has no stored offset, and the call throws.
 
 **In[6]:=**
 ```ts
-const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const left = addBody(w, { type: 'static', position: [-2, 0, 0] });
-const right = addBody(w, { type: 'static' });
-const a = addVoxelGrid(w, left, [[0, 0, 0]], [1, 1, 1]);
-const b = addVoxelGrid(w, right, [[0, 0, 0]], [1, 1, 1]);
-combineVoxelStates(w, a, b);
-const attempt = (fn) => {
-  try {
-    fn();
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-setPosition(w, left, [-1.00001, 0, 0]);
-attempt(() => realignVoxelStates(w, a, b));
-console.log(JSON.stringify(getVoxelGrid(w, a).neighborShifts.get(b)));
-setPosition(w, left, [0, 0, 0]);
-const mark = checksum(w);
-attempt(() => realignVoxelStates(w, a, b));
-console.log(checksum(w) === mark, JSON.stringify(getVoxelGrid(w, a).neighborShifts.get(b)));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const left = addBody(world, { type: 'static', position: [-1, 0] });
+const right = addBody(world, { type: 'static' });
+const a = addVoxelGrid(world, left, [[0, -1]], [1, 1]);
+const b = addVoxelGrid(world, right, [[0, -1]], [1, 1]);
+linkVoxelSurfaces(world, a, b);
+let message = '';
+try {
+  realignVoxelStates(world, a, b);
+} catch (error) {
+  message = error.name + ': ' + error.message;
+}
+assert.equal(message, 'RangeError: expected linked grids on distinct bodies');
+console.log(message);
 ```
 **Out[6]=**
 ```text
-RangeError: voxel origins must differ by whole cells
-[2,0,0]
-RangeError: coupled voxel grids must not overlap
-true [2,0,0]
+RangeError: expected linked grids on distinct bodies
+```
+
+A grid handle carries no world identity. Two handles from the world `first` change the offset of the 2 unrelated grids of the world `second` to 3 cells.
+
+**In[7]:=**
+```ts
+const make = () => {
+  const world = createWorld({ dims: 2, gravity: [0, 0] });
+  const grids = [-1, 0].map((x) =>
+    addVoxelGrid(world, addBody(world, { type: 'static', position: [x, 0] }), [[0, 0]], [1, 1])
+  );
+  return { world, grids };
+};
+const first = make();
+const second = make();
+combineVoxelStates(second.world, ...second.grids);
+setPosition(second.world, getVoxelGrid(second.world, second.grids[0]).body, [-3, 0]);
+realignVoxelStates(second.world, ...first.grids);
+const shift = getVoxelGrid(second.world, second.grids[0]).neighborShifts.get(second.grids[1]);
+assert.deepEqual(shift, [3, 0]);
+console.log(shift);
+```
+**Out[7]=**
+```text
+[3,0]
 ```
 
 ## See Also
 
-See [`combineVoxelStates`](combineVoxelStates.md) for establishing the link and stored offset, [`separateVoxelStates`](separateVoxelStates.md) for removing it, [`linkVoxelSurfaces`](linkVoxelSurfaces.md) for face-seam coupling, [`setVoxel`](setVoxel.md) and [`setVoxels`](setVoxels.md) for occupancy edits through the coupling, and [`getVoxelGrid`](getVoxelGrid.md) for the neighbor records.
+See [`combineVoxelStates`](combineVoxelStates.md) to make the link, [`separateVoxelStates`](separateVoxelStates.md) to remove it, [`linkVoxelSurfaces`](linkVoxelSurfaces.md) for offsets that are not whole cells, [`setPosition`](setPosition.md), and [`getVoxelGrid`](getVoxelGrid.md).
 
-[`combineVoxelStates`](combineVoxelStates.md) · [`separateVoxelStates`](separateVoxelStates.md) · [`linkVoxelSurfaces`](linkVoxelSurfaces.md) · [`setVoxel`](setVoxel.md) · [`setVoxels`](setVoxels.md) · [`getVoxelGrid`](getVoxelGrid.md) · [`getVoxelColliders`](getVoxelColliders.md)
+[`combineVoxelStates`](combineVoxelStates.md) · [`separateVoxelStates`](separateVoxelStates.md) · [`linkVoxelSurfaces`](linkVoxelSurfaces.md) · [`setPosition`](setPosition.md) · [`getVoxelGrid`](getVoxelGrid.md)
 
 ## Reference
 

@@ -1,66 +1,56 @@
 {
   "usage": "getParentVoxelGrid(world, collider)",
-  "definition": "`getParentVoxelGrid(world, collider)` returns the `VoxelGridHandle` of the voxel grid that owns `collider`, or `undefined`; it is a pure read of the collider record and never throws.",
+  "definition": "`getParentVoxelGrid(world, collider)` returns the handle of the voxel grid that owns `collider`, or `undefined` when no grid owns it.",
   "details": [
-    "Packed voxel colliders carry a `voxel` block on their collider record, and `getParentVoxelGrid` reads exactly `world.colliders.byHandle.get(collider)?.voxel?.grid`. It takes handles only, performs no validation, and mutates nothing; the call works at any time without a `step`.",
-    "`undefined` has three causes: a plain collider created by `addCollider` or `addColliders` (no `voxel` block), a collider that is no longer live (removed with `removeVoxelGrid` or `removeBody`), and a handle that was never live in the world. All three cases return `undefined` rather than throwing, so a returned handle can be fed straight into `getVoxel` or `getVoxelColliders` only after a truthiness check.",
-    "One grid owns many packed colliders: every collider listed by `getVoxelColliders(world, grid)` maps back to the same `grid`, and every collider on a body can be attributed per grid with `getBodyVoxelGrids`.",
-    "The mapping stays stable across occupancy edits: a packed box that keeps its lower corner through `setVoxel` and `setVoxels` keeps its collider handle, so the same handle keeps mapping to the grid. A repack that moves a box's lower corner retires the old collider and mints a new one; the retired handle then maps to `undefined` and the new handle maps to the same grid.",
-    "Ownership is managed by the grid: a packed collider cannot be removed or reshaped on its own (`removeCollider`, `setColliderShape` and `setColliderMaterial` on it throw `RangeError: edit the parent voxel grid instead of its packed collider`), and `getParentVoxelGrid` is the query that turns a collider handle — for example from a `raycast` or `pointQuery` hit — into the grid handle to target with `setVoxel`, `setVoxels`, `setVoxelGridSettings` or `removeVoxelGrid`.",
-    "Companions: `getVoxelColliders` is the inverse direction (grid to its collider handles), `getVoxelGrid` copies one grid record, `getBodyVoxelGrids` lists the grids on a body, and `getCollider` reads the collider record the block came from."
+    "Use the function after a ray cast or a contact to find the grid that was hit.",
+    "The result is `undefined` for an ordinary collider.",
+    "The result is also `undefined` when no live collider has this handle. The function does not throw.",
+    "The function gives the grid and not the cell. One collider can cover many cells. To find the cell of a hit, convert the hit point to the authored body frame, move it a small distance into the solid, subtract the grid origin, divide by the cell size and round down.",
+    "A collider handle is a counter value of one world and holds no world identity. A handle from another world can name an unrelated live collider of `world`, and the call then gives the grid of that collider."
   ],
-  "exampleImports": "import { addBody, addCollider, addVoxelGrid, createWorld, getBodyVoxelGrids, getParentVoxelGrid, getVoxelColliders, raycast, removeCollider, removeVoxelGrid, setVoxel } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, addVoxelGrid, createWorld, getParentVoxelGrid, getVoxelColliders, raycast, setVoxel } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Every collider of a grid maps back to the same grid handle, whatever its packed box.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst g = addVoxelGrid(w, body, [[0, 0], [2, 0]], [1, 1]);\nconst cols = getVoxelColliders(w, g);\nconsole.log(JSON.stringify([g, cols, cols.map((c) => getParentVoxelGrid(w, c))]));",
-      "output": "[1,[1,2],[1,1]]",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "A plain collider added with `addCollider` has no parent grid, while a packed collider has exactly one.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst g = addVoxelGrid(w, body, [[0, 0]], [1, 1]);\nconst packed = getVoxelColliders(w, g)[0];\nconst plain = addCollider(w, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconsole.log([packed, getParentVoxelGrid(w, packed) === g, plain, getParentVoxelGrid(w, plain) === undefined].join(' '));",
-      "output": "1 true 2 true",
-      "executed": true
+      "description": "The packed collider belongs to the grid. An ordinary collider on the same body belongs to no grid.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst id = addVoxelGrid(world, body, [[0, 0]], [1, 1]);\nconst plain = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst [part] = getVoxelColliders(world, id);\nconst found = getParentVoxelGrid(world, part) === id;\nconst none = getParentVoxelGrid(world, plain);\nassert.equal(found, true);\nassert.equal(none, undefined);\nconsole.log(found, none);",
+      "executed": true,
+      "output": "true undefined"
     },
     {
       "section": "Scope",
-      "description": "Ownership is per grid, not per body: two grids on two static bodies distinguish their colliders, and `getBodyVoxelGrids` agrees on both bodies.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(w, { type: 'static' });\nconst b = addBody(w, { type: 'static' });\nconst ga = addVoxelGrid(w, a, [[0, 0]], [1, 1]);\nconst gb = addVoxelGrid(w, b, [[0, 0]], [2, 1], { origin: [10, 0] });\nconsole.log(JSON.stringify([getParentVoxelGrid(w, getVoxelColliders(w, ga)[0]), getParentVoxelGrid(w, getVoxelColliders(w, gb)[0]), getBodyVoxelGrids(w, a), getBodyVoxelGrids(w, b)]));",
-      "output": "[1,2,[1],[2]]",
-      "executed": true
+      "description": "Find the grid under a ray. A ray down from `[2.5, 5]` hits the top at y = 1.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst id = addVoxelGrid(world, body, [[0, 0], [1, 0], [2, 0]], [1, 1]);\nconst hit = raycast(world, [2.5, 5], [0, -1]);\nassert.equal(getParentVoxelGrid(world, hit.collider), id);\nassert.ok(Math.abs(hit.point[1] - 1) < 1e-9);\nconsole.log(hit.point[1].toFixed(6));",
+      "executed": true,
+      "output": "1.000000"
     },
     {
       "section": "Properties and Relations",
-      "description": "A packed box that keeps its lower corner through an occupancy edit keeps its collider handle, so the parent mapping survives the edit.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst g = addVoxelGrid(w, body, [[0, 0], [1, 0]], [1, 1]);\nconst before = getVoxelColliders(w, g)[0];\nsetVoxel(w, g, [2, 0], true);\nconsole.log(JSON.stringify([before, getVoxelColliders(w, g), getParentVoxelGrid(w, before) === g]));\nsetVoxel(w, g, [-1, 0], true);\nconst grown = getVoxelColliders(w, g);\nconsole.log(JSON.stringify([grown, getParentVoxelGrid(w, before) === undefined, getParentVoxelGrid(w, grown[0]) === g]));",
-      "output": "[1,[1],true]\n[[2],true,true]",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "Attribute a `raycast` hit to its grid: both packed boxes of one grid report the same parent handle.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst g = addVoxelGrid(w, body, [[0, 0], [2, 0]], [1, 1]);\nconst first = raycast(w, [0.5, 2], [0, -3]);\nconst second = raycast(w, [2.5, 2], [0, -3]);\nconsole.log(JSON.stringify([first.collider, first.body, first.distance, getParentVoxelGrid(w, first.collider)]));\nconsole.log(JSON.stringify([second.collider, second.distance, getParentVoxelGrid(w, second.collider)]));",
-      "output": "[1,0,1,1]\n[2,1,1]",
-      "executed": true
+      "description": "The function is the reverse of `getVoxelColliders`. The parent of each of the 2 colliders is the same grid.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst id = addVoxelGrid(world, addBody(world, { type: 'static' }), [[0, 0], [4, 0]], [1, 1]);\nconst parents = getVoxelColliders(world, id).map((h) => getParentVoxelGrid(world, h));\nconst same = parents.every((parent) => parent === id);\nassert.equal(parents.length, 2);\nassert.equal(same, true);\nconsole.log(same);",
+      "executed": true,
+      "output": "true"
     },
     {
       "section": "Possible Issues",
-      "description": "`undefined` instead of an error: a removed grid's collider, and a handle never live in the world, both read as undefined rather than throwing.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst g = addVoxelGrid(w, body, [[0, 0]], [1, 1]);\nconst c = getVoxelColliders(w, g)[0];\nremoveVoxelGrid(w, g);\nconst show = (x) => (x === undefined ? 'undefined' : String(x));\nconsole.log([c, show(getParentVoxelGrid(w, c)), show(getParentVoxelGrid(w, 99))].join(' '));",
-      "output": "1 undefined undefined",
-      "executed": true
+      "description": "A handle that an edit removed gives `undefined` and not an error.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst id = addVoxelGrid(world, addBody(world, { type: 'static' }), [[0, 0]], [1, 1]);\nconst [part] = getVoxelColliders(world, id);\nsetVoxel(world, id, [0, 0], false);\nconst parent = getParentVoxelGrid(world, part);\nassert.equal(parent, undefined);\nconsole.log(parent);",
+      "executed": true,
+      "output": "undefined"
     },
     {
       "section": "Possible Issues",
-      "description": "A packed collider is managed by its grid: direct removal throws, and `getParentVoxelGrid` names the grid to target instead.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst g = addVoxelGrid(w, body, [[0, 0]], [1, 1]);\nconst c = getVoxelColliders(w, g)[0];\ntry {\n  removeCollider(w, c);\n} catch (e) {\n  console.log(e.name + ': ' + e.message + ' (grid ' + getParentVoxelGrid(w, c) + ')');\n}",
-      "output": "RangeError: edit the parent voxel grid instead of its packed collider (grid 1)",
-      "executed": true
+      "description": "A collider handle carries no world identity. An ordinary collider of world `a` has the same handle as a packed collider of world `b`, so the call finds the unrelated grid.",
+      "input": "const a = createWorld({ dims: 2 });\nconst b = createWorld({ dims: 2 });\nconst fromA = addCollider(a, addBody(a, { type: 'static' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst grid = addVoxelGrid(b, addBody(b, { type: 'static' }), [[0, 0]], [1, 1]);\nassert.equal(getParentVoxelGrid(a, fromA), undefined);\nconst wrong = getParentVoxelGrid(b, fromA) === grid;\nassert.equal(wrong, true);\nconsole.log(wrong);",
+      "executed": true,
+      "output": "true"
     }
   ],
-  "seeAlsoText": "See [`getVoxelColliders`](getVoxelColliders.md) for the inverse mapping, [`getVoxelGrid`](getVoxelGrid.md) and [`getBodyVoxelGrids`](getBodyVoxelGrids.md) for the other grid queries, [`addVoxelGrid`](addVoxelGrid.md) for what owns colliders, [`setVoxels`](setVoxels.md) and [`removeVoxelGrid`](removeVoxelGrid.md) for the edits a parent handle unlocks, and [`raycast`](raycast.md) for query hits that carry collider handles.",
-  "seeAlso": ["getVoxelColliders", "getVoxelGrid", "getBodyVoxelGrids", "addVoxelGrid", "setVoxels", "removeVoxelGrid", "raycast"]
+  "seeAlsoText": "See [`getVoxelColliders`](getVoxelColliders.md) for the reverse operation, [`getBodyVoxelGrids`](getBodyVoxelGrids.md) for the grids of a body, [`getVoxelGrid`](getVoxelGrid.md), and [`raycast`](raycast.md).",
+  "seeAlso": [
+    "getVoxelColliders",
+    "getBodyVoxelGrids",
+    "getVoxelGrid",
+    "raycast"
+  ]
 }

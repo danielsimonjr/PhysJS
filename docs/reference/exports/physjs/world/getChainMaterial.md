@@ -14,7 +14,7 @@
 getChainMaterial(world, handle, index)
 ```
 
-`getChainMaterial(world, handle, index)` returns the current material coefficients of one chain segment as a `Required<ChainMaterial>`: a fresh object with all five numeric fields, whatever the record omitted.
+`getChainMaterial(world, handle, index)` returns the five material values of segment `index` of a chain.
 
 ## Import
 
@@ -24,13 +24,11 @@ import { getChainMaterial } from '@danielsimonjr/physjs';
 
 ## Details
 
-- `index` counts segments, not vertices: it indexes the edge out of body-local vertex `i`, in the same order as [`getChainSegments`](getChainSegments.md). The handle and index are required; there is no whole-chain read form.
-- The returned object has exactly the fields `friction`, `restitution`, `rollingResistance`, `rollingFriction`, `spinningFriction`. A record that never stored an optional rolling field still reads back a finite number, so the five values are always numbers in SI-consistent, dimensionless coefficient form.
-- Defaults of an unpatched segment: `friction` 0.5 (MATERIAL_FIELDS initial), `restitution` 0, and 0 for all three rolling fields.
-- The copy is independent: mutating it does not touch the world. Patch coefficients with [`setChainMaterial`](setChainMaterial.md) (one segment by index, or every segment at once with no index) or with [`setColliderMaterial`](setColliderMaterial.md) on the segment handle from [`getChainSegments`](getChainSegments.md).
-- The read is live: it follows [`spliceChainVertices`](spliceChainVertices.md) inheritance (insertions inherit the preceding segment's settings, the first segment's at index zero) and any direct collider edit. A no-index [`setChainMaterial`](setChainMaterial.md) patch lands on every segment, so it shows in every read.
-- `rollingFriction` and `rollingResistance` are alternative rolling-coefficient forms; the record stores each form that was patched and reports an unpatched form as 0, per segment.
-- Throws `RangeError` `invalid chain segment index` when `index` is not a safe integer, is negative, or is at least the segment count, and `RangeError` `chain handle N is not live in this world` for a stale, foreign or unknown chain handle.
+- The result has `friction`, `restitution`, `rollingResistance`, `rollingFriction` and `spinningFriction`. A rolling value that was not set is 0.
+- The defaults are a friction of 0.5 and 0 for the other values.
+- `index` counts from 0 in vertex order. A value outside the range or a value that is not an integer throws a `RangeError`.
+- The result is a new object. It does not include the combination rules.
+- A chain handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live chain of `world`; the call then uses that chain and does not throw. A handle that names no live chain throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -43,173 +41,112 @@ function getChainMaterial(world: World, handle: ChainHandle, index: number): Req
 Additional imports for these examples
 
 ```ts
-import { addBody, addChain, createWorld, getChainMaterial, getChainSegments, removeChain, setChainMaterial, setColliderMaterial, spliceChainVertices } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addChain, createWorld, getChainMaterial, getChainSegments, getCollider, setChainMaterial } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Per-segment coefficient read: the default friction is 0.5 and patching one segment leaves the other at its current value.
+Read the default friction 0.5 and restitution 0.
 
 **In[1]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[4, 0], [0, 0], [-4, 0]]);
-console.log(getChainMaterial(world, chain, 0).friction);
-setChainMaterial(world, chain, { friction: 0.25 }, 1);
-console.log(getChainMaterial(world, chain, 1).friction, getChainMaterial(world, chain, 0).friction);
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const ground = addBody(world, { type: 'static' });
+const chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);
+const { friction, restitution } = getChainMaterial(world, chain, 0);
+assert.deepEqual([friction, restitution], [0.5, 0]);
+console.log([friction, restitution]);
 ```
 **Out[1]=**
 ```text
-0.5
-0.25 0.5
-```
-
-The return always carries all five fields as numbers; the copy is independent of the live record.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[4, 0], [0, 0], [-4, 0]], {
-  materials: [{ friction: 0.2 }, { friction: 0.7 }],
-});
-console.log(JSON.stringify(getChainMaterial(world, chain, 0)));
-console.log(JSON.stringify(getChainMaterial(world, chain, 1)));
-```
-**Out[2]=**
-```text
-{"friction":0.2,"restitution":0,"rollingResistance":0,"rollingFriction":0,"spinningFriction":0}
-{"friction":0.7,"restitution":0,"rollingResistance":0,"rollingFriction":0,"spinningFriction":0}
+[0.5,0]
 ```
 
 ### Scope
 
-A no-index patch stores its rolling-coefficient form on every segment; a follow-up index patch adds the other form on one segment only, and unpatched forms read 0.
+Each segment can have its own patch. The frictions are 0.1, 0.2 and 0.3.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[4, 0], [0, 0], [-4, 0]]);
-setChainMaterial(world, chain, { rollingResistance: 0.12 });
-console.log(JSON.stringify(getChainMaterial(world, chain, 0)));
-setChainMaterial(world, chain, { rollingFriction: 0.04 }, 1);
-console.log(JSON.stringify(getChainMaterial(world, chain, 1)));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const materials = [{ friction: 0.1 }, { friction: 0.2 }, { friction: 0.3 }];
+const chain = addChain(world, addBody(world, { type: 'static' }), [[6, 0], [4, 0], [2, 0], [0, 0]], { materials });
+const values = [0, 1, 2].map((i) => getChainMaterial(world, chain, i).friction);
+assert.deepEqual(values, [0.1, 0.2, 0.3]);
+console.log(values);
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-{"friction":0.5,"restitution":0,"rollingResistance":0.12,"rollingFriction":0,"spinningFriction":0}
-{"friction":0.5,"restitution":0,"rollingResistance":0.12,"rollingFriction":0.04,"spinningFriction":0}
-```
-
-The read follows the live record, including edits made directly on the segment collider.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[4, 0], [0, 0], [-4, 0]]);
-setColliderMaterial(world, getChainSegments(world, chain)[1], { friction: 0.35 });
-setChainMaterial(world, chain, { restitution: 0.6 });
-console.log(getChainMaterial(world, chain, 1).friction, getChainMaterial(world, chain, 0).friction);
-console.log(getChainMaterial(world, chain, 0).restitution, getChainMaterial(world, chain, 1).restitution);
-```
-**Out[4]=**
-```text
-0.35 0.5
-0.6 0.6
+[0.1,0.2,0.3]
 ```
 
 ### Properties and Relations
 
-It reads the same record setChainMaterial writes: an untouched field keeps its value across a patch of another field.
+The values are the values of the segment collider. The restitution is 0.25 in both.
 
-**In[5]:=**
+**In[3]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[4, 0], [0, 0], [-4, 0]], { friction: 0.3 });
-setChainMaterial(world, chain, { restitution: 0.5 }, 1);
-console.log(getChainMaterial(world, chain, 1).restitution, getChainMaterial(world, chain, 1).friction, getChainMaterial(world, chain, 0).restitution);
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const ground = addBody(world, { type: 'static' });
+const chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);
+setChainMaterial(world, chain, { restitution: 0.25 }, 1);
+const segment = getChainSegments(world, chain)[1];
+const values = [getChainMaterial(world, chain, 1).restitution, getCollider(world, segment).restitution];
+assert.deepEqual(values, [0.25, 0.25]);
+console.log(values);
 ```
-**Out[5]=**
+**Out[3]=**
 ```text
-0.5 0.3 0
-```
-
-Chain edits move coefficients with the segments: an insertion at the front inherits the first segment's settings, so the read after spliceChainVertices reports them twice.
-
-**In[6]:=**
-```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]], {
-  materials: [{ friction: 0.25 }, { friction: 0.5 }],
-});
-spliceChainVertices(world, chain, 0, 0, [[3, 0]]);
-console.log(getChainSegments(world, chain).length);
-console.log(getChainMaterial(world, chain, 0).friction, getChainMaterial(world, chain, 1).friction, getChainMaterial(world, chain, 2).friction);
-```
-**Out[6]=**
-```text
-3
-0.25 0.25 0.5
+[0.25,0.25]
 ```
 
 ### Possible Issues
 
-The index must be a safe integer inside [0, segmentCount); a stale or unknown chain handle is rejected before the index is read.
+A chain of 4 vertices has no segment 3.
 
-**In[7]:=**
+**In[4]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[4, 0], [0, 0], [-4, 0]]);
-const check = (run) => {
-  try {
-    run();
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-check(() => getChainMaterial(world, chain, 2));
-check(() => getChainMaterial(world, chain, -1));
-check(() => getChainMaterial(world, chain, 0.5));
-check(() => getChainMaterial(world, 7, 0));
-```
-**Out[7]=**
-```text
-RangeError: invalid chain segment index
-RangeError: invalid chain segment index
-RangeError: invalid chain segment index
-RangeError: chain handle 7 is not live in this world
-```
-
-After removeChain the handle is dead and every read through it throws.
-
-**In[8]:=**
-```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[4, 0], [0, 0], [-4, 0]]);
-removeChain(world, chain);
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const ground = addBody(world, { type: 'static' });
+const chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);
+let message = '';
 try {
-  getChainMaterial(world, chain, 0);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
+  getChainMaterial(world, chain, 3);
+} catch (error) {
+  message = error.name + ': ' + error.message;
 }
+assert.equal(message, 'RangeError: invalid chain segment index');
+console.log(message);
 ```
-**Out[8]=**
+**Out[4]=**
 ```text
-RangeError: chain handle 1 is not live in this world
+RangeError: invalid chain segment index
+```
+
+A chain handle carries no world identity. The handle from world `a` reads the friction 0.9 of the unrelated chain of world `b`.
+
+**In[5]:=**
+```ts
+const a = createWorld({ dims: 2, gravity: [0, 0] });
+const b = createWorld({ dims: 2, gravity: [0, 0] });
+const ha = addChain(a, addBody(a, { type: 'static' }), [[1, 0], [0, 0]]);
+const hb = addChain(b, addBody(b, { type: 'static' }), [[3, 0], [2, 0], [0, 0]]);
+setChainMaterial(b, hb, { friction: 0.9 });
+const { friction } = getChainMaterial(b, ha, 0);
+assert.equal(friction, 0.9);
+console.log(friction);
+```
+**Out[5]=**
+```text
+0.9
 ```
 
 ## See Also
 
-See [`setChainMaterial`](setChainMaterial.md) to patch one segment or all segments at once, [`addChain`](addChain.md) to attach segments with per-segment `materials`, [`getChainSegments`](getChainSegments.md) for the segment handles and [`getCollider`](getCollider.md) for the full segment record, [`spliceChainVertices`](spliceChainVertices.md) for the inheritance the read follows, and [`removeChain`](removeChain.md) for the stale-handle wall.
+See [`setChainMaterial`](setChainMaterial.md) to change the values, [`getChainSegments`](getChainSegments.md), and [`setMaterialRules`](setMaterialRules.md) for the combination rules.
 
-[`setChainMaterial`](setChainMaterial.md) · [`addChain`](addChain.md) · [`getChainSegments`](getChainSegments.md) · [`getCollider`](getCollider.md) · [`spliceChainVertices`](spliceChainVertices.md) · [`removeChain`](removeChain.md)
+[`setChainMaterial`](setChainMaterial.md) · [`getChainSegments`](getChainSegments.md) · [`setMaterialRules`](setMaterialRules.md)
 
 ## Reference
 

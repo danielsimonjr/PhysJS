@@ -1,80 +1,48 @@
 {
   "usage": "bodyCount(world)",
-  "definition": "`bodyCount(world)` returns the number of live bodies in the world: every body slot allocated by `addBody` (or by soft-body creation, which allocates its particles as bodies) that has not been released by `removeBody`.",
+  "definition": "`bodyCount(world)` returns the number of live bodies in `world`.",
   "details": [
-    "The count is maintained incrementally on the body store: each slot allocation increments `world.bodies.live` and each release decrements it, so the call is O(1) and never walks the store.",
-    "It counts every live body regardless of type or state: `static`, `kinematic-position`, `kinematic-velocity` and `dynamic` bodies, and disabled (paused) and sleeping bodies, all count. A body disabled with `setBodyEnabled` stays live until `removeBody`.",
-    "A fresh world reports 0. Adds are atomic: a descriptor that fails validation allocates no slot, so a rejected `addBody` leaves the count unchanged.",
-    "`bodyCount(world) === bodyHandles(world).length` holds at every point in a world's life; the two views agree because both read the store's live-slot bookkeeping.",
-    "Removing a body decrements the count immediately (before any `step`), and every handle to that body, including copies, becomes stale. A later `addBody` reuses the freed slot, but counts as a new body; the new handle carries the bumped generation, so the old handle still does not resolve.",
-    "One world holds at most `MAX_BODIES` = 2^24 bodies: slot allocation past the cap throws `RangeError: a world holds at most ${MAX_BODIES} bodies` inside `addBody`, so the count can never exceed 2^24."
+    "The count includes static, disabled and sleeping bodies.",
+    "The value is a stored counter, so the call does not scan the bodies.",
+    "It is different from `world.bodies.size`, which is the number of slots that were ever used, and from `world.bodies.capacity`, which is the number of allocated slots.",
+    "It is equal to `bodyHandles(world).length`."
   ],
-  "exampleImports": "import { addBody, bodyCount, bodyHandles, createWorld, hasBody, isBodyEnabled, removeBody, setBodyEnabled } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, bodyCount, bodyHandles, createWorld, removeBody } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "A fresh world reports 0, and each successful `addBody` raises the count by one.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconsole.log(String(bodyCount(world)));\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nconst b = addBody(world, { type: 'static' });\nconsole.log(JSON.stringify([bodyCount(world), a, b]));",
-      "output": "0\n[2,0,1]",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "`removeBody` lowers the count immediately; the removed handle no longer resolves while the other body stays live.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nconst b = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, a);\nconsole.log(JSON.stringify([bodyCount(world), bodyHandles(world).length, hasBody(world, a), hasBody(world, b)]));",
-      "output": "[1,1,false,true]",
-      "executed": true
+      "description": "Count 2 bodies.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddBody(world, { type: 'static' });\naddBody(world, { type: 'dynamic', mass: 1 });\nconst count = bodyCount(world);\nassert.equal(count, 2);\nconsole.log(count);",
+      "executed": true,
+      "output": "2"
     },
     {
       "section": "Scope",
-      "description": "A body disabled with `setBodyEnabled` stays live: it is still counted, still listed by `bodyHandles`, and `isBodyEnabled` reports false.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst h = addBody(world, { type: 'dynamic', mass: 1 });\nsetBodyEnabled(world, h, false);\nconsole.log(JSON.stringify([bodyCount(world), bodyHandles(world).length, isBodyEnabled(world, h)]));",
-      "output": "[1,1,false]",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "The count is dimension-independent: a 2-D world tracks its bodies the same way as a 3-D one.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddBody(world, { type: 'dynamic', mass: 1, position: [1, 2] });\naddBody(world, { type: 'static' });\nconsole.log(String(bodyCount(world)));",
-      "output": "2",
-      "executed": true
+      "description": "A disabled body counts. The result is 1.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddBody(world, { type: 'dynamic', mass: 1, enabled: false });\nconst count = bodyCount(world);\nassert.equal(count, 1);\nconsole.log(count);",
+      "executed": true,
+      "output": "1"
     },
     {
       "section": "Properties and Relations",
-      "description": "`bodyCount` always agrees with `bodyHandles().length`; re-adding after a removal fills the freed slot again, with a new generation-tagged handle.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, a);\nconst again = addBody(world, { type: 'dynamic', mass: 1 });\nconsole.log(JSON.stringify([bodyCount(world), bodyHandles(world), again, hasBody(world, a)]));",
-      "output": "[1,[16777216],16777216,false]",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "Each world keeps its own count: bodies added to one world never change another world's count.",
-      "input": "const w1 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst w2 = createWorld({ dims: 3, gravity: [0, 0, 0] });\naddBody(w1, { type: 'dynamic', mass: 1 });\naddBody(w1, { type: 'dynamic', mass: 1 });\nconsole.log(JSON.stringify([bodyCount(w1), bodyCount(w2)]));",
-      "output": "[2,0]",
-      "executed": true
+      "description": "The count is equal to the length of the handle list: 3.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nfor (let i = 0; i < 3; i++) addBody(world, { type: 'static' });\nconst counts = [bodyCount(world), bodyHandles(world).length];\nassert.deepEqual(counts, [3, 3]);\nconsole.log(counts);",
+      "executed": true,
+      "output": "[3,3]"
     },
     {
       "section": "Possible Issues",
-      "description": "Validation is atomic: a descriptor that fails its checks allocates no slot, so the count stays where it was.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\ntry {\n  addBody(world, { type: 'dynamic', mass: 0 });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nconsole.log(String(bodyCount(world)));",
-      "output": "RangeError: mass must be a finite number > 0; got 0\n0",
-      "executed": true
-    },
-    {
-      "section": "Possible Issues",
-      "description": "After a removal the old handle is stale: a second `removeBody` throws, and the count neither drops below zero nor changes.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst h = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, h);\ntry {\n  removeBody(world, h);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nconsole.log(String(bodyCount(world)));",
-      "output": "RangeError: body handle 0 is stale or not from this world\n0",
-      "executed": true
+      "description": "After a removal, the count is 1 but the store still has 2 used slots.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst first = addBody(world, { type: 'static' });\naddBody(world, { type: 'static' });\nremoveBody(world, first);\nconst result = [bodyCount(world), world.bodies.size];\nassert.deepEqual(result, [1, 2]);\nconsole.log(result);",
+      "executed": true,
+      "output": "[1,2]"
     }
   ],
-  "seeAlsoText": "See [`addBody`](addBody.md) for what raises the count, [`removeBody`](removeBody.md) for what lowers it, [`bodyHandles`](bodyHandles.md) for the matching handle list, [`hasBody`](hasBody.md) for one handle's liveness, and [`setBodyEnabled`](setBodyEnabled.md) for pausing a body without changing the count.",
+  "seeAlsoText": "See [`bodyHandles`](bodyHandles.md), [`hasBody`](hasBody.md), [`addBody`](addBody.md) and [`removeBody`](removeBody.md).",
   "seeAlso": [
-    { "name": "addBody" },
-    { "name": "removeBody" },
-    { "name": "bodyHandles" },
-    { "name": "hasBody" },
-    { "name": "setBodyEnabled" },
-    { "name": "createWorld" }
+    "bodyHandles",
+    "hasBody",
+    "addBody",
+    "removeBody"
   ]
 }

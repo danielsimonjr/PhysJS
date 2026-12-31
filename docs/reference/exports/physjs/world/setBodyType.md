@@ -14,7 +14,7 @@
 setBodyType(world, body, type)
 ```
 
-`setBodyType(world, body, type)` changes the motion model of the body that `handle` names to `type` and rewrites the derived state that the old and new models imply; returning to `dynamic` derives fresh mass from the body's current shapes.
+`setBodyType(world, body, type)` changes a body to `"static"`, `"dynamic"`, `"kinematic-position"` or `"kinematic-velocity"`. The handle and the colliders stay.
 
 ## Import
 
@@ -24,14 +24,15 @@ import { setBodyType } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The valid names are the four records of `BODY_TYPES`: `static`, `dynamic`, `kinematic-position` and `kinematic-velocity`. Any other name throws `RangeError: unknown body type` without writing.
-- The handle is checked first. A stale handle, or a handle from another world, throws `RangeError: body handle N is stale or not from this world`.
-- Mass units are kg and inertia units are kg m^2. Every non-dynamic type stores `mass = Infinity` and `inertia = Infinity` (reciprocal mass 0), so it is immovable in constraints.
-- Switching to `dynamic` recomputes mass and principal inertia from the body's current mass-bearing colliders (shape, offset, density or explicit mass override) and re-aggregates the recorded additional mass from `setAdditionalMass`. Switching to `kinematic-position` also refits the recorded mass frame when one exists.
-- The non-integrating types `static` and `kinematic-position` zero linear and angular velocity. `kinematic-velocity` keeps its velocities and integrates the pose from them during `step`; gravity, forces, torque and damping act on dynamic bodies only.
-- A real type change clears per-body state: axis locks (`setAxisLocks`), pending kinematic targets and their motion history, per-body solver options (`setBodySolverOptions`), persistent loads (`setPersistentLoad`) and the force and torque accumulators. It wakes the body. A same-type call returns early and clears nothing.
-- The change is atomic. If the mass recomputation fails, for example a half-space collider that carries only density on a newly dynamic body, the previous type is restored and the error rethrows; the type is therefore never left half-changed.
-- Related: `addBody` chooses the type at creation, `getBodyType` reads it, `setMassProperties` overrides mass on dynamic bodies, `setKinematicOriginTarget` and `setKinematicTarget` drive kinematic-position bodies.
+- A change to `"dynamic"` computes the mass from the current colliders and the additional mass from `setAdditionalMass`. An explicit mass from the body descriptor or from `setMassProperties` is not restored.
+- The authored pose of the body stays. With `massFrame: "automatic"`, a change to `"dynamic"` or `"kinematic-position"` can move the solver frame, so `getPosition` can change.
+- A change to another type sets the mass and the inertia to `Infinity`.
+- A change to `"static"` or `"kinematic-position"` sets both velocities to zero. A change to `"dynamic"` or `"kinematic-velocity"` keeps them.
+- The call removes the axis locks, a pending target, the persistent load, the solver options and the waiting one-step loads.
+- The body wakes, and its stored contact impulses are cleared.
+- A call with the current type does nothing. An unknown name throws a `RangeError`.
+- If the mass cannot be computed, for example because the colliders are not balanced, the call throws and the type does not change.
+- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -44,174 +45,129 @@ function setBodyType(world: World, body: BodyHandle, type: BodyTypeName): void
 Additional imports for these examples
 
 ```ts
-import { addBody, addCollider, createWorld, getAxisLocks, getBodySolverOptions, getBodyType, getLinearVelocity, getMass, getPosition, isSleeping, removeBody, removeCollider, setAdditionalMass, setAxisLocks, setBodySolverOptions, setBodyType, setLinearVelocity, sleepBody, step } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addCollider, createWorld, getAxisLocks, getBodyType, getLinearVelocity, getMass, setAxisLocks, setBodyType, setMassProperties } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Return a static body to dynamic: mass is derived from its colliders.
+Freeze a moving body. A static body has infinite mass and no velocity.
 
 **In[1]:=**
 ```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(world, { type: 'static' });
-addCollider(world, body, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 4 });
-console.log(getBodyType(world, body));
-setBodyType(world, body, 'dynamic');
-console.log(getBodyType(world, body) + ' with mass ' + getMass(world, body));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [3, 0] });
+setBodyType(world, body, 'static');
+const result = [getBodyType(world, body), getMass(world, body), getLinearVelocity(world, body)[0]];
+assert.deepEqual(result, ['static', Infinity, 0]);
+console.log(result.map(String));
 ```
 **Out[1]=**
 ```text
-static
-dynamic with mass 4
-```
-
-Make a moving dynamic body static: mass goes infinite and velocity is zeroed.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-setLinearVelocity(world, body, [1, -2, 3]);
-setBodyType(world, body, 'static');
-console.log(String(getMass(world, body)) + ' ' + JSON.stringify(getLinearVelocity(world, body)));
-```
-**Out[2]=**
-```text
-Infinity [0,0,0]
+["static","Infinity","0"]
 ```
 
 ### Scope
 
-kinematic-velocity keeps its velocity and keeps integrating the pose.
+A change to `"kinematic-velocity"` keeps the velocity of 3 m/s.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-setLinearVelocity(world, body, [2, 0]);
+const body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [3, 0] });
 setBodyType(world, body, 'kinematic-velocity');
-const velocity = getLinearVelocity(world, body);
-step(world, 0.1);
-const position = getPosition(world, body).map((x) => +x.toFixed(6));
-console.log(JSON.stringify({ velocity, position }));
+const v = getLinearVelocity(world, body);
+assert.deepEqual(v, [3, 0]);
+console.log(v);
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-{"velocity":[2,0],"position":[0.2,0]}
-```
-
-A same-type call is a no-op: locks and velocity survive.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-setAxisLocks(world, body, { rotation: true });
-setLinearVelocity(world, body, [1, 0]);
-setBodyType(world, body, 'dynamic');
-console.log(JSON.stringify({ locks: getAxisLocks(world, body), velocity: getLinearVelocity(world, body) }));
-```
-**Out[4]=**
-```text
-{"locks":{"translation":[false,false],"rotation":true},"velocity":[1,0]}
+[3,0]
 ```
 
 ### Properties and Relations
 
-A type round trip resets locks, solver options and the sleep state of the body.
+The colliders give the mass back. The square has 1 kg before and after the change.
+
+**In[3]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic' });
+addCollider(world, body, { shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 1 });
+const before = getMass(world, body);
+setBodyType(world, body, 'static');
+setBodyType(world, body, 'dynamic');
+const after = getMass(world, body);
+assert.deepEqual([before, after], [1, 1]);
+console.log([before, after]);
+```
+**Out[3]=**
+```text
+[1,1]
+```
+
+### Possible Issues
+
+A body without colliders does not get its explicit mass of 5 kg back. The mass is `Infinity`. Call `setMassProperties` after the change.
+
+**In[4]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic', mass: 5 });
+setBodyType(world, body, 'static');
+setBodyType(world, body, 'dynamic');
+const lost = getMass(world, body);
+setMassProperties(world, body, 5, [1]);
+const restored = getMass(world, body);
+assert.deepEqual([lost, restored], [Infinity, 5]);
+console.log([lost, restored].map(String));
+```
+**Out[4]=**
+```text
+["Infinity","5"]
+```
+
+The axis locks are removed. Set them again after the change.
 
 **In[5]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', mass: 1 });
 setAxisLocks(world, body, { rotation: true });
-setBodySolverOptions(world, body, { dominanceGroup: 11 });
-sleepBody(world, body);
 setBodyType(world, body, 'static');
 setBodyType(world, body, 'dynamic');
-console.log(JSON.stringify({ locks: getAxisLocks(world, body), dominanceGroup: getBodySolverOptions(world, body).dominanceGroup, asleep: isSleeping(world, body) }));
+const { rotation } = getAxisLocks(world, body);
+assert.equal(rotation, false);
+console.log(rotation);
 ```
 **Out[5]=**
 ```text
-{"locks":{"translation":[false,false],"rotation":false},"dominanceGroup":0,"asleep":false}
+false
 ```
 
-Returning to dynamic re-derives mass from the colliders and re-aggregates the recorded additional mass.
+A handle carries no world identity. The handle from world `a` changes the unrelated first body of world `b`.
 
 **In[6]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic' });
-addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 / Math.PI });
-setAdditionalMass(world, body, 1);
-setBodyType(world, body, 'static');
-setBodyType(world, body, 'dynamic');
-console.log('mass: ' + getMass(world, body).toFixed(6));
+const a = createWorld({ dims: 2, gravity: [0, 0] });
+const b = createWorld({ dims: 2, gravity: [0, 0] });
+const fromA = addBody(a, { type: 'dynamic', mass: 1 });
+const other = addBody(b, { type: 'dynamic', mass: 1 });
+setBodyType(b, fromA, 'static');
+const types = [getBodyType(a, fromA), getBodyType(b, other)];
+assert.deepEqual(types, ['dynamic', 'static']);
+console.log(types);
 ```
 **Out[6]=**
 ```text
-mass: 2.000000
-```
-
-### Possible Issues
-
-A density-only half-space blocks the change to dynamic; the previous type is restored atomically. An explicit mass override fixes it.
-
-**In[7]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'static' });
-const collider = addCollider(world, body, { shape: { type: 'halfSpace2d', normal: [0, 1] }, density: 1 });
-try {
-  setBodyType(world, body, 'dynamic');
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
-console.log(getBodyType(world, body) + ' keeps infinite mass: ' + getMass(world, body));
-removeCollider(world, collider);
-addCollider(world, body, { shape: { type: 'halfSpace2d', normal: [0, 1] }, density: 1, massOverride: { mass: 5, inertia: [2] } });
-setBodyType(world, body, 'dynamic');
-console.log(getBodyType(world, body) + ' with mass ' + getMass(world, body));
-```
-**Out[7]=**
-```text
-RangeError: a dynamic half-space requires explicit mass and inertia
-static keeps infinite mass: Infinity
-dynamic with mass 5
-```
-
-An unknown name throws without writing, and a removed body has a stale handle.
-
-**In[8]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-try {
-  setBodyType(world, body, 'rigid');
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
-console.log(getBodyType(world, body));
-removeBody(world, body);
-try {
-  setBodyType(world, body, 'static');
-} catch (e) {
-  console.log(e.name);
-}
-```
-**Out[8]=**
-```text
-RangeError: unknown body type
-dynamic
-RangeError
+["dynamic","static"]
 ```
 
 ## See Also
 
-See [`getBodyType`](getBodyType.md) to read the current model, [`addBody`](addBody.md) for the type chosen at creation, [`setAxisLocks`](setAxisLocks.md) for locks the change clears, [`setAdditionalMass`](setAdditionalMass.md) and [`setPersistentLoad`](setPersistentLoad.md) for state the change preserves or clears, and [`getKinematicMotion`](getKinematicMotion.md) for kinematic-position targets.
+See [`getBodyType`](getBodyType.md), [`BODY_TYPES`](../core-catalog/BODY_TYPES.md) for the flags, [`setMassProperties`](setMassProperties.md), and [`setBodyEnabled`](setBodyEnabled.md) to pause a body.
 
-[`getBodyType`](getBodyType.md) · [`addBody`](addBody.md) · [`setAxisLocks`](setAxisLocks.md) · [`setAdditionalMass`](setAdditionalMass.md) · [`setPersistentLoad`](../dynamics/setPersistentLoad.md) · [`getKinematicMotion`](getKinematicMotion.md) · [`setBodySolverOptions`](setBodySolverOptions.md) · [`getMass`](getMass.md)
+[`getBodyType`](getBodyType.md) · [`BODY_TYPES`](../core-catalog/BODY_TYPES.md) · [`setMassProperties`](setMassProperties.md) · [`setBodyEnabled`](setBodyEnabled.md)
 
 ## Reference
 

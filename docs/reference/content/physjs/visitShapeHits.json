@@ -1,75 +1,59 @@
 {
   "usage": "visitShapeHits(world, shape, origin, displacement, visitor, options?)",
-  "definition": "`visitShapeHits(world, shape, origin, displacement, visitor, options?)` casts the convex `shape` from `origin` over `displacement` and calls `visitor(hit)` once per collider's first swept hit in collider-handle order, returning `{ visited, accepted, maxFraction, stopped }`.",
+  "definition": "`visitShapeHits(world, shape, origin, displacement, visitor, options?)` moves a convex shape along `displacement` and calls `visitor` with the first hit of each collider. The visitor controls how the search continues.",
   "details": [
-    "`origin` and `displacement` are read as `[x, y, z]` triples in a 3-D world and `[x, y]` pairs in a 2-D world (plain arrays and typed arrays such as `Float64Array` both work); a wrong length throws `TypeError: origin must be an array of N numbers; got ...`, a non-finite component throws `RangeError: origin[k] must be a finite number; got ...`, and a wrong-dimension shape throws `RangeError: sphere is a 3-D shape; this world is 2-D`.",
-    "`visitor` receives one `ShapeCastHit` per collider — `{ body, collider, point, shapePoint, normal, fraction, distance, initialOverlap }` — in collider-handle (creation) order, regardless of which collider is reached first along the path. `fraction` is the hit time from 0 to 1 of the displacement interval; `distance` is the length travelled by the pivot up to impact in metres, including any reversal (for a plain translation, `fraction * |displacement|`); `point` is the world-space witness on the obstacle surface, `shapePoint` the witness on the swept shape, and `normal` the unit obstacle-surface normal facing the incoming shape; all three are stored as triples with `z` forced to 0 in 2-D worlds.",
-    "The callback has the same clipping rules as `visitRayHits`, including for non-linear motion (`tangents`, `trajectory`, `endRotation`): return `-1` to ignore the hit (counted in `visited` but not `accepted`), `0` to stop, `1` to continue, or a positive fraction to shorten the remaining search, so later candidates are only swept to that time bound. Fractions always refer to the full displacement interval in original time.",
-    "The return value is the `CastVisit` `{ visited, accepted, maxFraction, stopped }`: `visited` counts callbacks including ignored hits, `accepted` counts callbacks that did not return `-1`, `maxFraction` is the remaining upper bound in original time — the smallest returned fraction, still 1 when nothing was accepted — and `stopped` is true only after a callback returned `0`.",
-    "If the probe intersects a collider at time zero, the callback reports `fraction: 0`, `initialOverlap: true` and `distance: 0`; `skipInitial: true` drops time-zero hits including touches and penetrations. A visitor must be a function (`TypeError: visitor must be a function`) and every return must be `-1` or a fraction in `[0, 1]` — anything else throws `RangeError: visitor must return -1 or a fraction in [0, 1]` at the offending call.",
-    "`options` extends `QueryFilter` (`flags`, `excludeBody`, `excludeCollider`, `excludeSensors`, `groups`, `types`, `predicate`) with the `CastOptions` knobs: `skipInitial`, `linearSlop` (positive clearance; cannot combine with `skin`), `skin` (stop this many metres before touching; must be finite and nonnegative), `canEncroach` (requires a translation with `linearSlop`), `pivot`, `rotation`, `angularDisplacement` (radians; exclusive with `endRotation`), `endRotation` (exclusive with `angularDisplacement`, `tangents` and `trajectory`), `tangents`, `trajectory` and `slide`. Casting one half-space against a half-space collider throws `RangeError: cannot cast one half-space against another`.",
-    "The scan runs the same broadphase (`AABB` of the swept motion) and narrowphase kernels as `shapeCast`, accepts contacts through the same chain and slide rules, and keeps the scene fixed for the duration of the query; it reads the scene and mutates nothing, so no `step` is needed before querying a freshly built world.",
-    "Companions: `shapeCast` returns the nearest hit and `shapeCastAll` the hits sorted by `fraction` then collider (collecting with `visitShapeHits` and returning `1` reproduces that array exactly); `visitRayHits` applies the same clipping contract to ray segments; `createQueryIndex(world).visitShapeHits(shape, origin, displacement, visitor, options)` runs the identical visit over captured poses until `index.refresh()` is called after the scene changes."
+    "The calls are in collider order, not in distance order.",
+    "A hit has `collider`, `body`, `fraction` (0 to 1 of the motion), `distance` (m), the obstacle `point`, the `shapePoint` on the moving shape, the unit `normal` that points from the obstacle to the shape, and `initialOverlap`.",
+    "The visitor returns a number. -1 ignores the hit, 0 stops the search, 1 continues, and a value between 0 and 1 limits the rest of the search to that fraction of the full translation. Another value throws a `RangeError`.",
+    "The result is `{ visited, accepted, maxFraction, stopped }`. `accepted` counts the calls that did not return -1. `maxFraction` is the last limit.",
+    "`options` can have a start `rotation`, a `skin` (m) at which the cast stops before the surface, `skipInitial`, `slide`, and the fields of a query filter.",
+    "`angularDisplacement` turns the shape during the motion: `[angle]` in 2-D, or the rotation vector `axis * angle` in 3-D, in world axes and radians. The turn is about `pivot`, a world point, which is the shape origin by default. `endRotation` is an alternative.",
+    "Do not change the world in the visitor.",
+    "Sensors are found, unless the filter excludes them.",
+    "The hits and the visitor calls give collider and body handles of `world`. A handle holds no world identity: used with another world, it can name an unrelated live collider or body."
   ],
-  "exampleImports": "import { addBody, addCollider, createQueryIndex, createWorld, shapeCastAll, visitShapeHits } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getCollider, shapeCast, visitShapeHits } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Three colliders on the path: the visitor sees one swept hit each, in collider-handle order, and the stats report every callback accepted.",
-      "input": "const r = (x) => +x.toFixed(6);\nconst world = createWorld({ dims: 2 });\n[2, 4, 8].forEach((x) =>\n  addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape: { type: 'circle', radius: 0.5 }, density: 1 }));\nconst probe = { type: 'circle', radius: 0.25 };\nconst hits = [];\nconst stats = visitShapeHits(world, probe, [0, 0], [12, 0], (hit) => {\n  hits.push({ collider: hit.collider, distance: r(hit.distance), fraction: r(hit.fraction) });\n  return 1;\n});\nconsole.log(JSON.stringify(hits));\nconsole.log(JSON.stringify(stats));",
-      "output": "[{\"collider\":1,\"distance\":1.25,\"fraction\":0.104167},{\"collider\":2,\"distance\":3.25,\"fraction\":0.270833},{\"collider\":3,\"distance\":7.25,\"fraction\":0.604167}]\n{\"visited\":3,\"accepted\":3,\"maxFraction\":1,\"stopped\":false}",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "Anatomy of one hit: obstacle witness and shape witness coincide at 1.5 m, the surface normal faces the incoming shape, and `return 0` stops after the first callback.",
-      "input": "const r = (x) => +x.toFixed(6);\nconst world = createWorld({ dims: 2 });\naddCollider(world, addBody(world, { type: 'static', position: [2, 0] }), { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst probe = { type: 'circle', radius: 0.25 };\nvisitShapeHits(world, probe, [0, 0], [12, 0], (hit) => {\n  console.log(JSON.stringify({\n    body: hit.body,\n    collider: hit.collider,\n    point: hit.point.map(r),\n    shapePoint: hit.shapePoint.map(r),\n    normal: hit.normal.map(r),\n    distance: r(hit.distance),\n    fraction: r(hit.fraction),\n    initialOverlap: hit.initialOverlap,\n  }));\n  return 0;\n});",
-      "output": "{\"body\":0,\"collider\":1,\"point\":[1.5,0,0],\"shapePoint\":[1.5,0,0],\"normal\":[-1,0,0],\"distance\":1.25,\"fraction\":0.104167,\"initialOverlap\":false}",
-      "executed": true
+      "description": "Visit all hits of a circle that moves 20 m. The distances are 3, 8 and 13 m.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nconst distances = [];\nvisitShapeHits(world, shape, [0, 0], [20, 0], (hit) => {\n  distances.push(hit.distance);\n  return 1;\n});\nassert.equal(distances.length, 3);\nassert.ok([3, 8, 13].every((x, i) => Math.abs(distances[i] - x) < 1e-6));\nconsole.log(distances.map((x) => x.toFixed(4)));",
+      "executed": true,
+      "output": "[\"3.0000\",\"8.0000\",\"13.0000\"]"
     },
     {
       "section": "Scope",
-      "description": "Cursors are visited in collider-handle order even when a far collider is created first: `-1` ignores it, and returning the fraction of the near hit clips the remaining sweep so the middle collider is never swept.",
-      "input": "const r = (x) => +x.toFixed(6);\nconst world = createWorld({ dims: 2 });\nconst at = (x) =>\n  addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst far = at(8);\nconst near = at(2);\nat(4);\nconst probe = { type: 'circle', radius: 0.25 };\nconst order = [];\nconst stats = visitShapeHits(world, probe, [0, 0], [12, 0], (hit) => {\n  order.push(hit.collider);\n  return hit.collider === far ? -1 : hit.fraction;\n});\nconsole.log(JSON.stringify(order));\nconsole.log(JSON.stringify({ ...stats, maxFraction: r(stats.maxFraction) }));",
-      "output": "[1,2]\n{\"visited\":2,\"accepted\":1,\"maxFraction\":0.104167,\"stopped\":false}",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "A callback that returns 0 stops the query after one visited collider: nothing further is swept and `maxFraction` drops to 0.",
-      "input": "const world = createWorld({ dims: 2 });\n[2, 4, 8].forEach((x) =>\n  addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape: { type: 'circle', radius: 0.5 }, density: 1 }));\nconst probe = { type: 'circle', radius: 0.25 };\nconst stats = visitShapeHits(world, probe, [0, 0], [12, 0], () => 0);\nconsole.log(JSON.stringify(stats));",
-      "output": "{\"visited\":1,\"accepted\":1,\"maxFraction\":0,\"stopped\":true}",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "The same call in a 3-D world: triple inputs, a sphere probe, and triples stored for `point` and `normal`; a larger probe touches the same obstacle earlier but the witness stays on the obstacle surface.",
-      "input": "const r = (x) => +x.toFixed(6);\nconst world = createWorld({ dims: 3 });\n[2, 4].forEach((x) =>\n  addCollider(world, addBody(world, { type: 'static', position: [x, 0, 0] }), { shape: { type: 'sphere', radius: 0.5 }, density: 1 }));\nconst probe = { type: 'sphere', radius: 0.75 };\nconst seen = [];\nvisitShapeHits(world, probe, [0, 0, 0], [12, 0, 0], (hit) => {\n  seen.push({ collider: hit.collider, distance: r(hit.distance), point: hit.point.map(r), normal: hit.normal.map(r) });\n  return 1;\n});\nconsole.log(JSON.stringify(seen));",
-      "output": "[{\"collider\":1,\"distance\":0.75,\"point\":[1.5,0,0],\"normal\":[-1,0,0]},{\"collider\":2,\"distance\":2.75,\"point\":[3.5,0,0],\"normal\":[-1,0,0]}]",
-      "executed": true
+      "description": "Return 0 to stop at the first collider that meets a condition. Here 1 call is made.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nconst stats = visitShapeHits(world, shape, [0, 0], [20, 0], () => 0);\nassert.deepEqual([stats.visited, stats.stopped, stats.maxFraction], [1, true, 0]);\nconsole.log(stats.visited, stats.stopped, stats.maxFraction);",
+      "executed": true,
+      "output": "1 true 0"
     },
     {
       "section": "Properties and Relations",
-      "description": "Collecting every hit through the visitor reproduces `shapeCastAll` exactly, and `createQueryIndex(world).visitShapeHits` runs the same visit over captured poses.",
-      "input": "const world = createWorld({ dims: 2 });\n[2, 4].forEach((x) =>\n  addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape: { type: 'circle', radius: 0.5 }, density: 1 }));\nconst probe = { type: 'circle', radius: 0.25 };\nconst from = [];\nvisitShapeHits(world, probe, [0, 0], [12, 0], (hit) => {\n  from.push(hit);\n  return 1;\n});\nconsole.log(JSON.stringify(from) === JSON.stringify(shapeCastAll(world, probe, [0, 0], [12, 0])));\nconsole.log(JSON.stringify(createQueryIndex(world).visitShapeHits(probe, [0, 0], [12, 0], () => 1)));",
-      "output": "true\n{\"visited\":2,\"accepted\":2,\"maxFraction\":1,\"stopped\":false}",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "The returned fraction clips the remaining sweep in original time, and `maxFraction` reports the smallest bound handed back: 0.5 hides the far collider, the exact fraction of the near hit clips it tighter still.",
-      "input": "const r = (x) => +x.toFixed(6);\nconst world = createWorld({ dims: 2 });\n[4, 8].forEach((x) =>\n  addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape: { type: 'circle', radius: 0.5 }, density: 1 }));\nconst probe = { type: 'circle', radius: 0.25 };\nconst short = visitShapeHits(world, probe, [0, 0], [12, 0], () => 0.5);\nconst exact = visitShapeHits(world, probe, [0, 0], [12, 0], (hit) => hit.fraction);\nconsole.log(JSON.stringify({ ...short, maxFraction: r(short.maxFraction) }));\nconsole.log(JSON.stringify({ ...exact, maxFraction: r(exact.maxFraction) }));",
-      "output": "{\"visited\":1,\"accepted\":1,\"maxFraction\":0.5,\"stopped\":false}\n{\"visited\":1,\"accepted\":1,\"maxFraction\":0.270833,\"stopped\":false}",
-      "executed": true
+      "description": "Return the fraction to find the nearest hit, as `shapeCast` does. The distance is 3 m.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nlet nearest;\nvisitShapeHits(world, shape, [0, 0], [20, 0], (hit) => {\n  nearest = hit;\n  return hit.fraction;\n});\nconst direct = shapeCast(world, shape, [0, 0], [20, 0]);\nassert.equal(nearest.collider, direct.collider);\nassert.ok(Math.abs(nearest.distance - 3) < 1e-6);\nconsole.log(nearest.collider === direct.collider, nearest.distance.toFixed(4));",
+      "executed": true,
+      "output": "true 3.0000"
     },
     {
       "section": "Possible Issues",
-      "description": "The return contract is checked at every callback: non-numbers, out-of-range fractions and a non-function visitor throw, while `-1`, `0`, `1` and in-between fractions are accepted.",
-      "input": "const world = createWorld({ dims: 2 });\naddCollider(world, addBody(world, { type: 'static', position: [2, 0] }), { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst probe = { type: 'circle', radius: 0.25 };\nconst attempt = (visitor) => {\n  try {\n    visitShapeHits(world, probe, [0, 0], [12, 0], visitor);\n    console.log('ok');\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(() => -1);\nattempt(() => 0);\nattempt(() => 1);\nattempt(() => 0.5);\nattempt(() => 2);\nattempt(() => Number.NaN);\nattempt(null);",
-      "output": "ok\nok\nok\nok\nRangeError: visitor must return -1 or a fraction in [0, 1]\nRangeError: visitor must return -1 or a fraction in [0, 1]\nTypeError: visitor must be a function",
-      "executed": true
+      "description": "The limit is a fraction, not a distance. A return value of 3 throws.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nlet message = '';\ntry {\n  visitShapeHits(world, shape, [0, 0], [20, 0], () => 3);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: visitor must return -1 or a fraction in [0, 1]');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: visitor must return -1 or a fraction in [0, 1]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A hit handle carries no world identity. The handle 1 also names the unrelated first collider of another world.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nconst other = createWorld({ dims: 2 });\naddCollider(other, addBody(other, { type: 'static' }), { shape: { type: 'circle', radius: 9 }, density: 1 });\nlet handle;\nvisitShapeHits(world, shape, [0, 0], [20, 0], (hit) => {\n  handle = hit.collider;\n  return 0;\n});\nconst { radius } = getCollider(other, handle).shape;\nassert.deepEqual([handle, radius], [1, 9]);\nconsole.log(handle, radius);",
+      "executed": true,
+      "output": "1 9"
     }
   ],
-  "seeAlsoText": "Collecting with the visitor and returning `1` reproduces [`shapeCastAll`](shapeCastAll.md) exactly; [`visitRayHits`](visitRayHits.md) applies the same clipping contract to rays; [`shapeCast`](shapeCast.md) returns only the nearest hit.",
-  "seeAlso": ["shapeCast", "shapeCastAll", "visitRayHits", "createQueryIndex"]
+  "seeAlsoText": "See [`shapeCast`](shapeCast.md) for the first hit, [`shapeCastAll`](shapeCastAll.md) for a sorted list, and [`visitRayHits`](visitRayHits.md) for a ray.",
+  "seeAlso": [
+    "shapeCast",
+    "shapeCastAll",
+    "visitRayHits"
+  ]
 }

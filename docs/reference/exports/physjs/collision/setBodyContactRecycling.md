@@ -24,13 +24,14 @@ import { setBodyContactRecycling } from '@danielsimonjr/physjs';
 
 ## Details
 
-- Validation runs before any state change: `requireSlot` first, so a removed, stale or foreign body handle raises `RangeError: body handle <h> is stale or not from this world`; then the flag is checked with `typeof`, raising `TypeError: expected a boolean recycling flag` for anything other than `true` or `false`.
+- Validation runs before any state change. The handle is checked first: a handle that names no live body in `world`, such as the handle of a removed body, raises `RangeError: body handle <h> is stale or not from this world`. Then the flag is checked with `typeof`, raising `TypeError: expected a boolean recycling flag` for anything other than `true` or `false`.
+- A body handle carries a slot index and a generation, but no world identity. A handle from another world is not detected when `world` holds a live body with the same number: the call then changes that unrelated body.
 - `enabled: true` removes `body` from the solver's per-body exclusion map `world.solver.freshContacts` (`?.delete`, so it is a no-op when the map or the entry is absent) and leaves every cached manifold untouched.
 - `enabled: false` creates `world.solver.freshContacts` lazily, stores `body -> true`, and immediately deletes every cached manifold in `world.solver.manifolds` whose `bodyA` or `bodyB` is `body`. The cached witnesses are gone, so re-enabling does not instantly restore reuse; detection rebuilds the cache.
-- The permission is read at the next contact detection, not at the call: every candidate pair with the excluded body on either side is tested fresh (`recycledManifolds: 0` in the step profile). Contacts are still computed, solved and reported for that pair, and events are unchanged; only the fresh manifold is withheld from `world.solver.manifolds`, so the pair stays uncached while the opt-out stands.
-- Re-enabling therefore costs one detection step: the first step after `enabled: true` recomputes and stores fresh witnesses (`recycledManifolds: 0`), and the next step with unchanged poses recycles again (`recycledManifolds: 1`). A body switched on and off between two steps behaves as freshly excluded.
-- The per-body layer is independent of the world-wide threshold from `setContactRecycleDistance` / `getContactRecycleDistance`: exclusion works with the threshold on or off, and the answer read back does not follow the threshold either.
-- The state is durable: no step clears the entry. It is removed only by `setBodyContactRecycling(world, body, true)` or by `removeBody`, which deletes the entry with the body; a body re-added into the freed slot starts enabled.
+- The permission is read at the next contact detection, not at the call: during an ordinary `step`, every candidate pair with the excluded body on either side is tested fresh and adds nothing to `recycledManifolds` in the step profile. Contacts are still computed, solved and reported for that pair, and events are unchanged; only the fresh manifold is withheld from `world.solver.manifolds`, so the pair stays uncached while the opt-out stands.
+- Re-enabling therefore costs one detection step: the first step after `enabled: true` recomputes and stores fresh witnesses, and the next step with unchanged poses recycles them again. Switching a body off and on again between two steps costs the same fresh detection, because the off call deleted the witnesses.
+- The per-body layer is independent of the world-wide threshold from `setContactRecycleDistance` / `getContactRecycleDistance`: the exclusion is stored with the threshold on or off, and `isBodyContactRecyclingEnabled` does not follow the threshold. A world reuses manifolds only when `solver.contactRecycleDistance` is positive or `solver.recycleContacts` is `true`. `createWorld` sets neither by default, so the opt-out has no visible effect in a default world.
+- The state is durable: no step clears the entry. It is removed by `setBodyContactRecycling(world, body, true)`, by `removeBody`, which deletes the entry with the body, or by `restore` of a snapshot that does not hold it. A body added into the freed slot has a new handle and starts enabled.
 - The exported form always discards cached witnesses. The retained recording variant `changeBodyRecycling(world, body, enabled, true)` (not exported from the top-level index) stores only the opt-out and leaves `world.solver.manifolds` untouched.
 - No units and no physics parameters are involved: the third argument is a plain boolean permission, orthogonal to the metres-denominated `contactRecycleDistance` threshold that governs how far a cached manifold may be transported.
 
@@ -45,6 +46,7 @@ function setBodyContactRecycling(world: World, body: BodyHandle, enabled: boolea
 Additional imports for these examples
 
 ```ts
+import assert from 'node:assert/strict';
 import { createWorld, addBody, addCollider, step, drainEvents, snapshot, restore, removeBody, setBodyContactRecycling, isBodyContactRecyclingEnabled, setContactRecycleDistance, getContactRecycleDistance } from '@danielsimonjr/physjs';
 ```
 
@@ -60,16 +62,18 @@ addCollider(w, a, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
 const b = addBody(w, { type: 'dynamic', position: [1, 0] });
 addCollider(w, b, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
 const counts = [];
-const tick = () => step(w, 0.01, { profile: (p) => counts.push(String(p.recycledManifolds)) });
+const tick = () => step(w, 0.01, { profile: (p) => counts.push(p.recycledManifolds) });
 tick();
 tick();
 setBodyContactRecycling(w, b, false);
+assert.equal(w.solver.manifolds.size, 0);
 console.log(w.solver.manifolds.size);
 tick();
 tick();
 setBodyContactRecycling(w, b, true);
 tick();
 tick();
+assert.deepEqual(counts, [0, 1, 0, 0, 0, 1]);
 console.log(counts.join(' '));
 ```
 **Out[1]=**
@@ -94,12 +98,17 @@ const c = make(4);
 const d = make(5);
 step(w, 0.01);
 step(w, 0.01);
+assert.equal(w.solver.manifolds.size, 2);
 console.log(w.solver.manifolds.size);
+const counts = [];
+const profile = (p) => counts.push(p.recycledManifolds);
 setBodyContactRecycling(w, b, false);
-step(w, 0.01, { profile: (p) => console.log('recycled', p.recycledManifolds) });
+step(w, 0.01, { profile });
 setBodyContactRecycling(w, c, false);
 setBodyContactRecycling(w, d, false);
-step(w, 0.01, { profile: (p) => console.log('recycled', p.recycledManifolds) });
+step(w, 0.01, { profile });
+assert.deepEqual(counts, [1, 0]);
+for (const count of counts) console.log('recycled', count);
 ```
 **Out[2]=**
 ```text
@@ -119,6 +128,9 @@ const a = addBody(w, { type: 'dynamic' });
 const b = addBody(w, { type: 'dynamic' });
 setBodyContactRecycling(w, b, false);
 setContactRecycleDistance(w, 0);
+assert.equal(getContactRecycleDistance(w), 0);
+assert.equal(isBodyContactRecyclingEnabled(w, a), true);
+assert.equal(isBodyContactRecyclingEnabled(w, b), false);
 console.log(getContactRecycleDistance(w), isBodyContactRecyclingEnabled(w, a), isBodyContactRecyclingEnabled(w, b));
 ```
 **Out[3]=**
@@ -136,13 +148,22 @@ addCollider(w, a, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
 const b = addBody(w, { type: 'dynamic', position: [1, 0] });
 addCollider(w, b, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
 step(w, 0.01);
-console.log(drainEvents(w).map((e) => e.type).join(','));
+const first = drainEvents(w).map((e) => e.type).join(',');
+console.log(first);
 setBodyContactRecycling(w, b, false);
 const lines = [];
 for (let i = 0; i < 3; i++) {
-  step(w, 0.01, { profile: (p) => lines.push('recycled ' + p.recycledManifolds) });
-  lines.push('events ' + drainEvents(w).length);
+  step(w, 0.01, {
+    profile: (p) => {
+      assert.equal(p.recycledManifolds, 0);
+      lines.push('recycled ' + p.recycledManifolds);
+    },
+  });
+  const events = drainEvents(w).length;
+  assert.equal(events, 0);
+  lines.push('events ' + events);
 }
+assert.equal(lines.length, 6);
 console.log(lines.join('\n'));
 ```
 **Out[4]=**
@@ -158,7 +179,7 @@ events 0
 
 ### Properties and Relations
 
-The companion reader `isBodyContactRecyclingEnabled` reports the recorded permission: the exclusion survives steps, clears on re-enable, and `removeBody` drops it with the body so a re-added body starts enabled.
+The companion reader `isBodyContactRecyclingEnabled` reports the recorded permission: the exclusion survives steps, clears on re-enable, and `removeBody` drops it with the body, so a body added into the freed slot starts enabled.
 
 **In[5]:=**
 ```ts
@@ -167,12 +188,17 @@ const body = addBody(w, { type: 'dynamic' });
 setBodyContactRecycling(w, body, false);
 step(w, 0.01);
 step(w, 0.01);
-console.log(isBodyContactRecyclingEnabled(w, body));
+const excluded = isBodyContactRecyclingEnabled(w, body);
 setBodyContactRecycling(w, body, true);
-console.log(isBodyContactRecyclingEnabled(w, body));
+const restored = isBodyContactRecyclingEnabled(w, body);
+setBodyContactRecycling(w, body, false);
 removeBody(w, body);
 const replacement = addBody(w, { type: 'dynamic' });
-console.log(isBodyContactRecyclingEnabled(w, replacement));
+const fresh = isBodyContactRecyclingEnabled(w, replacement);
+assert.deepEqual([excluded, restored, fresh], [false, true, true]);
+console.log(excluded);
+console.log(restored);
+console.log(fresh);
 ```
 **Out[5]=**
 ```text
@@ -195,9 +221,12 @@ setBodyContactRecycling(w, b, false);
 step(w, 0.01);
 const saved = snapshot(w);
 setBodyContactRecycling(w, b, true);
-console.log(isBodyContactRecyclingEnabled(w, b));
+const before = isBodyContactRecyclingEnabled(w, b);
 restore(w, saved);
-console.log(isBodyContactRecyclingEnabled(w, b));
+const after = isBodyContactRecyclingEnabled(w, b);
+assert.deepEqual([before, after], [true, false]);
+console.log(before);
+console.log(after);
 ```
 **Out[6]=**
 ```text
@@ -207,28 +236,51 @@ false
 
 ### Possible Issues
 
-Both arguments are validated before any state changes: the flag must be exactly `true` or `false`, and handle liveness is checked first, so a stale handle is reported as a `RangeError` even when the flag argument is also wrong.
+Both arguments are validated before any state changes. The flag must be exactly `true` or `false`. Handle liveness is checked first, so a stale handle is reported as a `RangeError` even when the flag argument is also wrong.
 
 **In[7]:=**
 ```ts
 const w = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(w, { type: 'dynamic' });
-try {
-  setBodyContactRecycling(w, body, 1);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
+const errorOf = (run) => {
+  try {
+    run();
+  } catch (e) {
+    return e.name + ': ' + e.message;
+  }
+};
+const wrongFlag = errorOf(() => setBodyContactRecycling(w, body, 'yes'));
 removeBody(w, body);
-try {
-  setBodyContactRecycling(w, body, false);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
+const staleAndWrongFlag = errorOf(() => setBodyContactRecycling(w, body, 'yes'));
+assert.equal(wrongFlag, 'TypeError: expected a boolean recycling flag');
+assert.equal(staleAndWrongFlag, 'RangeError: body handle 0 is stale or not from this world');
+console.log(wrongFlag);
+console.log(staleAndWrongFlag);
 ```
 **Out[7]=**
 ```text
 TypeError: expected a boolean recycling flag
 RangeError: body handle 0 is stale or not from this world
+```
+
+A handle from another world is not always rejected. The first body of every new world has the same handle number, so a call with the wrong world changes the unrelated body there and leaves the intended body enabled.
+
+**In[8]:=**
+```ts
+const a = createWorld({ dims: 2, gravity: [0, 0] });
+const b = createWorld({ dims: 2, gravity: [0, 0] });
+const bodyOfA = addBody(a, { type: 'dynamic' });
+const bodyOfB = addBody(b, { type: 'dynamic' });
+assert.equal(bodyOfA, bodyOfB);
+setBodyContactRecycling(b, bodyOfA, false);
+const unrelated = isBodyContactRecyclingEnabled(b, bodyOfB);
+const intended = isBodyContactRecyclingEnabled(a, bodyOfA);
+assert.deepEqual([unrelated, intended], [false, true]);
+console.log(unrelated, intended);
+```
+**Out[8]=**
+```text
+false true
 ```
 
 ## See Also

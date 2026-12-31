@@ -1,76 +1,60 @@
 {
   "usage": "setAxisLocks(world, body, locks)",
-  "definition": "`setAxisLocks(world, body, locks)` replaces every world-axis motion lock of a dynamic body with `locks`, clearing any omitted axes, and immediately zeroes the locked linear and angular velocity components while the free components keep their values.",
+  "definition": "`setAxisLocks(world, body, locks)` stops the motion of a dynamic body along or about selected world axes. The call replaces all earlier locks.",
   "details": [
-    "`locks` is an `AxisLocks` record with at most two keys, `translation` and `rotation`; an unknown key throws `TypeError: motion locks has no field \"<key>\"; known fields: translation, rotation`, and a non-record throws `TypeError: motion locks must be an object`.",
-    "`translation` holds one boolean per world axis — length 2 in a 2-D world, length 3 in a 3-D world. A locked axis has its linear velocity component force-zeroed at every velocity write, impulse, gravity step and contact solve.",
-    "`translation: undefined` is equivalent to all axes free. A non-array, a wrong length, a hole, or a non-boolean entry throws `RangeError: invalid motion locks`; the call is atomic and leaves the previous locks and body state untouched.",
-    "`rotation` accepts `true` (lock every rotation), `false` (free), or a per-axis mask of `world.dims === 3 ? 3 : 1` booleans: `[x, y, z]` in 3-D and `[z]` in 2-D, where z is the single planar rotation. A mask with every axis set is stored collapsed as `true`; a partially set mask is stored as the array; `false` entries in any form clear the axis.",
-    "Installing locks performs three immediate actions even when the record does not change: `constrainVelocity` zeroes the locked components of the body's current linear and angular velocity (free components keep their values), `clearBodyImpulses` drops the warm-start contact impulses (locking a previously responsive axis yields zero contact response on the next step), and `wakeSlot` wakes a sleeping body.",
-    "Locks are world-axis based: unlike a body-frame lock, a rotation mask `[true, false, true]` blocks spin about the world X and Z axes regardless of the body's orientation, and constraint effective masses use the free directions only (for example, the inverse point mass along a free axis drops locked-axis terms).",
-    "Semantics are replacement, not merge: `setAxisLocks(world, body, {})` clears every lock, and when no flag remains the stored record is deleted so `getAxisLocks` reads the all-free defaults. A change of body type through `setBodyType` deletes the record too.",
-    "The call works on dynamic bodies only and throws `RangeError: expected dynamic body` otherwise; the exported `installAxisLocks` variant is the Box-recording form that also accepts prescribed (non-dynamic) bodies.",
-    "Related: `getAxisLocks` reads a copy of the stored locks, `projectLockedVelocity` is the projection the locks drive, `installAxisLocks` installs locks on prescribed bodies, the `AxisLocks` type defines the record shape, and scenario `axisLocks` fields on assets and instances feed the same store through loading."
+    "`locks.translation` is an array of booleans, one for each world axis: 3 in 3-D, 2 in 2-D. `true` locks the axis.",
+    "`locks.rotation` is `true` for all rotation, or an array of booleans: `[x, y, z]` in 3-D and `[z]` in 2-D.",
+    "A part that you omit is free. An empty object removes all locks.",
+    "The axes are world axes. They do not turn with the body.",
+    "The velocity along each locked axis becomes zero at the call and stays zero. A torque or an angular impulse about a locked axis does not turn the body about a free axis. A force off the centre along a locked translation axis still gives its moment about a free rotation axis.",
+    "The body wakes, and the stored contact impulses are cleared. `setBodyType` removes the locks.",
+    "An array of the wrong length, or a value that is not a boolean, throws a `RangeError`. An unknown field throws a `TypeError`.",
+    "A body that is not dynamic throws a `RangeError` (`expected dynamic body`).",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
   ],
-  "exampleImports": "import { addBody, applyAngularImpulse, createWorld, getAngularVelocity, getAxisLocks, getLinearVelocity, setAxisLocks, setBodyType } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, applyForceAtPoint, createWorld, getAngularVelocity, getAxisLocks, getLinearVelocity, getPosition, setAxisLocks, step } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Install per-axis locks: the locked components of the current velocity are zeroed at once and the free components keep their values.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2, inertia: [1, 2, 4], linearVelocity: [1, 2, 3], angularVelocity: [4, 5, 6] });\nsetAxisLocks(world, body, { translation: [false, true, false], rotation: [false, true, false] });\nconsole.log(JSON.stringify([getLinearVelocity(world, body), getAngularVelocity(world, body)]));",
-      "output": "[[1,0,3],[4,0,6]]",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "The boolean form locks every rotation axis in one flag and stores the collapsed record.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [1, 2, 3] });\nsetAxisLocks(world, body, { rotation: true });\nconsole.log(JSON.stringify([getAngularVelocity(world, body), getAxisLocks(world, body)]));",
-      "output": "[[0,0,0],{\"translation\":[false,false,false],\"rotation\":true}]",
-      "executed": true
+      "description": "Lock y in a 2-D world. Gravity does not move the body, and x stays free at 1 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [1, 0] });\nsetAxisLocks(world, body, { translation: [false, true] });\nstep(world, 1);\nconst p = getPosition(world, body);\nassert.deepEqual(p, [1, 0]);\nconsole.log(p);",
+      "executed": true,
+      "output": "[1,0]"
     },
     {
       "section": "Scope",
-      "description": "In a 2-D world the rotation mask has the single planar Z entry: [true] stops the spin and a later [false] unlocks it.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst disk = addBody(world, { type: 'dynamic', mass: 1, inertia: [2], angularVelocity: [5] });\nsetAxisLocks(world, disk, { rotation: [true] });\nconst stopped = getAngularVelocity(world, disk);\nsetAxisLocks(world, disk, { rotation: [false] });\napplyAngularImpulse(world, disk, [4]);\nconsole.log(JSON.stringify([stopped, getAngularVelocity(world, disk)]));",
-      "output": "[[0],[2]]",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "Replacement semantics: omitted keys are cleared, so an empty record removes every lock.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 2, 4] });\nsetAxisLocks(world, body, { translation: [true, true, false], rotation: true });\nsetAxisLocks(world, body, {});\nconsole.log(JSON.stringify(getAxisLocks(world, body)));",
-      "output": "{\"translation\":[false,false,false],\"rotation\":false}",
-      "executed": true
+      "description": "Lock two of the three rotation axes. Only the spin about y stays: `[0, 2, 0]` rad/s.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, angularVelocity: [1, 2, 3] });\nsetAxisLocks(world, body, { rotation: [true, false, true] });\nconst w = getAngularVelocity(world, body);\nassert.deepEqual(w, [0, 2, 0]);\nconsole.log(w);",
+      "executed": true,
+      "output": "[0,2,0]"
     },
     {
       "section": "Properties and Relations",
-      "description": "A rotation mask with every axis set is stored as the boolean true; clearing every flag deletes the record.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetAxisLocks(world, body, { rotation: [true, true, true] });\nconst full = getAxisLocks(world, body).rotation;\nsetAxisLocks(world, body, {});\nconst cleared = getAxisLocks(world, body);\nconsole.log(JSON.stringify([full, cleared]));",
-      "output": "[true,{\"translation\":[false,false,false],\"rotation\":false}]",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "setBodyType removes the stored locks on a type change, after which setAxisLocks refuses the non-dynamic body.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetAxisLocks(world, body, { rotation: [false, true, false] });\nsetBodyType(world, body, 'static');\ntry {\n  setAxisLocks(world, body, { rotation: [false, true, false] });\n} catch (e) {\n  console.log(JSON.stringify([getAxisLocks(world, body), e.message]));\n}",
-      "output": "[{\"translation\":[false,false,false],\"rotation\":false},\"expected dynamic body\"]",
-      "executed": true
+      "description": "A character that cannot fall over. A force off the centre moves the body at 1 m/s but does not turn it.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });\nsetAxisLocks(world, body, { rotation: true });\napplyForceAtPoint(world, body, [1, 0], [0, 5]);\nstep(world, 1);\nconst motion = { v: getLinearVelocity(world, body), w: getAngularVelocity(world, body) };\nassert.deepEqual(motion, { v: [1, 0], w: [0] });\nconsole.log(motion);",
+      "executed": true,
+      "output": "{\"v\":[1,0],\"w\":[0]}"
     },
     {
       "section": "Possible Issues",
-      "description": "Translation needs one boolean per world axis; a wrong length throws and the call is atomic.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 2, 4] });\nsetAxisLocks(world, body, { translation: [true, false, true] });\ntry {\n  setAxisLocks(world, body, { translation: [true, false] });\n} catch (e) {\n  console.log(JSON.stringify([e.name, e.message, getAxisLocks(world, body)]));\n}",
-      "output": "[\"RangeError\",\"invalid motion locks\",{\"translation\":[true,false,true],\"rotation\":false}]",
-      "executed": true
+      "description": "The call replaces the old locks. The second call frees the translation.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetAxisLocks(world, body, { translation: [true, true] });\nsetAxisLocks(world, body, { rotation: true });\nconst locks = getAxisLocks(world, body);\nassert.deepEqual(locks, { translation: [false, false], rotation: true });\nconsole.log(locks);",
+      "executed": true,
+      "output": "{\"translation\":[false,false],\"rotation\":true}"
     },
     {
       "section": "Possible Issues",
-      "description": "Unknown keys throw a TypeError naming the first bad field, and flags must be real booleans.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\ntry {\n  setAxisLocks(world, body, { rotate: true });\n} catch (e) {\n  console.log(`${e.name}: ${e.message}`);\n}\ntry {\n  setAxisLocks(world, body, { rotation: [true, true, 0] });\n} catch (e) {\n  console.log(e.message);\n}",
-      "output": "TypeError: motion locks has no field \"rotate\"; known fields: translation, rotation\ninvalid motion locks",
-      "executed": true
+      "description": "A handle carries no world identity. The handle from world `a` locks the unrelated first body of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1 });\nsetAxisLocks(b, fromA, { rotation: true });\nconst locks = [getAxisLocks(a, fromA).rotation, getAxisLocks(b, other).rotation];\nassert.deepEqual(locks, [false, true]);\nconsole.log(locks);",
+      "executed": true,
+      "output": "[false,true]"
     }
   ],
-  "seeAlsoText": "See [`getAxisLocks`](getAxisLocks.md) for the reader, [`getAngularVelocity`](getAngularVelocity.md) and [`getLinearVelocity`](getLinearVelocity.md) to observe the projected velocity, [`setBodyType`](setBodyType.md) for the change that removes the locks, and [`AxisLocks`](AxisLocks.md) for the lock record type.",
-  "seeAlso": ["getAxisLocks", "getLinearVelocity", "getAngularVelocity", "setBodyType", "AxisLocks"]
+  "seeAlsoText": "See [`getAxisLocks`](getAxisLocks.md), [`getBodyMassProperties`](getBodyMassProperties.md) for the response with locks, [`setBodyType`](setBodyType.md), and [`setMassProperties`](setMassProperties.md).",
+  "seeAlso": [
+    "getAxisLocks",
+    "getBodyMassProperties",
+    "setBodyType",
+    "setMassProperties"
+  ]
 }

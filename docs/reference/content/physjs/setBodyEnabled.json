@@ -1,92 +1,57 @@
 {
   "usage": "setBodyEnabled(world, body, enabled)",
-  "definition": "`setBodyEnabled(world, body, enabled)` pauses one rigid body when `enabled` is `false` and resumes it when `true`, keeping the body, its colliders, its joints and its motion intact.",
+  "definition": "`setBodyEnabled(world, body, enabled)` pauses or resumes one body. A paused body keeps its colliders, joints, velocities and handle.",
   "details": [
-    "Pausing is logical, not destructive. Colliders, joints, poses and linear and angular velocity are kept verbatim; the body only stops participating in steps, collision detection (including CCD), scene queries, explosions and island splitting.",
-    "A disabled body does not sleep and does not advance: `isSleeping` reads `false`, and any number of steps leaves its pose and velocities exactly as they were.",
-    "`addBody` creates an already paused body with the descriptor key `enabled: false`; `setBodyEnabled(world, body, true)` is the only way to resume it.",
-    "A call that matches the current state returns immediately without touching the world: re-disabling a disabled body, or re-enabling an enabled one, changes nothing, not even the `checksum`.",
-    "Loads queued while paused are not lost. `applyForce`, `applyTorque` and a queued `setKinematicTarget` are retained and act on the first step after the body is resumed.",
-    "Enabling wakes the body itself and every non-disabled joint partner. Disabling a support body wakes the sleepers resting on it; re-enabling it wakes sleepers that overlap the restored colliders.",
-    "Disabling strips the stored reactions of every joint attached to the body, so `getJointReaction` reads zeros afterwards; the values are lost, not paused. The exported `changeBodyEnabled` has a `retainReaction` flag used by native replay to keep them.",
-    "Shaft-style joints (planetary, clutch, torque converter, shaft engine, shaft gearbox) get their shaft state reset on every enable or disable of an attached body.",
-    "Throws `TypeError: body enabled must be boolean` before any state is read when `enabled` is not a boolean, and `RangeError` for a stale handle or one from another world. Nothing is written when a check fails.",
-    "Enabling the last disabled body, or removing it, deletes the world's `disabled` map entirely.",
-    "Companions: `isBodyEnabled` reads the state; `sleepBody` parks a body that still participates in collision detection; `setColliderEnabled` hides one collider instead of the whole body; `removeBody` destroys instead of pauses."
+    "A paused body does not move, has no contacts, and is not found by scene queries.",
+    "After the body is enabled again, it continues with the velocities that it had.",
+    "One-step loads that were applied before or during the pause stay, and act in the first step after the body is enabled.",
+    "The body wakes on each change. The bodies that touch it, and enabled bodies that are joined to it, also wake.",
+    "A call with the current state does nothing. A value that is not a boolean throws a `TypeError`.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
   ],
-  "exampleImports": "import { addBody, addCollider, addJoint, applyForce, checksum, createWorld, drainEvents, getCollider, getJointReaction, getPosition, getLinearVelocity, isBodyEnabled, isSleeping, pointQuery, raycast, removeBody, setBodyEnabled, setColliderEnabled, setKinematicTarget, setPosition, sleepBody, step } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, applyForce, createWorld, getLinearVelocity, getPosition, isBodyEnabled, raycast, setBodyEnabled, step } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Pause a falling body: steps leave its velocity untouched, and resuming lets gravity act again.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', position: [0, 5], linearVelocity: [3, 0] });\nsetBodyEnabled(world, body, false);\nstep(world, 0.5);\nstep(world, 0.5);\nconsole.log(JSON.stringify([isBodyEnabled(world, body), getLinearVelocity(world, body)]));\nsetBodyEnabled(world, body, true);\nstep(world, 0.5);\nconsole.log(JSON.stringify(getLinearVelocity(world, body)));",
-      "output": "[false,[3,0]]\n[3,-5]",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "Queries see a paused body's colliders the moment it is disabled, and again the moment it is enabled.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static' });\nconst c = addCollider(world, wall, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst hit = () => raycast(world, [-2, 0], [1, 0]) !== undefined;\nconsole.log(hit());\nsetBodyEnabled(world, wall, false);\nconsole.log(JSON.stringify([hit(), getCollider(world, c) !== undefined]));\nsetBodyEnabled(world, wall, true);\nconsole.log(hit());",
-      "output": "true\n[false,true]\ntrue",
-      "executed": true
+      "description": "A paused body with 2 m/s does not move. After it resumes, it moves 2 m in 1 s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [2, 0] });\nsetBodyEnabled(world, body, false);\nstep(world, 1);\nconst paused = getPosition(world, body)[0];\nsetBodyEnabled(world, body, true);\nstep(world, 1);\nconst resumed = getPosition(world, body)[0];\nassert.deepEqual([paused, resumed], [0, 2]);\nconsole.log([paused, resumed]);",
+      "executed": true,
+      "output": "[0,2]"
     },
     {
       "section": "Scope",
-      "description": "A kinematic-position body created paused queues its target and consumes it on the first step after resuming.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst platform = addBody(world, { type: 'kinematic-position', enabled: false });\nsetKinematicTarget(world, platform, [12, 2]);\nstep(world, 0.1);\nconsole.log(JSON.stringify(getPosition(world, platform)));\nsetBodyEnabled(world, platform, true);\nstep(world, 0.1);\nconsole.log(JSON.stringify(getPosition(world, platform)));",
-      "output": "[0,0]\n[12,2]",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "Calls matching the current state are exact no-ops: the checksum is unchanged and nothing is stored.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1, enabled: false });\nconst b = addBody(world, { type: 'dynamic', mass: 1 });\nconst initial = checksum(world);\nsetBodyEnabled(world, b, true);\nsetBodyEnabled(world, a, false);\nconsole.log(JSON.stringify([checksum(world) === initial, isBodyEnabled(world, a), isBodyEnabled(world, b)]));\nsetBodyEnabled(world, a, true);\nconsole.log(JSON.stringify([world.bodies.disabled, isBodyEnabled(world, a)]));",
-      "output": "[true,false,true]\n[null,true]",
-      "executed": true
+      "description": "A ray does not hit the collider of a paused body.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static', position: [5, 0] });\naddCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetBodyEnabled(world, body, false);\nconst hit = raycast(world, [0, 0], [1, 0]);\nassert.equal(hit, undefined);\nconsole.log(hit === undefined);",
+      "executed": true,
+      "output": "true"
     },
     {
       "section": "Properties and Relations",
-      "description": "A force queued while paused is not consumed by paused steps; it acts on the first step after resuming.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2, enabled: false });\napplyForce(world, body, [4, 0]);\nstep(world, 0.5);\nconsole.log(JSON.stringify([isBodyEnabled(world, body), getLinearVelocity(world, body)]));\nsetBodyEnabled(world, body, true);\nstep(world, 0.5);\nconsole.log(JSON.stringify(getLinearVelocity(world, body)));",
-      "output": "[false,[0,0]]\n[1,0]",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "Disabling one partner of a motorised revolute joint clears the stored reaction to zeros.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst wheel = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });\nconst joint = addJoint(world, { type: 'revolute', bodyA: base, bodyB: wheel, anchorA: [0, 0], motorSpeed: 2, maxMotorTorque: 10 });\nstep(world, 0.01);\nconst before = getJointReaction(world, joint).torque[0] > 0;\nsetBodyEnabled(world, base, false);\nconst after = getJointReaction(world, joint).torque[0];\nconsole.log(JSON.stringify([before, after]));",
-      "output": "[true,0]",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "Dropping a paused support out of the scene closes its sensor pair and emits one sensorEnd event on the next step.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst base = addBody(world, { type: 'static' });\naddCollider(world, base, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst probe = addBody(world, { type: 'dynamic', position: [0, 0.95] });\naddCollider(world, probe, { shape: { type: 'circle', radius: 0.5 }, density: 1, sensor: true });\nstep(world, 0.01);\ndrainEvents(world);\nsetBodyEnabled(world, base, false);\nstep(world, 0.01);\nconsole.log(JSON.stringify(drainEvents(world).map((e) => e.type)));",
-      "output": "[\"sensorEnd\"]",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "Disabling a support wakes the sleeper resting on it, and re-enabling it wakes the newly overlapping sleeper.",
-      "input": "const world = createWorld({ dims: 2 });\nconst ground = addBody(world, { type: 'static' });\naddCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0, 1] });\naddCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 1 / 120);\nsleepBody(world, ball);\nsetBodyEnabled(world, ground, false);\nconsole.log(isSleeping(world, ball));\nstep(world, 1 / 120);\nsleepBody(world, ball);\nsetPosition(world, ground, [0, 0.1]);\nsetBodyEnabled(world, ground, true);\nconsole.log(isSleeping(world, ball));",
-      "output": "false\nfalse",
-      "executed": true
+      "description": "The velocity stays 2 m/s during the pause.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [2, 0] });\nsetBodyEnabled(world, body, false);\nstep(world, 1);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [2, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[2,0]"
     },
     {
       "section": "Possible Issues",
-      "description": "A non-boolean flag throws before state is read, and a removed body has a stale handle; removal also clears the disabled map.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, enabled: false });\ntry {\n  setBodyEnabled(world, body, 1);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nremoveBody(world, body);\ntry {\n  setBodyEnabled(world, body, true);\n} catch (e) {\n  console.log(e.name);\n}\nconsole.log(world.bodies.disabled);",
-      "output": "TypeError: body enabled must be boolean\nRangeError\nundefined",
-      "executed": true
+      "description": "A force that was applied during the pause acts after it. The speed becomes 5 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, enabled: false });\napplyForce(world, body, [5, 0]);\nstep(world, 1);\nsetBodyEnabled(world, body, true);\nstep(world, 1);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [5, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[5,0]"
     },
     {
       "section": "Possible Issues",
-      "description": "setBodyEnabled hides every collider of the body at once; setColliderEnabled hides one collider at a time.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst c = addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst hits = () => pointQuery(world, [0, 0]).length;\nconst before = hits();\nsetBodyEnabled(world, body, false);\nconst paused = hits();\nsetBodyEnabled(world, body, true);\nconst resumed = hits();\nsetColliderEnabled(world, c, false);\nconst hidden = hits();\nsetColliderEnabled(world, c, true);\nconst shown = hits();\nconsole.log(JSON.stringify([before, paused, resumed, hidden, shown]));",
-      "output": "[1,0,1,0,1]",
-      "executed": true
+      "description": "A handle carries no world identity. The handle from world `a` pauses the unrelated first body of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'static' });\nconst other = addBody(b, { type: 'static' });\nsetBodyEnabled(b, fromA, false);\nconst states = [isBodyEnabled(a, fromA), isBodyEnabled(b, other)];\nassert.deepEqual(states, [true, false]);\nconsole.log(states);",
+      "executed": true,
+      "output": "[true,false]"
     }
   ],
-  "seeAlsoText": "See [`isBodyEnabled`](isBodyEnabled.md) to read the state, [`sleepBody`](sleepBody.md) for the sleeping counterpoint, [`setColliderEnabled`](setColliderEnabled.md) for per-collider hiding, [`removeBody`](removeBody.md) for destroying a body, and [`applyForce`](applyForce.md) and [`getJointReaction`](getJointReaction.md) for the queued-load and reaction behaviours.",
-  "seeAlso": ["isBodyEnabled", "sleepBody", "setColliderEnabled", "removeBody", "applyForce", "getJointReaction"]
+  "seeAlsoText": "See [`isBodyEnabled`](isBodyEnabled.md), [`sleepBody`](sleepBody.md) for sleep, [`setColliderEnabled`](setColliderEnabled.md) for one collider, and [`removeBody`](removeBody.md).",
+  "seeAlso": [
+    "isBodyEnabled",
+    "sleepBody",
+    "setColliderEnabled",
+    "removeBody"
+  ]
 }

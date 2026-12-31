@@ -14,7 +14,7 @@
 getBodyVoxelGrids(world, body)
 ```
 
-`getBodyVoxelGrids(world, body)` returns the handles of every voxel grid attached to `body`, in ascending creation order, or `[]` when the body owns no grid; a stale or foreign `body` handle throws.
+`getBodyVoxelGrids(world, body)` returns the handles of the voxel grids that are attached to `body`, as a new array.
 
 ## Import
 
@@ -24,12 +24,12 @@ import { getBodyVoxelGrids } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The list is scanned from the world's voxel-grid store, so ownership is exactly what `addVoxelGrid` recorded: it is fixed at attach time and never changes. Grids coupled through `combineVoxelStates` or `linkVoxelSurfaces` are listed only if their owner is `body`, so two grids coupled across different bodies appear on their own owners' lists only.
-- Handles come back in ascending creation order and stay in that order across occupancy edits (`setVoxel`, `setVoxels`), settings changes (`setVoxelGridSettings`) and repacks; grid identity is independent of the collider handles a repack may churn. A body with no grid, or a world where no grid exists, gives `[]`.
-- `body` is validated before the scan with the same `requireSlot` check every body API uses: a removed body, a handle from a different world, or a number that is not a live handle throws `RangeError: body handle <h> is stale or not from this world`. The check runs even when the world holds no voxel grids at all.
-- Body handles and voxel-grid handles come from separate counters (body handles start at 0, grid handles at 1), so a grid handle can numerically equal a body handle; pass a listed id only where a `VoxelGridHandle` is expected (`getVoxelGrid`, `getVoxelColliders`, `getVoxel`, `setVoxels`, `combineVoxelStates`, `removeVoxelGrid`, ...), never where a `BodyHandle` is.
-- On a dynamic body, `addVoxelGrid` rejects geometry whose compound centre of mass is not the body origin; the query is unaffected either way, since the listing only ever shows grids that attached cleanly.
-- Companions: `addVoxelGrid` attaches a grid to a body, `getVoxelGrid` returns the full record including its `body`, `getParentVoxelGrid` maps one collider back to its owning grid, `getVoxelColliders` lists the colliders of one grid, and `removeVoxelGrid` or the removal of the body drops the grid from the list; a removed grid's handle number is never reused.
+- A body can have more than one grid. Each grid has its own origin, cell size and settings.
+- A grid without filled cells is also in the list, because the grid is still attached.
+- A body without grids gives an empty array.
+- The function examines all grids of the world. It does not include grids that are linked but are on a different body.
+- `removeBody` removes the grids of the body.
+- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -42,188 +42,113 @@ function getBodyVoxelGrids(world: World, body: BodyHandle): VoxelGridHandle[]
 Additional imports for these examples
 
 ```ts
-import { addBody, addVoxelGrid, createWorld, getBodyVoxelGrids, getParentVoxelGrid, getVoxelColliders, removeBody, removeVoxelGrid, setVoxelGridSettings, setVoxels } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addVoxelGrid, combineVoxelStates, createWorld, getBodyVoxelGrids, getVoxelColliders, getVoxelGrid, setVoxel } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Each body lists exactly the grids attached to it, in creation order, and no body sees another body's grids.
+A body with 2 grids gives 2 handles.
 
 **In[1]:=**
 ```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const floor = addBody(w, { type: 'static' });
-const other = addBody(w, { type: 'static' });
-const a = addVoxelGrid(w, floor, [[0, 0], [1, 0]], [1, 1]);
-const b = addVoxelGrid(w, floor, [[0, 1], [1, 1]], [1, 1]);
-const c = addVoxelGrid(w, other, [[0, 0]], [1, 1]);
-console.log(JSON.stringify([a, b, c]));
-console.log(JSON.stringify([getBodyVoxelGrids(w, floor), getBodyVoxelGrids(w, other)]));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'static' });
+const a = addVoxelGrid(world, body, [[0, 0]], [1, 1]);
+const b = addVoxelGrid(world, body, [[0, 0]], [2, 2], { origin: [5, 0] });
+const grids = getBodyVoxelGrids(world, body);
+assert.deepEqual(grids, [a, b]);
+console.log(grids.length);
 ```
 **Out[1]=**
 ```text
-[1,2,3]
-[[1,2],[3]]
-```
-
-Before any grid exists, and for a body that owns none, the result is the empty list.
-
-**In[2]:=**
-```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(w, { type: 'static' });
-console.log(JSON.stringify(getBodyVoxelGrids(w, body)));
-const g = addVoxelGrid(w, body, [[0, 0]], [1, 1], { friction: 0.25 });
-console.log(JSON.stringify([g, getBodyVoxelGrids(w, body)]));
-```
-**Out[2]=**
-```text
-[]
-[1,[1]]
+2
 ```
 
 ### Scope
 
-Ownership works the same on a dynamic body as on a static one; the principal-frame centre-of-mass constraint restricts the geometry a dynamic body may accept, not the query.
+An empty grid is still attached. The count stays 1 after the last cell is removed.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const dyn = addBody(w, { type: 'dynamic' });
-const a = addVoxelGrid(w, dyn, [[0, 0], [1, 0]], [1, 1], { origin: [-1, -0.5] });
-const stat = addBody(w, { type: 'static' });
-const b = addVoxelGrid(w, stat, [[0, 0]], [1, 1], { origin: [3, 3] });
-console.log(JSON.stringify([a, b, getBodyVoxelGrids(w, dyn), getBodyVoxelGrids(w, stat)]));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'static' });
+const id = addVoxelGrid(world, body, [[0, 0]], [1, 1]);
+setVoxel(world, id, [0, 0], false);
+const count = getBodyVoxelGrids(world, body).length;
+assert.equal(count, 1);
+assert.equal(getVoxelColliders(world, id).length, 0);
+console.log(count);
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-[1,2,[1],[2]]
-```
-
-The listing is stable across edits that churn the underlying colliders: occupancy edits can move, mint and retire collider handles without touching the grid handle.
-
-**In[4]:=**
-```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(w, { type: 'static' });
-const g = addVoxelGrid(w, body, [[0, 0]], [1, 1]);
-console.log(JSON.stringify([getBodyVoxelGrids(w, body), getVoxelColliders(w, g)]));
-setVoxels(w, g, [{ cell: [1, 0], filled: true }, { cell: [0, 0], filled: false }]);
-console.log(JSON.stringify([getBodyVoxelGrids(w, body), getVoxelColliders(w, g)]));
-setVoxelGridSettings(w, g, { friction: 0.3 });
-console.log(JSON.stringify(getBodyVoxelGrids(w, body)));
-```
-**Out[4]=**
-```text
-[[1],[1]]
-[[1],[2]]
-[1]
+1
 ```
 
 ### Properties and Relations
 
-A removed grid leaves the list at once and its handle number is never reused; the next grid continues the counter.
+Collect the colliders of all grids of a body. The 2 grids have 3 colliders together.
 
-**In[5]:=**
+**In[3]:=**
 ```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(w, { type: 'static' });
-const a = addVoxelGrid(w, body, [[0, 0]], [1, 1]);
-const b = addVoxelGrid(w, body, [[2, 0]], [1, 1]);
-console.log(JSON.stringify(getBodyVoxelGrids(w, body)));
-removeVoxelGrid(w, a);
-console.log(JSON.stringify(getBodyVoxelGrids(w, body)));
-const c = addVoxelGrid(w, body, [[4, 0]], [1, 1]);
-console.log(JSON.stringify([c, getBodyVoxelGrids(w, body)]));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'static' });
+addVoxelGrid(world, body, [[0, 0], [2, 0]], [1, 1]);
+addVoxelGrid(world, body, [[0, 0]], [1, 1], { origin: [0, 5] });
+const parts = getBodyVoxelGrids(world, body).flatMap((id) => getVoxelColliders(world, id));
+assert.equal(parts.length, 3);
+console.log(parts.length);
 ```
-**Out[5]=**
+**Out[3]=**
 ```text
-[1,2]
-[2]
-[3,[2,3]]
-```
-
-Every collider of the listed grids maps back to a listed grid through `getParentVoxelGrid`, so the two queries are inverse views of the same store.
-
-**In[6]:=**
-```ts
-const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(w, { type: 'static' });
-const g1 = addVoxelGrid(w, body, [[0, 0, 0]], [1, 1, 1]);
-const g2 = addVoxelGrid(w, body, [[1, 0, 0]], [1, 1, 1]);
-const table = Object.fromEntries(
-  getVoxelColliders(w, g1)
-    .concat(getVoxelColliders(w, g2))
-    .map((h) => [h, getParentVoxelGrid(w, h)])
-);
-console.log(JSON.stringify([getBodyVoxelGrids(w, body), table]));
-```
-**Out[6]=**
-```text
-[[1,2],{"1":1,"2":2}]
+3
 ```
 
 ### Possible Issues
 
-Removed bodies, bodies of another world and numbers that are not live handles all throw, even though the world may hold grids.
+A linked grid on another body is not in the list. Read `neighbors` of the grid record to find it.
 
-**In[7]:=**
+**In[4]:=**
 ```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const gone = addBody(w, { type: 'static' });
-removeBody(w, gone);
-const otherW = createWorld({ dims: 2, gravity: [0, 0] });
-const foreign = addBody(otherW, { type: 'static' });
-const attempt = (fn) => {
-  try {
-    fn();
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt(() => getBodyVoxelGrids(w, gone));
-attempt(() => getBodyVoxelGrids(w, foreign));
-attempt(() => getBodyVoxelGrids(w, 99));
-console.log(JSON.stringify(getBodyVoxelGrids(w, addBody(w, { type: 'static' }))));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const left = addBody(world, { type: 'static', position: [-1, 0] });
+const right = addBody(world, { type: 'static' });
+const a = addVoxelGrid(world, left, [[0, 0]], [1, 1]);
+const b = addVoxelGrid(world, right, [[0, 0]], [1, 1]);
+combineVoxelStates(world, a, b);
+const own = getBodyVoxelGrids(world, left).length;
+const linked = getVoxelGrid(world, a).neighbors.length;
+assert.deepEqual(getBodyVoxelGrids(world, left), [a]);
+assert.deepEqual([own, linked], [1, 1]);
+console.log({ own, linked });
 ```
-**Out[7]=**
+**Out[4]=**
 ```text
-RangeError: body handle 0 is stale or not from this world
-RangeError: body handle 0 is stale or not from this world
-RangeError: body handle 99 is stale or not from this world
-[]
+{"own":1,"linked":1}
 ```
 
-A rejected `addVoxelGrid` on a principal-frame dynamic body adds nothing, so the listing only ever shows grids that attached cleanly.
+A body handle carries no world identity. A handle from world `a` reads the 1 grid of an unrelated body of world `b`.
 
-**In[8]:=**
+**In[5]:=**
 ```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(w, { type: 'dynamic' });
-const ok = addVoxelGrid(w, body, [[0, 0], [1, 0]], [1, 1], { origin: [-1, -0.5] });
-const attempt = (fn) => {
-  try {
-    fn();
-  } catch (e) {
-    console.log(e.message);
-  }
-};
-attempt(() => addVoxelGrid(w, body, [[0, 0]], [1, 1]));
-attempt(() => addVoxelGrid(w, body, [[0, 0]], [1, 1], { origin: [-2, 0] }));
-console.log(JSON.stringify([ok, getBodyVoxelGrids(w, body)]));
+const a = createWorld({ dims: 2 });
+const b = createWorld({ dims: 2 });
+const fromA = addBody(a, { type: 'static' });
+addVoxelGrid(b, addBody(b, { type: 'static' }), [[0, 0]], [1, 1]);
+const count = getBodyVoxelGrids(b, fromA).length;
+assert.equal(count, 1);
+console.log(count);
 ```
-**Out[8]=**
+**Out[5]=**
 ```text
-compound centre of mass must be the body origin; use addColliders or contributesMass: false
-compound centre of mass must be the body origin; use addColliders or contributesMass: false
-[1,[1]]
+1
 ```
 
 ## See Also
 
-See [`addVoxelGrid`](addVoxelGrid.md) for attaching a grid to a body, [`setVoxels`](setVoxels.md) for occupancy edits, [`getVoxelColliders`](getVoxelColliders.md) and [`getVoxelGrid`](getVoxelGrid.md) for per-grid queries, [`getParentVoxelGrid`](getParentVoxelGrid.md) for the inverse mapping from a collider, and [`removeVoxelGrid`](removeVoxelGrid.md) for removal.
+See [`addVoxelGrid`](addVoxelGrid.md) to attach a grid, [`getVoxelGrid`](getVoxelGrid.md) for the record, [`getParentVoxelGrid`](getParentVoxelGrid.md) for the grid of a collider, and [`removeVoxelGrid`](removeVoxelGrid.md).
 
-[`addVoxelGrid`](addVoxelGrid.md) · [`setVoxels`](setVoxels.md) · [`getVoxelColliders`](getVoxelColliders.md) · [`getVoxelGrid`](getVoxelGrid.md) · [`getParentVoxelGrid`](getParentVoxelGrid.md) · [`removeVoxelGrid`](removeVoxelGrid.md)
+[`addVoxelGrid`](addVoxelGrid.md) · [`getVoxelGrid`](getVoxelGrid.md) · [`getParentVoxelGrid`](getParentVoxelGrid.md) · [`removeVoxelGrid`](removeVoxelGrid.md)
 
 ## Reference
 

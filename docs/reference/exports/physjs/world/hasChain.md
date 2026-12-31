@@ -14,7 +14,7 @@
 hasChain(world, handle)
 ```
 
-`hasChain(world, handle)` reports whether a chain handle is live in a world: `true` only while a chain attached with that handle is still present, `false` once `removeChain` or `removeBody` has detached it or for any handle never attached.
+`hasChain(world, handle)` returns `true` when `handle` names a live chain of `world`, and `false` if not.
 
 ## Import
 
@@ -24,11 +24,11 @@ import { hasChain } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The check is pure numeric membership in the world's chain registry (`world.colliders.chains.byHandle`); it never throws and never mutates world state.
-- Returns `false` for a handle never attached, for a handle detached by `removeChain`, and for a chain whose owning body was removed with `removeBody`; the registry itself is left in place, so the query stays correct after any removal.
-- The chain registry is created lazily by the first `addChain` in a world, so a world that never attached a chain answers `false` without allocating; the query is valid in `dims: 2` and `dims: 3` worlds alike.
-- Contrast with the other chain reads and writes: `getChain` returns `undefined` for a stale handle, while `getChainSegments`, `getChainMaterial`, `setChainVertices`, `spliceChainVertices` and `removeChain` throw `RangeError: chain handle <n> is not live in this world`; `hasChain` is the guard that answers without throwing.
-- The argument is not validated against the chain handle space: the test is membership by value, so a body or collider handle whose numeric value equals a live chain handle reports the chain's status rather than an error.
+- The function does not throw. It returns `false` for a world without chains.
+- The result becomes `false` after `removeChain`, and after the removal of the body that owns the chain.
+- A removed handle is not used again, because the counter only increases. `restore` sets the counter back to the saved value.
+- A chain handle and a collider handle are different counters. A collider handle can be equal to a live chain handle by chance.
+- A chain handle holds no world identity. The function returns `true` for a handle from another world when `world` has a live chain with the same number.
 
 ### TypeScript signatures
 
@@ -41,145 +41,91 @@ function hasChain(world: World, handle: ChainHandle): boolean
 Additional imports for these examples
 
 ```ts
-import { addBody, addChain, chain2d, createWorld, getChain, getChainSegments, hasChain, removeBody, removeChain } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addChain, createWorld, hasChain, removeBody, removeChain } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-An attached chain is live; arbitrary numbers and the registry of a second, chain-free world are not.
+Test a new chain.
 
 **In[1]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);
-console.log(hasChain(world, chain));
-console.log(hasChain(world, 7), hasChain(world, 0));
-const fresh = createWorld({ dims: 2 });
-console.log(hasChain(fresh, chain));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const ground = addBody(world, { type: 'static' });
+const chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);
+const live = hasChain(world, chain);
+assert.equal(live, true);
+console.log(live);
 ```
 **Out[1]=**
 ```text
 true
-false false
-false
-```
-
-Detaching a chain makes its handle stale immediately, while the next attached chain gets a fresh handle from the monotonically increasing counter.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);
-removeChain(world, chain);
-console.log(hasChain(world, chain));
-const next = addChain(world, frame, [[4, 0], [0, 0], [-4, 0]]);
-console.log(chain, next, hasChain(world, next));
-```
-**Out[2]=**
-```text
-false
-1 2 true
 ```
 
 ### Scope
 
-Liveness is per world: a 2D world's live chain is not live when the same numeric handle is queried against a 3D world that never attached a chain.
+The result is `false` after the removal of the chain.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[4, 0], [0, 0], [-4, 0]]);
-console.log(hasChain(world, chain));
-const space = createWorld({ dims: 3 });
-addBody(space, { type: 'static' });
-console.log(hasChain(space, chain));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const ground = addBody(world, { type: 'static' });
+const chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);
+removeChain(world, chain);
+const live = hasChain(world, chain);
+assert.equal(live, false);
+console.log(live);
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-true
 false
 ```
 
 ### Properties and Relations
 
-hasChain answers without throwing where the other reads diverge: getChain returns undefined for a stale handle and getChainSegments throws the stale-handle RangeError.
+The removal of the owner body also removes the chain.
 
-**In[4]:=**
+**In[3]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);
-removeChain(world, chain);
-console.log(hasChain(world, chain), getChain(world, chain));
-try {
-  getChainSegments(world, chain);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const ground = addBody(world, { type: 'static' });
+const chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);
+removeBody(world, ground);
+const live = hasChain(world, chain);
+assert.equal(live, false);
+console.log(live);
 ```
-**Out[4]=**
+**Out[3]=**
 ```text
-false undefined
-RangeError: chain handle 1 is not live in this world
-```
-
-chain2d builds segment descriptors without attaching them, so no handle becomes live and hasChain stays false.
-
-**In[5]:=**
-```ts
-const world = createWorld({ dims: 2 });
-addBody(world, { type: 'static' });
-const parts = chain2d([[2, 0], [0, 0], [-2, 0]]);
-console.log(parts.length, hasChain(world, 1));
-```
-**Out[5]=**
-```text
-2 false
+false
 ```
 
 ### Possible Issues
 
-Removing the owning body detaches its chains too: every segment collider disappears and the handle reports false.
+A handle from world `a` gives `true` in world `b`, because `b` has a live chain with the same number 1.
 
-**In[6]:=**
+**In[4]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const b = addBody(world, { type: 'static' });
-const chain = addChain(world, b, [[4, 0], [0, 0], [-4, 0]]);
-const segment = getChainSegments(world, chain)[0];
-removeBody(world, b);
-console.log(hasChain(world, chain), hasChain(world, segment));
+const a = createWorld({ dims: 2, gravity: [0, 0] });
+const b = createWorld({ dims: 2, gravity: [0, 0] });
+const ha = addChain(a, addBody(a, { type: 'static' }), [[1, 0], [0, 0]]);
+const hb = addChain(b, addBody(b, { type: 'static' }), [[3, 0], [2, 0], [0, 0]]);
+const live = hasChain(b, ha);
+assert.equal(ha, 1);
+assert.equal(live, true);
+console.log(ha, live);
 ```
-**Out[6]=**
+**Out[4]=**
 ```text
-false false
-```
-
-The argument is tested by value only: segment colliders and chains allocate handles from separate counters over the same numbers, so a segment handle can coincide with the live chain handle and answer true, while a body handle of a different value answers false.
-
-**In[7]:=**
-```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);
-const segment = getChainSegments(world, chain)[0];
-console.log(chain, segment, frame);
-console.log(hasChain(world, segment), hasChain(world, frame));
-```
-**Out[7]=**
-```text
-1 1 0
-true false
+1 true
 ```
 
 ## See Also
 
-See [`addChain`](addChain.md) to attach a chain and obtain a live handle, [`getChain`](getChain.md) and [`getChainSegments`](getChainSegments.md) for reads that return `undefined` or throw on a stale handle, [`getBodyChains`](getBodyChains.md) to list a body's chains, and [`removeChain`](removeChain.md) to detach one.
+See [`getChain`](getChain.md) for the topology, [`addChain`](addChain.md) and [`removeChain`](removeChain.md).
 
-[`addChain`](addChain.md) · [`getChain`](getChain.md) · [`getChainSegments`](getChainSegments.md) · [`getBodyChains`](getBodyChains.md) · [`removeChain`](removeChain.md) · [`removeBody`](removeBody.md)
+[`getChain`](getChain.md) · [`addChain`](addChain.md) · [`removeChain`](removeChain.md)
 
 ## Reference
 

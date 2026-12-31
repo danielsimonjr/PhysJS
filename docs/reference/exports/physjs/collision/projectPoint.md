@@ -14,7 +14,7 @@
 projectPoint(world, point, filter?)
 ```
 
-`projectPoint(world, point, filter?)` returns the closest point on the nearest scene collider, measured on the closed solid by default, with the surface `point`, the unit outward `normal` and an `inside` flag, or `undefined` when no live collider passes the `filter`.
+`projectPoint(world, point, filter?)` returns the closest point on the nearest scene collider, measured on the closed solid by default, with the `point`, the outward `normal` and an `inside` flag, or `undefined` when no enabled collider passes the `filter`.
 
 ## Import
 
@@ -24,12 +24,12 @@ import { projectPoint } from '@danielsimonjr/physjs';
 
 ## Details
 
-- Solid mode (the default, and every `solid` other than `false`) measures the point against every collider core through the same GJK/EPA narrowphase that `findContacts` and `pointQuery` use, with the point entering as a radius-0 core. Outside a solid, `distance` is the surface gap in metres, `point` is the closest surface point in world metres and `normal` is the unit outward surface normal, pointing from the surface toward the query point.
+- Solid mode (`solid` omitted, `undefined` or `true`) measures the point against every candidate collider through the same narrowphase that `pointQuery` uses, with the point entering as a radius-0 core. Outside a solid, `distance` is the surface gap in metres, `point` is the closest surface point in world metres and `normal` is the unit outward surface normal, pointing from the surface toward the query point.
 - A point inside or exactly on the boundary reports `inside: true`, `distance: 0`, `point: <the query point echoed back, padded to three components in a 2-D world>` and `normal: [0, 0, 0]`. The boundary touch belongs to `inside`, matching the closed-solid containment rule `separation <= 0` that `pointQuery` applies.
-- Candidates stream in collider-handle order through the `QueryFilter` (`flags` bitmask of `QueryFilterFlags`, `excludeBody`, `excludeCollider`, `excludeSensors`, `groups`, `types`, `predicate`); sensors are included by default and disabled colliders never count. A strictly smaller `distance` replaces the current best, so equal distances keep the collider with the lowest handle; because every interior point reads `distance` 0, deep interiors keep the first candidate in handle order.
-- `solid: false` searches the nearest surface by absolute distance instead, delegating to `projectPointAndGetFeature`: inside a solid the result is the closest boundary point with a real outward `normal` and a negative `signedDistance` (the signed depth in metres), and the result carries a `feature` and a shape-space `localPoint`. This is the only mode that reports how deep inside a point sits.
+- Candidates stream in collider-handle order through the `QueryFilter` (`flags` bitmask of `QueryFilterFlags`, `excludeBody`, `excludeCollider`, `excludeSensors`, `groups`, `types`, `predicate`); sensors are included by default, and disabled colliders and colliders of disabled bodies never count. A strictly smaller `distance` replaces the current best, so equal distances keep the collider with the lowest handle. Every containing collider reads `distance` 0, so among nested or overlapping solids the result names the lowest containing handle, not the closest surface.
+- `solid: false` searches the nearest surface by absolute distance instead, delegating to `projectPointAndGetFeature`: inside a solid the result is the closest boundary point with a unit outward `normal`, a positive `distance` and a negative `signedDistance` of the same size in metres. Results in this mode also carry a `feature` and a shape-space `localPoint`. This is the only mode that reports how deep inside a point sits.
 - `filter` doubles as the option bag: a `solid` key that is present and not boolean throws `TypeError: solid must be boolean`; `solid: undefined` behaves like solid mode. `point` is read by `readWorldVector`: `[x, y, z]` in a 3-D world, `[x, y]` in a 2-D world, plain array or typed array. A wrong length throws `TypeError: point must be an array of N numbers` and a non-finite component throws `RangeError: point[i] must be a finite number`.
-- Companions: `projectPointAndGetFeature` is the surface search this call delegates to and always returns a `FeatureProjection`; `projectPointOnShape` projects against one shape with no scene; `pointQuery` answers the containment question the `inside` flag agrees with; `visitPointHits` streams the same containment sequence; `createQueryIndex(world).projectPoint` reproduces the results from an index that needs `refresh()` after geometry edits.
+- Companions: `projectPointAndGetFeature` is the surface search this call delegates to and returns a `FeatureProjection`, or `undefined` when there is no candidate; `projectPointOnShape` projects against one shape with no scene; `pointQuery` answers the containment question the `inside` flag agrees with; `visitPointHits` streams the same containment sequence; `createQueryIndex(world).projectPoint` gives the same results from a captured scene, which needs `refresh()` after scene edits.
 - The call reads the scene only, mutates nothing and needs no `step`, so a freshly built world is queryable at once; result objects are fresh, so they can be kept across pose edits.
 
 ### TypeScript signatures
@@ -43,20 +43,29 @@ function projectPoint(world: World, point: NumericInput, filter?: ProjectionOpti
 Additional imports for these examples
 
 ```ts
+import assert from "node:assert/strict";
 import { addBody, addCollider, createWorld, projectPoint, projectPointAndGetFeature } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-A unit sphere at the origin: an exterior point keeps the gap, the surface point and the outward normal; an interior point folds onto distance 0 with a zero normal.
+A unit sphere at the origin: an exterior point keeps the gap, the surface point and the outward normal; an interior point is its own closest point, at distance 0 with a zero normal.
 
 **In[1]:=**
 ```ts
 const world = createWorld({ dims: 3 });
 const body = addBody(world, { type: 'static' });
 addCollider(world, body, { shape: { type: 'sphere', radius: 1 }, density: 1 });
-console.log(JSON.stringify(projectPoint(world, [1.5, 0, 0])));
-console.log(JSON.stringify(projectPoint(world, [0.5, 0, 0])));
+const close = (a, b) => a.every((x, k) => Math.abs(x - b[k]) < 1e-12);
+const outside = projectPoint(world, [1.5, 0, 0]);
+assert.ok(!outside.inside && Math.abs(outside.distance - 0.5) < 1e-12);
+assert.ok(close(outside.point, [1, 0, 0]) && close(outside.normal, [1, 0, 0]));
+const inside = projectPoint(world, [0.5, 0, 0]);
+assert.ok(inside.inside && inside.distance === 0);
+assert.ok(close(inside.point, [0.5, 0, 0]) && close(inside.normal, [0, 0, 0]));
+assert.deepEqual([outside.collider, outside.body, inside.collider, inside.body], [1, 0, 1, 0]);
+console.log(JSON.stringify(outside));
+console.log(JSON.stringify(inside));
 ```
 **Out[1]=**
 ```text
@@ -64,16 +73,25 @@ console.log(JSON.stringify(projectPoint(world, [0.5, 0, 0])));
 {"collider":1,"body":0,"distance":0,"inside":true,"point":[0.5,0,0],"normal":[0,0,0]}
 ```
 
-In a 2-D world the point is `[x, y]`, the interior point echoes back padded to `[x, y, 0]`, and the exterior result steps straight to the nearest face or corner.
+In a 2-D world the point is `[x, y]`, the interior point echoes back padded to `[x, y, 0]`, and an exterior point projects onto the nearest edge or corner.
 
 **In[2]:=**
 ```ts
 const world = createWorld({ dims: 2 });
 const body = addBody(world, { type: 'static' });
 addCollider(world, body, { shape: { type: 'rectangle', halfExtents: [12, 6] }, density: 1 });
-console.log(JSON.stringify(projectPoint(world, [2, 2])));
-console.log(JSON.stringify(projectPoint(world, [14, 0])));
+const close = (a, b) => a.every((x, k) => Math.abs(x - b[k]) < 1e-12);
+const inside = projectPoint(world, [2, 2]);
+assert.ok(inside.inside && inside.distance === 0);
+assert.ok(close(inside.point, [2, 2, 0]) && close(inside.normal, [0, 0, 0]));
+const edge = projectPoint(world, [14, 0]);
+assert.ok(!edge.inside && Math.abs(edge.distance - 2) < 1e-12);
+assert.ok(close(edge.point, [12, 0, 0]) && close(edge.normal, [1, 0, 0]));
 const corner = projectPoint(world, [15, 10]);
+assert.ok(Math.abs(corner.distance - 5) < 1e-12 && close(corner.point, [12, 6, 0]));
+assert.deepEqual([inside.collider, inside.body, edge.collider, edge.body], [1, 0, 1, 0]);
+console.log(JSON.stringify(inside));
+console.log(JSON.stringify(edge));
 console.log(corner.distance);
 console.log(JSON.stringify(corner.point));
 ```
@@ -94,8 +112,15 @@ In a sensor-only scene the sensor counts by default and drops out under `exclude
 const world = createWorld({ dims: 3 });
 const zone = addBody(world, { type: 'static' });
 addCollider(world, zone, { shape: { type: 'sphere', radius: 1 }, density: 1, sensor: true });
-console.log(JSON.stringify(projectPoint(world, [2, 0, 0])));
-console.log(JSON.stringify(projectPoint(world, [2, 0, 0], { excludeSensors: true })));
+const close = (a, b) => a.every((x, k) => Math.abs(x - b[k]) < 1e-12);
+const hit = projectPoint(world, [2, 0, 0]);
+assert.ok(!hit.inside && Math.abs(hit.distance - 1) < 1e-12);
+assert.ok(close(hit.point, [1, 0, 0]) && close(hit.normal, [1, 0, 0]));
+const none = projectPoint(world, [2, 0, 0], { excludeSensors: true });
+assert.equal(none, undefined);
+assert.deepEqual([hit.collider, hit.body], [1, 0]);
+console.log(JSON.stringify(hit));
+console.log(JSON.stringify(none));
 ```
 **Out[3]=**
 ```text
@@ -103,7 +128,7 @@ console.log(JSON.stringify(projectPoint(world, [2, 0, 0], { excludeSensors: true
 undefined
 ```
 
-Nested solids: solid mode reads 0 on the nearest first candidate, while `solid: false` reaches for the inner boundary the query point sits closest to.
+Nested solids: solid mode reads distance 0 on the containing collider with the lowest handle, while `solid: false` finds the inner sphere, whose boundary is closest to the query point.
 
 **In[4]:=**
 ```ts
@@ -112,8 +137,18 @@ const body = addBody(world, { type: 'static' });
 addCollider(world, body, { shape: { type: 'sphere', radius: 10 }, density: 1 });
 addCollider(world, body, { shape: { type: 'sphere', radius: 1 }, density: 1 });
 const p = [0, 0.75, 0];
-console.log(JSON.stringify(projectPoint(world, p)));
-console.log(JSON.stringify(projectPoint(world, p, { solid: false })));
+const close = (a, b) => a.every((x, k) => Math.abs(x - b[k]) < 1e-12);
+const solid = projectPoint(world, p);
+assert.ok(solid.collider === 1 && solid.inside && solid.distance === 0);
+assert.ok(close(solid.point, p) && close(solid.normal, [0, 0, 0]));
+const surface = projectPoint(world, p, { solid: false });
+assert.ok(surface.collider === 2 && surface.inside);
+assert.ok(Math.abs(surface.distance - 0.25) < 1e-12 && Math.abs(surface.signedDistance + 0.25) < 1e-12);
+assert.ok(close(surface.point, [0, 1, 0]) && close(surface.localPoint, [0, 1, 0]) && close(surface.normal, [0, 1, 0]));
+assert.deepEqual([solid.body, surface.body], [0, 0]);
+assert.deepEqual(surface.feature, { type: 'face', id: 0 });
+console.log(JSON.stringify(solid));
+console.log(JSON.stringify(surface));
 ```
 **Out[4]=**
 ```text
@@ -123,7 +158,7 @@ console.log(JSON.stringify(projectPoint(world, p, { solid: false })));
 
 ### Properties and Relations
 
-For an exterior point the solid search and the surface search (`projectPointAndGetFeature`) agree on distance, inside, point and normal; the surface search adds the feature and shape-space localPoint.
+For this point outside a box, the solid search and the surface search (`projectPointAndGetFeature`) agree on distance, inside, point and normal; the surface search adds the feature, the signed distance and the shape-space localPoint.
 
 **In[5]:=**
 ```ts
@@ -133,6 +168,14 @@ addCollider(world, body, { shape: { type: 'box', halfExtents: [1, 1, 1] }, densi
 const p = [2, 0.5, 0.25];
 const solidHit = projectPoint(world, p);
 const surfaceHit = projectPointAndGetFeature(world, p);
+const close = (a, b) => a.every((x, k) => Math.abs(x - b[k]) < 1e-12);
+for (const hit of [solidHit, surfaceHit]) {
+  assert.ok(!hit.inside && Math.abs(hit.distance - 1) < 1e-12);
+  assert.ok(close(hit.point, [1, 0.5, 0.25]) && close(hit.normal, [1, 0, 0]));
+}
+assert.ok(Math.abs(surfaceHit.signedDistance - 1) < 1e-12 && close(surfaceHit.localPoint, [1, 0.5, 0.25]));
+assert.deepEqual(surfaceHit.feature, { type: 'face', id: 0 });
+assert.deepEqual([solidHit.collider, solidHit.body, surfaceHit.collider, surfaceHit.body], [1, 0, 1, 0]);
 console.log(JSON.stringify(solidHit));
 console.log(JSON.stringify(surfaceHit));
 console.log(
@@ -158,8 +201,16 @@ const body = addBody(world, { type: 'static', position: [-3.5, 0] });
 addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });
 const other = addBody(world, { type: 'static', position: [3.5, 0] });
 addCollider(world, other, { shape: { type: 'circle', radius: 1 }, density: 1 });
-console.log(JSON.stringify(projectPoint(world, [0, 0])));
-console.log(JSON.stringify(projectPoint(world, [0, 0], { excludeCollider: 1 })));
+const close = (a, b) => a.every((x, k) => Math.abs(x - b[k]) < 1e-12);
+const first = projectPoint(world, [0, 0]);
+assert.ok(first.collider === 1 && Math.abs(first.distance - 2.5) < 1e-12);
+assert.ok(close(first.point, [-2.5, 0, 0]) && close(first.normal, [1, 0, 0]));
+const second = projectPoint(world, [0, 0], { excludeCollider: 1 });
+assert.ok(second.collider === 2 && Math.abs(second.distance - 2.5) < 1e-12);
+assert.ok(close(second.point, [2.5, 0, 0]) && close(second.normal, [-1, 0, 0]));
+assert.deepEqual([first.body, second.body], [0, 1]);
+console.log(JSON.stringify(first));
+console.log(JSON.stringify(second));
 ```
 **Out[6]=**
 ```text
@@ -174,26 +225,17 @@ A non-boolean `solid`, a non-finite coordinate and a wrong point length each thr
 **In[7]:=**
 ```ts
 const world = createWorld({ dims: 3 });
-try {
-  projectPoint(world, [0, 0, 0], { solid: 0 });
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
-try {
-  projectPoint(world, [0, 0, 0], { solid: null });
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
-try {
-  projectPoint(world, [0, NaN, 0]);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
-try {
-  projectPoint(world, [0, 0]);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
+const report = (point, filter, name, message) =>
+  assert.throws(() => projectPoint(world, point, filter), (e) => {
+    assert.equal(e.name, name);
+    assert.equal(e.message, message);
+    console.log(e.name + ': ' + e.message);
+    return true;
+  });
+report([0, 0, 0], { solid: 0 }, 'TypeError', 'solid must be boolean');
+report([0, 0, 0], { solid: null }, 'TypeError', 'solid must be boolean');
+report([0, NaN, 0], undefined, 'RangeError', 'point[1] must be a finite number; got NaN');
+report([0, 0], undefined, 'TypeError', 'point must be an array of 3 numbers; got [0,0]');
 ```
 **Out[7]=**
 ```text
@@ -210,13 +252,48 @@ Solid mode hides depth: every interior point, deep or shallow, reads distance 0 
 const world = createWorld({ dims: 2 });
 const body = addBody(world, { type: 'static', position: [-3.5, 0] });
 addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });
-console.log(JSON.stringify(projectPoint(world, [-2.75, 0])));
-console.log(JSON.stringify(projectPoint(world, [-2.75, 0], { solid: false })));
+const close = (a, b) => a.every((x, k) => Math.abs(x - b[k]) < 1e-12);
+const solid = projectPoint(world, [-2.75, 0]);
+assert.ok(solid.inside && solid.distance === 0);
+assert.ok(close(solid.point, [-2.75, 0, 0]) && close(solid.normal, [0, 0, 0]));
+const surface = projectPoint(world, [-2.75, 0], { solid: false });
+assert.ok(surface.inside && Math.abs(surface.distance - 0.25) < 1e-12 && Math.abs(surface.signedDistance + 0.25) < 1e-12);
+assert.ok(close(surface.point, [-2.5, 0, 0]) && close(surface.localPoint, [1, 0, 0]) && close(surface.normal, [1, 0, 0]));
+assert.deepEqual([solid.collider, solid.body, surface.collider, surface.body], [1, 0, 1, 0]);
+assert.deepEqual(surface.feature, { type: 'face', id: 0 });
+console.log(JSON.stringify(solid));
+console.log(JSON.stringify(surface));
 ```
 **Out[8]=**
 ```text
 {"collider":1,"body":0,"distance":0,"inside":true,"point":[-2.75,0,0],"normal":[0,0,0]}
 {"feature":{"type":"face","id":0},"localPoint":[1,0,0],"point":[-2.5,0,0],"normal":[1,0,0],"signedDistance":-0.25,"distance":0.25,"inside":true,"collider":1,"body":0}
+```
+
+Handles carry no world identity, and `excludeBody` and `excludeCollider` are compared by number without a liveness check. A collider handle from another world excludes the local collider with the same number, and an unknown handle excludes nothing; neither throws.
+
+**In[9]:=**
+```ts
+const build = (position) => {
+  const world = createWorld({ dims: 2 });
+  const body = addBody(world, { type: 'static', position });
+  const collider = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });
+  return { world, collider };
+};
+const here = build([5, 0]);
+const elsewhere = build([-9, 0]);
+assert.equal(elsewhere.collider, here.collider);
+const unknown = projectPoint(here.world, [0, 0], { excludeCollider: 99 });
+assert.ok(Math.abs(unknown.distance - 4) < 1e-12);
+const foreign = projectPoint(here.world, [0, 0], { excludeCollider: elsewhere.collider });
+assert.equal(foreign, undefined);
+console.log(unknown.distance);
+console.log(foreign);
+```
+**Out[9]=**
+```text
+4
+undefined
 ```
 
 ## See Also

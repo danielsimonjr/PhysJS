@@ -14,7 +14,7 @@
 applyForceAtPoint(world, body, force, point)
 ```
 
-`applyForceAtPoint(world, body, force, point)` applies the world-frame force `force` (N) at the world-space point `point` (m) on `body`, accumulating the force and its moment about the body position for the next step.
+`applyForceAtPoint(world, body, force, point)` adds a world-frame force in newtons at the world point `point`, and adds its moment `(point - centre) x force` to the torque of `body`. The next `step` of an enabled body applies both.
 
 ## Import
 
@@ -24,13 +24,14 @@ import { applyForceAtPoint } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The moment is `r x force` (N m), with `r = point - p` and `p` the current body position, which is the center of mass of a dynamic body. The right-hand rule applies.
-- In a 3-D world, `force` and `point` hold three numbers and the moment is a 3-vector. In a 2-D world they hold two numbers, and only `tau_z = r_x F_y - r_y F_x` is accumulated; positive values turn counterclockwise about +z.
-- The loads add to the `force` and `torque` accumulators. `step` applies them to dynamic bodies and then resets them; static and kinematic bodies do not respond. The call wakes a sleeping body.
-- The arm is measured when the call is made. If an edit moves the center of mass of a `massFrame: 'automatic'` body before the next step, the stored torque is adjusted so that the moment about each fixed world point is unchanged.
-- Throws `TypeError` for a wrong array type or length, and `RangeError` for a non-finite component, a stale body handle, or a non-finite moment (`torque overflow`). These errors occur before any accumulator changes.
-- The accumulated sum over several calls is not checked and can overflow to `Infinity`.
-- Use `applyForce` for a force through the center of mass, `applyTorque` for a pure moment, and `applyImpulse` for an instantaneous velocity change.
+- `centre` is the body position in the solver frame. For a dynamic body, it is the centre of mass. `getPosition` returns it.
+- `force` and `point` have 3 components in a 3-D world and 2 components in a 2-D world. In 2-D only the z component of the moment is stored.
+- The moment is computed at the call. A later `setPosition` before the step does not change it. A collider or additional-mass edit that moves the centre of a body with `massFrame: "automatic"` updates the moment to the new centre.
+- The point can be anywhere. The function does not check that it lies on the body.
+- The function calls `applyForce` and `applyTorque`. The loads add to earlier loads, act for one step, and wake a sleeping body. A disabled body keeps them until it is enabled again and a step uses them.
+- Only a dynamic body responds. A body with infinite inertia moves but does not turn.
+- A value of the wrong length or type throws a `TypeError`. A component that is not finite, or a moment that is not finite (`torque overflow`), throws a `RangeError`. No load is added in these cases. The sums of finite loads are not checked and can overflow, as for `applyForce` and `applyTorque`.
+- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -43,151 +44,131 @@ function applyForceAtPoint(world: World, body: BodyHandle, force: NumericInput, 
 Additional imports for these examples
 
 ```ts
-import { addBody, applyForce, applyTorque, createWorld, getAngularVelocity, getLinearVelocity, step } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, applyForce, applyForceAtPoint, createWorld, getAngularVelocity, getLinearVelocity, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Push a 2-D body 1 m to the right of its center and step once: v = F dt / m and omega = tau dt / I.
+A force of 2 N at an arm of 3 m gives a moment of 6 N m. After 1 s the body has 2 m/s and 3 rad/s.
 
 **In[1]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 2, inertia: [4] });
-applyForceAtPoint(world, body, [0, 4], [1, 0]);
-step(world, 0.5);
-console.log(JSON.stringify([getLinearVelocity(world, body), getAngularVelocity(world, body)]));
+const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [2] });
+applyForceAtPoint(world, body, [0, 2], [3, 0]);
+step(world, 1);
+const motion = { v: getLinearVelocity(world, body), w: getAngularVelocity(world, body) };
+assert.deepEqual(motion, { v: [0, 2], w: [3] });
+console.log(motion);
 ```
 **Out[1]=**
 ```text
-[[0,1],[0.5]]
+{"v":[0,2],"w":[3]}
 ```
 
 ### Scope
 
-In 3-D the force, point and moment are 3-vectors. The moment arm is measured from the body position, and typed arrays are accepted.
+In 3-D the moment is a vector. A force along +y at `[0, 0, 1]` gives a moment of -1 N m about x.
 
 **In[2]:=**
 ```ts
 const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], position: [1, 2, 3] });
-applyForceAtPoint(world, body, new Float64Array([0, 0, 2]), new Float64Array([1, 3, 3]));
-const { force, torque } = world.bodies.fields;
-console.log(JSON.stringify({ force: Array.from(force.slice(0, 3)), torque: Array.from(torque.slice(0, 3)) }));
+const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });
+applyForceAtPoint(world, body, [0, 1, 0], [0, 0, 1]);
+step(world, 1);
+const w = getAngularVelocity(world, body).map((x) => x + 0);
+assert.deepEqual(w, [-1, 0, 0]);
+console.log(w);
 ```
 **Out[2]=**
 ```text
-{"force":[0,0,2],"torque":[2,0,0]}
-```
-
-Loads accumulate until the next step, which clears them. Opposite forces at different points form a pure couple.
-
-**In[3]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });
-applyForceAtPoint(world, body, [0, 3], [1, 0]);
-applyForceAtPoint(world, body, [0, -3], [-1, 0]);
-const read = () => [Array.from(world.bodies.fields.force.slice(0, 2)), world.bodies.fields.torque[2]];
-const before = read();
-step(world, 0.1);
-console.log(JSON.stringify({ before, after: read() }));
-```
-**Out[3]=**
-```text
-{"before":[[0,0],6],"after":[[0,0],0]}
+[-1,0,0]
 ```
 
 ### Properties and Relations
 
-The call equals applyForce plus applyTorque with tau = r x F, where r is the point minus the body position.
+A force through the centre of mass is the same as `applyForce`: the spin stays 0 rad/s.
+
+**In[3]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const a = addBody(world, { type: 'dynamic', mass: 1, inertia: [1], position: [5, 5] });
+const b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1], position: [9, 5] });
+applyForceAtPoint(world, a, [1, 0], [5, 5]);
+applyForce(world, b, [1, 0]);
+step(world, 1);
+const spins = [getAngularVelocity(world, a)[0], getAngularVelocity(world, b)[0]];
+assert.deepEqual(getLinearVelocity(world, a), getLinearVelocity(world, b));
+assert.ok(spins.every((x) => Math.abs(x) === 0));
+console.log(spins.map(Math.abs));
+```
+**Out[3]=**
+```text
+[0,0]
+```
+
+Opposite forces of 1 N at x = 1 m and x = -1 m form a couple of 2 N m. The body turns at 2 rad/s and does not move.
 
 **In[4]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const a = addBody(world, { type: 'dynamic', mass: 1, inertia: [1], position: [2, 1] });
-const b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1], position: [2, 1] });
-const F = [3, 4];
-const P = [4, 6];
-applyForceAtPoint(world, a, F, P);
-const r = [P[0] - 2, P[1] - 1];
-applyForce(world, b, F);
-applyTorque(world, b, [r[0] * F[1] - r[1] * F[0]]);
-const { force, torque } = world.bodies.fields;
-const read = (i) => [force[3 * i], force[3 * i + 1], torque[3 * i + 2]];
-console.log(JSON.stringify([read(0), read(1)]));
+const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });
+applyForceAtPoint(world, body, [0, 1], [1, 0]);
+applyForceAtPoint(world, body, [0, -1], [-1, 0]);
+step(world, 1);
+const motion = { v: getLinearVelocity(world, body), w: getAngularVelocity(world, body) };
+assert.deepEqual(motion, { v: [0, 0], w: [2] });
+console.log(motion);
 ```
 **Out[4]=**
 ```text
-[[3,4,-7],[3,4,-7]]
-```
-
-A force whose line of action passes through the body position produces no moment.
-
-**In[5]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1], position: [1, 1] });
-applyForceAtPoint(world, body, [2, 2], [4, 4]);
-console.log(world.bodies.fields.torque[2]);
-```
-**Out[5]=**
-```text
-0
+{"v":[0,0],"w":[2]}
 ```
 
 ### Possible Issues
 
-Static bodies accept the call but do not move.
+`point` is a world point, not a body point. For a body at `[10, 0]`, the point `[1, 0]` gives an arm of -9 m and a spin of -9 rad/s.
+
+**In[5]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1], position: [10, 0] });
+applyForceAtPoint(world, body, [0, 1], [1, 0]);
+step(world, 1);
+const w = getAngularVelocity(world, body);
+assert.deepEqual(w, [-9]);
+console.log(w);
+```
+**Out[5]=**
+```text
+[-9]
+```
+
+A handle carries no world identity. A handle from world `a` moves the unrelated first body of world `b` at 1 m/s.
 
 **In[6]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'static' });
-applyForceAtPoint(world, body, [0, 4], [1, 0]);
-step(world, 0.5);
-console.log(JSON.stringify([getLinearVelocity(world, body), getAngularVelocity(world, body)]));
+const a = createWorld({ dims: 2, gravity: [0, 0] });
+const b = createWorld({ dims: 2, gravity: [0, 0] });
+const fromA = addBody(a, { type: 'dynamic', mass: 1 });
+const other = addBody(b, { type: 'dynamic', mass: 1 });
+applyForceAtPoint(b, fromA, [1, 0], [0, 0]);
+step(b, 1);
+const v = getLinearVelocity(b, other);
+assert.deepEqual(v, [1, 0]);
+console.log(v);
 ```
 **Out[6]=**
 ```text
-[[0,0],[0]]
-```
-
-Invalid input and moment overflow throw before any load is written. The running sum of accepted loads is not checked for overflow.
-
-**In[7]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });
-const attempt = (force, point) => {
-  try {
-    applyForceAtPoint(world, body, force, point);
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt([1, 2, 3], [0, 0]);
-attempt([1, Infinity], [0, 0]);
-attempt([1e308, 0], [0, 1e308]);
-console.log(String(world.bodies.fields.force[0]));
-attempt([1e308, 0], [0, 0]);
-attempt([1e308, 0], [0, 0]);
-console.log(String(world.bodies.fields.force[0]));
-```
-**Out[7]=**
-```text
-TypeError: force must be an array of 2 numbers; got [1,2,3]
-RangeError: force[1] must be a finite number; got Infinity
-RangeError: torque overflow
-0
-Infinity
+[1,0]
 ```
 
 ## See Also
 
-See [`applyForce`](applyForce.md) and [`applyTorque`](applyTorque.md) for separate linear and angular loads, [`applyImpulse`](applyImpulse.md) for impulses, and [`velocityAtPoint`](velocityAtPoint.md) for the velocity of a material point.
+See [`applyForce`](applyForce.md) and [`applyTorque`](applyTorque.md) for the two parts, [`worldPoint`](worldPoint.md) to convert a body point to `point`, and [`applyImpulse`](applyImpulse.md) for an immediate impulse at a point.
 
-[`applyForce`](applyForce.md) · [`applyTorque`](applyTorque.md) · [`applyImpulse`](applyImpulse.md) · [`velocityAtPoint`](velocityAtPoint.md) · [`step`](../world/step.md)
+[`applyForce`](applyForce.md) · [`applyTorque`](applyTorque.md) · [`worldPoint`](worldPoint.md) · [`applyImpulse`](applyImpulse.md)
 
 ## Reference
 

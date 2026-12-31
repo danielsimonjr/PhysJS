@@ -1,75 +1,58 @@
 {
   "usage": "setLinearVelocity(world, handle, value)",
-  "definition": "`setLinearVelocity(world, handle, value)` sets the world-frame linear velocity of the body `handle` names in m/s; the write takes effect at once and the value persists until damping, forces, locks or contacts change it.",
+  "definition": "`setLinearVelocity(world, handle, value)` sets the world velocity of the position of a body, in m/s, and wakes the body. For a dynamic body, this is the velocity of the centre of mass.",
   "details": [
-    "The unit is metres per second (m/s) and the frame is world. In a 3-D world `value` is `[vx, vy, vz]`; in a 2-D world it is `[vx, vy]`, lifted to the stored 3-vector `[vx, vy, 0]`, and the z component stays 0.",
-    "`value` is any array-like of numbers: a plain array or a typed view such as `Float64Array`. The length must match the world dimension (2 in a 2-D world, 3 in a 3-D world), checked against the `linearVelocity` `BODY_FIELDS` row through `readValue`.",
-    "The body type gates the call: `static` and `kinematic-position` do not integrate velocity, so a nonzero value throws `RangeError: linearVelocity must be zero on a <type> body, which does not integrate velocity`; an all-zero value is accepted. `dynamic` and `kinematic-velocity` accept any finite value.",
-    "The write takes effect immediately. `getLinearVelocity` reads it back before any `step`, and a `dynamic` or `kinematic-velocity` body keeps the value across steps (linear damping 0 by default), moving `v * dt` per step.",
-    "Axis locks apply after the write: `constrainVelocity` forces every component on a locked world axis back to zero, so a set on a locked axis does not stick. Use `setAxisLocks` to change the locks, and clear the lock before setting the velocity.",
-    "The call wakes the body: `wakeSlot` resets the sleep timer, clears the `asleep` flag on a sleeping body and queues a `wake` event, so a velocity set on a sleeper takes effect at the next `step`.",
-    "Validation order: the handle first (`requireSlot` throws `RangeError: body handle N is stale or not from this world` for a removed or foreign handle), then the value (`TypeError` for a wrong length or non-number, `RangeError` for `NaN` or `Infinity`), then the type gate. Nothing is written when a check fails.",
-    "Related: `getLinearVelocity` reads the field. A `setBodyType` change to `static` or `kinematic-position` zeroes the stored velocity. `setKinematicTarget` prescribes motion instead, deriving velocity from a pose target; use this setter only for body types that integrate."
+    "`value` is `[vx, vy, vz]` in a 3-D world and `[vx, vy]` in a 2-D world. It replaces the old velocity.",
+    "The body can be dynamic or kinematic-velocity.",
+    "A static or kinematic-position body accepts only a zero velocity, linear and angular. Another velocity throws a `RangeError`, because the step does not move these bodies by their velocity.",
+    "A locked translation axis stays at zero velocity.",
+    "The spin does not change.",
+    "A value of the wrong length or type throws a `TypeError`. A component that is not finite throws a `RangeError`. The body does not change in these cases.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
   ],
-  "exampleImports": "import { addBody, createWorld, getBodyType, getLinearVelocity, getPosition, isSleeping, removeBody, setAxisLocks, setLinearVelocity, sleepBody, step } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, getLinearVelocity, getPosition, setAxisLocks, setLinearVelocity, step } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Set the world velocity of a 3-D body and read it back immediately.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetLinearVelocity(world, body, [1.5, 0, -2]);\nconsole.log(JSON.stringify(getLinearVelocity(world, body)));",
-      "output": "[1.5,0,-2]",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "In a 2-D world the call takes two components, stores the lifted 3-vector and integrates the position.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetLinearVelocity(world, body, [2, 0.5]);\nconst stored = Array.from(world.bodies.fields.linearVelocity.slice(0, 3));\nstep(world, 0.5);\nconsole.log(JSON.stringify([getLinearVelocity(world, body), stored, getPosition(world, body)]));",
-      "output": "[[2,0.5],[2,0.5,0],[1,0.25]]",
-      "executed": true
+      "description": "A body with 2 m/s moves 1 m in 0.5 s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetLinearVelocity(world, body, [2, 0]);\nstep(world, 0.5);\nconst p = getPosition(world, body);\nassert.deepEqual(p, [1, 0]);\nconsole.log(p);",
+      "executed": true,
+      "output": "[1,0]"
     },
     {
       "section": "Scope",
-      "description": "A static body accepts an all-zero velocity but rejects any nonzero value.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static' });\nsetLinearVelocity(world, body, [0, 0, 0]);\ntry {\n  setLinearVelocity(world, body, [1, 0, 0]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nconsole.log(JSON.stringify([getLinearVelocity(world, body), getBodyType(world, body)]));",
-      "output": "RangeError: linearVelocity must be zero on a static body, which does not integrate velocity\n[[0,0,0],\"static\"]",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "A kinematic-velocity body integrates the set velocity and keeps it after the step.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-velocity' });\nsetLinearVelocity(world, body, [2, 0.5]);\nstep(world, 1);\nconsole.log(JSON.stringify([getPosition(world, body), getLinearVelocity(world, body)]));",
-      "output": "[[2,0.5],[2,0.5]]",
-      "executed": true
+      "description": "Drive a kinematic platform at 1 m/s in 3-D.",
+      "input": "const world = createWorld({ dims: 3 });\nconst lift = addBody(world, { type: 'kinematic-velocity' });\nsetLinearVelocity(world, lift, [0, 1, 0]);\nstep(world, 2);\nconst p = getPosition(world, lift);\nassert.deepEqual(p, [0, 2, 0]);\nconsole.log(p);",
+      "executed": true,
+      "output": "[0,2,0]"
     },
     {
       "section": "Properties and Relations",
-      "description": "Axis locks project the write: components on locked world axes are zeroed right after the set.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2, inertia: [1, 2, 4] });\nsetAxisLocks(world, body, { translation: [true, false, true] });\nsetLinearVelocity(world, body, [1, 2, 3]);\nconsole.log(JSON.stringify(getLinearVelocity(world, body)));",
-      "output": "[0,2,0]",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "The set wakes a sleeping body so the velocity acts at the next step.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsleepBody(world, body);\nconst before = isSleeping(world, body);\nsetLinearVelocity(world, body, [0, 1, 0]);\nconsole.log(JSON.stringify([before, isSleeping(world, body), getLinearVelocity(world, body)]));",
-      "output": "[true,false,[0,1,0]]",
-      "executed": true
+      "description": "A lock on x keeps that component at 0. The result is `[0, 5]`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetAxisLocks(world, body, { translation: [true, false] });\nsetLinearVelocity(world, body, [5, 5]);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [0, 5]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[0,5]"
     },
     {
       "section": "Possible Issues",
-      "description": "A wrong length or a non-finite component throws before anything is written.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst attempt = (value) => {\n  try {\n    setLinearVelocity(world, body, value);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt([1, 2, 3]);\nattempt([3, NaN]);\nconsole.log(String(world.bodies.fields.linearVelocity[0]));",
-      "output": "TypeError: linearVelocity must be an array of 2 numbers; got [1,2,3]\nRangeError: linearVelocity[1] must be a finite number; got NaN\n0",
-      "executed": true
+      "description": "A static body does not accept a velocity.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static' });\nlet message = '';\ntry {\n  setLinearVelocity(world, wall, [1, 0]);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: linearVelocity must be zero on a static body, which does not integrate velocity');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: linearVelocity must be zero on a static body, which does not integrate velocity"
     },
     {
       "section": "Possible Issues",
-      "description": "The handle of a removed body is stale and the call throws without acting.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, body);\ntry {\n  setLinearVelocity(world, body, [1, 0]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
-      "output": "RangeError: body handle 0 is stale or not from this world",
-      "executed": true
+      "description": "A handle carries no world identity. The handle from world `a` sets the velocity of the unrelated first body of world `b` to 6 m/s.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1 });\nsetLinearVelocity(b, fromA, [6, 0]);\nconst v = [getLinearVelocity(a, fromA)[0], getLinearVelocity(b, other)[0]];\nassert.deepEqual(v, [0, 6]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[0,6]"
     }
   ],
-  "seeAlsoText": "See [`getLinearVelocity`](getLinearVelocity.md) for the read side, [`setAngularVelocity`](setAngularVelocity.md) for spin, [`setAxisLocks`](setAxisLocks.md) to pin components at zero, [`setBodyType`](setBodyType.md) for which types integrate, and [`step`](step.md) for when the velocity moves the body.",
-  "seeAlso": ["getLinearVelocity", "setAngularVelocity", "setAxisLocks", "setBodyType", "step"]
+  "seeAlsoText": "See [`getLinearVelocity`](getLinearVelocity.md), [`setAngularVelocity`](setAngularVelocity.md), [`applyImpulse`](applyImpulse.md) to change the velocity by an impulse, and [`setKinematicTarget`](setKinematicTarget.md).",
+  "seeAlso": [
+    "getLinearVelocity",
+    "setAngularVelocity",
+    "applyImpulse",
+    "setKinematicTarget"
+  ]
 }

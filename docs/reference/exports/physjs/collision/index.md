@@ -33,19 +33,19 @@
 | [`createQueryIndex`](createQueryIndex.md) | function | `createQueryIndex(world)` captures a fixed snapshot of the body and collider stores of `world` and returns a frozen spatial index that answe |
 | [`createSimplexCache`](createSimplexCache.md) | function | `createSimplexCache()` allocates an empty warm-start cache for one convex pair: a frozen object that `shapeDistance`, `timeOfImpact`, `shape |
 | [`decomposeMesh`](decomposeMesh.md) | function | `decomposeMesh(vertices, indices, options?)` splits a closed indexed triangle mesh into convex `ColliderDescriptor` parts in the source fram |
-| [`decomposePolygon`](decomposePolygon.md) | function | `decomposePolygon(vertices, options?)` splits one simple polygon, given as consecutive coordinate rows, into convex `ColliderDescriptor` pie |
+| [`decomposePolygon`](decomposePolygon.md) | function | `decomposePolygon(vertices, options?)` splits one simple polygon, with optional holes, into convex `ColliderDescriptor` pieces in the source |
 | [`DecompositionOptions`](DecompositionOptions.md) | interface | Shared controls for convex decomposition. |
 | [`DecompositionVertices`](DecompositionVertices.md) | type | Vertex data accepted by the decomposition routines. |
 | [`DynamicTree`](DynamicTree.md) | interface | Spatial index for changing bounding boxes. |
 | [`FeatureProjection`](FeatureProjection.md) | interface | Nearest surface point and local feature on a scene collider. |
 | [`findContacts`](findContacts.md) | function | Every contact in the world, one manifold per touching collider pair, sorted by collider handles. |
-| [`frustumHull`](frustumHull.md) | function | `frustumHull(bottomRadius, topRadius, height, sides?)` returns a solid convex-polyhedron shape approximating a right circular frustum with t |
-| [`getContactRecycleDistance`](getContactRecycleDistance.md) | function | `getContactRecycleDistance(world)` returns the world's cached-contact transport threshold in metres, the value `setContactRecycleDistance` w |
-| [`getContactSimplexStats`](getContactSimplexStats.md) | function | `getContactSimplexStats(world)` reports the convex simplex work of the last outer contact pass on `world`: a frozen `ContactSimplexStats` sn |
+| [`frustumHull`](frustumHull.md) | function | `frustumHull(bottomRadius, topRadius, height, sides?)` returns a solid convex-polyhedron shape inscribed in a right circular frustum with th |
+| [`getContactRecycleDistance`](getContactRecycleDistance.md) | function | `getContactRecycleDistance(world)` returns the effective threshold, in metres, for the reuse of a cached contact after a pair moves. It retu |
+| [`getContactSimplexStats`](getContactSimplexStats.md) | function | `getContactSimplexStats(world)` returns a frozen `ContactSimplexStats` object with the convex search counters that the last outer contact pa |
 | [`heightfield`](heightfield.md) | function | `heightfield(heights, options?)` triangulates a rectangular row-major height grid into zero-thickness `triangle` collider descriptors: two p |
 | [`HeightfieldOptions`](HeightfieldOptions.md) | interface | Grid and sampling settings for a height field. |
 | [`ImpactOptions`](ImpactOptions.md) | interface | Bounds and tolerances for a search for first contact. |
-| [`isBodyContactRecyclingEnabled`](isBodyContactRecyclingEnabled.md) | function | `isBodyContactRecyclingEnabled(world, body)` reports whether `body` may still reuse cached contact manifolds between steps: `true` by defaul |
+| [`isBodyContactRecyclingEnabled`](isBodyContactRecyclingEnabled.md) | function | `isBodyContactRecyclingEnabled(world, body)` reports whether `body` has permission to reuse cached contact manifolds between steps: `true` b |
 | [`isContactSimplexCachingEnabled`](isContactSimplexCachingEnabled.md) | function | `isContactSimplexCachingEnabled(world)` reports the solver-level simplex caching flag of `world`: true only when the world's solver options  |
 | [`MeshDecompositionOptions`](MeshDecompositionOptions.md) | interface | Controls for decomposing a mesh. |
 | [`MotionProfile`](MotionProfile.md) | interface | A differentiable offset with bounds over the full normalized interval. The caller guarantees both bounds, including between evaluated fracti |
@@ -61,36 +61,36 @@
 | [`PairCastOptions`](PairCastOptions.md) | interface | *Unverified: no doc comment* |
 | [`PlaneSolverResult`](PlaneSolverResult.md) | interface | Corrected displacement and results for the individual collision planes. |
 | [`PointProjection`](PointProjection.md) | interface | Closest point returned by a projection. |
-| [`pointQuery`](pointQuery.md) | function | `pointQuery(world, point, filter?)` returns the handles of every live collider whose solid contains `point` (boundary included), in ascendin |
+| [`pointQuery`](pointQuery.md) | function | `pointQuery(world, point, filter?)` returns the handles of the enabled colliders whose solid contains `point` (boundary included), in ascend |
 | [`PolygonDecompositionOptions`](PolygonDecompositionOptions.md) | interface | Controls for splitting a polygon into convex pieces. |
 | [`ProjectionOptions`](ProjectionOptions.md) | interface | Point projection filter and treatment of interior points. |
 | [`projectPoint`](projectPoint.md) | function | `projectPoint(world, point, filter?)` returns the closest point on the nearest scene collider, measured on the closed solid by default, with |
-| [`projectPointAndGetFeature`](projectPointAndGetFeature.md) | function | `projectPointAndGetFeature(world, point, filter?)` returns the nearest surface point of the nearest collider, measured by absolute distance  |
+| [`projectPointAndGetFeature`](projectPointAndGetFeature.md) | function | `projectPointAndGetFeature(world, point, filter?)` returns the closest point on the boundary of the colliders in `world`, for a query point  |
 | [`projectPointOnShape`](projectPointOnShape.md) | function | Project onto a placed shape boundary without a world. Point and normal results use world xyz even for planar shapes, like scene projections. |
-| [`queryAabb`](queryAabb.md) | function | `queryAabb(world, min, max, filter?)` returns the handles of every live collider whose world-frame axis-aligned bounding box overlaps the qu |
+| [`queryAabb`](queryAabb.md) | function | `queryAabb(world, min, max, filter?)` returns the handles of the enabled colliders whose world-frame axis-aligned bounding box overlaps the  |
 | [`QueryFilter`](QueryFilter.md) | interface | Selection rules for a spatial query. |
 | [`QueryIndex`](QueryIndex.md) | interface | Spatial index used to find candidates for scene queries. |
-| [`raycast`](raycast.md) | function | `raycast(world, origin, direction, maxDistance?, filter?)` returns the nearest `SceneRayHit` — `{ collider, body, distance, point, normal }` |
-| [`raycastAll`](raycastAll.md) | function | `raycastAll(world, origin, direction, maxDistance?, filter?)` returns every `SceneRayHit` — `{ collider, body, distance, point, normal }` —  |
+| [`raycast`](raycast.md) | function | `raycast(world, origin, direction, maxDistance?, filter?)` returns the nearest `SceneRayHit`, `{ collider, body, distance, point, normal }`, |
+| [`raycastAll`](raycastAll.md) | function | `raycastAll(world, origin, direction, maxDistance?, filter?)` returns one `SceneRayHit`, `{ collider, body, distance, point, normal }`, for  |
 | [`RayCastHit`](RayCastHit.md) | interface | A hit on a finite segment, including its parameter along the original translation. |
 | [`RayOptions`](RayOptions.md) | interface | Ray filters and rules for rays that start inside a shape. |
 | [`roundedConvexHull`](roundedConvexHull.md) | function | `roundedConvexHull(vertices, borderRadius)` takes the convex hull of a 3-D point cloud, sweeps a sphere of radius `borderRadius` in metres o |
 | [`roundedPolygon`](roundedPolygon.md) | function | `roundedPolygon(vertices, borderRadius)` takes a convex, counter-clockwise 2-D polygon core, sweeps a disc of radius `borderRadius` in metre |
-| [`roundedTriangle`](roundedTriangle.md) | function | `roundedTriangle(vertices, borderRadius)` sweeps a sphere of radius `borderRadius` in metres over a zero-thickness triangle core, builds the |
+| [`roundedTriangle`](roundedTriangle.md) | function | `roundedTriangle(vertices, borderRadius)` sweeps a sphere of radius `borderRadius` in metres over a zero-thickness triangle core and returns |
 | [`sampleShapeMotion`](sampleShapeMotion.md) | function | `sampleShapeMotion(m, fraction)` evaluates the world position in metres and orientation of a `ShapeMotion` at a normalized fraction of the f |
 | [`SceneRayHit`](SceneRayHit.md) | interface | Scene ray result. By default strict solid interiors have no feature. |
 | [`setBodyContactRecycling`](setBodyContactRecycling.md) | function | `setBodyContactRecycling(world, body, enabled)` grants or withdraws per-body permission to reuse cached contact manifolds between steps; `en |
 | [`setContactRecycleDistance`](setContactRecycleDistance.md) | function | Enable moving-pair recycling within this distance. Zero turns all recycling off. |
-| [`setContactSimplexCaching`](setContactSimplexCaching.md) | function | `setContactSimplexCaching(world, enabled)` turns the solver-level recording of convex search hints on or off for `world`: a `true` write arm |
-| [`setTerrainGeometry`](setTerrainGeometry.md) | function | `setTerrainGeometry(world, handles, descriptors)` replaces the triangle or segment geometry of an ordered set of live terrain colliders in p |
-| [`setTriangleMeshVertices`](setTriangleMeshVertices.md) | function | `setTriangleMeshVertices(world, mesh, vertices)` rewrites the body-frame vertex positions of a mesh attached with `addTriangleMesh`, keeping |
-| [`shapeCast`](shapeCast.md) | function | `shapeCast(world, shape, origin, displacement, options?)` sweeps `shape` from `origin` through the constant-rate world translation `displace |
-| [`shapeCastAll`](shapeCastAll.md) | function | `shapeCastAll(world, shape, origin, displacement, options?)` sweeps `shape` from `origin` along `displacement` at constant rate (or along th |
+| [`setContactSimplexCaching`](setContactSimplexCaching.md) | function | `setContactSimplexCaching(world, enabled)` turns the reuse of convex search hints in the contact pass of a simulation step on or off for `wo |
+| [`setTerrainGeometry`](setTerrainGeometry.md) | function | `setTerrainGeometry(world, handles, descriptors)` replaces the geometry of a set of `triangle` or `segment2d` colliders on one body. The han |
+| [`setTriangleMeshVertices`](setTriangleMeshVertices.md) | function | `setTriangleMeshVertices(world, mesh, vertices)` moves the vertices of a mesh that `addTriangleMesh` made. The triangles, the collider handl |
+| [`shapeCast`](shapeCast.md) | function | `shapeCast(world, shape, origin, displacement, options?)` moves a convex shape from `origin` along `displacement` and returns the first coll |
+| [`shapeCastAll`](shapeCastAll.md) | function | `shapeCastAll(world, shape, origin, displacement, options?)` moves a convex shape along `displacement` and returns the first hit with each c |
 | [`ShapeCastHit`](ShapeCastHit.md) | interface | Contact information from a swept shape query. |
 | [`shapeContact`](shapeContact.md) | function | `shapeContact(a, b, prediction?, options?)` returns the closest contact between two freely placed shapes, with local witnesses in both shape |
-| [`ShapeContact`](ShapeContact-interface-2.md) | interface | `shapeContact(a, b, prediction?, options?)` returns the closest contact between two freely placed shapes, with local witnesses in both shape |
+| [`ShapeContact`](ShapeContact-interface-2.md) | interface | Both witnesses in their own shape frames as well as the shared world frame. |
 | [`shapeDistance`](shapeDistance.md) | function | `shapeDistance(a, b, options?)` measures two freely placed convex shapes without constructing a world and returns the unsigned distance, the |
-| [`ShapeDistance`](ShapeDistance-interface-2.md) | interface | `shapeDistance(a, b, options?)` measures two freely placed convex shapes without constructing a world and returns the unsigned distance, the |
+| [`ShapeDistance`](ShapeDistance-interface-2.md) | interface | Separation and witness data for a pair of shapes. |
 | [`ShapeDistanceOptions`](ShapeDistanceOptions.md) | interface | Options for a convex pair distance query. |
 | [`ShapeFeature`](ShapeFeature.md) | interface | A local feature of the sharp core. Where present, interpolate the indexed descriptor vertices using weights to recover the core witness. |
 | [`ShapeHit`](ShapeHit.md) | interface | Collider hit by a shape query. |
@@ -111,11 +111,11 @@
 | [`TreeHit`](TreeHit.md) | interface | Candidate reported by a spatial tree query. |
 | [`triangleMesh`](triangleMesh.md) | function | `triangleMesh(vertices, indices, options?)` turns an indexed 3-D triangle soup into one zero-thickness `triangle` `ColliderDescriptor` per i |
 | [`TriangleMeshBinding`](TriangleMeshBinding.md) | interface | Fixed index triples and face handles of an attached triangle mesh. |
-| [`validateShape`](validateShape.md) | function | `validateShape(shape)` checks one collision shape descriptor against its `SHAPES` catalog row: a known type, exactly that row's parameter se |
-| [`visitAabb`](visitAabb.md) | function | `visitAabb(world, min, max, visitor, filter?)` streams the broadphase box query: it calls `visitor(collider, body)` once for every live coll |
-| [`visitOverlaps`](visitOverlaps.md) | function | `visitOverlaps(world, shape, position, visitor, rotation?, filter?)` feeds every collider that intersects or touches `shape` placed at `posi |
-| [`visitPointHits`](visitPointHits.md) | function | `visitPointHits(world, point, visitor, filter?)` feeds every live collider whose solid contains `point` (boundary included) to `visitor(coll |
-| [`visitRayHits`](visitRayHits.md) | function | `visitRayHits(world, origin, translation, visitor, filter?)` visits every collider the finite segment from `origin` of length `\|translation |
-| [`visitShapeHits`](visitShapeHits.md) | function | `visitShapeHits(world, shape, origin, displacement, visitor, options?)` casts the convex `shape` from `origin` over `displacement` and calls |
+| [`validateShape`](validateShape.md) | function | `validateShape(shape)` checks one collision shape descriptor against its `SHAPES` catalog row: a known type, no parameter outside that row,  |
+| [`visitAabb`](visitAabb.md) | function | `visitAabb(world, min, max, visitor, filter?)` calls `visitor` for each collider whose bounding box overlaps the box from `min` to `max`, un |
+| [`visitOverlaps`](visitOverlaps.md) | function | `visitOverlaps(world, shape, position, visitor, rotation?, filter?)` calls `visitor` for each collider that overlaps or touches a shape at a |
+| [`visitPointHits`](visitPointHits.md) | function | `visitPointHits(world, point, visitor, filter?)` calls `visitor` for each collider that contains a world point, until the visitor returns `f |
+| [`visitRayHits`](visitRayHits.md) | function | `visitRayHits(world, origin, translation, visitor, filter?)` calls `visitor` for each collider that the segment from `origin` to `origin + t |
+| [`visitShapeHits`](visitShapeHits.md) | function | `visitShapeHits(world, shape, origin, displacement, visitor, options?)` moves a convex shape along `displacement` and calls `visitor` with t |
 
 <!-- END GENERATED -->

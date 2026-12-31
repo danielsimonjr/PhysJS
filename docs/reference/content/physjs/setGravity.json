@@ -1,81 +1,55 @@
 {
   "usage": "setGravity(world, gravity, wake?)",
-  "definition": "`setGravity(world, gravity, wake?)` replaces the world's uniform gravity vector, a world-frame acceleration in m/s^2, and by default wakes every sleeping body so the new vector takes effect at the next step.",
+  "definition": "`setGravity(world, gravity, wake?)` sets the gravity of a world, in m/s^2. The next `step` uses the new value.",
   "details": [
-    "Gravity is an acceleration, not a force: at every step each dynamic body receives `a = gravity * gravityScale` exactly, independent of mass. The velocity phase integrates it as `v <- (v + a dt) / (1 + c dt)` with the body's linear damping `c`; the position then moves with the new velocity.",
-    "Units are m/s^2. The default vector set by `createWorld` is the MathTS standard gravity 9.80665 m/s^2 pointing along the negative up axis, `[0, -9.80665, 0]` in a 3-D world with up `[0, 1, 0]`; `setGravity` is how callers replace it.",
-    "In a 3-D world `gravity` is `[x, y, z]`. In a 2-D world it is `[x, y]`, lifted to the stored `[x, y, 0]` on the plane z = 0. The vector replaces the old one component-wise; nothing is merged or accumulated.",
-    "Every component must be a finite number. A wrong type or length throws `TypeError` (`gravity must be an array of N numbers; got ...`) and a non-finite component throws `RangeError` (`gravity[k] must be a finite number; got ...`), both naming `gravity`. The checks run before any write, so a rejected input leaves the stored vector untouched.",
-    "`wake` defaults to true: each sleeping body wakes and a `wake` event queues for it. With `wake: false` sleeping bodies stay asleep, and because `step` skips sleeping bodies they do not fall under the new vector until a setter, contact or `wakeBody` wakes them.",
-    "Only dynamic bodies respond. Static bodies hold pose, and kinematic bodies move by their own stored velocities; the acceleration sample carries gravity only for dynamic bodies.",
-    "The acceleration composes linearly with one-step and persistent force loads, `a = gravity * gravityScale + F / m`. `setGravityScale` scales the gravity term per body, and `applyBuoyancy` derives its opposing load from the same vector, `-gravity * density * volume`."
+    "`gravity` is `[gx, gy, gz]` in a 3-D world and `[gx, gy]` in a 2-D world.",
+    "With `wake` true, which is the default, all sleeping bodies wake. With `false`, a sleeping body stays asleep and does not feel the change until it wakes.",
+    "Gravity acts on dynamic bodies only. The gravity scale of each body multiplies it.",
+    "The world stores 3 components. In 2-D the z component is 0.",
+    "A vector of the wrong length throws a `TypeError`. A component that is not finite throws a `RangeError`. The gravity does not change in these cases."
   ],
-  "exampleImports": "import { addBody, applyForce, createWorld, getLinearVelocity, getPosition, isSleeping, setGravityScale, sleepBody, step } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, getLinearVelocity, getPosition, isSleeping, setGravity, sleepBody, step } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "A new world falls at the standard 9.80665 m/s^2; `setGravity` replaces the vector with a cleaner -10 m/s^2.",
-      "input": "const world = createWorld({ dims: 3 });\nconst defaultBody = addBody(world, { type: 'dynamic', mass: 1 });\nstep(world, 1);\nconsole.log(JSON.stringify(getLinearVelocity(world, defaultBody)));\nsetGravity(world, [0, -10, 0]);\nconst custom = addBody(world, { type: 'dynamic', mass: 1 });\nstep(world, 1);\nconsole.log(JSON.stringify(getLinearVelocity(world, custom)));",
-      "output": "[0,-9.80665,0]\n[0,-10,0]",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "One step of 0.5 s under gravity -10 m/s^2 gives velocity -5 m/s and, by the semi-implicit Euler pose update, position -2.5 m.",
-      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetGravity(world, [0, -10, 0]);\nstep(world, 0.5);\nconsole.log(JSON.stringify([getLinearVelocity(world, body), getPosition(world, body)]));",
-      "output": "[[0,-5,0],[0,-2.5,0]]",
-      "executed": true
+      "description": "Set a gravity of 1.6 m/s^2 downward. After 1 s a body falls at -1.6 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetGravity(world, [0, -1.6]);\nstep(world, 1);\nconst v = getLinearVelocity(world, body)[1];\nassert.ok(Math.abs(v + 1.6) < 1e-12);\nconsole.log(v.toFixed(6));",
+      "executed": true,
+      "output": "-1.600000"
     },
     {
       "section": "Scope",
-      "description": "In a 2-D world gravity takes two components and is stored lifted onto the plane z = 0.",
-      "input": "const world = createWorld({ dims: 2 });\nsetGravity(world, [0, -10]);\nconsole.log(JSON.stringify(Array.from(world.gravity)));\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nstep(world, 0.5);\nconsole.log(JSON.stringify(getLinearVelocity(world, body)));",
-      "output": "[0,-10,0]\n[0,-5]",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "Gravity is an acceleration: bodies of any mass accelerate identically.",
-      "input": "const world = createWorld({ dims: 2 });\nsetGravity(world, [0, -10]);\nconst light = addBody(world, { type: 'dynamic', mass: 1 });\nconst heavy = addBody(world, { type: 'dynamic', mass: 50 });\nstep(world, 0.5);\nconsole.log(JSON.stringify([getLinearVelocity(world, light), getLinearVelocity(world, heavy)]));",
-      "output": "[[0,-5],[0,-5]]",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "With `wake` false the sleeping body never feels the change; the default wake of a second call releases it.",
-      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsleepBody(world, body);\nsetGravity(world, [0, -10, 0], false);\nstep(world, 0.5);\nconst sleepy = isSleeping(world, body);\nconst sleepyV = getLinearVelocity(world, body);\nsetGravity(world, [0, -10, 0]);\nstep(world, 0.5);\nconsole.log(JSON.stringify({ sleepy, sleepyV, awake: isSleeping(world, body), awakeV: getLinearVelocity(world, body) }));",
-      "output": "{\"sleepy\":true,\"sleepyV\":[0,0,0],\"awake\":false,\"awakeV\":[0,-5,0]}",
-      "executed": true
+      "description": "In 3-D the vector has 3 components and can have each direction.",
+      "input": "const world = createWorld({ dims: 3 });\nsetGravity(world, [0, 0, -9.81]);\nconst g = [...world.gravity];\nassert.deepEqual(g, [0, 0, -9.81]);\nconsole.log(g);",
+      "executed": true,
+      "output": "[0,0,-9.81]"
     },
     {
       "section": "Properties and Relations",
-      "description": "Gravity and a force load compose linearly in the acceleration sample, `a = gravity + F / m`.",
-      "input": "const world = createWorld({ dims: 2 });\nsetGravity(world, [0, -10]);\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\napplyForce(world, body, [10, 0]);\nstep(world, 0.5);\nconsole.log(JSON.stringify(getLinearVelocity(world, body)));",
-      "output": "[5,-5]",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "The per-body gravity scale multiplies the world vector: `a = gravity * gravityScale`.",
-      "input": "const world = createWorld({ dims: 2 });\nsetGravity(world, [0, -10]);\nconst full = addBody(world, { type: 'dynamic', mass: 1 });\nconst half = addBody(world, { type: 'dynamic', mass: 1 });\nsetGravityScale(world, half, 0.5);\nstep(world, 0.5);\nconsole.log(JSON.stringify([getLinearVelocity(world, full), getLinearVelocity(world, half)]));",
-      "output": "[[0,-5],[0,-2.5]]",
-      "executed": true
+      "description": "The gravity scale multiplies the new value. With a scale of 0.5 the body gets -5 m/s after 1 s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, gravityScale: 0.5 });\nsetGravity(world, [0, -10]);\nstep(world, 1);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [0, -5]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[0,-5]"
     },
     {
       "section": "Possible Issues",
-      "description": "Wrong length, wrong type and non-finite components throw before any write, leaving the stored vector untouched.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst attempt = (gravity) => {\n  try {\n    setGravity(world, gravity);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt([0, -10, 0]);\nattempt('down');\nattempt([0, NaN]);\nattempt([Infinity, 0]);\nconsole.log(JSON.stringify(Array.from(world.gravity)));",
-      "output": "TypeError: gravity must be an array of 2 numbers; got [0,-10,0]\nTypeError: gravity must be an array of 2 numbers; got string\nRangeError: gravity[1] must be a finite number; got NaN\nRangeError: gravity[0] must be a finite number; got Infinity\n[0,0,0]",
-      "executed": true
+      "description": "With `wake` false, a sleeping body stays in the air. Its height is 5 m after 1 s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, position: [0, 5] });\nsleepBody(world, body);\nsetGravity(world, [0, -10], false);\nstep(world, 1);\nconst y = getPosition(world, body)[1];\nassert.equal(y, 5);\nassert.equal(isSleeping(world, body), true);\nconsole.log(y);",
+      "executed": true,
+      "output": "5"
     },
     {
       "section": "Possible Issues",
-      "description": "Static and kinematic bodies ignore the gravity vector: only dynamic bodies carry it in their acceleration sample.",
-      "input": "const world = createWorld({ dims: 3 });\nsetGravity(world, [0, -10, 0]);\nconst fixed = addBody(world, { type: 'static' });\nconst moving = addBody(world, { type: 'kinematic-velocity', linearVelocity: [1, 0, 0] });\nstep(world, 0.5);\nconsole.log(JSON.stringify({ fixed: getLinearVelocity(world, fixed), moving: getLinearVelocity(world, moving) }));",
-      "output": "{\"fixed\":[0,0,0],\"moving\":[1,0,0]}",
-      "executed": true
+      "description": "A 3-D vector in a 2-D world throws.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nlet message = '';\ntry {\n  setGravity(world, [0, -10, 0]);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'TypeError: gravity must be an array of 2 numbers; got [0,-10,0]');\nconsole.log(message);",
+      "executed": true,
+      "output": "TypeError: gravity must be an array of 2 numbers; got [0,-10,0]"
     }
   ],
-  "seeAlsoText": "See [`applyBuoyancy`](applyBuoyancy.md) for a load derived from the same gravity vector, [`wakeBody`](wakeBody.md) for waking a sleeping body that `wake: false` left down, [`applyForce`](applyForce.md) for a load that composes with gravity in the acceleration sample, and [`createWorld`](createWorld.md) for the default vector `setGravity` replaces.",
-  "seeAlso": ["applyBuoyancy", "wakeBody", "applyForce", "createWorld"]
+  "seeAlsoText": "See [`setGravityScale`](setGravityScale.md) for one body, [`createWorld`](createWorld.md) for the first value, and [`setPersistentLoad`](setPersistentLoad.md) for a constant force on one body.",
+  "seeAlso": [
+    "setGravityScale",
+    "createWorld",
+    "setPersistentLoad"
+  ]
 }

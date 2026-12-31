@@ -14,7 +14,7 @@
 new AdaptiveStepError(report, cause?)
 ```
 
-`new AdaptiveStepError(report, cause?)` records a failed adaptive integration: `stepAdaptive` throws it when error control cannot cover the requested interval within the step and attempt limits, attaching the full `AdaptiveStepReport` and, when the final trial's implicit solve failed, the underlying solver error as `cause`.
+`new AdaptiveStepError(report, cause?)` is the error that `stepAdaptive` throws when it cannot cover the time interval within its limits. It holds the full step report.
 
 ## Import
 
@@ -24,12 +24,11 @@ import { AdaptiveStepError } from '@danielsimonjr/physjs';
 
 ## Details
 
-- Subclass of `RangeError`; `name` is set to `'AdaptiveStepError'`, and a `catch` of `RangeError` also intercepts it.
-- `report` is the readonly `AdaptiveStepReport` of the failed `stepAdaptive` call: `method` (`'sdirk2' | 'backward-euler'`), `reason` (`'completed' | 'minimum-step' | 'attempt-limit' | 'no-progress'`; never `'completed'` at a throw), `accepted` and `rejected` trial counts, `solverFailures` and `solves`, `elapsed` (seconds covered by accepted trials, even when the call rolls back), `minAcceptedStep` and `maxAcceptedStep` (seconds), `maxError` (largest accepted scaled local error, dimensionless), `lastError` (most recent trial error, `Infinity` when an implicit solve failed), and `nextStep` (proposed next macro step, seconds).
-- The message is exactly `"Adaptive step failed (<reason>) after <accepted> accepted and <rejected> rejected steps"`.
-- `cause` holds the most recent trial's implicit-solve failure — a `NewtonFailure`, `InvalidDeformation` (for example `RangeError: Collapsed beam chord`) or `SparseSolveError` — when that last rejected trial failed with a solver error. Tolerance-driven failures, and the `'attempt-limit'` and `'no-progress'` throws, pass no cause, so `cause` is `undefined`.
-- `stepAdaptive` is the only thrower. It throws with `'minimum-step'` when a rejected trial ran at `minStep`, `'attempt-limit'` when `accepted + rejected` reaches `maxAttempts`, and `'no-progress'` when the loop target stops advancing within clock resolution.
-- The interrupted `stepAdaptive` call leaves the model unchanged: accepted trials are discarded, so the caller can retry with loosened controls while the attached report still shows the covered `elapsed`.
+- The class extends `RangeError`. Its `name` is `"AdaptiveStepError"`.
+- `report.reason` is `"minimum-step"` when the smallest step still has too much error, `"attempt-limit"` when `maxAttempts` is used up, and `"no-progress"` when the time cannot advance.
+- `cause` is the solver error of the last trial. It is present only when that trial failed in the implicit solver at the minimum step.
+- The model keeps the state from before the call, because the result is written only after the full interval succeeds. `report.elapsed` is the time that the discarded steps covered.
+- The message has the reason and the numbers of accepted and rejected steps.
 
 ### TypeScript signatures
 
@@ -41,275 +40,181 @@ new AdaptiveStepError(report: AdaptiveStepReport, cause?: unknown): AdaptiveStep
 ## Public Members
 
 <a id="member-report"></a>
-- `readonly report: AdaptiveStepReport` — Readonly `AdaptiveStepReport` with the failure `reason`, accepted and rejected step counts, `solverFailures` and `solves`, `elapsed` in seconds, the accepted step range in seconds, and the dimensionless `maxError`/`lastError` error measures; see [`AdaptiveStepReport`](AdaptiveStepReport.md).
+- `readonly report: AdaptiveStepReport` — The `AdaptiveStepReport`: the method, the reason, the counts of accepted, rejected and failed steps, and the time and error values. Times are in seconds.
 <a id="member-name"></a>
-- `name: string` — Always `'AdaptiveStepError'`.
+- `name: string` — `"AdaptiveStepError"`.
 <a id="member-message"></a>
-- `message: string` — `"Adaptive step failed (<reason>) after <accepted> accepted and <rejected> rejected steps"`.
+- `message: string` — *Unverified: no doc comment*
 <a id="member-stack"></a>
-- `stack?: string` — Inherited from `Error`; captures the throw site inside `stepAdaptive`.
+- `stack?: string` — *Unverified: no doc comment*
 <a id="member-cause"></a>
-- `cause?: unknown` — The most recent trial's failed implicit solve — `NewtonFailure`, `InvalidDeformation` or `SparseSolveError` — when the last rejected trial failed with a solver error; `undefined` for tolerance-driven failures and for the `'attempt-limit'` and `'no-progress'` reasons.
+- `cause?: unknown` — The solver error of the last trial, or `undefined`.
 
 ## Examples
 
 Additional imports for these examples
 
 ```ts
-import { createPlanarBeam, createSolid, stepAdaptive } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { AdaptiveStepError, createSolid, stepAdaptive } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Construct the error directly and inspect its diagnostic fields.
+Make the error from a report and read its message.
 
 **In[1]:=**
 ```ts
-const err = new AdaptiveStepError({
+const report = {
   method: 'sdirk2',
   reason: 'minimum-step',
   accepted: 3,
   rejected: 12,
   solverFailures: 0,
-  solves: 96,
+  solves: 90,
   elapsed: 0.05,
   minAcceptedStep: 0.005,
   maxAcceptedStep: 0.02,
   maxError: 0.92,
   lastError: 4.6,
   nextStep: 0.005,
-});
-console.log(
-  JSON.stringify({ name: err.name, message: err.message, reason: err.report.reason, lastError: err.report.lastError, cause: err.cause })
-);
+};
+const error = new AdaptiveStepError(report);
+const { name, message } = error;
+assert.equal(name, 'AdaptiveStepError');
+assert.equal(message, 'Adaptive step failed (minimum-step) after 3 accepted and 12 rejected steps');
+console.log(name, '|', message);
 ```
 **Out[1]=**
 ```text
-{"name":"AdaptiveStepError","message":"Adaptive step failed (minimum-step) after 3 accepted and 12 rejected steps","reason":"minimum-step","lastError":4.6}
-```
-
-Catch the error thrown by a rejected adaptive step and read its report.
-
-**In[2]:=**
-```ts
-function oscillator() {
-  const s = createSolid({
-    nodes: [
-      { position: [0, 0, 0], fixed: [true, true, true] },
-      { position: [1, 0, 0], fixed: [false, true, true] },
-    ],
-    elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],
-  });
-  s.displacement[3] = 0.1;
-  return s;
-}
-
-const s = oscillator();
-try {
-  stepAdaptive(s, 0.5, { minStep: 0.5, relativeTolerance: 1e-8 });
-} catch (e) {
-  console.log(
-    JSON.stringify({
-      name: e.name,
-      reason: e.report.reason,
-      rejected: e.report.rejected,
-      lastError: e.report.lastError,
-      cause: e.cause,
-    })
-  );
-}
-```
-**Out[2]=**
-```text
-{"name":"AdaptiveStepError","reason":"minimum-step","rejected":1,"lastError":7050.857907297627}
+AdaptiveStepError | Adaptive step failed (minimum-step) after 3 accepted and 12 rejected steps
 ```
 
 ### Scope
 
-Hitting maxAttempts throws AdaptiveStepError with reason 'attempt-limit' and no underlying solver cause.
+Catch the error of `stepAdaptive`. One attempt is allowed, so the reason is `attempt-limit` with 1 rejected step.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
-const s = createSolid({
+const solid = createSolid({
   nodes: [
     { position: [0, 0, 0], fixed: [true, true, true] },
     { position: [1, 0, 0], fixed: [false, true, true] },
   ],
   elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],
 });
-s.displacement[3] = 0.1;
+solid.displacement[3] = 0.1;
+let report;
 try {
-  stepAdaptive(s, 0.5, { maxAttempts: 1, relativeTolerance: 1e-8 });
-} catch (e) {
-  console.log(JSON.stringify({ name: e.name, reason: e.report.reason, accepted: e.report.accepted, rejected: e.report.rejected, hasCause: e.cause !== undefined }));
+  stepAdaptive(solid, 0.5, { maxAttempts: 1, relativeTolerance: 1e-8 });
+} catch (error) {
+  if (!(error instanceof AdaptiveStepError)) throw error;
+  report = error.report;
 }
+assert.equal(report.reason, 'attempt-limit');
+assert.deepEqual([report.accepted, report.rejected], [0, 1]);
+console.log(report.reason, report.accepted, report.rejected);
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-{"name":"AdaptiveStepError","reason":"attempt-limit","accepted":0,"rejected":1,"hasCause":false}
-```
-
-AdaptiveStepError also reports failures from the 'backward-euler' integrator, recording method and step counts in report.
-
-**In[4]:=**
-```ts
-const s = createSolid({
-  nodes: [
-    { position: [0, 0, 0], fixed: [true, true, true] },
-    { position: [1, 0, 0], fixed: [false, true, true] },
-  ],
-  elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],
-});
-s.displacement[3] = 0.1;
-try {
-  stepAdaptive(s, 0.5, { method: 'backward-euler', minStep: 0.5, relativeTolerance: 1e-8 });
-} catch (e) {
-  console.log(JSON.stringify({ method: e.report.method, reason: e.report.reason, message: e.message }));
-}
-```
-**Out[4]=**
-```text
-{"method":"backward-euler","reason":"minimum-step","message":"Adaptive step failed (minimum-step) after 0 accepted and 1 rejected steps"}
+attempt-limit 0 1
 ```
 
 ### Properties and Relations
 
-The error is a `RangeError` and its report carries the full diagnostic key set.
+The model does not change. The displacement stays 0.1 m and the time stays 0 s.
 
-**In[5]:=**
+**In[3]:=**
 ```ts
-const err = new AdaptiveStepError({
-  method: 'backward-euler', reason: 'attempt-limit', accepted: 2, rejected: 3,
-  solverFailures: 0, solves: 9, elapsed: 0.02, minAcceptedStep: 0.005,
-  maxAcceptedStep: 0.01, maxError: 0.4, lastError: 1.2, nextStep: 0.008,
+const solid = createSolid({
+  nodes: [
+    { position: [0, 0, 0], fixed: [true, true, true] },
+    { position: [1, 0, 0], fixed: [false, true, true] },
+  ],
+  elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],
 });
-const reportKeys = Object.keys(err.report).join(', ');
-console.log(
-  JSON.stringify({
-    rangeError: err instanceof RangeError,
-    typeError: err instanceof TypeError,
-    stringForm: String(err),
-    reportKeys,
-  })
-);
-```
-**Out[5]=**
-```text
-{"rangeError":true,"typeError":false,"stringForm":"AdaptiveStepError: Adaptive step failed (attempt-limit) after 2 accepted and 3 rejected steps","reportKeys":"method, reason, accepted, rejected, solverFailures, solves, elapsed, minAcceptedStep, maxAcceptedStep, maxError, lastError, nextStep"}
-```
-
-A report from a real thrown error preserves the step diagnostics even after the rollback.
-
-**In[6]:=**
-```ts
-function oscillator() {
-  const s = createSolid({
-    nodes: [
-      { position: [0, 0, 0], fixed: [true, true, true] },
-      { position: [1, 0, 0], fixed: [false, true, true] },
-    ],
-    elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],
-  });
-  s.displacement[3] = 0.1;
-  return s;
-}
-
-const s = oscillator();
+solid.displacement[3] = 0.1;
+let threw = false;
 try {
-  stepAdaptive(s, 0.5, { minStep: 0.5, relativeTolerance: 1e-8 });
-} catch (e) {
-  const r = e.report;
-  console.log(
-    JSON.stringify({
-      method: r.method,
-      elapsed: r.elapsed,
-      minAcceptedStep: r.minAcceptedStep,
-      maxAcceptedStep: r.maxAcceptedStep,
-      maxError: r.maxError,
-      lastError: r.lastError,
-      nextStep: r.nextStep,
-    })
-  );
+  stepAdaptive(solid, 0.5, { minStep: 0.5, relativeTolerance: 1e-8 });
+} catch (error) {
+  threw = error instanceof AdaptiveStepError;
 }
+const state = [solid.displacement[3], solid.time];
+assert.equal(threw, true);
+assert.deepEqual(state, [0.1, 0]);
+console.log(threw, state);
 ```
-**Out[6]=**
+**Out[3]=**
 ```text
-{"method":"sdirk2","elapsed":0,"minAcceptedStep":0,"maxAcceptedStep":0,"maxError":0,"lastError":7050.857907297627,"nextStep":0.5}
+true [0.1,0]
+```
+
+The class is a `RangeError`, so a general handler also catches it.
+
+**In[4]:=**
+```ts
+const report = {
+  method: 'sdirk2',
+  reason: 'minimum-step',
+  accepted: 3,
+  rejected: 12,
+  solverFailures: 0,
+  solves: 90,
+  elapsed: 0.05,
+  minAcceptedStep: 0.005,
+  maxAcceptedStep: 0.02,
+  maxError: 0.92,
+  lastError: 4.6,
+  nextStep: 0.005,
+};
+const error = new AdaptiveStepError(report);
+const checks = [error instanceof RangeError, error instanceof AdaptiveStepError];
+assert.deepEqual(checks, [true, true]);
+console.log(checks);
+```
+**Out[4]=**
+```text
+[true,true]
 ```
 
 ### Possible Issues
 
-A failed adaptive step leaves the model state unchanged.
+A tolerance that is too strict is not a solver failure. The `cause` is then `undefined`, and the report explains the error: 0 solver failures.
 
-**In[7]:=**
+**In[5]:=**
 ```ts
-function oscillator() {
-  const s = createSolid({
-    nodes: [
-      { position: [0, 0, 0], fixed: [true, true, true] },
-      { position: [1, 0, 0], fixed: [false, true, true] },
-    ],
-    elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],
-  });
-  s.displacement[3] = 0.0;
-  s.velocity[3] = 0.2;
-  return s;
-}
-
-const s = oscillator();
-const before = structuredClone(s);
-try {
-  stepAdaptive(s, 0.5, { minStep: 0.5, relativeTolerance: 1e-8 });
-} catch (e) {
-  const unchanged =
-    s.time === before.time &&
-    s.displacement[3] === before.displacement[3] &&
-    s.velocity[3] === before.velocity[3] &&
-    s.reaction[3] === before.reaction[3];
-  console.log(
-    JSON.stringify({ unchanged, reason: e.report.reason, cause: e.cause })
-  );
-}
-```
-**Out[7]=**
-```text
-{"unchanged":true,"reason":"minimum-step"}
-```
-
-When an implicit stage solve fails, `cause` exposes the underlying solver error.
-
-**In[8]:=**
-```ts
-const beam = createPlanarBeam({
+const solid = createSolid({
   nodes: [
-    { position: [0, 0], fixed: [true, true, true] },
-    { position: [1, 0], fixed: [true, true, true], prescribed: [-1, 0, 0] },
+    { position: [0, 0, 0], fixed: [true, true, true] },
+    { position: [1, 0, 0], fixed: [false, true, true] },
   ],
-  elements: [{ nodes: [0, 1], young: 1, area: 1, density: 1, iz: 1 }],
+  elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],
 });
-
+solid.displacement[3] = 0.1;
+let caught;
 try {
-  stepAdaptive(beam, 1, { minStep: 0.5, maxStep: 0.5 });
-} catch (e) {
-  console.log(
-    JSON.stringify({
-      reason: e.report.reason,
-      solverFailures: e.report.solverFailures,
-      cause: String(e.cause),
-    })
-  );
+  stepAdaptive(solid, 0.5, { minStep: 0.5, relativeTolerance: 1e-8 });
+} catch (error) {
+  caught = error;
 }
+const { reason, solverFailures, lastError } = caught.report;
+assert.equal(caught.cause, undefined);
+assert.equal(reason, 'minimum-step');
+assert.equal(solverFailures, 0);
+assert.ok(lastError > 1);
+console.log(reason, solverFailures, caught.cause === undefined);
 ```
-**Out[8]=**
+**Out[5]=**
 ```text
-{"reason":"minimum-step","solverFailures":1,"cause":"RangeError: Collapsed beam chord"}
+minimum-step 0 true
 ```
 
 ## See Also
 
-See [`stepAdaptive`](stepAdaptive.md) for the controls and the successful-report case, [`AdaptiveStepReport`](AdaptiveStepReport.md) for the attached diagnostics, and [`NewtonFailure`](NewtonFailure.md) and [`SparseSolveError`](SparseSolveError.md) for the wrapped solver errors.
+See [`stepAdaptive`](stepAdaptive.md), which throws this error, [`createSolid`](createSolid.md) for a model, and [`AncfShellImpactError`](AncfShellImpactError.md) for shell impacts.
 
-[`stepAdaptive`](stepAdaptive.md) · [`AdaptiveStepReport.reason`](AdaptiveStepReport.md#member-reason) · [`AdaptiveStepOptions.maxAttempts`](AdaptiveStepOptions.md#member-maxattempts) · `NewtonFailure` · [`SparseSolveError`](SparseSolveError.md)
+[`stepAdaptive`](stepAdaptive.md) · [`createSolid`](createSolid.md) · [`AncfShellImpactError`](AncfShellImpactError.md)
 
 ## Reference
 

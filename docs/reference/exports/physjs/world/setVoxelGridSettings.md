@@ -14,7 +14,7 @@
 setVoxelGridSettings(world, id, patch)
 ```
 
-`setVoxelGridSettings(world, id, patch)` merges `patch` into the shared material and interaction settings of a live voxel grid, validates the merged settings exactly like an [`addCollider`](addCollider.md) descriptor, and rebuilds every packed collider of the grid from the merged settings before the call returns. The call returns `undefined`.
+`setVoxelGridSettings(world, id, patch)` changes the material and the interaction settings of all current and future cells of a voxel grid.
 
 ## Import
 
@@ -24,14 +24,16 @@ import { setVoxelGridSettings } from '@danielsimonjr/physjs';
 
 ## Details
 
-- `patch` is merged over the grid's stored settings before validation: a field the patch omits keeps its stored value, and the merged settings (not just the patch) are validated and stored, so [`getVoxelGrid`](getVoxelGrid.md)`(...).settings` reflects the patch. The stored settings always carry `density` (it defaults to `1` at grid creation). An empty `{}` patch revalidates and repacks without changing values.
-- Field rules, from the material catalog and the collider validation rules: `friction` (default 0.5) and `restitution` (default 0) are dimensionless, `friction` >= 0 and `restitution` from 0 to 1; `rollingResistance`, `rollingFriction` and `spinningFriction` (all default 0) are dimensionless and >= 0; `density` must be > 0 and is in kg/m3 (per unit area in a 2-D world); `contactSkin` is a widening distance in metres and must be >= 0, with an overflow check on the pair sum of two skins; `surfaceVelocity` is one finite component per world axis in m/s (a 2-D world takes 2 components); `enabled`, `sensor` and `contributesMass` are booleans; `activeCollisionTypes`, `activeEvents` and `activeHooks` are integer masks from the `ActiveCollisionTypes`, `ActiveEvents` and `ActiveHooks` catalogs; `collisionGroups` and `solverGroups` take `{membership, filter}` masks of unsigned 32-bit integers (omitted bits read as all set); `hitSpeedThreshold` (m/s) and `contactForceThreshold` (N) must be >= 0; `combine` overrides the per-material combination rules.
-- A non-object `patch` throws `TypeError: voxel settings must be an object; got null`. An unknown field throws `TypeError: voxel settings has no field "<key>"; known fields: friction, rollingResistance, rollingFriction, spinningFriction, restitution, density, contributesMass, contactSkin, combine, surfaceVelocity, enabled, sensor, activeCollisionTypes, activeEvents, activeHooks, collisionGroups, solverGroups, hitSpeedThreshold, contactForceThreshold`. The per-collider descriptor fields (`shape`, `offset`, `rotation`, `fixInternalEdges`, `massModel`, `massOverride`, `oneSided`, `cornerPolicy`, `ghostBefore`, `ghostAfter`) are not in the allowed set: a grid shares one material and interaction profile across all cells, and per-collider pose and mass data stay per-collider.
-- The merged settings validate exactly like an `addCollider` descriptor: an out-of-rule value throws the rule's `RangeError` (`friction must be a finite number >= 0; got -1`, `restitution must be a number from 0 to 1; got 2`, `density must be a finite number > 0; got 0`), a non-boolean flag throws `TypeError: sensor must be boolean`, a shapeless template with no finite mass integral throws `RangeError: a surface collider cannot contribute mass`, and a mask with bits outside its catalog values throws `RangeError: activeCollisionTypes contains an invalid mask`. An empty grid still validates: the merged settings are checked against a one-cell template before the grid gains a cell. Every rejection is atomic - the world is unchanged, so `checksum` is identical before and after a failed call.
-- On success the repack rebuilds every packed collider from the merged settings before the call returns, so each current cell's collider read through [`getVoxelColliders`](getVoxelColliders.md) and `getCollider` carries the patch immediately, and every future occupancy edit ([`setVoxel`](setVoxel.md), [`setVoxels`](setVoxels.md)) inherits it. A surviving box keeps its collider handle, so packing, ownership ([`getParentVoxelGrid`](getParentVoxelGrid.md)) and cached contact state survive a settings-only patch; contact bodies retire cached impulses when the patch changes contact behavior.
-- For coupled grids the repack re-checks the interaction fields against each peer across both [`combineVoxelStates`](combineVoxelStates.md) lattice links and [`linkVoxelSurfaces`](linkVoxelSurfaces.md) surface links: `enabled`, `sensor`, `activeCollisionTypes`, `contactSkin`, `collisionGroups` and `solverGroups` must match the peer's stored settings (a group mask member left unset reads as all bits set; the mask comparison is strict, so an unset mask counts as a different value from an explicit one). The check runs for any edit to a joined pair, including occupancy edits. A desynchronizing patch throws `RangeError: neighboring voxels require matching interaction settings` and rolls back: both members of a joined pair must change together, so patch each member with identical interaction values, or separate the grids with [`separateVoxelStates`](separateVoxelStates.md) first. `density`, the material coefficients and the event thresholds are exempt and may differ between neighbors.
-- Mass: on an automatic-mass dynamic body each occupied cell contributes `density` times its cell volume (area in 2-D), so a density patch rescales the body mass in place; with `contributesMass: false` or an explicit body mass the patch only rewrites the colliders.
-- Companions: [`addVoxelGrid`](addVoxelGrid.md) sets the initial settings through its `VoxelOptions` argument, [`getVoxelGrid`](getVoxelGrid.md) returns an independent copy of the merged settings, `getCollider` reads a packed collider, and the per-collider setters (`setColliderMaterial`, `setDensity`, `setActiveEvents`, `removeCollider`, `setColliderShape`, ...) reject packed colliders with `RangeError: edit the parent voxel grid instead of its packed collider` - route the edit through this function, using the grid handle from `getParentVoxelGrid`. [`removeVoxelGrid`](removeVoxelGrid.md) retires the grid; a handle to a removed grid throws `RangeError: voxel grid handle is not live in this world`.
+- `patch` can hold the material fields, `density`, `contributesMass`, `contactSkin`, `combine`, `surfaceVelocity`, `enabled`, `sensor`, the collision and solver groups, the activity masks and the event thresholds.
+- A field that is not in `patch` keeps its value. A field with the value `undefined` goes back to its default.
+- The settings apply to each packed collider. The handles of the colliders do not change.
+- `density` changes the mass of a dynamic body, unless `contributesMass` is `false`. `surfaceVelocity` is a velocity in m/s with one component for each dimension.
+- The shape data is not a setting. `origin`, the cell size and any other unknown field throw a `TypeError`.
+- Linked grids must have the same `enabled`, `sensor`, `activeCollisionTypes`, `contactSkin` and groups. A change of these fields on one linked grid throws a `RangeError`. Separate the grids first. The material can be different.
+- The values are also checked when the grid has no cells.
+- The change is atomic. When a check fails, the call throws and the world does not change.
+- The call can wake the owner body, and the bodies that touch the changed boxes or are now reached by them. The stored contact impulses of the changed boxes are removed.
+- A grid handle is a counter value of one world. It holds no world identity. A handle from another world can name an unrelated live grid of `world`. The call then uses that grid and does not throw. A handle that names no live grid of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -44,235 +46,136 @@ function setVoxelGridSettings(world: World, id: VoxelGridHandle, patch: Partial<
 Additional imports for these examples
 
 ```ts
-import { ActiveCollisionTypes, ActiveEvents, addBody, addCollider, addVoxelGrid, checksum, combineVoxelStates, createWorld, findContacts, getCollider, getMass, getParentVoxelGrid, getVoxelColliders, getVoxelGrid, removeVoxelGrid, setColliderMaterial, setActiveEvents, setVoxel, setVoxelGridSettings } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addVoxelGrid, combineVoxelStates, createWorld, getCollider, getMass, getVoxelColliders, getVoxelGrid, setVoxel, setVoxelGridSettings } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Patch one material field: every packed collider of the grid picks up the new friction immediately, while fields the patch omits keep their values.
+Set the friction of the grid to 0.9. The packed collider gets the value.
 
 **In[1]:=**
 ```ts
-const w = createWorld({ dims: 2 });
-const id = addVoxelGrid(w, addBody(w, { type: 'static' }), [[0, 0], [2, 0]], [1, 1], { friction: 0.7, restitution: 0.2 });
-console.log(getVoxelColliders(w, id).length);
-setVoxelGridSettings(w, id, { friction: 0.9 });
-console.log(getVoxelColliders(w, id).map((h) => {
-  const c = getCollider(w, h);
-  return [c.friction, c.restitution, c.density].join(',');
-}).join(' '));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const id = addVoxelGrid(world, addBody(world, { type: 'static' }), [[0, 0]], [1, 1]);
+setVoxelGridSettings(world, id, { friction: 0.9 });
+const friction = getCollider(world, getVoxelColliders(world, id)[0]).friction;
+assert.equal(friction, 0.9);
+console.log(friction);
 ```
 **Out[1]=**
 ```text
-2
-0.9,0.2,1 0.9,0.2,1
-```
-
-A density patch rescales an automatic-mass dynamic body: each occupied cell contributes density times its cell volume (cell area in a 2-D world).
-
-**In[2]:=**
-```ts
-const w = createWorld({ dims: 2 });
-const b = addBody(w, { type: 'dynamic' });
-const id = addVoxelGrid(w, b, [[0, 0]], [1, 1], { origin: [-0.5, -0.5], density: 2 });
-console.log(getMass(w, b));
-setVoxelGridSettings(w, id, { density: 4 });
-console.log(getMass(w, b));
-```
-**Out[2]=**
-```text
-2
-4
-```
-
-Convert a grid to sensors: the patch rewrites the colliders in place, so solid contacts become sensor overlaps without rebuilding the geometry.
-
-**In[3]:=**
-```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const floor = addBody(w, { type: 'static', position: [8, 10], rotation: [Math.PI / 2] });
-const grid = addVoxelGrid(w, floor, [[0, -2], [0, -1], [1, -1]], [1, 1]);
-const ball = { type: 'circle', radius: 0.25 };
-const b = addBody(w, { type: 'dynamic', position: [7.77, 10.95] });
-addCollider(w, b, { shape: ball, density: 1 });
-console.log(findContacts(w).length);
-setVoxelGridSettings(w, grid, { sensor: true });
-console.log(findContacts(w).length);
-```
-**Out[3]=**
-```text
-1
-2
+0.9
 ```
 
 ### Scope
 
-The patch is partial: it merges over the stored settings, so restitution survives a friction-only patch and an interaction field the patch never set stays unset.
+The settings also apply to later cells. A new cell has the friction 0.9.
 
-**In[4]:=**
+**In[2]:=**
 ```ts
-const w = createWorld({ dims: 2 });
-const id = addVoxelGrid(w, addBody(w, { type: 'static' }), [[0, 0]], [1, 1], { friction: 0.6, restitution: 0.2 });
-setVoxelGridSettings(w, id, { friction: 0.9 });
-const s = getVoxelGrid(w, id).settings;
-console.log(s.friction, s.restitution, s.density, s.sensor === undefined);
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const id = addVoxelGrid(world, addBody(world, { type: 'static' }), [[0, 0]], [1, 1]);
+setVoxelGridSettings(world, id, { friction: 0.9 });
+setVoxel(world, id, [5, 0], true);
+const values = getVoxelColliders(world, id).map((h) => getCollider(world, h).friction);
+assert.deepEqual(values, [0.9, 0.9]);
+console.log(values);
 ```
-**Out[4]=**
+**Out[2]=**
 ```text
-0.9 0.2 1 true
-```
-
-Future cells inherit the merged settings: a cell filled after the patch gets the patched friction from its first collider.
-
-**In[5]:=**
-```ts
-const w = createWorld({ dims: 2 });
-const id = addVoxelGrid(w, addBody(w, { type: 'static' }), [[0, 0]], [1, 1], { friction: 0.6 });
-setVoxelGridSettings(w, id, { friction: 0.9 });
-setVoxel(w, id, [2, 0], true);
-console.log(getVoxelColliders(w, id).length, getCollider(w, getVoxelColliders(w, id)[1]).friction);
-```
-**Out[5]=**
-```text
-2 0.9
+[0.9,0.9]
 ```
 
 ### Properties and Relations
 
-Interaction fields must match on a coupled pair, and `setVoxelGridSettings` is the route that brings a grid into agreement before `combineVoxelStates` (or to keep it in agreement after).
+The density changes the mass of a dynamic body. In 2-D, two cells of 1 m by 1 m have 2 kg with `density: 1` and 6 kg with `density: 3`.
 
-**In[6]:=**
+**In[3]:=**
 ```ts
-const w = createWorld({ dims: 2 });
-const body = addBody(w, { type: 'static' });
-const a = addVoxelGrid(w, body, [[0, 0]], [1, 1], { activeCollisionTypes: ActiveCollisionTypes.KINEMATIC_FIXED });
-const b = addVoxelGrid(w, body, [[1, 0]], [1, 1], { activeCollisionTypes: ActiveCollisionTypes.NONE });
-const attempt = (fn) => {
-  try {
-    fn();
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt(() => combineVoxelStates(w, a, b));
-setVoxelGridSettings(w, b, { activeCollisionTypes: ActiveCollisionTypes.KINEMATIC_FIXED });
-combineVoxelStates(w, a, b);
-console.log(getCollider(w, getVoxelColliders(w, b)[0]).activeCollisionTypes === ActiveCollisionTypes.KINEMATIC_FIXED, getVoxelGrid(w, b).settings.activeCollisionTypes === ActiveCollisionTypes.KINEMATIC_FIXED);
-const before = checksum(w);
-attempt(() => setVoxelGridSettings(w, b, { activeCollisionTypes: ActiveCollisionTypes.ALL }));
-console.log(checksum(w) === before, getVoxelGrid(w, b).settings.activeCollisionTypes === ActiveCollisionTypes.KINEMATIC_FIXED);
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic' });
+const id = addVoxelGrid(world, body, [[-1, 0], [0, 0]], [1, 1], { origin: [0, -0.5] });
+const before = getMass(world, body);
+setVoxelGridSettings(world, id, { density: 3 });
+const after = getMass(world, body);
+assert.deepEqual([before, after], [2, 6]);
+console.log(before, after);
 ```
-**Out[6]=**
+**Out[3]=**
 ```text
-RangeError: neighboring voxels require matching interaction settings
-true true
-RangeError: neighboring voxels require matching interaction settings
-true true
+2 6
 ```
 
-Density is exempt from the neighbor-agreement rule: two joined grids keep independent densities, so one density patch rescales only its own body.
+The handles stay the same, because the boxes do not change.
 
-**In[7]:=**
+**In[4]:=**
 ```ts
-const w = createWorld({ dims: 3 });
-const left = addBody(w, { type: 'dynamic', position: [0, 0, 0] });
-const right = addBody(w, { type: 'dynamic', position: [1, 0, 0] });
-const a = addVoxelGrid(w, left, [[0, 0, 0]], [1, 1, 1], { origin: [-0.5, -0.5, -0.5], density: 2 });
-const b = addVoxelGrid(w, right, [[0, 0, 0]], [1, 1, 1], { origin: [-0.5, -0.5, -0.5], density: 3 });
-combineVoxelStates(w, a, b);
-console.log(getMass(w, left), getMass(w, right));
-setVoxelGridSettings(w, b, { density: 4 });
-console.log(getMass(w, left), getMass(w, right));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const id = addVoxelGrid(world, addBody(world, { type: 'static' }), [[0, 0], [5, 0]], [1, 1]);
+const before = getVoxelColliders(world, id);
+setVoxelGridSettings(world, id, { sensor: true });
+const after = getVoxelColliders(world, id);
+assert.equal(after.length, 2);
+assert.deepEqual(after, before);
+console.log(after.length);
 ```
-**Out[7]=**
+**Out[4]=**
 ```text
-2 3
-2 4
-```
-
-The packed colliders reject the per-collider setters; `getParentVoxelGrid` turns a collider handle into the grid handle to patch.
-
-**In[8]:=**
-```ts
-const w = createWorld({ dims: 2 });
-const body = addBody(w, { type: 'static' });
-const id = addVoxelGrid(w, body, [[0, 0]], [1, 1], { friction: 0.7 });
-const h = getVoxelColliders(w, id)[0];
-const attempt = (fn) => {
-  try {
-    fn();
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt(() => setColliderMaterial(w, h, { friction: 0.5 }));
-attempt(() => setActiveEvents(w, h, ActiveEvents.ALL));
-setVoxelGridSettings(w, getParentVoxelGrid(w, h), { friction: 0.5 });
-console.log(getCollider(w, h).friction, getParentVoxelGrid(w, h) === id);
-```
-**Out[8]=**
-```text
-RangeError: edit the parent voxel grid instead of its packed collider
-RangeError: edit the parent voxel grid instead of its packed collider
-0.5 true
+2
 ```
 
 ### Possible Issues
 
-The merged settings are validated by the catalog rules: an unknown field is a `TypeError` naming the allowed fields in catalog order, and each broken rule names its field.
+One grid of a linked pair cannot become a sensor alone.
 
-**In[9]:=**
+**In[5]:=**
 ```ts
-const w = createWorld({ dims: 2 });
-const id = addVoxelGrid(w, addBody(w, { type: 'static' }), [[0, 0]], [1, 1]);
-const attempt = (fn) => {
-  try {
-    fn();
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt(() => setVoxelGridSettings(w, id, { grip: 0.4 }));
-attempt(() => setVoxelGridSettings(w, id, { friction: -1 }));
-attempt(() => setVoxelGridSettings(w, id, { restitution: 2 }));
-attempt(() => setVoxelGridSettings(w, id, { density: 0 }));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const left = addBody(world, { type: 'static', position: [-1, 0] });
+const right = addBody(world, { type: 'static' });
+const a = addVoxelGrid(world, left, [[0, -1]], [1, 1]);
+const b = addVoxelGrid(world, right, [[0, -1]], [1, 1]);
+combineVoxelStates(world, a, b);
+let message = '';
+try {
+  setVoxelGridSettings(world, a, { sensor: true });
+} catch (error) {
+  message = error.name + ': ' + error.message;
+}
+assert.equal(message, 'RangeError: neighboring voxels require matching interaction settings');
+assert.equal(getVoxelGrid(world, a).settings.sensor, undefined);
+console.log(message);
 ```
-**Out[9]=**
+**Out[5]=**
 ```text
-TypeError: voxel settings has no field "grip"; known fields: friction, rollingResistance, rollingFriction, spinningFriction, restitution, density, contributesMass, contactSkin, combine, surfaceVelocity, enabled, sensor, activeCollisionTypes, activeEvents, activeHooks, collisionGroups, solverGroups, hitSpeedThreshold, contactForceThreshold
-RangeError: friction must be a finite number >= 0; got -1
-RangeError: restitution must be a number from 0 to 1; got 2
-RangeError: density must be a finite number > 0; got 0
+RangeError: neighboring voxels require matching interaction settings
 ```
 
-A non-object patch is a `TypeError`, and a handle from a removed grid is dead: `removeVoxelGrid` retires it and every later call on it throws.
+A grid handle carries no world identity. A handle from world `a` sets the friction 0.1 on an unrelated grid of world `b`.
 
-**In[10]:=**
+**In[6]:=**
 ```ts
-const w = createWorld({ dims: 2 });
-const id = addVoxelGrid(w, addBody(w, { type: 'static' }), [[0, 0]], [1, 1]);
-const attempt = (fn) => {
-  try {
-    fn();
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt(() => setVoxelGridSettings(w, id, null));
-removeVoxelGrid(w, id);
-attempt(() => setVoxelGridSettings(w, id, { density: 2 }));
+const a = createWorld({ dims: 2 });
+const b = createWorld({ dims: 2 });
+const fromA = addVoxelGrid(a, addBody(a, { type: 'static' }), [[0, 0]], [1, 1]);
+const other = addVoxelGrid(b, addBody(b, { type: 'static' }), [[0, 0]], [1, 1]);
+setVoxelGridSettings(b, fromA, { friction: 0.1 });
+const friction = getVoxelGrid(b, other).settings.friction;
+assert.equal(friction, 0.1);
+assert.equal(getVoxelGrid(a, fromA).settings.friction, undefined);
+console.log(friction);
 ```
-**Out[10]=**
+**Out[6]=**
 ```text
-TypeError: voxel settings must be an object; got null
-RangeError: voxel grid handle is not live in this world
+0.1
 ```
 
 ## See Also
 
-The grid settings pair with [`addVoxelGrid`](addVoxelGrid.md), which sets the initial profile, and [`combineVoxelStates`](combineVoxelStates.md), which enforces matching interaction settings across a joined pair; [`setVoxel`](setVoxel.md) edits occupancy, and [`getParentVoxelGrid`](getParentVoxelGrid.md) routes a packed-collider edit back to the grid.
+See [`addVoxelGrid`](addVoxelGrid.md) for the first settings, [`setVoxels`](setVoxels.md) for the cells, [`getVoxelGrid`](getVoxelGrid.md) to read the settings, [`separateVoxelStates`](separateVoxelStates.md), and [`getMass`](getMass.md).
 
-[`addVoxelGrid`](addVoxelGrid.md) · [`getVoxelGrid`](getVoxelGrid.md) · [`getVoxelColliders`](getVoxelColliders.md) · [`getParentVoxelGrid`](getParentVoxelGrid.md) · [`setVoxel`](setVoxel.md) · [`setVoxels`](setVoxels.md) · [`combineVoxelStates`](combineVoxelStates.md) · [`separateVoxelStates`](separateVoxelStates.md) · [`linkVoxelSurfaces`](linkVoxelSurfaces.md) · [`removeVoxelGrid`](removeVoxelGrid.md)
+[`addVoxelGrid`](addVoxelGrid.md) · [`setVoxels`](setVoxels.md) · [`getVoxelGrid`](getVoxelGrid.md) · [`separateVoxelStates`](separateVoxelStates.md) · [`getMass`](getMass.md)
 
 ## Reference
 

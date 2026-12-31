@@ -11,10 +11,10 @@
 **Usage**
 
 ```ts
-getLinearVelocity(world, body, out?)
+getLinearVelocity(world, handle, out?)
 ```
 
-`getLinearVelocity(world, body, out?)` reads a body's world-frame linear velocity in m/s: a three-component vector `[vx, vy, vz]` in 3-D, or the two-component planar form `[vx, vy]` in a 2-D world.
+`getLinearVelocity(world, handle, out?)` returns the world velocity of the position of a body in m/s. For a dynamic body, this is the velocity of the centre of mass. The form is `[vx, vy, vz]` in 3-D or `[vx, vy]` in 2-D.
 
 ## Import
 
@@ -24,13 +24,12 @@ import { getLinearVelocity } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The result is a 3-vector `[vx, vy, vz]` in m/s in world axes. In a `dims: 2` world the motion is confined to the plane z = 0, so the result is `[vx, vy]`; the stored z component is held at 0 and dropped by the projection.
-- It is a generated `FieldGetter` over the `linearVelocity` column of `BODY_FIELDS`, the same table that backs `setLinearVelocity`, `getAngularVelocity`, `getPosition` and `getRotation`. A fresh body reads `[0, 0, 0]` (3-D) or `[0, 0]` (2-D). By definition from `BODY_FIELDS`, an integrated velocity: it is advanced by `step`, not given directly per tick.
-- Without `out` the getter returns a new array each call, so mutating the result never affects the body. With `out` (any `NumericOutput`, such as `Float64Array`), the getter writes the components into `out` and returns it, so a simulation loop can reuse one buffer. An `out` shorter than the component count throws `TypeError: linearVelocity needs an out array of length 3` (length 2 in 2-D).
-- Reading works for every body type: static, dynamic, `kinematic-position` and `kinematic-velocity`. Only the matching setter is restricted by type - `setLinearVelocity` must be zero on a type that does not integrate velocity, such as a static body.
-- `setLinearVelocity` writes the field after checking each component against the `finite` rule (rejecting `NaN` and `Infinity` with a `RangeError` named `linearVelocity[k]`), then re-applies mobility constraints and wakes the body. `getLinearVelocity` performs no checks and no wake.
-- The body is resolved through `requireSlot`, so a removed, stale or foreign handle throws `RangeError: body handle N is stale or not from this world`.
-- Companions: `setLinearVelocity` writes the field, `applyForce`, `applyImpulse` and `applyDrag` change it through the step, `getAngularVelocity` reads rotational motion, and `getPosition` reads the pose the velocity integrates.
+- Without `out`, the result is a new array. A change of it does not change the body.
+- With `out`, the function writes into that array and returns it, so it allocates no result array for the caller. `out` can be an array or a typed array. An `out` that is too short throws a `TypeError`.
+- The value does not include loads that wait for the next step.
+- For another point of the body, use `velocityAtPoint`, which adds the effect of the spin.
+- The step sets the velocity of a kinematic-position body to zero after it reaches its target. Use `getKinematicMotion` for the motion of an origin target.
+- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -44,171 +43,105 @@ function getLinearVelocity<T extends NumericOutput>(world: World, handle: BodyHa
 Additional imports for these examples
 
 ```ts
-import { addBody, createWorld, getLinearVelocity, removeBody, setLinearVelocity } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, createWorld, getLinearVelocity, getPosition, setKinematicTarget, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Read the linear velocity of a fresh 3-D body (all zeros), set it, and read it back.
+Read a velocity of 3 m/s.
 
 **In[1]:=**
 ```ts
-const world = createWorld({ dims: 3 });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-console.log(JSON.stringify(getLinearVelocity(world, body)));
-setLinearVelocity(world, body, [3, -2, 0.5]);
-console.log(JSON.stringify(getLinearVelocity(world, body)));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [3, 0] });
+const v = getLinearVelocity(world, body);
+assert.deepEqual(v, [3, 0]);
+console.log(v);
 ```
 **Out[1]=**
 ```text
-[0,0,0]
-[3,-2,0.5]
-```
-
-In a 2-D world the linear velocity is the planar `[vx, vy]` form.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 2 });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-setLinearVelocity(world, body, [3, -4]);
-console.log(JSON.stringify(Array.from(getLinearVelocity(world, body))));
-```
-**Out[2]=**
-```text
-[3,-4]
+[3,0]
 ```
 
 ### Scope
 
-Reuse an allocation-free `Float64Array` out buffer across repeated reads; the getter writes into it and returns the same array.
+Write into a `Float64Array` in a 3-D world.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
 const world = createWorld({ dims: 3 });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-setLinearVelocity(world, body, [3, -2, 0.5]);
+const body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [1, 2, 3] });
 const out = new Float64Array(3);
-const a = getLinearVelocity(world, body, out);
-const b = getLinearVelocity(world, body, out);
-console.log(JSON.stringify(Array.from(out)), a === b);
+getLinearVelocity(world, body, out);
+const v = [...out];
+assert.deepEqual(v, [1, 2, 3]);
+console.log(v);
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-[3,-2,0.5] true
-```
-
-In a 2-D world the out buffer needs exactly two components for `[vx, vy]`.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 2 });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-setLinearVelocity(world, body, [3, -4]);
-const out = new Float64Array(2);
-console.log(JSON.stringify(Array.from(getLinearVelocity(world, body, out))), out[0], out[1]);
-```
-**Out[4]=**
-```text
-[3,-4] 3 -4
+[1,2,3]
 ```
 
 ### Properties and Relations
 
-Without `out` each call returns a new array: mutating a returned value leaves the body unchanged, and later reads do not reflect it.
+Gravity of 10 m/s^2 for 0.5 s gives -5 m/s.
 
-**In[5]:=**
+**In[3]:=**
 ```ts
-const world = createWorld({ dims: 3 });
+const world = createWorld({ dims: 2, gravity: [0, -10] });
 const body = addBody(world, { type: 'dynamic', mass: 1 });
-setLinearVelocity(world, body, [3, -2, 0.5]);
-const velocity = getLinearVelocity(world, body);
-velocity[0] = 99;
-console.log(JSON.stringify(getLinearVelocity(world, body)));
+step(world, 0.5);
+const v = getLinearVelocity(world, body);
+assert.deepEqual(v, [0, -5]);
+console.log(v);
 ```
-**Out[5]=**
+**Out[3]=**
 ```text
-[3,-2,0.5]
-```
-
-Reading is unrestricted by body type, while setting is not: a static body reads as zeros even though `setLinearVelocity` rejects a non-zero value.
-
-**In[6]:=**
-```ts
-const world = createWorld({ dims: 3 });
-const body = addBody(world, { type: 'static' });
-console.log(JSON.stringify(getLinearVelocity(world, body)));
-try {
-  setLinearVelocity(world, body, [1, 0, 0]);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
-```
-**Out[6]=**
-```text
-[0,0,0]
-RangeError: linearVelocity must be zero on a static body, which does not integrate velocity
+[0,-5]
 ```
 
 ### Possible Issues
 
-An `out` array shorter than the component count is rejected instead of silently truncating.
+A kinematic-position body that moved 1 m in the last step has a velocity of 0 m/s after the step.
 
-**In[7]:=**
+**In[4]:=**
 ```ts
-const world = createWorld({ dims: 3 });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-try {
-  getLinearVelocity(world, body, new Float64Array(2));
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const lift = addBody(world, { type: 'kinematic-position' });
+setKinematicTarget(world, lift, [1, 0]);
+step(world, 0.1);
+const result = { x: getPosition(world, lift)[0], v: getLinearVelocity(world, lift)[0] };
+assert.deepEqual(result, { x: 1, v: 0 });
+console.log(result);
 ```
-**Out[7]=**
+**Out[4]=**
 ```text
-TypeError: linearVelocity needs an out array of length 3
+{"x":1,"v":0}
 ```
 
-In a 2-D world a one-component out buffer is short too: the planar form has two components.
+A handle carries no world identity. The handle from world `a` reads the 8 m/s of the unrelated first body of world `b`.
 
-**In[8]:=**
+**In[5]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-try {
-  getLinearVelocity(world, body, new Float64Array(1));
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
+const a = createWorld({ dims: 2, gravity: [0, 0] });
+const b = createWorld({ dims: 2, gravity: [0, 0] });
+const fromA = addBody(a, { type: 'static' });
+addBody(b, { type: 'dynamic', mass: 1, linearVelocity: [8, 0] });
+const v = getLinearVelocity(b, fromA);
+assert.deepEqual(v, [8, 0]);
+console.log(v);
 ```
-**Out[8]=**
+**Out[5]=**
 ```text
-TypeError: linearVelocity needs an out array of length 2
-```
-
-A removed body's handle is stale: `getLinearVelocity` throws instead of returning zeros.
-
-**In[9]:=**
-```ts
-const world = createWorld({ dims: 2 });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-removeBody(world, body);
-try {
-  getLinearVelocity(world, body);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
-```
-**Out[9]=**
-```text
-RangeError: body handle 0 is stale or not from this world
+[8,0]
 ```
 
 ## See Also
 
-See [`setLinearVelocity`](setLinearVelocity.md) for the writing side of the same field, [`getAngularVelocity`](getAngularVelocity.md) for rotational motion, [`applyForce`](applyForce.md), [`applyImpulse`](applyImpulse.md) and [`applyDrag`](applyDrag.md) for changing it through a step, and [`getPosition`](getPosition.md) for the pose it integrates.
+See [`setLinearVelocity`](setLinearVelocity.md), [`getAngularVelocity`](getAngularVelocity.md) for the spin, [`velocityAtPoint`](../dynamics/velocityAtPoint.md), and [`getKinematicMotion`](getKinematicMotion.md).
 
-[`setLinearVelocity`](setLinearVelocity.md) · [`getAngularVelocity`](getAngularVelocity.md) · [`applyForce`](../dynamics/applyForce.md) · [`applyImpulse`](../dynamics/applyImpulse.md) · [`applyDrag`](../dynamics/applyDrag.md) · [`getPosition`](getPosition.md)
+[`setLinearVelocity`](setLinearVelocity.md) · [`getAngularVelocity`](getAngularVelocity.md) · [`velocityAtPoint`](../dynamics/velocityAtPoint.md) · [`getKinematicMotion`](getKinematicMotion.md)
 
 ## Reference
 

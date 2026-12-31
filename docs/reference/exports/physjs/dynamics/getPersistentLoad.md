@@ -14,7 +14,7 @@
 getPersistentLoad(world, body)
 ```
 
-`getPersistentLoad(world, body)` reads the persistent load a body holds — the world-frame force in newtons (N) and torque in newton metres (N m) that act on every `step` — as `{ force, torque }` copies, excluding gravity and one-step loads.
+`getPersistentLoad(world, body)` returns `{ force, torque }`: copies of the persistent world-frame force, in N, and torque, in N m, of `body`.
 
 ## Import
 
@@ -24,13 +24,12 @@ import { getPersistentLoad } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The force is in N and the torque in N m, both in the world frame. In a 3-D world each is a 3-vector; in a 2-D world `force` is `[fx, fy]` and `torque` is the scalar `[tz]` about +z, matching the shape `setPersistentLoad` and `addPersistentLoad` accept.
-- The result holds freshly allocated copies of the stored components, so mutating the returned arrays leaves the held load untouched; integration keeps using the stored values.
-- With no load held the result is the zero vectors of the right shape — `force` with `world.dims` components and torque `[0]` in 2-D or `[0, 0, 0]` in 3-D. Writers delete the stored entry when both components are zero, so a body after `clearPersistentLoad` also reads as zeros.
-- Only the persistent components are reported: gravity and the one-step accumulators filled by `applyForce` and `applyTorque` (and consumed by `step`) never appear in the result.
-- The read is read-only: any live body works, including static, kinematic (always zeros) and sleeping bodies (a held load still applies once the body is awake). Unlike its writers, no dynamic-body check runs.
-- The body is resolved with `requireSlot`, so a removed, stale or foreign handle throws `RangeError: body handle N is stale or not from this world`; for a live handle the return value is always a non-empty `{ force, torque }` record.
-- The held load survives `step`, `snapshot`/`restore` checkpoints and scenario serialization (`loadScenario`, `serializeScenario`, `restoreScenario`), which store and replay the per-body persistent-load entries.
+- In a 3-D world both arrays have 3 components. In a 2-D world `force` is `[fx, fy]` and `torque` is `[tz]`, the moment about +z.
+- A body without a persistent load gives zeros. This includes static and kinematic bodies.
+- The result does not include gravity, or loads from `applyForce` and `applyTorque`.
+- The torque includes the moment of a force that was set with `point`. The point itself is not stored.
+- The arrays are copies. A change of them does not change the world.
+- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -43,161 +42,108 @@ function getPersistentLoad(world: World, body: BodyHandle): { force: number[]; t
 Additional imports for these examples
 
 ```ts
-import { addBody, applyForce, clearPersistentLoad, createWorld, getLinearVelocity, getPersistentLoad, isSleeping, removeBody, setPersistentLoad, sleepBody, step } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, applyForce, createWorld, getPersistentLoad, setPersistentLoad, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Read back the held load: a (3, 4) N load on a 2 kg body survives the step and gives dv = F / m * dt.
+Read a load of 3 N and 4 N m.
 
 **In[1]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 2 });
-setPersistentLoad(world, body, { force: [3, 4] });
-step(world, 0.25);
-console.log(JSON.stringify([getPersistentLoad(world, body).force, getLinearVelocity(world, body)]));
+const body = addBody(world, { type: 'dynamic', mass: 1 });
+setPersistentLoad(world, body, { force: [3, 0], torque: [4] });
+const load = getPersistentLoad(world, body);
+assert.deepEqual(load, { force: [3, 0], torque: [4] });
+console.log(load);
 ```
 **Out[1]=**
 ```text
-[[3,4],[0.375,0.5]]
-```
-
-A body with no held load reads as the zero vectors of the right shape; in 2-D the torque is the scalar z component.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 2 });
-console.log(JSON.stringify(getPersistentLoad(world, body)));
-```
-**Out[2]=**
-```text
-{"force":[0,0],"torque":[0]}
+{"force":[3,0],"torque":[4]}
 ```
 
 ### Scope
 
-In a 3-D world both components are 3-vectors, and the held force still drives the body one or more steps later.
+A body without a load gives zeros. In 3-D each part has 3 components.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 2, inertia: [4, 4, 4] });
-setPersistentLoad(world, body, { force: [2, 0, 0], torque: [0, 2, -1] });
-step(world, 0.5);
-console.log(JSON.stringify(getPersistentLoad(world, body)));
-console.log(JSON.stringify(getLinearVelocity(world, body)));
-```
-**Out[3]=**
-```text
-{"force":[2,0,0],"torque":[0,2,-1]}
-[0.5,0,0]
-```
-
-The result is a copy: mutating the returned force leaves the held load and the motion unchanged.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 2 });
-setPersistentLoad(world, body, { force: [3, 4] });
+const world = createWorld({ dims: 3 });
+const body = addBody(world, { type: 'static' });
 const load = getPersistentLoad(world, body);
-load.force[1] = 100;
-step(world, 0.5);
-console.log(JSON.stringify([getPersistentLoad(world, body).force, getLinearVelocity(world, body)]));
+assert.deepEqual(load, { force: [0, 0, 0], torque: [0, 0, 0] });
+console.log(load);
 ```
-**Out[4]=**
+**Out[2]=**
 ```text
-[[3,4],[0.75,1]]
+{"force":[0,0,0],"torque":[0,0,0]}
 ```
 
 ### Properties and Relations
 
-The read shows only the held load, never gravity or a one-step force from applyForce that step consumes.
+The load stays after a step. A one-step force of 5 N does not show in the result, which stays 1 N.
 
-**In[5]:=**
+**In[3]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, 4] });
-const body = addBody(world, { type: 'dynamic', mass: 2 });
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic', mass: 1 });
 setPersistentLoad(world, body, { force: [1, 0] });
-applyForce(world, body, [0, 8]);
-console.log(JSON.stringify(getPersistentLoad(world, body).force));
+applyForce(world, body, [5, 0]);
 step(world, 1);
-console.log(JSON.stringify(getLinearVelocity(world, body)));
+const { force } = getPersistentLoad(world, body);
+assert.deepEqual(force, [1, 0]);
+console.log(force);
 ```
-**Out[5]=**
+**Out[3]=**
 ```text
 [1,0]
-[0.5,8]
-```
-
-A load stored with `wake: false` holds while the body sleeps: the read reports it, and the body stays asleep.
-
-**In[6]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-sleepBody(world, body);
-setPersistentLoad(world, body, { force: [1, 0, 0] }, false);
-step(world, 0.5);
-console.log(JSON.stringify([isSleeping(world, body), getLinearVelocity(world, body), getPersistentLoad(world, body).force]));
-```
-**Out[6]=**
-```text
-[true,[0,0,0],[1,0,0]]
 ```
 
 ### Possible Issues
 
-A removed or foreign body handle throws; the message names the handle.
+The result is a copy. A write to it does not change the stored force of 1 N.
 
-**In[7]:=**
+**In[4]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', mass: 1 });
-removeBody(world, body);
-try {
-  getPersistentLoad(world, body);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
-try {
-  getPersistentLoad(world, 123456);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
+setPersistentLoad(world, body, { force: [1, 0] });
+const copy = getPersistentLoad(world, body);
+copy.force[0] = 99;
+const { force } = getPersistentLoad(world, body);
+assert.deepEqual(force, [1, 0]);
+console.log(force);
 ```
-**Out[7]=**
+**Out[4]=**
 ```text
-RangeError: body handle 0 is stale or not from this world
-RangeError: body handle 123456 is stale or not from this world
+[1,0]
 ```
 
-Reading is read-only, so it reports zeros for a static body where the writers throw `RangeError` ('expected dynamic body').
+A handle carries no world identity. A handle from world `a` reads the load of 9 N of the unrelated first body of world `b`.
 
-**In[8]:=**
+**In[5]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const wall = addBody(world, { type: 'static' });
-console.log(JSON.stringify(getPersistentLoad(world, wall)));
-try {
-  setPersistentLoad(world, wall, { force: [1, 0] });
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
+const a = createWorld({ dims: 2 });
+const b = createWorld({ dims: 2 });
+const fromA = addBody(a, { type: 'dynamic', mass: 1 });
+const other = addBody(b, { type: 'dynamic', mass: 1 });
+setPersistentLoad(b, other, { force: [9, 0] });
+const { force } = getPersistentLoad(b, fromA);
+assert.deepEqual(force, [9, 0]);
+console.log(force);
 ```
-**Out[8]=**
+**Out[5]=**
 ```text
-{"force":[0,0],"torque":[0]}
-RangeError: expected dynamic body
+[9,0]
 ```
 
 ## See Also
 
-See [`setPersistentLoad`](setPersistentLoad.md) to replace both components, [`addPersistentLoad`](addPersistentLoad.md) to sum into them, [`clearPersistentLoad`](clearPersistentLoad.md) to remove them, and [`applyForce`](applyForce.md) for a one-step force that `step` consumes.
+See [`setPersistentLoad`](setPersistentLoad.md), [`addPersistentLoad`](addPersistentLoad.md) and [`clearPersistentLoad`](clearPersistentLoad.md) to change the load.
 
-[`setPersistentLoad`](setPersistentLoad.md) · [`addPersistentLoad`](addPersistentLoad.md) · [`clearPersistentLoad`](clearPersistentLoad.md) · [`applyForce`](applyForce.md)
+[`setPersistentLoad`](setPersistentLoad.md) · [`addPersistentLoad`](addPersistentLoad.md) · [`clearPersistentLoad`](clearPersistentLoad.md)
 
 ## Reference
 

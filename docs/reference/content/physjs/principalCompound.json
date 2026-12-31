@@ -1,82 +1,57 @@
 {
   "usage": "principalCompound(world, descriptors)",
-  "definition": "`principalCompound(world, descriptors)` fits a centre-of-mass, principal-axis frame to a list of authored `ColliderDescriptor` parts, returning the body pose to pass to `addBody` and the re-expressed colliders to pass to `addColliders`.",
+  "definition": "`principalCompound(world, descriptors)` computes the centre of mass and, in 3-D, the principal axes of a set of collider descriptors. It returns `{ position, rotation, colliders }` for `addBody` and `addColliders`.",
   "details": [
-    "Returns `{ position, rotation, colliders }`. `position` is the mass-weighted centre of the contributing solids in the authored frame, in metres, sliced to the world dimension. `rotation` is a unit quaternion `[w, x, y, z]` carrying the principal-axis orientation in 3-D, or the planar angle `[0]` in 2-D. Each entry of `colliders` is a copy of the input descriptor with its `offset` re-expressed in the compound frame; in 3-D its `rotation` is composed with the inverse principal quaternion.",
-    "Every descriptor must carry a positive `density` in kg/m^3; it is required even when `massOverride` supplies the mass (the override then sets an effective density for the record) and even when the part sets `contributesMass: false`.",
-    "In 2-D the planar fit only recentres: `rotation` is always `[0]`, collider rotations pass through unchanged, and every collider offset is translated by the removed centre-of-mass shift. In 3-D the compound inertia tensor is accumulated about the centre of mass from each part's intrinsic moments plus parallel-axis terms, then diagonalized with MathTS `eigSym3`; the returned quaternion carries the eigenvectors.",
-    "Units are SI: offsets and positions in metres, masses in kg, moments of inertia in kg m^2. The `world` argument is read only for its dimensionality - the call creates no bodies or colliders. Feed `position` and `rotation` to `addBody`, then `colliders` to `addColliders`: the authored geometry is preserved and the body origin sits at the centre of mass with axes along the principal moments.",
-    "Only descriptors with `contributesMass` not `false` enter the mass properties; such parts are carried through with their authored pose. Feed descriptors from `convexDecomposition`, `decomposePolygon`, `decomposeMesh` or `voxels` straight in.",
-    "A compound without finite positive mass - an empty list, a list where every part sets `contributesMass: false`, or a `massModel: 'core'` part whose mass is zero - throws `RangeError: compound needs finite positive mass`.",
-    "Attaching the unfitted descriptors directly to a dynamic body with `addColliders` throws `RangeError: compound centre of mass must be the body origin; use addColliders or contributesMass: false` unless the parts balance about the body origin, which is exactly the frame `principalCompound` restores.",
-    "Repeated principal moments admit non-unique principal axes, so equivalent calls can return different orientations. Closely spaced eigenvalues behave the same way."
+    "`position` is the common centre of mass in the frame of the descriptors, in metres. `rotation` is a unit quaternion `[w, x, y, z]` that gives the principal axes in 3-D. In 2-D it is `[0]`.",
+    "`colliders` are the same descriptors with a new `offset` relative to the centre. In 3-D they also have a new `rotation` relative to the principal axes.",
+    "Put `position` and `rotation` in the body descriptor. The shapes then stay at their first world pose, and the body meets the balance rule of `addColliders`.",
+    "The function does not change the world. It reads only the dimension of the world.",
+    "Parts with `contributesMass: false` do not change the centre, but they get new offsets.",
+    "When principal moments are equal, their axes are not unique.",
+    "A set without a finite positive mass throws a `RangeError` (`compound needs finite positive mass`). Each descriptor is checked as in `addCollider`."
   ],
-  "exampleImports": "import { addBody, addColliders, createWorld, getMass, principalCompound, roundedTriangle } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addColliders, createWorld, getColliderPose, getMass, principalCompound } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Recentre a 2-D pair of unequal disks: the returned pose puts the origin at the centre of mass and the colliders measure from it.",
-      "input": "const world = createWorld({ dims: 2 });\nconst shape = { type: 'circle', radius: 1 };\nconst frame = principalCompound(world, [\n  { shape, density: 1, massOverride: 1, offset: [-1, 0] },\n  { shape, density: 1, massOverride: 3, offset: [3, 0] },\n]);\nconsole.log(JSON.stringify(frame.position), JSON.stringify(frame.rotation));\nconsole.log(JSON.stringify(frame.colliders.map((c) => c.offset)));",
-      "output": "[2,0] [0]\n[[-3,0],[1,0]]",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "A 3-D asymmetric compound: the position is the centre of mass and the rotation is a unit `[w, x, y, z]` quaternion.",
-      "input": "const world = createWorld({ dims: 3 });\nconst shape = { type: 'box', halfExtents: [0.5, 0.5, 0.5] };\nconst expected = [2 / 3, 2 / 3, 0];\nconst frame = principalCompound(world, [\n  { shape, density: 1, massOverride: 1, offset: [2, 0, 0] },\n  { shape, density: 1, massOverride: 2, offset: [0, 1, 0] },\n]);\nconsole.log(frame.position.every((x, i) => Math.abs(x - expected[i]) < 1e-12));\nconsole.log(frame.rotation.length);\nconsole.log(Math.abs(Math.hypot(...frame.rotation) - 1) < 1e-12);",
-      "output": "true\n4\ntrue",
-      "executed": true
+      "description": "Two equal squares at x = 0 m and x = 2 m have their centre at `[1, 0]`. The new offsets are -1 m and 1 m.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'rectangle', halfExtents: [0.5, 0.5] };\nconst fit = principalCompound(world, [\n  { shape, density: 1 },\n  { shape, density: 1, offset: [2, 0] },\n]);\nconst offsets = fit.colliders.map((c) => c.offset[0]);\nassert.deepEqual(fit.position, [1, 0]);\nassert.deepEqual(offsets, [-1, 1]);\nconsole.log(fit.position, offsets);",
+      "executed": true,
+      "output": "[1,0] [-1,1]"
     },
     {
       "section": "Scope",
-      "description": "Parts with contributesMass: false (sensors, surfaces) ride along but shift no mass: the centre of mass stays where the two solids put it.",
-      "input": "const world = createWorld({ dims: 2 });\nconst ball = { type: 'circle', radius: 1 };\nconst frame = principalCompound(world, [\n  { shape: ball, density: 1, massOverride: 1, offset: [-1, 0] },\n  { shape: ball, density: 1, massOverride: 1, offset: [1, 0] },\n  { shape: ball, density: 1, offset: [5, 0], contributesMass: false },\n]);\nconsole.log(JSON.stringify(frame.position));\nconsole.log(JSON.stringify(frame.colliders.map((c) => c.offset)));",
-      "output": "[0,0]\n[[-1,0],[1,0],[5,0]]",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "A single planar part is only recentred: rotation returns [0], the collider rotation passes through, and the offset absorbs the whole translation.",
-      "input": "const world = createWorld({ dims: 2 });\nconst frame = principalCompound(world, [\n  {\n    shape: { type: 'rectangle', halfExtents: [1, 0.5] },\n    density: 1,\n    offset: [4, 2],\n    rotation: [0.5],\n  },\n]);\nconsole.log(JSON.stringify(frame.rotation));\nconsole.log(JSON.stringify(frame.colliders[0].rotation));\nconsole.log(JSON.stringify(frame.position), JSON.stringify(frame.colliders[0].offset));",
-      "output": "[0]\n[0.5]\n[4,2] [0,0]",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "The 3-D re-expression is a rigid motion about the centre of mass, so each part keeps its distance from it.",
-      "input": "const world = createWorld({ dims: 3 });\nconst shape = { type: 'box', halfExtents: [0.5, 0.5, 0.5] };\nconst frame = principalCompound(world, [\n  { shape, density: 1, massOverride: 1, offset: [2, 0, 0] },\n  { shape, density: 1, massOverride: 2, offset: [0, 1, 0] },\n]);\nconst radii = frame.colliders.map((c) => Math.hypot(...c.offset));\nconsole.log([Math.sqrt(20 / 9), Math.sqrt(5 / 9)].every((r, i) => Math.abs(radii[i] - r) < 1e-12));",
-      "output": "true",
-      "executed": true
+      "description": "Attach an L-shaped set to a body. The mass is 3 kg, and the first part stays at the world point `[0, 0]`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'rectangle', halfExtents: [0.5, 0.5] };\nconst fit = principalCompound(world, [\n  { shape, density: 1 },\n  { shape, density: 1, offset: [1, 0] },\n  { shape, density: 1, offset: [0, 1] },\n]);\nconst body = addBody(world, { type: 'dynamic', position: fit.position, rotation: fit.rotation });\nconst [first] = addColliders(world, body, fit.colliders);\nconst mass = getMass(world, body);\nconst { position } = getColliderPose(world, first);\nassert.ok(Math.abs(mass - 3) < 1e-12);\nassert.ok(position.every((x) => Math.abs(x) < 1e-12));\nconsole.log(mass.toFixed(6), position.map((x) => Math.abs(x).toFixed(6)));",
+      "executed": true,
+      "output": "3.000000 [\"0.000000\",\"0.000000\"]"
     },
     {
       "section": "Properties and Relations",
-      "description": "The fitted pose round-trips: position and rotation go to addBody, colliders to addColliders, and the body carries the compound's total mass.",
-      "input": "const world = createWorld({ dims: 2 });\nconst shape = { type: 'circle', radius: 1 };\nconst parts = [\n  { shape, density: 1, offset: [-1, 0] },\n  { shape, density: 1, offset: [3, 0] },\n];\nconst frame = principalCompound(world, parts);\nconst body = addBody(world, { type: 'dynamic', position: frame.position, rotation: frame.rotation });\naddColliders(world, body, frame.colliders);\nconsole.log(Math.abs(getMass(world, body) - 2 * Math.PI) < 1e-9);",
-      "output": "true",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "Attaching the same authored parts directly to a dynamic body fails the centre-of-mass balance that principalCompound exists to satisfy.",
-      "input": "const world = createWorld({ dims: 2 });\nconst shape = { type: 'circle', radius: 1 };\nconst parts = [\n  { shape, density: 1, offset: [-1, 0] },\n  { shape, density: 1, offset: [3, 0] },\n];\nconst other = addBody(world, { type: 'dynamic' });\ntry {\n  addColliders(world, other, parts);\n} catch (e) {\n  console.log(e.name + ': ' + e.message.split(';')[0]);\n}",
-      "output": "RangeError: compound centre of mass must be the body origin",
-      "executed": true
+      "description": "In 3-D the frame removes the products of inertia. The rotation has unit length, and the 2 boxes attach without an error.",
+      "input": "const world = createWorld({ dims: 3 });\nconst shape = { type: 'box', halfExtents: [0.5, 0.5, 0.5] };\nconst fit = principalCompound(world, [\n  { shape, density: 1, offset: [1, 1, 0] },\n  { shape, density: 1, offset: [-1, -1, 0] },\n]);\nconst norm = Math.hypot(...fit.rotation);\nconst body = addBody(world, { type: 'dynamic', position: fit.position, rotation: fit.rotation });\nconst count = addColliders(world, body, fit.colliders).length;\nassert.ok(Math.abs(norm - 1) < 1e-12);\nassert.equal(count, 2);\nconsole.log(norm.toFixed(6), count);",
+      "executed": true,
+      "output": "1.000000 2"
     },
     {
       "section": "Possible Issues",
-      "description": "An empty descriptor list carries no mass at all.",
-      "input": "try {\n  principalCompound(createWorld({ dims: 2 }), []);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
-      "output": "RangeError: compound needs finite positive mass",
-      "executed": true
+      "description": "The result is a description only. The world still has 0 colliders after the call.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nprincipalCompound(world, [{ shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 1 }]);\nconst count = world.colliders.byHandle.size;\nassert.equal(count, 0);\nconsole.log(count);",
+      "executed": true,
+      "output": "0"
     },
     {
       "section": "Possible Issues",
-      "description": "A massModel: 'core' rounded solid is a zero-mass surface: it alone cannot form a compound.",
-      "input": "const world = createWorld({ dims: 3 });\nconst shape = roundedTriangle([[0, 0, 0], [3, 0, 0], [0, 2, 0]], 0.5);\ntry {\n  principalCompound(world, [{ shape, density: 1, massModel: 'core' }]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
-      "output": "RangeError: compound needs finite positive mass",
-      "executed": true
+      "description": "A set without mass throws.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nlet message = '';\ntry {\n  principalCompound(world, [{ shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 1, contributesMass: false }]);\n} catch (error) {\n  message = error.message;\n}\nassert.equal(message, 'compound needs finite positive mass');\nconsole.log(message);",
+      "executed": true,
+      "output": "compound needs finite positive mass"
     }
   ],
-  "seeAlsoText": "See [`addBody`](addBody.md) and [`addColliders`](addColliders.md) for materializing the returned pose and parts, [`convexDecomposition`](convexDecomposition.md), [`decomposePolygon`](decomposePolygon.md) and [`decomposeMesh`](decomposeMesh.md) for producing the descriptors, and [`addVoxelGrid`](addVoxelGrid.md) for an editable alternative to static voxel packing.",
-  "seeAlso": ["addBody", "addColliders", "convexDecomposition", "decomposePolygon", "decomposeMesh", "addVoxelGrid"]
+  "seeAlsoText": "See [`addColliders`](addColliders.md) to attach the result, [`addBody`](addBody.md) with `massFrame: \"automatic\"` for a frame that follows each edit, and [`getBodyMassFrame`](getBodyMassFrame.md).",
+  "seeAlso": [
+    "addColliders",
+    "addBody",
+    "getBodyMassFrame"
+  ]
 }

@@ -14,7 +14,7 @@
 getVoxelGrid(world, id)
 ```
 
-`getVoxelGrid(world, id)` returns an independent deep copy of the `VoxelGridRecord` stored for voxel grid `id`, or `undefined` when `id` is not a live voxel grid handle in `world`.
+`getVoxelGrid(world, id)` returns a copy of the record of the voxel grid `id`, or `undefined` when no live grid has this handle.
 
 ## Import
 
@@ -24,12 +24,14 @@ import { getVoxelGrid } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The record carries: `body` (owning `BodyHandle`; the first body of a fresh world is `0`), `origin` (lower corner of cell zero, body-local metres), `voxelSize` (metres per axis per cell), `cells` (occupied cells as one integer index row `[x], [x, y] or [x, y, z]` per cell, in canonical sorted order with duplicates collapsed), `settings` (the shared `VoxelSettings`, with `density` defaulting to 1 in kg/m^3 in a 3-D world and kg/m^2 in a 2-D world), `neighbors` (lattice-coupled grid handles, sorted), `surfaceNeighbors` (optional sorted handles linked across a touching face), `neighborShifts` (optional `Map` of rest offsets in whole cells for links to grids on other bodies, keyed by grid handle) and `handles` (the `ColliderHandle` of each packed solid).
-- The copy is made with `structuredClone`, so it is fully detached: editing the record, its arrays, its `settings` or its `neighborShifts` map does not touch the world, and later world edits leave the returned copy stale. Treat the copy as read-only data.
-- The call never throws. A handle that was never minted, a grid removed with `removeVoxelGrid`, or an owner body removed with `removeBody` all yield `undefined`, even in a world with no voxel grids at all. This differs from `getVoxelColliders`, `getVoxel` and the other live-handle queries, which throw `RangeError: voxel grid handle is not live in this world` in the same situations.
-- `handles` counts packed boxes, not single cells: `publish` merges face-adjacent cells grown greedily in X, then Y, then Z into one rectangular occlusion block, so two adjacent cells may pack into one collider while two distant cells stay separate.
-- `neighborShifts` is a plain `Map`, not an object: `JSON.stringify` renders it as `{}`; convert with `Object.fromEntries` to serialize. Keys are grid handles and values are the integer-cell offsets of the peer grid relative to this grid at the rest pose.
-- Companions: `addVoxelGrid` attaches a grid, `setVoxels` and `setVoxelGridSettings` edit occupancy and shared settings, `getVoxel` tests one cell by binary search, `getVoxelColliders` lists the live collider handles, `getParentVoxelGrid` and `getBodyVoxelGrids` map between bodies, colliders and grids, `combineVoxelStates` and `linkVoxelSurfaces` establish the coupling links this function reads back, and `VoxelGridRecord` is the returned type. Reading `cells` out of the record is the canonical way to feed `voxels()` or `principalCompound` when reconstructing the packing.
+- The record has `body`, `origin` and `voxelSize` (metres), `cells`, `settings`, `neighbors` and `handles`.
+- `cells` holds the indices of the filled cells, sorted by x, then y, then z, without duplicates.
+- `origin` is the lower corner of cell zero in the frame of the body origin.
+- `handles` holds the colliders of the packed boxes. One collider can cover many cells.
+- `neighbors` holds the linked grids. `neighborShifts` gives the offset in cells for each grid that `combineVoxelStates` linked on a different body. `surfaceNeighbors` lists the grids that `linkVoxelSurfaces` linked.
+- The record is an independent copy. A change to it does not change the world. Use `setVoxels` or `setVoxelGridSettings` to edit the grid.
+- The function copies all cells at each call. Use `getVoxel` to test one cell.
+- A grid handle is a counter value of one world and holds no world identity. A handle from another world can name an unrelated live grid of `world`, and the call then returns that grid. This function does not throw for an unknown handle.
 
 ### TypeScript signatures
 
@@ -42,173 +44,127 @@ function getVoxelGrid(world: World, id: VoxelGridHandle): VoxelGridRecord
 Additional imports for these examples
 
 ```ts
-import { addBody, addVoxelGrid, combineVoxelStates, createWorld, getVoxel, getVoxelColliders, getVoxelGrid, removeBody, removeVoxelGrid, setVoxels } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addVoxelGrid, combineVoxelStates, createWorld, getVoxelGrid, removeVoxelGrid } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Read back the full record of a freshly attached grid: owner (body handle `0` in a fresh world), layout in body-local metres, canonical cells, packed handles and shared settings.
+A grid with 2 different cells: the duplicate is removed and the cells are sorted.
 
 **In[1]:=**
 ```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(w, { type: 'static' });
-const g = addVoxelGrid(w, body, [[1, 0], [0, 0]], [1, 2], { origin: [3, 4], friction: 0.4 });
-const rec = getVoxelGrid(w, g);
-console.log(JSON.stringify([g, rec.body, rec.origin, rec.voxelSize, rec.cells, rec.handles.length, rec.settings.friction, rec.settings.density]));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'static' });
+const id = addVoxelGrid(world, body, [[1, 0], [0, 0], [1, 0]], [1, 1]);
+const { cells } = getVoxelGrid(world, id);
+assert.deepEqual(cells, [[0, 0], [1, 0]]);
+console.log(cells);
 ```
 **Out[1]=**
 ```text
-[1,0,[3,4],[1,2],[[0,0],[1,0]],1,0.4,1]
-```
-
-Edits to the returned copy stay in the copy: the world's occupancy, settings and colliders are untouched.
-
-**In[2]:=**
-```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(w, { type: 'static' });
-const g = addVoxelGrid(w, body, [[0, 0]], [1, 1], { friction: 0.4 });
-const rec = getVoxelGrid(w, g);
-rec.cells.push([9, 9]);
-rec.settings.friction = 9;
-console.log(JSON.stringify([getVoxel(w, g, [9, 9]), getVoxelGrid(w, g).cells.length, getVoxelGrid(w, g).settings.friction, getVoxelColliders(w, g)]));
-```
-**Out[2]=**
-```text
-[false,1,0.4,[1]]
+[[0,0],[1,0]]
 ```
 
 ### Scope
 
-A template-only grid (empty occupancy) still has a full live record with no cells and no colliders.
+The record also shows the geometry data and the settings: cells of 0.5 m and a friction of 0.9.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
-const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(w, { type: 'static' });
-const empty = addVoxelGrid(w, body, [], [1, 1, 1]);
-const rec = getVoxelGrid(w, empty);
-console.log(JSON.stringify([empty, rec.cells, rec.handles, rec.neighbors]));
+const world = createWorld({ dims: 3 });
+const body = addBody(world, { type: 'static' });
+const id = addVoxelGrid(world, body, [[0, 0, 0]], [0.5, 0.5, 0.5], { origin: [0, -1, 0], friction: 0.9 });
+const { origin, voxelSize, settings } = getVoxelGrid(world, id);
+assert.deepEqual([origin, voxelSize], [[0, -1, 0], [0.5, 0.5, 0.5]]);
+assert.deepEqual(settings, { friction: 0.9, density: 1 });
+console.log(origin, voxelSize, settings);
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-[1,[],[],[]]
-```
-
-Unknown, removed and orphaned handles return `undefined` instead of throwing: removal by `removeVoxelGrid`, by `removeBody` of the owner, and never-minted handles all read as absent.
-
-**In[4]:=**
-```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(w, { type: 'static' });
-const g = addVoxelGrid(w, body, [[0, 0]], [1, 1]);
-const other = addBody(w, { type: 'static' });
-const alien = addVoxelGrid(w, other, [[0, 0]], [1, 1]);
-console.log(typeof getVoxelGrid(w, 999));
-removeVoxelGrid(w, g);
-console.log(typeof getVoxelGrid(w, g));
-removeBody(w, other);
-console.log(typeof getVoxelGrid(w, alien));
-```
-**Out[4]=**
-```text
-undefined
-undefined
-undefined
+[0,-1,0] [0.5,0.5,0.5] {"friction":0.9,"density":1}
 ```
 
 ### Properties and Relations
 
-A record is a snapshot: occupying a distant cell after the read changes the live grid, while the already-returned record keeps its old shape; the new occupancy repacks to as many colliders as there are disjoint cells.
+The record is a copy. A new cell in the copy does not change the grid, which still has 1 cell.
 
-**In[5]:=**
+**In[3]:=**
 ```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(w, { type: 'static' });
-const g = addVoxelGrid(w, body, [[0, 0]], [1, 1]);
-const before = getVoxelGrid(w, g);
-setVoxels(w, g, [{ cell: [9, 9], filled: true }]);
-const after = getVoxelGrid(w, g);
-console.log(JSON.stringify([before.cells.length, before.cells[0], after.cells.length, after.cells.length === getVoxelColliders(w, g).length]));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const id = addVoxelGrid(world, addBody(world, { type: 'static' }), [[0, 0]], [1, 1]);
+const copy = getVoxelGrid(world, id);
+copy.cells.push([5, 5]);
+const count = getVoxelGrid(world, id).cells.length;
+assert.equal(count, 1);
+console.log(count);
 ```
-**Out[5]=**
+**Out[3]=**
 ```text
-[1,[0,0],2,true]
+1
 ```
 
-Read the coupling state written by `combineVoxelStates` across two bodies: `neighbors` lists the peer handle and `neighborShifts` stores the origin of the peer relative to this grid in whole cells, negated on the other side.
+A link between grids on two bodies adds `neighbors` and `neighborShifts`. The origin of `b` is 1 cell to the right of the origin of `a`.
 
-**In[6]:=**
+**In[4]:=**
 ```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const left = addBody(w, { type: 'static', position: [-2, 0] });
-const right = addBody(w, { type: 'static' });
-const a = addVoxelGrid(w, left, [[0, 0]], [1, 1]);
-const b = addVoxelGrid(w, right, [[0, 0]], [1, 1]);
-combineVoxelStates(w, a, b);
-console.log(JSON.stringify(getVoxelGrid(w, a).neighbors));
-console.log(JSON.stringify(Object.fromEntries(getVoxelGrid(w, a).neighborShifts)));
-console.log(JSON.stringify(getVoxelGrid(w, b).neighborShifts.get(a)));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const left = addBody(world, { type: 'static', position: [-1, 0] });
+const right = addBody(world, { type: 'static' });
+const a = addVoxelGrid(world, left, [[0, 0]], [1, 1]);
+const b = addVoxelGrid(world, right, [[0, 0]], [1, 1]);
+combineVoxelStates(world, a, b);
+const record = getVoxelGrid(world, a);
+const shift = record.neighborShifts.get(b);
+assert.deepEqual(record.neighbors, [b]);
+assert.deepEqual(shift, [1, 0]);
+console.log(shift);
 ```
-**Out[6]=**
+**Out[4]=**
 ```text
-[2]
-{"2":[2,0]}
-[-2,0]
+[1,0]
 ```
 
 ### Possible Issues
 
-A stale handle reads as `undefined` here but throws on the live-handle queries; handle a removed grid defensively.
+After `removeVoxelGrid` the result is `undefined`. The function does not throw.
 
-**In[7]:=**
+**In[5]:=**
 ```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(w, { type: 'static' });
-const g = addVoxelGrid(w, body, [[0, 0]], [1, 1]);
-removeVoxelGrid(w, g);
-console.log(typeof getVoxelGrid(w, g));
-const attempt = (fn) => {
-  try {
-    fn();
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt(() => getVoxelColliders(w, g));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const id = addVoxelGrid(world, addBody(world, { type: 'static' }), [[0, 0]], [1, 1]);
+removeVoxelGrid(world, id);
+const record = getVoxelGrid(world, id);
+assert.equal(record, undefined);
+console.log(record);
 ```
-**Out[7]=**
+**Out[5]=**
 ```text
 undefined
-RangeError: voxel grid handle is not live in this world
 ```
 
-`neighborShifts` is a `Map`, so `JSON.stringify` renders it empty; convert with `Object.fromEntries` to inspect it.
+A grid handle carries no world identity. A handle from world `a` reads the cell `[9, 9]` of an unrelated grid of world `b`.
 
-**In[8]:=**
+**In[6]:=**
 ```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const left = addBody(w, { type: 'static', position: [-2, 0] });
-const right = addBody(w, { type: 'static' });
-const a = addVoxelGrid(w, left, [[0, 0]], [1, 1]);
-const b = addVoxelGrid(w, right, [[0, 0]], [1, 1]);
-combineVoxelStates(w, a, b);
-const rec = getVoxelGrid(w, a);
-console.log(JSON.stringify(rec.neighborShifts));
-console.log(JSON.stringify(Object.fromEntries(rec.neighborShifts)));
+const a = createWorld({ dims: 2 });
+const b = createWorld({ dims: 2 });
+const fromA = addVoxelGrid(a, addBody(a, { type: 'static' }), [[0, 0]], [1, 1]);
+addVoxelGrid(b, addBody(b, { type: 'static' }), [[9, 9]], [1, 1]);
+const { cells } = getVoxelGrid(b, fromA);
+assert.deepEqual(cells, [[9, 9]]);
+console.log(cells);
 ```
-**Out[8]=**
+**Out[6]=**
 ```text
-{}
-{"2":[2,0]}
+[[9,9]]
 ```
 
 ## See Also
 
-See [`addVoxelGrid`](addVoxelGrid.md) for attaching a grid, [`setVoxels`](setVoxels.md) for occupancy edits, [`setVoxelGridSettings`](setVoxelGridSettings.md) for the shared settings, [`getVoxel`](getVoxel.md) for single-cell occupancy, [`getVoxelColliders`](getVoxelColliders.md) for the live collider handles, [`getParentVoxelGrid`](getParentVoxelGrid.md) and [`getBodyVoxelGrids`](getBodyVoxelGrids.md) for handle mapping, [`combineVoxelStates`](combineVoxelStates.md) for the coupling recorded in `neighbors` and `neighborShifts`, [`removeVoxelGrid`](removeVoxelGrid.md) for removal, and [`VoxelGridRecord`](VoxelGridRecord.md) for the returned type.
+See [`addVoxelGrid`](addVoxelGrid.md) to make a grid, [`getVoxel`](getVoxel.md) to test one cell, [`getVoxelColliders`](getVoxelColliders.md) for the colliders only, [`setVoxels`](setVoxels.md) to edit the cells, and [`combineVoxelStates`](combineVoxelStates.md) for links.
 
-[`addVoxelGrid`](addVoxelGrid.md) · [`setVoxels`](setVoxels.md) · [`setVoxelGridSettings`](setVoxelGridSettings.md) · [`getVoxel`](getVoxel.md) · [`getVoxelColliders`](getVoxelColliders.md) · [`getParentVoxelGrid`](getParentVoxelGrid.md) · [`getBodyVoxelGrids`](getBodyVoxelGrids.md) · [`combineVoxelStates`](combineVoxelStates.md) · [`removeVoxelGrid`](removeVoxelGrid.md) · [`VoxelGridRecord`](../core-types/VoxelGridRecord.md)
+[`addVoxelGrid`](addVoxelGrid.md) · [`getVoxel`](getVoxel.md) · [`getVoxelColliders`](getVoxelColliders.md) · [`setVoxels`](setVoxels.md) · [`combineVoxelStates`](combineVoxelStates.md)
 
 ## Reference
 

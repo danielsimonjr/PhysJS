@@ -14,7 +14,7 @@
 separateVoxelStates(world, a, b)
 ```
 
-`separateVoxelStates(world, a, b)` removes the neighbor coupling between two voxel grids: both records stop listing each other, the stored reciprocal offsets and surface link vanish, and the faces at the former shared boundary become exposed collision geometry again. The call returns `undefined`; for any pair not currently linked it is a silent no-op.
+`separateVoxelStates(world, a, b)` removes the link between two voxel grids. The faces at the seam are open again, and later edits of one grid do not update the other.
 
 ## Import
 
@@ -24,12 +24,14 @@ import { separateVoxelStates } from '@danielsimonjr/physjs';
 
 ## Details
 
-- Both handles must be live in `world` (`RangeError: voxel grid handle is not live in this world`); liveness is checked before anything else. The call acts only when the record of `a` lists `b` in `neighbors` — a coupling that only [`combineVoxelStates`](combineVoxelStates.md) (lattice link) or [`linkVoxelSurfaces`](linkVoxelSurfaces.md) (surface link) creates, always in both directions. Any other pair is a silent no-op: no publish, no collider churn, no [`checksum`](checksum.md) change. Unlike the two linkers, there is no self-pair guard, so `separateVoxelStates(w, x, x)` is also a silent no-op because a grid is never its own neighbor.
-- Separation is order-insensitive: `separateVoxelStates(w, b, a)` removes the same shared coupling as `separateVoxelStates(w, a, b)`.
-- The republish writes two replacement records. Each side drops the other from its sorted `neighbors` list, deletes the stored offset in `neighborShifts`, and removes the surface entry; when a list empties the whole property is dropped, so [`getVoxelGrid`](getVoxelGrid.md) reads `neighborShifts === undefined` and `surfaceNeighbors === undefined` for a fully separated grid.
-- The repack drops the seam occlusion: the per-face `hidden` patches recorded on the colliders and the cross-body `adjacent` entries clear, so faces at the former shared boundary become exposed collision geometry. Contacts and swept casts filtered or merged across the seam reappear immediately: a ball resting across the seam of two coupled chunks reports one manifold while coupled and two after separation. A surviving packed box keeps its collider handle, so [`getVoxelColliders`](getVoxelColliders.md) returns the same handles across the call.
-- After separation each grid validates occupancy edits against its own cells only. The cell that [`setVoxel`](setVoxel.md) rejects with `RangeError: coupled voxel grids must not overlap` while linked is accepted afterward, so the two lattices can later be filled into overlapping cells; the call neither moves bodies nor merges the colliders.
-- Companions: [`combineVoxelStates`](combineVoxelStates.md) re-establishes the lattice link with its full validation (shared `voxelSize` per axis, matching interaction settings, parallel body axes, whole-cell current offset), [`linkVoxelSurfaces`](linkVoxelSurfaces.md) restores face-only coverage, and [`realignVoxelStates`](realignVoxelStates.md) applies only while the lattice link and its stored offsets exist, throwing `RangeError: expected linked grids on distinct bodies` after separation. A pair still carrying a surface link refuses the lattice linker with `RangeError: separate voxel surfaces before combining lattices` until separated. [`detachVoxelNeighbors`](detachVoxelNeighbors.md) and [`removeVoxelGrid`](removeVoxelGrid.md) run the neighbor-side cleanup automatically when an owner body or a grid disappears.
+- The function removes both kinds of link: from `combineVoxelStates` and from `linkVoxelSurfaces`.
+- Both records lose the entry in `neighbors`, `surfaceNeighbors` and `neighborShifts`. Links to other grids stay.
+- The function does not move a body and does not change a cell. The collider handles stay the same.
+- After the separation a body that slides over the seam can collide with the side face of the next grid.
+- The interaction settings of the two grids can be different after the separation, and their cells can overlap.
+- When the grids are not linked, the call changes nothing. Both handles must still name live grids.
+- An edit of a solid, enabled grid can wake the owner body and the bodies that touch the changed boxes or are now reached by them. Boxes of a sensor grid or a disabled grid wake no other body. The stored contact impulses of the changed boxes are removed.
+- The grid handles are counter values of one world. They hold no world identity. A handle from another world can name an unrelated live grid of `world`. The call then uses that grid and does not throw. A handle that names no live grid of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -42,211 +44,155 @@ function separateVoxelStates(world: World, a: VoxelGridHandle, b: VoxelGridHandl
 Additional imports for these examples
 
 ```ts
-import { addBody, addCollider, addVoxelGrid, checksum, combineVoxelStates, createWorld, findContacts, getCollider, getVoxel, getVoxelColliders, getVoxelGrid, linkVoxelSurfaces, realignVoxelStates, removeVoxelGrid, setVoxel } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addCollider, addVoxelGrid, checksum, combineVoxelStates, createWorld, findContacts, getVoxelGrid, linkVoxelSurfaces, overlap, separateVoxelStates, setVoxel } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-A ball resting across the seam of two coupled chunks reports one merged manifold; after separation the exposed faces produce both contacts again.
+A ball near the seam has 1 contact with the link and 2 contacts after the separation.
 
 **In[1]:=**
 ```ts
-const w = createWorld({ dims: 3, gravity: [0, -10, 0], solver: { broadphase: 'tree', recycleContacts: true } });
-const body = addBody(w, { type: 'static' });
-const cells = [];
-for (let i = 0; i < 4; i++)
-  for (let j = 0; j < 4; j++)
-    for (let k = 0; k < 5; k++) cells.push([i, j, k]);
-const a = addVoxelGrid(w, body, cells, [1, 1, 1], { origin: [-4, -4, -2.5], friction: 0 });
-const b = addVoxelGrid(w, body, cells, [1, 1, 1], { origin: [0, -4, -2.5], friction: 0 });
-const mover = addBody(w, { type: 'dynamic', position: [-0.05, 0.23, 0] });
-addCollider(w, mover, { shape: { type: 'sphere', radius: 0.25 }, density: 1 });
-const contacts = () => findContacts(w).length;
-console.log(contacts());
-combineVoxelStates(w, a, b);
-console.log(contacts());
-separateVoxelStates(w, a, b);
-console.log(contacts());
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const left = addBody(world, { type: 'static', position: [-1, 0] });
+const right = addBody(world, { type: 'static' });
+const a = addVoxelGrid(world, left, [[0, -1]], [1, 1]);
+const b = addVoxelGrid(world, right, [[0, -1]], [1, 1]);
+const ball = addBody(world, { type: 'dynamic', position: [-0.05, 0.23] });
+addCollider(world, ball, { shape: { type: 'circle', radius: 0.25 }, density: 1 });
+combineVoxelStates(world, a, b);
+const before = findContacts(world).length;
+separateVoxelStates(world, a, b);
+const after = findContacts(world).length;
+assert.deepEqual([before, after], [1, 2]);
+console.log(before, after);
 ```
 **Out[1]=**
 ```text
-2
-1
-2
-```
-
-Separation clears the recorded seam patches and the neighbor entries of both records; the collider handle survives.
-
-**In[2]:=**
-```ts
-const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(w, { type: 'static' });
-const a = addVoxelGrid(w, body, [[0, 0, 0], [1, 0, 0]], [1, 1, 1]);
-const b = addVoxelGrid(w, body, [[0, 0, 0]], [1, 1, 1], { origin: [2, 0, 0] });
-combineVoxelStates(w, a, b);
-const h = getVoxelColliders(w, a)[0];
-console.log(getCollider(w, h).voxel.hidden.length, JSON.stringify(getVoxelGrid(w, a).neighbors));
-separateVoxelStates(w, a, b);
-console.log(
-  getCollider(w, h).voxel.hidden.length,
-  JSON.stringify(getVoxelGrid(w, a).neighbors),
-  JSON.stringify(getVoxelGrid(w, b).neighbors)
-);
-```
-**Out[2]=**
-```text
-1 [2]
-0 [] []
+1 2
 ```
 
 ### Scope
 
-Only a currently linked pair is acted on: an unlinked pair, an already separated pair and the self pair are silent no-ops, and the link removal is order-insensitive.
+The function also removes a surface link. The record has 0 neighbors, and `surfaceNeighbors` is not there.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
-const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(w, { type: 'static' });
-const a = addVoxelGrid(w, body, [[0, 0, 0]], [1, 1, 1]);
-const b = addVoxelGrid(w, body, [[0, 0, 0]], [1, 1, 1], { origin: [2, 0, 0] });
-const before = checksum(w);
-separateVoxelStates(w, a, b);
-console.log(checksum(w) === before);
-separateVoxelStates(w, a, a);
-combineVoxelStates(w, a, b);
-separateVoxelStates(w, b, a);
-console.log(JSON.stringify([getVoxelGrid(w, a).neighbors, getVoxelGrid(w, b).neighbors]));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const left = addBody(world, { type: 'static', position: [-1, 0] });
+const right = addBody(world, { type: 'static' });
+const a = addVoxelGrid(world, left, [[0, -1]], [1, 1]);
+const b = addVoxelGrid(world, right, [[0, -1]], [1, 1]);
+linkVoxelSurfaces(world, a, b);
+separateVoxelStates(world, a, b);
+const record = getVoxelGrid(world, b);
+assert.equal(record.neighbors.length, 0);
+assert.equal(record.surfaceNeighbors, undefined);
+console.log(record.neighbors.length, record.surfaceNeighbors);
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-true
-[[],[]]
+0 undefined
 ```
 
 ### Properties and Relations
 
-While linked, an occupancy edit reaching into the neighbor's cell is rejected against the rest lattice; after separation the same edit is accepted because validation is per grid only.
+Only one link is removed. The middle grid of a row of 3 keeps its link to the last grid.
+
+**In[3]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'static' });
+const [a, b, c] = [0, 1, 2].map((x) => addVoxelGrid(world, body, [[0, 0]], [1, 1], { origin: [x, 0] }));
+combineVoxelStates(world, a, b);
+combineVoxelStates(world, b, c);
+separateVoxelStates(world, a, b);
+const { neighbors } = getVoxelGrid(world, b);
+assert.deepEqual(neighbors, [c]);
+console.log(neighbors.length);
+```
+**Out[3]=**
+```text
+1
+```
+
+A second call changes nothing, so the checksum is the same.
 
 **In[4]:=**
 ```ts
-const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const left = addBody(w, { type: 'static', position: [-1, 0, 0] });
-const right = addBody(w, { type: 'static', position: [0, 0, 0] });
-const a = addVoxelGrid(w, left, [[0, 0, 0]], [1, 1, 1]);
-const b = addVoxelGrid(w, right, [[0, 0, 0]], [1, 1, 1]);
-combineVoxelStates(w, a, b);
-const attempt = (fn) => {
-  try {
-    fn();
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt(() => setVoxel(w, a, [1, 0, 0], true));
-separateVoxelStates(w, a, b);
-setVoxel(w, a, [1, 0, 0], true);
-console.log(getVoxel(w, a, [1, 0, 0]), getVoxel(w, b, [0, 0, 0]));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const left = addBody(world, { type: 'static', position: [-1, 0] });
+const right = addBody(world, { type: 'static' });
+const a = addVoxelGrid(world, left, [[0, -1]], [1, 1]);
+const b = addVoxelGrid(world, right, [[0, -1]], [1, 1]);
+combineVoxelStates(world, a, b);
+separateVoxelStates(world, a, b);
+const before = checksum(world);
+separateVoxelStates(world, b, a);
+const same = checksum(world) === before;
+assert.equal(same, true);
+console.log(same);
 ```
 **Out[4]=**
 ```text
-RangeError: coupled voxel grids must not overlap
-true true
-```
-
-Separation also removes a surface link, which is what lets the lattice linker accept the pair afterward: the surface linker refuses a combine until separated.
-
-**In[5]:=**
-```ts
-const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const left = addBody(w, { type: 'static', position: [0, 0, 0] });
-const right = addBody(w, { type: 'static', position: [1, 0, 0] });
-const a = addVoxelGrid(w, left, [[0, 0, 0]], [1, 1, 1]);
-const b = addVoxelGrid(w, right, [[0, 0, 0]], [1, 1, 1]);
-linkVoxelSurfaces(w, a, b);
-const attempt = (fn) => {
-  try {
-    fn();
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt(() => combineVoxelStates(w, a, b));
-separateVoxelStates(w, a, b);
-const A = getVoxelGrid(w, a),
-  B = getVoxelGrid(w, b);
-console.log(JSON.stringify([A.neighbors, A.surfaceNeighbors ?? null, B.neighbors, B.surfaceNeighbors ?? null]));
-combineVoxelStates(w, a, b);
-const C = getVoxelGrid(w, a);
-console.log(JSON.stringify([C.neighbors, C.neighborShifts.get(b)]));
-```
-**Out[5]=**
-```text
-RangeError: separate voxel surfaces before combining lattices
-[[],null,[],null]
-[[2],[1,0,0]]
+true
 ```
 
 ### Possible Issues
 
-Liveness is checked before anything else: the stale handle of a removed grid throws even though the pair was never linked.
+Without the link there is no overlap check. An edit can now put a cell of `a` into the filled cell of `b`, and grid `a` has 2 cells.
+
+**In[5]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const left = addBody(world, { type: 'static', position: [-1, 0] });
+const right = addBody(world, { type: 'static' });
+const a = addVoxelGrid(world, left, [[0, -1]], [1, 1]);
+const b = addVoxelGrid(world, right, [[0, -1]], [1, 1]);
+combineVoxelStates(world, a, b);
+assert.throws(() => setVoxel(world, a, [1, -1], true), /must not overlap/);
+separateVoxelStates(world, a, b);
+setVoxel(world, a, [1, -1], true);
+const count = getVoxelGrid(world, a).cells.length;
+assert.equal(count, 2);
+console.log(count);
+```
+**Out[5]=**
+```text
+2
+```
+
+A grid handle carries no world identity. Two handles from the world `first` separate the 2 unrelated grids of the world `second`.
 
 **In[6]:=**
 ```ts
-const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(w, { type: 'static' });
-const a = addVoxelGrid(w, body, [[0, 0, 0]], [1, 1, 1]);
-const b = addVoxelGrid(w, body, [[0, 0, 0]], [1, 1, 1], { origin: [5, 0, 0] });
-separateVoxelStates(w, a, b);
-console.log(JSON.stringify([getVoxelGrid(w, a).neighbors, getVoxelGrid(w, b).neighbors]));
-removeVoxelGrid(w, b);
-const attempt = (fn) => {
-  try {
-    fn();
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
+const make = () => {
+  const world = createWorld({ dims: 2, gravity: [0, 0] });
+  const grids = [-1, 0].map((x) =>
+    addVoxelGrid(world, addBody(world, { type: 'static', position: [x, 0] }), [[0, 0]], [1, 1])
+  );
+  return { world, grids };
 };
-attempt(() => separateVoxelStates(w, a, b));
+const first = make();
+const second = make();
+combineVoxelStates(first.world, ...first.grids);
+combineVoxelStates(second.world, ...second.grids);
+separateVoxelStates(second.world, ...first.grids);
+const counts = [first, second].map(({ world, grids }) => getVoxelGrid(world, grids[0]).neighbors.length);
+assert.deepEqual(counts, [1, 0]);
+console.log(counts);
 ```
 **Out[6]=**
 ```text
-[[],[]]
-RangeError: voxel grid handle is not live in this world
-```
-
-The lattice-only companions stop applying: `realignVoxelStates`, which was silent on the linked pair, throws once the stored offsets are gone.
-
-**In[7]:=**
-```ts
-const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const left = addBody(w, { type: 'static', position: [-1, 0, 0] });
-const right = addBody(w, { type: 'static', position: [0, 0, 0] });
-const a = addVoxelGrid(w, left, [[0, 0, 0]], [1, 1, 1]);
-const b = addVoxelGrid(w, right, [[0, 0, 0]], [1, 1, 1]);
-combineVoxelStates(w, a, b);
-realignVoxelStates(w, a, b);
-separateVoxelStates(w, a, b);
-const attempt = (fn) => {
-  try {
-    fn();
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt(() => realignVoxelStates(w, a, b));
-console.log(JSON.stringify([getVoxelGrid(w, a).neighbors, getVoxelGrid(w, b).neighborShifts ?? null]));
-```
-**Out[7]=**
-```text
-RangeError: expected linked grids on distinct bodies
-[[],null]
+[1,0]
 ```
 
 ## See Also
 
-See [`combineVoxelStates`](combineVoxelStates.md) for re-establishing the lattice link, [`linkVoxelSurfaces`](linkVoxelSurfaces.md) for face-only coupling, [`realignVoxelStates`](realignVoxelStates.md) for adopting moved offsets while linked, [`setVoxel`](setVoxel.md) for occupancy edits, [`getVoxelGrid`](getVoxelGrid.md) and [`getVoxelColliders`](getVoxelColliders.md) for the records a separation rewrites, and [`detachVoxelNeighbors`](detachVoxelNeighbors.md) for the automatic cleanup when an owner body is removed.
+See [`combineVoxelStates`](combineVoxelStates.md) and [`linkVoxelSurfaces`](linkVoxelSurfaces.md) to make a link, [`removeVoxelGrid`](removeVoxelGrid.md) to remove a complete grid, and [`getVoxelGrid`](getVoxelGrid.md) for the record.
 
-[`combineVoxelStates`](combineVoxelStates.md) · [`linkVoxelSurfaces`](linkVoxelSurfaces.md) · [`realignVoxelStates`](realignVoxelStates.md) · [`setVoxel`](setVoxel.md) · [`getVoxelGrid`](getVoxelGrid.md) · [`getVoxelColliders`](getVoxelColliders.md) · [`removeVoxelGrid`](removeVoxelGrid.md) · [`detachVoxelNeighbors`](detachVoxelNeighbors.md)
+[`combineVoxelStates`](combineVoxelStates.md) · [`linkVoxelSurfaces`](linkVoxelSurfaces.md) · [`removeVoxelGrid`](removeVoxelGrid.md) · [`getVoxelGrid`](getVoxelGrid.md)
 
 ## Reference
 

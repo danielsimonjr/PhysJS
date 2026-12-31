@@ -1,74 +1,55 @@
 {
   "usage": "getAdditionalMass(world, body)",
-  "definition": "`getAdditionalMass(world, body)` reads the mass added on top of the collider-derived mass of the body that `handle` names: a number in kilograms when a scalar addition is stored, `0` when none is stored, and a detached copy of the stored collider mass properties otherwise.",
+  "definition": "`getAdditionalMass(world, body)` returns the mass that `setAdditionalMass` added to a body: a number in kg, a record of mass properties, or 0 when no mass was added.",
   "details": [
-    "The mass is in kilograms (kg). In the full-properties form, `inertia` is in kg m^2 about the authored `centroid`, the `centroid` is in metres in the authored body frame, and `rotation` is a normalized quaternion `[w, x, y, z]`; `rotation` applies only in a 3-D world.",
-    "The return type mirrors what `setAdditionalMass` stored: a `number` -- `0` when no addition is present, otherwise the scalar addition -- or a full `ColliderMassProperties` record. `inertia` holds one principal value in a 2-D world and three in a 3-D world.",
-    "The stored record is a normalized copy of the authored input: keys appear in the order `mass`, `inertia`, then optional `centroid` and `rotation`, and an unnormalized `rotation` quaternion is normalized at set time. Reading after `JSON.stringify` therefore shows that key order.",
-    "The returned properties object is a detached `structuredClone`: editing its `centroid`, `inertia` or `rotation` never changes the world. To change the addition, call `setAdditionalMass` again.",
-    "The handle is checked before any read. Throws `RangeError` when the handle is stale -- for example after `removeBody` -- or was not created by this world.",
-    "Any live body of any type can be read, but only dynamic bodies can hold an addition (`setAdditionalMass` throws `RangeError: expected dynamic body` otherwise), so a static or kinematic body always reads `0`.",
-    "Related: `setAdditionalMass` (writes, and `0` clears), `getMass` / `getBodyMassProperties` / `getBodyMassFrame` (aggregate mass, which includes the addition), `snapshot` / `restore` (checkpoints carry the addition)."
+    "The result has the form of the stored value. A number stays a number, and a record has `mass`, `inertia` and the optional `centroid` and `rotation`.",
+    "The result does not include the mass of the colliders. `getMass` returns the total.",
+    "A record is a copy. A change of it does not change the world.",
+    "The function accepts a body of each type. A static body gives 0 when no mass was added.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
   ],
-  "exampleImports": "import { addBody, addCollider, createWorld, getAdditionalMass, getBodyMassFrame, getBodyMassProperties, getMass, removeBody, restore, setAdditionalMass, snapshot } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getAdditionalMass, getMass, setAdditionalMass } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "A body with no addition reads 0; after a scalar addition the same number in kg comes back.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2 });\nconsole.log(getAdditionalMass(world, body));\nsetAdditionalMass(world, body, 1.5);\nconsole.log(getAdditionalMass(world, body));",
-      "output": "0\n1.5",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "Full collider mass properties come back as one normalized record with keys mass, inertia, centroid.",
-      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic' });\nsetAdditionalMass(world, body, { mass: 2, inertia: [1.5, 2.5, 3.5], centroid: [0, 1, 0] });\nconsole.log(JSON.stringify(getAdditionalMass(world, body)));",
-      "output": "{\"mass\":2,\"inertia\":[1.5,2.5,3.5],\"centroid\":[0,1,0]}",
-      "executed": true
+      "description": "Read an addition of 3 kg.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nsetAdditionalMass(world, body, 3);\nconst added = getAdditionalMass(world, body);\nassert.equal(added, 3);\nconsole.log(added);",
+      "executed": true,
+      "output": "3"
     },
     {
       "section": "Scope",
-      "description": "The returned record is a detached copy; editing it leaves the stored addition untouched.",
-      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic' });\nsetAdditionalMass(world, body, { mass: 1, centroid: [1, 0], inertia: [2] });\nconst copy = getAdditionalMass(world, body);\ncopy.centroid[0] = 4;\nconsole.log(JSON.stringify([copy.centroid, getAdditionalMass(world, body).centroid]));",
-      "output": "[[4,0],[1,0]]",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "A scalar addition reads back as a number and a full record reads back as an object.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2 });\nsetAdditionalMass(world, body, 2);\nconst scalar = getAdditionalMass(world, body);\nsetAdditionalMass(world, body, { mass: 1, inertia: [0.5] });\nconst props = getAdditionalMass(world, body);\nconsole.log(JSON.stringify([typeof scalar, typeof props]));",
-      "output": "[\"number\",\"object\"]",
-      "executed": true
+      "description": "A record comes back as a record.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nsetAdditionalMass(world, body, { mass: 2, inertia: [5] });\nconst added = getAdditionalMass(world, body);\nassert.deepEqual(added, { mass: 2, inertia: [5] });\nconsole.log(added);",
+      "executed": true,
+      "output": "{\"mass\":2,\"inertia\":[5]}"
     },
     {
       "section": "Properties and Relations",
-      "description": "The addition joins the collider mass: a 1 kg disc at x = -1 plus 1 kg at centroid (1, 0) with inertia 2 kg m^2 gives mass 2 kg, mass frame at x = 0 and principal inertia 4.5 kg m^2.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic' });\naddCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 / Math.PI, offset: [-1, 0] });\nsetAdditionalMass(world, body, { mass: 1, centroid: [1, 0], inertia: [2] });\nconsole.log(getMass(world, body).toFixed(6));\nconsole.log(getBodyMassFrame(world, body).position[0].toFixed(6));\nconsole.log(getBodyMassProperties(world, body).principalInertia[0].toFixed(6));\nsetAdditionalMass(world, body, 0);\nconsole.log(getAdditionalMass(world, body));",
-      "output": "2.000000\n0.000000\n4.500000\n0",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "A snapshot carries the addition: clearing it and then restoring the checkpoint puts the record back.",
-      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic' });\nsetAdditionalMass(world, body, { mass: 1, centroid: [1, 0], inertia: [2] });\nconst st = snapshot(world);\nsetAdditionalMass(world, body, 0);\nrestore(world, st);\nconsole.log(JSON.stringify(getAdditionalMass(world, body)));",
-      "output": "{\"mass\":1,\"inertia\":[2],\"centroid\":[1,0]}",
-      "executed": true
+      "description": "The total mass is the collider mass plus the addition: 1 + 3 = 4 kg.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\naddCollider(world, body, { shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 1 });\nsetAdditionalMass(world, body, 3);\nconst values = [getAdditionalMass(world, body), getMass(world, body)];\nassert.deepEqual(values, [3, 4]);\nconsole.log(values);",
+      "executed": true,
+      "output": "[3,4]"
     },
     {
       "section": "Possible Issues",
-      "description": "Reading a static body always gives 0, and writing an addition to it throws; only dynamic bodies can hold an addition.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nconsole.log(getAdditionalMass(world, body));\ntry {\n  setAdditionalMass(world, body, 1);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
-      "output": "0\nRangeError: expected dynamic body",
-      "executed": true
+      "description": "The mass of the body descriptor is not an addition. The result is 0 for a body of 5 kg.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 5 });\nconst added = getAdditionalMass(world, body);\nassert.equal(added, 0);\nconsole.log(added);",
+      "executed": true,
+      "output": "0"
     },
     {
       "section": "Possible Issues",
-      "description": "After removeBody the handle is stale and the read throws a RangeError.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2 });\nsetAdditionalMass(world, body, 0.5);\nremoveBody(world, body);\ntry {\n  getAdditionalMass(world, body);\n} catch (e) {\n  console.log(e.name);\n}",
-      "output": "RangeError",
-      "executed": true
+      "description": "A body handle carries no world identity. A handle from world `a` reads the 7 kg of the unrelated first body of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'dynamic' });\nconst other = addBody(b, { type: 'dynamic' });\nsetAdditionalMass(b, other, 7);\nconst added = getAdditionalMass(b, fromA);\nassert.equal(added, 7);\nconsole.log(added);",
+      "executed": true,
+      "output": "7"
     }
   ],
-  "seeAlsoText": "See [`setAdditionalMass`](setAdditionalMass.md) for writing and clearing the addition, [`getMass`](getMass.md), [`getBodyMassProperties`](getBodyMassProperties.md) and [`getBodyMassFrame`](getBodyMassFrame.md) for the aggregate mass that includes it, and [`snapshot`](snapshot.md) for checkpoints that carry it.",
-  "seeAlso": ["setAdditionalMass", "getMass", "getBodyMassProperties", "getBodyMassFrame", "snapshot"]
+  "seeAlsoText": "See [`setAdditionalMass`](setAdditionalMass.md) to change the value, [`getMass`](getMass.md) for the total, and [`getBodyMassProperties`](getBodyMassProperties.md).",
+  "seeAlso": [
+    "setAdditionalMass",
+    "getMass",
+    "getBodyMassProperties"
+  ]
 }

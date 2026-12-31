@@ -14,7 +14,7 @@
 updateRayVehicle(world, car, dt, filter?)
 ```
 
-`updateRayVehicle(world, car, dt, filter?)` casts one suspension ray per wheel from the chassis, applies the suspension and tyre impulses to the chassis velocity before the next step, advances each wheel's rolling angle, and returns one `RayVehicleContact` per wheel in wheel order.
+`updateRayVehicle(world, car, dt, filter?)` casts the wheel rays, applies the suspension, drive, brake and side impulses to the chassis, and returns one contact record for each wheel. Call it before each `step` with the same `dt`.
 
 ## Import
 
@@ -24,15 +24,15 @@ import { updateRayVehicle } from '@danielsimonjr/physjs';
 
 ## Details
 
-- Call this every frame before `step` on a controller built by `createRayVehicle`. It reads no stored pose of its own: each ray starts at the wheel anchor transformed to world space, points along the suspension direction, and has distance `radius + restLength` metres. The chassis itself is excluded by `excludeBody`, so `filter` accepts only the remaining `QueryFilter` fields (`flags`, `excludeCollider`, `excludeSensors`, `groups`, `types`, `predicate`).
-- On a hit, suspension compression is `depth = travel - hit.distance` clamped to `maxTravel` in metres and contact `length` is `restLength - depth`. The normal component is `suspensionForce = max(0, mass * (stiffness * depth * factor - damping * rate))` in newtons, where `factor` scales the spring and velocity demand by `1 / (-dot(normal, down))` for oblique rays, `rate` is the chassis approach speed along the contact normal (0 when the cosine is at most 0.1), and `damping` is `compression` when closing (`rate < 0`) and `relaxation` when opening. `stiffness`, `compression` and `relaxation` act per unit chassis mass, so the same wheel options carry double load on a double-mass chassis.
-- `normalImpulse = min(maxForce, suspensionForce) * dt` is applied along the contact normal and is capped by `maxForce` (N s with dt in seconds). `suspensionForce` in the returned contact stays uncapped.
-- Tyre impulses are also N s: an engine wheel produces `forwardImpulse = engineForce * dt`; when `engineForce` is 0 and `brake` is positive, braking solves the relative velocity along the contact forward direction with the combined longitudinal effective mass of chassis and struck body, divides the demand across all hit wheels, and clamps the result to `-brake` to `+brake`. The side impulse solves the relative lateral velocity with the combined lateral effective mass and coefficient `sideStiffness` (factor -0.2). Both impulses are rescaled together to satisfy the friction ellipse `hypot(forwardImpulse / 2, sideImpulse) <= suspensionForce * dt * frictionSlip`.
-- Impulses are applied as `impulse = direction * magnitude` at the contact arm using the chassis effective mass matrix, so a drive impulse also spins the chassis about its inertia. All velocity changes are staged in a copy: they are committed to the world with `setLinearVelocity` and `setAngularVelocity` only when at least one impulse was applied, and only after every query, impulse and wheel angle is finite.
-- `car.speed` is the signed magnitude in m/s of the pre-update chassis velocity: `length(v)` negated when the velocity points against the chassis forward axis.
-- The rolling angle advances by `delta = dot(velocity at the hard point, forward) * dt / radius` in radians on a hit; on a miss the wheel carries `0.99 * delta` from the previous frame through `deltaRotation`, so a lifted wheel keeps spinning instead of stopping. The accumulated angle is stored on `car.wheels[i].rotation` and repeated in contact `rotation`.
-- With the `rapier` convention, hits at distance 0 recover the struck surface's back normal by inverse ray without consulting other colliders or calling the filter predicate twice, velocity commits use the stored columns plus the axis-lock constraint pass, and the chassis wakes only when some wheel has positive `engineForce` (suspension and friction can still change stored velocity while asleep).
-- The update is all-or-nothing: `dt` that is not a finite number > 0 (`RangeError: vehicle step must be a finite number > 0; got ...`), a chassis that is not dynamic in a 3-D world, a disabled chassis (`RangeError: disabled vehicle chassis`), a filter predicate that throws, or a non-finite result (`RangeError: wheel response overflow` / `vehicle velocity overflow`) leaves the controller state and the world exactly as they were.
+- Each ray starts at the wheel anchor and has the length `radius + restLength`. The chassis is excluded from the rays. `filter` can exclude more colliders. Sensors are hit unless the filter excludes them.
+- The suspension force is `mass * (stiffness * depth - damping * speed)` when the ray is along the road normal, and not less than 0. The impulse is that force times `dt`, with the force limited to `maxForce`.
+- The side impulse reduces the side slip. The forward impulse comes from `engineForce * dt`, or from the brake when the engine force is 0.
+- The tyre impulses of a wheel are limited together: `hypot(0.5 * forward, side)` is not greater than `frictionSlip * suspensionForce * dt`. A forward impulse without a side impulse can thus reach twice that value.
+- The velocity of the chassis changes at the call. The road gets no reaction impulse, also when it is a dynamic body.
+- A contact has `hardPoint`, `point`, `normal`, `hit` (only when the ray hit), `length`, `suspensionForce` (N, without the limit), the three impulses (N s) and the rolling angle `rotation` (rad).
+- A wheel in the air continues to roll. Its rolling increment decreases by 1 % in each update.
+- The chassis must be an enabled dynamic body of a 3-D world, and `dt` must be positive. If not, the call throws a `RangeError`. The chassis and the wheels do not change after an error.
+- The controller stores the chassis handle, which holds no world identity. With another world, `updateRayVehicle` can drive an unrelated dynamic body that has the same handle.
 
 ### TypeScript signatures
 
@@ -45,257 +45,158 @@ function updateRayVehicle(world: World, car: RayVehicle, dt: number, filter?: Om
 Additional imports for these examples
 
 ```ts
-import { addBody, addCollider, checksum, createRayVehicle, createWorld, getLinearVelocity, getRayVehicleState, QueryFilterFlags, setBodyEnabled, updateRayVehicle } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addCollider, createRayVehicle, createWorld, getLinearVelocity, getPosition, setPosition, setRayVehicleWheel, step, updateRayVehicle } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Settle one wheel on a box floor and read the contact record.
+One wheel with a depth of 0.1 m and a stiffness of 100 on 1 kg. The suspension force is 10 N.
 
 **In[1]:=**
 ```ts
-const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });
-const ground = addBody(world, { type: 'static', position: [0, -0.25, 0] });
-addCollider(world, ground, { shape: { type: 'box', halfExtents: [40, 0.25, 40] }, density: 1, contributesMass: false });
-const chassis = addBody(world, { type: 'dynamic', mass: 100, inertia: [30, 30, 30], position: [0, 0.62, 0] });
-const car = createRayVehicle(world, chassis, {
-  forwardAxis: 2,
-  wheels: [{ anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 }],
-});
-const r = updateRayVehicle(world, car, 0.02)[0];
-console.log(JSON.stringify({
-  length: +r.length.toFixed(4),
-  force: +r.suspensionForce.toFixed(4),
-  impulse: +r.normalImpulse.toFixed(4),
-  rotation: +r.rotation.toFixed(4),
-  hit: r.hit !== undefined,
-}));
+const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+const road = addBody(world, { type: 'static', position: [0, -0.5, 0] });
+addCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });
+const chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });
+addCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });
+const wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };
+const car = createRayVehicle(world, chassis, { wheels: [wheel] });
+const [contact] = updateRayVehicle(world, car, 1 / 60);
+assert.ok(Math.abs(contact.suspensionForce - 10) < 1e-6);
+assert.ok(Math.abs(contact.length - 0.7) < 1e-9);
+console.log(contact.suspensionForce.toFixed(4), contact.length.toFixed(4));
 ```
 **Out[1]=**
 ```text
-{"length":0.32,"force":105.84,"impulse":2.1168,"rotation":0,"hit":true}
-```
-
-Rolling wheel: the contact reports the cast geometry in world space and the angle advanced in one frame.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });
-const ground = addBody(world, { type: 'static', position: [0, -0.25, 0] });
-addCollider(world, ground, { shape: { type: 'box', halfExtents: [40, 0.25, 40] }, density: 1, contributesMass: false });
-const chassis = addBody(world, {
-  type: 'dynamic',
-  mass: 100,
-  inertia: [30, 30, 30],
-  position: [0, 0.7, 0],
-  linearVelocity: [0, 0, 1],
-});
-const car = createRayVehicle(world, chassis, {
-  forwardAxis: 2,
-  wheels: [{ anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 }],
-});
-const r = updateRayVehicle(world, car, 0.02)[0];
-console.log(JSON.stringify({
-  speed: car.speed,
-  hardPoint: r.hardPoint.map((x) => +x.toFixed(2)),
-  point: r.point.map((x) => +x.toFixed(2)),
-  normal: r.normal.map((x) => +x.toFixed(2)),
-  rotation: +r.rotation.toFixed(4),
-}));
-```
-**Out[2]=**
-```text
-{"speed":1,"hardPoint":[0,0.7,0],"point":[0,0,0],"normal":[0,1,0],"rotation":0.0667}
+10.0000 0.7000
 ```
 
 ### Scope
 
-The step length must be a finite number > 0 and the chassis must still be enabled.
+Drive the vehicle. An engine force of 6 N for one update of 1/60 s gives 0.1 m/s along x.
+
+**In[2]:=**
+```ts
+const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+const road = addBody(world, { type: 'static', position: [0, -0.5, 0] });
+addCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });
+const chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });
+addCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });
+const wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };
+const car = createRayVehicle(world, chassis, { wheels: [wheel] });
+setRayVehicleWheel(car, 0, { engineForce: 6 });
+updateRayVehicle(world, car, 1 / 60);
+const vx = getLinearVelocity(world, chassis)[0];
+assert.ok(Math.abs(vx - 0.1) < 1e-9);
+console.log(vx.toFixed(6));
+```
+**Out[2]=**
+```text
+0.100000
+```
+
+A wheel that does not reach the road has no `hit` and a force of 0 N.
 
 **In[3]:=**
 ```ts
-const attempt = (fn) => {
-  try {
-    fn();
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-const world = createWorld({ dims: 3 });
-const chassis = addBody(world, { type: 'dynamic', mass: 100, inertia: [30, 30, 30] });
-const car = createRayVehicle(world, chassis);
-attempt(() => updateRayVehicle(world, car, 0));
-attempt(() => updateRayVehicle(world, car, NaN));
-attempt(() => updateRayVehicle(world, car, Infinity));
-setBodyEnabled(world, chassis, false);
-attempt(() => updateRayVehicle(world, car, 0.02));
+const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+const road = addBody(world, { type: 'static', position: [0, -0.5, 0] });
+addCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });
+const chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });
+addCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });
+const wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };
+const car = createRayVehicle(world, chassis, { wheels: [wheel] });
+setPosition(world, chassis, [0, 5, 0]);
+const [contact] = updateRayVehicle(world, car, 1 / 60);
+assert.equal('hit' in contact, false);
+assert.equal(contact.suspensionForce, 0);
+console.log('hit' in contact, contact.suspensionForce);
 ```
 **Out[3]=**
 ```text
-RangeError: vehicle step must be a finite number > 0; got 0
-RangeError: vehicle step must be a finite number > 0; got NaN
-RangeError: vehicle step must be a finite number > 0; got Infinity
-RangeError: disabled vehicle chassis
-```
-
-A filter predicate that throws mid-update aborts the whole update: no velocity is committed and the controller keeps its state.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const ground = addBody(world, { type: 'static', position: [0, -0.25, 0] });
-addCollider(world, ground, { shape: { type: 'box', halfExtents: [40, 0.25, 40] }, density: 1, contributesMass: false });
-const chassis = addBody(world, { type: 'dynamic', mass: 100, inertia: [30, 30, 30], position: [0, 0.7, 0] });
-const geo = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 };
-const car = createRayVehicle(world, chassis, { forwardAxis: 2, wheels: [geo, { ...geo, anchor: [0.3, 0, 0] }] });
-const saved = getRayVehicleState(car);
-const before = checksum(world);
-let calls = 0;
-try {
-  updateRayVehicle(world, car, 0.02, {
-    predicate() {
-      if (++calls === 2) throw Error('second cast');
-      return true;
-    },
-  });
-} catch (e) {
-  console.log(e.message);
-}
-console.log(JSON.stringify({
-  calls,
-  speed: car.speed,
-  rotation: car.wheels[0].rotation,
-  untouched:
-    JSON.stringify(getRayVehicleState(car)) === JSON.stringify(saved) && checksum(world) === before,
-}));
-```
-**Out[4]=**
-```text
-second cast
-{"calls":2,"speed":0,"rotation":0,"untouched":true}
+false 0
 ```
 
 ### Properties and Relations
 
-Drive turns into a forwardImpulse of engineForce * dt applied at the contact, which spins the wheel and moves the chassis along its forward axis.
+The suspension of 10 N carries the weight of 1 kg at 10 m/s^2. After the update and one step, the vertical speed is 0 m/s.
 
-**In[5]:=**
+**In[4]:=**
 ```ts
-const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });
-const ground = addBody(world, { type: 'static', position: [0, -0.25, 0] });
-addCollider(world, ground, { shape: { type: 'box', halfExtents: [40, 0.25, 40] }, density: 1, contributesMass: false });
-const chassis = addBody(world, { type: 'dynamic', mass: 100, inertia: [30, 30, 30], position: [0, 0.62, 0] });
-const car = createRayVehicle(world, chassis, {
-  forwardAxis: 2,
-  wheels: [{ anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3, engineForce: 900 }],
-});
-const r = updateRayVehicle(world, car, 0.02)[0];
-const v = getLinearVelocity(world, chassis);
-console.log(JSON.stringify({
-  forwardImpulse: +r.forwardImpulse.toFixed(3),
-  speed: car.speed,
-  vz: +v[2].toFixed(2),
-  vy: +v[1].toFixed(4),
-}));
+const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+const road = addBody(world, { type: 'static', position: [0, -0.5, 0] });
+addCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });
+const chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });
+addCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });
+const wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };
+const car = createRayVehicle(world, chassis, { wheels: [wheel] });
+updateRayVehicle(world, car, 1 / 60);
+step(world, 1 / 60);
+const vy = Math.abs(getLinearVelocity(world, chassis)[1]);
+assert.ok(vy < 1e-9);
+console.log(vy.toFixed(6));
 ```
-**Out[5]=**
+**Out[4]=**
 ```text
-{"forwardImpulse":18,"speed":0,"vz":0.18,"vy":0.0212}
-```
-
-An airborne miss carries 0.99 of the last rolling increment, so the wheel keeps turning while the suspension force drops to 0.
-
-**In[6]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const ground = addBody(world, { type: 'static', position: [0, -0.25, 0] });
-addCollider(world, ground, { shape: { type: 'box', halfExtents: [40, 0.25, 40] }, density: 1, contributesMass: false });
-const chassis = addBody(world, {
-  type: 'dynamic',
-  mass: 100,
-  inertia: [30, 30, 30],
-  position: [0, 0.7, 0],
-  linearVelocity: [0, 0, 1],
-});
-const car = createRayVehicle(world, chassis, {
-  forwardAxis: 2,
-  wheels: [{ anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 }],
-});
-const onRoad = updateRayVehicle(world, car, 0.02)[0];
-const inAir = updateRayVehicle(world, car, 0.02, { flags: QueryFilterFlags.EXCLUDE_FIXED })[0];
-console.log(JSON.stringify({
-  hit: onRoad.hit !== undefined,
-  length: +onRoad.length.toFixed(2),
-  force: +onRoad.suspensionForce.toFixed(2),
-  rotation: +onRoad.rotation.toFixed(4),
-  airHit: inAir.hit !== undefined,
-  airForce: inAir.suspensionForce,
-  airRotation: +inAir.rotation.toFixed(4),
-}));
-```
-**Out[6]=**
-```text
-{"hit":true,"length":0.4,"force":58.8,"rotation":0.0667,"airHit":false,"airForce":0,"airRotation":0.1327}
+0.000000
 ```
 
 ### Possible Issues
 
-maxForce caps the applied impulse without telling the contact: suspensionForce stays uncapped while normalImpulse is clamped, and a low frictionSlip starves the drive.
+The function does not step the world. The velocity changes, but the height stays 1 m until `step`.
 
-**In[7]:=**
+**In[5]:=**
 ```ts
-const geo = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 };
-const rig = (wheel) => {
-  const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });
-  const ground = addBody(world, { type: 'static', position: [0, -0.25, 0] });
-  addCollider(world, ground, { shape: { type: 'box', halfExtents: [40, 0.25, 40] }, density: 1, contributesMass: false });
-  const chassis = addBody(world, { type: 'dynamic', mass: 100, inertia: [30, 30, 30], position: [0, 0.62, 0] });
-  return { world, car: createRayVehicle(world, chassis, { forwardAxis: 2, wheels: [wheel] }) };
-};
-const hard = rig({ ...geo, maxForce: 50 });
-const soft = rig({ ...geo, engineForce: 900, frictionSlip: 0.1 });
-const h = updateRayVehicle(hard.world, hard.car, 0.02)[0];
-const s = updateRayVehicle(soft.world, soft.car, 0.02)[0];
-console.log(JSON.stringify({
-  spring: +h.suspensionForce.toFixed(2),
-  cappedImpulse: h.normalImpulse,
-  drive: +s.forwardImpulse.toFixed(4),
-}));
+const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+const road = addBody(world, { type: 'static', position: [0, -0.5, 0] });
+addCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });
+const chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });
+addCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });
+const wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };
+const car = createRayVehicle(world, chassis, { wheels: [wheel] });
+updateRayVehicle(world, car, 1 / 60);
+const y = getPosition(world, chassis)[1];
+const vy = getLinearVelocity(world, chassis)[1];
+assert.equal(y, 1);
+assert.ok(Math.abs(vy - 10 / 60) < 1e-9);
+console.log(y, vy.toFixed(6));
 ```
-**Out[7]=**
+**Out[5]=**
 ```text
-{"spring":105.84,"cappedImpulse":1,"drive":0.4234}
+1 0.166667
 ```
 
-The spring and damper scale with chassis mass: identical wheel options give a twice-as-heavy chassis twice the suspension load, so wheels need retuning per chassis.
+The controller carries no world identity. With another world, it drives the unrelated second body of that world.
 
-**In[8]:=**
+**In[6]:=**
 ```ts
-const wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 };
-const rig = (mass) => {
-  const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });
-  const ground = addBody(world, { type: 'static', position: [0, -0.25, 0] });
-  addCollider(world, ground, { shape: { type: 'box', halfExtents: [40, 0.25, 40] }, density: 1, contributesMass: false });
-  const chassis = addBody(world, { type: 'dynamic', mass, inertia: [30, 30, 30], position: [0, 0.62, 0] });
-  return { world, car: createRayVehicle(world, chassis, { forwardAxis: 2, wheels: [{ ...wheel }] }) };
-};
-const a = rig(50), b = rig(100);
-const f = updateRayVehicle(a.world, a.car, 0.02)[0].suspensionForce;
-const g = updateRayVehicle(b.world, b.car, 0.02)[0].suspensionForce;
-console.log(Math.abs(g - 2 * f) < 1e-9);
-console.log(JSON.stringify([+f.toFixed(2), +g.toFixed(2)]));
+const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+const road = addBody(world, { type: 'static', position: [0, -0.5, 0] });
+addCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });
+const chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });
+addCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });
+const wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };
+const car = createRayVehicle(world, chassis, { wheels: [wheel] });
+const other = createWorld({ dims: 3, gravity: [0, 0, 0] });
+addCollider(other, addBody(other, { type: 'static', position: [0, -0.5, 0] }), { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });
+const bystander = addBody(other, { type: 'dynamic', mass: 1, position: [0, 1, 0] });
+updateRayVehicle(other, car, 1 / 60);
+const speeds = [getLinearVelocity(world, chassis)[1], getLinearVelocity(other, bystander)[1]];
+assert.equal(speeds[0], 0);
+assert.ok(Math.abs(speeds[1] - 10 / 60) < 1e-9);
+console.log(speeds.map((x) => x.toFixed(6)));
 ```
-**Out[8]=**
+**Out[6]=**
 ```text
-true
-[52.92,105.84]
+["0.000000","0.166667"]
 ```
 
 ## See Also
 
-See [`createRayVehicle`](createRayVehicle.md) for the controller this advances, [`addRayVehicleWheel`](addRayVehicleWheel.md) and [`setRayVehicleWheel`](setRayVehicleWheel.md) for the wheel set it casts, [`getRayVehicleState`](getRayVehicleState.md) and [`setRayVehicleState`](setRayVehicleState.md) for copying and restoring controller state, and [`previewRayWheel`](previewRayWheel.md) and [`applyRayWheel`](applyRayWheel.md) for the single-wheel primitives.
+See [`createRayVehicle`](createRayVehicle.md), [`setRayVehicleWheel`](setRayVehicleWheel.md) for the driver input, [`step`](../world/step.md), and [`applyRayWheel`](applyRayWheel.md) for a wheel that uses forces.
 
-[`createRayVehicle`](createRayVehicle.md) · [`addRayVehicleWheel`](addRayVehicleWheel.md) · [`setRayVehicleWheel`](setRayVehicleWheel.md) · [`getRayVehicleState`](getRayVehicleState.md) · [`setRayVehicleState`](setRayVehicleState.md) · [`previewRayWheel`](previewRayWheel.md) · [`applyRayWheel`](applyRayWheel.md)
+[`createRayVehicle`](createRayVehicle.md) · [`setRayVehicleWheel`](setRayVehicleWheel.md) · [`step`](../world/step.md) · [`applyRayWheel`](applyRayWheel.md)
 
 ## Reference
 

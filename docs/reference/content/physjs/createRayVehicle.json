@@ -1,81 +1,58 @@
 {
   "usage": "createRayVehicle(world, chassis, options?)",
-  "definition": "`createRayVehicle(world, chassis, options?)` attaches an impulse-based ray-cast vehicle controller to an existing dynamic 3-D body and returns the mutable `RayVehicle` controller with `speed` 0 and every wheel in `options.wheels` already validated.",
+  "definition": "`createRayVehicle(world, chassis, options?)` creates a vehicle controller for a dynamic body of a 3-D world. Each wheel is a suspension ray that applies impulses to the chassis.",
   "details": [
-    "The result is a plain controller object: `chassis` (the body handle), `upAxis` (default 1, the y axis), `forwardAxis` (default 0, the x axis), `speed` (0 until `updateRayVehicle` runs), and `wheels` (`RayVehicleWheel[]`) in option order. `controllerConvention` is stored only when the option supplies it; the default behaviour is the `physjs` convention with no key.",
-    "The chassis must be a `dynamic` body in a 3-D world. Violations throw `RangeError: expected a dynamic 3D chassis`. `updateRayVehicle` re-checks the constraint on every call, so a later type change or a disabled chassis fails there.",
-    "`upAxis` and `forwardAxis` must each be 0, 1 or 2 and distinct (`RangeError: expected distinct vehicle axes`); `controllerConvention` accepts only `physjs` or `rapier` (`RangeError: invalid ray vehicle convention`). The `rapier` convention changes the interior-ray normal recovery and the waking rule in `updateRayVehicle`.",
-    "Each entry of `options` and of each wheel is name-checked before use: unknown keys throw `TypeError` naming the field (`ray vehicle has no field \"...\"` / `ray wheel has no field \"...\"`), a non-array `wheels` throws `TypeError: expected ray wheels`, and every value rule is enforced on append.",
-    "Wheel geometry and coefficients come from `addRayVehicleWheel`, which appends with the same rules: `anchor` in metres in the chassis frame, `direction` and `axle` normalized (zero, non-finite or parallel axes throw `RangeError: invalid wheel axes`), `restLength` in metres (>= 0), `radius` in metres (> 0), `maxTravel` 5 (m), `stiffness` 5.88, `compression` 0.83, `relaxation` 0.88, `maxForce` 6000 (N), `frictionSlip` 10.5, `sideStiffness` 1, `steering` 0 (rad, about the negative suspension direction), `engineForce` 0 (N) and `brake` 0 (N s impulse limit per update). `stiffness`, `compression` and `relaxation` act per unit chassis mass in the suspension law, so the default spring carries 5.88 * chassis mass N before geometry scaling.",
-    "Creation touches the world only to read the body type: no rays are cast, no velocity is written, and no wheel has rotated. `updateRayVehicle(world, car, dt)` performs the per-wheel ray casts and applies the suspension and tyre impulses before the next `step`.",
-    "`getRayVehicleState(car)` copies the controller state without the chassis handle and `setRayVehicleState(car, state)` restores it on the existing chassis, so one state can seed many controllers."
+    "`options.wheels` is a list of wheel settings, as for `addRayVehicleWheel`. You can also add wheels later.",
+    "`upAxis` and `forwardAxis` are the chassis axes 0, 1 or 2 for x, y and z. The defaults are 1 (y up) and 0 (x forward). They must be different.",
+    "`controllerConvention: \"rapier\"` uses the ray normals and the wake rules of Rapier. The default is `\"physjs\"`.",
+    "The controller is a plain object with `chassis`, `upAxis`, `forwardAxis`, `speed`, `wheels` and, when it was set, `controllerConvention`. It is not part of the world, so `snapshot` does not save it. Use `getRayVehicleState`.",
+    "The function does not change the world. The wheels carry and drive the chassis only when you call `updateRayVehicle` before each step.",
+    "A body that is not dynamic, or a 2-D world, throws a `RangeError`. An unknown option throws an error.",
+    "The controller stores the chassis handle, which holds no world identity. With another world, `updateRayVehicle` can drive an unrelated dynamic body that has the same handle."
   ],
-  "exampleImports": "import { addBody, addCollider, addRayVehicleWheel, createRayVehicle, createWorld, getRayVehicleState, setRayVehicleState, updateRayVehicle } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createRayVehicle, createWorld, getLinearVelocity, updateRayVehicle } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Attach a controller with no options and read back the default axes, speed and wheel count.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 800, position: [0, 0.6, 0] });\nconst car = createRayVehicle(world, chassis);\nconsole.log(JSON.stringify([car.chassis === chassis, car.upAxis, car.forwardAxis, car.speed, car.wheels.length]));",
-      "output": "[true,1,0,0,0]",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "Build with wheels, append one more, and read the normalized settings and per-mass defaults of the first wheel.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 800, position: [0, 0.6, 0] });\nconst wheel = { anchor: [0.55, 0, -0.9], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 };\nconst car = createRayVehicle(world, chassis, { forwardAxis: 2, wheels: [wheel] });\nconsole.log(JSON.stringify([car.chassis === chassis, addRayVehicleWheel(car, wheel), car.wheels.length, car.speed]));\nconsole.log(JSON.stringify(car.wheels[0].options));",
-      "output": "[true,1,2,0]\n{\"anchor\":[0.55,0,-0.9],\"direction\":[0,-1,0],\"axle\":[-1,0,0],\"restLength\":0.5,\"radius\":0.3,\"maxTravel\":5,\"stiffness\":5.88,\"compression\":0.83,\"relaxation\":0.88,\"maxForce\":6000,\"frictionSlip\":10.5,\"sideStiffness\":1,\"steering\":0,\"engineForce\":0,\"brake\":0}",
-      "executed": true
+      "description": "Create a vehicle with 1 wheel.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nconst { wheels, speed } = car;\nassert.equal(wheels.length, 1);\nassert.equal(speed, 0);\nconsole.log(wheels.length, speed);",
+      "executed": true,
+      "output": "1 0"
     },
     {
       "section": "Scope",
-      "description": "Only a dynamic body in a 3-D world can carry a controller; equal axes are rejected.",
-      "input": "const attempt = (fn) => {\n  try {\n    fn();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nconst world = createWorld({ dims: 3 });\nconst chassis = addBody(world, { type: 'dynamic', mass: 100, inertia: [30, 30, 30] });\nconst kin = addBody(world, { type: 'kinematic-velocity' });\nattempt(() => createRayVehicle(world, chassis, { forwardAxis: 1 }));\nattempt(() => createRayVehicle(world, kin));\nconst flat = createWorld({ dims: 2 });\nattempt(() => createRayVehicle(flat, addBody(flat, { type: 'dynamic', mass: 1 })));",
-      "output": "RangeError: expected distinct vehicle axes\nRangeError: expected a dynamic 3D chassis\nRangeError: expected a dynamic 3D chassis",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "Unknown option and wheel fields, a non-array wheels option and a bad convention all throw before anything is built.",
-      "input": "const attempt = (fn) => {\n  try {\n    fn();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nconst world = createWorld({ dims: 3 });\nconst chassis = addBody(world, { type: 'dynamic', mass: 100, inertia: [30, 30, 30] });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 };\nattempt(() => createRayVehicle(world, chassis, { wheels: [wheel], drive: 4 }));\nattempt(() => createRayVehicle(world, chassis, { wheels: true }));\nattempt(() => createRayVehicle(world, chassis, { controllerConvention: 'bad' }));\nattempt(() => createRayVehicle(world, chassis, { wheels: [{ ...wheel, drive: 4 }] }));",
-      "output": "TypeError: ray vehicle has no field \"drive\"; known fields: upAxis, forwardAxis, wheels, controllerConvention\nTypeError: expected ray wheels\nRangeError: invalid ray vehicle convention\nTypeError: ray wheel has no field \"drive\"; known fields: anchor, direction, axle, restLength, radius, maxTravel, stiffness, compression, relaxation, maxForce, frictionSlip, sideStiffness, steering, engineForce, brake",
-      "executed": true
+      "description": "Use z as the forward axis.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { forwardAxis: 2 });\nconst axes = [car.upAxis, car.forwardAxis];\nassert.deepEqual(axes, [1, 2]);\nconsole.log(axes);",
+      "executed": true,
+      "output": "[1,2]"
     },
     {
       "section": "Properties and Relations",
-      "description": "getRayVehicleState copies the controller without the chassis, and setRayVehicleState restores it on a different one.",
-      "input": "const world = createWorld({ dims: 3 });\nconst chassis = addBody(world, { type: 'dynamic', mass: 100, inertia: [30, 30, 30] });\nconst other = addBody(world, { type: 'dynamic', mass: 10, inertia: [3, 3, 3] });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 };\nconst car = createRayVehicle(world, chassis, { forwardAxis: 2, wheels: [wheel] });\nconst state = getRayVehicleState(car);\nconst twin = createRayVehicle(world, other);\nsetRayVehicleState(twin, state);\nconsole.log(JSON.stringify(['chassis' in state, twin.upAxis, twin.forwardAxis, twin.wheels.length, twin.chassis === other]));",
-      "output": "[false,1,2,1,true]",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "updateRayVehicle casts one ray per wheel and returns one contact per wheel in the same order, with the speed recorded on the controller.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.25, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [40, 0.25, 40] }, density: 1, contributesMass: false });\nconst chassis = addBody(world, { type: 'dynamic', mass: 100, inertia: [30, 30, 30], position: [0, 0.62, 0] });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 };\nconst car = createRayVehicle(world, chassis, { forwardAxis: 2, wheels: [wheel, { ...wheel, anchor: [0, 0, 0.9] }] });\nconst contacts = updateRayVehicle(world, car, 0.02);\nconsole.log(JSON.stringify([contacts.length, contacts.every((r) => r.hit !== undefined), car.speed]));",
-      "output": "[2,true,0]",
-      "executed": true
+      "description": "The creation does not move the chassis. Only the update changes its velocity: 0 and then 10 / 60 = 0.166667 m/s upward.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nconst before = getLinearVelocity(world, chassis)[1];\nupdateRayVehicle(world, car, 1 / 60);\nconst after = getLinearVelocity(world, chassis)[1];\nassert.equal(before, 0);\nassert.ok(Math.abs(after - 10 / 60) < 1e-9);\nconsole.log(before, after.toFixed(6));",
+      "executed": true,
+      "output": "0 0.166667"
     },
     {
       "section": "Possible Issues",
-      "description": "Degenerate wheel geometry and coefficients that break their rule throw during creation.",
-      "input": "const attempt = (fn) => {\n  try {\n    fn();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nconst world = createWorld({ dims: 3 });\nconst chassis = addBody(world, { type: 'dynamic', mass: 100, inertia: [30, 30, 30] });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 };\nattempt(() => createRayVehicle(world, chassis, { wheels: [{ ...wheel, direction: [0, 0, 0] }] }));\nattempt(() => createRayVehicle(world, chassis, { wheels: [{ ...wheel, axle: [0, 1, 0] }] }));\nattempt(() => createRayVehicle(world, chassis, { wheels: [{ ...wheel, brake: -1 }] }));",
-      "output": "RangeError: invalid wheel axes\nRangeError: invalid wheel axes\nRangeError: wheel brake must be a finite number >= 0; got -1",
-      "executed": true
+      "description": "The chassis must be dynamic.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nlet message = '';\ntry {\n  createRayVehicle(world, road);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: expected a dynamic 3D chassis');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: expected a dynamic 3D chassis"
     },
     {
       "section": "Possible Issues",
-      "description": "The spring and damper scale with chassis mass: identical options give a twice-as-heavy chassis twice the suspension load, so wheels need retuning per chassis.",
-      "input": "const wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 };\nconst rig = (mass) => {\n  const world = createWorld({ dims: 3 });\n  const ground = addBody(world, { type: 'static', position: [0, -0.25, 0] });\n  addCollider(world, ground, { shape: { type: 'box', halfExtents: [40, 0.25, 40] }, density: 1, contributesMass: false });\n  const chassis = addBody(world, { type: 'dynamic', mass, inertia: [30, 30, 30], position: [0, 0.62, 0] });\n  return { world, car: createRayVehicle(world, chassis, { wheels: [wheel] }) };\n};\nconst a = rig(50), b = rig(100);\nconst f = updateRayVehicle(a.world, a.car, 0.02)[0].suspensionForce;\nconst g = updateRayVehicle(b.world, b.car, 0.02)[0].suspensionForce;\nconsole.log(Math.abs(g - 2 * f) < 1e-9, a.car.wheels[0].options.stiffness, b.car.wheels[0].options.stiffness);",
-      "output": "true 5.88 5.88",
-      "executed": true
-    },
-    {
-      "section": "Possible Issues",
-      "description": "A controller with no wheels is valid and casts nothing: updateRayVehicle returns no contacts and the chassis motion is untouched.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 100, inertia: [30, 30, 30], position: [0, 5, 0] });\nconst car = createRayVehicle(world, chassis);\nconsole.log(JSON.stringify([updateRayVehicle(world, car, 0.02).length, car.speed]));",
-      "output": "[0,0]",
-      "executed": true
+      "description": "The controller carries no world identity. Used with another world, it drives the unrelated second body of that world.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nconst other = createWorld({ dims: 3, gravity: [0, 0, 0] });\naddCollider(other, addBody(other, { type: 'static', position: [0, -0.5, 0] }), { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst bystander = addBody(other, { type: 'dynamic', mass: 1, position: [0, 1, 0] });\nupdateRayVehicle(other, car, 1 / 60);\nconst vy = getLinearVelocity(other, bystander)[1];\nassert.equal(bystander, car.chassis);\nassert.ok(Math.abs(vy - 10 / 60) < 1e-9);\nconsole.log(vy.toFixed(6));",
+      "executed": true,
+      "output": "0.166667"
     }
   ],
-  "seeAlsoText": "See [`addRayVehicleWheel`](addRayVehicleWheel.md) for appending wheels after creation, [`setRayVehicleWheel`](setRayVehicleWheel.md) for editing settings in place, [`getRayVehicleState`](getRayVehicleState.md) and [`setRayVehicleState`](setRayVehicleState.md) for copying the controller state without the chassis, and [`updateRayVehicle`](updateRayVehicle.md) for casting the rays and applying the impulses.",
-  "seeAlso": ["addRayVehicleWheel", "setRayVehicleWheel", "getRayVehicleState", "setRayVehicleState", "updateRayVehicle"]
+  "seeAlsoText": "See [`addRayVehicleWheel`](addRayVehicleWheel.md) for the wheel settings, [`updateRayVehicle`](updateRayVehicle.md) to drive it, [`getRayVehicleState`](getRayVehicleState.md) to save it, and [`applyRayWheel`](applyRayWheel.md) for a single wheel with forces.",
+  "seeAlso": [
+    "addRayVehicleWheel",
+    "updateRayVehicle",
+    "getRayVehicleState",
+    "applyRayWheel"
+  ]
 }

@@ -1,83 +1,92 @@
 {
   "usage": "pointQuery(world, point, filter?)",
-  "definition": "`pointQuery(world, point, filter?)` returns the handles of every live collider whose solid contains `point` (boundary included), in ascending collider-handle order; it reports containment through the same narrowphase gap that `findContacts` and `overlap` use, with the point entering as a radius-0 core.",
+  "definition": "`pointQuery(world, point, filter?)` returns the handles of the enabled colliders whose solid contains `point` (boundary included), in ascending collider-handle order; the point enters the narrowphase as a core of radius 0, and the test uses the same surface gap that `findContacts` and `overlap` use.",
   "details": [
-    "A collider is reported when its surface gap to the point, `separation` in metres, satisfies `separation <= 0`: positive means clear of the solid, zero sits exactly on the boundary and negative means the point is inside. The test runs over live colliders in creation order and the returned array is fresh, sorted by ascending collider handle.",
-    "`point` is a world point, read by `readWorldVector`: `[x, y, z]` in a 3-D world, `[x, y]` in a 2-D world (the plane `z = 0` of the same engine). A plain array or a typed array such as `Float64Array` both work. A value with the wrong length or a non-array value throws `TypeError: point must be an array of N numbers`, and a non-finite component throws `RangeError: point[i] must be a finite number`.",
-    "Candidates come from the `QueryFilter`: `flags` (a bitmask of `QueryFilterFlags` — `EXCLUDE_FIXED` 1, `EXCLUDE_KINEMATIC` 2, `EXCLUDE_DYNAMIC` 4, `EXCLUDE_SENSORS` 8, `EXCLUDE_SOLIDS` 16, with `ONLY_DYNAMIC` 3, `ONLY_KINEMATIC` 5 and `ONLY_FIXED` 6 as composites, validated as an integer from 0 to 0x1f or `RangeError: flags contains an invalid mask`), `excludeBody`, `excludeCollider`, `excludeSensors`, `groups`, `types` and `predicate(handle, record)`. Sensor colliders are included by default; disabled colliders and colliders on disabled bodies never count.",
-    "For a half-space collider the point counts as contained whenever `n · (point - origin) <= 0` — the closed solid side, plane included; a point strictly on the open side does not count.",
-    "Containment is exact where the arithmetic is. Spheres, circles, capsules and segments close over an analytic core, so a point exactly on those surfaces reports with separation exactly 0; a point exactly on the face of a polytope shape (box, rectangle, polygon, convex mesh) runs through GJK, so inclusion there holds only within narrowphase rounding.",
-    "The point probe bypasses the one-sided chain corner rule (`acceptChainContact`) that `overlap` applies to placed shapes: at a shared link endpoint, every collider whose solid contains the point is reported instead of settling corner ownership between adjacent one-sided segments.",
-    "Companions: `visitPointHits` streams the same sequence of `(collider, body)` hits with the visitor protocol, returning `{ visited, stopped }`; `createQueryIndex(world).pointQuery` reproduces the results but reads the index, so it needs `refresh()` after geometry edits; `projectPoint` reports the nearest point with an `inside` flag that agrees with this query; `overlap` is the same search with a placed shape in place of the point.",
-    "The call reads the scene only and mutates nothing; no `step` is needed before querying a freshly built world."
+    "A collider is reported when its surface gap to the point, `separation` in metres, satisfies `separation <= 0`: positive means clear of the solid, zero is on the boundary and negative means the point is inside. A collider whose axis-aligned bounding box does not contain the point is skipped before that test. The returned array is new on each call and is empty when nothing matches.",
+    "`point` is a world point: `[x, y, z]` in a 3-D world, `[x, y]` in a 2-D world (the plane `z = 0` of the same engine). A plain array and a typed array such as `Float64Array` are both accepted. A value that is not an array, or has the wrong length, throws `TypeError: point must be an array of N numbers`; a non-finite component throws `RangeError: point[i] must be a finite number`. The point is checked before the filter.",
+    "`filter` is a `QueryFilter`; every restriction that is set must pass. `flags` is a bitmask of `QueryFilterFlags`: `EXCLUDE_FIXED` 1, `EXCLUDE_KINEMATIC` 2, `EXCLUDE_DYNAMIC` 4, `EXCLUDE_SENSORS` 8, `EXCLUDE_SOLIDS` 16, with `ONLY_DYNAMIC` 3, `ONLY_KINEMATIC` 5 and `ONLY_FIXED` 6 as composites. A value that is not an integer from 0 to 0x1f throws `RangeError: flags contains an invalid mask`. The other fields are `excludeBody`, `excludeCollider`, `excludeSensors`, `groups`, `types` and `predicate(handle, record)`. The predicate runs before the geometry test, so it also receives colliders that do not contain the point.",
+    "Without a filter, sensor colliders are included. Disabled colliders and colliders on disabled bodies are never reported.",
+    "For a half-space collider the point is contained when `n · (point - origin) <= 0`, where `n` is the outward normal: the solid side, plane included.",
+    "The gap is computed in floating point, so a point meant to be exactly on a surface can fall on either side when the shape is rotated or its coordinates are not exact. In a 2-D world a planar edge test gives the gap. In a 3-D world spheres and capsules use closest points on their cores, and the other finite shapes use GJK, which treats cores within 1e-9 m as touching.",
+    "Segments and plain triangles have no thickness. `triangleMesh` builds one flat triangle collider per face, so a point in the space that a closed mesh encloses is not reported unless it lies on a face.",
+    "The point probe skips the one-sided chain rule that `overlap` applies to placed shapes. A point on a one-sided segment is reported for either winding, and a point on the shared endpoint of two segments is tested against each segment separately.",
+    "Companions: `visitPointHits` runs the same search and passes each `(collider, body)` to a visitor, which must return a boolean; it returns `{ visited, stopped }`. `createQueryIndex(world).pointQuery` answers from a captured scene, so it needs `refresh()` to see any later change. `projectPoint` returns only the nearest collider, and by default its `inside` flag uses the same `separation <= 0` test. `overlap` searches with a placed shape in place of the point.",
+    "The call only reads the world. It uses the current body poses, so no `step` is needed before a query on a new world."
   ],
-  "exampleImports": "import { addBody, addCollider, createWorld, pointQuery, projectPoint, setBodyEnabled, setColliderEnabled, visitPointHits } from '@danielsimonjr/physjs';",
+  "exampleImports": "import { addBody, addCollider, createWorld, pointQuery, projectPoint, setBodyEnabled, setColliderEnabled, visitPointHits } from '@danielsimonjr/physjs';\nimport assert from \"node:assert/strict\";",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "A sphere and a box in a 3-D world: points inside each are reported by handle; a point clear of both is not.",
-      "input": "const world = createWorld({ dims: 3 });\nconst ball = addBody(world, { type: 'static', position: [5, 0, 0] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst block = addBody(world, { type: 'static', position: [0, 0, 5] });\naddCollider(world, block, { shape: { type: 'box', halfExtents: [2, 1, 1] }, density: 1 });\nconsole.log(JSON.stringify(pointQuery(world, [5.7, 0, 0])));\nconsole.log(JSON.stringify(pointQuery(world, [6, 0, 0])));\nconsole.log(JSON.stringify(pointQuery(world, [1, 0.5, 5.5])));\nconsole.log(JSON.stringify(pointQuery(world, [2.5, 1.5, 6.5])));",
+      "description": "A sphere and a box in a 3-D world: a point inside the sphere, a point on its surface and a point inside the box are each reported by handle; a point clear of both is not.",
+      "input": "const world = createWorld({ dims: 3 });\nconst ball = addBody(world, { type: 'static', position: [5, 0, 0] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst block = addBody(world, { type: 'static', position: [0, 0, 5] });\naddCollider(world, block, { shape: { type: 'box', halfExtents: [2, 1, 1] }, density: 1 });\nconst points = [[5.7, 0, 0], [6, 0, 0], [1, 0.5, 5.5], [2.5, 1.5, 6.5]];\nconst found = points.map((point) => pointQuery(world, point));\nassert.deepEqual(found, [[1], [1], [2], []]);\nfor (const handles of found) console.log(JSON.stringify(handles));",
       "output": "[1]\n[1]\n[2]\n[]",
       "executed": true
     },
     {
       "section": "Basic Examples",
-      "description": "In a 2-D world the point is `[x, y]`, and a point exactly 1 m from a unit circle centre sits on the boundary and reports.",
-      "input": "const world = createWorld({ dims: 2 });\nconst wall = addBody(world, { type: 'static' });\naddCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [2, 1] }, density: 1 });\nconst ball = addBody(world, { type: 'static', position: [5, 0] });\naddCollider(world, ball, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconsole.log(JSON.stringify(pointQuery(world, [1, 0.5])));\nconsole.log(JSON.stringify(pointQuery(world, [3, 0])));\nconsole.log(JSON.stringify(pointQuery(world, [5, 1])));\nconsole.log(JSON.stringify(pointQuery(world, [5, 1.2])));",
+      "description": "In a 2-D world the point is `[x, y]`, and a point exactly 1 m from the centre of a unit circle is on the boundary and is reported.",
+      "input": "const world = createWorld({ dims: 2 });\nconst wall = addBody(world, { type: 'static' });\naddCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [2, 1] }, density: 1 });\nconst ball = addBody(world, { type: 'static', position: [5, 0] });\naddCollider(world, ball, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst points = [[1, 0.5], [3, 0], [5, 1], [5, 1.2]];\nconst found = points.map((point) => pointQuery(world, point));\nassert.deepEqual(found, [[1], [], [2], []]);\nfor (const handles of found) console.log(JSON.stringify(handles));",
       "output": "[1]\n[]\n[2]\n[]",
       "executed": true
     },
     {
       "section": "Scope",
-      "description": "`visitPointHits` streams the same hits until the visitor returns false, and reports how far it got.",
-      "input": "const world = createWorld({ dims: 3 });\nconst anchor = addBody(world, { type: 'static' });\naddCollider(world, anchor, { shape: { type: 'sphere', radius: 2 }, density: 1 });\naddCollider(world, anchor, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst seen = [];\nconst visit = visitPointHits(world, [0.5, 0, 0], (collider) => {\n  seen.push(collider);\n  return true;\n});\nconsole.log(JSON.stringify(seen));\nconsole.log(JSON.stringify(visit));\nconsole.log(JSON.stringify(visitPointHits(world, [0.5, 0, 0], () => false)));\nconsole.log(JSON.stringify(visitPointHits(world, [9, 9, 9], () => false)));",
+      "description": "`visitPointHits` passes the same hits to a visitor until it returns false, and reports how far it got.",
+      "input": "const world = createWorld({ dims: 3 });\nconst anchor = addBody(world, { type: 'static' });\naddCollider(world, anchor, { shape: { type: 'sphere', radius: 2 }, density: 1 });\naddCollider(world, anchor, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst seen = [];\nconst all = visitPointHits(world, [0.5, 0, 0], (collider) => {\n  seen.push(collider);\n  return true;\n});\nconst first = visitPointHits(world, [0.5, 0, 0], () => false);\nconst none = visitPointHits(world, [9, 9, 9], () => false);\nassert.deepEqual(seen, [1, 2]);\nassert.deepEqual(seen, pointQuery(world, [0.5, 0, 0]));\nassert.deepEqual(all, { visited: 2, stopped: false });\nassert.deepEqual(first, { visited: 1, stopped: true });\nassert.deepEqual(none, { visited: 0, stopped: false });\nconsole.log(JSON.stringify(seen));\nconsole.log(JSON.stringify(all));\nconsole.log(JSON.stringify(first));\nconsole.log(JSON.stringify(none));",
       "output": "[1,2]\n{\"visited\":2,\"stopped\":false}\n{\"visited\":1,\"stopped\":true}\n{\"visited\":0,\"stopped\":false}",
       "executed": true
     },
     {
       "section": "Scope",
-      "description": "Sensors count by default; `excludeSensors` or the `EXCLUDE_SENSORS` flag (8) removes them.",
-      "input": "const world = createWorld({ dims: 3 });\nconst solid = addBody(world, { type: 'static' });\naddCollider(world, solid, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst zone = addBody(world, { type: 'static' });\naddCollider(world, zone, { shape: { type: 'sphere', radius: 1 }, density: 1, sensor: true });\nconsole.log(JSON.stringify(pointQuery(world, [0, 0, 0])));\nconsole.log(JSON.stringify(pointQuery(world, [0, 0, 0], { excludeSensors: true })));",
-      "output": "[1,2]\n[1]",
+      "description": "Sensors are included by default; `excludeSensors` or the `EXCLUDE_SENSORS` flag (8) removes them.",
+      "input": "const world = createWorld({ dims: 3 });\nconst solid = addBody(world, { type: 'static' });\naddCollider(world, solid, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst zone = addBody(world, { type: 'static' });\naddCollider(world, zone, { shape: { type: 'sphere', radius: 1 }, density: 1, sensor: true });\nconst filters = [undefined, { excludeSensors: true }, { flags: 8 }];\nconst found = filters.map((filter) => pointQuery(world, [0, 0, 0], filter));\nassert.deepEqual(found, [[1, 2], [1], [1]]);\nfor (const handles of found) console.log(JSON.stringify(handles));",
+      "output": "[1,2]\n[1]\n[1]",
       "executed": true
     },
     {
       "section": "Scope",
-      "description": "Body-type `flags` select which body classes the search sees; `EXCLUDE_FIXED` (1) drops static bodies.",
-      "input": "const world = createWorld({ dims: 3 });\nconst fixed = addBody(world, { type: 'static' });\naddCollider(world, fixed, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst moving = addBody(world, { type: 'dynamic', mass: 1 });\naddCollider(world, moving, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconsole.log(JSON.stringify(pointQuery(world, [0, 0, 0])));\nconsole.log(JSON.stringify(pointQuery(world, [0, 0, 0], { flags: 1 })));",
+      "description": "Body-type `flags` select which body types the search sees; `EXCLUDE_FIXED` (1) drops the colliders of static bodies.",
+      "input": "const world = createWorld({ dims: 3 });\nconst fixed = addBody(world, { type: 'static' });\naddCollider(world, fixed, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst moving = addBody(world, { type: 'dynamic', mass: 1 });\naddCollider(world, moving, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst everything = pointQuery(world, [0, 0, 0]);\nconst notFixed = pointQuery(world, [0, 0, 0], { flags: 1 });\nassert.deepEqual(everything, [1, 2]);\nassert.deepEqual(notFixed, [2]);\nconsole.log(JSON.stringify(everything));\nconsole.log(JSON.stringify(notFixed));",
       "output": "[1,2]\n[2]",
       "executed": true
     },
     {
       "section": "Properties and Relations",
-      "description": "`projectPoint` agrees: an interior point has `distance` 0 and `inside` true, and an exterior point keeps the same distance and outward normal the containment test used.",
-      "input": "const world = createWorld({ dims: 3 });\nconst anchor = addBody(world, { type: 'static' });\naddCollider(world, anchor, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconsole.log(JSON.stringify(projectPoint(world, [0.5, 0, 0])));\nconsole.log(JSON.stringify(projectPoint(world, [1.5, 0, 0])));",
+      "description": "`projectPoint` agrees with this query: an interior point is reported and projects with `distance` 0 and `inside` true; an exterior point is not reported and projects to the surface with its distance and outward normal.",
+      "input": "const world = createWorld({ dims: 3 });\nconst anchor = addBody(world, { type: 'static' });\naddCollider(world, anchor, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst within = projectPoint(world, [0.5, 0, 0]);\nconst outside = projectPoint(world, [1.5, 0, 0]);\nassert.deepEqual(pointQuery(world, [0.5, 0, 0]), [1]);\nassert.deepEqual(pointQuery(world, [1.5, 0, 0]), []);\nassert.equal(within.inside, true);\nassert.equal(within.distance, 0);\nassert.deepEqual(within.point, [0.5, 0, 0]);\nassert.deepEqual(within.normal, [0, 0, 0]);\nassert.equal(outside.inside, false);\nassert.equal(outside.distance, 0.5);\nfor (const v of [outside.point, outside.normal]) {\n  v.forEach((x, k) => assert.ok(Math.abs(x - [1, 0, 0][k]) < 1e-12));\n}\nfor (const hit of [within, outside]) {\n  assert.equal(hit.collider, 1);\n  assert.equal(hit.body, 0);\n  console.log(JSON.stringify(hit));\n}",
       "output": "{\"collider\":1,\"body\":0,\"distance\":0,\"inside\":true,\"point\":[0.5,0,0],\"normal\":[0,0,0]}\n{\"collider\":1,\"body\":0,\"distance\":0.5,\"inside\":false,\"point\":[1,0,0],\"normal\":[1,0,0]}",
       "executed": true
     },
     {
       "section": "Properties and Relations",
-      "description": "Disabling the owning body or the collider itself removes it from the search; re-enabling restores it.",
-      "input": "const world = createWorld({ dims: 3 });\nconst holder = addBody(world, { type: 'static' });\nconst hit = addCollider(world, holder, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconsole.log(JSON.stringify(pointQuery(world, [0, 0, 0])));\nsetBodyEnabled(world, holder, false);\nconsole.log(JSON.stringify(pointQuery(world, [0, 0, 0])));\nsetBodyEnabled(world, holder, true);\nsetColliderEnabled(world, hit, false);\nconsole.log(JSON.stringify(pointQuery(world, [0, 0, 0])));",
-      "output": "[1]\n[]\n[]",
+      "description": "Disabling the owning body or the collider itself removes the collider from the search; enabling it again restores it.",
+      "input": "const world = createWorld({ dims: 3 });\nconst holder = addBody(world, { type: 'static' });\nconst hit = addCollider(world, holder, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst found = [pointQuery(world, [0, 0, 0])];\nsetBodyEnabled(world, holder, false);\nfound.push(pointQuery(world, [0, 0, 0]));\nsetBodyEnabled(world, holder, true);\nfound.push(pointQuery(world, [0, 0, 0]));\nsetColliderEnabled(world, hit, false);\nfound.push(pointQuery(world, [0, 0, 0]));\nsetColliderEnabled(world, hit, true);\nfound.push(pointQuery(world, [0, 0, 0]));\nassert.deepEqual(found, [[1], [], [1], [], [1]]);\nfor (const handles of found) console.log(JSON.stringify(handles));",
+      "output": "[1]\n[]\n[1]\n[]\n[1]",
       "executed": true
     },
     {
       "section": "Possible Issues",
-      "description": "A wrong point shape, a non-finite component and an out-of-range `flags` mask each throw with the offending input named.",
-      "input": "const world = createWorld({ dims: 3 });\nconst flat = createWorld({ dims: 2 });\nconst attempt = (w, point, filter) => {\n  try {\n    pointQuery(w, point, filter);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(world, [0, 0]);\nattempt(world, [0, NaN, 0]);\nattempt(world, null, { flags: 1.2 });\nattempt(world, [0, 0, 0], { flags: 1.2 });\nattempt(flat, [0, 0, 0]);",
+      "description": "A point of the wrong length, a non-finite component and an invalid `flags` mask each throw an error that names the input. When both the point and the mask are wrong, the point is reported.",
+      "input": "const world = createWorld({ dims: 3 });\nconst flat = createWorld({ dims: 2 });\nconst messages = [];\nconst attempt = (w, point, filter) => {\n  try {\n    pointQuery(w, point, filter);\n  } catch (e) {\n    messages.push(e.name + ': ' + e.message);\n  }\n};\nattempt(world, [0, 0]);\nattempt(world, [0, NaN, 0]);\nattempt(world, null, { flags: 1.2 });\nattempt(world, [0, 0, 0], { flags: 1.2 });\nattempt(flat, [0, 0, 0]);\nassert.deepEqual(messages, [\n  'TypeError: point must be an array of 3 numbers; got [0,0]',\n  'RangeError: point[1] must be a finite number; got NaN',\n  'TypeError: point must be an array of 3 numbers; got null',\n  'RangeError: flags contains an invalid mask',\n  'TypeError: point must be an array of 2 numbers; got [0,0,0]'\n]);\nfor (const message of messages) console.log(message);",
       "output": "TypeError: point must be an array of 3 numbers; got [0,0]\nRangeError: point[1] must be a finite number; got NaN\nTypeError: point must be an array of 3 numbers; got null\nRangeError: flags contains an invalid mask\nTypeError: point must be an array of 2 numbers; got [0,0,0]",
       "executed": true
     },
     {
       "section": "Possible Issues",
-      "description": "`visitPointHits` checks the visitor before the search: a non-function throws even on an empty scene.",
-      "input": "const world = createWorld({ dims: 3 });\nconst holder = addBody(world, { type: 'static' });\naddCollider(world, holder, { shape: { type: 'sphere', radius: 1 }, density: 1 });\ntry {\n  visitPointHits(world, [0, 0, 0], null);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "description": "`excludeBody` and `excludeCollider` are compared by number and are not checked. Handles carry no world identity, so a handle from another world can exclude an unrelated collider here, and a handle that names nothing is ignored.",
+      "input": "const world = createWorld({ dims: 3 });\nconst here = addBody(world, { type: 'static' });\naddCollider(world, here, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst other = createWorld({ dims: 3 });\nconst there = addBody(other, { type: 'static' });\nconst foreign = addCollider(other, there, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst plain = pointQuery(world, [0, 0, 0]);\nconst excluded = pointQuery(world, [0, 0, 0], { excludeCollider: foreign });\nconst ignored = pointQuery(world, [0, 0, 0], { excludeCollider: 99 });\nassert.deepEqual(plain, [1]);\nassert.deepEqual(excluded, []);\nassert.deepEqual(ignored, [1]);\nconsole.log(JSON.stringify(plain));\nconsole.log(JSON.stringify(excluded));\nconsole.log(JSON.stringify(ignored));",
+      "output": "[1]\n[]\n[1]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`visitPointHits` checks the visitor before the search, so a value that is not a function throws even in an empty world.",
+      "input": "const world = createWorld({ dims: 3 });\nconst empty = pointQuery(world, [0, 0, 0]);\nassert.equal(empty.length, 0);\nlet message = '';\ntry {\n  visitPointHits(world, [0, 0, 0], null);\n} catch (e) {\n  message = e.name + ': ' + e.message;\n}\nassert.equal(message, 'TypeError: visitor must be a function');\nconsole.log(message);",
       "output": "TypeError: visitor must be a function",
       "executed": true
     }
   ],
-  "seeAlsoText": "See [`visitPointHits`](visitPointHits.md) for the streaming form of this query, [`overlap`](overlap.md) for the placed-shape variant, [`projectPoint`](projectPoint.md) for the nearest point with an `inside` flag, [`queryAabb`](queryAabb.md) for the broadphase box test, and [`createQueryIndex`](createQueryIndex.md) for the indexed wrapper.",
+  "seeAlsoText": "See [`visitPointHits`](visitPointHits.md) for the visitor form of this query, [`overlap`](overlap.md) for the placed-shape variant, [`projectPoint`](projectPoint.md) for the nearest point with an `inside` flag, [`queryAabb`](queryAabb.md) for the bounding-box test, and [`createQueryIndex`](createQueryIndex.md) for queries on a captured scene.",
   "seeAlso": [
     { "name": "visitPointHits" },
     { "name": "overlap" },

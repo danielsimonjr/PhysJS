@@ -14,7 +14,7 @@
 setActiveHooks(world, handle, mask)
 ```
 
-`setActiveHooks(world, handle, mask)` sets the pair-filter subscription mask of one collider — which `ActiveHooks` decision callbacks the collider's pairs are allowed to invoke during `step` — with `undefined` clearing the subscription.
+`setActiveHooks(world, handle, mask)` subscribes a collider to the pair filter functions that `step` receives. `mask` is a bitwise OR of `ActiveHooks` values, or `undefined` to remove the subscription.
 
 ## Import
 
@@ -24,14 +24,14 @@ import { setActiveHooks } from '@danielsimonjr/physjs';
 
 ## Details
 
-- `mask` is a value of the `ActiveHooks` catalog: `NONE` (0), `FILTER_CONTACT_PAIRS` (1), `FILTER_INTERSECTION_PAIRS` (2), or `ALL` (3), combined with bitwise OR. A mask that is not an integer in 0..3 — including `NaN`, fractions and negatives — throws `RangeError` ('activeHooks contains an invalid mask').
-- For a pair of solids, if either endpoint's mask has `FILTER_CONTACT_PAIRS` (the two masks OR together) and the step receives a `filterContactPair` callback, the callback runs before the narrowphase and its return decides the pair: `null` drops the pair entirely, `SolverFlags.EMPTY` keeps the contact for transition events but skips the solver, and `SolverFlags.COMPUTE_IMPULSE` uses the normal solver rules.
-- A pair involving a sensor invokes only `filterIntersectionPair`, even when both bits are subscribed; the callback must return a boolean and `false` skips overlap detection, so no `sensorBegin` or `sensorEnd` events are produced for that pair.
-- `undefined` deletes the stored mask, so the collider's pairs are unsubscribed and the pair-filter callbacks are not called for them. Subscription is opt-in: collider records default to no mask.
-- A different mask wakes the collider's body and the bodies of existing touching partners, then clears this collider's cached contact impulses and manifolds, so every pair decision is reconsidered at the next step. A call with the current mask is a no-op: nothing is stored and no body is woken.
-- A subscribed pair still resolves through the normal solver rules when the step is called without the `hooks` argument, because the fallback for an omitted callback is `SolverFlags.COMPUTE_IMPULSE`. Subscribed pairs consult the callback at every step, including steps that reuse a cached contact manifold.
-- The numeric mask on the record is readable with `getCollider(world, handle).activeHooks`, and the same field can be seeded at construction through the `activeHooks` option of `addCollider` descriptors.
-- Errors: a handle that is not live throws `RangeError` ('collider handle N is not live in this world'); the packed collider of a voxel grid rejects edits with `RangeError` ('edit the parent voxel grid instead of its packed collider'). At step time a badly shaped callback return throws `TypeError` (`filterContactPair` must return `null` or a `SolverFlags` value; `filterIntersectionPair` must return a boolean).
+- `FILTER_CONTACT_PAIRS` (1) calls `filterContactPair` for solid pairs. `FILTER_INTERSECTION_PAIRS` (2) calls `filterIntersectionPair` for pairs with a sensor. `ALL` is 3.
+- A pair is filtered when at least one of its two colliders has the flag. The default is no call.
+- `filterContactPair` returns `null` to drop the pair, `SolverFlags.EMPTY` to keep events without an impulse, or `SolverFlags.COMPUTE_IMPULSE` for a normal contact.
+- The functions are an argument of `step`. The mask is part of the collider record.
+- A change on a solid, enabled collider wakes its body, and the bodies in contact with it when the solver groups accept the pair. A sensor or a disabled collider wakes no body.
+- An unknown bit throws a `RangeError`. A call with the current value does nothing.
+- A packed collider of a voxel grid throws a `RangeError`. Change the grid instead.
+- A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -44,214 +44,133 @@ function setActiveHooks(world: World, handle: ColliderHandle, mask: number | und
 Additional imports for these examples
 
 ```ts
-import { ActiveHooks, SolverFlags, addBody, addCollider, createWorld, drainEvents, getCollider, isSleeping, removeCollider, setActiveHooks, sleepBody, step } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { ActiveHooks, addBody, addCollider, createWorld, drainEvents, getCollider, getLinearVelocity, setActiveHooks, SolverFlags, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Without a subscription the hook is ignored; after subscribing the callback decides the pair, and a `null` decision drops it.
+A filter drops the pair of a ball and a wall. The ball passes at 5 m/s.
 
 **In[1]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const left = addBody(world, { type: 'static' });
-const right = addBody(world, { type: 'dynamic', position: [0.999, 0] });
-const a = addCollider(world, left, { density: 1, shape: { type: 'circle', radius: 0.5 } });
-const b = addCollider(world, right, { density: 1, shape: { type: 'circle', radius: 0.5 } });
-let calls = 0;
-step(world, 0.001, { filterContactPair: () => { calls++; return SolverFlags.COMPUTE_IMPULSE; } });
-console.log(JSON.stringify(drainEvents(world).map((e) => e.type)), calls, world.solver.touching.size);
-setActiveHooks(world, b, ActiveHooks.FILTER_CONTACT_PAIRS);
-step(world, 0.001, { filterContactPair: () => { calls++; return null; } });
-console.log(JSON.stringify(drainEvents(world).map((e) => e.type)), calls, world.solver.touching.size);
+const wall = addBody(world, { type: 'static', position: [2, 0] });
+const wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });
+const ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });
+const ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
+setActiveHooks(world, ballShape, ActiveHooks.FILTER_CONTACT_PAIRS);
+const hooks = { filterContactPair: () => null };
+for (let i = 0; i < 30; i++) step(world, 1 / 60, hooks);
+const v = getLinearVelocity(world, ball);
+assert.deepEqual(v, [5, 0]);
+console.log(v);
 ```
 **Out[1]=**
 ```text
-["contactBegin"] 0 1
-["contactEnd"] 1 0
-```
-
-A `SolverFlags.EMPTY` decision keeps the contact for events without solver response: the pair still begins and counts as touching.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const left = addBody(world, { type: 'static' });
-const right = addBody(world, { type: 'dynamic', position: [0.999, 0, 0] });
-const a = addCollider(world, left, { density: 1, shape: { type: 'sphere', radius: 0.5 } });
-const b = addCollider(world, right, { density: 1, shape: { type: 'sphere', radius: 0.5 } });
-setActiveHooks(world, b, ActiveHooks.FILTER_CONTACT_PAIRS);
-step(world, 0.001, { filterContactPair: () => SolverFlags.EMPTY });
-console.log(JSON.stringify(drainEvents(world).map((e) => e.type)), world.solver.touching.size);
-```
-**Out[2]=**
-```text
-["contactBegin"] 1
+[5,0]
 ```
 
 ### Scope
 
-One subscribed endpoint is enough for the pair; clearing with `undefined` unsubscribes and the hook stops being called.
+`SolverFlags.EMPTY` removes the impulse and keeps the event: 1 `contactBegin`, and the speed stays 5 m/s.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const left = addBody(world, { type: 'static' });
-const right = addBody(world, { type: 'dynamic', position: [0.999, 0] });
-addCollider(world, left, { density: 1, shape: { type: 'circle', radius: 0.5 } });
-const b = addCollider(world, right, { density: 1, shape: { type: 'circle', radius: 0.5 } });
-setActiveHooks(world, b, ActiveHooks.FILTER_CONTACT_PAIRS);
-let calls = 0;
-step(world, 0.001, { filterContactPair: () => { calls++; return SolverFlags.COMPUTE_IMPULSE; } });
-console.log(calls, world.solver.touching.size);
-setActiveHooks(world, b, undefined);
-step(world, 0.001, { filterContactPair: () => { calls++; return SolverFlags.COMPUTE_IMPULSE; } });
-console.log(calls);
+const wall = addBody(world, { type: 'static', position: [2, 0] });
+const wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });
+const ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });
+const ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
+setActiveHooks(world, ballShape, ActiveHooks.FILTER_CONTACT_PAIRS);
+const hooks = { filterContactPair: () => SolverFlags.EMPTY };
+for (let i = 0; i < 10; i++) step(world, 1 / 60, hooks);
+const begins = drainEvents(world).filter((e) => e.type === 'contactBegin').length;
+const speed = getLinearVelocity(world, ball)[0];
+assert.deepEqual([begins, speed], [1, 5]);
+console.log([begins, speed]);
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-1 1
-1
-```
-
-A sensor pair consults the intersection filter only, even under `ActiveHooks.ALL`; a `false` return skips overlap detection, so no sensor events appear.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const left = addBody(world, { type: 'static' });
-const right = addBody(world, { type: 'dynamic', position: [0.999, 0] });
-const a = addCollider(world, left, { density: 1, shape: { type: 'circle', radius: 0.5 }, sensor: true });
-const b = addCollider(world, right, { density: 1, shape: { type: 'circle', radius: 0.5 } });
-setActiveHooks(world, a, ActiveHooks.ALL);
-let contacts = 0, intersections = 0;
-step(world, 0.001, {
-  filterContactPair: () => { contacts++; return SolverFlags.COMPUTE_IMPULSE; },
-  filterIntersectionPair: () => { intersections++; return false; },
-});
-console.log(contacts, intersections, JSON.stringify(drainEvents(world)));
-```
-**Out[4]=**
-```text
-0 1 []
+[1,5]
 ```
 
 ### Properties and Relations
 
-The mask is a plain number on the record: it can be seeded by the `addCollider` descriptor option, replaced here, and read back from `getCollider`.
+The filter gets the handles of the pair. Here it sees the wall and the ball.
 
-**In[5]:=**
+**In[3]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic' });
-const a = addCollider(world, body, {
-  density: 1,
-  shape: { type: 'circle', radius: 0.5 },
-  activeHooks: ActiveHooks.FILTER_CONTACT_PAIRS,
-});
-console.log(getCollider(world, a).activeHooks);
-setActiveHooks(world, a, ActiveHooks.ALL);
-console.log(getCollider(world, a).activeHooks);
-setActiveHooks(world, a, undefined);
-console.log(getCollider(world, a).activeHooks);
+const wall = addBody(world, { type: 'static', position: [2, 0] });
+const wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });
+const ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });
+const ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
+setActiveHooks(world, wallShape, ActiveHooks.ALL);
+const seen = new Set();
+const hooks = {
+  filterContactPair(colliderA, colliderB) {
+    seen.add(colliderA + ':' + colliderB);
+    return SolverFlags.COMPUTE_IMPULSE;
+  },
+};
+for (let i = 0; i < 5; i++) step(world, 1 / 60, hooks);
+const pairs = [...seen];
+assert.deepEqual(pairs, [wallShape + ':' + ballShape]);
+console.log(pairs);
 ```
-**Out[5]=**
+**Out[3]=**
 ```text
-1
-3
-undefined
-```
-
-Changing the mask wakes a sleeping body, while re-sending the current mask is a no-op that leaves it asleep.
-
-**In[6]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-const col = addCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });
-sleepBody(world, body);
-setActiveHooks(world, col, ActiveHooks.ALL);
-console.log(isSleeping(world, body));
-sleepBody(world, body);
-setActiveHooks(world, col, ActiveHooks.ALL);
-console.log(isSleeping(world, body));
-```
-**Out[6]=**
-```text
-false
-true
+["1:2"]
 ```
 
 ### Possible Issues
 
-Only masks in 0..3 are accepted; negatives, values above `ALL`, fractions and NaN throw.
+Without a subscription the filter is not called. The wall stops the ball, and the call count is 0.
 
-**In[7]:=**
+**In[4]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic' });
-const col = addCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });
-for (const mask of [-1, 4, 1.5, NaN]) {
-  try {
-    setActiveHooks(world, col, mask);
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-}
+const wall = addBody(world, { type: 'static', position: [2, 0] });
+const wallShape = addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.5, 5] }, density: 1 });
+const ball = addBody(world, { type: 'dynamic', position: [0.9, 0], linearVelocity: [5, 0] });
+const ballShape = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
+let calls = 0;
+const hooks = { filterContactPair: () => { calls++; return null; } };
+for (let i = 0; i < 30; i++) step(world, 1 / 60, hooks);
+const speed = Math.abs(getLinearVelocity(world, ball)[0]);
+assert.equal(calls, 0);
+assert.ok(speed < 1e-9);
+console.log(calls, speed.toFixed(6));
 ```
-**Out[7]=**
+**Out[4]=**
 ```text
-RangeError: activeHooks contains an invalid mask
-RangeError: activeHooks contains an invalid mask
-RangeError: activeHooks contains an invalid mask
-RangeError: activeHooks contains an invalid mask
+0 0.000000
 ```
 
-Subscribing without passing callbacks to `step` changes nothing: the pair resolves with the normal solver rules.
+A collider handle carries no world identity. A handle from world `a` sets the mask 3 on the unrelated collider of world `b`.
 
-**In[8]:=**
+**In[5]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const left = addBody(world, { type: 'static' });
-const right = addBody(world, { type: 'dynamic', position: [0.999, 0] });
-const a = addCollider(world, left, { density: 1, shape: { type: 'circle', radius: 0.5 } });
-const b = addCollider(world, right, { density: 1, shape: { type: 'circle', radius: 0.5 } });
-setActiveHooks(world, b, ActiveHooks.FILTER_CONTACT_PAIRS);
-step(world, 0.001);
-console.log(JSON.stringify(drainEvents(world).map((e) => e.type)), world.solver.touching.size);
+const a = createWorld({ dims: 2, gravity: [0, 0] });
+const b = createWorld({ dims: 2, gravity: [0, 0] });
+const ca = addCollider(a, addBody(a, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });
+const cb = addCollider(b, addBody(b, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });
+setActiveHooks(b, ca, ActiveHooks.ALL);
+const masks = [getCollider(a, ca).activeHooks, getCollider(b, cb).activeHooks];
+assert.deepEqual(masks, [undefined, 3]);
+console.log(String(masks[0]), masks[1]);
 ```
-**Out[8]=**
+**Out[5]=**
 ```text
-["contactBegin"] 1
-```
-
-A removed or never-created handle is not live; the call names the handle and stores nothing.
-
-**In[9]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic' });
-const col = addCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });
-removeCollider(world, col);
-for (const stale of [col, 99]) {
-  try {
-    setActiveHooks(world, stale, ActiveHooks.ALL);
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-}
-```
-**Out[9]=**
-```text
-RangeError: collider handle 1 is not live in this world
-RangeError: collider handle 99 is not live in this world
+undefined 3
 ```
 
 ## See Also
 
-See [`setActiveEvents`](setActiveEvents.md) for the paired event-subscription setter, [`setActiveCollisionTypes`](setActiveCollisionTypes.md) for body-type pair admission, [`setSensor`](setSensor.md) for switching a collider to intersection pairs, and [`addCollider`](addCollider.md) for seeding the mask at construction.
+See [`step`](step.md) for the hooks argument, [`setSolverGroups`](setSolverGroups.md) and [`setCollisionGroups`](setCollisionGroups.md) for static masks, and [`setActiveEvents`](setActiveEvents.md).
 
-[`setActiveEvents`](setActiveEvents.md) · [`setActiveCollisionTypes`](setActiveCollisionTypes.md) · [`setSensor`](setSensor.md) · [`addCollider`](addCollider.md) · [`getCollider`](getCollider.md)
+[`step`](step.md) · [`setSolverGroups`](setSolverGroups.md) · [`setCollisionGroups`](setCollisionGroups.md) · [`setActiveEvents`](setActiveEvents.md)
 
 ## Reference
 

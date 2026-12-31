@@ -14,7 +14,7 @@
 worldPoint(world, body, local)
 ```
 
-`worldPoint(world, body, local)` maps one point from the body-local frame of the body that the handle names into world coordinates, in metres, returning `world = R * local + position` where `R` is the body rotation; it is the inverse of [`localPoint`](localPoint.md).
+`worldPoint(world, body, local)` transforms the point `local` from the frame of `body` to world coordinates: `position + R local`. It returns a new array, in metres.
 
 ## Import
 
@@ -24,13 +24,12 @@ import { worldPoint } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The transform composes the body pose: the local offset is rotated by the body's unit quaternion and then translated by the body position, so `world = R * local + position`. A point at the local origin always maps to the body position itself. The unit throughout is the metre.
-- In a 3-D world the body rotation is the unit quaternion `[w, x, y, z]`, `local` is `[x, y, z]`, and the returned array has three components. In a 2-D world the rotation is the angle about +z, `local` is `[x, y]` on the plane z = 0, and the returned array has two components. `local` may be an array or a typed array such as `Float64Array`.
-- In 2-D the angle is about +z with the right-hand rule: a positive angle carries the +x axis toward +y, so the local point `[1, 0]` of a body at angle pi / 2 lands on world `[0, 1]` plus the body position.
-- The call is a read: it computes against the current live pose, touches no velocity, runs no step and consults no collider, so a point far outside every shape still transforms. It works on dynamic, static and kinematic bodies alike.
-- `worldPoint` and [`localPoint`](localPoint.md) are an inverse pair: `world = R * local + position` and `local = R^-1 * (world - position)`. Round trips are exact in the identity case and within floating-point rounding otherwise.
-- Checks run before any arithmetic, and the call writes nothing to the world even when it throws. The handle is checked first: throws `RangeError` naming a stale handle before the point is read. Throws `TypeError` when `local` is not an array of the right length for the world dimension and `RangeError` when a component is not a finite number; with several invalid parts the last offending index is the one named in the message.
-- Related: [`localPoint`](localPoint.md) maps world back into the body frame; joint anchors stored in body coordinates, such as a joint's `localAnchorA` / `localAnchorB`, are placed in world coordinates with this call before being handed to world-frame loads like [`applyForceAtPoint`](applyForceAtPoint.md) and [`applyImpulse`](applyImpulse.md), and [`velocityAtPoint`](velocityAtPoint.md) measures the speed of that material point in world space.
+- `R` is the orientation of the body, from its unit quaternion `[w, x, y, z]`. In a 2-D world it is the turn about +z.
+- The body frame here is the solver frame: `getPosition` and `getRotation` give its pose. For a dynamic body, its origin is the centre of mass. For a body with `massFrame: "automatic"` this frame can differ from the authored frame, which `getBodyOriginPose` returns.
+- `local` and the result have 3 components in a 3-D world and 2 components in a 2-D world.
+- The function reads the current pose and does not change the world. It accepts every body type.
+- A value of the wrong length or type throws a `TypeError`. A component that is not finite throws a `RangeError`.
+- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -43,151 +42,102 @@ function worldPoint(world: World, body: BodyHandle, local: NumericInput): number
 Additional imports for these examples
 
 ```ts
-import { addBody, applyImpulse, createWorld, getAngularVelocity, getLinearVelocity, localPoint, removeBody, velocityAtPoint, worldPoint } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, createWorld, getPosition, localPoint, worldPoint } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-A quarter turn about +z points the body x axis along world +y, so the local point [1, 0] is two metres ahead of the body position [2, 0] and one metre up.
+A turn of pi/2 about +z moves the body point `[1, 0]` to `[0, 1]` from the centre. The body is at `[5, 0]`, so the world point is `[5, 1]`.
 
 **In[1]:=**
 ```ts
 const world = createWorld({ dims: 2 });
-const body = addBody(world, { type: 'dynamic', rotation: [Math.PI / 2], position: [2, 0] });
-const round12 = (v) => Array.from(v, (x) => Math.round(x * 1e12) / 1e12);
-console.log(JSON.stringify(round12(worldPoint(world, body, [1, 0]))));
+const body = addBody(world, { type: 'dynamic', mass: 1, position: [5, 0], rotation: [Math.PI / 2] });
+const p = worldPoint(world, body, [1, 0]);
+assert.ok(Math.abs(p[0] - 5) < 1e-12 && Math.abs(p[1] - 1) < 1e-12);
+console.log(p.map((x) => x.toFixed(6)));
 ```
 **Out[1]=**
 ```text
-[2,1]
-```
-
-In 3-D with an unrotated body the transform is a plain translation of the offset.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 3 });
-const body = addBody(world, { type: 'dynamic', position: [1, 2, 3] });
-console.log(JSON.stringify(worldPoint(world, body, [4, 5, 3])));
-```
-**Out[2]=**
-```text
-[5,7,6]
+["5.000000","1.000000"]
 ```
 
 ### Scope
 
-In 3-D the rotation is the unit quaternion [w, x, y, z]; here a quarter turn about +z, cos(pi/4) on w and sin(pi/4) on z, maps the local point [1, 0, 2] onto [0, 1, 2].
+In 3-D the quaternion `[cos(pi/4), sin(pi/4), 0, 0]` is a turn of pi/2 about x. It moves `[0, 1, 0]` to `[0, 0, 1]`.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
 const world = createWorld({ dims: 3 });
-const body = addBody(world, {
-  type: 'dynamic',
-  position: [0, 0, 0],
-  rotation: [Math.cos(Math.PI / 4), 0, 0, Math.sin(Math.PI / 4)],
-});
-const round12 = (v) => Array.from(v, (x) => Math.round(x * 1e12) / 1e12);
-console.log(JSON.stringify(round12(worldPoint(world, body, [1, 0, 2]))));
+const half = Math.PI / 4;
+const body = addBody(world, { type: 'static', rotation: [Math.cos(half), Math.sin(half), 0, 0] });
+const p = worldPoint(world, body, [0, 1, 0]);
+assert.ok(Math.abs(p[0]) < 1e-12 && Math.abs(p[1]) < 1e-12 && Math.abs(p[2] - 1) < 1e-12);
+console.log(p.map((x) => Math.abs(x).toFixed(6)));
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-[0,1,2]
-```
-
-The call is a pure read of the live pose: a static body transforms just the same and every velocity component stays zero behind it.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 2 });
-const body = addBody(world, { type: 'static', position: [4, 0] });
-const worldAt = worldPoint(world, body, [1, 2]);
-const still = Array.from(world.bodies.fields.linearVelocity.slice(0, 3)).every((v) => v === 0);
-console.log(JSON.stringify([worldAt, still]));
-```
-**Out[4]=**
-```text
-[[5,2],true]
+["0.000000","0.000000","1.000000"]
 ```
 
 ### Properties and Relations
 
-[`localPoint`](localPoint.md) composed with `worldPoint` is the identity up to floating-point rounding.
+`localPoint` is the inverse. The round trip returns `[1, 2]`.
 
-**In[5]:=**
+**In[3]:=**
 ```ts
 const world = createWorld({ dims: 2 });
-const body = addBody(world, { type: 'dynamic', rotation: [Math.PI / 2], position: [2, 0] });
-const worldAt = worldPoint(world, body, [1, 0]);
-const back = localPoint(world, body, worldAt);
-const round12 = (v) => Array.from(v, (x) => Math.round(x * 1e12) / 1e12);
-console.log(JSON.stringify([round12(worldAt), round12(back)]));
+const body = addBody(world, { type: 'static', position: [3, -4], rotation: [0.7] });
+const back = localPoint(world, body, worldPoint(world, body, [1, 2]));
+assert.ok(Math.abs(back[0] - 1) < 1e-12 && Math.abs(back[1] - 2) < 1e-12);
+console.log(back.map((x) => x.toFixed(6)));
 ```
-**Out[5]=**
+**Out[3]=**
 ```text
-[[2,1],[1,0]]
+["1.000000","2.000000"]
 ```
 
-A body-local anchor placed with `worldPoint` feeds a world-frame load directly: the impulse J through that point gives v = J / m and the moment r x J / I, and the material point then moves at v + w x r.
+The body point `[0, 0]` is the body position `[3, -4]`.
 
-**In[6]:=**
+**In[4]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, {
-  type: 'dynamic',
-  mass: 2,
-  inertia: [4],
-  rotation: [Math.PI / 2],
-  position: [2, 0],
-});
-const anchor = worldPoint(world, body, [1, 0]);
-applyImpulse(world, body, [4, 0], anchor);
-const round12 = (rows) => JSON.stringify(rows.map((v) => Array.from(v, (x) => Math.round(x * 1e12) / 1e12)));
-console.log(round12([anchor, getLinearVelocity(world, body), getAngularVelocity(world, body), velocityAtPoint(world, body, anchor)]));
+const world = createWorld({ dims: 2 });
+const body = addBody(world, { type: 'static', position: [3, -4], rotation: [0.7] });
+const p = worldPoint(world, body, [0, 0]);
+assert.deepEqual(p, getPosition(world, body));
+assert.deepEqual(p, [3, -4]);
+console.log(p);
 ```
-**Out[6]=**
+**Out[4]=**
 ```text
-[[2,1],[2,0],[-1],[3,0]]
+[3,-4]
 ```
 
 ### Possible Issues
 
-Wrong type or length, non-finite components and a stale handle all throw; the handle is checked before the point is read, the last offending component index is the one named, and nothing in the world changes on a failed call.
+A handle carries no world identity. The handle from world `a` reads the unrelated body of world `b` at `[7, 7]`.
 
-**In[7]:=**
+**In[5]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const body = addBody(world, { type: 'dynamic' });
-const attempt = (local) => {
-  try {
-    worldPoint(world, body, local);
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt([1, 2, 3]);
-attempt([1, NaN]);
-attempt(1);
-removeBody(world, body);
-try {
-  worldPoint(world, body, [0, 0]);
-} catch (e) {
-  console.log(e.name);
-}
+const a = createWorld({ dims: 2 });
+const b = createWorld({ dims: 2 });
+const fromA = addBody(a, { type: 'static' });
+addBody(b, { type: 'static', position: [7, 7] });
+const p = worldPoint(b, fromA, [0, 0]);
+assert.deepEqual(p, [7, 7]);
+console.log(p);
 ```
-**Out[7]=**
+**Out[5]=**
 ```text
-TypeError: local must be an array of 2 numbers; got [1,2,3]
-RangeError: local[1] must be a finite number; got NaN
-TypeError: local must be an array of 2 numbers; got 1
-RangeError
+[7,7]
 ```
 
 ## See Also
 
-See [`localPoint`](localPoint.md) for the inverse transform from world coordinates into the body frame, [`velocityAtPoint`](velocityAtPoint.md) for the speed of a material point, and [`applyForceAtPoint`](applyForceAtPoint.md) and [`applyImpulse`](applyImpulse.md) for the loads that take their application point in world coordinates.
+See [`localPoint`](localPoint.md) for the inverse, [`velocityAtPoint`](velocityAtPoint.md) for the velocity at a world point, [`getPosition`](../world/getPosition.md) for the origin, and [`getBodyOriginPose`](../world/getBodyOriginPose.md) for the authored frame.
 
-[`localPoint`](localPoint.md) · [`velocityAtPoint`](velocityAtPoint.md) · [`applyForceAtPoint`](applyForceAtPoint.md) · [`applyImpulse`](applyImpulse.md)
+[`localPoint`](localPoint.md) · [`velocityAtPoint`](velocityAtPoint.md) · [`getPosition`](../world/getPosition.md) · [`getBodyOriginPose`](../world/getBodyOriginPose.md)
 
 ## Reference
 

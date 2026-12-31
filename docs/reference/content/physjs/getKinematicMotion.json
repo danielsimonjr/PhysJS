@@ -1,76 +1,77 @@
 {
   "usage": "getKinematicMotion(world, body, point?)",
-  "definition": "`getKinematicMotion(world, body, point?)` reads the world-frame velocity a `kinematic-position` body had while applying its last kinematic-origin command: linear velocity in m/s, angular velocity in rad/s, and, when a world-frame `point` is given, the rigid-body velocity of that point.",
+  "definition": "`getKinematicMotion(world, body, point?)` returns the velocity that a `kinematic-position` body had in the last step, when that step used a target from `setKinematicOriginTarget`.",
   "details": [
-    "The units are m/s for `linearVelocity` and `pointVelocity`, and rad/s for `angularVelocity`. All values are in world coordinates.",
-    "In a 2-D world `angularVelocity` has one component, the z-axis rate `[wz]`. In a 3-D world it is the full axial vector `[wx, wy, wz]`.",
-    "`pointVelocity` is present only when `point` is given. It is the rigid-body point velocity `linearVelocity + w x (point - c)`, where `c` is the body centre of mass after the step, so a point on the spin axis gains nothing from the spin.",
-    "The read reports the last accepted kinematic-origin command: linear velocity `(target - pose) / dt` and spin `2 / dt * quaternionLog(delta)`, where `delta` is the commanded orientation change. `angularStepLimit` caps `|w|` at `angularStepLimit / dt` per step; the linear part has no limit. A command velocity that is not finite throws `RangeError: kinematic target velocity overflow` before the step runs.",
-    "Ordinary solver velocities are zeroed at the end of the command step, so an enabled body with no accepted command reads `[0, ...]`. The motion record is deleted at the end of every step in which the body is enabled but commands no motion; a step in which the body is disabled leaves an existing record in place and does not apply its pending command. Moving the body out of and back into `kinematic-position` with `setBodyType` also clears the record.",
-    "The returned arrays are fresh copies. Mutating them never writes the world.",
-    "Throws `RangeError: expected kinematic-position body` for static, dynamic and `kinematic-velocity` bodies, and for stale or foreign handles.",
-    "A plain pose command stored by `setKinematicTarget` carries no `angularStepLimit`, so it leaves no motion record and the read reports zeros. Use `setKinematicOriginTarget` when the motion must be readable afterwards.",
-    "Related: `setKinematicOriginTarget` (the command that produces the motion), `getNextBodyOriginPose` (the pending command pose), `getBodyOriginPose` (the pose reached), `setKinematicTarget` (plain pose target), `step`."
+    "The result has `linearVelocity` in m/s and `angularVelocity` in rad/s, in world coordinates. In 2-D `angularVelocity` has one component, the rate about +z.",
+    "`linearVelocity` is the velocity of the centre of mass: the straight displacement of the step divided by `dt`.",
+    "`angularVelocity` is the turn of the step divided by `dt`, after the reduction by `angularStepLimit`. A limit of pi/4 is the default.",
+    "With `point`, the result also has `pointVelocity`: `linearVelocity + angularVelocity x (point - centre)`. `point` is a world point, and `centre` is the current centre of mass.",
+    "The step sets the usual velocities of the body to 0 at its end. `getLinearVelocity` therefore gives 0, and only this function gives the velocity of the command.",
+    "The record is valid for one step. The next step without a new target removes it, and the result is then zeros. A disabled body keeps its record.",
+    "A call of `setBodyType` that changes the type removes the record.",
+    "`setKinematicTarget` makes no record, so the result after such a step is zeros.",
+    "The function returns new arrays. A change to them does not change the world.",
+    "The body must have the type `kinematic-position`. Any other type throws a `RangeError`.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
   ],
-  "exampleImports": "import { addBody, addCollider, createWorld, getBodyOriginPose, getKinematicMotion, setKinematicOriginTarget, setKinematicTarget, step } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getKinematicMotion, getLinearVelocity, getPosition, setKinematicOriginTarget, setKinematicTarget, step } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Drive a 2-D platform 2 m along x and command a 1.5 rad turn: the read reports the command velocities, with the spin clamped to 0.4 rad over 0.5 s = 0.8 rad/s.",
-      "input": "const round = (v) => Math.round(v * 1e9) / 1e9;\nconst world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nsetKinematicOriginTarget(world, body, { position: [2, 0], rotation: [-1.5], angularStepLimit: 0.4 });\nstep(world, 0.5);\nconst motion = getKinematicMotion(world, body);\nconsole.log(JSON.stringify({\n  linearVelocity: motion.linearVelocity.map(round),\n  angularVelocity: motion.angularVelocity.map(round)\n}));",
-      "output": "{\"linearVelocity\":[4,0],\"angularVelocity\":[-0.8]}",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "In a 3-D world the spin is a full axial vector and a world-frame point query adds the rigid-body spin term about the centre of mass.",
-      "input": "const round = (v) => Math.round(v * 1e9) / 1e9;\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\naddCollider(world, body, { density: 1, shape: { type: 'sphere', radius: 0.5 } });\nsetKinematicOriginTarget(world, body, { position: [0, 2, 0], rotation: [Math.cos(0.15), 0, 0, Math.sin(0.15)] });\nstep(world, 0.5);\nconst motion = getKinematicMotion(world, body, [1, 0, 0]);\nconsole.log(JSON.stringify({\n  linearVelocity: motion.linearVelocity.map(round),\n  angularVelocity: motion.angularVelocity.map(round),\n  pointVelocity: motion.pointVelocity.map(round)\n}));",
-      "output": "{\"linearVelocity\":[0,4,0],\"angularVelocity\":[0,0,0.6],\"pointVelocity\":[1.2,4.6,0]}",
-      "executed": true
+      "description": "A platform moves 2 m along x and turns 0.3 rad in 0.5 s. The result is 4 m/s and 0.6 rad/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst lift = addBody(world, { type: 'kinematic-position' });\nsetKinematicOriginTarget(world, lift, { position: [2, 0], rotation: [0.3] });\nstep(world, 0.5);\nconst { linearVelocity, angularVelocity } = getKinematicMotion(world, lift);\nassert.deepEqual(linearVelocity, [4, 0]);\nassert.ok(Math.abs(angularVelocity[0] - 0.6) < 1e-9);\nconsole.log(linearVelocity, angularVelocity.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[4,0] [\"0.600000\"]"
     },
     {
       "section": "Scope",
-      "description": "A platform with no accepted command reads still: the ordinary solver velocities are zeroed at the endpoint.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nconsole.log(JSON.stringify(getKinematicMotion(world, body)));",
-      "output": "{\"linearVelocity\":[0,0],\"angularVelocity\":[0]}",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "The read applies to kinematic-position bodies only; every other body type throws.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\ntry {\n  getKinematicMotion(world, body);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
-      "output": "RangeError: expected kinematic-position body",
-      "executed": true
+      "description": "In 3-D the spin is a world vector, right-handed about its axis. A table that turns 0.6 rad/s about z moves the point `[1, 0, 0]` at 0.6 m/s along +y.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst table = addBody(world, { type: 'kinematic-position' });\nconst angle = 0.3;\nconst rotation = [Math.cos(angle / 2), 0, 0, Math.sin(angle / 2)];\nsetKinematicOriginTarget(world, table, { rotation });\nstep(world, 0.5);\nconst motion = getKinematicMotion(world, table, [1, 0, 0]);\nassert.ok(Math.abs(motion.angularVelocity[2] - 0.6) < 1e-9);\nassert.ok(Math.abs(motion.pointVelocity[1] - 0.6) < 1e-9);\nconsole.log(motion.angularVelocity.map((x) => x.toFixed(6)), motion.pointVelocity.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.000000\",\"0.000000\",\"0.600000\"] [\"0.000000\",\"0.600000\",\"0.000000\"]"
     },
     {
       "section": "Properties and Relations",
-      "description": "The motion belongs to one step: a second step with no new command reads zeros.",
-      "input": "const round = (v) => Math.round(v * 1e9) / 1e9;\nconst world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nsetKinematicOriginTarget(world, body, { position: [2, 0], rotation: [-1.5], angularStepLimit: 0.4 });\nstep(world, 0.5);\nconst during = getKinematicMotion(world, body);\nstep(world, 0.5);\nconsole.log(JSON.stringify({\n  during: { linearVelocity: during.linearVelocity.map(round), angularVelocity: during.angularVelocity.map(round) },\n  after: getKinematicMotion(world, body)\n}));",
-      "output": "{\"during\":{\"linearVelocity\":[4,0],\"angularVelocity\":[-0.8]},\"after\":{\"linearVelocity\":[0,0],\"angularVelocity\":[0]}}",
-      "executed": true
+      "description": "The record is for one step. After a second step without a target the velocity is 0.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst lift = addBody(world, { type: 'kinematic-position' });\nsetKinematicOriginTarget(world, lift, { position: [1, 0] });\nstep(world, 1);\nconst during = getKinematicMotion(world, lift).linearVelocity;\nstep(world, 1);\nconst after = getKinematicMotion(world, lift).linearVelocity;\nassert.deepEqual([during, after], [[1, 0], [0, 0]]);\nconsole.log(during, after);",
+      "executed": true,
+      "output": "[1,0] [0,0]"
     },
     {
       "section": "Properties and Relations",
-      "description": "The returned arrays are fresh copies, so editing a result never writes the world.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nsetKinematicOriginTarget(world, body, { position: [2, 0], rotation: [-1.5], angularStepLimit: 0.4 });\nstep(world, 0.5);\nconst motion = getKinematicMotion(world, body);\nmotion.linearVelocity[0] = 123;\nconsole.log(JSON.stringify({ returned: motion.linearVelocity, stored: getKinematicMotion(world, body).linearVelocity }));",
-      "output": "{\"returned\":[123,0],\"stored\":[4,0]}",
-      "executed": true
+      "description": "`getLinearVelocity` gives 0 after the step, because the body is at rest again. The record gives 1 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst lift = addBody(world, { type: 'kinematic-position' });\nsetKinematicOriginTarget(world, lift, { position: [1, 0] });\nstep(world, 1);\nconst stored = getLinearVelocity(world, lift);\nconst command = getKinematicMotion(world, lift).linearVelocity;\nassert.deepEqual([stored, command], [[0, 0], [1, 0]]);\nconsole.log({ stored, command });",
+      "executed": true,
+      "output": "{\"stored\":[0,0],\"command\":[1,0]}"
     },
     {
       "section": "Possible Issues",
-      "description": "The default angularStepLimit of pi / 4 caps the reported spin below the commanded rate, even though the orientation snaps to the target at the end of the step.",
-      "input": "const round = (v) => Math.round(v * 1e9) / 1e9;\nconst world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nsetKinematicOriginTarget(world, body, { rotation: [1] });\nstep(world, 0.5);\nconst motion = getKinematicMotion(world, body);\nconsole.log(JSON.stringify({\n  angularVelocity: motion.angularVelocity.map(round),\n  rotation: getBodyOriginPose(world, body).rotation.map(round)\n}));",
-      "output": "{\"angularVelocity\":[1.570796327],\"rotation\":[1]}",
-      "executed": true
+      "description": "The linear velocity is for the mass centre. A body that turns pi/2 about its fixed origin in 1 s has a mass centre that moves from `[1, 0]` to `[0, 1]`, so the result is `[-1, 1]` m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position', massFrame: 'automatic' });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, offset: [1, 0] });\nsetKinematicOriginTarget(world, body, { rotation: [Math.PI / 2] });\nstep(world, 1);\nconst v = getKinematicMotion(world, body).linearVelocity;\nassert.ok(Math.abs(v[0] + 1) < 1e-9 && Math.abs(v[1] - 1) < 1e-9);\nconsole.log(v.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[\"-1.000000\",\"1.000000\"]"
     },
     {
       "section": "Possible Issues",
-      "description": "A plain pose command from setKinematicTarget moves the body but leaves no motion record, so the read reports zeros.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nsetKinematicTarget(world, body, [2, 0]);\nstep(world, 0.5);\nconsole.log(JSON.stringify({ motion: getKinematicMotion(world, body), origin: getBodyOriginPose(world, body).position }));",
-      "output": "{\"motion\":{\"linearVelocity\":[0,0],\"angularVelocity\":[0]},\"origin\":[2,0]}",
-      "executed": true
+      "description": "`setKinematicTarget` leaves no record. The body moves 2 m, and the result is still 0 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst lift = addBody(world, { type: 'kinematic-position' });\nsetKinematicTarget(world, lift, [2, 0]);\nstep(world, 1);\nconst v = getKinematicMotion(world, lift).linearVelocity;\nassert.deepEqual(getPosition(world, lift), [2, 0]);\nassert.deepEqual(v, [0, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[0,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. A handle from world `a` reads the 3 m/s of an unrelated body of world `b`.",
+      "input": "const a = createWorld({ dims: 2 });\nconst b = createWorld({ dims: 2 });\nconst fromA = addBody(a, { type: 'kinematic-position' });\nconst other = addBody(b, { type: 'kinematic-position' });\nsetKinematicOriginTarget(b, other, { position: [3, 0] });\nstep(b, 1);\nconst v = getKinematicMotion(b, fromA).linearVelocity;\nassert.deepEqual(v, [3, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[3,0]"
     }
   ],
-  "seeAlsoText": "See [`setKinematicOriginTarget`](setKinematicOriginTarget.md) for the command that produces the motion, [`getNextBodyOriginPose`](getNextBodyOriginPose.md) for the pending command pose, [`getBodyOriginPose`](getBodyOriginPose.md) for the pose reached, [`setKinematicTarget`](setKinematicTarget.md) for a plain pose target, and [`step`](step.md) for when the motion applies.",
-  "seeAlso": ["setKinematicOriginTarget", "getNextBodyOriginPose", "getBodyOriginPose", "setKinematicTarget", "step"]
+  "seeAlsoText": "See [`setKinematicOriginTarget`](setKinematicOriginTarget.md) for the command, [`getNextBodyOriginPose`](getNextBodyOriginPose.md) for the pending pose, [`setKinematicTarget`](setKinematicTarget.md), [`velocityAtPoint`](velocityAtPoint.md) for bodies with a stored velocity, and [`step`](step.md).",
+  "seeAlso": [
+    "setKinematicOriginTarget",
+    "getNextBodyOriginPose",
+    "setKinematicTarget",
+    "velocityAtPoint",
+    "step"
+  ]
 }

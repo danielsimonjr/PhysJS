@@ -14,7 +14,7 @@
 applyImpulse(world, body, value, point?)
 ```
 
-`applyImpulse(world, body, value, point?)` applies an instantaneous impulse in newton seconds (N s) to the body that `handle` names, through its centre of mass or through a world point, changing linear velocity (and, at an offset point, angular velocity) at once.
+`applyImpulse(world, body, value, point?)` applies the world-frame impulse `value`, in N s, to a dynamic body and changes its velocity at the call. With `point`, it also applies the angular impulse `(point - centre) x value`.
 
 ## Import
 
@@ -24,14 +24,15 @@ import { applyImpulse } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The unit is the newton second (N s = kg m/s). The linear change is `dv = J / m`, applied directly to the stored velocity: no `step` and no damping is involved.
-- With `point` given, the impulse acts at that world point. The offset `r = point - centreOfMass` produces a moment about the centre of mass of `r x J` (right-hand rule), and the angular change is the world-frame inverse inertia applied to that moment. The moment unit is N s m.
-- In a 3-D world `value` and `point` are `[x, y, z]`, and the body's principal inverse inertia (body frame) plus its rotation rotate the angular response. In a 2-D world both are `[x, y]`, lifted to `[x, y, 0]`; the angular response is the scalar change about +z.
-- Only dynamic bodies respond. Static and kinematic bodies accept the call silently and do not change. A paused dynamic body (`enabled: false`) still receives the velocity change; the motion holds while it is paused.
-- Axis locks apply immediately after the write: locked translation or rotation components of the new velocity are zeroed.
-- The call wakes a sleeping body, resets its sleep timer to zero and queues a `wake` event when the body slept.
-- Checks run before any write. Throws `TypeError` when `value` or `point` is not an array of the right length for the world dimension, `RangeError` when a component is not a finite number or when the handle is stale or is not from this world, and `RangeError` `impulse overflow` when the resulting velocity is not finite.
-- Related: `applyAngularImpulse` (pure spin with zero linear part), `applyForce` / `applyForceAtPoint` (sustained loads consumed by `step`, where `J = F dt`), `velocityAtPoint` (reads the resulting speed of a material point), `explode` (builds radial centre impulses with this call).
+- The linear velocity changes by `value / mass`. The angular velocity changes by `R I^-1 R^T ((point - centre) x value)`.
+- Without `point` the impulse acts at the centre of mass and the spin does not change.
+- `value` and `point` have 3 components in a 3-D world and 2 components in a 2-D world. `point` is a world point.
+- The change is immediate. No `step` is necessary, and the impulse is not multiplied by a time.
+- Axis locks apply to the result: a locked translation or rotation axis keeps a velocity of zero.
+- A sleeping body wakes, and a `wake` event is queued.
+- A static or kinematic body does not change, and the call does not throw.
+- A value of the wrong length or type throws a `TypeError`, and a component that is not finite throws a `RangeError`. A new velocity that is not finite throws a `RangeError` (`impulse overflow`). The velocities do not change in these cases.
+- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -44,194 +45,127 @@ function applyImpulse(world: World, body: BodyHandle, value: NumericInput, point
 Additional imports for these examples
 
 ```ts
-import { addBody, applyForce, applyImpulse, createWorld, getAngularVelocity, getLinearVelocity, isSleeping, removeBody, setAxisLocks, sleepBody, step } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, applyForce, applyImpulse, createWorld, getAngularVelocity, getLinearVelocity, isSleeping, sleepBody, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-A centre impulse of 4 N s on a 2 kg body changes the velocity by J / m at once, with no step.
+An impulse of 6 N s on 2 kg changes the velocity by 3 m/s at once.
 
 **In[1]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', mass: 2 });
-applyImpulse(world, body, [4, 0]);
-console.log(JSON.stringify(getLinearVelocity(world, body)));
+applyImpulse(world, body, [6, 0]);
+const v = getLinearVelocity(world, body);
+assert.deepEqual(v, [3, 0]);
+console.log(v);
 ```
 **Out[1]=**
 ```text
-[2,0]
-```
-
-In 3-D, an off-centre impulse adds `dv = J / m` and spin from the world-frame inverse inertia applied to `r x J`.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 2, inertia: [1, 2, 4] });
-applyImpulse(world, body, [2, 4, 1], [0, 1, 2]);
-console.log(JSON.stringify([getLinearVelocity(world, body), getAngularVelocity(world, body)]));
-```
-**Out[2]=**
-```text
-[[1,2,0.5],[-7,2,-0.5]]
+[3,0]
 ```
 
 ### Scope
 
-Impulses stack on the stored velocity and need no step.
+With a point at an arm of 2 m, the impulse of 1 N s also gives a spin of 2 / 4 = 0.5 rad/s.
+
+**In[2]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [4] });
+applyImpulse(world, body, [0, 1], [2, 0]);
+const motion = { v: getLinearVelocity(world, body), w: getAngularVelocity(world, body) };
+assert.deepEqual(motion, { v: [0, 1], w: [0.5] });
+console.log(motion);
+```
+**Out[2]=**
+```text
+{"v":[0,1],"w":[0.5]}
+```
+
+A sleeping body wakes.
 
 **In[3]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-applyImpulse(world, body, [1, 0]);
-applyImpulse(world, body, [1, 0]);
-console.log(JSON.stringify(getLinearVelocity(world, body)));
-```
-**Out[3]=**
-```text
-[2,0]
-```
-
-Axis locks project the result at once: locked components of the new velocity are zeroed.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });
-setAxisLocks(world, body, { translation: [false, true], rotation: true });
-applyImpulse(world, body, [1, 2], [0, 1]);
-console.log(JSON.stringify({ linear: getLinearVelocity(world, body), angular: getAngularVelocity(world, body) }));
-```
-**Out[4]=**
-```text
-{"linear":[1,0],"angular":[0]}
-```
-
-Impulsing a sleeping body wakes it and applies the change.
-
-**In[5]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', mass: 1 });
 sleepBody(world, body);
 const before = isSleeping(world, body);
 applyImpulse(world, body, [1, 0]);
-console.log(JSON.stringify({ before, after: isSleeping(world, body), velocity: getLinearVelocity(world, body) }));
+const after = isSleeping(world, body);
+assert.equal(before, true);
+assert.equal(after, false);
+console.log({ before, after });
 ```
-**Out[5]=**
+**Out[3]=**
 ```text
-{"before":true,"after":false,"velocity":[1,0]}
+{"before":true,"after":false}
 ```
 
 ### Properties and Relations
 
-An impulse J equals a force F acting for dt with J = F dt: both bodies end at the same velocity.
+An impulse equals a force that acts for the same product of force and time: both bodies reach 2 m/s.
 
-**In[6]:=**
+**In[4]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const a = addBody(world, { type: 'dynamic', mass: 1 });
-const b = addBody(world, { type: 'dynamic', mass: 1 });
+const b = addBody(world, { type: 'dynamic', mass: 1, position: [9, 0] });
 applyImpulse(world, a, [2, 0]);
-applyForce(world, b, [2, 0]);
-step(world, 1);
-console.log(JSON.stringify([getLinearVelocity(world, a), getLinearVelocity(world, b)]));
+applyForce(world, b, [4, 0]);
+step(world, 0.5);
+const v = [getLinearVelocity(world, a), getLinearVelocity(world, b)];
+assert.deepEqual(v, [[2, 0], [2, 0]]);
+console.log(v);
 ```
-**Out[6]=**
+**Out[4]=**
 ```text
 [[2,0],[2,0]]
 ```
 
-The point form adds spin from `r x J` (right-hand rule); at the centre of mass `r` is zero and only the linear part remains.
-
-**In[7]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const a = addBody(world, { type: 'dynamic', mass: 1, inertia: [2] });
-const b = addBody(world, { type: 'dynamic', mass: 1, inertia: [2] });
-applyImpulse(world, a, [2, 0], [0, 1]);
-applyImpulse(world, b, [2, 0], [0, 0]);
-console.log(JSON.stringify([getLinearVelocity(world, a), getAngularVelocity(world, a), getLinearVelocity(world, b), getAngularVelocity(world, b)]));
-```
-**Out[7]=**
-```text
-[[2,0],[-1],[2,0],[0]]
-```
-
 ### Possible Issues
 
-Static and kinematic bodies accept the call silently but do not respond.
+A kinematic body ignores the impulse without an error. Its velocity stays 1 m/s.
 
-**In[8]:=**
+**In[5]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const s = addBody(world, { type: 'static' });
-const k = addBody(world, { type: 'kinematic-velocity', linearVelocity: [1, 0] });
-applyImpulse(world, s, [100, 0]);
-applyImpulse(world, k, [100, 0]);
-console.log(JSON.stringify([getLinearVelocity(world, s), getLinearVelocity(world, k)]));
+const lift = addBody(world, { type: 'kinematic-velocity', linearVelocity: [0, 1] });
+applyImpulse(world, lift, [100, 0]);
+const v = getLinearVelocity(world, lift);
+assert.deepEqual(v, [0, 1]);
+console.log(v);
 ```
-**Out[8]=**
+**Out[5]=**
 ```text
-[[0,0],[1,0]]
+[0,1]
 ```
 
-Wrong length and non-finite components throw before any write, and a removed body has a stale handle.
+A handle carries no world identity. A handle from world `a` moves the unrelated first body of world `b` to 3 m/s.
 
-**In[9]:=**
+**In[6]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-const attempt = (value) => {
-  try {
-    applyImpulse(world, body, value);
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt([1, 2, 3]);
-attempt([1, NaN]);
-console.log(String(world.bodies.fields.linearVelocity[0]));
-removeBody(world, body);
-try {
-  applyImpulse(world, body, [1, 0]);
-} catch (e) {
-  console.log(e.name);
-}
+const a = createWorld({ dims: 2, gravity: [0, 0] });
+const b = createWorld({ dims: 2, gravity: [0, 0] });
+const fromA = addBody(a, { type: 'dynamic', mass: 1 });
+const other = addBody(b, { type: 'dynamic', mass: 1 });
+applyImpulse(b, fromA, [3, 0]);
+const v = getLinearVelocity(b, other);
+assert.deepEqual(v, [3, 0]);
+console.log(v);
 ```
-**Out[9]=**
+**Out[6]=**
 ```text
-TypeError: impulse must be an array of 2 numbers; got [1,2,3]
-RangeError: impulse[1] must be a finite number; got NaN
-0
-RangeError
-```
-
-A result outside the finite range throws `impulse overflow` and nothing is written.
-
-**In[10]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-applyImpulse(world, body, [1e308, 0]);
-try {
-  applyImpulse(world, body, [1e308, 0]);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
-```
-**Out[10]=**
-```text
-RangeError: impulse overflow
+[3,0]
 ```
 
 ## See Also
 
-See [`applyAngularImpulse`](applyAngularImpulse.md) for a pure spin change, [`applyForceAtPoint`](applyForceAtPoint.md) and [`applyForce`](applyForce.md) for sustained loads consumed by [`step`](step.md), [`velocityAtPoint`](velocityAtPoint.md) to read the resulting speed of a material point, and [`setAxisLocks`](setAxisLocks.md) for the motion restrictions the result is projected onto.
+See [`applyAngularImpulse`](applyAngularImpulse.md) for a pure angular impulse, [`applyForceAtPoint`](applyForceAtPoint.md) for a force that acts during the next step, [`effectiveMassAtPoint`](effectiveMassAtPoint.md) for the response at a point, and [`explode`](explode.md) for radial impulses.
 
-[`applyAngularImpulse`](applyAngularImpulse.md) · [`applyForceAtPoint`](applyForceAtPoint.md) · [`applyForce`](applyForce.md) · [`velocityAtPoint`](velocityAtPoint.md) · [`setAxisLocks`](../world/setAxisLocks.md) · [`explode`](explode.md)
+[`applyAngularImpulse`](applyAngularImpulse.md) · [`applyForceAtPoint`](applyForceAtPoint.md) · [`effectiveMassAtPoint`](effectiveMassAtPoint.md) · [`explode`](explode.md)
 
 ## Reference
 

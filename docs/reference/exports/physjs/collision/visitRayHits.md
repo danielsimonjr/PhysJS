@@ -14,7 +14,7 @@
 visitRayHits(world, origin, translation, visitor, filter?)
 ```
 
-`visitRayHits(world, origin, translation, visitor, filter?)` visits every collider the finite segment from `origin` of length `|translation|` metres hits, calling `visitor` with each `RayCastHit` in collider-handle order and returning `{ visited, accepted, maxFraction, stopped }`. The visitor returns -1 to ignore a hit, 0 to stop, or a fraction in [0, 1] to continue while clamping the remaining search.
+`visitRayHits(world, origin, translation, visitor, filter?)` calls `visitor` for each collider that the segment from `origin` to `origin + translation` hits. The visitor controls how the search continues.
 
 ## Import
 
@@ -24,14 +24,15 @@ import { visitRayHits } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The segment runs from `origin` along the direction of `translation` for its full Euclidean length; the translation vector is normalized internally, so it need not be unit length. Each hit is a `RayCastHit`: the `SceneRayHit` fields `collider`, `body`, `distance`, `point`, `normal` plus `fraction = distance / span`, where `span` is `|translation|` in metres, so `fraction * |translation|` recovers the hit distance. A zero `translation` throws `RangeError: direction must not be the zero vector`.
-- Hits are reported in collider-handle (creation) order, not distance order, and each collider reports at most its first hit; use `raycastAll` when results must be sorted by `distance` then handle.
-- The visitor must be a function (`TypeError` otherwise) and return -1, 0 or a finite fraction in [0, 1]; any other value throws `RangeError: visitor must return -1 or a fraction in [0, 1]` at that callback. An exception thrown inside the visitor propagates and aborts the query.
-- `visited` counts every callback, including ignored (-1) hits; `accepted` counts callbacks that did not return -1, including a terminating hit; `stopped` is true only when a callback returned 0; `maxFraction` is the smallest accepted response, starting at 1 and ending at 0 after a stop.
-- A returned fraction `f` shortens the remaining search to `f * span` metres: later colliders are first pruned by their bounding boxes against that bound, so a nearer collider later in handle order still reports, and returning the reported fraction of the current hit preserves the exact tie by clamping to that hit's distance.
-- `filter` is a `RayOptions` object: the `QueryFilter` fields `flags`, `excludeBody`, `excludeCollider`, `excludeSensors`, `groups`, `types` and `predicate(handle, record)` select candidates (sensors are included unless excluded), and the surface options `features`, `solid`, `rayConvention` and `skipInitial` shape each hit. `skipInitial: true` drops fraction-0 hits from a ray that starts inside a collider; `solid: false` finds the exit surface with the normal facing the ray origin.
-- The query reads the live world and mutates nothing — no `step` is needed on a freshly built world — and the scene must stay fixed until the visit returns. Extreme segment lengths rescale internally, so a translation such as `[1e200, 0, 0]` still reports exact fractions without overflow.
-- Companions: `raycast` and `raycastAll` for sorted arrays with a distance cap, `visitShapeHits` for the same callback contract on a swept shape, `visitOverlaps`, `visitPointHits` and `visitAabb` for the boolean overlap visitors, and `createQueryIndex(world).visitRayHits` for the captured wrapper (call `index.refresh()` after the scene changes).
+- The calls are in collider order, not in distance order. Use the fraction to keep the nearest hit, or use `raycast`.
+- Each hit has `collider`, `body`, `distance` (m), `fraction` of the translation, `point` and the `normal`. The normal faces the ray and has unit length, except for a ray that starts inside a solid with `rayConvention: "rapier"`.
+- The visitor returns a number. -1 ignores the hit, 0 stops the search, 1 continues, and a value between 0 and 1 limits the rest of the search to that fraction of the full translation. Another value throws a `RangeError`.
+- The result is `{ visited, accepted, maxFraction, stopped }`. `accepted` counts the calls that did not return -1. `maxFraction` is the last limit.
+- A ray that starts inside a solid gives a hit at distance 0. `skipInitial: true` skips it, and `solid: false` finds the exit instead.
+- The length of `translation` is the length of the segment. A zero vector throws a `RangeError`.
+- `filter` can exclude a body, a collider, sensors, or body types, and can hold `flags`, `groups` and a `predicate`. Disabled colliders are never found.
+- Do not change the world in the visitor.
+- The hits and the visitor calls give collider and body handles of `world`. A handle holds no world identity: used with another world, it can name an unrelated live collider or body.
 
 ### TypeScript signatures
 
@@ -44,219 +45,163 @@ function visitRayHits(world: World, origin: NumericInput, translation: NumericIn
 Additional imports for these examples
 
 ```ts
-import { addBody, addCollider, createWorld, raycastAll, visitRayHits } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addCollider, createWorld, getCollider, raycast, visitRayHits } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Two spheres along the segment: every hit is visited in collider order, each carrying a `fraction` of the full translation.
+Visit all hits on a segment of 20 m. The distances are 4, 9 and 14 m.
 
 **In[1]:=**
 ```ts
-const r = (x) => +x.toFixed(6);
-const world = createWorld({ dims: 3 });
-addCollider(world, addBody(world, { type: 'static', position: [2, 0, 0] }), { shape: { type: 'sphere', radius: 1 }, density: 1 });
-addCollider(world, addBody(world, { type: 'static', position: [4, 0, 0] }), { shape: { type: 'sphere', radius: 1 }, density: 1 });
-const hits = [];
-const visit = visitRayHits(world, [0, 0, 0], [5, 0, 0], (h) => { hits.push(h); return 1; });
-console.log(JSON.stringify(hits.map((h) => ({ collider: h.collider, body: h.body, distance: r(h.distance), point: h.point.map(r), normal: h.normal.map(r), fraction: r(h.fraction) }))));
-console.log(JSON.stringify(visit));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const shape = { type: 'circle', radius: 1 };
+const [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));
+const distances = [];
+visitRayHits(world, [0, 0], [20, 0], (hit) => {
+  distances.push(hit.distance);
+  return 1;
+});
+assert.ok([4, 9, 14].every((x, i) => Math.abs(distances[i] - x) < 1e-9));
+assert.equal(distances.length, 3);
+console.log(distances.map((x) => x.toFixed(6)));
 ```
 **Out[1]=**
 ```text
-[{"collider":1,"body":0,"distance":1,"point":[1,0,0],"normal":[-1,0,0],"fraction":0.2},{"collider":2,"body":1,"distance":3,"point":[3,0,0],"normal":[-1,0,0],"fraction":0.6}]
-{"visited":2,"accepted":2,"maxFraction":1,"stopped":false}
-```
-
-Returning 0 stops the visit at the current hit: exactly one callback, `stopped: true`, `maxFraction: 0`.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 3 });
-addCollider(world, addBody(world, { type: 'static', position: [2, 0, 0] }), { shape: { type: 'sphere', radius: 1 }, density: 1 });
-addCollider(world, addBody(world, { type: 'static', position: [4, 0, 0] }), { shape: { type: 'sphere', radius: 1 }, density: 1 });
-console.log(JSON.stringify(visitRayHits(world, [0, 0, 0], [5, 0, 0], () => 0)));
-```
-**Out[2]=**
-```text
-{"visited":1,"accepted":1,"maxFraction":0,"stopped":true}
-```
-
-Returning a hit's own `fraction` clamps the remaining search to that hit; farther colliders are never visited.
-
-**In[3]:=**
-```ts
-const world = createWorld({ dims: 3 });
-addCollider(world, addBody(world, { type: 'static', position: [2, 0, 0] }), { shape: { type: 'sphere', radius: 1 }, density: 1 });
-addCollider(world, addBody(world, { type: 'static', position: [4, 0, 0] }), { shape: { type: 'sphere', radius: 1 }, density: 1 });
-console.log(JSON.stringify(visitRayHits(world, [0, 0, 0], [5, 0, 0], (h) => h.fraction)));
-```
-**Out[3]=**
-```text
-{"visited":1,"accepted":1,"maxFraction":0.2,"stopped":false}
+["4.000000","9.000000","14.000000"]
 ```
 
 ### Scope
 
-A 2-D world takes `[x, y]` inputs; the hit triple still carries `z = 0`.
+Return the fraction to keep only nearer hits. The hits behind the first circle are then not visited: the count is 1.
 
-**In[4]:=**
+**In[2]:=**
 ```ts
-const r = (x) => +x.toFixed(6);
-const world = createWorld({ dims: 2 });
-addCollider(world, addBody(world, { type: 'static', position: [2, 0] }), { shape: { type: 'rectangle', halfExtents: [0.5, 1] }, density: 1 });
-const hits = [];
-visitRayHits(world, [0, 0], [5, 0], (h) => { hits.push(h); return 1; });
-console.log(JSON.stringify(hits.map((h) => ({ collider: h.collider, body: h.body, distance: r(h.distance), point: h.point.map(r), normal: h.normal.map(r), fraction: r(h.fraction) }))));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const shape = { type: 'circle', radius: 1 };
+const [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));
+const stats = visitRayHits(world, [0, 0], [20, 0], (hit) => hit.fraction);
+assert.equal(stats.visited, 1);
+assert.ok(Math.abs(stats.maxFraction - 0.2) < 1e-9);
+console.log(stats.visited, stats.maxFraction.toFixed(6));
 ```
-**Out[4]=**
+**Out[2]=**
 ```text
-[{"collider":1,"body":0,"distance":1.5,"point":[1.5,0,0],"normal":[-1,0,0],"fraction":0.3}]
+1 0.200000
 ```
 
-An origin inside the collider gives a fraction-0 hit with the normal `-translation`; `skipInitial: true` drops it and `solid: false` reports the exit instead.
+Return -1 to ignore a hit. All 3 hits are visited and 2 are accepted.
 
-**In[5]:=**
+**In[3]:=**
 ```ts
-const r = (x) => +x.toFixed(6);
-const world = createWorld({ dims: 3 });
-addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'sphere', radius: 1 }, density: 1 });
-const collect = (filter) => {
-  const hits = [];
-  const visit = visitRayHits(world, [0, 0, 0], [5, 0, 0], (h) => { hits.push(h); return 1; }, filter);
-  console.log(JSON.stringify(hits.map((h) => ({ distance: r(h.distance), point: h.point.map(r), normal: h.normal.map(r), fraction: r(h.fraction) }))) + ' ' + JSON.stringify(visit));
-};
-collect(undefined);
-collect({ skipInitial: true });
-collect({ solid: false });
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const shape = { type: 'circle', radius: 1 };
+const [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));
+const stats = visitRayHits(world, [0, 0], [20, 0], (hit) => (hit.collider === mid ? -1 : 1));
+assert.deepEqual([stats.visited, stats.accepted], [3, 2]);
+console.log(stats.visited, stats.accepted);
 ```
-**Out[5]=**
+**Out[3]=**
 ```text
-[{"distance":0,"point":[0,0,0],"normal":[-1,0,0],"fraction":0}] {"visited":1,"accepted":1,"maxFraction":1,"stopped":false}
-[] {"visited":0,"accepted":0,"maxFraction":1,"stopped":false}
-[{"distance":1,"point":[1,0,0],"normal":[-1,0,0],"fraction":0.2}] {"visited":1,"accepted":1,"maxFraction":1,"stopped":false}
-```
-
-The visit follows collider-handle order, not distance order: the sphere created first but hit later reports first, while `raycastAll` sorts by distance.
-
-**In[6]:=**
-```ts
-const world = createWorld({ dims: 3 });
-addCollider(world, addBody(world, { type: 'static', position: [4, 0, 0] }), { shape: { type: 'sphere', radius: 1 }, density: 1 });
-addCollider(world, addBody(world, { type: 'static', position: [2, 0, 0] }), { shape: { type: 'sphere', radius: 1 }, density: 1 });
-const seen = [];
-const visit = visitRayHits(world, [0, 0, 0], [6, 0, 0], (h) => { seen.push(h.collider); return 1; });
-console.log(JSON.stringify(seen), JSON.stringify(visit));
-console.log(JSON.stringify(raycastAll(world, [0, 0, 0], [1, 0, 0]).map((h) => h.collider)));
-```
-**Out[6]=**
-```text
-[1,2] {"visited":2,"accepted":2,"maxFraction":1,"stopped":false}
-[2,1]
+3 2
 ```
 
 ### Properties and Relations
 
-A returned fraction shortens the search, but a nearer collider later in handle order still reports: returning the first hit's 0.5 clips 3 m of the segment while the 1 m hit survives, so `maxFraction` drops to 1/6.
+The nearest visited hit is the result of `raycast` for the same length: 4 m.
 
-**In[7]:=**
+**In[4]:=**
 ```ts
-const world = createWorld({ dims: 3 });
-addCollider(world, addBody(world, { type: 'static', position: [4, 0, 0] }), { shape: { type: 'sphere', radius: 1 }, density: 1 });
-addCollider(world, addBody(world, { type: 'static', position: [2, 0, 0] }), { shape: { type: 'sphere', radius: 1 }, density: 1 });
-console.log(JSON.stringify(visitRayHits(world, [0, 0, 0], [6, 0, 0], (h) => h.fraction)));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const shape = { type: 'circle', radius: 1 };
+const [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));
+let nearest;
+visitRayHits(world, [0, 0], [20, 0], (hit) => {
+  nearest = hit;
+  return hit.fraction;
+});
+const direct = raycast(world, [0, 0], [1, 0], 20);
+assert.equal(nearest.collider, direct.collider);
+assert.ok(Math.abs(nearest.distance - 4) < 1e-9 && Math.abs(direct.distance - 4) < 1e-9);
+console.log(nearest.collider === direct.collider, direct.distance.toFixed(6));
 ```
-**Out[7]=**
+**Out[4]=**
 ```text
-{"visited":2,"accepted":2,"maxFraction":0.16666666666666666,"stopped":false}
-```
-
-Fractions survive extreme segment lengths: a `[1e200, 0, 0]` translation rescales internally, and `maxFraction * |translation|` recovers the hit distance exactly.
-
-**In[8]:=**
-```ts
-const world = createWorld({ dims: 3 });
-addCollider(world, addBody(world, { type: 'static', position: [2, 0, 0] }), { shape: { type: 'sphere', radius: 1 }, density: 1 });
-const translation = [1e200, 0, 0];
-const visit = visitRayHits(world, [0, 0, 0], translation, (h) => h.fraction);
-console.log(visit.visited, visit.maxFraction * translation[0]);
-```
-**Out[8]=**
-```text
-1 1
-```
-
-Filters narrow the candidate set like every spatial query: `types: ['dynamic']` leaves only the dynamic sphere, and its visit is otherwise identical.
-
-**In[9]:=**
-```ts
-const world = createWorld({ dims: 3 });
-addCollider(world, addBody(world, { type: 'static', position: [2, 0, 0] }), { shape: { type: 'sphere', radius: 1 }, density: 1 });
-addCollider(world, addBody(world, { type: 'dynamic', position: [4, 0, 0] }), { shape: { type: 'sphere', radius: 1 }, density: 1 });
-const seen = [];
-const visit = visitRayHits(world, [0, 0, 0], [6, 0, 0], (h) => { seen.push(h.collider); return 1; }, { types: ['dynamic'] });
-console.log(JSON.stringify(seen), JSON.stringify(visit));
-```
-**Out[9]=**
-```text
-[2] {"visited":1,"accepted":1,"maxFraction":1,"stopped":false}
+true 4.000000
 ```
 
 ### Possible Issues
 
-The callback return value is validated at each hit, and a non-function visitor or a zero-length translation is rejected up front.
+The first call is not always the nearest hit. The collider at 14 m was added first here, so it is visited first.
 
-**In[10]:=**
+**In[5]:=**
 ```ts
-const world = createWorld({ dims: 3 });
-addCollider(world, addBody(world, { type: 'static', position: [2, 0, 0] }), { shape: { type: 'sphere', radius: 1 }, density: 1 });
-const attempt = (translation, visitor) => {
-  try {
-    visitRayHits(world, [0, 0, 0], translation, visitor);
-    console.log('ok');
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt([0, 0, 0], () => 1);
-attempt([5, 0, 0], () => -0.5);
-attempt([5, 0, 0], () => 1.01);
-attempt([5, 0, 0], () => NaN);
-attempt([5, 0, 0], null);
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const shape = { type: 'circle', radius: 1 };
+for (const x of [15, 5]) addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 });
+const distances = [];
+visitRayHits(world, [0, 0], [20, 0], (hit) => {
+  distances.push(hit.distance);
+  return 1;
+});
+assert.ok([14, 4].every((x, i) => Math.abs(distances[i] - x) < 1e-9));
+console.log(distances.map((x) => x.toFixed(6)));
 ```
-**Out[10]=**
+**Out[5]=**
 ```text
-RangeError: direction must not be the zero vector
-RangeError: visitor must return -1 or a fraction in [0, 1]
-RangeError: visitor must return -1 or a fraction in [0, 1]
-RangeError: visitor must return -1 or a fraction in [0, 1]
-TypeError: visitor must be a function
+["14.000000","4.000000"]
 ```
 
-An exception thrown inside the visitor is not caught: it aborts the visit and propagates to the caller.
+A boolean is not a valid response.
 
-**In[11]:=**
+**In[6]:=**
 ```ts
-const world = createWorld({ dims: 3 });
-addCollider(world, addBody(world, { type: 'static', position: [2, 0, 0] }), { shape: { type: 'sphere', radius: 1 }, density: 1 });
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const shape = { type: 'circle', radius: 1 };
+const [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));
+let message = '';
 try {
-  visitRayHits(world, [0, 0, 0], [5, 0, 0], () => {
-    throw new Error('callback failed');
-  });
-} catch (e) {
-  console.log(e.message);
+  visitRayHits(world, [0, 0], [20, 0], () => true);
+} catch (error) {
+  message = error.name + ': ' + error.message;
 }
+assert.equal(message, 'RangeError: visitor must return -1 or a fraction in [0, 1]');
+console.log(message);
 ```
-**Out[11]=**
+**Out[6]=**
 ```text
-callback failed
+RangeError: visitor must return -1 or a fraction in [0, 1]
+```
+
+A hit handle carries no world identity. The handle 1 of this world also names the unrelated first collider of another world.
+
+**In[7]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const shape = { type: 'circle', radius: 1 };
+const [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));
+const other = createWorld({ dims: 2 });
+const h = addCollider(other, addBody(other, { type: 'static' }), { shape: { type: 'circle', radius: 9 }, density: 1 });
+let hitHandle;
+visitRayHits(world, [0, 0], [20, 0], (hit) => {
+  hitHandle = hit.collider;
+  return 0;
+});
+const { radius } = getCollider(other, hitHandle).shape;
+assert.deepEqual([h, hitHandle, radius], [1, 1, 9]);
+console.log(hitHandle, radius);
+```
+**Out[7]=**
+```text
+1 9
 ```
 
 ## See Also
 
-Use [`raycast`](raycast.md) and [`raycastAll`](raycastAll.md) for sorted arrays with a distance cap, [`visitShapeHits`](visitShapeHits.md) for the same callback contract on a swept shape, [`castRayOnShape`](castRayOnShape.md) for a single shape, and [`createQueryIndex`](createQueryIndex.md) for the captured wrapper.
+See [`raycast`](raycast.md) for the nearest hit, [`raycastAll`](raycastAll.md) for a sorted list, and [`visitShapeHits`](visitShapeHits.md) for a moving shape.
 
-[`raycast`](raycast.md) · [`raycastAll`](raycastAll.md) · [`visitShapeHits`](visitShapeHits.md) · [`castRayOnShape`](castRayOnShape.md) · [`createQueryIndex`](createQueryIndex.md)
+[`raycast`](raycast.md) · [`raycastAll`](raycastAll.md) · [`visitShapeHits`](visitShapeHits.md)
 
 ## Reference
 

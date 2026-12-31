@@ -1,66 +1,58 @@
 {
   "usage": "getVoxel(world, id, cell)",
-  "definition": "`getVoxel(world, id, cell)` reports whether the integer cell `cell` is occupied in the live voxel grid `id` of `world`, returning `true` for an occupied cell and `false` otherwise.",
+  "definition": "`getVoxel(world, id, cell)` returns `true` when the cell `cell` of the voxel grid is filled, and `false` when it is empty.",
   "details": [
-    "The test is a binary search over the grid's canonically sorted occupancy list, so each query costs O(log n) in the number of occupied cells and allocates nothing. The cell coordinates are grid indices, not metres: along axis k one index step spans `voxelSize[k]` m from the grid origin, so cell `c` covers the body-local interval from `origin[k] + c * voxelSize[k]` to `origin[k] + (c + 1) * voxelSize[k]`.",
-    "`cell` must have exactly one component per world axis (`world.dims`). A wrong type or length throws `TypeError: voxel index must be an array of <dims> numbers; got <value>`; a non-finite component throws `RangeError: voxel index[k] must be a finite number; got <x>`; a non-integer component or a component outside the signed 32-bit range throws `RangeError: voxel indices must be signed 32-bit integers`. The value `-0` normalises to `0`.",
-    "Storage is sparse: any integer index within the signed 32-bit range (`-2147483648` to `2147483647`) is a valid coordinate whether or not the grid has a cell there. An unoccupied coordinate anywhere in that range answers `false` without allocating a gap, and a far occupied cell answers `true` as cheaply as a near one.",
-    "`id` must be a live handle in this `world`. A handle whose grid was removed with `removeVoxelGrid`, or any handle this world never minted, throws `RangeError: voxel grid handle is not live in this world`. A stale handle stays dead even when a later grid reuses the numeric id.",
-    "The call is read-only and always reflects the current occupancy of this world: `setVoxel` and `setVoxels` edits are visible immediately, and after `snapshot` / `restore` the same handle queries the restored state. To read the whole occupancy list at once, `getVoxelGrid` returns an independent clone of the grid record (`cells`, settings, packed handles and coupling links).",
-    "Companions: `addVoxelGrid` attaches a grid, `setVoxel` and `setVoxels` edit occupancy, `getVoxelGrid` clones the record, `getVoxelColliders` and `getParentVoxelGrid` work on the packed colliders (adjacent cells merge, so the collider count can be lower than the cell count), and `getBodyVoxelGrids` lists a body's grids."
+    "`cell` holds grid indices: `[i, j]` in 2-D and `[i, j, k]` in 3-D. Negative indices are correct. The indices are not a position in metres.",
+    "A cell has one index for each dimension. Each index is a whole number in the signed 32-bit range. A fractional index or an index out of range throws a `RangeError`, and a wrong number of indices throws a `TypeError`.",
+    "Any cell in range that was not filled gives `false`. A grid has no borders.",
+    "The function does a binary search in the sorted list of cells. The time increases with the logarithm of the number of cells.",
+    "The cells turn and move with the body. For a world point, first find the point in the frame of the body origin. Then subtract the grid origin, divide by the cell size and round down.",
+    "`localPoint` uses the frame of the centre of mass. This is the frame of the body origin only when the body has no automatic mass frame.",
+    "A grid handle is a counter value of one world. It holds no world identity. A handle from another world can name an unrelated live grid of `world`. The call then uses that grid and does not throw. A handle that names no live grid of `world` throws a `RangeError`."
   ],
-  "exampleImports": "import { addBody, addVoxelGrid, createWorld, getVoxel, getVoxelGrid, removeVoxelGrid, restore, setVoxel, snapshot } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addVoxelGrid, createWorld, getVoxel, localPoint, setVoxel } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Membership by cell on a 3-D grid: duplicate input cells count once, and only exactly occupied coordinates read `true`.",
-      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst g = addVoxelGrid(w, body, [[0, 0, 0], [1, 0, 0], [1, 0, 0]], [1, 1, 1]);\nconsole.log(JSON.stringify([getVoxel(w, g, [0, 0, 0]), getVoxel(w, g, [1, 0, 0]), getVoxel(w, g, [1, 1, 0]), getVoxel(w, g, [2, 0, 0])]));",
-      "output": "[true,true,false,false]",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "Sparse coordinates: int32-extreme indices are valid queries whether or not a cell exists there, and a far filled cell answers as cheaply as a near one.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst g = addVoxelGrid(w, body, [[0, 0]], [1, 1]);\nconsole.log(JSON.stringify([getVoxel(w, g, [-2147483648, 2147483647]), getVoxel(w, g, [0, 0])]));\nsetVoxel(w, g, [1000000000, -1000000000], true);\nconsole.log(JSON.stringify([getVoxel(w, g, [1000000000, -1000000000]), getVoxel(w, g, [999999999, 0])]));",
-      "output": "[false,true]\n[true,false]",
-      "executed": true
+      "description": "A filled cell gives `true`, and an empty cell gives `false`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst id = addVoxelGrid(world, addBody(world, { type: 'static' }), [[0, 0], [-1, 0]], [1, 1]);\nconst result = [[-1, 0], [0, 0], [1, 0]].map((cell) => getVoxel(world, id, cell));\nassert.deepEqual(result, [true, true, false]);\nconsole.log(result);",
+      "executed": true,
+      "output": "[true,true,false]"
     },
     {
       "section": "Scope",
-      "description": "The query shape follows the world dimensions, and the same membership test works on a grid authored from flat `Int32Array` index rows and on one authored from packed `Float64Array` metre samples.",
-      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst rows = addVoxelGrid(w, body, new Int32Array([0, 0, 0, 1, 0, 0]), [1, 1, 1]);\nconst samples = addVoxelGrid(w, body, new Float64Array([1.9, 0.1, 0.5]), [1, 1, 1]);\nconsole.log(JSON.stringify([getVoxel(w, rows, [1, 0, 0]), getVoxel(w, rows, [0, 1, 0]), getVoxel(w, samples, [1, 0, 0]), getVoxel(w, samples, [2, 0, 0])]));",
-      "output": "[true,false,true,false]",
-      "executed": true
+      "description": "Find the cell below a world point. The body is at x = 10 m and the cells are 0.5 m, so the point x = 11.2 m is in cell 2.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static', position: [10, 0] });\nconst id = addVoxelGrid(world, body, [[2, 0]], [0.5, 0.5]);\nconst local = localPoint(world, body, [11.2, 0.1]);\nconst cell = local.map((x) => Math.floor(x / 0.5));\nconst filled = getVoxel(world, id, cell);\nassert.deepEqual(cell, [2, 0]);\nassert.equal(filled, true);\nconsole.log(cell, filled);",
+      "executed": true,
+      "output": "[2,0] true"
     },
     {
       "section": "Properties and Relations",
-      "description": "The binary search agrees exactly with the canonical `cells` list that `getVoxelGrid` reports, for occupied, empty and extreme coordinates alike.",
-      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst g = addVoxelGrid(w, body, [[1, 0, 0], [-2, 0, 0], [0, 5, 0]], [2, 0.5, 1]);\nconst cells = getVoxelGrid(w, g).cells;\nconst probes = [[-2, 0, 0], [0, 5, 0], [1, 0, 0], [0, 0, 0], [-3, 0, 0], [2147483647, 0, 0]];\nconsole.log(JSON.stringify(probes.map((p) => getVoxel(w, g, p) === cells.some((c) => c[0] === p[0] && c[1] === p[1] && c[2] === p[2]))));",
-      "output": "[true,true,true,true,true,true]",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "Occupancy edits are visible immediately, and a snapshot/restore round trip returns the queried state: the same handle reads the restored grid.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst g = addVoxelGrid(w, body, [[0, 0]], [1, 1]);\nconst saved = snapshot(w);\nsetVoxel(w, g, [0, 0], false);\nsetVoxel(w, g, [3, 1], true);\nconst edited = [getVoxel(w, g, [0, 0]), getVoxel(w, g, [3, 1])];\nrestore(w, saved);\nconsole.log(JSON.stringify([edited, getVoxel(w, g, [0, 0]), getVoxel(w, g, [3, 1])]));",
-      "output": "[[false,true],true,false]",
-      "executed": true
+      "description": "`setVoxel` changes the value that this function reads.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst id = addVoxelGrid(world, addBody(world, { type: 'static' }), [[0, 0]], [1, 1]);\nconst before = getVoxel(world, id, [3, 4]);\nsetVoxel(world, id, [3, 4], true);\nconst after = getVoxel(world, id, [3, 4]);\nassert.deepEqual([before, after], [false, true]);\nconsole.log(before, after);",
+      "executed": true,
+      "output": "false true"
     },
     {
       "section": "Possible Issues",
-      "description": "A removed grid's handle is dead for good: querying it throws even though a later grid reuses the numeric id in the same world.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst g = addVoxelGrid(w, body, [[0, 0]], [1, 1]);\nremoveVoxelGrid(w, g);\ntry {\n  getVoxel(w, g, [0, 0]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nconst fresh = addVoxelGrid(w, body, [[1, 0]], [1, 1]);\nconsole.log(JSON.stringify([fresh !== g, getVoxel(w, fresh, [0, 0]), getVoxel(w, fresh, [1, 0])]));",
-      "output": "RangeError: voxel grid handle is not live in this world\n[true,false,true]",
-      "executed": true
+      "description": "A fractional index throws a `RangeError`. The function does not round it.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst id = addVoxelGrid(world, addBody(world, { type: 'static' }), [[0, 0]], [1, 1]);\nlet message = '';\ntry {\n  getVoxel(world, id, [0.5, 0]);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: voxel indices must be signed 32-bit integers');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: voxel indices must be signed 32-bit integers"
     },
     {
       "section": "Possible Issues",
-      "description": "The cell is an integer index, not a metre point: metre coordinates, wrong lengths, non-finite values and out-of-range integers all throw before any lookup.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst g = addVoxelGrid(w, body, new Float64Array([0.9, 0.1]), [0.5, 1]);\nconst attempt = (fn) => {\n  try {\n    fn();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nconsole.log(JSON.stringify([getVoxel(w, g, [1, 0]), getVoxel(w, g, [0, 0])]));\nattempt(() => getVoxel(w, g, [0.9, 0]));\nattempt(() => getVoxel(w, g, [0]));\nattempt(() => getVoxel(w, g, [0, 0, 0]));\nattempt(() => getVoxel(w, g, [0, NaN]));\nattempt(() => getVoxel(w, g, [3, 2147483648]));",
-      "output": "[true,false]\nRangeError: voxel indices must be signed 32-bit integers\nTypeError: voxel index must be an array of 2 numbers; got [0]\nTypeError: voxel index must be an array of 2 numbers; got [0,0,0]\nRangeError: voxel index[1] must be a finite number; got NaN\nRangeError: voxel indices must be signed 32-bit integers",
-      "executed": true
+      "description": "A grid handle carries no world identity. A handle from world `a` reads the cell `[9, 9]` of an unrelated grid of world `b`.",
+      "input": "const a = createWorld({ dims: 2 });\nconst b = createWorld({ dims: 2 });\nconst fromA = addVoxelGrid(a, addBody(a, { type: 'static' }), [[0, 0]], [1, 1]);\naddVoxelGrid(b, addBody(b, { type: 'static' }), [[9, 9]], [1, 1]);\nconst result = [getVoxel(a, fromA, [9, 9]), getVoxel(b, fromA, [9, 9])];\nassert.deepEqual(result, [false, true]);\nconsole.log(result);",
+      "executed": true,
+      "output": "[false,true]"
     }
   ],
-  "seeAlsoText": "See [`setVoxel`](setVoxel.md) and [`setVoxels`](setVoxels.md) for occupancy edits, [`getVoxelGrid`](getVoxelGrid.md) for an independent copy of the whole grid record, [`getVoxelColliders`](getVoxelColliders.md) and [`getParentVoxelGrid`](getParentVoxelGrid.md) for the packed colliders, and [`addVoxelGrid`](addVoxelGrid.md) to attach a grid.",
-  "seeAlso": ["setVoxel", "setVoxels", "getVoxelGrid", "getVoxelColliders", "getParentVoxelGrid", "addVoxelGrid"]
+  "seeAlsoText": "See [`setVoxel`](setVoxel.md) to change one cell, [`setVoxels`](setVoxels.md) for many cells, [`getVoxelGrid`](getVoxelGrid.md) for the complete list of cells, and [`localPoint`](localPoint.md).",
+  "seeAlso": [
+    "setVoxel",
+    "setVoxels",
+    "getVoxelGrid",
+    "localPoint"
+  ]
 }

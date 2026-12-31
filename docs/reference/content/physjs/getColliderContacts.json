@@ -1,74 +1,68 @@
 {
   "usage": "getColliderContacts(world, collider)",
-  "definition": "`getColliderContacts(world, collider)` lists the non-sensor contact pairs of one live collider accepted by the last detection pass, each with its solver pair key and warm-start impulses.",
+  "definition": "`getColliderContacts(world, collider)` returns the solid contact pairs of one collider that the last detection pass recorded, as an array of `ActiveContact` records.",
   "details": [
-    "The listing reads `world.solver.touching`, the pair map written by the last detection pass, and reports each pair whose `colliderA` or `colliderB` equals the argument. No detection re-runs: a teleport with `setPosition` changes nothing until the next `step`, so results can be stale between steps.",
-    "Each element is `{ colliderA, colliderB, bodyA, bodyB, key, impulses }`. `colliderA` holds the lower collider handle and `colliderB` the higher one; `bodyA` and `bodyB` are the owning bodies. `key` is the solver pair key `\"<colliderA>:<colliderB>\"`, reused if the same colliders meet again.",
-    "Sensor pairs are never listed: pairs whose key starts with `sensor:` and pairs with either collider flagged as a sensor are skipped. Read the visitors of a sensor with `getSensorOverlaps` instead. Converting a collider between sensor and solid does not move its old pair in or out of this listing; only the next `step` re-classifies it.",
-    "Every read retests liveness: a pair whose collider was removed (`removeCollider`) or disabled (`setColliderEnabled`) drops from the listing at once, while the underlying pair map is only rewritten at the next `step`.",
-    "`impulses` is a structured clone of the solver's warm-start cache entry for the pair key, one `CachedImpulse` per contact point (one point between two circles). `normal` and `tangent` carry the accumulated normal and tangential impulses in N·s, and `position` is the contact point in world-frame metres. A pair whose response was suppressed with `preSolve: () => false` is still listed but has an empty impulse list.",
-    "The listing is a fresh clone on every read: mutating a returned pair or its impulses leaves the world state untouched (the test suite proves this with `checksum`). The listing is empty before the first `step`.",
-    "The handle is validated with a liveness lookup, not a body slot check: an unknown or removed collider handle raises `RangeError: unknown collider <handle>`. Pass a collider handle, not a body; `getBodyContacts` is the body-level call and accepts any stale-prone body slot."
+    "The records have the same form as the records of `getBodyContacts`: `colliderA`, `colliderB`, `bodyA`, `bodyB`, `key` and `impulses`, and `silentStart: true` when no begin event was emitted for the pair. `colliderA` is the lower collider handle.",
+    "The given collider can be `colliderA` or `colliderB`. Compare the handles to find the other side.",
+    "The function reads stored data and does not run a collision query.",
+    "A step detects contacts at the poses that the bodies have at the start of the step. It moves the bodies after that. The list therefore describes the poses before the motion, and a later `setPosition` does not change it.",
+    "A pair is recorded only when at least one contact point has a depth of 0 or more.",
+    "A sensor has no solid contacts, so the result for a sensor is an empty array. Pairs with a disabled collider or a disabled body are also omitted.",
+    "The result for a disabled collider is an empty array. The call does not throw, because the collider is still live.",
+    "The records are copies. A change to a returned record does not change the world.",
+    "A collider handle is a counter value of one world. It holds no world identity. A handle from another world can name an unrelated live collider of `world`. The call then uses that collider and does not throw. A handle that names no live collider of `world` throws a `RangeError`."
   ],
-  "exampleImports": "import { addBody, addCollider, createWorld, getBodyContacts, getColliderContacts, getSensorOverlaps, removeCollider, setColliderEnabled, setSensor, step } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, addColliders, createWorld, getBodyContacts, getColliderContacts, removeCollider, setColliderEnabled, step } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "List one collider's pair after a step and read its fields; the static side reports the same pair.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst wall = addCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [0.9, 0] });\nconst part = addCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconsole.log(getColliderContacts(world, part).length);\nstep(world, 0.01);\nconst contacts = getColliderContacts(world, part);\nconsole.log(contacts.length);\nconsole.log(contacts[0].key);\nconsole.log(contacts[0].colliderA, contacts[0].colliderB);\nconsole.log(contacts[0].bodyA, contacts[0].bodyB);\nconsole.log(getColliderContacts(world, wall).length);",
-      "output": "0\n1\n1:2\n1 2\n0 1\n1",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "Read the warm-start impulses of a pair solved with an approach velocity.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\naddCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [0.9, 0], linearVelocity: [-1, 0] });\nconst part = addCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nconst [contact] = getColliderContacts(world, part);\nconsole.log(contact.impulses.length);\nconsole.log(contact.impulses[0].normal > 0);",
-      "output": "1\ntrue",
-      "executed": true
+      "description": "A ball rests on a floor. The floor collider has 1 contact, and the other side is the ball collider.",
+      "input": "const world = createWorld({ dims: 2 });\nconst ground = addBody(world, { type: 'static', position: [0, -1] });\nconst floor = addCollider(world, ground, { shape: { type: 'rectangle', halfExtents: [5, 1] }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0, 0.5] });\nconst part = addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 1 / 60);\nconst contacts = getColliderContacts(world, floor);\nassert.equal(contacts.length, 1);\nassert.equal(contacts[0].colliderB, part);\nconsole.log(contacts.length);",
+      "executed": true,
+      "output": "1"
     },
     {
       "section": "Scope",
-      "description": "A sensor collider keeps its pair out of this listing; after setSensor to solid, the same overlapping collider is listed again.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst probe = addCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1, sensor: true });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [0.9, 0] });\nconst part = addCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nconsole.log(getSensorOverlaps(world, probe).length);\nconsole.log(getColliderContacts(world, probe).length);\nconsole.log(getColliderContacts(world, part).length);\nsetSensor(world, probe, false);\nstep(world, 0.01);\nconsole.log(getColliderContacts(world, probe).length);",
-      "output": "1\n0\n0\n1",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "Disabling one collider of a pair drops the pair from both sides' listings at once, without a step.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst wall = addCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [0.9, 0] });\nconst part = addCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nconsole.log(getColliderContacts(world, part).length);\nsetColliderEnabled(world, wall, false);\nconsole.log(getColliderContacts(world, wall).length);\nconsole.log(getColliderContacts(world, part).length);\nsetColliderEnabled(world, wall, true);\nstep(world, 0.01);\nconsole.log(getColliderContacts(world, part).length);",
-      "output": "1\n0\n0\n1",
-      "executed": true
+      "description": "A collider list is narrower than a body list. One of the 2 feet of a table stands on a block, so the counts are 1 and 0.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst block = addBody(world, { type: 'static', position: [-1, -1] });\naddCollider(world, block, { shape: { type: 'rectangle', halfExtents: [0.5, 0.75] }, density: 1 });\nconst table = addBody(world, { type: 'dynamic' });\nconst feet = addColliders(\n  world,\n  table,\n  [-1, 1].map((x) => ({ shape: { type: 'circle', radius: 0.25 }, density: 1, offset: [x, 0] }))\n);\nstep(world, 0.01);\nconst counts = feet.map((foot) => getColliderContacts(world, foot).length);\nassert.deepEqual(counts, [1, 0]);\nassert.equal(getBodyContacts(world, table).length, 1);\nconsole.log(counts);",
+      "executed": true,
+      "output": "[1,0]"
     },
     {
       "section": "Properties and Relations",
-      "description": "A body with two colliders holds one accepted pair; the distant collider queries empty and the near one holds the pair that getBodyContacts also lists.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst pillar = addBody(world, { type: 'static' });\naddCollider(world, pillar, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst body = addBody(world, { type: 'dynamic', mass: 2, position: [0.9, 0] });\nconst near = addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst far = addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, offset: [5, 0], density: 1, contributesMass: false });\nstep(world, 0.01);\nconsole.log(getBodyContacts(world, body).length);\nconsole.log(getBodyContacts(world, body)[0].key);\nconsole.log(getColliderContacts(world, far).length);\nconsole.log(getColliderContacts(world, near).length);",
-      "output": "1\n1:2\n0\n1",
-      "executed": true
+      "description": "`preSolve` can suppress the response of a pair. The pair stays in the list, and its impulse list has 0 entries.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst parts = [0, 0.9].map((x) => {\n  const body = addBody(world, { type: 'dynamic', position: [x, 0] });\n  return addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n});\nstep(world, 0.01, { preSolve: () => false });\nconst contacts = getColliderContacts(world, parts[0]);\nassert.equal(contacts.length, 1);\nassert.equal(contacts[0].impulses.length, 0);\nconsole.log({ pairs: contacts.length, impulses: contacts[0].impulses.length });",
+      "executed": true,
+      "output": "{\"pairs\":1,\"impulses\":0}"
     },
     {
       "section": "Properties and Relations",
-      "description": "The listing is a fresh clone: edits to a returned pair disturb neither the world nor the next read.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\naddCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [0.9, 0], linearVelocity: [-1, 0] });\nconst part = addCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nconst first = getColliderContacts(world, part);\nfirst[0].impulses[0].normal = 123;\nconsole.log(getColliderContacts(world, part)[0].impulses[0].normal !== 123);\nconst list = getColliderContacts(world, 1);\nlist.push(list[0]);\nconsole.log(getColliderContacts(world, 1).length);",
-      "output": "true\n1",
-      "executed": true
+      "description": "A `filter` hook removes the pair from the pass, so the list has 0 records.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst parts = [0, 0.9].map((x) => {\n  const body = addBody(world, { type: 'dynamic', position: [x, 0] });\n  return addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n});\nstep(world, 0.01, { filter: () => false });\nconst count = getColliderContacts(world, parts[0]).length;\nassert.equal(count, 0);\nconsole.log(count);",
+      "executed": true,
+      "output": "0"
     },
     {
       "section": "Possible Issues",
-      "description": "An unknown or removed collider handle is rejected with a liveness error before any listing.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\ntry {\n  getColliderContacts(world, 3);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nconst ground = addBody(world, { type: 'static' });\naddCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [0.9, 0] });\nconst part = addCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nremoveCollider(world, part);\ntry {\n  getColliderContacts(world, part);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
-      "output": "RangeError: unknown collider 3\nRangeError: unknown collider 2",
-      "executed": true
+      "description": "A disabled collider is live and reports 0 contacts. A removed collider throws a `RangeError`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst parts = [0, 0.9].map((x) => {\n  const body = addBody(world, { type: 'static', position: [x, 0] });\n  return addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n});\nconst ball = addBody(world, { type: 'dynamic', position: [0.45, 0] });\naddCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nassert.equal(getColliderContacts(world, parts[0]).length, 1);\nsetColliderEnabled(world, parts[0], false);\nconst disabled = getColliderContacts(world, parts[0]).length;\nassert.equal(disabled, 0);\nremoveCollider(world, parts[1]);\nassert.throws(() => getColliderContacts(world, parts[1]), RangeError);\nconsole.log(disabled);",
+      "executed": true,
+      "output": "0"
     },
     {
       "section": "Possible Issues",
-      "description": "A pair whose response was suppressed with preSolve is still listed, but its impulse list is empty.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\naddCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [0.9, 0] });\nconst part = addCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01, { preSolve: () => false });\nconst contacts = getColliderContacts(world, part);\nconsole.log(contacts.length);\nconsole.log(contacts[0].impulses.length);",
-      "output": "1\n0",
-      "executed": true
+      "description": "A collider handle carries no world identity. A handle from world `a` reads the 1 contact of an unrelated collider of world `b`.",
+      "input": "const a = createWorld({ dims: 2 });\nconst fromA = addCollider(a, addBody(a, { type: 'static' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nfor (const x of [0, 0.9]) {\n  const body = addBody(b, { type: 'dynamic', position: [x, 0] });\n  addCollider(b, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n}\nstep(b, 0.01);\nconst count = getColliderContacts(b, fromA).length;\nassert.equal(count, 1);\nconsole.log(count);",
+      "executed": true,
+      "output": "1"
     }
   ],
-  "seeAlsoText": "See [`getBodyContacts`](getBodyContacts.md) for the body-level view of the same listing, [`getSensorOverlaps`](getSensorOverlaps.md) and [`querySensorOverlaps`](querySensorOverlaps.md) for the sensor visitors this listing omits, and [`stepWithReports`](stepWithReports.md) for the solved contacts of one step.",
-  "seeAlso": ["getBodyContacts", "getSensorOverlaps", "querySensorOverlaps", "stepWithReports"]
+  "seeAlsoText": "See [`getBodyContacts`](getBodyContacts.md) for all contacts of a body, [`getSensorOverlaps`](getSensorOverlaps.md) for sensors, [`findContacts`](findContacts.md) for a new query at the current poses, [`setColliderEnabled`](setColliderEnabled.md), and [`step`](step.md).",
+  "seeAlso": [
+    "getBodyContacts",
+    "getSensorOverlaps",
+    "findContacts",
+    "setColliderEnabled",
+    "step"
+  ]
 }

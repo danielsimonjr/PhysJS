@@ -14,7 +14,7 @@
 raycast(world, origin, direction, maxDistance?, filter?)
 ```
 
-`raycast(world, origin, direction, maxDistance?, filter?)` returns the nearest `SceneRayHit` — `{ collider, body, distance, point, normal }` — hit by the ray from `origin` along `direction` within `maxDistance` metres, or `undefined`; a ray starting inside a collider hits it at distance 0 with the normal `-direction`, and `solid: false` finds the exit with a normal facing the ray origin.
+`raycast(world, origin, direction, maxDistance?, filter?)` returns the nearest `SceneRayHit`, `{ collider, body, distance, point, normal }`, on the ray from `origin` along `direction` within `maxDistance` metres, or `undefined` when nothing is hit. By default a ray that starts strictly inside a collider hits it at distance 0 with the normal `-direction`; `solid: false` finds the exit instead, with a normal that faces the ray origin.
 
 ## Import
 
@@ -24,14 +24,18 @@ import { raycast } from '@danielsimonjr/physjs';
 
 ## Details
 
-- `origin` and `direction` are read through `readWorldVector`: `[x, y, z]` in a 3-D world, `[x, y]` in a 2-D world (the plane `z = 0` of the same engine); plain arrays and typed arrays such as `Float64Array` both work. A wrong length throws `TypeError: origin must be an array of 3 numbers; got [0,2]` (label `origin` or `direction`, the rejected array echoed back), and a zero `direction` throws `RangeError: direction must not be the zero vector`.
-- `direction` need not be unit length: `normalizeRay` scales it to a unit vector (rescaling extreme magnitudes by powers of 10 to avoid overflow), and `hit.distance` is still Euclidean. A direction whose norm is not finite throws `RangeError: direction must have finite length`.
-- `maxDistance` is an upper bound in metres along the unit direction and defaults to `Infinity`. It must pass the `positiveOrInfinite` rule, so `NaN`, `0`, `-1` and `-Infinity` each throw `RangeError: maxDistance must be a number > 0 (Infinity allowed); got ...`, and a bound that stops before any surface yields `undefined`.
-- The scan visits colliders in collider-handle (creation) order through the same shape kernels and narrowphase as `findContacts`; each collider first passes a slab test (`rayAabb`) against its world-frame axis-aligned bounds. Body handles are 0-based (the first `addBody` reports `body: 0`) while collider handles start at 1. `raycastAll` returns every hit sorted by `distance`, then collider handle, and `raycast` is exactly `raycastAll(...)[0]`, so equal distances report the lower handle.
-- A ray that starts inside or touches a collider reports it at distance 0 with the normal `-direction`, facing the ray origin. With `solid: false` the ray instead finds the exit surface through `exitRay`'s reversed-ray search, and the exit normal faces the ray origin. `skipInitial: true` drops distance-zero hits; positive exit distances from `solid: false` are retained. The hit `point` and `normal` are stored triples of three components, with `z = 0` in 2-D worlds.
-- `filter` is a `RayOptions` object, validated before the scene is read: the `QueryFilter` fields `flags`, `excludeBody`, `excludeCollider`, `excludeSensors`, `groups`, `types` and `predicate(handle, record)` select candidates (disabled colliders and colliders on disabled bodies never report; sensors are included unless excluded), and the surface options `features` (appends the local `feature` and `localPoint`), `solid` and `rayConvention` shape the sweep. Wrong option types throw `TypeError: features must be boolean`, `TypeError: solid must be boolean` or `TypeError: skipInitial must be boolean`, and `rayConvention` other than `'physjs' | 'rapier'` throws `RangeError: invalid rayConvention`.
-- `rayConvention: 'rapier'` changes box, ball and capsule results to the Rapier conventions: box faces use Rapier's face ids (positive ids start at 3, as in `{ type: 'face', id: 4 }` for a box's top face), and a solid interior hit on a box reports the zero normal `[0, 0, 0]` while a solid interior hit on a ball reports the unit normal pointing from the hit point toward the ball centre.
-- Companions: `raycastAll` for every hit, `visitRayHits` for a finite segment with a visitor that can ignore, stop or shorten the search, `castRayOnShape` for a single shape, and `createQueryIndex(world).raycast` for the captured wrapper (re-run `index.refresh()` after scenes change). The call reads the scene only and mutates nothing; no `step` is needed before querying a freshly built world.
+- `origin` and `direction` are `[x, y, z]` in a 3-D world and `[x, y]` in a 2-D world. Plain arrays and typed arrays such as `Float64Array` both work. A wrong length throws a `TypeError` such as `origin must be an array of 3 numbers; got [0,2]`, and a component that is not finite throws `RangeError`.
+- `direction` does not have to be a unit vector. It is normalized, so `distance` is always in metres along the ray. A direction whose largest component is below 1e-150 or above 1e150 is divided by that component first, which prevents underflow and overflow. A zero direction throws `RangeError: direction must not be the zero vector`, and a direction whose length overflows throws `RangeError: direction must have finite length`.
+- `maxDistance` is an inclusive upper bound in metres and defaults to `Infinity`. `NaN`, 0 and negative values throw `RangeError: maxDistance must be a number > 0 (Infinity allowed); got ...`. A value that is not a number throws `TypeError`.
+- Each candidate collider is tested first against its world bounding box and then with the ray test of its shape. `raycast` is `raycastAll(...)[0]`, so the hit with the smallest distance wins and equal distances report the lower collider handle.
+- `point` and `normal` are world triples; in a 2-D world their z component is 0. In a new world the first body handle is 0 and the first collider handle is 1.
+- A ray that starts strictly inside a solid collider hits it at distance 0 with the normal `-direction` (normalized). With `solid: false` the ray finds the exit surface, and the normal faces the ray origin. `solid: false` does not change `segment2d` and `triangle` colliders, which have no interior. `skipInitial: true` drops the hits at distance 0 and keeps the exits at a positive distance.
+- An origin exactly on a boundary also gives distance 0, but the normal depends on the shape. A ball, a capsule or a half-space reports `-direction`. A box, rectangle or polygon that the ray enters through a flat face reports the outward normal of that face.
+- `filter` is a `RayOptions` object. Its `QueryFilter` fields `flags`, `excludeBody`, `excludeCollider`, `excludeSensors`, `groups`, `types` and `predicate(handle, record)` select the candidates. Sensors are included unless they are excluded. Disabled colliders and colliders on disabled bodies are never hit. A one-sided `segment2d` is hit from its front side only.
+- `features: true` adds `feature` and `localPoint`, the hit in the local frame of the shape. Under the default convention a solid hit from a strictly interior origin has neither field. A `features`, `solid` or `skipInitial` value that is not boolean throws `TypeError`, and a `rayConvention` other than `'physjs'` or `'rapier'` throws `RangeError: invalid rayConvention`.
+- `rayConvention: 'rapier'` changes boxes, rectangles, balls and capsules only. With `features`, the face id of a box or rectangle is the axis number for a negative face and the axis number plus 3 for a positive face, so the +y face is 4 (it is 1 by default). For a solid hit from a strictly interior origin, a box or capsule reports the zero normal, and a ball reports the unit normal toward its centre (zero at the centre itself).
+- `excludeBody` and `excludeCollider` are compared by number only. A handle that names nothing in `world` excludes nothing and does not throw. Handles carry no world identity, so a handle from another world can exclude an unrelated body or collider. In the same way, the `body` and `collider` of a hit have a meaning only in the world that was queried.
+- The query changes nothing in the world, and a new world needs no `step` before it. For repeated queries, `createQueryIndex(world).raycast` works on a captured copy of the scene; call `index.refresh()` after the scene changes.
 
 ### TypeScript signatures
 
@@ -44,12 +48,13 @@ function raycast(world: World, origin: NumericInput, direction: NumericInput, ma
 Additional imports for these examples
 
 ```ts
-import { addBody, addCollider, createWorld, raycast, raycastAll, visitRayHits } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addCollider, createWorld, raycast, raycastAll } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-A static box ground: the ray straight down hits the top face at 9 m with the outward normal.
+A ray straight down from 10 m meets the top face of a static box after 9 m, with the outward normal.
 
 **In[1]:=**
 ```ts
@@ -58,14 +63,16 @@ const world = createWorld({ dims: 3 });
 const ground = addBody(world, { type: 'static' });
 addCollider(world, ground, { shape: { type: 'box', halfExtents: [10, 1, 10] }, density: 1 });
 const hit = raycast(world, [0, 10, 0], [0, -1, 0]);
-console.log(JSON.stringify({ ...hit, distance: r(hit.distance), point: hit.point.map(r), normal: hit.normal.map(r) }));
+const json = JSON.stringify({ ...hit, distance: r(hit.distance), point: hit.point.map(r), normal: hit.normal.map(r) });
+assert.deepEqual(JSON.parse(json), { collider: 1, body: 0, distance: 9, point: [0, 1, 0], normal: [0, 1, 0] });
+console.log(json);
 ```
 **Out[1]=**
 ```text
 {"collider":1,"body":0,"distance":9,"point":[0,1,0],"normal":[0,1,0]}
 ```
 
-The direction need not be unit length: a length-4 downward vector reports the same Euclidean distances and hit point.
+The direction does not have to be a unit vector: a downward vector of length 4 gives the same distance of 9 m and the same hit point.
 
 **In[2]:=**
 ```ts
@@ -74,24 +81,28 @@ const world = createWorld({ dims: 3 });
 const ground = addBody(world, { type: 'static' });
 addCollider(world, ground, { shape: { type: 'box', halfExtents: [10, 1, 10] }, density: 1 });
 const hit = raycast(world, [0, 10, 0], [0, -4, 0]);
-console.log(JSON.stringify({ ...hit, distance: r(hit.distance), point: hit.point.map(r), normal: hit.normal.map(r) }));
+const json = JSON.stringify({ ...hit, distance: r(hit.distance), point: hit.point.map(r), normal: hit.normal.map(r) });
+assert.deepEqual(JSON.parse(json), { collider: 1, body: 0, distance: 9, point: [0, 1, 0], normal: [0, 1, 0] });
+console.log(json);
 ```
 **Out[2]=**
 ```text
 {"collider":1,"body":0,"distance":9,"point":[0,1,0],"normal":[0,1,0]}
 ```
 
-`maxDistance` is Euclidean metres along the ray: a 6 m bound stops before a face 9 m down, and a ray offset in `x` still reaches the same top face.
+`maxDistance` is in metres along the ray: a bound of 6 m stops before a face that is 9 m down. A ray that starts at x = 3 without a bound reaches the same top face.
 
 **In[3]:=**
 ```ts
 const world = createWorld({ dims: 3 });
 const ground = addBody(world, { type: 'static' });
 addCollider(world, ground, { shape: { type: 'box', halfExtents: [10, 1, 10] }, density: 1 });
-const first = raycast(world, [0, 10, 0], [0, -1, 0], 6);
+const short = raycast(world, [0, 10, 0], [0, -1, 0], 6);
 const side = raycast(world, [3, 10, 0], [0, -1, 0]);
-console.log(String(first));
-console.log(side === undefined ? 'undefined' : +side.distance.toFixed(6));
+assert.equal(short, undefined);
+assert.ok(Math.abs(side.distance - 9) < 1e-9);
+console.log(String(short));
+console.log(+side.distance.toFixed(6));
 ```
 **Out[3]=**
 ```text
@@ -101,7 +112,7 @@ undefined
 
 ### Scope
 
-The `QueryFilter` fields narrow the search: `excludeCollider` removes the near sphere, so the ray reports the far one instead.
+The `QueryFilter` fields narrow the search: without a filter the ray hits the outer sphere after 3 m, and `excludeCollider` removes that sphere, so the ray hits the inner one after 4 m.
 
 **In[4]:=**
 ```ts
@@ -110,9 +121,13 @@ const world = createWorld({ dims: 3 });
 const body = addBody(world, { type: 'static', position: [5, 0, 0] });
 const outer = addCollider(world, body, { shape: { type: 'sphere', radius: 2 }, density: 1 });
 addCollider(world, body, { shape: { type: 'sphere', radius: 1 }, density: 1 });
-const shown = (h) => h && { ...h, distance: r(h.distance), point: h.point.map(r), normal: h.normal.map(r) };
-console.log(JSON.stringify(shown(raycast(world, [0, 0, 0], [1, 0, 0]))));
-console.log(JSON.stringify(shown(raycast(world, [0, 0, 0], [1, 0, 0], Infinity, { excludeCollider: outer }))));
+const shown = (h) => JSON.stringify({ ...h, distance: r(h.distance), point: h.point.map(r), normal: h.normal.map(r) });
+const first = shown(raycast(world, [0, 0, 0], [1, 0, 0]));
+const second = shown(raycast(world, [0, 0, 0], [1, 0, 0], Infinity, { excludeCollider: outer }));
+assert.deepEqual(JSON.parse(first), { collider: 1, body: 0, distance: 3, point: [3, 0, 0], normal: [-1, 0, 0] });
+assert.deepEqual(JSON.parse(second), { collider: 2, body: 0, distance: 4, point: [4, 0, 0], normal: [-1, 0, 0] });
+console.log(first);
+console.log(second);
 ```
 **Out[4]=**
 ```text
@@ -120,7 +135,7 @@ console.log(JSON.stringify(shown(raycast(world, [0, 0, 0], [1, 0, 0], Infinity, 
 {"collider":2,"body":0,"distance":4,"point":[4,0,0],"normal":[-1,0,0]}
 ```
 
-In a 2-D world the inputs are `[x, y]`, while the reported `point` and `normal` keep three stored components with `z = 0`.
+In a 2-D world the inputs are `[x, y]`, and the reported `point` and `normal` keep three components with `z = 0`.
 
 **In[5]:=**
 ```ts
@@ -129,14 +144,16 @@ const world = createWorld({ dims: 2 });
 const wall = addBody(world, { type: 'static' });
 addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [2, 1] }, density: 1 });
 const hit = raycast(world, [0, 3], [0, -1]);
-console.log(JSON.stringify({ ...hit, distance: r(hit.distance), point: hit.point.map(r), normal: hit.normal.map(r) }));
+const json = JSON.stringify({ ...hit, distance: r(hit.distance), point: hit.point.map(r), normal: hit.normal.map(r) });
+assert.deepEqual(JSON.parse(json), { collider: 1, body: 0, distance: 2, point: [0, 1, 0], normal: [0, 1, 0] });
+console.log(json);
 ```
 **Out[5]=**
 ```text
 {"collider":1,"body":0,"distance":2,"point":[0,1,0],"normal":[0,1,0]}
 ```
 
-`features: true` appends the local `feature` and `localPoint`; with `rayConvention: 'rapier'` a box face gets Rapier's face numbering, so this top face reports id 4.
+`features: true` adds the local `feature` and `localPoint`. With `rayConvention: 'rapier'` a box face gets the Rapier face number, so this top face reports the id 4.
 
 **In[6]:=**
 ```ts
@@ -145,16 +162,18 @@ const world = createWorld({ dims: 3 });
 const ground = addBody(world, { type: 'static' });
 addCollider(world, ground, { shape: { type: 'box', halfExtents: [10, 1, 10] }, density: 1 });
 const hit = raycast(world, [0, 10, 0], [0, -1, 0], Infinity, { features: true, rayConvention: 'rapier' });
-console.log(JSON.stringify({ collider: hit.collider, body: hit.body, distance: r(hit.distance), point: hit.point.map(r), normal: hit.normal.map(r), feature: hit.feature, localPoint: hit.localPoint }));
+const json = JSON.stringify({ distance: r(hit.distance), feature: hit.feature, localPoint: hit.localPoint.map(r) });
+assert.deepEqual(JSON.parse(json), { distance: 9, feature: { type: 'face', id: 4 }, localPoint: [0, 1, 0] });
+console.log(json);
 ```
 **Out[6]=**
 ```text
-{"collider":1,"body":0,"distance":9,"point":[0,1,0],"normal":[0,1,0],"feature":{"type":"face","id":4},"localPoint":[0,1,0]}
+{"distance":9,"feature":{"type":"face","id":4},"localPoint":[0,1,0]}
 ```
 
 ### Properties and Relations
 
-`raycast` is `raycastAll(...)[0]`: every entry hit sorted by distance, then collider handle; the nearest reports the lower handle on ties.
+`raycast` is `raycastAll(...)[0]`: the list is sorted by distance and then by collider handle, and `raycast` returns its first entry.
 
 **In[7]:=**
 ```ts
@@ -164,16 +183,25 @@ const near = addBody(world, { type: 'static', position: [2, 0, 0] });
 addCollider(world, near, { shape: { type: 'sphere', radius: 1 }, density: 1 });
 const far = addBody(world, { type: 'static', position: [4, 0, 0] });
 addCollider(world, far, { shape: { type: 'sphere', radius: 1 }, density: 1 });
-console.log(JSON.stringify(raycastAll(world, [0, 0, 0], [1, 0, 0]).map((h) => ({ collider: h.collider, body: h.body, distance: r(h.distance), point: h.point.map(r), normal: h.normal.map(r) }))));
-console.log(String(raycast(world, [0, 0, 0], [1, 0, 0])?.collider));
+const all = raycastAll(world, [0, 0, 0], [1, 0, 0]);
+const nearest = raycast(world, [0, 0, 0], [1, 0, 0]);
+const json = JSON.stringify(all.map((h) => ({ collider: h.collider, body: h.body, distance: r(h.distance) })));
+assert.deepEqual(JSON.parse(json), [
+  { collider: 1, body: 0, distance: 1 },
+  { collider: 2, body: 1, distance: 3 },
+]);
+assert.deepEqual(nearest, all[0]);
+assert.equal(nearest.collider, 1);
+console.log(json);
+console.log(nearest.collider);
 ```
 **Out[7]=**
 ```text
-[{"collider":1,"body":0,"distance":1,"point":[1,0,0],"normal":[-1,0,0]},{"collider":2,"body":1,"distance":3,"point":[3,0,0],"normal":[-1,0,0]}]
+[{"collider":1,"body":0,"distance":1},{"collider":2,"body":1,"distance":3}]
 1
 ```
 
-A ray starting inside a capsule hits at distance 0 with the normal `-direction`; `skipInitial: true` drops that distance-zero hit and reports nothing.
+A ray that starts inside a capsule hits it at distance 0 with the normal `-direction`. `skipInitial: true` drops that hit, so nothing is reported.
 
 **In[8]:=**
 ```ts
@@ -182,8 +210,12 @@ const world = createWorld({ dims: 3 });
 const body = addBody(world, { type: 'static' });
 addCollider(world, body, { shape: { type: 'capsule', radius: 0.5, halfHeight: 1 }, density: 1 });
 const inside = raycast(world, [0, 0.3, 0.1], [1, 0, 0]);
-console.log(JSON.stringify({ ...inside, distance: r(inside.distance), point: inside.point.map(r), normal: inside.normal.map(r) }));
-console.log(String(raycast(world, [0, 0.3, 0.1], [1, 0, 0], Infinity, { skipInitial: true })));
+const json = JSON.stringify({ ...inside, distance: r(inside.distance), point: inside.point.map(r), normal: inside.normal.map(r) });
+assert.deepEqual(JSON.parse(json), { collider: 1, body: 0, distance: 0, point: [0, 0.3, 0.1], normal: [-1, 0, 0] });
+const skipped = raycast(world, [0, 0.3, 0.1], [1, 0, 0], Infinity, { skipInitial: true });
+assert.equal(skipped, undefined);
+console.log(json);
+console.log(String(skipped));
 ```
 **Out[8]=**
 ```text
@@ -191,7 +223,7 @@ console.log(String(raycast(world, [0, 0.3, 0.1], [1, 0, 0], Infinity, { skipInit
 undefined
 ```
 
-`solid: false` finds the exit surface instead: two concentric spheres report both exits with the normals facing the ray origin, and a `maxDistance` shorter than the exit distance reports nothing.
+`solid: false` finds the exit surface: from the centre of two concentric spheres the exits are at 1 m and 2 m, with normals that face the ray origin. A bound of 0.5 m is shorter than the nearest exit, so nothing is reported.
 
 **In[9]:=**
 ```ts
@@ -201,8 +233,15 @@ const body = addBody(world, { type: 'static' });
 addCollider(world, body, { shape: { type: 'sphere', radius: 1 }, density: 1 });
 addCollider(world, body, { shape: { type: 'sphere', radius: 2 }, density: 1 });
 const exits = raycastAll(world, [0, 0, 0], [1, 0, 0], Infinity, { solid: false });
-console.log(JSON.stringify(exits.map((h) => ({ collider: h.collider, distance: r(h.distance), point: h.point.map(r), normal: h.normal.map(r) }))));
-console.log(String(raycast(world, [0, 0, 0], [1, 0, 0], 0.5, { solid: false })));
+const json = JSON.stringify(exits.map((h) => ({ collider: h.collider, distance: r(h.distance), point: h.point.map(r), normal: h.normal.map(r) })));
+assert.deepEqual(JSON.parse(json), [
+  { collider: 1, distance: 1, point: [1, 0, 0], normal: [-1, 0, 0] },
+  { collider: 2, distance: 2, point: [2, 0, 0], normal: [-1, 0, 0] },
+]);
+const capped = raycast(world, [0, 0, 0], [1, 0, 0], 0.5, { solid: false });
+assert.equal(capped, undefined);
+console.log(json);
+console.log(String(capped));
 ```
 **Out[9]=**
 ```text
@@ -212,17 +251,56 @@ undefined
 
 ### Possible Issues
 
-Argument validation runs before the scene is read: a zero direction, a non-positive or NaN bound, non-boolean option values, an unknown convention and a wrong-length vector each throw with the rejected value echoed back.
+An origin exactly on a flat face also gives distance 0, but the normal is the outward face normal and not `-direction`. Here a slanted ray enters a box from its top face.
 
 **In[10]:=**
 ```ts
+const r = (x) => +x.toFixed(6);
 const world = createWorld({ dims: 3 });
+const ground = addBody(world, { type: 'static' });
+addCollider(world, ground, { shape: { type: 'box', halfExtents: [10, 1, 10] }, density: 1 });
+const hit = raycast(world, [0, 1, 0], [1, -1, 0]);
+const json = JSON.stringify({ distance: r(hit.distance), normal: hit.normal.map(r) });
+assert.deepEqual(JSON.parse(json), { distance: 0, normal: [0, 1, 0] });
+console.log(json);
+```
+**Out[10]=**
+```text
+{"distance":0,"normal":[0,1,0]}
+```
+
+A filter handle from another world is not rejected. The first body of every new world has the same handle number, so excluding the hero of world `a` in world `b` hides the unrelated wall there, and the hit at 3 m becomes `undefined`.
+
+**In[11]:=**
+```ts
+const a = createWorld({ dims: 2 });
+const b = createWorld({ dims: 2 });
+const hero = addBody(a, { type: 'kinematic-position' });
+const wall = addBody(b, { type: 'static', position: [4, 0] });
+addCollider(b, wall, { shape: { type: 'circle', radius: 1 }, density: 1 });
+assert.equal(hero, wall);
+const hit = raycast(b, [0, 0], [1, 0]);
+const foreign = raycast(b, [0, 0], [1, 0], Infinity, { excludeBody: hero });
+assert.ok(Math.abs(hit.distance - 3) < 1e-9);
+assert.equal(foreign, undefined);
+console.log(+hit.distance.toFixed(6), String(foreign));
+```
+**Out[11]=**
+```text
+3 undefined
+```
+
+Invalid arguments throw before any collider is tested: a zero direction, a bound that is not positive, option values of the wrong type, an unknown convention and a vector of the wrong length.
+
+**In[12]:=**
+```ts
+const world = createWorld({ dims: 3 });
+const errors = [];
 const attempt = (origin, direction, maxDistance, filter) => {
   try {
     raycast(world, origin, direction, maxDistance, filter);
-    console.log('ok');
   } catch (e) {
-    console.log(e.name + ': ' + e.message);
+    errors.push(e.name + ': ' + e.message);
   }
 };
 attempt([0, 2, 0], [0, 0, 0]);
@@ -233,8 +311,19 @@ attempt([0, 2, 0], [0, -1, 0], Infinity, { solid: 1 });
 attempt([0, 2, 0], [0, -1, 0], Infinity, { skipInitial: 'yes' });
 attempt([0, 2, 0], [0, -1, 0], Infinity, { rayConvention: 'none' });
 attempt([0, 2], [0, -1, 0]);
+assert.deepEqual(errors, [
+  'RangeError: direction must not be the zero vector',
+  'RangeError: maxDistance must be a number > 0 (Infinity allowed); got 0',
+  'RangeError: maxDistance must be a number > 0 (Infinity allowed); got NaN',
+  'TypeError: features must be boolean',
+  'TypeError: solid must be boolean',
+  'TypeError: skipInitial must be boolean',
+  'RangeError: invalid rayConvention',
+  'TypeError: origin must be an array of 3 numbers; got [0,2]',
+]);
+console.log(errors.join('\n'));
 ```
-**Out[10]=**
+**Out[12]=**
 ```text
 RangeError: direction must not be the zero vector
 RangeError: maxDistance must be a number > 0 (Infinity allowed); got 0
@@ -248,7 +337,7 @@ TypeError: origin must be an array of 3 numbers; got [0,2]
 
 ## See Also
 
-See [`raycastAll`](raycastAll.md) for every hit sorted by distance, [`visitRayHits`](visitRayHits.md) for a bounded segment walk with early exit, [`castRayOnShape`](castRayOnShape.md) to ray a single shape, and [`createQueryIndex`](createQueryIndex.md) for a captured repeated-query wrapper.
+See [`raycastAll`](raycastAll.md) for every hit sorted by distance, [`visitRayHits`](visitRayHits.md) for a bounded segment with a visitor that can ignore, stop or shorten the search, [`castRayOnShape`](castRayOnShape.md) for a ray against one shape without a world, and [`createQueryIndex`](createQueryIndex.md) for repeated queries on a captured scene.
 
 [`raycastAll`](raycastAll.md) · [`visitRayHits`](visitRayHits.md) · [`castRayOnShape`](castRayOnShape.md) · [`createQueryIndex`](createQueryIndex.md)
 

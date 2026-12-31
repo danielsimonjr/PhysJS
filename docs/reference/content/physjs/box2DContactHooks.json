@@ -1,83 +1,58 @@
 {
   "usage": "box2DContactHooks(world, options?)",
-  "definition": "`box2DContactHooks(world, options?)` builds the step hooks that give a 2-D world the Box2D contact schedule: one ordered compression sweep for contacts and the supported joint families, integration, then ordered relaxation.",
+  "definition": "`box2DContactHooks(world, options?)` returns step hooks that solve the contacts and joints of a 2-D world in the order that Box2D uses. Give the result to `step` as its third argument.",
   "details": [
-    "Returns a `StepHooks` object holding the validated `contactResponse` plus internal contact-allocation bookkeeping. Pass it straight to `step`: `step(world, dt, box2DContactHooks(world, { substeps: 4 }))`.",
-    "`Box2DContactOptions` accepts every contact-response knob except `frictionAfterMotion`, plus `substeps`: a positive safe integer of solves per detection interval. Defaults: `hertz` 30 Hz (normal spring frequency), `dampingRatio` 10 (dimensionless ratio), `maxSpeed` 3 (m/s overlap recovery cap), `restitutionIterations` 2, `propagate` false, `substeps` 1. `frictionAfterMotion` is forced to `true`, because sequential tangent friction solved after motion is the premise of the Box2D model.",
-    "The response records the substep count through an internal symbol, so `JSON.stringify(hooks.contactResponse)` shows only the plain fields and reads the same for `substeps` 1 and 4.",
-    "Joint recovery keeps each joint's own tuning; the solver default is 60 Hz and damping ratio 2 unless a `jointResponse` map is supplied alongside the hooks.",
-    "`substeps` > 1 splits the contact interval into substeps of `dt / substeps`. Each solved contact reports its substep interval as `substep: { offset, dt }` in seconds, and a joint that reaches a threshold reports the first qualifying substep, one-based, in the `substep` field of its event. With `substeps` 1 the frame matches the default single-interval step exactly, and events carry no `substep` field.",
-    "Validation runs at construction and again inside every `step`. Throws `RangeError: invalid contact response` for a negative or non-finite `hertz`, `dampingRatio` or `maxSpeed`, `restitutionIterations` outside 0-63, or a non-boolean `propagate`; `RangeError: invalid Box2D substep count` when `substeps` is not a safe integer of at least 1; `RangeError: Box2D contact ordering needs a 2D sequential friction solver` when `world.dims` is not 2 or the solver `frictionModel` is `'cone'`; `RangeError: Box2D contact ordering requires one common sweep and step size` when any body requests extra `additionalPgsIterations` or `additionalSolverIterations`; `RangeError: Box2D contact ordering does not support shaft couplings` when planetaries, clutches, torque converters, shaft engines or shaft gearboxes exist; and `RangeError: unsupported joint for Box2D contact ordering: <type>` for any other joint type or a mimic joint. The world is untouched when a check fails.",
-    "Supported joint families are `fixed`, `revolute`, `distance`, `prismatic`, `wheel`, `motor`, `mover`, `pogo`, `filter` and `spring`.",
-    "Construction runs no physics and writes nothing into the world; the schedule takes effect when the returned hooks reach a step.",
-    "The spatial counterpart is `box3DContactHooks`: it requires a 3-D world and adds hull and terrain contact patches, so the two functions gate on opposite dimensions. Contacts solved through these hooks do not emit joint events; use `box2DJointEvents` for per-joint loads."
+    "The options are `hertz` (30), `dampingRatio` (10), `maxSpeed` (3 m/s), `restitutionIterations` (2), `propagate` (false) and `substeps` (1). The values in parentheses are the defaults.",
+    "`hertz` and `dampingRatio` set the stiffness of the contact response. `maxSpeed` limits the speed at which an overlap is pushed out.",
+    "`substeps` is the number of solver substeps for one collision detection.",
+    "The hooks change the solve order and the contact response: the contacts act as damped springs, a relaxation pass follows the motion, and friction is solved after it. You can add other hooks, such as `postSolve`, to the same object.",
+    "The world must be 2-D and must not use the `\"cone\"` friction model. Bodies must not have additional solver iterations. If not, the call throws a `RangeError`.",
+    "Shaft couplings and some joint types are not supported and throw a `RangeError`. The world is checked at the call and again in each step.",
+    "The function does not change the world. Make the hooks once and use them for each step.",
+    "A value that is not finite or is negative throws a `RangeError`. `restitutionIterations` must be an integer from 0 to 63."
   ],
-  "exampleImports": "import { addBody, addCollider, addJoint, box2DContactHooks, box2DJointEvents, box3DContactHooks, checksum, createWorld, setBodySolverOptions, step } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, addJoint, box2DContactHooks, box2DJointEvents, createWorld, step } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Defaults: the response carries the plain tuning fields, with friction solved after motion.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst { contactResponse: r } = box2DContactHooks(world);\nconsole.log(JSON.stringify({ hertz: r.hertz, dampingRatio: r.dampingRatio, maxSpeed: r.maxSpeed, restitutionIterations: r.restitutionIterations, propagate: r.propagate, frictionAfterMotion: r.frictionAfterMotion }));",
-      "output": "{\"hertz\":30,\"dampingRatio\":10,\"maxSpeed\":3,\"restitutionIterations\":2,\"propagate\":false,\"frictionAfterMotion\":true}",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "Run a 0.01 s contact interval as four substeps and read back each substep's offset.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst box = addBody(world, { type: 'dynamic', mass: 1, position: [0.5, 0] });\naddCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\naddCollider(world, box, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst offsets = [];\nconst hooks = { ...box2DContactHooks(world, { substeps: 4 }), postSolve(s) { offsets.push(s.substep.offset); } };\nstep(world, 0.01, hooks);\nconsole.log(JSON.stringify(offsets));",
-      "output": "[0,0.0025,0.005,0.0075]",
-      "executed": true
+      "description": "Two balls overlap by 0.01 m. A step with the hooks solves the contact, and the solver then has the Box2D state of step 1.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst ball = addBody(world, { type: 'dynamic', position: [0.99, 0] });\nconst shape = { type: 'circle', radius: 0.5 };\naddCollider(world, ground, { shape, density: 1 });\naddCollider(world, ball, { shape, density: 1 });\nconst hooks = box2DContactHooks(world);\nstep(world, 1 / 60, hooks);\nconst solvedStep = world.solver.box2D.step;\nassert.equal(solvedStep, 1);\nconsole.log(solvedStep);",
+      "executed": true,
+      "output": "1"
     },
     {
       "section": "Scope",
-      "description": "Gate on world dimension, friction model and option ranges; each failure is a RangeError at construction.",
-      "input": "const read = (attempt) => { try { attempt(); return 'ok'; } catch (e) { return e.name + ': ' + e.message; } };\nconsole.log(read(() => box2DContactHooks(createWorld({ dims: 2, gravity: [0, 0] }))));\nconsole.log(read(() => box2DContactHooks(createWorld({ dims: 3, gravity: [0, 0, 0] }))));\nconsole.log(read(() => box2DContactHooks(createWorld({ dims: 2, gravity: [0, 0], solver: { frictionModel: 'cone' } }))));\nconst world = createWorld({ dims: 2, gravity: [0, 0] });\nconsole.log(read(() => box2DContactHooks(world, { hertz: -1 })));\nconsole.log(read(() => box2DContactHooks(world, { substeps: 0 })));",
-      "output": "ok\nRangeError: Box2D contact ordering needs a 2D sequential friction solver\nRangeError: Box2D contact ordering needs a 2D sequential friction solver\nRangeError: invalid contact response\nRangeError: invalid Box2D substep count",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "A plain step leaves no Box2D graph state; a stepped hooks object leaves a state aligned to the step count and one colour per contact pair.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst box = addBody(world, { type: 'dynamic', mass: 1, position: [0.5, 0] });\naddCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\naddCollider(world, box, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nconsole.log(String(world.solver.box2D));\nstep(world, 0.01, box2DContactHooks(world));\nconsole.log(JSON.stringify([world.solver.box2D.step, world.solver.box2D.colors.size, world.steps]));",
-      "output": "undefined\n[2,1,2]",
-      "executed": true
+      "description": "Use 4 substeps. The solver reports each contact 4 times in one step of 0.01 s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst ball = addBody(world, { type: 'dynamic', position: [0.99, 0] });\nconst shape = { type: 'circle', radius: 0.5 };\naddCollider(world, ground, { shape, density: 1 });\naddCollider(world, ball, { shape, density: 1 });\nconst offsets = [];\nconst hooks = {\n  ...box2DContactHooks(world, { substeps: 4 }),\n  postSolve: (contact) => offsets.push(contact.substep.offset),\n};\nstep(world, 0.01, hooks);\nassert.equal(offsets.length, 4);\nassert.ok([0, 0.0025, 0.005, 0.0075].every((x, i) => Math.abs(offsets[i] - x) < 1e-12));\nconsole.log(offsets.map((x) => x.toFixed(4)));",
+      "executed": true,
+      "output": "[\"0.0000\",\"0.0025\",\"0.0050\",\"0.0075\"]"
     },
     {
       "section": "Properties and Relations",
-      "description": "The default single interval and substeps 1 step the same scene to the same checksum.",
-      "input": "const setup = () => {\n  const world = createWorld({ dims: 2, gravity: [0, 0] });\n  const a = addBody(world, { type: 'dynamic', mass: 1 });\n  const b = addBody(world, { type: 'dynamic', mass: 1, position: [0.9, 0], linearVelocity: [-2, 0.5] });\n  addCollider(world, a, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n  addCollider(world, b, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n  return world;\n};\nconst one = setup();\nconst two = setup();\nstep(one, 0.01, box2DContactHooks(one));\nstep(two, 0.01, box2DContactHooks(two, { substeps: 1 }));\nconsole.log(String(checksum(one) === checksum(two)));",
-      "output": "true",
-      "executed": true
+      "description": "The hooks hold the contact settings. The default frequency is 30 Hz.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst ball = addBody(world, { type: 'dynamic', position: [0.99, 0] });\nconst shape = { type: 'circle', radius: 0.5 };\naddCollider(world, ground, { shape, density: 1 });\naddCollider(world, ball, { shape, density: 1 });\nconst { hertz, dampingRatio, maxSpeed } = box2DContactHooks(world).contactResponse;\nassert.deepEqual([hertz, dampingRatio, maxSpeed], [30, 10, 3]);\nconsole.log(hertz, dampingRatio, maxSpeed);",
+      "executed": true,
+      "output": "30 10 3"
     },
     {
       "section": "Properties and Relations",
-      "description": "The spatial counterpart gates on opposite dimensions.",
-      "input": "const flat = createWorld({ dims: 2, gravity: [0, 0] });\nconst solid = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst read = (attempt) => { try { attempt(); return 'ok'; } catch (e) { return e.name + ': ' + e.message; } };\nconsole.log(read(() => box2DContactHooks(flat)));\nconsole.log(read(() => box3DContactHooks(solid)));\nconsole.log(read(() => box3DContactHooks(flat)));\nconsole.log(read(() => box2DContactHooks(solid)));",
-      "output": "ok\nok\nRangeError: expected a 3D sequential contact solver\nRangeError: Box2D contact ordering needs a 2D sequential friction solver",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "Joint events report the first qualifying substep under multi-substep hooks, and no substep for a single interval.",
-      "input": "const build = () => {\n  const world = createWorld({ dims: 2, gravity: [0, 0] });\n  const a = addBody(world, { type: 'static' });\n  const b = addBody(world, { type: 'dynamic', mass: 1, position: [1, 0] });\n  const joint = addJoint(world, { type: 'distance', bodyA: a, bodyB: b, anchorA: [0, 0], anchorB: [1, 0], restLength: 1 });\n  return { world, joint };\n};\nconst one = build();\nconst four = build();\nstep(one.world, 0.01, box2DContactHooks(one.world));\nstep(four.world, 0.01, box2DContactHooks(four.world, { substeps: 4 }));\nfor (const run of [one, four]) {\n  const events = box2DJointEvents(run.world, new Map([[run.joint, { forceThreshold: 0 }]]));\n  console.log(JSON.stringify(events.map((e) => e.step + ':' + e.substep)));\n}",
-      "output": "[\"1:undefined\"]\n[\"1:1\"]",
-      "executed": true
+      "description": "`box2DJointEvents` needs a step with these hooks. After a normal step it returns 0 events, and after an ordered step it returns 1.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst base = addBody(world, { type: 'static' });\nconst load = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });\naddJoint(world, { type: 'fixed', bodyA: base, bodyB: load, anchorA: [0, -1] });\nstep(world, 0.01);\nconst normal = box2DJointEvents(world).length;\nstep(world, 0.01, box2DContactHooks(world));\nconst ordered = box2DJointEvents(world).length;\nassert.deepEqual([normal, ordered], [0, 1]);\nconsole.log([normal, ordered]);",
+      "executed": true,
+      "output": "[0,1]"
     },
     {
       "section": "Possible Issues",
-      "description": "Validation repeats inside step: a rope joint added after the hooks were built fails at the next step, not at construction.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, position: [2, 0] });\naddCollider(world, a, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\naddCollider(world, b, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst hooks = box2DContactHooks(world);\naddJoint(world, { type: 'rope', bodyA: a, bodyB: b, anchorA: [0, 0], anchorB: [2, 0], maxLength: 3 });\ntry {\n  step(world, 0.01, hooks);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nconsole.log(String(world.steps));",
-      "output": "RangeError: unsupported joint for Box2D contact ordering: rope\n0",
-      "executed": true
-    },
-    {
-      "section": "Possible Issues",
-      "description": "A per-body extra sweep request breaks the one common sweep the schedule needs.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetBodySolverOptions(world, body, { additionalPgsIterations: 2 });\ntry {\n  box2DContactHooks(world);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
-      "output": "RangeError: Box2D contact ordering requires one common sweep and step size",
-      "executed": true
+      "description": "A 3-D world throws. Use `box3DContactHooks` for it.",
+      "input": "let message = '';\ntry {\n  box2DContactHooks(createWorld({ dims: 3 }));\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: Box2D contact ordering needs a 2D sequential friction solver');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: Box2D contact ordering needs a 2D sequential friction solver"
     }
   ],
-  "seeAlsoText": "See [`box3DContactHooks`](box3DContactHooks.md) for the spatial counterpart, [`box2DJointEvents`](box2DJointEvents.md) for substep-stamped joint loads, [`box3DJointEvents`](box3DJointEvents.md) for the 3-D reader, and [`step`](step.md) for how the hooks drive a step.",
-  "seeAlso": ["box3DContactHooks", "box2DJointEvents", "box3DJointEvents", "step"]
+  "seeAlsoText": "See [`step`](step.md) for the hooks argument, [`box2DJointEvents`](box2DJointEvents.md) for the joint loads, and [`setBodySolverOptions`](setBodySolverOptions.md) for the options that this mode does not accept.",
+  "seeAlso": [
+    "step",
+    "box2DJointEvents",
+    "setBodySolverOptions"
+  ]
 }

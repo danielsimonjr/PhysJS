@@ -1,76 +1,57 @@
 {
   "usage": "setDamping(world, body, linear, angular)",
-  "definition": "`setDamping(world, body, linear, angular)` sets the linear and angular damping coefficients of the body that `body` names, in units of 1/s, which `step` applies to the body's velocities once per step.",
+  "definition": "`setDamping(world, body, linear, angular)` sets the linear and the angular damping of a body, in 1/s. In each step of `dt`, damping divides the velocity by `1 + c dt`.",
   "details": [
-    "Both coefficients are per-body scalars in reciprocal seconds (1/s), at least 0 and finite. Values are stored per slot in `world.bodies.fields.linearDamping` and `world.bodies.fields.angularDamping`; new bodies start at 0 and 0.",
-    "Under the default `semi-implicit-euler` integrator, each `step` of size `dt` multiplies the velocities by `1 / (1 + dt * damping)` after the acceleration sample: `v <- (v + a dt) / (1 + c dt)`, linear velocity by the linear coefficient and angular velocity by the angular one. The pose then moves with the damped (and solved) velocities. Under the `gyroscopic-euler` integrator the same factors are applied once to the final velocities, after the relaxation solve.",
-    "The implicit form keeps the update stable for any step size: the factor never exceeds 1 and never amplifies velocity. Under constant acceleration `a`, repeated steps converge to the terminal velocity `a / damping`, so damping `2` (1/s) caps a fall under gravity `10` (m/s^2) at `5` (m/s) asymptotically.",
-    "In a 2-D world the call and storage are the same scalars; the angular coefficient applies to the single planar spin component.",
-    "Only dynamic bodies integrate, so static and kinematic bodies accept the call without their motion changing.",
-    "The call wakes a sleeping body and resets its sleep timer to zero. Note that `sleepBody` itself zeroes the body's velocities, so a body slept at the call resumes from zero velocity, not the velocity it had before sleeping.",
-    "The body is checked before either value. Both values are validated before either is written, so a failing call leaves both coefficients unchanged. Throws `TypeError` when an argument is not a number, and `RangeError` when a value is negative or not finite (which includes `NaN` and `Infinity`), or when the handle is stale or is not from this world.",
-    "There is no dedicated getter; coefficients are read back from `world.bodies.fields.linearDamping[slot]` and `world.bodies.fields.angularDamping[slot]` for the body's slot.",
-    "Related: `setGravityScale` (per-body gravity multiplier), `setMassProperties` (inertia override that shapes the angular response), `sleepBody` / `isSleeping` (the sleep state this call clears), `step`."
+    "For small steps the speed decreases as `exp(-c t)`. The division form is stable for each step size and cannot change the sign of the velocity.",
+    "The default integrator applies the factor after gravity and loads. A falling body then has the limit speed `g / c`.",
+    "The `\"gyroscopic-euler\"` integrator applies the same factors after the position update.",
+    "Damping acts on dynamic bodies only. The call is accepted for the other types and has no effect.",
+    "The factor does not depend on the mass or on the shape. For a drag that does, use `applyDrag`.",
+    "The body wakes. A negative or non-finite value throws a `RangeError`, and a value that is not a number throws a `TypeError`. Nothing changes in these cases.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
   ],
-  "exampleImports": "import { addBody, createWorld, getAngularVelocity, getLinearVelocity, isSleeping, removeBody, setDamping, sleepBody, step } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, getAngularVelocity, getLinearVelocity, setDamping, step } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Set linear damping 4 (1/s) and step 0.25 s: the factor 1/(1 + 0.25*4) halves the velocity from 2 m/s to 1 m/s.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [2, 0] });\nsetDamping(world, body, 4, 0);\nstep(world, 0.25);\nconsole.log(JSON.stringify(getLinearVelocity(world, body)));",
-      "output": "[1,0]",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "Set angular damping 2 (1/s) on a 3-D body spinning about a principal axis: the same factor takes the spin from 2 rad/s to 1 rad/s over 0.5 s.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [2, 2, 2], angularVelocity: [2, 0, 0] });\nsetDamping(world, body, 0, 2);\nstep(world, 0.5);\nconsole.log(JSON.stringify(getAngularVelocity(world, body)));",
-      "output": "[1,0,0]",
-      "executed": true
+      "description": "A damping of 1 1/s and a step of 1 s divide the speed by 2: 8 m/s becomes 4 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [8, 0] });\nsetDamping(world, body, 1, 0);\nstep(world, 1);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [4, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[4,0]"
     },
     {
       "section": "Scope",
-      "description": "New bodies carry zero damping, and with zero damping a step leaves velocity untouched.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [1, 0] });\nconst { linearDamping, angularDamping } = world.bodies.fields;\nconst defaults = [linearDamping[0], angularDamping[0]];\nstep(world, 0.5);\nconsole.log(JSON.stringify({ defaults, v: getLinearVelocity(world, body) }));",
-      "output": "{\"defaults\":[0,0],\"v\":[1,0]}",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "Each body keeps its own pair of coefficients, stored per slot in the body fields.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nconst b = addBody(world, { type: 'dynamic', mass: 1 });\nsetDamping(world, a, 3, 0);\nsetDamping(world, b, 0.25, 5);\nconst { linearDamping, angularDamping } = world.bodies.fields;\nconsole.log(JSON.stringify([linearDamping[0], angularDamping[0], linearDamping[1], angularDamping[1]]));",
-      "output": "[3,0,0.25,5]",
-      "executed": true
+      "description": "Angular damping acts on the spin only. The spin changes from 9 to 3 rad/s, and the speed stays 1 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [1, 0], angularVelocity: [9] });\nsetDamping(world, body, 0, 2);\nstep(world, 1);\nconst motion = { v: getLinearVelocity(world, body), w: getAngularVelocity(world, body) };\nassert.deepEqual(motion, { v: [1, 0], w: [3] });\nconsole.log(motion);",
+      "executed": true,
+      "output": "{\"v\":[1,0],\"w\":[3]}"
     },
     {
       "section": "Properties and Relations",
-      "description": "Damping divides the post-acceleration velocity: gravity -10 m/s^2 for 0.5 s with damping 2 gives (-10 * 0.5) / (1 + 0.5 * 2) = -2.5 m/s.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetDamping(world, body, 2, 0);\nstep(world, 0.5);\nconsole.log(JSON.stringify(getLinearVelocity(world, body)));",
-      "output": "[0,-2.5]",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "Static and kinematic bodies accept the call, but only dynamic bodies integrate, so nothing moves.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst s = addBody(world, { type: 'static' });\nconst k = addBody(world, { type: 'kinematic-velocity', linearVelocity: [1, 0] });\nsetDamping(world, s, 5, 5);\nsetDamping(world, k, 5, 5);\nstep(world, 0.5);\nconsole.log(JSON.stringify([getLinearVelocity(world, s), getLinearVelocity(world, k)]));",
-      "output": "[[0,0],[1,0]]",
-      "executed": true
+      "description": "The limit speed of a falling body is g / c = 10 / 2 = 5 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetDamping(world, body, 2, 0);\nfor (let i = 0; i < 1000; i++) step(world, 0.01);\nconst speed = -getLinearVelocity(world, body)[1];\nassert.ok(Math.abs(speed - 5) < 1e-6);\nconsole.log(speed.toFixed(6));",
+      "executed": true,
+      "output": "5.000000"
     },
     {
       "section": "Possible Issues",
-      "description": "Negative, `NaN` or `Infinity` coefficients throw before any write, leaving the previous pair intact; a removed body has a stale handle.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetDamping(world, body, 1, 0);\nconst attempt = (linear, angular) => {\n  try {\n    setDamping(world, body, linear, angular);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(-0.5, 0);\nattempt(0, NaN);\nconst { linearDamping, angularDamping } = world.bodies.fields;\nconsole.log(JSON.stringify([linearDamping[0], angularDamping[0]]));\nremoveBody(world, body);\ntry {\n  setDamping(world, body, 1, 0);\n} catch (e) {\n  console.log(e.name);\n}",
-      "output": "RangeError: linearDamping must be a finite number >= 0; got -0.5\nRangeError: angularDamping must be a finite number >= 0; got NaN\n[1,0]\nRangeError",
-      "executed": true
+      "description": "The result depends on the step size. For c = 1 1/s, one step of 1 s gives a factor of 0.5, and 100 steps of 0.01 s give 0.369711. The exact value is exp(-1) = 0.367879.",
+      "input": "const factor = (steps) => {\n  const world = createWorld({ dims: 2, gravity: [0, 0] });\n  const body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [1, 0] });\n  setDamping(world, body, 1, 0);\n  for (let i = 0; i < steps; i++) step(world, 1 / steps);\n  return getLinearVelocity(world, body)[0];\n};\nconst values = [factor(1), factor(100), Math.exp(-1)];\nassert.ok([0.5, 0.369711, 0.367879].every((x, i) => Math.abs(values[i] - x) < 1e-6));\nconsole.log(values.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.500000\",\"0.369711\",\"0.367879\"]"
     },
     {
       "section": "Possible Issues",
-      "description": "`sleepBody` zeroes the body's velocities, so a body slept at the call resumes from zero velocity: `setDamping` wakes it, and the next step integrates the damped zero velocity unchanged.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [2, 0] });\nsleepBody(world, body);\nconsole.log(isSleeping(world, body));\nsetDamping(world, body, 4, 0);\nconsole.log(isSleeping(world, body) + ' ' + JSON.stringify(getLinearVelocity(world, body)));\nstep(world, 0.25);\nconsole.log(JSON.stringify(getLinearVelocity(world, body)));",
-      "output": "true\nfalse [0,0]\n[0,0]",
-      "executed": true
+      "description": "A handle carries no world identity. The handle from world `a` damps the unrelated first body of world `b` from 8 m/s to 4 m/s.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1, linearVelocity: [8, 0] });\nsetDamping(b, fromA, 1, 0);\nstep(b, 1);\nconst v = getLinearVelocity(b, other);\nassert.deepEqual(v, [4, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[4,0]"
     }
   ],
-  "seeAlsoText": "See [`step`](step.md) for when the damping factors act, [`setGravityScale`](setGravityScale.md) for the per-body gravity multiplier, [`setMassProperties`](setMassProperties.md) for the inertia that shapes the angular response, and [`sleepBody`](sleepBody.md) for the sleep state this call clears.",
-  "seeAlso": ["step", "setGravityScale", "setMassProperties", "sleepBody"]
+  "seeAlsoText": "See [`applyDrag`](applyDrag.md) for a quadratic drag, [`addBody`](addBody.md) for the first values, and [`step`](step.md).",
+  "seeAlso": [
+    "applyDrag",
+    "addBody",
+    "step"
+  ]
 }

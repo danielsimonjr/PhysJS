@@ -1,82 +1,65 @@
 {
   "usage": "solveCharacterCollisionImpulses(world, move, velocity, mass)",
-  "definition": "`solveCharacterCollisionImpulses(world, move, velocity, mass)` applies frictionless, inelastic impulses (kg·m/s) to every dynamic body hit by a [moveCharacter](moveCharacter.md) proposal and returns the character velocity (m/s) after the equal recoil.",
+  "definition": "`solveCharacterCollisionImpulses(world, move, velocity, mass)` applies impulses to the dynamic bodies that a character hit in `move`, and returns the velocity of the character after the equal and opposite recoil.",
   "details": [
-    "The character is a query shape, not a body: the only world mutations are the hit obstacles' velocities, their sleep state and their `wake` events (a sleeping obstacle is woken when an impulse lands). Obstacle poses stay untouched, the `move` object is not consumed or modified, and inputs that skip every hit leave the world checksum unchanged.",
-    "For each hit in `move.hits`, the normal `n` points from the obstacle toward the character (it opposes the attempted motion) and the witness `point` is the contact location, used both to read the obstacle's velocity and as the impulse application point. The closing speed along the normal is `closing = dot(other - v, n)`, where `other` is the obstacle's velocity at the witness point including its spin (`velocityAtPoint`). When `closing > 0`, one impulse `n * closing / (1/mass + response)` in kg·m/s is applied to the obstacle at the witness point via [applyImpulse](applyImpulse.md), and the character receives the equal recoil: `velocity += impulse / mass`.",
-    "The response is the obstacle's inverse effective mass along the normal at the witness point, in 1/kg: `response = dot(free, free) * inverseMass + rot`, where `free` is `n` with translation axis-lock components zeroed and `rot = dot(r x n, I^-1 (r x n))` with `r = point - bodyPosition`; rotation locks are applied inside the inverse-inertia application, exactly as in [applyImpulse](applyImpulse.md). An obstacle that spins freely about the contact moment arm (small inertia, large arm) offers less resistance than one that cannot rotate.",
-    "Hits are processed sequentially in `move.hits` order and the character velocity is reduced between hits, so a later witness sees the post-recoil velocity. Each hit records its own witness point, so the solve composes across all slide segments of the proposal, including a snap-to-ground record.",
-    "A hit is skipped when its collider is unknown, no longer attached to `hit.body`, a sensor, disabled (collider `enabled: false` or the body disabled), or when the body is not `dynamic`. Static and kinematic obstacles therefore take no recoil, and hitting static geometry leaves the returned velocity unchanged; the move's slide already handled the geometry.",
-    "When `closing <= 0` the hit is skipped: surfaces that separate, graze or already co-move along the normal contribute nothing, so a velocity pointing away from the contact is returned untouched.",
-    "Errors: `RangeError: invalid character mass` when `mass <= 0` or `mass` is not finite — this guard runs before any world access, so it fires even for a move with no hits; a non-finite `velocity` raises a `RangeError` from the vector reader; and a non-finite impulse result raises `RangeError: impulse overflow` from the application. None of these mutate the world.",
-    "Related: [moveCharacter](moveCharacter.md) is the mutation-free proposal this solve consumes, [moveCharacterAndPush](moveCharacterAndPush.md) solves the same reduced-mass impulses with the untravelled motion during the move, and [CharacterMove](CharacterMove.md) documents the `hits` fields the solve reads."
+    "`move` is the result of `moveCharacter`. `velocity` is the attempted velocity in m/s, before the character slides, and `mass` is its mass in kg.",
+    "Each impulse is along the hit normal, without friction and without a rebound. It makes the approach speed at the contact point zero. A body that cannot move along the normal, because of its axis locks, gets no impulse.",
+    "The hits are used in order. Each hit sees the velocities that the earlier hits produced.",
+    "Static and kinematic bodies, sensors, disabled colliders and removed colliders are ignored. The returned velocity does not include a stop at a static wall.",
+    "Axis locks and the inertia of the obstacle are included.",
+    "A pushed body wakes. Its velocity changes at the call.",
+    "A mass that is not finite and positive throws a `RangeError` (`invalid character mass`).",
+    "The hits hold handles without a world identity. With another world, the function skips a hit when the collider or its body does not match, but it can push an unrelated body when both numbers match."
   ],
-  "exampleImports": "import { addBody, addCollider, checksum, createWorld, getAngularVelocity, getLinearVelocity, getPosition, moveCharacter, setAxisLocks, solveCharacterCollisionImpulses } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getLinearVelocity, moveCharacter, solveCharacterCollisionImpulses } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "A 1 kg character at 3 m/s that blocks a face 1.4 m ahead of a 2 kg box is slowed to 1 m/s while the box takes the 2 kg·m/s recoil at its face and ends at 1 m/s.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst block = addBody(world, { type: 'dynamic', mass: 2, inertia: [3], position: [1.6, 0] });\naddCollider(world, block, { shape: { type: 'rectangle', halfExtents: [0.2, 1] }, density: 1, contributesMass: false });\nconst ball = { type: 'circle', radius: 0.5 };\nconst move = moveCharacter(world, ball, [0, 0], [1.1, 0], { skin: 0.01 });\nconst q = (x) => Math.round(x * 1e6) / 1e6;\nconst v = solveCharacterCollisionImpulses(world, move, [3, 0], 1);\nconsole.log(JSON.stringify({\n  hits: move.hits.length,\n  character: v,\n  blockVelocity: getLinearVelocity(world, block).map(q),\n  blockSpin: getAngularVelocity(world, block).map(q),\n  blockPosition: getPosition(world, block).map(q)\n}));",
-      "output": "{\"hits\":1,\"character\":[1,0],\"blockVelocity\":[1,0],\"blockSpin\":[0],\"blockPosition\":[1.6,0]}",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "An unobstructed move has no hits, so the solve returns the attempted velocity unchanged and leaves the world untouched.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst move = moveCharacter(world, { type: 'circle', radius: 0.5 }, [0, 0], [1, 0]);\nconst before = checksum(world);\nconst v = solveCharacterCollisionImpulses(world, move, [3, 0], 1);\nconsole.log(JSON.stringify({ hits: move.hits.length, character: v, unchanged: checksum(world) === before }));",
-      "output": "{\"hits\":0,\"character\":[3,0],\"unchanged\":true}",
-      "executed": true
+      "description": "A character of 1 kg hits a crate of 1 kg at 1 m/s. Both then have 0.5 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 0.5 };\nconst crate = addBody(world, { type: 'dynamic', position: [1.5, 0] });\naddCollider(world, crate, { shape, density: 1, massOverride: 1 });\nconst move = moveCharacter(world, shape, [0, 0], [1, 0]);\nconst v = solveCharacterCollisionImpulses(world, move, [1, 0], 1);\nconst speeds = [v[0], getLinearVelocity(world, crate)[0]];\nassert.ok(speeds.every((x) => Math.abs(x - 0.5) < 1e-9));\nconsole.log(speeds.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.500000\",\"0.500000\"]"
     },
     {
       "section": "Scope",
-      "description": "In 3-D with the ball's rotation locked about y, only the free-spinning axes join the response, the ball's inverse effective mass along x is 9/16 kg⁻¹, and the character keeps 1.08 m/s of its 3 m/s.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst ball = addBody(world, { type: 'dynamic', mass: 2, inertia: [2, 3, 4], position: [1, -0.5, -0.5] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 0.5 }, density: 1, friction: 0, restitution: 0, contributesMass: false, offset: [0, 0.5, 0.5] });\nsetAxisLocks(world, ball, { rotation: [false, true, false] });\nconst move = moveCharacter(world, { type: 'sphere', radius: 0.1 }, [0, 0, 0], [1, 0, 0]);\nconst v = solveCharacterCollisionImpulses(world, move, [3, 0, 0], 1);\nconsole.log(JSON.stringify({ character: v, ballVelocity: getLinearVelocity(world, ball).map(Number) }));",
-      "output": "{\"character\":[1.08,0,0],\"ballVelocity\":[0.96,0,0]}",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "The inelastic solve lets character and obstacle co-move: whatever the character mass, both end at the common velocity `3 * mass / (mass + 2)` — 1, 1.5 and 2 m/s for masses 1, 2 and 4 kg.",
-      "input": "const ball = { type: 'circle', radius: 0.5 };\nconst q = (x) => Math.round(x * 1e6) / 1e6;\nconst rows = [];\nfor (const mass of [1, 2, 4]) {\n  const world = createWorld({ dims: 2, gravity: [0, 0] });\n  const block = addBody(world, { type: 'dynamic', mass: 2, inertia: [3], position: [1.6, 0] });\n  addCollider(world, block, { shape: { type: 'rectangle', halfExtents: [0.2, 1] }, density: 1, contributesMass: false });\n  const move = moveCharacter(world, ball, [0, 0], [1.1, 0], { skin: 0.01 });\n  const v = solveCharacterCollisionImpulses(world, move, [3, 0], mass);\n  rows.push([v[0], getLinearVelocity(world, block)[0]].map(q));\n}\nconsole.log(JSON.stringify(rows));",
-      "output": "[[1,1],[1.5,1.5],[2,2]]",
-      "executed": true
+      "description": "With a character of 3 kg, the common speed is 3 / (3 + 1) = 0.75 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 0.5 };\nconst crate = addBody(world, { type: 'dynamic', position: [1.5, 0] });\naddCollider(world, crate, { shape, density: 1, massOverride: 1 });\nconst move = moveCharacter(world, shape, [0, 0], [1, 0]);\nconst v = solveCharacterCollisionImpulses(world, move, [1, 0], 3);\nconst speeds = [v[0], getLinearVelocity(world, crate)[0]];\nassert.ok(speeds.every((x) => Math.abs(x - 0.75) < 1e-9));\nconsole.log(speeds.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.750000\",\"0.750000\"]"
     },
     {
       "section": "Properties and Relations",
-      "description": "A witness point off the body centre joins the rotational response: the 2 kg box with inertia 1 takes the 12/7 kg·m/s impulse and ends at 6/7 m/s linear with -6/7 rad/s about z, while the character keeps 9/7 m/s.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst block = addBody(world, { type: 'dynamic', mass: 2, inertia: [1], position: [2, 0] });\naddCollider(world, block, { shape: { type: 'rectangle', halfExtents: [0.1, 1] }, density: 1, contributesMass: false });\nconst move = moveCharacter(world, { type: 'circle', radius: 0.25 }, [0, 0.5], [3, 0]);\nconst q = (x) => Math.round(x * 1e6) / 1e6;\nconst v = solveCharacterCollisionImpulses(world, move, [3, 0], 1);\nconsole.log(JSON.stringify({\n  character: v.map(q),\n  blockVelocity: getLinearVelocity(world, block).map(q),\n  blockSpin: getAngularVelocity(world, block).map(q)\n}));",
-      "output": "{\"character\":[1.285714,0],\"blockVelocity\":[0.857143,0],\"blockSpin\":[-0.857143]}",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "Momentum is conserved along the contact normal: the character's 3 kg·m/s is split into 1 kg·m/s of kept character velocity and 2 kg·m/s carried into the block.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst block = addBody(world, { type: 'dynamic', mass: 2, inertia: [3], position: [1.6, 0] });\naddCollider(world, block, { shape: { type: 'rectangle', halfExtents: [0.2, 1] }, density: 1, contributesMass: false });\nconst move = moveCharacter(world, { type: 'circle', radius: 0.5 }, [0, 0], [1.1, 0], { skin: 0.01 });\nconst before = 1 * 3 + 2 * getLinearVelocity(world, block)[0];\nconst v = solveCharacterCollisionImpulses(world, move, [3, 0], 1);\nconst after = 1 * v[0] + 2 * getLinearVelocity(world, block)[0];\nconsole.log(JSON.stringify({ before, after, kept: v[0], carried: 2 * getLinearVelocity(world, block)[0] }));",
-      "output": "{\"before\":3,\"after\":3,\"kept\":1,\"carried\":2}",
-      "executed": true
+      "description": "The total momentum is the same before and after: 3 kg m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 0.5 };\nconst crate = addBody(world, { type: 'dynamic', position: [1.5, 0] });\naddCollider(world, crate, { shape, density: 1, massOverride: 1 });\nconst move = moveCharacter(world, shape, [0, 0], [1, 0]);\nconst v = solveCharacterCollisionImpulses(world, move, [1, 0], 3);\nconst momentum = 3 * v[0] + 1 * getLinearVelocity(world, crate)[0];\nassert.ok(Math.abs(momentum - 3) < 1e-9);\nconsole.log(momentum.toFixed(6));",
+      "executed": true,
+      "output": "3.000000"
     },
     {
       "section": "Possible Issues",
-      "description": "A mass that is zero, negative or not finite throws before any world access, even for a move with no hits.",
-      "input": "const world = createWorld({ dims: 2 });\nconst move = moveCharacter(world, { type: 'circle', radius: 0.5 }, [0, 0], [1, 0]);\nfor (const mass of [0, -1, NaN, Infinity]) {\n  try {\n    solveCharacterCollisionImpulses(world, move, [1, 0], mass);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n}",
-      "output": "RangeError: invalid character mass\nRangeError: invalid character mass\nRangeError: invalid character mass\nRangeError: invalid character mass",
-      "executed": true
+      "description": "A static wall does not change the returned velocity. It stays 1 m/s, although the path stops at the wall.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 0.5 };\naddCollider(world, addBody(world, { type: 'static', position: [1.5, 0] }), { shape, density: 1 });\nconst move = moveCharacter(world, shape, [0, 0], [1, 0]);\nconst v = solveCharacterCollisionImpulses(world, move, [1, 0], 1);\nassert.equal(move.hits.length, 1);\nassert.deepEqual(v, [1, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[1,0]"
     },
     {
       "section": "Possible Issues",
-      "description": "A character velocity pointing away from the contact separates: the closing speed is not positive, so every hit is skipped, the returned velocity is unchanged, and the world checksum is preserved.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst block = addBody(world, { type: 'dynamic', mass: 2, inertia: [3], position: [1.6, 0] });\naddCollider(world, block, { shape: { type: 'rectangle', halfExtents: [0.2, 1] }, density: 1, contributesMass: false });\nconst move = moveCharacter(world, { type: 'circle', radius: 0.5 }, [0, 0], [1.1, 0], { skin: 0.01 });\nconst before = checksum(world);\nconst v = solveCharacterCollisionImpulses(world, move, [-1, 0], 1);\nconsole.log(JSON.stringify({ character: v, unchanged: checksum(world) === before }));",
-      "output": "{\"character\":[-1,0],\"unchanged\":true}",
-      "executed": true
+      "description": "A second call with the returned velocity finds no approach speed, because the crate already moves with the character. The crate keeps 0.5 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 0.5 };\nconst crate = addBody(world, { type: 'dynamic', position: [1.5, 0] });\naddCollider(world, crate, { shape, density: 1, massOverride: 1 });\nconst move = moveCharacter(world, shape, [0, 0], [1, 0]);\nconst v = solveCharacterCollisionImpulses(world, move, [1, 0], 1);\nsolveCharacterCollisionImpulses(world, move, v, 1);\nconst speed = getLinearVelocity(world, crate)[0];\nassert.ok(Math.abs(speed - 0.5) < 1e-9);\nconsole.log(speed.toFixed(6));",
+      "executed": true,
+      "output": "0.500000"
     },
     {
       "section": "Possible Issues",
-      "description": "A static blocker takes no recoil: the hit is recorded but the body is not `dynamic`, so the character keeps its attempted velocity and the world is untouched.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static' });\naddCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.2, 1] }, density: 1, offset: [1.6, 0] });\nconst move = moveCharacter(world, { type: 'circle', radius: 0.5 }, [0, 0], [1.1, 0], { skin: 0.01 });\nconst before = checksum(world);\nconst v = solveCharacterCollisionImpulses(world, move, [3, 0], 1);\nconsole.log(JSON.stringify({ hits: move.hits.length, character: v, unchanged: checksum(world) === before }));",
-      "output": "{\"hits\":1,\"character\":[3,0],\"unchanged\":true}",
-      "executed": true
+      "description": "Handles carry no world identity. A move from one world pushes the unrelated body with the same handles in another world to 0.5 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 0.5 };\nconst crate = addBody(world, { type: 'dynamic', position: [1.5, 0] });\naddCollider(world, crate, { shape, density: 1, massOverride: 1 });\nconst other = createWorld({ dims: 2, gravity: [0, 0] });\nconst bystander = addBody(other, { type: 'dynamic', position: [1.5, 0] });\naddCollider(other, bystander, { shape, density: 1, massOverride: 1 });\nconst move = moveCharacter(world, shape, [0, 0], [1, 0]);\nsolveCharacterCollisionImpulses(other, move, [1, 0], 1);\nconst speeds = [getLinearVelocity(world, crate)[0], getLinearVelocity(other, bystander)[0]];\nassert.ok(speeds[0] === 0 && Math.abs(speeds[1] - 0.5) < 1e-9);\nconsole.log(speeds.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.000000\",\"0.500000\"]"
     }
   ],
-  "seeAlsoText": "Consume the proposal with [moveCharacter](moveCharacter.md), solve the same impulses during the move with [moveCharacterAndPush](moveCharacterAndPush.md), and apply the resulting impulses by hand with [applyImpulse](applyImpulse.md).",
-  "seeAlso": ["moveCharacter", "moveCharacterAndPush", "applyImpulse", "CharacterMove"]
+  "seeAlsoText": "See [`moveCharacter`](moveCharacter.md) for the path, [`moveCharacterAndPush`](moveCharacterAndPush.md) for a push from the blocked motion, and [`effectiveMassAtPoint`](effectiveMassAtPoint.md).",
+  "seeAlso": [
+    "moveCharacter",
+    "moveCharacterAndPush",
+    "effectiveMassAtPoint"
+  ]
 }

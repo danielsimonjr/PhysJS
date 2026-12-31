@@ -14,7 +14,7 @@
 removeBody(world, handle)
 ```
 
-`removeBody(world, handle)` deletes a live body and every registry entry stored under its handle, then releases the body's slot and bumps its generation so the handle — and every copy of it — stops resolving at once.
+`removeBody(world, handle)` removes a body with its colliders, chains, voxel grids and joints. The handle is then no longer valid.
 
 ## Import
 
@@ -24,14 +24,11 @@ import { removeBody } from '@danielsimonjr/physjs';
 
 ## Details
 
-- `requireSlot` runs first: a handle that is not a live body of this world (never issued, negative, fractional, already removed, or issued by another world) throws `RangeError: body handle <handle> is stale or not from this world` before anything is touched.
-- After the checks, `releaseSlot` clears the slot's `alive` mark, drops `bodyCount` by one and bumps the slot's generation, so `hasBody` returns `false` and every accessor, setter, second `removeBody` and solver lookup through the stale handle throws the same `RangeError`.
-- Everything registered under the body handle is deleted: the paused entry written by `setBodyEnabled(world, handle, false)`, the automatic mass frame of `massFrame: 'automatic'`, kinematic targets and their motion history, axis locks, `setAdditionalMass` additions, `setPersistentLoad` entries, per-body solver options (CCD flags and soft-CCD prediction) and fresh-contact marks.
-- `removeBodyColliders` detaches every collider of the body, including the colliders a voxel grid owns and the segments of a collider chain; the old collider handles go stale and `getCollider` returns `undefined` for them.
-- `removeBodyJoints` deletes every joint with the body as `bodyA` or `bodyB`; the old joint handles go stale and `getJoint` returns `undefined` for them.
-- Voxel topology is repaired on the way out: voxel grids owned by other bodies drop the removed body's grids from their `neighbors` lists, so the surviving grids stay consistent.
-- The freed slot goes on the store's free list and is handed out first by the next `addBody` (last freed, first reused). `addBody` rewrites every field of a reused slot from its descriptor, so the replacement body carries no leftover velocity or mass state. Its handle is `generation * 2^24 + slot` with the bumped generation, so it never equals an earlier handle of the same slot.
-- Reusing a slot never restores the removed registries: colliders, joints, targets and loads match bodies by generation-tagged handle, not by slot number. A replacement body starts from empty registries (zero additional mass, zero persistent load).
+- The locks, the persistent load, the additional mass, the solver options and a pending target of the body are also removed.
+- The slot of the body gets a new generation. A later body can use the slot, but it gets a different handle, so an old copy of the handle does not name the new body.
+- Bodies in contact with a solid collider of the body wake.
+- A pair that had a begin event gets its `contactEnd` or `sensorEnd` event from the next `step`.
+- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -44,192 +41,113 @@ function removeBody(world: World, handle: BodyHandle): void
 Additional imports for these examples
 
 ```ts
-import { addBody, addCollider, addJoint, bodyCount, createWorld, getAdditionalMass, getBodyType, getCollider, getJoint, getLinearVelocity, getMass, getPersistentLoad, getPosition, hasBody, isBodyEnabled, removeBody, setAdditionalMass, setBodyEnabled, setLinearVelocity, setPersistentLoad } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addCollider, bodyCount, createWorld, getCollider, hasBody, removeBody } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Remove one of two bodies: the count drops by one and only the removed handle stops resolving.
+Remove a body. The number of bodies changes from 1 to 0.
 
 **In[1]:=**
 ```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const a = addBody(world, { type: 'static', position: [1, 0, 0] });
-const b = addBody(world, { type: 'dynamic', mass: 1, position: [2, 0, 0] });
-console.log(JSON.stringify([bodyCount(world), hasBody(world, a), hasBody(world, b)]));
-removeBody(world, b);
-console.log(JSON.stringify([bodyCount(world), hasBody(world, a), hasBody(world, b)]));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'static' });
+const before = bodyCount(world);
+removeBody(world, body);
+const after = bodyCount(world);
+assert.deepEqual([before, after], [1, 0]);
+console.log([before, after]);
 ```
 **Out[1]=**
 ```text
-[2,true,true]
-[1,true,false]
-```
-
-The body's colliders and joints are deleted with it; their handles stop resolving too.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const a = addBody(world, { type: 'dynamic', position: [0, 0, 0] });
-const collider = addCollider(world, a, { shape: { type: 'sphere', radius: 0.2 }, density: 1000 });
-const b = addBody(world, { type: 'dynamic', position: [1, 0, 0] });
-addCollider(world, b, { shape: { type: 'sphere', radius: 0.2 }, density: 1000 });
-const j = addJoint(world, { type: 'fixed', bodyA: a, bodyB: b, anchorA: [0.5, 0, 0] });
-console.log(JSON.stringify([getCollider(world, collider) !== undefined, getJoint(world, j) !== undefined]));
-removeBody(world, a);
-console.log(JSON.stringify([getCollider(world, collider) !== undefined, getJoint(world, j) !== undefined, bodyCount(world)]));
-```
-**Out[2]=**
-```text
-[true,true]
-[false,false,1]
+[1,0]
 ```
 
 ### Scope
 
-In a 2-D world removal works identically: the body is gone and reads through its handle throw.
+The collider of the body is also removed.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const h = addBody(world, { type: 'dynamic', mass: 1, position: [3, 1] });
-removeBody(world, h);
-console.log(JSON.stringify([bodyCount(world), hasBody(world, h)]));
-try {
-  getPosition(world, h);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
+const body = addBody(world, { type: 'static' });
+const h = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });
+removeBody(world, body);
+const record = getCollider(world, h);
+assert.equal(record, undefined);
+console.log(record === undefined);
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-[0,false]
-RangeError: body handle 0 is stale or not from this world
-```
-
-A freed slot is reused by the next `addBody` with a new generation: its handle is `generation * 2^24 + slot`, never an earlier handle of that slot.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const a = addBody(world, { type: 'static' });
-const b = addBody(world, { type: 'static' });
-const c = addBody(world, { type: 'static' });
-removeBody(world, b);
-const d = addBody(world, { type: 'static' });
-console.log(JSON.stringify([a, b, c, d]));
-```
-**Out[4]=**
-```text
-[0,1,2,16777217]
+true
 ```
 
 ### Properties and Relations
 
-`addBody` rewrites every field of a recycled slot, so the replacement carries no leftover state.
+A new body uses the slot again with a new generation. The handles are 0 and 16777216 = 2^24.
 
-**In[5]:=**
+**In[3]:=**
 ```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const a = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [1, 2, 3] });
-removeBody(world, a);
-const b = addBody(world, { type: 'dynamic', mass: 1 });
-console.log(JSON.stringify([b === a, getLinearVelocity(world, b), bodyCount(world)]));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const first = addBody(world, { type: 'static' });
+removeBody(world, first);
+const second = addBody(world, { type: 'static' });
+assert.deepEqual([first, second], [0, 2 ** 24]);
+assert.equal(hasBody(world, first), false);
+console.log([first, second]);
 ```
-**Out[5]=**
+**Out[3]=**
 ```text
-[false,[0,0,0],1]
-```
-
-Handle-keyed registries are deleted with the body; a replacement body starts with zero additional mass and a zero persistent load.
-
-**In[6]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const a = addBody(world, { type: 'dynamic', mass: 2 });
-addCollider(world, a, { shape: { type: 'sphere', radius: 1 }, density: 1 });
-setAdditionalMass(world, a, 5);
-setPersistentLoad(world, a, { force: [0, 1, 0] });
-removeBody(world, a);
-const b = addBody(world, { type: 'dynamic', mass: 2 });
-console.log(JSON.stringify([getAdditionalMass(world, b), getPersistentLoad(world, b).force]));
-```
-**Out[6]=**
-```text
-[0,[0,0,0]]
-```
-
-Pausing with `setBodyEnabled` keeps the body, its handles and its registries; `removeBody` is the destructive counterpart.
-
-**In[7]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const a = addBody(world, { type: 'dynamic', mass: 1 });
-setBodyEnabled(world, a, false);
-console.log(JSON.stringify([bodyCount(world), hasBody(world, a), isBodyEnabled(world, a)]));
-setBodyEnabled(world, a, true);
-console.log(JSON.stringify([bodyCount(world), hasBody(world, a), getMass(world, a)]));
-```
-**Out[7]=**
-```text
-[1,true,false]
-[1,true,1]
+[0,16777216]
 ```
 
 ### Possible Issues
 
-Every access through a stale handle throws — including a second `removeBody`. Only `hasBody` returns `false` instead of throwing.
+A second removal throws.
 
-**In[8]:=**
+**In[4]:=**
 ```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const h = addBody(world, { type: 'dynamic', mass: 1 });
-removeBody(world, h);
-const attempt = (action) => {
-  try {
-    action();
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt(() => removeBody(world, h));
-attempt(() => getPosition(world, h));
-attempt(() => getBodyType(world, h));
-attempt(() => setLinearVelocity(world, h, [1, 0, 0]));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'static' });
+removeBody(world, body);
+let message = '';
+try {
+  removeBody(world, body);
+} catch (error) {
+  message = error.name + ': ' + error.message;
+}
+assert.equal(message, 'RangeError: body handle 0 is stale or not from this world');
+console.log(message);
 ```
-**Out[8]=**
+**Out[4]=**
 ```text
 RangeError: body handle 0 is stale or not from this world
-RangeError: body handle 0 is stale or not from this world
-RangeError: body handle 0 is stale or not from this world
-RangeError: body handle 0 is stale or not from this world
 ```
 
-Slot recycling never restores the removed registries: a replacement body with the recycled slot does not bring back the deleted joint.
+The message names another world, but the check cannot detect one. A handle from world `a` removes the unrelated first body of world `b`. The counts are 1 and 0.
 
-**In[9]:=**
+**In[5]:=**
 ```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const a = addBody(world, { type: 'dynamic', position: [0, 0, 0] });
-addCollider(world, a, { shape: { type: 'sphere', radius: 0.2 }, density: 1000 });
-const b = addBody(world, { type: 'dynamic', position: [1, 0, 0] });
-addCollider(world, b, { shape: { type: 'sphere', radius: 0.2 }, density: 1000 });
-const j = addJoint(world, { type: 'fixed', bodyA: a, bodyB: b, anchorA: [0.5, 0, 0] });
-removeBody(world, b);
-const replacement = addBody(world, { type: 'dynamic', mass: 1 });
-console.log(JSON.stringify([replacement === b, hasBody(world, b), getJoint(world, j) !== undefined]));
+const a = createWorld({ dims: 2, gravity: [0, 0] });
+const b = createWorld({ dims: 2, gravity: [0, 0] });
+const fromA = addBody(a, { type: 'static' });
+addBody(b, { type: 'dynamic', mass: 1 });
+removeBody(b, fromA);
+const counts = [bodyCount(a), bodyCount(b)];
+assert.deepEqual(counts, [1, 0]);
+console.log(counts);
 ```
-**Out[9]=**
+**Out[5]=**
 ```text
-[false,false,false]
+[1,0]
 ```
 
 ## See Also
 
-See [`addBody`](addBody.md) for the slot allocation and handle packing `removeBody` undoes, [`setBodyEnabled`](setBodyEnabled.md) for pausing a body without destroying its colliders, joints or motion, [`getJoint`](getJoint.md) for the joint registry a removal clears, and [`hasBody`](hasBody.md) and [`bodyCount`](bodyCount.md) for checking what is live.
+See [`addBody`](addBody.md), [`hasBody`](hasBody.md) to test a handle, [`setBodyEnabled`](setBodyEnabled.md) to pause a body, and [`removeCollider`](removeCollider.md).
 
-[`addBody`](addBody.md) · [`setBodyEnabled`](setBodyEnabled.md) · [`addCollider`](addCollider.md) · [`addJoint`](../joints/addJoint.md) · [`getJoint`](../joints/getJoint.md) · [`getAdditionalMass`](getAdditionalMass.md) · [`getPersistentLoad`](../dynamics/getPersistentLoad.md) · [`hasBody`](hasBody.md) · [`bodyCount`](bodyCount.md)
+[`addBody`](addBody.md) · [`hasBody`](hasBody.md) · [`setBodyEnabled`](setBodyEnabled.md) · [`removeCollider`](removeCollider.md)
 
 ## Reference
 

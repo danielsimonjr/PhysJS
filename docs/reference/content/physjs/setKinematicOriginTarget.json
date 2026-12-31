@@ -1,75 +1,77 @@
 {
   "usage": "setKinematicOriginTarget(world, body, edit)",
-  "definition": "`setKinematicOriginTarget(world, body, edit)` queues a change to the pending pose of a `kinematic-position` body's authored origin — absolute position in metres, absolute rotation in radians — applied with contact momentum transfer over the next step.",
+  "definition": "`setKinematicOriginTarget(world, body, edit)` sets the pose that the origin of a `kinematic-position` body reaches at the end of the next step. `edit` holds a `position`, a `rotation` or both.",
   "details": [
-    "The edit is stored as a pending command and consumed by the next step: during the step the body moves with capped spin and unlimited linear velocity, and at the endpoint the solver pose snaps to the target and the solver velocities are zeroed. Contacts feel the commanded motion, which is how a moving platform transfers momentum.",
-    "`edit.position` is the absolute authored origin in metres and `edit.rotation` the absolute authored orientation: in a 2-D world a scalar z-axis angle in radians, in a 3-D world a unit quaternion `[w, x, y, z]` (normalized on entry). The mass centre rides rigidly with the origin: the solver stores the composed mass-frame pose, so a collider offset from the origin turns with the commanded rotation.",
-    "A partial edit only changes the fields it names: an omitted `position` or `rotation` retains the pending pose read by `getNextBodyOriginPose`, and an omitted `angularStepLimit` retains the limit already stored in the pending target, or the default `Math.PI / 4` when none is pending. After the step the pending target is cleared, so defaults reset.",
-    "`angularStepLimit` is a maximum rotation per step in radians in `(0, Math.PI]`. It caps the step's angular speed at `angularStepLimit / dt`; the linear part has no cap. A command whose step velocity is not finite throws `RangeError: kinematic target velocity overflow` when the step starts.",
-    "Errors: a non-object `edit` throws `TypeError: kinematic target must be an object; ...`; an unknown field throws `TypeError` naming the field and the known keys `position, rotation, angularStepLimit`; an edit with neither `position` nor `rotation` throws `TypeError: expected a target position or rotation`; an out-of-range limit throws `RangeError: expected angularStepLimit in (0, pi]`.",
-    "The body must be a `kinematic-position` body: any other type throws `RangeError: expected kinematic-position body`, and a stale or foreign handle throws from the handle check. Every rejection happens before the pending target is written, so a failed edit leaves the world unchanged.",
-    "The pending command and the resulting motion are readable: `getNextBodyOriginPose` returns the pending origin pose before the step, `getBodyOriginPose` the pose reached after it, and `getKinematicMotion` the command's linear and angular velocities (a plain `setKinematicTarget` command leaves no motion record).",
-    "Scenario loading routes `kinematicTarget` rows and per-instance overrides through origin commands, `setBodyEnabled` pauses a body together with its pending command, and `setColliderPoses` recentring preserves it. In 3-D the authored quaternion direction is kept: a pure sign flip has no axis and commands no turn."
+    "`position` is the target of the body origin in world coordinates, in metres. `rotation` is a quaternion `[w, x, y, z]` in 3-D, and `[angle]` about +z in radians in 2-D. The function normalizes the quaternion.",
+    "A component that is not in `edit` keeps its pending value. Without a pending target it keeps the current value. Two calls can thus set the position and the rotation separately.",
+    "The step moves the body with a velocity and puts it at the target pose at the end. Contacts do not stop the body.",
+    "`angularStepLimit` is the largest turn, in radians, that the step uses for the contact velocity. It must be more than 0 and not more than pi. The default is the pending limit, or pi/4 when there is none.",
+    "The limit changes only the spin that contacts see. The body still reaches the full target orientation.",
+    "In 3-D the sign of the quaternion selects the direction of the turn. `q` and `-q` are the same orientation, but the body can turn the long way round. In 2-D the turn is always the shortest one.",
+    "After the step, `getKinematicMotion` gives the velocity of the command.",
+    "`edit` without a position and without a rotation throws a `TypeError`. An unknown field also throws a `TypeError`. A limit out of range throws a `RangeError`. The pending target does not change in these cases.",
+    "The body must have the type `kinematic-position`. Any other type throws a `RangeError`.",
+    "The step does not use the target of a disabled body. The target waits until the body is enabled again.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
   ],
-  "exampleImports": "import { addBody, addCollider, checksum, createWorld, getBodyOriginPose, getKinematicMotion, getNextBodyOriginPose, getPosition, setKinematicOriginTarget, setKinematicTarget, step } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getBodyOriginPose, getKinematicMotion, getNextBodyOriginPose, getPosition, setKinematicOriginTarget, step } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Move a 2-D platform's origin to [2, 0] and turn it 0.5 rad in one step of 0.5 s: the pose snaps to the target and the read reports the command velocities (1 rad/s under the pi / 2 per-step limit).",
-      "input": "const round = (v) => Math.round(v * 1e9) / 1e9;\nconst world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nsetKinematicOriginTarget(world, body, { position: [2, 0], rotation: [0.5], angularStepLimit: Math.PI / 2 });\nstep(world, 0.5);\nconst pose = getBodyOriginPose(world, body);\nconst motion = getKinematicMotion(world, body);\nconsole.log(JSON.stringify({\n  origin: pose.position.map(round),\n  rotation: pose.rotation.map(round),\n  centre: getPosition(world, body).map(round),\n  linearVelocity: motion.linearVelocity.map(round),\n  angularVelocity: motion.angularVelocity.map(round)\n}));",
-      "output": "{\"origin\":[2,0],\"rotation\":[0.5],\"centre\":[2,0],\"linearVelocity\":[4,0],\"angularVelocity\":[1]}",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "In a 3-D world the rotation edit takes a full quaternion and the reported spin is an axial vector in rad/s.",
-      "input": "const round = (v) => Math.round(v * 1e9) / 1e9;\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\naddCollider(world, body, { density: 1, shape: { type: 'sphere', radius: 0.5 } });\nsetKinematicOriginTarget(world, body, { position: [0, 2, 0], rotation: [Math.cos(0.15), 0, Math.sin(0.15), 0] });\nstep(world, 0.5);\nconst pose = getBodyOriginPose(world, body);\nconst motion = getKinematicMotion(world, body);\nconsole.log(JSON.stringify({\n  origin: pose.position.map(round),\n  rotation: pose.rotation.map(round),\n  linearVelocity: motion.linearVelocity.map(round),\n  angularVelocity: motion.angularVelocity.map(round)\n}));",
-      "output": "{\"origin\":[0,2,0],\"rotation\":[0.988771078,0,0.149438132,0],\"linearVelocity\":[0,4,0],\"angularVelocity\":[0,0.6,0]}",
-      "executed": true
+      "description": "Set the position and the angle of a platform. After one step the origin is at `[2, 1]` with an angle of 0.5 rad.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst near = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 1e-9);\nconst lift = addBody(world, { type: 'kinematic-position' });\nsetKinematicOriginTarget(world, lift, { position: [2, 1], rotation: [0.5] });\nstep(world, 0.1);\nconst pose = getBodyOriginPose(world, lift);\nassert.ok(near(pose.position, [2, 1]) && near(pose.rotation, [0.5]));\nconsole.log(pose.position, pose.rotation.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[2,1] [\"0.500000\"]"
     },
     {
       "section": "Scope",
-      "description": "A partial edit changes only the named components: a rotation-only edit retains the pending position and reaches both by the end of the step.",
-      "input": "const round = (v) => Math.round(v * 1e9) / 1e9;\nconst world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position', massFrame: 'automatic' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 }, offset: [1, 0] });\nsetKinematicOriginTarget(world, body, { position: [2, -3] });\nconst move = getNextBodyOriginPose(world, body);\nsetKinematicOriginTarget(world, body, { rotation: [-1] });\nconst turn = getNextBodyOriginPose(world, body);\nstep(world, 0.5);\nconst reached = getBodyOriginPose(world, body);\nconsole.log(JSON.stringify({\n  afterMove: { position: move.position.map(round), rotation: move.rotation.map(round) },\n  afterTurn: { position: turn.position.map(round), rotation: turn.rotation.map(round) },\n  reached: { position: reached.position.map(round), rotation: reached.rotation.map(round) }\n}));",
-      "output": "{\"afterMove\":{\"position\":[2,-3],\"rotation\":[0]},\"afterTurn\":{\"position\":[2,-3],\"rotation\":[-1]},\"reached\":{\"position\":[2,-3],\"rotation\":[-1]}}",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "The command applies to kinematic-position bodies only; a dynamic body throws at once.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\ntry {\n  setKinematicOriginTarget(world, body, { position: [2, 0] });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
-      "output": "RangeError: expected kinematic-position body",
-      "executed": true
+      "description": "Two calls are combined. The second call sets only the angle and keeps the pending position `[2, 1]`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst near = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 1e-9);\nconst lift = addBody(world, { type: 'kinematic-position' });\nsetKinematicOriginTarget(world, lift, { position: [2, 1] });\nsetKinematicOriginTarget(world, lift, { rotation: [0.5] });\nconst next = getNextBodyOriginPose(world, lift);\nassert.ok(near(next.position, [2, 1]) && near(next.rotation, [0.5]));\nconsole.log(next.position, next.rotation.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[2,1] [\"0.500000\"]"
     },
     {
       "section": "Properties and Relations",
-      "description": "Authored coordinates land the origin; solver coordinates land the centre. With a collider offset 1 m along x, targeting the centre [3, 0] directly and the origin [2, 0] directly produce the same end pose.",
-      "input": "const round = (v) => Math.round(v * 1e9) / 1e9;\nconst world = createWorld({ dims: 2, gravity: [0, 0] });\nconst solver = addBody(world, { type: 'kinematic-position', massFrame: 'automatic' });\naddCollider(world, solver, { density: 1, shape: { type: 'circle', radius: 0.5 }, offset: [1, 0] });\nconst authored = addBody(world, { type: 'kinematic-position', massFrame: 'automatic' });\naddCollider(world, authored, { density: 1, shape: { type: 'circle', radius: 0.5 }, offset: [1, 0] });\nsetKinematicTarget(world, solver, [3, 0]);\nsetKinematicOriginTarget(world, authored, { position: [2, 0] });\nstep(world, 0.5);\nconst s = getBodyOriginPose(world, solver);\nconst a = getBodyOriginPose(world, authored);\nconsole.log(JSON.stringify({\n  solverCoords: { origin: s.position.map(round), centre: getPosition(world, solver).map(round) },\n  authoredCoords: { origin: a.position.map(round), centre: getPosition(world, authored).map(round) }\n}));",
-      "output": "{\"solverCoords\":{\"origin\":[2,0],\"centre\":[3,0]},\"authoredCoords\":{\"origin\":[2,0],\"centre\":[3,0]}}",
-      "executed": true
+      "description": "The body turns about its origin and not about its mass centre. A turn of pi/2 moves a mass centre at `[1, 0]` to `[0, 1]`, and the origin stays at `[0, 0]`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position', massFrame: 'automatic' });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, offset: [1, 0] });\nconst near = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 1e-9);\nsetKinematicOriginTarget(world, body, { rotation: [Math.PI / 2] });\nstep(world, 1);\nconst centre = getPosition(world, body);\nconst origin = getBodyOriginPose(world, body).position;\nassert.ok(near(centre, [0, 1]) && near(origin, [0, 0]));\nconsole.log(centre.map((x) => Math.abs(x).toFixed(6)), origin.map((x) => Math.abs(x).toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.000000\",\"1.000000\"] [\"0.000000\",\"0.000000\"]"
     },
     {
       "section": "Properties and Relations",
-      "description": "An omitted angularStepLimit reuses the limit stored in the pending target, while a fresh command falls back to the pi / 4 default: both bodies turn 1 rad in 0.5 s but clamp at different spin rates.",
-      "input": "const round = (v) => Math.round(v * 1e9) / 1e9;\nconst world = createWorld({ dims: 2, gravity: [0, 0] });\nconst kept = addBody(world, { type: 'kinematic-position' });\naddCollider(world, kept, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nconst fresh = addBody(world, { type: 'kinematic-position' });\naddCollider(world, fresh, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nsetKinematicOriginTarget(world, kept, { rotation: [1], angularStepLimit: 0.4 });\nsetKinematicOriginTarget(world, kept, { position: [2, 0] });\nsetKinematicOriginTarget(world, fresh, { rotation: [1], angularStepLimit: 0.4 });\nsetKinematicOriginTarget(world, fresh, { position: [2, 0], angularStepLimit: Math.PI / 4 });\nstep(world, 0.5);\nconst k = getKinematicMotion(world, kept);\nconst f = getKinematicMotion(world, fresh);\nconsole.log(JSON.stringify({\n  kept: { linearVelocity: k.linearVelocity.map(round), angularVelocity: k.angularVelocity.map(round) },\n  fresh: { linearVelocity: f.linearVelocity.map(round), angularVelocity: f.angularVelocity.map(round) }\n}));",
-      "output": "{\"kept\":{\"linearVelocity\":[4,0],\"angularVelocity\":[0.8]},\"fresh\":{\"linearVelocity\":[4,0],\"angularVelocity\":[1.570796327]}}",
-      "executed": true
+      "description": "`angularStepLimit` limits the contact spin. A turn of 1.5 rad in 0.5 s with a limit of 0.4 rad gives 0.8 rad/s, and the body still reaches 1.5 rad.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst table = addBody(world, { type: 'kinematic-position' });\nsetKinematicOriginTarget(world, table, { rotation: [1.5], angularStepLimit: 0.4 });\nstep(world, 0.5);\nconst spin = getKinematicMotion(world, table).angularVelocity[0];\nconst angle = getBodyOriginPose(world, table).rotation[0];\nassert.ok(Math.abs(spin - 0.8) < 1e-9 && Math.abs(angle - 1.5) < 1e-9);\nconsole.log(spin.toFixed(6), angle.toFixed(6));",
+      "executed": true,
+      "output": "0.800000 1.500000"
     },
     {
       "section": "Possible Issues",
-      "description": "An edit naming neither component throws even with a limit, and a limit outside (0, pi] throws; both rejections leave the world byte-identical.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nconst hash = checksum(world);\nconst messages = [];\nfor (const edit of [{ angularStepLimit: 0.4 }, { rotation: [0.1], angularStepLimit: 0 }]) {\n  try {\n    setKinematicOriginTarget(world, body, edit);\n  } catch (e) {\n    messages.push(e.name + ': ' + e.message);\n  }\n}\nmessages.push(String(checksum(world) === hash));\nconsole.log(JSON.stringify(messages));",
-      "output": "[\"TypeError: expected a target position or rotation\",\"RangeError: expected angularStepLimit in (0, pi]\",\"true\"]",
-      "executed": true
+      "description": "The two signs of a quaternion are different commands. For a turn of pi/2 about z, `q` gives a spin of pi/2 rad/s. `-q` turns the other way, and the limit of pi rad holds the spin at -pi rad/s.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst half = Math.PI / 4;\nconst spins = [1, -1].map((sign) => {\n  const body = addBody(world, { type: 'kinematic-position' });\n  const rotation = [Math.cos(half), 0, 0, Math.sin(half)].map((x) => sign * x);\n  setKinematicOriginTarget(world, body, { rotation, angularStepLimit: Math.PI });\n  step(world, 1);\n  return getKinematicMotion(world, body).angularVelocity[2];\n});\nassert.ok(Math.abs(spins[0] - Math.PI / 2) < 1e-9);\nassert.ok(Math.abs(spins[1] + Math.PI) < 1e-9);\nconsole.log(spins.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[\"1.570796\",\"-3.141593\"]"
     },
     {
       "section": "Possible Issues",
-      "description": "An unknown field is rejected with the known keys listed.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\ntry {\n  setKinematicOriginTarget(world, body, { position: [2, 0], duration: 0.5 });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
-      "output": "TypeError: kinematic target has no field \"duration\"; known fields: position, rotation, angularStepLimit",
-      "executed": true
+      "description": "A target that is too far for a finite velocity makes `step` throw. The target stays pending and the step count stays 0, so give a new target.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\nsetKinematicOriginTarget(world, body, { position: [1e308, 0] });\nlet message = '';\ntry {\n  step(world, 1e-3);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: kinematic target velocity overflow');\nassert.equal(world.steps, 0);\nassert.equal(getNextBodyOriginPose(world, body).position[0], 1e308);\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: kinematic target velocity overflow"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. A handle from world `a` moves an unrelated body of world `b` to `[7, 0]`.",
+      "input": "const a = createWorld({ dims: 2 });\nconst b = createWorld({ dims: 2 });\nconst fromA = addBody(a, { type: 'kinematic-position' });\nconst other = addBody(b, { type: 'kinematic-position' });\nsetKinematicOriginTarget(b, fromA, { position: [7, 0] });\nstep(b, 0.1);\nconst p = getPosition(b, other);\nassert.deepEqual(p, [7, 0]);\nconsole.log(p);",
+      "executed": true,
+      "output": "[7,0]"
     }
   ],
-  "seeAlsoText": "See [`setKinematicTarget`](setKinematicTarget.md) for the solver-coordinate alternative, [`getNextBodyOriginPose`](getNextBodyOriginPose.md) for the pending pose, [`getBodyOriginPose`](getBodyOriginPose.md) for the pose reached, [`getKinematicMotion`](getKinematicMotion.md) for the commanded velocities, and [`setColliderPoses`](setColliderPoses.md) with [`loadScenario`](loadScenario.md) for edits and scenario rows that preserve or queue these targets.",
-  "seeAlso": ["setKinematicTarget", "getNextBodyOriginPose", "getBodyOriginPose", "getKinematicMotion", "setColliderPoses", "loadScenario"]
+  "seeAlsoText": "See [`setKinematicTarget`](setKinematicTarget.md) for a target of the mass centre, [`getNextBodyOriginPose`](getNextBodyOriginPose.md) to read the pending target, [`getKinematicMotion`](getKinematicMotion.md) for the velocity after the step, [`setBodyOriginPose`](setBodyOriginPose.md) for a move without a velocity, and [`step`](step.md).",
+  "seeAlso": [
+    "setKinematicTarget",
+    "getNextBodyOriginPose",
+    "getKinematicMotion",
+    "setBodyOriginPose",
+    "step"
+  ]
 }

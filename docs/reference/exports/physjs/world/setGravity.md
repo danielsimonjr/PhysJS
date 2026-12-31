@@ -14,7 +14,7 @@
 setGravity(world, gravity, wake?)
 ```
 
-`setGravity(world, gravity, wake?)` replaces the world's uniform gravity vector, a world-frame acceleration in m/s^2, and by default wakes every sleeping body so the new vector takes effect at the next step.
+`setGravity(world, gravity, wake?)` sets the gravity of a world, in m/s^2. The next `step` uses the new value.
 
 ## Import
 
@@ -24,13 +24,11 @@ import { setGravity } from '@danielsimonjr/physjs';
 
 ## Details
 
-- Gravity is an acceleration, not a force: at every step each dynamic body receives `a = gravity * gravityScale` exactly, independent of mass. The velocity phase integrates it as `v <- (v + a dt) / (1 + c dt)` with the body's linear damping `c`; the position then moves with the new velocity.
-- Units are m/s^2. The default vector set by `createWorld` is the MathTS standard gravity 9.80665 m/s^2 pointing along the negative up axis, `[0, -9.80665, 0]` in a 3-D world with up `[0, 1, 0]`; `setGravity` is how callers replace it.
-- In a 3-D world `gravity` is `[x, y, z]`. In a 2-D world it is `[x, y]`, lifted to the stored `[x, y, 0]` on the plane z = 0. The vector replaces the old one component-wise; nothing is merged or accumulated.
-- Every component must be a finite number. A wrong type or length throws `TypeError` (`gravity must be an array of N numbers; got ...`) and a non-finite component throws `RangeError` (`gravity[k] must be a finite number; got ...`), both naming `gravity`. The checks run before any write, so a rejected input leaves the stored vector untouched.
-- `wake` defaults to true: each sleeping body wakes and a `wake` event queues for it. With `wake: false` sleeping bodies stay asleep, and because `step` skips sleeping bodies they do not fall under the new vector until a setter, contact or `wakeBody` wakes them.
-- Only dynamic bodies respond. Static bodies hold pose, and kinematic bodies move by their own stored velocities; the acceleration sample carries gravity only for dynamic bodies.
-- The acceleration composes linearly with one-step and persistent force loads, `a = gravity * gravityScale + F / m`. `setGravityScale` scales the gravity term per body, and `applyBuoyancy` derives its opposing load from the same vector, `-gravity * density * volume`.
+- `gravity` is `[gx, gy, gz]` in a 3-D world and `[gx, gy]` in a 2-D world.
+- With `wake` true, which is the default, all sleeping bodies wake. With `false`, a sleeping body stays asleep and does not feel the change until it wakes.
+- Gravity acts on dynamic bodies only. The gravity scale of each body multiplies it.
+- The world stores 3 components. In 2-D the z component is 0.
+- A vector of the wrong length throws a `TypeError`. A component that is not finite throws a `RangeError`. The gravity does not change in these cases.
 
 ### TypeScript signatures
 
@@ -43,185 +41,110 @@ function setGravity(world: World, gravity: NumericInput, wake?: boolean): void
 Additional imports for these examples
 
 ```ts
-import { addBody, applyForce, createWorld, getLinearVelocity, getPosition, isSleeping, setGravityScale, sleepBody, step } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, createWorld, getLinearVelocity, getPosition, isSleeping, setGravity, sleepBody, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-A new world falls at the standard 9.80665 m/s^2; `setGravity` replaces the vector with a cleaner -10 m/s^2.
+Set a gravity of 1.6 m/s^2 downward. After 1 s a body falls at -1.6 m/s.
 
 **In[1]:=**
 ```ts
-const world = createWorld({ dims: 3 });
-const defaultBody = addBody(world, { type: 'dynamic', mass: 1 });
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic', mass: 1 });
+setGravity(world, [0, -1.6]);
 step(world, 1);
-console.log(JSON.stringify(getLinearVelocity(world, defaultBody)));
-setGravity(world, [0, -10, 0]);
-const custom = addBody(world, { type: 'dynamic', mass: 1 });
-step(world, 1);
-console.log(JSON.stringify(getLinearVelocity(world, custom)));
+const v = getLinearVelocity(world, body)[1];
+assert.ok(Math.abs(v + 1.6) < 1e-12);
+console.log(v.toFixed(6));
 ```
 **Out[1]=**
 ```text
-[0,-9.80665,0]
-[0,-10,0]
-```
-
-One step of 0.5 s under gravity -10 m/s^2 gives velocity -5 m/s and, by the semi-implicit Euler pose update, position -2.5 m.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 3 });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-setGravity(world, [0, -10, 0]);
-step(world, 0.5);
-console.log(JSON.stringify([getLinearVelocity(world, body), getPosition(world, body)]));
-```
-**Out[2]=**
-```text
-[[0,-5,0],[0,-2.5,0]]
+-1.600000
 ```
 
 ### Scope
 
-In a 2-D world gravity takes two components and is stored lifted onto the plane z = 0.
+In 3-D the vector has 3 components and can have each direction.
 
-**In[3]:=**
-```ts
-const world = createWorld({ dims: 2 });
-setGravity(world, [0, -10]);
-console.log(JSON.stringify(Array.from(world.gravity)));
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-step(world, 0.5);
-console.log(JSON.stringify(getLinearVelocity(world, body)));
-```
-**Out[3]=**
-```text
-[0,-10,0]
-[0,-5]
-```
-
-Gravity is an acceleration: bodies of any mass accelerate identically.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 2 });
-setGravity(world, [0, -10]);
-const light = addBody(world, { type: 'dynamic', mass: 1 });
-const heavy = addBody(world, { type: 'dynamic', mass: 50 });
-step(world, 0.5);
-console.log(JSON.stringify([getLinearVelocity(world, light), getLinearVelocity(world, heavy)]));
-```
-**Out[4]=**
-```text
-[[0,-5],[0,-5]]
-```
-
-With `wake` false the sleeping body never feels the change; the default wake of a second call releases it.
-
-**In[5]:=**
+**In[2]:=**
 ```ts
 const world = createWorld({ dims: 3 });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-sleepBody(world, body);
-setGravity(world, [0, -10, 0], false);
-step(world, 0.5);
-const sleepy = isSleeping(world, body);
-const sleepyV = getLinearVelocity(world, body);
-setGravity(world, [0, -10, 0]);
-step(world, 0.5);
-console.log(JSON.stringify({ sleepy, sleepyV, awake: isSleeping(world, body), awakeV: getLinearVelocity(world, body) }));
+setGravity(world, [0, 0, -9.81]);
+const g = [...world.gravity];
+assert.deepEqual(g, [0, 0, -9.81]);
+console.log(g);
 ```
-**Out[5]=**
+**Out[2]=**
 ```text
-{"sleepy":true,"sleepyV":[0,0,0],"awake":false,"awakeV":[0,-5,0]}
+[0,0,-9.81]
 ```
 
 ### Properties and Relations
 
-Gravity and a force load compose linearly in the acceleration sample, `a = gravity + F / m`.
+The gravity scale multiplies the new value. With a scale of 0.5 the body gets -5 m/s after 1 s.
 
-**In[6]:=**
+**In[3]:=**
 ```ts
-const world = createWorld({ dims: 2 });
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic', mass: 1, gravityScale: 0.5 });
 setGravity(world, [0, -10]);
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-applyForce(world, body, [10, 0]);
-step(world, 0.5);
-console.log(JSON.stringify(getLinearVelocity(world, body)));
+step(world, 1);
+const v = getLinearVelocity(world, body);
+assert.deepEqual(v, [0, -5]);
+console.log(v);
 ```
-**Out[6]=**
+**Out[3]=**
 ```text
-[5,-5]
-```
-
-The per-body gravity scale multiplies the world vector: `a = gravity * gravityScale`.
-
-**In[7]:=**
-```ts
-const world = createWorld({ dims: 2 });
-setGravity(world, [0, -10]);
-const full = addBody(world, { type: 'dynamic', mass: 1 });
-const half = addBody(world, { type: 'dynamic', mass: 1 });
-setGravityScale(world, half, 0.5);
-step(world, 0.5);
-console.log(JSON.stringify([getLinearVelocity(world, full), getLinearVelocity(world, half)]));
-```
-**Out[7]=**
-```text
-[[0,-5],[0,-2.5]]
+[0,-5]
 ```
 
 ### Possible Issues
 
-Wrong length, wrong type and non-finite components throw before any write, leaving the stored vector untouched.
+With `wake` false, a sleeping body stays in the air. Its height is 5 m after 1 s.
 
-**In[8]:=**
+**In[4]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const attempt = (gravity) => {
-  try {
-    setGravity(world, gravity);
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt([0, -10, 0]);
-attempt('down');
-attempt([0, NaN]);
-attempt([Infinity, 0]);
-console.log(JSON.stringify(Array.from(world.gravity)));
+const body = addBody(world, { type: 'dynamic', mass: 1, position: [0, 5] });
+sleepBody(world, body);
+setGravity(world, [0, -10], false);
+step(world, 1);
+const y = getPosition(world, body)[1];
+assert.equal(y, 5);
+assert.equal(isSleeping(world, body), true);
+console.log(y);
 ```
-**Out[8]=**
+**Out[4]=**
+```text
+5
+```
+
+A 3-D vector in a 2-D world throws.
+
+**In[5]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+let message = '';
+try {
+  setGravity(world, [0, -10, 0]);
+} catch (error) {
+  message = error.name + ': ' + error.message;
+}
+assert.equal(message, 'TypeError: gravity must be an array of 2 numbers; got [0,-10,0]');
+console.log(message);
+```
+**Out[5]=**
 ```text
 TypeError: gravity must be an array of 2 numbers; got [0,-10,0]
-TypeError: gravity must be an array of 2 numbers; got string
-RangeError: gravity[1] must be a finite number; got NaN
-RangeError: gravity[0] must be a finite number; got Infinity
-[0,0,0]
-```
-
-Static and kinematic bodies ignore the gravity vector: only dynamic bodies carry it in their acceleration sample.
-
-**In[9]:=**
-```ts
-const world = createWorld({ dims: 3 });
-setGravity(world, [0, -10, 0]);
-const fixed = addBody(world, { type: 'static' });
-const moving = addBody(world, { type: 'kinematic-velocity', linearVelocity: [1, 0, 0] });
-step(world, 0.5);
-console.log(JSON.stringify({ fixed: getLinearVelocity(world, fixed), moving: getLinearVelocity(world, moving) }));
-```
-**Out[9]=**
-```text
-{"fixed":[0,0,0],"moving":[1,0,0]}
 ```
 
 ## See Also
 
-See [`applyBuoyancy`](applyBuoyancy.md) for a load derived from the same gravity vector, [`wakeBody`](wakeBody.md) for waking a sleeping body that `wake: false` left down, [`applyForce`](applyForce.md) for a load that composes with gravity in the acceleration sample, and [`createWorld`](createWorld.md) for the default vector `setGravity` replaces.
+See [`setGravityScale`](setGravityScale.md) for one body, [`createWorld`](createWorld.md) for the first value, and [`setPersistentLoad`](../dynamics/setPersistentLoad.md) for a constant force on one body.
 
-[`applyBuoyancy`](../dynamics/applyBuoyancy.md) · [`wakeBody`](../dynamics/wakeBody.md) · [`applyForce`](../dynamics/applyForce.md) · [`createWorld`](createWorld.md)
+[`setGravityScale`](setGravityScale.md) · [`createWorld`](createWorld.md) · [`setPersistentLoad`](../dynamics/setPersistentLoad.md)
 
 ## Reference
 

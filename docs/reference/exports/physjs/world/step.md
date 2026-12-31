@@ -14,7 +14,7 @@
 step(world, dt, hooks?)
 ```
 
-`step(world, dt, hooks?)` advances the world by one time step of `dt` seconds: the integrator's velocity phase applies gravity, loads and damping, the contact solver corrects the velocities, the position phase moves the bodies, resting bodies fall asleep, and the one-step force and torque accumulators reset; the result depends only on the world state and `dt`.
+`step(world, dt, hooks?)` advances `world` by one time step of `dt` seconds. It changes the world in place and returns nothing.
 
 ## Import
 
@@ -24,15 +24,16 @@ import { step } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The pipeline per call: (1) the velocity phase of the world's integrator for every awake body whose type row has `integrates: true`; (2) contact detection at the solver margin `contactMargin` (default 0.02 m), waking sleepers touched by moving bodies and queueing `contactBegin` / `contactEnd`; (3) the constraint solver - PGS contact rows with friction, restitution and warm start plus joint rows, with spring joints acting as loads before the velocity phase; (4) the position phase, and in a 2-D world every body re-projects onto the plane z = 0; (5) sleep timers, then the force and torque accumulators reset to zero.
-- `dt` is in seconds and must pass the catalog `positive` rule - a finite number > 0. The check runs before any work, so a `step` call that throws leaves the world state and `world.time` untouched and throws `RangeError: dt must be a finite number > 0; got <dt>`.
-- On a committed step `world.time += dt` and `world.steps += 1`, the same for an empty scene.
-- The body types share one pipeline: `dynamic` bodies integrate under gravity, loads and damping; `kinematic-velocity` bodies integrate from their stored velocities with no external loads; `static` and `kinematic-position` bodies never enter the integration phases, and a `kinematic-position` body follows the pose queued by `setKinematicOriginTarget` / `setKinematicTarget`, which `step` applies and then clears.
-- Sleeping: with the `sleeping` solver option on (default), a dynamic body whose speeds stay under `sleepLinearSpeed` and `sleepAngularSpeed` (0.05 m/s and 0.05 rad/s) for `sleepTime` (0.5 s) is put to sleep - its velocities zero, integration and solver work skip it, and a `sleep` event queues. A load added through `applyForce` or a setter wakes it, and in a step an awake moving body touching it wakes it (`wake` event). With `solver: { sleeping: false }` sleep timers never advance and no `sleep` event queues.
-- One-step loads: the accumulators written by `applyForce`, `applyTorque` and `applyForceAtPoint` act through the velocity phase of exactly one step - the load reads as acceleration `force / mass` - and the columns reset at the end of the same step, so the next step sees none of them. A load added to a sleeping body wakes it and then acts.
-- `hooks` (all optional, one per call): `maxLinearSpeed` caps every awake integrating body's linear speed, in m/s, after the solve and before the positions advance; `filter` excludes a detected pair from both the events and the solving; `preSolve` suppresses the response only (`false`) or overrides the combined contact coefficients for the step; `postSolve` is called once per solved contact point after the commit; `profile` is called once after the commit, also for an empty scene, with a `StepProfile` whose count fields (candidatePairs, manifolds, recycledManifolds, solvedPoints, persistedPoints, islands, rows, jobs, collisionJobs) are deterministic and whose `*Ms` fields are wall-clock milliseconds.
-- Advanced entries run engine-level paths through the same call: `contactResponse` (ordered / spatial frames and Box-style relaxation), `nscContact` (non-smooth 3-D contacts) and `jointResponse` (per-joint frequency tuning). When a frame has substeps, island substeps, shaft engines, gearboxes or thermal converters hold state, `step` solves on a private copy (`structuredClone`) and publishes the whole result at the end, so callbacks read a consistent world and a failed actuator cannot corrupt the committed state.
-- The call returns `undefined`. Alternative steppers - `createWasmStepper`, the parallel stepper, `stepContinuous` - queue the same events and drive the same world stores; each is a separate symbol over this pipeline.
+- `dt` must be finite and more than 0. Any other value throws a `RangeError`.
+- The step finds the contacts at the current poses. Then, with the default integrator, it applies gravity, loads and damping to the velocities, solves the contacts and the joints, and moves the bodies with the solved velocities.
+- The default integrator is semi-implicit Euler: `v = (v + a dt) / (1 + c dt)`, and then `x = x + v dt`. `c` is the damping coefficient in 1/s.
+- Dynamic bodies respond to gravity, loads and contacts. A `kinematic-velocity` body moves with its own velocity. A `kinematic-position` body moves only to its pending target. A static body does not move.
+- Sleeping bodies and disabled bodies do not move. With the default options, a dynamic body with speeds of 0.05 m/s and 0.05 rad/s or less for 0.5 s falls asleep.
+- Forces and torques from `applyForce` and `applyTorque` act for this step only. The step sets their sums to 0 at the end. A disabled body keeps its sums.
+- Contact, sensor, sleep and wake events go to the queue of the world. Read them with `drainEvents`.
+- `hooks` can remove a pair (`filter`), change or suppress its response (`preSolve`), read solved points (`postSolve`), read timings (`profile`) or limit the linear speed in m/s (`maxLinearSpeed`).
+- `world.time` increases by `dt` and `world.steps` increases by 1.
+- The step does not sweep the shapes between two poses. Use `stepContinuous` for fast bodies.
 
 ### TypeScript signatures
 
@@ -45,214 +46,178 @@ function step(world: World, dt: number, hooks?: StepHooks): void
 Additional imports for these examples
 
 ```ts
-import { addBody, addCollider, applyForce, createWorld, drainEvents, getLinearVelocity, getPosition, isSleeping, step } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addCollider, checksum, createWorld, drainEvents, getLinearVelocity, getPosition, step, stepContinuous } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Free fall in one step: gravity -10 m/s^2 for 0.1 s leaves the velocity at -1 m/s and the position 0.05 m lower by the symplectic update. Arrays round to 1e-9.
+One step of 0.1 s with a gravity of 10 m/s^2: the velocity is -1 m/s and the position is -0.1 m.
 
 **In[1]:=**
 ```ts
-const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+const world = createWorld({ dims: 2, gravity: [0, -10] });
 const body = addBody(world, { type: 'dynamic', mass: 1 });
 step(world, 0.1);
-const r = (v) => v.map((x) => Number(x.toFixed(9)));
-console.log(JSON.stringify([r(getLinearVelocity(world, body)), r(getPosition(world, body)), world.time, world.steps]));
+const state = { v: getLinearVelocity(world, body)[1], y: getPosition(world, body)[1] };
+assert.ok(Math.abs(state.v + 1) < 1e-12 && Math.abs(state.y + 0.1) < 1e-12);
+assert.equal(world.steps, 1);
+console.log(state);
 ```
 **Out[1]=**
 ```text
-[[0,-1,0],[0,-0.1,0],0.1,1]
-```
-
-A load acts for exactly one step: 1 N on a 1 kg body gives 0.1 m/s in the first 0.1 s step, and the reset accumulator leaves the velocity constant after the second step. Arrays round to 1e-9.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-applyForce(world, body, [1, 0]);
-step(world, 0.1);
-const first = getLinearVelocity(world, body);
-step(world, 0.1);
-const again = getLinearVelocity(world, body);
-console.log(JSON.stringify({ first, again, clocks: [world.time, world.steps] }));
-```
-**Out[2]=**
-```text
-{"first":[0.1,0],"again":[0.1,0],"clocks":[0.2,2]}
+{"v":-1,"y":-0.1}
 ```
 
 ### Scope
 
-The 2-D world is the same engine on the plane: identical gravity and step produce the identical velocity and position, only the vector shapes differ. Arrays round to 1e-9.
+A ball falls on a floor and comes to rest. Its centre is then at about its radius, 0.5 m, with a tolerance of 0.01 m.
+
+**In[2]:=**
+```ts
+const world = createWorld({ dims: 3 });
+const floor = addBody(world, { type: 'static', position: [0, -1, 0] });
+addCollider(world, floor, { shape: { type: 'box', halfExtents: [5, 1, 5] }, density: 1 });
+const ball = addBody(world, { type: 'dynamic', position: [0, 1, 0] });
+addCollider(world, ball, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });
+for (let i = 0; i < 120; i++) step(world, 1 / 60);
+const y = getPosition(world, ball)[1];
+assert.ok(Math.abs(y - 0.5) < 0.01);
+console.log(y.toFixed(1));
+```
+**Out[2]=**
+```text
+0.5
+```
+
+The `maxLinearSpeed` hook limits the solved speed. A body at 30 m/s moves only 5 m in 1 s with a limit of 5 m/s.
 
 **In[3]:=**
 ```ts
-const world2 = createWorld({ dims: 2, gravity: [0, -10] });
-const body2 = addBody(world2, { type: 'dynamic', mass: 1 });
-const world3 = createWorld({ dims: 3, gravity: [0, -10, 0] });
-const body3 = addBody(world3, { type: 'dynamic', mass: 1 });
-for (let i = 0; i < 3; i++) {
-  step(world2, 0.1);
-  step(world3, 0.1);
-}
-const r = (v) => v.map((x) => Number(x.toFixed(9)));
-console.log(JSON.stringify([r(getLinearVelocity(world2, body2)), r(getPosition(world2, body2)), r(getLinearVelocity(world3, body3)), r(getPosition(world3, body3))]));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [30, 0] });
+step(world, 1, { maxLinearSpeed: 5 });
+const x = getPosition(world, body)[0];
+assert.ok(Math.abs(x - 5) < 1e-12);
+console.log(x.toFixed(3));
 ```
 **Out[3]=**
 ```text
-[[0,-3],[0,-0.6],[0,-3,0],[0,-0.6,0]]
-```
-
-`maxLinearSpeed` caps only the bodies above the cap, after the solve and before the positions advance; the slow body keeps its velocity. Arrays round to 1e-9.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const fast = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [3, 4] });
-const slow = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [1, 0] });
-step(world, 0.01, { maxLinearSpeed: 2.5 });
-const r = (v) => v.map((x) => Number(x.toFixed(9)));
-console.log(JSON.stringify([r(getLinearVelocity(world, fast)), r(getLinearVelocity(world, slow))]));
-```
-**Out[4]=**
-```text
-[[1.5,2],[1,0]]
+5.000
 ```
 
 ### Properties and Relations
 
-The solver result feeds the event queue: two circles closing at 4 m/s queue `contactBegin` on the first `step`, an overlap that persists queues nothing on the second.
+Semi-implicit Euler moves a falling body ahead of the exact path by `g t dt / 2`. After 10 steps of 0.1 s the position is -5.5 m, and the exact value is -5 m.
+
+**In[4]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, -10] });
+const body = addBody(world, { type: 'dynamic', mass: 1 });
+for (let i = 0; i < 10; i++) step(world, 0.1);
+const y = getPosition(world, body)[1];
+const exact = (-10 * 1 ** 2) / 2;
+assert.ok(Math.abs(y + 5.5) < 1e-9);
+assert.equal(exact, -5);
+console.log(y.toFixed(3), exact.toFixed(3));
+```
+**Out[4]=**
+```text
+-5.500 -5.000
+```
+
+The result depends only on the state and on `dt`. A clone that gets the same step has the same checksum.
 
 **In[5]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const support = addBody(world, { type: 'static' });
-addCollider(world, support, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
-const body = addBody(world, { type: 'dynamic', position: [0, 0.95] });
-addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
-step(world, 0.01);
-const first = drainEvents(world).map((e) => e.type);
-step(world, 0.01);
-const again = drainEvents(world).length;
-console.log(JSON.stringify([first, again]));
+const world = createWorld({ dims: 2 });
+for (const x of [0, 0.4]) {
+  const body = addBody(world, { type: 'dynamic', position: [x, x] });
+  addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
+}
+const clone = structuredClone(world);
+step(world, 1 / 60);
+step(clone, 1 / 60);
+const equal = checksum(world) === checksum(clone);
+assert.equal(equal, true);
+console.log(equal);
 ```
 **Out[5]=**
 ```text
-[["contactBegin"],0]
-```
-
-The `filter` hook excludes a detected pair from the events and the solve: the overlapping body never gets a contact impulse and falls straight through the static support. Arrays round to 1e-9.
-
-**In[6]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, -10] });
-const support = addBody(world, { type: 'static' });
-addCollider(world, support, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
-const body = addBody(world, { type: 'dynamic', position: [0, 0.95] });
-addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
-step(world, 0.1, { filter: () => false });
-const r = (v) => v.map((x) => Number(x.toFixed(9)));
-console.log(JSON.stringify([drainEvents(world).length, r(getLinearVelocity(world, body))]));
-```
-**Out[6]=**
-```text
-[0,[0,-1]]
-```
-
-Waking on touch: a body asleep after two still steps is woken by the step in which an awake moving body spawns touching it.
-
-**In[7]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const a = addBody(world, { type: 'dynamic', position: [-0.5, 0] });
-addCollider(world, a, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
-step(world, 0.25);
-step(world, 0.25);
-const wasAsleep = isSleeping(world, a);
-const b = addBody(world, { type: 'dynamic', position: [0.4, 0], linearVelocity: [2, 0] });
-addCollider(world, b, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
-step(world, 0.01);
-const woke = drainEvents(world).some((e) => e.type === 'wake' && e.body === a);
-console.log(JSON.stringify([wasAsleep, isSleeping(world, a), woke]));
-```
-**Out[7]=**
-```text
-[true,false,true]
-```
-
-`postSolve` reports once per solved point and `profile` once per step after the commit; the two counts match, a single touching pair is one manifold, and the plain path runs no substep jobs.
-
-**In[8]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const a = addBody(world, { type: 'dynamic', position: [-0.45, 0], linearVelocity: [2, 0] });
-addCollider(world, a, { shape: { type: 'circle', radius: 0.5 }, density: 1, friction: 0 });
-const b = addBody(world, { type: 'dynamic', position: [0.45, 0], linearVelocity: [-2, 0] });
-addCollider(world, b, { shape: { type: 'circle', radius: 0.5 }, density: 1, friction: 0 });
-let solved = 0;
-let report;
-step(world, 0.01, {
-  postSolve: () => {
-    solved += 1;
-  },
-  profile: (p) => {
-    report = p;
-  },
-});
-console.log(JSON.stringify([solved === report.solvedPoints, report.manifolds === 1, report.solvedPoints > 0, report.islands >= 1, report.jobs === 0, report.collisionJobs === 0, report.collisionMs >= 0]));
-```
-**Out[8]=**
-```text
-[true,true,true,true,true,true,true]
+true
 ```
 
 ### Possible Issues
 
-`dt` must be a finite number > 0; the check runs before any work, so `world.time` stays at 0 after the failed calls.
+The step does not sweep the shapes. A small ball at 200 m/s goes through a wall that is 0.2 m thick, and `stepContinuous` stops it at the wall.
 
-**In[9]:=**
+**In[6]:=**
+```ts
+const shoot = (advance) => {
+  const world = createWorld({ dims: 2, gravity: [0, 0] });
+  const wall = addBody(world, { type: 'static' });
+  addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.1, 5] }, density: 1 });
+  const ball = addBody(world, { type: 'dynamic', position: [-1, 0], linearVelocity: [200, 0] });
+  addCollider(world, ball, { shape: { type: 'circle', radius: 0.1 }, density: 1 });
+  advance(world, 1 / 60);
+  return getPosition(world, ball)[0];
+};
+const through = shoot(step) > 0.1;
+const stopped = shoot(stepContinuous) < 0;
+assert.deepEqual([through, stopped], [true, true]);
+console.log({ through, stopped });
+```
+**Out[6]=**
+```text
+{"through":true,"stopped":true}
+```
+
+Contacts are found before the motion. A ball that reaches the wall in one step queues `contactBegin` in the next step, so the event counts are 0 and 1.
+
+**In[7]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const wall = addBody(world, { type: 'static' });
+addCollider(world, wall, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
+const ball = addBody(world, { type: 'dynamic', position: [2, 0], linearVelocity: [-1.1, 0] });
+addCollider(world, ball, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
+const counts = [1, 1].map((dt) => {
+  step(world, dt);
+  return drainEvents(world).filter((e) => e.type === 'contactBegin').length;
+});
+assert.deepEqual(counts, [0, 1]);
+console.log(counts);
+```
+**Out[7]=**
+```text
+[0,1]
+```
+
+A `dt` of 0 is not a pause. It throws a `RangeError`, and the step count stays 0.
+
+**In[8]:=**
 ```ts
 const world = createWorld({ dims: 2 });
-for (const dt of [0, NaN, -0.5, Infinity]) {
-  try {
-    step(world, dt);
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
+let message = '';
+try {
+  step(world, 0);
+} catch (error) {
+  message = error.name + ': ' + error.message;
 }
-console.log(world.time);
+assert.equal(message, 'RangeError: dt must be a finite number > 0; got 0');
+assert.equal(world.steps, 0);
+console.log(message);
 ```
-**Out[9]=**
+**Out[8]=**
 ```text
 RangeError: dt must be a finite number > 0; got 0
-RangeError: dt must be a finite number > 0; got NaN
-RangeError: dt must be a finite number > 0; got -0.5
-RangeError: dt must be a finite number > 0; got Infinity
-0
-```
-
-With `solver: { sleeping: false }` a still body never sleeps and queues no `sleep` event, however long it rests.
-
-**In[10]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0], solver: { sleeping: false } });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-step(world, 0.25);
-step(world, 0.25);
-console.log(JSON.stringify([isSleeping(world, body), drainEvents(world).filter((e) => e.type === 'sleep').length]));
-```
-**Out[10]=**
-```text
-[false,0]
 ```
 
 ## See Also
 
-One-step loads enter the accumulators through [`applyForce`](applyForce.md) and [`applyTorque`](applyTorque.md); bodies join the world through [`addBody`](addBody.md) and [`addCollider`](addCollider.md); events drain through [`drainEvents`](drainEvents.md); kinematic poses queue through [`setKinematicTarget`](setKinematicTarget.md).
+See [`stepContinuous`](stepContinuous.md) for fast bodies, [`stepWithReports`](stepWithReports.md) for the moves and contacts of one step, [`createWorld`](createWorld.md) for the integrator and the solver options, [`drainEvents`](drainEvents.md), [`applyForce`](../dynamics/applyForce.md), and [`snapshot`](snapshot.md).
 
-[`addBody`](addBody.md) · [`addCollider`](addCollider.md) · [`applyForce`](../dynamics/applyForce.md) · [`applyTorque`](../dynamics/applyTorque.md) · [`drainEvents`](drainEvents.md) · [`setKinematicTarget`](setKinematicTarget.md) · [`createWasmStepper`](../webassembly/createWasmStepper.md) · [`stepContinuous`](stepContinuous.md)
+[`stepContinuous`](stepContinuous.md) · [`stepWithReports`](stepWithReports.md) · [`createWorld`](createWorld.md) · [`drainEvents`](drainEvents.md) · [`applyForce`](../dynamics/applyForce.md) · [`snapshot`](snapshot.md)
 
 ## Reference
 

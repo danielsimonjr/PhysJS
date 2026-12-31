@@ -14,7 +14,7 @@
 applyBuoyancy(world, body, point, density, volume)
 ```
 
-`applyBuoyancy(world, body, point, density, volume)` applies the hydrostatic force `F = -rho * V * g` in newtons (N) at the world point `point`, the centre of buoyancy of a submerged volume `V` displacing fluid of density `rho`.
+`applyBuoyancy(world, body, point, density, volume)` adds the hydrostatic force `-density volume gravity`, in newtons, at the world point `point` for one step.
 
 ## Import
 
@@ -24,15 +24,14 @@ import { applyBuoyancy } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The force is `-density * volume * world.gravity`, so its magnitude is `rho * V * |g|` N and it points against the gravity direction: upward when gravity points down. With `density` in kg/m^3 and `volume` in m^3 the displaced mass is `rho * V`.
-- The direction follows whatever `world.gravity` holds (changed with `setGravity`), not a fixed up axis; with a downward gravity a positive density and volume always push up.
-- The load is applied through `applyForceAtPoint`, so it also adds the moment `tau = r x F` with `r = point - centre of mass` in N m. A point at the centre of mass adds no torque; a point away from the true centre of buoyancy creates a spurious torque.
-- In a 2-D world `point` is `[x, y]` and only the z component of the moment acts; in a 3-D world `point` is `[x, y, z]` in world coordinates. Static and kinematic bodies accept the call, but their motion is unaffected. The call wakes a sleeping body.
-- `density` and `volume` are checked first: both must be finite numbers and at least zero, else `RangeError: invalid displaced volume or density`. A density or volume of zero is accepted and adds a zero force.
-- After that the `point` is validated like any world vector (`TypeError` for the wrong shape or length, `RangeError` for a non-finite component), a stale or foreign body handle throws `RangeError: body handle ... is stale or not from this world`, and a non-finite `r x F` throws `RangeError: torque overflow`.
-- The force goes into the one-step accumulator: `step` applies it once and resets it, so a steady buoyant field needs a call every step. Use `setPersistentLoad` for a load that survives steps.
-- Neutral buoyancy holds when the body mass equals `rho * V`: gravity and the buoyant force cancel. With `applyDrag` at the same point the pair gives the standard fluid model, quadratic quadratic drag plus hydrostatic lift.
-- The call never detects submersion; the caller supplies the displaced volume and its centre, for example from `getAabb` or shape data.
+- `density` is the fluid density in kg/m^3 and `volume` is the submerged volume in m^3. `point` is the centre of buoyancy in world coordinates.
+- The force is opposite to `world.gravity`. It is equal to the weight of the displaced fluid.
+- The caller supplies the volume and the point. The function does not compute them from the colliders or from a water level.
+- The force uses the gravity of the world. The gravity scale of the body changes its weight but not its buoyancy.
+- The force acts at `point`, so it gives a moment when `point` is not on the vertical line through the centre of mass.
+- The load acts for one step and adds to other loads. Only a dynamic body responds, and a sleeping body wakes. A disabled body keeps the load, and the first step after the body is enabled applies it.
+- A `density` or `volume` that is negative or not finite throws a `RangeError` (`invalid displaced volume or density`).
+- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -45,160 +44,127 @@ function applyBuoyancy(world: World, body: BodyHandle, point: NumericInput, dens
 Additional imports for these examples
 
 ```ts
-import { addBody, applyBuoyancy, applyForceAtPoint, createWorld, getLinearVelocity, setGravity, step } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, applyBuoyancy, createWorld, getAngularVelocity, getLinearVelocity, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-A displaced mass of 10 kg on a 2 kg body: net acceleration 40 m/s^2, dv = 4 m/s in 0.1 s.
+A body of 500 kg that displaces 0.5 m^3 of water (1000 kg/m^3) floats. Its velocity stays 0 m/s.
 
 **In[1]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, -10] });
-const body = addBody(world, { type: 'dynamic', mass: 2 });
-applyBuoyancy(world, body, [0, 0], 1000, 0.01);
+const body = addBody(world, { type: 'dynamic', mass: 500 });
+applyBuoyancy(world, body, [0, 0], 1000, 0.5);
 step(world, 0.1);
-console.log(JSON.stringify(getLinearVelocity(world, body)));
+const speed = Math.abs(getLinearVelocity(world, body)[1]);
+assert.ok(speed < 1e-12);
+console.log(speed.toFixed(6));
 ```
 **Out[1]=**
 ```text
-[0,4]
-```
-
-In a 3-D world a centre of buoyancy offset in x adds a moment about the z axis.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 4, inertia: [1, 1, 1] });
-applyBuoyancy(world, body, [1, 0, 0], 500, 0.02);
-const { force, torque } = world.bodies.fields;
-console.log(JSON.stringify([Array.from(force.slice(0, 3)), Array.from(torque.slice(0, 3))]));
-```
-**Out[2]=**
-```text
-[[0,100,0],[0,0,100]]
+0.000000
 ```
 
 ### Scope
 
-Neutral buoyancy when the displaced mass equals the body mass; a larger displaced volume lifts.
+A body of 500 kg that displaces 1 m^3 accelerates upward at 10 m/s^2.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, -10] });
-const a = addBody(world, { type: 'dynamic', mass: 2 });
-const b = addBody(world, { type: 'dynamic', mass: 2 });
-applyBuoyancy(world, a, [0, 0], 1000, 0.002);
-applyBuoyancy(world, b, [0, 0], 1000, 0.003);
-step(world, 0.1);
-console.log(JSON.stringify([getLinearVelocity(world, a), getLinearVelocity(world, b)]));
+const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+const body = addBody(world, { type: 'dynamic', mass: 500 });
+applyBuoyancy(world, body, [0, 0, 0], 1000, 1);
+step(world, 0.5);
+const v = getLinearVelocity(world, body).map((x) => x + 0);
+assert.deepEqual(v, [0, 5, 0]);
+console.log(v);
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-[[0,0],[0,0.5]]
-```
-
-The force is consumed by one step: only the body that gets the call again keeps accelerating.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, -10] });
-const a = addBody(world, { type: 'dynamic', mass: 2 });
-const b = addBody(world, { type: 'dynamic', mass: 2 });
-applyBuoyancy(world, a, [0, 0], 1000, 0.01);
-applyBuoyancy(world, b, [0, 0], 1000, 0.01);
-step(world, 0.1);
-applyBuoyancy(world, b, [0, 0], 1000, 0.01);
-step(world, 0.1);
-console.log(JSON.stringify([getLinearVelocity(world, a), getLinearVelocity(world, b)]));
-```
-**Out[4]=**
-```text
-[[0,3],[0,8]]
+[0,5,0]
 ```
 
 ### Properties and Relations
 
-At a given point, applyBuoyancy matches the equivalent applyForceAtPoint call exactly, force and moment.
+A centre of buoyancy 1 m to the right gives a moment of 10 N m, which turns the body counterclockwise at 1 rad/s after 0.1 s.
 
-**In[5]:=**
+**In[3]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, -10] });
-const a = addBody(world, { type: 'dynamic', mass: 2, inertia: [1], position: [1, -2] });
-const b = addBody(world, { type: 'dynamic', mass: 2, inertia: [1], position: [1, -2] });
-applyBuoyancy(world, a, [3, -2], 1000, 0.002);
-applyForceAtPoint(world, b, [0, 20], [3, -2]);
-const { force, torque } = world.bodies.fields;
-console.log(JSON.stringify([Array.from(force.slice(0, 2)), Array.from(force.slice(3, 5)), torque[2], torque[5]]));
+const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });
+applyBuoyancy(world, body, [1, 0], 1, 1);
+step(world, 0.1);
+const w = getAngularVelocity(world, body);
+assert.ok(Math.abs(w[0] - 1) < 1e-12);
+console.log(w[0].toFixed(6));
 ```
-**Out[5]=**
+**Out[3]=**
 ```text
-[[0,20],[0,20],40,40]
+1.000000
 ```
 
-The force opposes readWorld gravity, not a fixed up axis: with an upward gravity the buoyant force points down.
+Without gravity there is no buoyancy. The velocity stays `[0, 0]`.
 
-**In[6]:=**
+**In[4]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, -10] });
-const body = addBody(world, { type: 'dynamic', mass: 2 });
-setGravity(world, [0, 4]);
-applyBuoyancy(world, body, [0, 0], 1000, 0.002);
-const { force } = world.bodies.fields;
-console.log(JSON.stringify(Array.from(force.slice(0, 2))));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic', mass: 1 });
+applyBuoyancy(world, body, [0, 0], 1000, 1);
+step(world, 0.1);
+const v = getLinearVelocity(world, body).map(Math.abs);
+assert.deepEqual(v, [0, 0]);
+console.log(v);
 ```
-**Out[6]=**
+**Out[4]=**
 ```text
-[0,-8]
+[0,0]
 ```
 
 ### Possible Issues
 
-A negative or non-finite density or volume is rejected before any load is written.
+The gravity scale does not apply to the buoyancy. With a gravity scale of 0, the body still gets 10 m/s^2 upward.
 
-**In[7]:=**
+**In[5]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, -10] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-const attempt = (density, volume) => {
-  try {
-    applyBuoyancy(world, body, [0, 0], density, volume);
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt(-1, 1);
-attempt(1000, Infinity);
+const body = addBody(world, { type: 'dynamic', mass: 1, gravityScale: 0 });
+applyBuoyancy(world, body, [0, 0], 1, 1);
+step(world, 1);
+const v = getLinearVelocity(world, body).map((x) => x + 0);
+assert.deepEqual(v, [0, 10]);
+console.log(v);
 ```
-**Out[7]=**
+**Out[5]=**
 ```text
-RangeError: invalid displaced volume or density
-RangeError: invalid displaced volume or density
+[0,10]
 ```
 
-A density of zero adds no force, and a static body does not respond to the load.
+A handle carries no world identity. A handle from world `a` lifts the unrelated first body of world `b` to 10 m/s.
 
-**In[8]:=**
+**In[6]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, -10] });
-const s = addBody(world, { type: 'static' });
-const w = addBody(world, { type: 'dynamic', mass: 1 });
-applyBuoyancy(world, s, [0, 0], 1000, 10);
-applyBuoyancy(world, w, [0, 0], 0, 5);
-step(world, 0.1);
-console.log(JSON.stringify([getLinearVelocity(world, s), getLinearVelocity(world, w)]));
+const a = createWorld({ dims: 2, gravity: [0, -10] });
+const b = createWorld({ dims: 2, gravity: [0, -10] });
+const fromA = addBody(a, { type: 'dynamic', mass: 1 });
+const other = addBody(b, { type: 'dynamic', mass: 1 });
+applyBuoyancy(b, fromA, [0, 0], 1, 2);
+step(b, 1);
+const v = getLinearVelocity(b, other).map((x) => x + 0);
+assert.deepEqual(v, [0, 10]);
+console.log(v);
 ```
-**Out[8]=**
+**Out[6]=**
 ```text
-[[0,0],[0,-1]]
+[0,10]
 ```
 
 ## See Also
 
-See [`applyForceAtPoint`](applyForceAtPoint.md) for the load path this function uses, [`applyDrag`](applyDrag.md) for the quadratic drag of a fluid flow, [`setPersistentLoad`](setPersistentLoad.md) for a load that survives steps, [`setGravity`](setGravity.md) for the gravity direction the force opposes, and [`step`](step.md) for when the load acts.
+See [`applyForceAtPoint`](applyForceAtPoint.md) for the load, [`applyDrag`](applyDrag.md) for the resistance of the fluid, and [`setGravity`](../world/setGravity.md) for the gravity of the world.
 
-[`applyForceAtPoint`](applyForceAtPoint.md) · [`applyDrag`](applyDrag.md) · [`setPersistentLoad`](setPersistentLoad.md) · [`setGravity`](../world/setGravity.md)
+[`applyForceAtPoint`](applyForceAtPoint.md) · [`applyDrag`](applyDrag.md) · [`setGravity`](../world/setGravity.md)
 
 ## Reference
 

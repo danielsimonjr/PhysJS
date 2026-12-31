@@ -14,7 +14,7 @@
 explode(world, center, radius, peakImpulse, occlusion?)
 ```
 
-`explode(world, center, radius, peakImpulse, occlusion?)` applies an instantaneous radial impulse to every dynamic body within `radius` metres of `center`, with the impulse magnitude fading linearly from `peakImpulse` N s at the centre to zero at the boundary, and returns the handles of the bodies it moved.
+`explode(world, center, radius, peakImpulse, occlusion?)` applies an outward impulse to each enabled dynamic body whose centre of mass is nearer than `radius` to `center`. It returns the handles of the bodies that got an impulse, in slot order.
 
 ## Import
 
@@ -24,13 +24,14 @@ import { explode } from '@danielsimonjr/physjs';
 
 ## Details
 
-- For each dynamic body the offset from the centre is `r = position - center` with distance `d = |r|`. The impulse is `r / d * peakImpulse * (1 - d / radius)` in N s (kg m/s): direction straight away from the centre, magnitude linear in `d`. The velocity change is `dv = J / m` under the body's mass and axis locks, exactly as [`applyImpulse`](applyImpulse.md) with no point; centres of mass are not hit by any torque.
-- Bodies with `d >= radius` (on or outside the boundary) and bodies exactly at the centre (`d === 0`, no direction) receive nothing and are not listed.
-- Only dynamic bodies are considered. Static and kinematic bodies are ignored, paused dynamic bodies (`enabled: false`) are skipped, and the returned handles follow slot order, that is body creation order.
-- Occlusion defaults to `true`: a body is skipped when a [`raycast`](raycast.md) from `center` along `r` reaches a static solid collider before the body, so a wall shields what sits behind it. Pass `occlusion: false` for impulses that pass through geometry. Attach the shielding geometry with [`addCollider`](addCollider.md): the collider descriptor takes a nested `shape` object and a positive `density`, as in `{ shape: { type: 'circle', radius: 0.25 }, density: 1 }`. A body descriptor itself takes no `shape` field.
-- The check order is centre first, then `radius > 0 && Number.isFinite(radius) && Number.isFinite(peakImpulse)`: a malformed `center` throws from vector validation (for example `TypeError: center must be an array of 2 numbers` in a 2-D world), and bad `radius` or `peakImpulse` throws `RangeError: invalid explosion parameters` before any body is touched.
-- Each impulse is written by [`applyImpulse`](applyImpulse.md), so the per-body side effects match: axis locks project the result, a sleeping body wakes, and a non-finite resulting velocity throws `RangeError: impulse overflow` for that body after the earlier bodies have already been pushed.
-- Related: `bodyHandles` lists every live body in the same slot order, `applyImpulse` for one controlled impulse, `applyForce` for sustained loads consumed by `step`.
+- For a distance `d` in metres, the impulse is `peakImpulse * (1 - d / radius)`, in N s, along the line from `center` to the centre of mass. It decreases linearly to zero at `radius`.
+- The impulse acts at the centre of mass, so it does not change the spin. The velocity changes at the call.
+- With `occlusion` true, which is the default, a solid collider of a static body between `center` and the centre of mass stops the impulse. Sensors, disabled colliders, disabled bodies and bodies of other types do not stop it.
+- A body whose centre of mass is exactly at `center` gets no impulse, because the direction is not defined. A body at a distance equal to `radius` gets no impulse.
+- A negative `peakImpulse` pulls the bodies toward `center`.
+- Static, kinematic and disabled bodies are skipped. A sleeping body gets the impulse and wakes.
+- `center` has 3 components in a 3-D world and 2 components in a 2-D world. Only the centre of mass counts; the size and shape of the body do not change the impulse.
+- A `radius` that is not finite and positive, or a `peakImpulse` that is not finite, throws a `RangeError` (`invalid explosion parameters`).
 
 ### TypeScript signatures
 
@@ -43,198 +44,122 @@ function explode(world: World, center: NumericInput, radius: number, peakImpulse
 Additional imports for these examples
 
 ```ts
-import { addBody, addCollider, applyImpulse, bodyHandles, createWorld, explode, getLinearVelocity } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addCollider, createWorld, explode, getLinearVelocity } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Two 2 kg bodies at distance 1 from the centre each take an impulse of magnitude 8 * (1 - 1/2) = 4 N s and jump to 2 m/s directly away from it.
+A body at 1 m from the centre, with a radius of 2 m, gets half of the peak impulse: 5 N s on 1 kg.
 
 **In[1]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const a = addBody(world, { type: 'dynamic', mass: 2, position: [1, 0] });
-const b = addBody(world, { type: 'dynamic', mass: 2, position: [-1, 0] });
-const hit = explode(world, [0, 0], 2, 8);
-console.log(JSON.stringify([hit, getLinearVelocity(world, a), getLinearVelocity(world, b)]));
+const body = addBody(world, { type: 'dynamic', mass: 1, position: [1, 0] });
+const hit = explode(world, [0, 0], 2, 10);
+const v = getLinearVelocity(world, body);
+assert.deepEqual(hit, [body]);
+assert.deepEqual(v, [5, 0]);
+console.log(v);
 ```
 **Out[1]=**
 ```text
-[[0,1],[2,0],[-2,0]]
-```
-
-The falloff is linear: at half the radius the impulse magnitude is half the peak.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const a = addBody(world, { type: 'dynamic', mass: 1, position: [1, 0] });
-const b = addBody(world, { type: 'dynamic', mass: 1, position: [1.5, 0] });
-explode(world, [0, 0], 2, 8);
-console.log(JSON.stringify([getLinearVelocity(world, a), getLinearVelocity(world, b)]));
-```
-**Out[2]=**
-```text
-[[4,0],[2,0]]
-```
-
-With occlusion on (the default), a static disc on the sight line shields the body behind it, which receives nothing; with `occlusion: false` the same explosion reaches it.
-
-**In[3]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const wall = addBody(world, { type: 'static', position: [-0.5, 0] });
-addCollider(world, wall, { shape: { type: 'circle', radius: 0.25 }, density: 1 });
-const behind = addBody(world, { type: 'dynamic', mass: 1, position: [-1, 0] });
-const shielded = explode(world, [0, 0], 2, 8);
-console.log(JSON.stringify([shielded, getLinearVelocity(world, behind)]));
-const open = explode(world, [0, 0], 2, 8, false);
-console.log(JSON.stringify([open, getLinearVelocity(world, behind)]));
-```
-**Out[3]=**
-```text
-[[],[0,0]]
-[[1],[-4,0]]
+[5,0]
 ```
 
 ### Scope
 
-In a 3-D world the impulses push along the full world offset from the centre.
+A negative peak pulls the body: the velocity is -5 m/s.
 
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const a = addBody(world, { type: 'dynamic', mass: 2, position: [1, 0, 0] });
-const hit = explode(world, [0, 0, 0], 2, 8);
-console.log(JSON.stringify([hit, getLinearVelocity(world, a)]));
-```
-**Out[4]=**
-```text
-[[0],[2,0,0]]
-```
-
-Static and kinematic bodies are never listed and never move; the return list names dynamic bodies only.
-
-**In[5]:=**
+**In[2]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const s = addBody(world, { type: 'static' });
-const k = addBody(world, { type: 'kinematic-velocity', linearVelocity: [1, 0] });
-const d = addBody(world, { type: 'dynamic', mass: 1, position: [1, 0] });
-const hit = explode(world, [0, 0], 2, 8);
-console.log(JSON.stringify([bodyHandles(world), hit, getLinearVelocity(world, s), getLinearVelocity(world, k)]));
+const body = addBody(world, { type: 'dynamic', mass: 1, position: [1, 0] });
+explode(world, [0, 0], 2, -10);
+const v = getLinearVelocity(world, body).map((x) => x + 0);
+assert.deepEqual(v, [-5, 0]);
+console.log(v);
 ```
-**Out[5]=**
+**Out[2]=**
 ```text
-[[0,1,2],[2],[0,0],[1,0]]
+[-5,0]
 ```
 
-A paused dynamic body (`enabled: false`) is skipped by the explosion while a direct impulse still takes effect on it.
+A static wall protects the body behind it. With `occlusion` false the body gets the impulse, so 0 and then 1 bodies are affected.
 
-**In[6]:=**
+**In[3]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const paused = addBody(world, { type: 'dynamic', mass: 2, position: [1, 0], enabled: false });
-const active = addBody(world, { type: 'dynamic', mass: 2, position: [-1, 0] });
-const hit = explode(world, [0, 0], 2, 8);
-console.log(JSON.stringify([hit, getLinearVelocity(world, paused), getLinearVelocity(world, active)]));
-applyImpulse(world, paused, [2, 0]);
-console.log(JSON.stringify(getLinearVelocity(world, paused)));
+const wall = addBody(world, { type: 'static', position: [2, 0] });
+addCollider(world, wall, { shape: { type: 'rectangle', halfExtents: [0.1, 1] }, density: 1 });
+addBody(world, { type: 'dynamic', mass: 1, position: [4, 0] });
+const counts = [explode(world, [0, 0], 10, 1).length, explode(world, [0, 0], 10, 1, false).length];
+assert.deepEqual(counts, [0, 1]);
+console.log(counts);
 ```
-**Out[6]=**
+**Out[3]=**
 ```text
-[[1],[0,0],[-2,0]]
-[1,0]
+[0,1]
 ```
 
 ### Properties and Relations
 
-The explosion impulse equals a manual `applyImpulse` of `unit(r) * peakImpulse * (1 - d / radius)`: both bodies end at the same velocity.
+Bodies at equal distances get opposite impulses, so the total momentum along x is 0.
 
-**In[7]:=**
+**In[4]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const a = addBody(world, { type: 'dynamic', mass: 1, position: [1, 0] });
-explode(world, [0, 0], 2, 8);
-const pushed = getLinearVelocity(world, a);
-const other = createWorld({ dims: 2, gravity: [0, 0] });
-const b = addBody(other, { type: 'dynamic', mass: 1, position: [1, 0] });
-applyImpulse(other, b, [4, 0]);
-console.log(JSON.stringify([pushed, getLinearVelocity(other, b)]));
+const left = addBody(world, { type: 'dynamic', mass: 1, position: [-1, 0] });
+const right = addBody(world, { type: 'dynamic', mass: 2, position: [1, 0] });
+explode(world, [0, 0], 4, 8);
+const momentum = 1 * getLinearVelocity(world, left)[0] + 2 * getLinearVelocity(world, right)[0];
+assert.equal(momentum, 0);
+console.log(momentum);
 ```
-**Out[7]=**
+**Out[4]=**
 ```text
-[[4,0],[4,0]]
-```
-
-The return list is in slot order, so it matches `bodyHandles(world)` filtered down to the affected dynamic bodies.
-
-**In[8]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-addBody(world, { type: 'static' });
-addBody(world, { type: 'dynamic', mass: 1, position: [1, 0] });
-addBody(world, { type: 'dynamic', mass: 1, position: [-1, 0] });
-const hit = explode(world, [0, 0], 2, 8);
-console.log(JSON.stringify([hit, bodyHandles(world).filter((h) => h !== 0)]));
-```
-**Out[8]=**
-```text
-[[1,2],[1,2]]
+0
 ```
 
 ### Possible Issues
 
-A body exactly at the centre has no push direction (`d === 0`) and a body exactly at the boundary is out (`d >= radius`): both get nothing.
+A dynamic crate does not stop the impulse. Both bodies on the line are affected: 2.
 
-**In[9]:=**
+**In[5]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const at = addBody(world, { type: 'dynamic', mass: 1 });
-const edge = addBody(world, { type: 'dynamic', mass: 1, position: [2, 0] });
-const inner = addBody(world, { type: 'dynamic', mass: 1, position: [1.5, 0] });
-const hit = explode(world, [0, 0], 2, 8);
-console.log(JSON.stringify([hit, getLinearVelocity(world, at), getLinearVelocity(world, edge), getLinearVelocity(world, inner)]));
+const crate = addBody(world, { type: 'dynamic', position: [1, 0] });
+addCollider(world, crate, { shape: { type: 'rectangle', halfExtents: [0.2, 0.2] }, density: 1 });
+addBody(world, { type: 'dynamic', mass: 1, position: [3, 0] });
+const count = explode(world, [0, 0], 5, 1).length;
+assert.equal(count, 2);
+console.log(count);
 ```
-**Out[9]=**
+**Out[5]=**
 ```text
-[[2],[0,0],[0,0],[2,0]]
+2
 ```
 
-A non-positive or non-finite radius, or a non-finite peak impulse, throws before any body moves; a `center` of the wrong length is caught by vector validation.
+A body with its centre of mass at the blast centre gets nothing: 0 bodies are affected.
 
-**In[10]:=**
+**In[6]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 addBody(world, { type: 'dynamic', mass: 1 });
-for (const [center, radius, peak] of [
-  [[0, 0], 0, 8],
-  [[0, 0], -2, 8],
-  [[0, 0], Infinity, 8],
-  [[0, 0], 2, NaN],
-  [[0, 0, 0], 2, 8],
-]) {
-  try {
-    explode(world, center, radius, peak);
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-}
+const count = explode(world, [0, 0], 5, 100).length;
+assert.equal(count, 0);
+console.log(count);
 ```
-**Out[10]=**
+**Out[6]=**
 ```text
-RangeError: invalid explosion parameters
-RangeError: invalid explosion parameters
-RangeError: invalid explosion parameters
-RangeError: invalid explosion parameters
-TypeError: center must be an array of 2 numbers; got [0,0,0]
+0
 ```
 
 ## See Also
 
-See [`applyImpulse`](applyImpulse.md), which writes each radially directed impulse, [`addCollider`](addCollider.md) for the solid geometry the occlusion ray sees, [`raycast`](raycast.md) for the static-hit query behind the occlusion test, [`bodyHandles`](bodyHandles.md) for the full slot-ordered handle list the scan walks, and [`applyForce`](applyForce.md) for sustained loads instead of one-off impulses.
+See [`applyImpulse`](applyImpulse.md) for one body, [`raycast`](../collision/raycast.md) for the occlusion test, and [`bodyHandles`](bodyHandles.md) for all bodies.
 
-[`applyImpulse`](applyImpulse.md) · [`addCollider`](../world/addCollider.md) · [`raycast`](../collision/raycast.md) · [`bodyHandles`](bodyHandles.md) · [`applyForce`](applyForce.md)
+[`applyImpulse`](applyImpulse.md) · [`raycast`](../collision/raycast.md) · [`bodyHandles`](bodyHandles.md)
 
 ## Reference
 

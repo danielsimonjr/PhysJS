@@ -2,91 +2,91 @@
   "usage": "shapeContact(a, b, prediction?, options?)",
   "definition": "`shapeContact(a, b, prediction?, options?)` returns the closest contact between two freely placed shapes, with local witnesses in both shape frames, when the separation is at most `prediction` metres, and `undefined` otherwise.",
   "details": [
-    "`a` and `b` are `ShapePose` descriptors: a `shape`, a world `position` in metres (default origin) and a `rotation` (`[angle]` in 2-D, `wxyz` quaternion in 3-D, default identity). Both shapes may come directly from [`getColliderPose`](getColliderPose.md).",
-    "`prediction` is a tolerance in metres. The call computes the pair separation and returns a `ShapeContact` only when `separation <= prediction`; the default `0` admits only touching or penetrating pairs. Larger values act as a speculative contact window for broad-phase-style prefetch.",
-    "The result carries `distance` in metres (`max(0, separation)`), the signed `separation` in metres (negative for penetration, so the penetration depth is the reversed sign), the world `normal` pointing from A toward B, the world witnesses `pointA` and `pointB`, and the same data in each shape's frame: `localPointA`, `localPointB`, `localNormalA` and `localNormalB`. `localNormalA` is A's outward normal and `localNormalB` is the negation of `normal`, expressed in B's frame.",
-    "`options.useRadii` defaults to true. Setting it to false measures the underlying cores with zero radius, e.g. a capsule's centre segment or the centres of two balls.",
-    "`options.cache` accepts a `SimplexCache` from [`createSimplexCache`](createSimplexCache.md) reused across successive queries of the same pair. Input is validated before the solve, so invalid options never publish into the shared cache.",
+    "`a` and `b` are `ShapePose` descriptors: a `shape`, a world `position` in metres (default origin) and a `rotation` (`[angle]` in radians about +z in 2-D, or a nonzero `[w, x, y, z]` quaternion in 3-D, which is normalized; default identity). Both shapes may come directly from [`getColliderPose`](getColliderPose.md).",
+    "`prediction` is an inclusive limit in metres. The call computes the pair separation and returns a `ShapeContact` only when `separation <= prediction`; the default `0` admits only touching or penetrating pairs. A larger value also returns pairs with a gap up to that distance.",
+    "The result carries `distance` in metres (`max(0, separation)`), the signed `separation` in metres (negative for penetration, so the penetration depth is `-separation`), the world `normal` pointing from A toward B, the world witnesses `pointA` and `pointB`, and the same data in each shape's frame: `localPointA`, `localPointB`, `localNormalA` and `localNormalB`. `localNormalA` is `normal` expressed in A's frame, and `localNormalB` is the negation of `normal` expressed in B's frame, so each one points out of its own shape.",
+    "`options.useRadii` defaults to true. Setting it to false measures the underlying cores with zero radius, e.g. a capsule's centre segment or the centres of two balls. `prediction` then limits the core separation.",
+    "`options.cache` accepts a `SimplexCache` from [`createSimplexCache`](createSimplexCache.md) reused across successive queries. Two circles, two 3-D spheres or capsules, and a pair with a half-space do not need a simplex, so they save none. A call that throws leaves the cache unchanged.",
     "Both shapes must share dimension: two 2-D shapes or two 3-D shapes. A mix throws `RangeError`. Two half-spaces also throw `RangeError`, because they admit no finite pair of witnesses.",
-    "Throws `RangeError` for a non-finite or negative `prediction` (checked before the solve), for mismatched dimensions, and for two half-spaces; throws `TypeError` for a non-boolean `useRadii` or a position or rotation of the wrong length or non-finite entries.",
+    "Throws `RangeError` for a non-finite or negative `prediction` (checked first), for mismatched dimensions, for two half-spaces, for a zero quaternion, and for a non-finite component of a position or rotation. Throws `TypeError` for a non-boolean `useRadii`, for a position or rotation of the wrong length, and for a `cache` that `createSimplexCache()` did not make.",
     "Companions: [`shapeDistance`](shapeDistance.md) runs the same solve but always returns the distance data even for distant shapes; `shapeContact` filters by `prediction` and adds the local witnesses. [`castShapePair`](castShapePair.md) extends the pair query into time, sweeping fixed-orientation shapes with velocities and returning a `PairCastHit`."
   ],
-  "exampleImports": "import { addBody, addCollider, createSimplexCache, createWorld, getColliderPose, shapeContact, shapeDistance } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createSimplexCache, createWorld, getColliderPose, shapeContact, shapeDistance } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Two unit circles 3 m apart have a gap of exactly 1 m, so prediction 1 reaches them.",
-      "input": "const a = { shape: { type: 'circle', radius: 1 }, position: [0, 0] };\nconst b = { shape: a.shape, position: [3, 0] };\nconst hit = shapeContact(a, b, 1);\nconsole.log(JSON.stringify({ distance: hit.distance, separation: hit.separation, pointA: hit.pointA, pointB: hit.pointB, normal: hit.normal }));",
+      "description": "Two unit circles with centres 3 m apart have a gap of exactly 1 m, so prediction 1 reaches them.",
+      "input": "const a = { shape: { type: 'circle', radius: 1 }, position: [0, 0] };\nconst b = { shape: a.shape, position: [3, 0] };\nconst hit = shapeContact(a, b, 1);\nconst json = JSON.stringify({ distance: hit.distance, separation: hit.separation, pointA: hit.pointA, pointB: hit.pointB, normal: hit.normal });\nassert.deepEqual(JSON.parse(json), { distance: 1, separation: 1, pointA: [1, 0], pointB: [2, 0], normal: [1, 0] });\nconsole.log(json);",
       "output": "{\"distance\":1,\"separation\":1,\"pointA\":[1,0],\"pointB\":[2,0],\"normal\":[1,0]}",
       "executed": true
     },
     {
       "section": "Basic Examples",
-      "description": "With the default prediction 0 a penetrating pair still returns: distance clamps to 0 and the negative separation is the penetration depth.",
-      "input": "const a = { shape: { type: 'circle', radius: 0.5 } };\nconst b = { shape: a.shape, position: [0.75, 0] };\nconst hit = shapeContact(a, b);\nconsole.log(JSON.stringify({ distance: hit.distance, separation: hit.separation, localPointA: hit.localPointA, localPointB: hit.localPointB, localNormalA: hit.localNormalA, localNormalB: hit.localNormalB }));",
+      "description": "With the default prediction 0 a penetrating pair still returns: distance clamps to 0, and the separation -0.25 is a penetration depth of 0.25 m.",
+      "input": "const a = { shape: { type: 'circle', radius: 0.5 } };\nconst b = { shape: a.shape, position: [0.75, 0] };\nconst hit = shapeContact(a, b);\nconst json = JSON.stringify({ distance: hit.distance, separation: hit.separation, localPointA: hit.localPointA, localPointB: hit.localPointB, localNormalA: hit.localNormalA, localNormalB: hit.localNormalB });\nassert.deepEqual(JSON.parse(json), {\n  distance: 0,\n  separation: -0.25,\n  localPointA: [0.5, 0],\n  localPointB: [-0.5, 0],\n  localNormalA: [1, 0],\n  localNormalB: [-1, 0],\n});\nconsole.log(json);",
       "output": "{\"distance\":0,\"separation\":-0.25,\"localPointA\":[0.5,0],\"localPointB\":[-0.5,0],\"localNormalA\":[1,0],\"localNormalB\":[-1,0]}",
       "executed": true
     },
     {
       "section": "Basic Examples",
       "description": "A pair farther apart than prediction returns undefined; widening prediction to the gap admits it.",
-      "input": "const a = { shape: { type: 'circle', radius: 1 }, position: [0, 0] };\nconst b = { shape: a.shape, position: [3, 0] };\nconsole.log(shapeContact(a, b, 0.5));\nconsole.log(shapeContact(a, b, 1).separation);",
+      "input": "const a = { shape: { type: 'circle', radius: 1 }, position: [0, 0] };\nconst b = { shape: a.shape, position: [3, 0] };\nconst far = shapeContact(a, b, 0.5);\nconst near = shapeContact(a, b, 1);\nassert.equal(far, undefined);\nassert.equal(near.separation, 1);\nconsole.log(far);\nconsole.log(near.separation);",
       "output": "undefined\n1",
       "executed": true
     },
     {
       "section": "Scope",
-      "description": "The same query in 3-D: two spheres 1.5 m apart touch at radius, with three-component witnesses.",
-      "input": "const a = { shape: { type: 'sphere', radius: 0.5 }, position: [0, 0, 0] };\nconst b = { shape: a.shape, position: [1.5, 0, 0] };\nconst hit = shapeContact(a, b, 0.5);\nconsole.log(JSON.stringify({ distance: hit.distance, pointA: hit.pointA, pointB: hit.pointB, localPointA: hit.localPointA }));",
+      "description": "The same query in 3-D: two spheres of radius 0.5 m with centres 1.5 m apart have a gap of 0.5 m, with three-component witnesses.",
+      "input": "const a = { shape: { type: 'sphere', radius: 0.5 }, position: [0, 0, 0] };\nconst b = { shape: a.shape, position: [1.5, 0, 0] };\nconst hit = shapeContact(a, b, 0.5);\nconst json = JSON.stringify({ distance: hit.distance, pointA: hit.pointA, pointB: hit.pointB, localPointA: hit.localPointA });\nassert.deepEqual(JSON.parse(json), { distance: 0.5, pointA: [0.5, 0, 0], pointB: [1, 0, 0], localPointA: [0.5, 0, 0] });\nconsole.log(json);",
       "output": "{\"distance\":0.5,\"pointA\":[0.5,0,0],\"pointB\":[1,0,0],\"localPointA\":[0.5,0,0]}",
       "executed": true
     },
     {
       "section": "Scope",
-      "description": "A collider pose read back from a world feeds the query directly: two static circles, one offset 3 m, touch at a gap of 1 m.",
-      "input": "const world = createWorld({ dims: 2 });\nconst handleA = addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst handleB = addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 1 }, density: 1, offset: [3, 0] });\nconst hit = shapeContact(getColliderPose(world, handleA), getColliderPose(world, handleB), 1);\nconsole.log(hit.separation);\nconsole.log(JSON.stringify([hit.pointA, hit.pointB]));",
+      "description": "A collider pose read back from a world feeds the query directly: two static unit circles, one offset by 3 m, have a gap of 1 m.",
+      "input": "const world = createWorld({ dims: 2 });\nconst handleA = addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst handleB = addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 1 }, density: 1, offset: [3, 0] });\nconst hit = shapeContact(getColliderPose(world, handleA), getColliderPose(world, handleB), 1);\nconst json = JSON.stringify([hit.pointA, hit.pointB]);\nassert.equal(hit.separation, 1);\nassert.deepEqual(JSON.parse(json), [[1, 0], [2, 0]]);\nconsole.log(hit.separation);\nconsole.log(json);",
       "output": "1\n[[1,0],[2,0]]",
       "executed": true
     },
     {
       "section": "Scope",
-      "description": "`useRadii: false` measures the underlying cores: unit circles 2.25 m apart report a core gap of 2.25 m against a surface gap of 0.25 m.",
-      "input": "const a = { shape: { type: 'circle', radius: 1 }, position: [0, 0] };\nconst b = { shape: a.shape, position: [2.25, 0] };\nconsole.log(shapeContact(a, b, 0.25).separation);\nconsole.log(shapeContact(a, b, 2.25, { useRadii: false }).separation);",
+      "description": "`useRadii: false` measures the underlying cores: unit circles with centres 2.25 m apart report a core gap of 2.25 m against a surface gap of 0.25 m.",
+      "input": "const a = { shape: { type: 'circle', radius: 1 }, position: [0, 0] };\nconst b = { shape: a.shape, position: [2.25, 0] };\nconst surfaces = shapeContact(a, b, 0.25);\nconst cores = shapeContact(a, b, 2.25, { useRadii: false });\nassert.equal(surfaces.separation, 0.25);\nassert.equal(cores.separation, 2.25);\nconsole.log(surfaces.separation);\nconsole.log(cores.separation);",
       "output": "0.25\n2.25",
       "executed": true
     },
     {
       "section": "Properties and Relations",
-      "description": "A shared SimplexCache reused across successive queries of the same pair returns identical contacts.",
-      "input": "const a = { shape: { type: 'circle', radius: 1 }, position: [0, 0] };\nconst b = { shape: a.shape, position: [3.5, 0] };\nconst cache = createSimplexCache();\nconst first = shapeContact(a, b, 1.6, { cache });\nconst second = shapeContact(a, b, 1.6, { cache });\nconsole.log(first.separation, second.separation, first.pointA[0], second.pointA[0]);",
+      "description": "A shared SimplexCache reused across successive queries of the same pair returns the same contact. The second query counts 1 warm start.",
+      "input": "const a = { shape: { type: 'rectangle', halfExtents: [1, 1] }, position: [0, 0] };\nconst b = { shape: { type: 'circle', radius: 1 }, position: [3.5, 0] };\nconst cache = createSimplexCache();\nconst first = shapeContact(a, b, 1.6, { cache });\nconst second = shapeContact(a, b, 1.6, { cache });\nassert.equal(first.separation, 1.5);\nassert.equal(second.separation, 1.5);\nassert.equal(first.pointA[0], 1);\nassert.equal(second.pointA[0], 1);\nassert.equal(cache.stats.warmStarts, 1);\nconsole.log(first.separation, second.separation, first.pointA[0], second.pointA[0]);",
       "output": "1.5 1.5 1 1",
       "executed": true
     },
     {
       "section": "Properties and Relations",
-      "description": "Swapping the arguments solves the same separation, with the world normal and the local witnesses swapping frames.",
-      "input": "const a = { shape: { type: 'circle', radius: 1 } };\nconst b = { shape: a.shape, position: [3, 0] };\nconst hit = shapeContact(a, b, 1);\nconst reverse = shapeContact(b, a, 1);\nconsole.log(hit.separation, reverse.separation, hit.normal[0], reverse.normal[0]);\nconsole.log(JSON.stringify({ localPointA: reverse.localPointA, localPointB: reverse.localPointB, localNormalA: reverse.localNormalA }));",
+      "description": "Swapping the arguments solves the same separation. The world normal flips, and the local witnesses swap frames.",
+      "input": "const a = { shape: { type: 'circle', radius: 1 } };\nconst b = { shape: a.shape, position: [3, 0] };\nconst hit = shapeContact(a, b, 1);\nconst reverse = shapeContact(b, a, 1);\nconst json = JSON.stringify({ localPointA: reverse.localPointA, localPointB: reverse.localPointB, localNormalA: reverse.localNormalA });\nassert.equal(hit.separation, 1);\nassert.equal(reverse.separation, 1);\nassert.equal(hit.normal[0], 1);\nassert.equal(reverse.normal[0], -1);\nassert.deepEqual(JSON.parse(json), { localPointA: [-1, 0], localPointB: [1, 0], localNormalA: [-1, 0] });\nconsole.log(hit.separation, reverse.separation, hit.normal[0], reverse.normal[0]);\nconsole.log(json);",
       "output": "1 1 1 -1\n{\"localPointA\":[-1,0],\"localPointB\":[1,0],\"localNormalA\":[-1,0]}",
       "executed": true
     },
     {
       "section": "Properties and Relations",
-      "description": "`shapeDistance` always returns the separation data; `shapeContact` drops pairs outside the prediction interval, at prediction 0 here a separated 1 m gap.",
-      "input": "const a = { shape: { type: 'circle', radius: 1 }, position: [0, 0] };\nconst b = { shape: a.shape, position: [3, 0] };\nconsole.log(shapeDistance(a, b).separation, shapeContact(a, b, 0));\nconsole.log(shapeContact(a, b, 1).separation);",
+      "description": "`shapeDistance` always returns the separation data; `shapeContact` drops pairs outside the prediction interval. Here the gap is 1 m and the prediction is 0.",
+      "input": "const a = { shape: { type: 'circle', radius: 1 }, position: [0, 0] };\nconst b = { shape: a.shape, position: [3, 0] };\nconst data = shapeDistance(a, b);\nconst dropped = shapeContact(a, b, 0);\nconst kept = shapeContact(a, b, 1);\nassert.equal(data.separation, 1);\nassert.equal(dropped, undefined);\nassert.equal(kept.separation, 1);\nconsole.log(data.separation, dropped);\nconsole.log(kept.separation);",
       "output": "1 undefined\n1",
       "executed": true
     },
     {
       "section": "Possible Issues",
       "description": "A non-finite or negative prediction throws before the solve, as does a non-boolean useRadii option.",
-      "input": "const a = { shape: { type: 'circle', radius: 1 } };\nconst b = { shape: a.shape, position: [3, 0] };\nfor (const p of [NaN, Infinity, -1]) {\n  try { shapeContact(a, b, p); } catch (e) { console.log(e.name + ': ' + e.message); }\n}\ntry { shapeContact(a, b, 1, { useRadii: 'no' }); } catch (e) { console.log(e.name + ': ' + e.message); }",
+      "input": "const a = { shape: { type: 'circle', radius: 1 } };\nconst b = { shape: a.shape, position: [3, 0] };\nconst errors = [];\nconst attempt = (run) => {\n  try {\n    run();\n  } catch (e) {\n    errors.push(e.name + ': ' + e.message);\n    console.log(e.name + ': ' + e.message);\n  }\n};\nfor (const p of [NaN, Infinity, -1]) attempt(() => shapeContact(a, b, p));\nattempt(() => shapeContact(a, b, 1, { useRadii: 'no' }));\nassert.deepEqual(errors, [\n  'RangeError: invalid contact prediction',\n  'RangeError: invalid contact prediction',\n  'RangeError: invalid contact prediction',\n  'TypeError: useRadii must be boolean',\n]);",
       "output": "RangeError: invalid contact prediction\nRangeError: invalid contact prediction\nRangeError: invalid contact prediction\nTypeError: useRadii must be boolean",
       "executed": true
     },
     {
       "section": "Possible Issues",
       "description": "A 2-D/3-D mix and a pair of half-spaces have no solvable contact and throw.",
-      "input": "const circle = { shape: { type: 'circle', radius: 1 } };\nconst sphere = { shape: { type: 'sphere', radius: 1 } };\ntry { shapeContact(circle, sphere, 1); } catch (e) { console.log(e.name + ': ' + e.message); }\nconst planeA = { shape: { type: 'halfSpace2d', normal: [0, 1] } };\nconst planeB = { shape: { type: 'halfSpace2d', normal: [0, -1] }, position: [2, 0] };\ntry { shapeContact(planeA, planeB, 1); } catch (e) { console.log(e.name + ': ' + e.message); }",
+      "input": "const circle = { shape: { type: 'circle', radius: 1 } };\nconst sphere = { shape: { type: 'sphere', radius: 1 } };\nconst planeA = { shape: { type: 'halfSpace2d', normal: [0, 1] } };\nconst planeB = { shape: { type: 'halfSpace2d', normal: [0, -1] }, position: [2, 0] };\nconst errors = [];\nconst attempt = (run) => {\n  try {\n    run();\n  } catch (e) {\n    errors.push(e.name + ': ' + e.message);\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(() => shapeContact(circle, sphere, 1));\nattempt(() => shapeContact(planeA, planeB, 1));\nassert.deepEqual(errors, [\n  'RangeError: both shapes must have the same dimension',\n  'RangeError: two half-spaces have no finite pair of witnesses',\n]);",
       "output": "RangeError: both shapes must have the same dimension\nRangeError: two half-spaces have no finite pair of witnesses",
       "executed": true
     }

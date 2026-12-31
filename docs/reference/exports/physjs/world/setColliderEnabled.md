@@ -14,7 +14,7 @@
 setColliderEnabled(world, handle, enabled)
 ```
 
-`setColliderEnabled(world, handle, enabled)` shows or hides one collider from contacts, sensors, wake lists and queries while keeping its stored geometry, pose and mass; live queries exclude it immediately and event transitions emit at the next step.
+`setColliderEnabled(world, handle, enabled)` includes or excludes one collider from contacts, overlap events and scene queries. The collider keeps its handle and its mass.
 
 ## Import
 
@@ -24,16 +24,14 @@ import { setColliderEnabled } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The change is a single atomic record patch on the stored collider, so the handle, shape, pose, material and mass are untouched: `getCollider(world, handle)` still returns the record and its mass still contributes to the body's mass picture.
-- `enabled` is validated by `setColliderEnabled` through the shared `flag` rule: a non-boolean argument throws `TypeError: enabled must be boolean`. Re-enabling writes a literal `true` into the record rather than deleting the field, and both states read back through `getCollider(world, handle)?.enabled` (absent means true for a collider created without `enabled: false`).
-- A disabled collider (`enabled === false`) is skipped by contact discovery, sensor scans, live box queries (`raycast`, `pointQuery`, `overlap`), wind sweeps, sleep-motion sampling, box-body queries and CCD. Because the broad-phase proxies for this handle are dropped on the change, live queries reflect the disable at once with no `step` in between.
-- Setting the value that is already stored rewrites the record but clears no caches: the contact-impulse clear and the proxy drop only fire when `enabled` actually changes.
-- Disabling a physical (enabled, non-sensor) collider first wakes its own body and every non-sensor body joined by a current touching pair, then retires this collider's stored contact impulses and broad-phase proxies. The touching-pair records are kept, so begin/end transitions still emit at the next step instead of being lost.
-- Re-enabling wakes bodies that the restored collider could support, plus the collider's own body. A pair that was disabled and restored between solves starts cold: no stale impulses are reused.
-- Existing touching pairs are retained for transition emission, so a sensor sharing the disabled collider emits `sensorEnd` at the next step and `sensorBegin` again after a later re-enable; a plain re-set of a single collider between those two steps is not needed for this.
-- Validation order: the record must be live (`RangeError: collider handle N is not live in this world` for a removed, stale or unknown handle), the boolean is checked, and a packed voxel-grid collider is rejected with `RangeError: edit the parent voxel grid instead of its packed collider` because the grid's own controls own those colliders.
-- The call works on every collider kind, including individual compound parts and chain segments, so one part of a body can be hidden while the rest stays active; the body's own enablement is never changed here - use `setBodyEnabled` to pause the whole body, which leaves every collider record untouched.
-- Captured query trees from `createQueryIndex` keep their snapshot for disabled colliders until `refresh()` is called; live scans see the change at once, the captured index does not.
+- A disabled collider still contributes its mass and inertia to the body. Use `contributesMass: false` or `removeCollider` to change the mass.
+- An enabled solid collider wakes its body, and the bodies in contact with it, when it is disabled. When it is enabled again, its body wakes. A sensor wakes no body.
+- The stored contact impulses of the collider are cleared, so an enabled collider starts a contact without a warm start.
+- A pair that had a begin event gets its `contactEnd` or `sensorEnd` event from the next `step`.
+- `setBodyEnabled` pauses the complete body. This function changes one collider only.
+- A value that is not a boolean throws a `TypeError`.
+- A packed collider of a voxel grid throws a `RangeError`. Change the grid instead.
+- A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -46,183 +44,116 @@ function setColliderEnabled(world: World, handle: ColliderHandle, enabled: boole
 Additional imports for these examples
 
 ```ts
-import { addBody, addCollider, addVoxelGrid, createQueryIndex, createWorld, drainEvents, getCollider, getVoxelColliders, isBodyEnabled, pointQuery, raycast, removeCollider, setColliderEnabled, step } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addCollider, createWorld, findContacts, getCollider, getLinearVelocity, getMass, raycast, setColliderEnabled, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Disable a floor collider: live queries exclude it at once, then re-enable and confirm the record reads back `enabled: true`.
+A disabled collider has no contacts. The number of contacts changes from 1 to 0.
 
 **In[1]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'static' });
-const handle = addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
-const hit = () => raycast(world, [-2, 0], [1, 0]);
-console.log([pointQuery(world, [0, 0]).join(','), +hit().distance.toFixed(9)].join(' '));
-setColliderEnabled(world, handle, false);
-console.log([pointQuery(world, [0, 0]).length, hit() === undefined].join(' '));
-setColliderEnabled(world, handle, true);
-step(world, 0.01);
-console.log([pointQuery(world, [0, 0]).join(','), getCollider(world, handle).enabled].join(' '));
+const left = addBody(world, { type: 'dynamic' });
+const right = addBody(world, { type: 'dynamic', position: [1.5, 0] });
+const a = addCollider(world, left, { shape: { type: 'circle', radius: 1 }, density: 1 });
+const b = addCollider(world, right, { shape: { type: 'circle', radius: 1 }, density: 1 });
+const before = findContacts(world).length;
+setColliderEnabled(world, b, false);
+const after = findContacts(world).length;
+assert.deepEqual([before, after], [1, 0]);
+console.log([before, after]);
 ```
 **Out[1]=**
 ```text
-1 1.5
-0 true
-1 true
-```
-
-The disabled record is untouched: the stored density-derived mass and shape type read back unchanged while no query reaches the collider.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(world, { type: 'static' });
-const handle = addCollider(world, body, { shape: { type: 'sphere', radius: 1 }, density: 500, offset: [3, 0, 0] });
-const before = [getCollider(world, handle).mass.toPrecision(6), getCollider(world, handle).shape.type].join(' ');
-setColliderEnabled(world, handle, false);
-const record = getCollider(world, handle);
-console.log([before, pointQuery(world, [3, 0, 0]).length, record.mass.toPrecision(6), record.enabled].join(' '));
-```
-**Out[2]=**
-```text
-2094.40 sphere 0 2094.40 false
+[1,0]
 ```
 
 ### Scope
 
-Hide one part of a two-part compound: the other part stays live and the body itself is never paused.
+A ray passes through a disabled collider. After it is enabled again, the ray hits it at 4 m.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(world, { type: 'static' });
-const left = addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1, offset: [-2, 0, 0] });
-addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1, offset: [2, 0, 0] });
-setColliderEnabled(world, left, false);
-console.log([pointQuery(world, [-2, 0, 0]).length, pointQuery(world, [2, 0, 0]).length, isBodyEnabled(world, body)].join(' '));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const h = addCollider(world, addBody(world, { type: 'static', position: [5, 0] }), { shape: { type: 'circle', radius: 1 }, density: 1 });
+setColliderEnabled(world, h, false);
+const missed = raycast(world, [0, 0], [1, 0]);
+setColliderEnabled(world, h, true);
+const { distance } = raycast(world, [0, 0], [1, 0]);
+assert.equal(missed, undefined);
+assert.ok(Math.abs(distance - 4) < 1e-9);
+console.log(missed === undefined, distance.toFixed(6));
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-0 1 true
-```
-
-The record survives a disable with its shape and mass objects identical; only the boolean flips.
-
-**In[4]:=**
-```ts
-const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(w, { type: 'static' });
-const handle = addCollider(w, body, { shape: { type: 'box', halfExtents: [1, 1, 1] }, density: 500 });
-const record = getCollider(w, handle);
-setColliderEnabled(w, handle, false);
-const disabled = getCollider(w, handle);
-console.log([record.mass === disabled.mass, disabled.shape === record.shape, disabled.enabled].join(' '));
-```
-**Out[4]=**
-```text
-true true false
+true 4.000000
 ```
 
 ### Properties and Relations
 
-A captured `createQueryIndex` tree keeps a disabled collider until `refresh()`; live scans drop it at once.
+The mass stays 1 kg.
 
-**In[5]:=**
+**In[3]:=**
 ```ts
-const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(w, { type: 'dynamic' });
-const handle = addCollider(w, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });
-const index = createQueryIndex(w);
-console.log(index.pointQuery([0, 0, 0]).join(','));
-setColliderEnabled(w, handle, false);
-console.log(index.pointQuery([0, 0, 0]).join(','));
-index.refresh();
-console.log([index.pointQuery([0, 0, 0]).length, index.size].join(' '));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic' });
+const h = addCollider(world, body, { shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 1 });
+setColliderEnabled(world, h, false);
+const mass = getMass(world, body);
+assert.equal(mass, 1);
+console.log(mass);
 ```
-**Out[5]=**
+**Out[3]=**
 ```text
 1
-1
-0 0
-```
-
-Transitions are preserved across a disable/enable cycle: the touching sensor pair ends at the next step and begins again after restore.
-
-**In[6]:=**
-```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const wall = addBody(w, { type: 'static' });
-const wallCollider = addCollider(w, wall, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
-const probe = addBody(w, { type: 'dynamic', position: [0, 0.95] });
-addCollider(w, probe, { shape: { type: 'circle', radius: 0.5 }, density: 1, sensor: true });
-step(w, 0.01);
-drainEvents(w);
-setColliderEnabled(w, wallCollider, false);
-step(w, 0.01);
-console.log(drainEvents(w).map((e) => e.type).join(','));
-setColliderEnabled(w, wallCollider, true);
-step(w, 0.01);
-console.log(drainEvents(w).map((e) => e.type).join(','));
-```
-**Out[6]=**
-```text
-sensorEnd
-sensorBegin
 ```
 
 ### Possible Issues
 
-The boolean is validated and the handle must be live: non-boolean throws `TypeError`, and a removed handle throws `RangeError`.
+A body whose floor is disabled falls. After 1 step of 0.1 s with gravity 10 m/s^2 its speed is 1 m/s.
 
-**In[7]:=**
+**In[4]:=**
 ```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(w, { type: 'static' });
-const handle = addCollider(w, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
-try {
-  setColliderEnabled(w, handle, 1);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
-removeCollider(w, handle);
-try {
-  setColliderEnabled(w, handle, false);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
+const world = createWorld({ dims: 2, gravity: [0, -10] });
+const floor = addCollider(world, addBody(world, { type: 'static', position: [0, -1] }), { shape: { type: 'rectangle', halfExtents: [5, 0.5] }, density: 1 });
+const crate = addBody(world, { type: 'dynamic' });
+addCollider(world, crate, { shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 1 });
+setColliderEnabled(world, floor, false);
+step(world, 0.1);
+const v = getLinearVelocity(world, crate)[1];
+assert.ok(Math.abs(v + 1) < 1e-12);
+console.log(v.toFixed(6));
 ```
-**Out[7]=**
+**Out[4]=**
 ```text
-TypeError: enabled must be boolean
-RangeError: collider handle 1 is not live in this world
+-1.000000
 ```
 
-A packed collider owned by a voxel grid cannot be toggled directly; the grid's own API owns it.
+A collider handle carries no world identity. A handle from world `a` disables the unrelated collider of world `b`.
 
-**In[8]:=**
+**In[5]:=**
 ```ts
-const w = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(w, { type: 'static' });
-const grid = addVoxelGrid(w, body, [[0, 0], [1, 0]], [1, 1]);
-const packed = getVoxelColliders(w, grid)[0];
-try {
-  setColliderEnabled(w, packed, false);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
+const a = createWorld({ dims: 2, gravity: [0, 0] });
+const b = createWorld({ dims: 2, gravity: [0, 0] });
+const ca = addCollider(a, addBody(a, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });
+const cb = addCollider(b, addBody(b, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });
+setColliderEnabled(b, ca, false);
+const states = [getCollider(a, ca).enabled, getCollider(b, cb).enabled];
+assert.deepEqual(states, [undefined, false]);
+console.log(String(states[0]), states[1]);
 ```
-**Out[8]=**
+**Out[5]=**
 ```text
-RangeError: edit the parent voxel grid instead of its packed collider
+undefined false
 ```
 
 ## See Also
 
-Toggle the event-only mode with [`setSensor`](setSensor.md), pause a whole body with [`setBodyEnabled`](setBodyEnabled.md), create the collider with `enabled: false` through [`addCollider`](addCollider.md), and read the stored state back with [`getCollider`](getCollider.md).
+See [`removeCollider`](removeCollider.md) to remove it, [`setBodyEnabled`](setBodyEnabled.md) for a complete body, [`setSensor`](setSensor.md) for overlap events only, and [`setCollisionGroups`](setCollisionGroups.md) for selective contacts.
 
-[`setSensor`](setSensor.md) · [`setBodyEnabled`](setBodyEnabled.md) · [`addCollider`](addCollider.md) · [`getCollider`](getCollider.md)
+[`removeCollider`](removeCollider.md) · [`setBodyEnabled`](setBodyEnabled.md) · [`setSensor`](setSensor.md) · [`setCollisionGroups`](setCollisionGroups.md)
 
 ## Reference
 

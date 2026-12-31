@@ -1,82 +1,97 @@
 {
   "usage": "validateShape(shape)",
-  "definition": "`validateShape(shape)` checks one collision shape descriptor against its `SHAPES` catalog row: a known type, exactly that row's parameter set, every number within its rule, and the shape kernel's own geometric check; it returns undefined for a valid shape and never mutates the input.",
+  "definition": "`validateShape(shape)` checks one collision shape descriptor against its `SHAPES` catalog row: a known type, no parameter outside that row, every number within its rule, and the shape kernel's own geometric check. It returns `undefined` for a valid shape, throws for an invalid one, and never mutates the input.",
   "details": [
-    "The check runs against the `SHAPES` row for `shape.type`. It rejects an unknown type, any key not in the row (`type` plus the row's parameter names), an omitted required parameter, and a parameter outside its rule.",
+    "The check runs against the `SHAPES` row for `shape.type`. It rejects a value that is not an object, an unknown type, any key not in the row (`type` plus the row's parameter names), an omitted required parameter, and a parameter outside its rule. `indices` is the only optional parameter.",
     "Lengths are metres: `radius`, `halfHeight`, `halfExtents`, `vertices` and `borderRadius`. Normals for `halfSpace` and `halfSpace2d` are nonzero direction vectors; the kernel normalizes them, so the scale carries no unit.",
-    "Rules by row: `radius`, `halfHeight`, `halfExtents` and `borderRadius` must be a finite number > 0; `vertices` and `normal` must be finite numbers. Rules are table-driven from `VALUE_RULES`, so every parameter names its rule in the error message.",
-    "Any array-like view is accepted where the row asks for an array: plain arrays and typed arrays such as `Float64Array`. A `DataView` is rejected.",
-    "After the numeric checks, the type's kernel run its own geometric check. A `polygon` or `roundedPolygon` vertex loop must be convex and counter-clockwise (total turning 2*pi). A `triangle` needs three non-collinear vertices; a `segment2d` needs two distinct vertices. A `halfSpace` normal must be nonzero. An indexed `convexPolyhedron` must triangulate all vertices (`indices.length === 2 * vertices.length - 4`), index safe integers in range, avoid duplicate and coplanar vertices, and wind each face outward. A `roundedTriangle` needs exactly three vertices and a nonzero finite core; a `roundedCone` needs finite positive mass properties.",
-    "The parameter and kernel checks throw `TypeError` (wrong type, wrong length, unknown field) or `RangeError` (unknown type, out-of-rule number, failed geometry) and both name the parameter, for example `box.halfExtents[1]`. Nothing is assigned before every check passes, so a failed call leaves its caller untouched.",
-    "The check is local to the descriptor: the dimension lives on the catalog row, and no world is read. `addCollider` runs the same check and then rejects a shape whose row dimension differs from the world, so use `validateShape` as the world-independent dry run.",
-    "Related: `roundedPolygon`, `roundedTriangle` and `roundedConvexHull` validate their own shape through this function before they center the vertices, and `SHAPES` is the catalog the check reads."
+    "Rules by row: `radius`, `halfHeight`, `halfExtents` and `borderRadius` must be finite numbers > 0; `vertices`, `normal` and `indices` must be finite numbers. The rules come from `VALUE_RULES`, and the error for a number outside its rule states the rule.",
+    "A parameter that is one vector (`halfExtents`, `normal`) can be a plain array or a typed array such as `Float64Array`. A point list (`vertices`, `indices`) must be a plain array, but each of its rows can be a typed array. A `DataView` is rejected.",
+    "After the numeric checks, some kernels run their own geometric check. A `polygon` or `roundedPolygon` vertex loop must be convex and counter-clockwise (total turning 2*pi). A `triangle` needs exactly three non-collinear vertices; a `segment2d` needs exactly two distinct vertices. A half-space normal must be nonzero. A `roundedTriangle` needs exactly three non-collinear vertices, and a `roundedConvexPolyhedron` needs a noncoplanar hull. A `roundedCone` needs finite positive mass properties.",
+    "The optional `indices` of a `convexPolyhedron` or `roundedConvexPolyhedron` must form a closed triangulated hull that uses every vertex (`indices.length === 2 * vertices.length - 4`). Each index must be a safe integer in range, no vertex can repeat, no face can be degenerate, and each face must be wound outward. Coplanar neighbouring triangles are accepted; a hull with all its vertices in one plane is rejected.",
+    "A wrong type, a wrong length or an unknown field throws `TypeError`. An unknown type, a number outside its rule or a failed geometric check throws `RangeError`. The parameter errors name the parameter, for example `box.halfExtents[1]`. The geometric errors describe the fault, and most do not give the full parameter path. One case differs: a `convexPolyhedron` without `indices` whose points are coplanar throws a plain `Error` from the hull builder.",
+    "The check reads only the descriptor, not a world. `addCollider` runs the same check, and then makes more checks. It rejects a shape whose row dimension differs from the world. By default it also rejects a solid shape whose centroid is not at the local origin. A shape that passes `validateShape` can thus still fail in `addCollider`.",
+    "Related: `roundedPolygon`, `roundedTriangle` and `roundedConvexHull` validate their own shape through this function before they centre the vertices, and `SHAPES` is the catalog the check reads."
   ],
-  "exampleImports": "import { SHAPES, addBody, addCollider, createWorld, validateShape } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { SHAPES, addBody, addCollider, createWorld, validateShape } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
       "description": "Valid shapes pass and the call returns undefined.",
-      "input": "const shapes = [\n  { type: 'sphere', radius: 0.5 },\n  { type: 'box', halfExtents: [1, 2, 3] },\n  { type: 'capsule', radius: 0.25, halfHeight: 1 },\n];\nconsole.log(shapes.every((shape) => validateShape(shape) === undefined));",
+      "input": "const shapes = [\n  { type: 'sphere', radius: 0.5 },\n  { type: 'box', halfExtents: [1, 2, 3] },\n  { type: 'capsule', radius: 0.25, halfHeight: 1 },\n];\nconst valid = shapes.every((shape) => validateShape(shape) === undefined);\nassert.equal(valid, true);\nconsole.log(valid);",
       "output": "true",
       "executed": true
     },
     {
       "section": "Basic Examples",
-      "description": "A missing parameter, a wrong-length array and an unknown type each throw, naming the parameter.",
-      "input": "const attempt = (shape) => {\n  try {\n    validateShape(shape);\n  } catch (e) {\n    console.log(`${e.name}: ${e.message}`);\n  }\n};\nattempt({ type: 'sphere' });\nattempt({ type: 'box', halfExtents: [1, 2] });\nattempt({ type: 'torus' });",
+      "description": "A missing parameter and a wrong-length array throw an error that names the parameter. An unknown type throws an error that lists the known types.",
+      "input": "const messages = [];\nconst attempt = (shape) => {\n  try {\n    validateShape(shape);\n  } catch (e) {\n    messages.push(`${e.name}: ${e.message}`);\n    console.log(`${e.name}: ${e.message}`);\n  }\n};\nattempt({ type: 'sphere' });\nattempt({ type: 'box', halfExtents: [1, 2] });\nattempt({ type: 'torus' });\nassert.equal(messages.length, 3);\nassert.equal(messages[0], 'TypeError: sphere.radius must be a number; got undefined');\nassert.equal(messages[1], 'TypeError: box.halfExtents must be an array of 3 numbers; got [1,2]');\nassert.ok(messages[2].startsWith('RangeError: shape type must be one of '));",
       "output": "TypeError: sphere.radius must be a number; got undefined\nTypeError: box.halfExtents must be an array of 3 numbers; got [1,2]\nRangeError: shape type must be one of cylinder, cone, convexPolyhedron, sphere, box, capsule, circle, rectangle, capsule2d, polygon, roundedBox, roundedCylinder, roundedCone, roundedTriangle, roundedConvexPolyhedron, roundedRectangle, roundedPolygon, triangle, segment2d, halfSpace, halfSpace2d; got torus",
       "executed": true
     },
     {
       "section": "Scope",
       "description": "The check is world-independent: a 2-D descriptor validates standalone, and the world-dimension check belongs to addCollider.",
-      "input": "const shape = { type: 'rectangle', halfExtents: [1, 2] };\nvalidateShape(shape);\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\ntry {\n  addCollider(world, body, { shape, density: 1 });\n} catch (e) {\n  console.log(e.message);\n}",
+      "input": "const shape = { type: 'rectangle', halfExtents: [1, 2] };\nassert.equal(validateShape(shape), undefined);\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nlet message = '';\ntry {\n  addCollider(world, body, { shape, density: 1 });\n} catch (e) {\n  message = e.message;\n}\nassert.equal(message, 'rectangle is a 2-D shape; this world is 3-D');\nconsole.log(message);",
       "output": "rectangle is a 2-D shape; this world is 3-D",
       "executed": true
     },
     {
       "section": "Scope",
-      "description": "Typed arrays are accepted, and an optional parameter such as `indices` may be omitted.",
-      "input": "validateShape({ type: 'box', halfExtents: new Float64Array([1, 1, 1]) });\nvalidateShape({\n  type: 'convexPolyhedron',\n  vertices: [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],\n});\nconsole.log('typed arrays and optional indices accepted');",
+      "description": "Typed arrays are accepted, and the optional parameter `indices` may be omitted.",
+      "input": "const typed = validateShape({ type: 'box', halfExtents: new Float64Array([1, 1, 1]) });\nconst hull = validateShape({\n  type: 'convexPolyhedron',\n  vertices: [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],\n});\nassert.equal(typed, undefined);\nassert.equal(hull, undefined);\nconsole.log('typed arrays and optional indices accepted');",
       "output": "typed arrays and optional indices accepted",
       "executed": true
     },
     {
       "section": "Properties and Relations",
       "description": "addCollider runs the same check on every add, before any world state changes.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\ntry {\n  addCollider(world, body, { shape: { type: 'sphere', radius: 0 }, density: 1 });\n} catch (e) {\n  console.log(`${e.name}: ${e.message}`);\n}\naddCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\nconsole.log('collider added');",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nlet message = '';\ntry {\n  addCollider(world, body, { shape: { type: 'sphere', radius: 0 }, density: 1 });\n} catch (e) {\n  message = `${e.name}: ${e.message}`;\n}\nassert.equal(message, 'RangeError: sphere.radius must be a finite number > 0; got 0');\nassert.equal(world.colliders.byHandle.size, 0);\nconsole.log(message);\naddCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\nassert.equal(world.colliders.byHandle.size, 1);\nconsole.log('collider added');",
       "output": "RangeError: sphere.radius must be a finite number > 0; got 0\ncollider added",
       "executed": true
     },
     {
       "section": "Properties and Relations",
-      "description": "The accepted types and error wording come from the SHAPES catalog itself.",
-      "input": "const types = SHAPES.map((row) => row.type).join(', ');\ntry {\n  validateShape({ type: 'torus' });\n} catch (e) {\n  console.log(e.message === `shape type must be one of ${types}; got torus`);\n}",
+      "description": "The list of accepted types in the error comes from the SHAPES catalog itself.",
+      "input": "const types = SHAPES.map((row) => row.type).join(', ');\nlet message = '';\ntry {\n  validateShape({ type: 'torus' });\n} catch (e) {\n  message = e.message;\n}\nconst same = message === `shape type must be one of ${types}; got torus`;\nassert.equal(same, true);\nconsole.log(same);",
       "output": "true",
       "executed": true
     },
     {
       "section": "Possible Issues",
       "description": "Non-object input, an unknown field and a zero half-space normal all throw.",
-      "input": "const attempt = (shape) => {\n  try {\n    validateShape(shape);\n  } catch (e) {\n    console.log(`${e.name}: ${e.message}`);\n  }\n};\nattempt(null);\nattempt({ type: 'capsule', radius: 1, halfHeight: 1, height: 3 });\nattempt({ type: 'halfSpace', normal: [0, 0, 0] });",
+      "input": "const messages = [];\nconst attempt = (shape) => {\n  try {\n    validateShape(shape);\n  } catch (e) {\n    messages.push(`${e.name}: ${e.message}`);\n    console.log(`${e.name}: ${e.message}`);\n  }\n};\nattempt(null);\nattempt({ type: 'capsule', radius: 1, halfHeight: 1, height: 3 });\nattempt({ type: 'halfSpace', normal: [0, 0, 0] });\nassert.deepEqual(messages, [\n  'TypeError: shape must be an object; got null',\n  'TypeError: capsule shape has no field \"height\"; known fields: type, radius, halfHeight',\n  'RangeError: half-space normal must be nonzero',\n]);",
       "output": "TypeError: shape must be an object; got null\nTypeError: capsule shape has no field \"height\"; known fields: type, radius, halfHeight\nRangeError: half-space normal must be nonzero",
       "executed": true
     },
     {
       "section": "Possible Issues",
-      "description": "A polygon must be convex and counter-clockwise; a clockwise triangle rejects.",
-      "input": "const attempt = (shape) => {\n  try {\n    validateShape(shape);\n    console.log('valid polygon');\n  } catch (e) {\n    console.log(`${e.name}: ${e.message}`);\n  }\n};\nattempt({ type: 'polygon', vertices: [[0, 0], [1, 0], [0, 1]] });\nattempt({ type: 'polygon', vertices: [[0, 0], [0, 1], [1, 0]] });",
+      "description": "A polygon must be convex and counter-clockwise; a clockwise triangle is rejected.",
+      "input": "const results = [];\nconst attempt = (shape) => {\n  try {\n    validateShape(shape);\n    results.push('valid polygon');\n  } catch (e) {\n    results.push(`${e.name}: ${e.message}`);\n  }\n};\nattempt({ type: 'polygon', vertices: [[0, 0], [1, 0], [0, 1]] });\nattempt({ type: 'polygon', vertices: [[0, 0], [0, 1], [1, 0]] });\nassert.deepEqual(results, [\n  'valid polygon',\n  'RangeError: polygon.vertices must be a convex polygon in counter-clockwise order',\n]);\nconsole.log(results.join('\\n'));",
       "output": "valid polygon\nRangeError: polygon.vertices must be a convex polygon in counter-clockwise order",
       "executed": true
     },
     {
       "section": "Possible Issues",
-      "description": "An indexed convexPolyhedron must supply 2 * vertices.length - 4 triangles.",
-      "input": "const cube = {\n  type: 'convexPolyhedron',\n  vertices: [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],\n};\ntry {\n  validateShape({ ...cube, indices: [[0, 1, 2], [0, 1, 3], [0, 2, 3], [0, 1, 4], [4, 5, 7]] });\n} catch (e) {\n  console.log(`${e.name}: ${e.message}`);\n}",
+      "description": "validateShape does not check that the centroid is at the local origin. This polygon is valid, but addCollider rejects it.",
+      "input": "const shape = { type: 'polygon', vertices: [[0, 0], [1, 0], [0, 1]] };\nassert.equal(validateShape(shape), undefined);\nconst world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nlet message = '';\ntry {\n  addCollider(world, body, { shape, density: 1 });\n} catch (e) {\n  message = `${e.name}: ${e.message}`;\n}\nconst offCentre = message.startsWith('RangeError: polygon must be centred on its centroid');\nassert.equal(offCentre, true);\nconsole.log(offCentre);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An indexed convexPolyhedron must supply 2 * vertices.length - 4 triangles. This cube has 8 vertices and needs 12 triangles, but the list has 5.",
+      "input": "const cube = {\n  type: 'convexPolyhedron',\n  vertices: [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],\n};\nconst indices = [[0, 1, 2], [0, 1, 3], [0, 2, 3], [0, 1, 4], [4, 5, 7]];\nassert.equal(2 * cube.vertices.length - 4, 12);\nassert.equal(indices.length, 5);\nlet message = '';\ntry {\n  validateShape({ ...cube, indices });\n} catch (e) {\n  message = `${e.name}: ${e.message}`;\n}\nassert.equal(message, 'RangeError: indices must triangulate all hull vertices');\nconsole.log(message);",
       "output": "RangeError: indices must triangulate all hull vertices",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A coplanar convexPolyhedron without indices throws a plain Error, not a RangeError. Do not filter on the error class to detect an invalid shape.",
+      "input": "let caught;\ntry {\n  validateShape({ type: 'convexPolyhedron', vertices: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]] });\n} catch (e) {\n  caught = e;\n}\nassert.equal(caught.name, 'Error');\nassert.equal(caught instanceof RangeError, false);\nconsole.log(caught.name);",
+      "output": "Error",
       "executed": true
     }
   ],
-  "seeAlsoText": "See [`roundedPolygon`](roundedPolygon.md), [`roundedTriangle`](roundedTriangle.md) and [`roundedConvexHull`](roundedConvexHull.md) for the shape constructors that run this check before they center their vertices.",
+  "seeAlsoText": "See [`roundedPolygon`](roundedPolygon.md), [`roundedTriangle`](roundedTriangle.md) and [`roundedConvexHull`](roundedConvexHull.md) for the shape constructors that run this check before they centre their vertices.",
   "seeAlso": ["roundedPolygon", "roundedTriangle", "roundedConvexHull"]
 }

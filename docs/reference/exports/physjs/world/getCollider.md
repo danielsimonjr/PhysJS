@@ -14,7 +14,7 @@
 getCollider(world, handle)
 ```
 
-`getCollider(world, handle)` returns the live stored `ColliderRecord` for a collider handle, or `undefined` when the handle is not live; it never throws and never validates the input.
+`getCollider(world, handle)` returns the stored record of a collider, or `undefined` when `handle` names no live collider of `world`.
 
 ## Import
 
@@ -24,13 +24,13 @@ import { getCollider } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The lookup is a direct `Map.get` on `world.colliders.byHandle`. Every stored collider, whatever its origin, lives in this map: solids attached by `addCollider`/`addColliders`, packed solids owned by a sparse voxel grid (their records carry a `voxel` field, and edits must go through the parent grid), and `parentChain` segments of an attached chain (edits must go through the chain). Records for all three are returned unchanged.
-- The record is the store's own object, not a copy. Editing functions (`setDensity`, `setSensor`, `setColliderEnabled`, `setColliderShape`, and the rest) never mutate it in place: they validate the edit and then store a fresh record under the same handle, so a record fetched earlier silently stops matching the world. Re-fetch after any edit.
-- Core fields: `body` (owning `BodyHandle`), `shape` (validated plain-array copy of the shape), `density` (kg/m^3), `mass` (kg, from MathTS `massProperties`), `inertia` (diagonal kg m^2 about the body origin) and the optional `offset` (body-relative metres, always a 3-vector) and `rotation` (body-relative unit quaternion, wxyz). Optional geometry flags include `contributesMass`, `sensor`, `massModel`, `massOverride`, `centroidOffset`, `crossInertia` (upper off-diagonal entries of the inertia about the body origin) and `fixInternalEdges`. Material rules and interaction settings (`activeCollisionTypes`, `activeEvents`, `activeHooks`, `collisionGroups`, `solverGroups`, `contactSkin`) carry through unchanged from the descriptor.
-- `undefined` covers every non-live handle in one bucket: a handle that was never minted, a handle after `removeCollider`, and every handle of a body after `removeBody` (which detaches the body's colliders, packed grids and chains). A rejected `addCollider` mints no handle, so `getCollider` also reads `undefined` there.
-- Disabled colliders stay in the store with their mass: after `setColliderEnabled(world, handle, false)` the record still reads back, with `enabled: false`, until re-enabled. A `sensor` set with `addCollider` reads back as `sensor: true`.
-- getCollider is the same lookup the library's own readers use, with the error branch removed: internal mutators re-fetch through a check that throws `RangeError: collider handle <n> is not live in this world` for exactly the handles getCollider answers `undefined` for. Use the getter when absence is an expected branch, and test its result before dereferencing.
-- Handles are sequential integers minted from 1 and never reused after `removeCollider`, so an `undefined` result means that exact handle is not live now and will never come back.
+- The record holds the `body`, the `shape`, the `density`, the `mass` in kg, the `inertia` about the body origin in kg m^2, the material values, and the interaction settings that were set.
+- `offset`, `rotation`, `sensor`, `enabled` and the masks are present only when they were set. A missing `enabled` means enabled. On a body with `massFrame: "automatic"`, a collider always has `offset` and `rotation`, relative to the solver frame.
+- In a 2-D world the vectors in the record are the stored 3-D form: `offset` has 3 components, and `inertia` is `[Infinity, Infinity, Iz]`.
+- The function returns the stored object, not a copy. Do not write to it. Use the setters, which install a new record.
+- A record that you keep does not follow later changes, because each setter replaces the object.
+- The function does not throw for a handle that is not live.
+- A collider handle holds no world identity. A handle from another world can return the record of an unrelated collider.
 
 ### TypeScript signatures
 
@@ -43,194 +43,103 @@ function getCollider(world: World, handle: ColliderHandle): ColliderRecord | und
 Additional imports for these examples
 
 ```ts
-import { addBody, addCollider, createWorld, getCollider, getColliderPose, getMass, removeBody, removeCollider, setColliderEnabled, setSensor } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addCollider, createWorld, getCollider, setDensity } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Read the stored record back: the owning body, the validated shape copy and the geometry-derived mass.
+Read the density of 3 kg/m^2 and the mass of 3 kg.
 
 **In[1]:=**
 ```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic' });
-addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 2 });
-const record = getCollider(world, 1);
-console.log([record.body, record.shape.type, record.mass.toPrecision(6)].join(' '));
+const h = addCollider(world, body, { shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 3 });
+const { density, mass } = getCollider(world, h);
+assert.deepEqual([density, mass], [3, 3]);
+console.log([density, mass]);
 ```
 **Out[1]=**
 ```text
-0 sphere 1.04720
-```
-
-A handle that is not live reads `undefined` and nothing is thrown.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-console.log(String(getCollider(world, 1)));
-```
-**Out[2]=**
-```text
-undefined
-```
-
-### Properties and Relations
-
-Edits replace the stored record object: a record fetched before an edit is a snapshot and does not update.
-
-**In[3]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 5 });
-const handle = addCollider(world, body, { shape: { type: 'sphere', radius: 1 }, density: 1, sensor: true, contributesMass: false });
-console.log(String(getCollider(world, handle).sensor));
-setSensor(world, handle, false);
-const snapshot = getCollider(world, handle);
-setSensor(world, handle, true);
-console.log([String(snapshot.sensor), String(getCollider(world, handle).sensor)].join(' '));
-```
-**Out[3]=**
-```text
-true
-false true
-```
-
-A disabled collider stays in the store with its mass and reads back with `enabled: false`.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(world, { type: 'dynamic' });
-const handle = addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 2 });
-setColliderEnabled(world, handle, false);
-const record = getCollider(world, handle);
-console.log([String(record.enabled), record.mass.toPrecision(6)].join(' '));
-```
-**Out[4]=**
-```text
-false 1.04720
-```
-
-getCollider is the internal lookup with the error branch removed: what reads `undefined` here makes a mutator throw.
-
-**In[5]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-console.log(String(getCollider(world, 3)));
-try {
-  setColliderEnabled(world, 3, false);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
-```
-**Out[5]=**
-```text
-undefined
-RangeError: collider handle 3 is not live in this world
+[3,3]
 ```
 
 ### Scope
 
-In a 2-D world the stored `offset` is still a 3-vector, padded with a zero z component.
+The default material values are in the record: friction 0.5 and restitution 0.
 
-**In[6]:=**
+**In[2]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const mover = addBody(world, { type: 'kinematic-velocity' });
-const handle = addCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1, offset: [2, 3] });
-const pose = getColliderPose(world, handle);
-console.log([String(getMass(world, mover)), pose.position.join(','), getCollider(world, handle).offset.join(',')].join(' '));
+const h = addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 1 }, density: 1 });
+const { friction, restitution } = getCollider(world, h);
+assert.deepEqual([friction, restitution], [0.5, 0]);
+console.log([friction, restitution]);
 ```
-**Out[6]=**
+**Out[2]=**
 ```text
-Infinity 2,3 2,3,0
+[0.5,0]
 ```
 
-`removeCollider` deletes the record, so the handle reads `undefined` afterwards.
+### Properties and Relations
 
-**In[7]:=**
+A setter replaces the record. The record from before the call still shows a density of 1 kg/m^2.
+
+**In[3]:=**
 ```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-const handle = addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });
-removeCollider(world, handle);
-console.log(String(getCollider(world, handle)));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic' });
+const h = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });
+const before = getCollider(world, h);
+setDensity(world, h, 5);
+const after = getCollider(world, h);
+assert.deepEqual([before.density, after.density], [1, 5]);
+console.log([before.density, after.density]);
 ```
-**Out[7]=**
+**Out[3]=**
 ```text
-undefined
-```
-
-`removeBody` detaches every collider of the body, packed grids and chains included, so all of its handles read `undefined`.
-
-**In[8]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-const handle = addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });
-removeBody(world, body);
-console.log(String(getCollider(world, handle)));
-```
-**Out[8]=**
-```text
-undefined
+[1,5]
 ```
 
 ### Possible Issues
 
-getCollider accepts any input and answers `undefined`; only the handle actually minted will ever read back.
+A handle that is not live gives `undefined`, not an error.
 
-**In[9]:=**
+**In[4]:=**
 ```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-console.log([String(getCollider(world, 0)), String(getCollider(world, -1)), String(getCollider(world, 2))].join(' '));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const record = getCollider(world, 99);
+assert.equal(record, undefined);
+console.log(record === undefined);
 ```
-**Out[9]=**
+**Out[4]=**
 ```text
-undefined undefined undefined
+true
 ```
 
-A rejected `addCollider` mints no handle, so nothing reads back and no record leaks into the store.
+A handle carries no world identity. The handle from world `a` returns the record of the unrelated collider of world `b`, which has a radius of 4 m.
 
-**In[10]:=**
+**In[5]:=**
 ```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-try {
-  addCollider(world, body, { shape: { type: 'sphere', radius: 0 }, density: 1 });
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
-console.log(String(getCollider(world, 1)));
+const a = createWorld({ dims: 2, gravity: [0, 0] });
+const b = createWorld({ dims: 2, gravity: [0, 0] });
+const ca = addCollider(a, addBody(a, { type: 'static' }), { shape: { type: 'circle', radius: 1 }, density: 1 });
+addCollider(b, addBody(b, { type: 'static' }), { shape: { type: 'circle', radius: 4 }, density: 1 });
+const { radius } = getCollider(b, ca).shape;
+assert.equal(radius, 4);
+console.log(radius);
 ```
-**Out[10]=**
+**Out[5]=**
 ```text
-RangeError: sphere.radius must be a finite number > 0; got 0
-undefined
-```
-
-Handles are never reused: after a removal the next collider takes the next integer, so a stale handle stays permanently dead.
-
-**In[11]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-const a = addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });
-removeCollider(world, a);
-const b = addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });
-console.log([String(getCollider(world, a)), a, b].join(' '));
-```
-**Out[11]=**
-```text
-undefined 1 2
+4
 ```
 
 ## See Also
 
-See [`addCollider`](addCollider.md) and [`addColliders`](addColliders.md) for what goes into the record, [`removeCollider`](removeCollider.md) and [`removeBody`](removeBody.md) for what empties it, [`setColliderEnabled`](setColliderEnabled.md) and [`setSensor`](setSensor.md) for flags visible in the record, and [`getColliderPose`](getColliderPose.md) and [`getColliderPlacement`](getColliderPlacement.md) for derived pose reads.
+See [`getColliderPose`](getColliderPose.md) for the world pose, [`getColliderPlacement`](getColliderPlacement.md) for the authored offset, [`setDensity`](setDensity.md) and [`addCollider`](addCollider.md).
 
-[`addCollider`](addCollider.md) · [`addColliders`](addColliders.md) · [`removeCollider`](removeCollider.md) · [`removeBody`](removeBody.md) · [`setColliderEnabled`](setColliderEnabled.md) · [`setSensor`](setSensor.md) · [`getColliderPose`](getColliderPose.md) · [`getColliderPlacement`](getColliderPlacement.md)
+[`getColliderPose`](getColliderPose.md) · [`getColliderPlacement`](getColliderPlacement.md) · [`setDensity`](setDensity.md) · [`addCollider`](addCollider.md)
 
 ## Reference
 

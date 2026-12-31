@@ -14,7 +14,7 @@
 getNextBodyOriginPose(world, body)
 ```
 
-`getNextBodyOriginPose(world, body)` returns the world pose the authored origin frame of a `kinematic-position` body will have at the end of the step - the queued kinematic target converted back to author coordinates - or, when no target is queued, the body's current authored pose as `getBodyOriginPose` reports it.
+`getNextBodyOriginPose(world, body)` returns the pose that the origin of a `kinematic-position` body will have after the next step, as `{ position, rotation }`.
 
 ## Import
 
@@ -24,15 +24,15 @@ import { getNextBodyOriginPose } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The call accepts only a `kinematic-position` body. A `static`, `dynamic` or `kinematic-velocity` body throws `RangeError: expected kinematic-position body`. The handle is resolved through `requireSlot` before the type check, so a removed or foreign handle throws `RangeError: body handle <n> is stale or not from this world`.
-- The return is `{ position, rotation }` in world (author) coordinates: `position` in m, `[x, y]` in a 2D world or `[x, y, z]` in 3D; `rotation` one angle in radians about +z, wrapped to (-pi, pi], in 2D, or a `[w, x, y, z]` unit quaternion in 3D.
-- With no entry in the world's target map the call returns exactly `getBodyOriginPose`: the current authored pose recovered from the solver pose and the recorded mass frame, or the solver pose itself when the body has no frame.
-- With a queued target the call converts the solver-frame target back to author coordinates without any mutation: the returned rotation is the target rotation composed with the inverse of the recorded mass-frame rotation, and the returned position is the target position minus that rotation applied to the frame position. A `setKinematicOriginTarget` edit therefore reads back the authored values it was given, while a solver-frame `setKinematicTarget` position reads back offset by the centre-of-mass arm measured in the rotated frame.
-- A `setKinematicOriginTarget` edit that gives only one component MERGES with the queued entry: the given `position` or `rotation` replaces that queued component and the other keeps its previously queued (or current) value. A rotation-only edit therefore reads back with the position queued earlier, and vice versa.
-- The preview does not consume the target: repeated calls return the same pose, and only a step applies the target (its finalization clears the queue entry), after which the call falls back to the new current pose.
-- A queued target is retained while the body is paused with `setBodyEnabled(world, body, false)` (disabled bodies' targets are skipped by every step and kept queued) and survives recentering edits such as `setColliderPoses` that move the centre of mass under a pending command. A `kinematicTarget` on a `loadScenario` asset or instance queues through the same path.
-- Pure inspection: the call writes no field, wakes no body and leaves a `checksum` comparison unchanged; the returned arrays are fresh copies, so writing into them does not affect the world.
-- Related: `setKinematicOriginTarget` edits the queued pose in author coordinates, `setKinematicTarget` queues it in solver coordinates, `getKinematicMotion` reads the velocity of the last accepted command, `getBodyOriginPose` reads the current authored pose, and `step` drains the queue.
+- The result is the pending target from `setKinematicTarget` or `setKinematicOriginTarget`. When no target is pending, the result is the current origin pose, the same as `getBodyOriginPose`.
+- `position` is in world coordinates, in metres, with 3 components in 3-D and 2 components in 2-D.
+- `rotation` is a unit quaternion `[w, x, y, z]` in 3-D, and `[angle]` about +z in radians in 2-D. The 2-D angle is between -pi and pi.
+- The pose is that of the body origin, not of the centre of mass. The two are different when the body has an automatic mass frame.
+- The function returns new arrays and does not change the world.
+- A step uses the target and removes it. The function then gives the pose that the body reached.
+- The step does not use the target of a disabled body. The target waits until the body is enabled again.
+- The body must have the type `kinematic-position`. Any other type throws a `RangeError`.
+- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -45,179 +45,127 @@ function getNextBodyOriginPose(world: World, body: BodyHandle): { position: numb
 Additional imports for these examples
 
 ```ts
-import { addBody, addCollider, checksum, createWorld, getBodyOriginPose, getNextBodyOriginPose, getPosition, removeBody, setKinematicOriginTarget, setKinematicTarget, step } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addCollider, createWorld, getBodyOriginPose, getNextBodyOriginPose, getPosition, setKinematicOriginTarget, setKinematicTarget, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Query the pose a queued origin command will leave the body at, before any step. The [1, 0] centre-of-mass arm swings with the quarter turn, so the queued solver target [4, 1] reads back as the authored pose [3, 0]. Arrays round to 1e-6.
+Before a target the result is the current pose at `[0, 0]`. After a target it is the future pose at `[2, 1]`, but the body has not moved.
 
 **In[1]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'kinematic-position', massFrame: 'automatic' });
-addCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 }, offset: [1, 0] });
-setKinematicOriginTarget(world, body, { position: [3, 0], rotation: [Math.PI / 2] });
-const r = (a) => a.map((x) => Number(x.toFixed(6)));
-const pending = getNextBodyOriginPose(world, body);
-console.log(
-  JSON.stringify({
-    currentOrigin: r(getBodyOriginPose(world, body).position),
-    currentCom: r(getPosition(world, body)),
-    pending: r(pending.position),
-    pendingRotation: r(pending.rotation),
-  })
-);
+const lift = addBody(world, { type: 'kinematic-position' });
+const before = getNextBodyOriginPose(world, lift).position;
+setKinematicOriginTarget(world, lift, { position: [2, 1] });
+const next = getNextBodyOriginPose(world, lift).position;
+assert.deepEqual([before, next], [[0, 0], [2, 1]]);
+assert.deepEqual(getPosition(world, lift), [0, 0]);
+console.log(before, next);
 ```
 **Out[1]=**
 ```text
-{"currentOrigin":[0,0],"currentCom":[1,0],"pending":[3,0],"pendingRotation":[1.570796]}
-```
-
-In a 3D world with no mass frame the pending pose is the queued target itself: `[x, y, z]` plus the queued `[w, x, y, z]` quaternion. Arrays round to 1e-6.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(world, { type: 'kinematic-position', position: [1, 2, 0] });
-setKinematicOriginTarget(world, body, {
-  position: [4, 2, 1],
-  rotation: [Math.cos(0.25), 0, 0, Math.sin(0.25)],
-});
-const r = (a) => a.map((x) => Number(x.toFixed(6)));
-const pending = getNextBodyOriginPose(world, body);
-console.log(JSON.stringify({ current: r(getBodyOriginPose(world, body).position), pending: r(pending.position), rotation: r(pending.rotation) }));
-```
-**Out[2]=**
-```text
-{"current":[1,2,0],"pending":[4,2,1],"rotation":[0.968912,0,0,0.247404]}
+[0,0] [2,1]
 ```
 
 ### Scope
 
-A partial edit merges with the queued entry: a position-only edit queues [1, 2], then a rotation-only edit replaces only the rotation, so the second read keeps the queued position [1, 2]. Arrays round to 1e-6.
+In 3-D the rotation is a quaternion `[w, x, y, z]`. A turn of 1 rad about y gives `w = cos(0.5)` and `y = sin(0.5)`.
+
+**In[2]:=**
+```ts
+const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+const body = addBody(world, { type: 'kinematic-position' });
+setKinematicOriginTarget(world, body, { rotation: [Math.cos(0.5), 0, Math.sin(0.5), 0] });
+const { rotation } = getNextBodyOriginPose(world, body);
+assert.ok(Math.abs(rotation[0] - Math.cos(0.5)) < 1e-12);
+assert.ok(Math.abs(rotation[2] - Math.sin(0.5)) < 1e-12);
+console.log(rotation.map((x) => x.toFixed(6)));
+```
+**Out[2]=**
+```text
+["0.877583","0.000000","0.479426","0.000000"]
+```
+
+### Properties and Relations
+
+The step reaches the pose that the function announced: `[2, 1]` with an angle of 0.5 rad.
 
 **In[3]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
+const near = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 1e-9);
 const body = addBody(world, { type: 'kinematic-position' });
-setKinematicOriginTarget(world, body, { position: [1, 2] });
-const first = getNextBodyOriginPose(world, body);
-setKinematicOriginTarget(world, body, { rotation: [0.25] });
-const second = getNextBodyOriginPose(world, body);
-const r = (a) => a.map((x) => Number(x.toFixed(6)));
-const s = (p) => ({ position: r(p.position), rotation: r(p.rotation) });
-console.log(JSON.stringify({ first: s(first), second: s(second) }));
+setKinematicOriginTarget(world, body, { position: [2, 1], rotation: [0.5] });
+const next = getNextBodyOriginPose(world, body);
+step(world, 0.1);
+const reached = getBodyOriginPose(world, body);
+assert.ok(near(next.position, [2, 1]) && near(next.rotation, [0.5]));
+assert.ok(near(reached.position, next.position) && near(reached.rotation, next.rotation));
+console.log(reached.position, reached.rotation.map((x) => x.toFixed(6)));
 ```
 **Out[3]=**
 ```text
-{"first":{"position":[1,2],"rotation":[0]},"second":{"position":[1,2],"rotation":[0.25]}}
+[2,1] ["0.500000"]
 ```
 
-One step consumes the queue: after `step` the call falls back to the new current pose, which equals the previously pending [3, 0]. Arrays round to 1e-6.
+`setKinematicTarget` gives the pose of the mass centre, and this function converts it to the origin. The centre target `[3, 0]` gives the origin `[2, 0]`.
 
 **In[4]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'kinematic-position', massFrame: 'automatic' });
-addCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 }, offset: [1, 0] });
-setKinematicOriginTarget(world, body, { position: [3, 0] });
-const r = (a) => a.map((x) => Number(x.toFixed(6)));
-const read = () => ({ origin: r(getBodyOriginPose(world, body).position), pending: r(getNextBodyOriginPose(world, body).position), com: r(getPosition(world, body)) });
-const before = read();
-step(world, 0.5);
-const after = read();
-console.log(JSON.stringify({ before, after }));
+addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, offset: [1, 0] });
+setKinematicTarget(world, body, [3, 0]);
+const origin = getNextBodyOriginPose(world, body).position;
+assert.deepEqual(origin, [2, 0]);
+console.log(origin);
 ```
 **Out[4]=**
 ```text
-{"before":{"origin":[0,0],"pending":[3,0],"com":[1,0]},"after":{"origin":[3,0],"pending":[3,0],"com":[4,0]}}
-```
-
-### Properties and Relations
-
-A solver-frame `setKinematicTarget` to [3, 0] reads back as [2, 0] in author coordinates: the pending conversion undoes the [1, 0] centre-of-mass arm. Arrays round to 1e-6.
-
-**In[5]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'kinematic-position', massFrame: 'automatic' });
-addCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 }, offset: [1, 0] });
-setKinematicTarget(world, body, [3, 0]);
-const r = (a) => a.map((x) => Number(x.toFixed(6)));
-console.log(JSON.stringify({ com: r(getPosition(world, body)), pending: r(getNextBodyOriginPose(world, body).position) }));
-```
-**Out[5]=**
-```text
-{"com":[1,0],"pending":[2,0]}
-```
-
-With no target queued the call has no view of its own: it matches `getBodyOriginPose` exactly and changes nothing in the world.
-
-**In[6]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(world, { type: 'kinematic-position', massFrame: 'automatic' });
-addCollider(world, body, { density: 1, shape: { type: 'sphere', radius: 0.5 }, offset: [0.5, 0.5, 0] });
-const before = checksum(world);
-const r = (a) => a.map((x) => Number(x.toFixed(6)));
-const pending = getNextBodyOriginPose(world, body);
-const same = JSON.stringify(r(pending.position)) === JSON.stringify(r(getBodyOriginPose(world, body).position))
-  && JSON.stringify(r(pending.rotation)) === JSON.stringify(r(getBodyOriginPose(world, body).rotation));
-console.log(JSON.stringify({ matchesBodyOriginPose: same, worldUnchanged: checksum(world) === before }));
-```
-**Out[6]=**
-```text
-{"matchesBodyOriginPose":true,"worldUnchanged":true}
+[2,0]
 ```
 
 ### Possible Issues
 
-Only a kinematic-position body has an origin target: dynamic and kinematic-velocity bodies throw instead.
+A 2-D angle comes back between -pi and pi. A target of 3.5 rad is read as about -2.783185 rad, which is the same orientation.
 
-**In[7]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const dynamic = addBody(world, { type: 'dynamic' });
-try {
-  getNextBodyOriginPose(world, dynamic);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
-const velocity = addBody(world, { type: 'kinematic-velocity' });
-try {
-  getNextBodyOriginPose(world, velocity);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
-```
-**Out[7]=**
-```text
-RangeError: expected kinematic-position body
-RangeError: expected kinematic-position body
-```
-
-The handle is verified before the type check, so a removed body throws the stale-handle error of `requireSlot`.
-
-**In[8]:=**
+**In[5]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'kinematic-position' });
-removeBody(world, body);
-try {
-  getNextBodyOriginPose(world, body);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
+setKinematicOriginTarget(world, body, { rotation: [3.5] });
+const angle = getNextBodyOriginPose(world, body).rotation[0];
+assert.ok(Math.abs(angle - (3.5 - 2 * Math.PI)) < 1e-9);
+assert.ok(Math.abs(angle + 2.783185) < 1e-6);
+console.log(angle.toFixed(6));
 ```
-**Out[8]=**
+**Out[5]=**
 ```text
-RangeError: body handle 0 is stale or not from this world
+-2.783185
+```
+
+A handle carries no world identity. A handle from world `a` reads the pose `[4, 0]` of an unrelated body of world `b`.
+
+**In[6]:=**
+```ts
+const a = createWorld({ dims: 2 });
+const b = createWorld({ dims: 2 });
+const fromA = addBody(a, { type: 'kinematic-position' });
+addBody(b, { type: 'kinematic-position', position: [4, 0] });
+const p = getNextBodyOriginPose(b, fromA).position;
+assert.deepEqual(p, [4, 0]);
+console.log(p);
+```
+**Out[6]=**
+```text
+[4,0]
 ```
 
 ## See Also
 
-See [`setKinematicOriginTarget`](setKinematicOriginTarget.md) for the authoring edit that queues the pose this call previews, [`setKinematicTarget`](setKinematicTarget.md) for the solver-frame variant, [`getBodyOriginPose`](getBodyOriginPose.md) for the current authored pose, [`getKinematicMotion`](getKinematicMotion.md) for the commanded velocities, and [`step`](step.md) for when the queue drains.
+See [`setKinematicOriginTarget`](setKinematicOriginTarget.md) and [`setKinematicTarget`](setKinematicTarget.md) to set the target, [`getBodyOriginPose`](getBodyOriginPose.md) for the current pose, [`getKinematicMotion`](getKinematicMotion.md) for the velocity of the last command, and [`step`](step.md).
 
 [`setKinematicOriginTarget`](setKinematicOriginTarget.md) · [`setKinematicTarget`](setKinematicTarget.md) · [`getBodyOriginPose`](getBodyOriginPose.md) · [`getKinematicMotion`](getKinematicMotion.md) · [`step`](step.md)
 

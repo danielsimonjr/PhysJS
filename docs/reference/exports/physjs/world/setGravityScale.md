@@ -14,7 +14,7 @@
 setGravityScale(world, body, scale)
 ```
 
-`setGravityScale(world, body, scale)` sets a per-body multiplier on the world gravity: every step accelerates a dynamic body by `gravity * scale` in m/s^2, where the store default of 1 uses gravity unchanged; 0 makes the body weightless and a negative scale inverts gravity for that body.
+`setGravityScale(world, body, scale)` sets the factor by which the gravity of the world acts on one body. The default is 1.
 
 ## Import
 
@@ -24,15 +24,12 @@ import { setGravityScale } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The multiplier is dimensionless. A dynamic body with linear velocity `v`, linear damping `c` and gravity `g` moves per step by `v' = (v + (g * scale) * dt) / (1 + c * dt)` exactly; `setDamping` sets `c` separately.
-- The scale reaches every world axis: the acceleration is `a[k] = gravity[k] * scale` in each of the `dims` components, next to the force term `F / m`.
-- The store default is 1. `addBody` leaves the value at 1 unless the descriptor carries `gravityScale`; `setGravityScale` writes the slot directly.
-- The value persists across body-type changes: `setBodyType` clears mass, inertia, velocities, loads and locks but writes nothing to `gravityScale`, so a type that returns to `dynamic` re-integrates with the stored scale.
-- The call wakes a sleeping body (a `wake` event is queued) and resets its sleep timer to zero.
-- The call accepts any live body, including static and kinematic bodies; only dynamic bodies integrate gravity, so the change is inert on non-dynamic types until the body returns to `dynamic`.
-- In Box2D backed worlds a dynamic body with zero inverse mass is inactive: `boxGravity` keeps the configured value beside the world, writes 0 into the field so gravity is skipped, and restores the configured value on refit.
-- The handle is checked before the scale. Throws `TypeError` when `scale` is not a number, and `RangeError` when it is not a finite number (`NaN`, `Infinity`); nothing is written when a check fails. A stale or foreign handle throws `RangeError: body handle N is stale or not from this world`.
-- Related: `setGravity` (sets the world gravity that all scales multiply), `setDamping` (per-body damping coefficients), `setMassProperties` (mass override), `sleepBody` / `isSleeping` (sleep control), `step`.
+- 0 removes the gravity for the body. A negative value makes it rise. The value can be each finite number.
+- The factor does not change the mass, the inertia or the loads.
+- Buoyancy from `applyBuoyancy` uses the gravity of the world without this factor.
+- The factor has an effect on dynamic bodies only.
+- The body wakes. A value that is not finite throws a `RangeError`, and a value that is not a number throws a `TypeError`.
+- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -45,176 +42,113 @@ function setGravityScale(world: World, body: BodyHandle, scale: number): void
 Additional imports for these examples
 
 ```ts
-import { addBody, createWorld, getBodyType, getLinearVelocity, isSleeping, removeBody, setGravity, setGravityScale, setLinearVelocity, sleepBody, step } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, applyForce, createWorld, getLinearVelocity, setGravityScale, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Scale 0.5 halves and scale 2 doubles the gravity acceleration over one step.
+With a factor of 0 the body does not fall.
 
 **In[1]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, -10] });
-const half = addBody(world, { type: 'dynamic', mass: 1 });
-const doubled = addBody(world, { type: 'dynamic', mass: 1, gravityScale: 2 });
-setGravityScale(world, half, 0.5);
-step(world, 0.1);
-console.log(JSON.stringify([getLinearVelocity(world, half), getLinearVelocity(world, doubled)]));
+const body = addBody(world, { type: 'dynamic', mass: 1 });
+setGravityScale(world, body, 0);
+step(world, 1);
+const v = getLinearVelocity(world, body).map((x) => x + 0);
+assert.deepEqual(v, [0, 0]);
+console.log(v);
 ```
 **Out[1]=**
 ```text
-[[0,-0.5],[0,-2]]
-```
-
-A negative scale inverts gravity for the body; scale 0 makes it weightless.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
-const inverted = addBody(world, { type: 'dynamic', mass: 1, gravityScale: -0.5 });
-const still = addBody(world, { type: 'dynamic', mass: 1, gravityScale: 0 });
-step(world, 0.1);
-console.log(JSON.stringify([getLinearVelocity(world, inverted), getLinearVelocity(world, still)]));
-```
-**Out[2]=**
-```text
-[[0,0.5,0],[0,0,0]]
+[0,0]
 ```
 
 ### Scope
 
-The multiplier persists across steps and accumulates with them.
+A factor of -0.5 gives 5 m/s upward after 1 s.
 
-**In[3]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, -10] });
-const quarter = addBody(world, { type: 'dynamic', mass: 1, gravityScale: 0.25 });
-const full = addBody(world, { type: 'dynamic', mass: 1 });
-step(world, 0.1);
-step(world, 0.1);
-console.log(JSON.stringify([getLinearVelocity(world, quarter), getLinearVelocity(world, full)]));
-```
-**Out[3]=**
-```text
-[[0,-0.5],[0,-2]]
-```
-
-Changing the scale mid-flight changes the acceleration from the next step.
-
-**In[4]:=**
+**In[2]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, -10] });
 const body = addBody(world, { type: 'dynamic', mass: 1 });
-setLinearVelocity(world, body, [0, -1]);
-setGravityScale(world, body, 0);
-step(world, 0.5);
-setGravityScale(world, body, -1);
-step(world, 0.5);
-console.log(JSON.stringify(getLinearVelocity(world, body)));
+setGravityScale(world, body, -0.5);
+step(world, 1);
+const v = getLinearVelocity(world, body).map((x) => x + 0);
+assert.deepEqual(v, [0, 5]);
+console.log(v);
 ```
-**Out[4]=**
+**Out[2]=**
 ```text
-[0,4]
+[0,5]
 ```
 
 ### Properties and Relations
 
-`setGravity` changes gravity for every body; the per-body scales on `a` and `b` keep multiplying it independently.
+A factor of 0.25 is equal to a constant upward force of 0.75 of the weight. Both bodies fall at -2.5 m/s after 1 s.
 
-**In[5]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const a = addBody(world, { type: 'dynamic', mass: 1, gravityScale: 0.5 });
-const b = addBody(world, { type: 'dynamic', mass: 1 });
-setGravity(world, [0, -10]);
-step(world, 0.1);
-console.log(JSON.stringify([getLinearVelocity(world, a), getLinearVelocity(world, b)]));
-```
-**Out[5]=**
-```text
-[[0,-0.5],[0,-1]]
-```
-
-The call wakes a sleeping body and resets its sleep timer, but writes no velocity.
-
-**In[6]:=**
+**In[3]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, -10] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-sleepBody(world, body);
-console.log(isSleeping(world, body), JSON.stringify(getLinearVelocity(world, body)));
-setGravityScale(world, body, 0.5);
-console.log(isSleeping(world, body), JSON.stringify(getLinearVelocity(world, body)));
+const scaled = addBody(world, { type: 'dynamic', mass: 2 });
+const lifted = addBody(world, { type: 'dynamic', mass: 2, position: [9, 0] });
+setGravityScale(world, scaled, 0.25);
+applyForce(world, lifted, [0, 0.75 * 2 * 10]);
+step(world, 1);
+const v = [getLinearVelocity(world, scaled)[1], getLinearVelocity(world, lifted)[1]];
+assert.deepEqual(v, [-2.5, -2.5]);
+console.log(v);
 ```
-**Out[6]=**
+**Out[3]=**
 ```text
-true [0,0]
-false [0,0]
+[-2.5,-2.5]
 ```
 
 ### Possible Issues
 
-Non-numbers and non-finite values throw before any value is stored.
+A kinematic body accepts the factor but does not fall. Its velocity stays 0 m/s.
 
-**In[7]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-const attempt = (scale) => {
-  try {
-    setGravityScale(world, body, scale);
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt('2');
-attempt(NaN);
-attempt(Infinity);
-console.log(String(world.bodies.fields.gravityScale[0]));
-setGravityScale(world, body, 0.5);
-console.log(String(world.bodies.fields.gravityScale[0]));
-```
-**Out[7]=**
-```text
-TypeError: gravityScale must be a number; got string
-RangeError: gravityScale must be a finite number; got NaN
-RangeError: gravityScale must be a finite number; got Infinity
-1
-0.5
-```
-
-Static bodies accept the call but never move; a removed body has a stale handle.
-
-**In[8]:=**
+**In[4]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, -10] });
-const s = addBody(world, { type: 'static' });
-setGravityScale(world, s, 3);
-step(world, 0.2);
-console.log(JSON.stringify(getLinearVelocity(world, s)));
-console.log(String(world.bodies.fields.gravityScale[0]));
-console.log(getBodyType(world, s));
-const d = addBody(world, { type: 'dynamic', mass: 1 });
-removeBody(world, d);
-try {
-  setGravityScale(world, d, 1);
-} catch (e) {
-  console.log(e.name);
-}
+const lift = addBody(world, { type: 'kinematic-velocity' });
+setGravityScale(world, lift, 5);
+step(world, 1);
+const v = getLinearVelocity(world, lift);
+assert.deepEqual(v, [0, 0]);
+console.log(v);
 ```
-**Out[8]=**
+**Out[4]=**
 ```text
 [0,0]
-3
-static
-RangeError
+```
+
+A handle carries no world identity. The handle from world `a` removes the gravity of the unrelated first body of world `b`.
+
+**In[5]:=**
+```ts
+const a = createWorld({ dims: 2, gravity: [0, -10] });
+const b = createWorld({ dims: 2, gravity: [0, -10] });
+const fromA = addBody(a, { type: 'dynamic', mass: 1 });
+const other = addBody(b, { type: 'dynamic', mass: 1 });
+setGravityScale(b, fromA, 0);
+step(a, 1);
+step(b, 1);
+const v = [getLinearVelocity(a, fromA)[1], getLinearVelocity(b, other)[1]].map((x) => x + 0);
+assert.deepEqual(v, [-10, 0]);
+console.log(v);
+```
+**Out[5]=**
+```text
+[-10,0]
 ```
 
 ## See Also
 
-See [`setGravity`](setGravity.md) for the world gravity that the scale multiplies, [`setDamping`](setDamping.md) for per-body damping, [`setMassProperties`](setMassProperties.md) for a mass override, and [`step`](step.md) for when the scaled gravity acts.
+See [`setGravity`](setGravity.md) for the world, [`addBody`](addBody.md) for the first value, and [`applyBuoyancy`](../dynamics/applyBuoyancy.md).
 
-[`setGravity`](setGravity.md) · [`setDamping`](setDamping.md) · [`setMassProperties`](setMassProperties.md) · [`step`](step.md)
+[`setGravity`](setGravity.md) · [`addBody`](addBody.md) · [`applyBuoyancy`](../dynamics/applyBuoyancy.md)
 
 ## Reference
 

@@ -14,7 +14,7 @@
 getParentChain(world, segment)
 ```
 
-`getParentChain(world, segment)` returns the handle of the chain that owns the segment collider, or `undefined` when the collider is not live in the world or belongs to no chain.
+`getParentChain(world, segment)` returns the handle of the chain that owns the collider `segment`, or `undefined` when no chain owns it.
 
 ## Import
 
@@ -24,12 +24,10 @@ import { getParentChain } from '@danielsimonjr/physjs';
 
 ## Details
 
-- Ownership is stored per segment collider: the record returned by `getCollider` carries `parentChain`, set to the owning `ChainHandle` when `addChain` (or an edit through `setChainVertices` / `spliceChainVertices`) commits its segments.
-- The result is `undefined` in four cases: the handle is not live in this world (a stale handle after `removeChain`, a removed standalone collider, or a foreign world), the handle is not a collider handle at all, or the collider is a standalone collider added with `addCollider` that belongs to no chain.
-- The lookup is plain map access and validates nothing: any numeric or non-numeric handle yields `undefined` instead of throwing. Use `getChainSegments` or `getChain` when a missing owner must raise an error.
-- A surviving segment keeps its owner under any number of topology edits; `spliceChainVertices` clears the owner of each deleted segment handle, so a handle read after a splice correctly reports `undefined`.
-- Chain segments cannot be detached individually: `removeCollider` refuses a segment with a `parentChain`, and ownership clears only through `removeChain` (all segments at once).
-- Pairs with the inverse lookups: `getChainSegments(handle)` lists the handles of an owner, `getBodyChains(body)` lists the chains of a body, and `getCollider(segment)` returns the full segment record including material and corner state.
+- Use it with the collider handle from a contact, an event or a query to find the chain.
+- The result is `undefined` for a normal collider, and for a handle that names no live collider. The function does not throw.
+- A `segment2d` collider that was attached with `addCollider` or `chain2d` has no parent chain.
+- A collider handle holds no world identity. A handle from another world can name an unrelated collider of `world`.
 
 ### TypeScript signatures
 
@@ -42,153 +40,112 @@ function getParentChain(world: World, segment: ColliderHandle): ChainHandle | un
 Additional imports for these examples
 
 ```ts
-import { addBody, addChain, addCollider, createWorld, getChain, getChainSegments, getCollider, getParentChain, raycast, removeChain, spliceChainVertices } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addChain, addCollider, createWorld, getChainSegments, getParentChain, raycast, removeChain } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Every segment of an attached chain resolves to the chain handle that produced it.
+The first segment belongs to chain 1.
 
 **In[1]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);
-const segments = getChainSegments(world, chain);
-console.log(chain, JSON.stringify(segments));
-console.log(JSON.stringify(segments.map((h) => getParentChain(world, h) === chain)));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const ground = addBody(world, { type: 'static' });
+const chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);
+const [segment] = getChainSegments(world, chain);
+const parent = getParentChain(world, segment);
+assert.equal(parent, chain);
+assert.equal(parent, 1);
+console.log(parent);
 ```
 **Out[1]=**
 ```text
-1 [1,2]
-[true,true]
-```
-
-A standalone collider added beside the chain has no owner, while its chain neighbours do.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);
-const loose = addCollider(world, frame, { shape: { type: 'circle', radius: 0.25 }, density: 1 });
-const segment = getChainSegments(world, chain)[0];
-console.log(getParentChain(world, loose), getParentChain(world, segment));
-```
-**Out[2]=**
-```text
-undefined 1
+1
 ```
 
 ### Scope
 
-The owner lives on the segment record; `getCollider` shows `parentChain` is absent on a standalone collider and set on a chain segment.
+A normal collider has no parent chain.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const body = addBody(world, { type: 'dynamic', position: [0, 1] });
-const chain = addChain(world, body, [[4, 0], [0, 0], [-4, 0]]);
-const loose = addCollider(world, body, { shape: { type: 'circle', radius: 0.25 }, density: 1 });
-const segment = getChainSegments(world, chain)[0];
-console.log(getCollider(world, loose).parentChain, getCollider(world, segment).parentChain);
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const ground = addBody(world, { type: 'static' });
+const chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);
+const h = addCollider(world, ground, { shape: { type: 'circle', radius: 1 }, density: 1 });
+const parent = getParentChain(world, h);
+assert.equal(parent, undefined);
+console.log(parent === undefined);
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-undefined 1
-```
-
-A spliced-out segment loses its owner while the chain keeps the surviving handle.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);
-const segments = getChainSegments(world, chain);
-spliceChainVertices(world, chain, 1, 1);
-console.log(getParentChain(world, segments[1]), JSON.stringify(getChainSegments(world, chain)));
-```
-**Out[4]=**
-```text
-undefined [1]
+true
 ```
 
 ### Properties and Relations
 
-The read-side round trip: a query returns a segment handle, `getParentChain` names its owner, and the owner's segment list contains the handle.
+Find the chain that a ray hits. The ray from `[1, 5]` goes down and hits the chain at 5 m.
 
-**In[5]:=**
+**In[3]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[4, 0], [0, 0], [-4, 0]]);
-const hit = raycast(world, [1, 2], [0, -1]);
-const owner = getParentChain(world, hit.collider);
-console.log(owner === chain, getChainSegments(world, owner).includes(hit.collider));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const ground = addBody(world, { type: 'static' });
+const chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);
+const hit = raycast(world, [1, 5], [0, -1]);
+const parent = getParentChain(world, hit.collider);
+assert.equal(parent, chain);
+assert.ok(Math.abs(hit.distance - 5) < 1e-9);
+console.log(parent === chain, hit.distance.toFixed(6));
 ```
-**Out[5]=**
+**Out[3]=**
 ```text
-true true
-```
-
-Detaching the chain clears the owner of every one of its segments at once; the stale handles still read as `undefined`.
-
-**In[6]:=**
-```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);
-const segments = getChainSegments(world, chain);
-removeChain(world, chain);
-console.log(getChain(world, chain));
-console.log(JSON.stringify(segments.map((h) => getParentChain(world, h) === undefined)));
-```
-**Out[6]=**
-```text
-undefined
-[true,true]
+true 5.000000
 ```
 
 ### Possible Issues
 
-The lookup never throws: stale, foreign and impossible handles all read `undefined`, which a caller must not mistake for an ownerless collider.
+A handle that is not live also gives `undefined`. The result does not show if the collider exists.
 
-**In[7]:=**
+**In[4]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);
-const segment = getChainSegments(world, chain)[0];
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const ground = addBody(world, { type: 'static' });
+const chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);
+const [segment] = getChainSegments(world, chain);
 removeChain(world, chain);
-console.log(getParentChain(world, segment), getParentChain(world, 99), getParentChain(world, -1));
+const parent = getParentChain(world, segment);
+assert.equal(parent, undefined);
+console.log(parent === undefined);
 ```
-**Out[7]=**
+**Out[4]=**
 ```text
-undefined undefined undefined
+true
 ```
 
-Handles are world-scoped: the same numeric value exists in two worlds, and each world answers only for its own colliders.
+A collider handle carries no world identity. The segment handle of world `a` gives the parent of the unrelated collider of world `b`.
 
-**In[8]:=**
+**In[5]:=**
 ```ts
-const a = createWorld({ dims: 2 });
-const b = createWorld({ dims: 2 });
-const frame = addBody(b, { type: 'static' });
-const chain = addChain(b, frame, [[2, 0], [0, 0], [-2, 0]]);
-const segment = getChainSegments(b, chain)[0];
-console.log(getParentChain(a, segment), getParentChain(b, segment));
+const a = createWorld({ dims: 2, gravity: [0, 0] });
+const b = createWorld({ dims: 2, gravity: [0, 0] });
+const ha = addChain(a, addBody(a, { type: 'static' }), [[1, 0], [0, 0]]);
+const hb = addChain(b, addBody(b, { type: 'static' }), [[3, 0], [2, 0], [0, 0]]);
+const [segment] = getChainSegments(a, ha);
+const parent = getParentChain(b, segment);
+assert.equal(parent, hb);
+console.log(parent === hb);
 ```
-**Out[8]=**
+**Out[5]=**
 ```text
-undefined 1
+true
 ```
 
 ## See Also
 
-See [`addChain`](addChain.md) to attach chains, [`getChainSegments`](getChainSegments.md) and [`getBodyChains`](getBodyChains.md) for the inverse lookups, [`getChain`](getChain.md) for the owned record, [`spliceChainVertices`](spliceChainVertices.md) for edits that retire segment handles, and [`removeChain`](removeChain.md) to detach every segment at once.
+See [`getChainSegments`](getChainSegments.md) for the opposite direction, [`getChain`](getChain.md), and [`getParentVoxelGrid`](getParentVoxelGrid.md) for voxel colliders.
 
-[`addChain`](addChain.md) · [`getChain`](getChain.md) · [`getChainSegments`](getChainSegments.md) · [`getBodyChains`](getBodyChains.md) · [`spliceChainVertices`](spliceChainVertices.md) · [`removeChain`](removeChain.md) · [`chain2d`](../collision/chain2d.md)
+[`getChainSegments`](getChainSegments.md) · [`getChain`](getChain.md) · [`getParentVoxelGrid`](getParentVoxelGrid.md)
 
 ## Reference
 

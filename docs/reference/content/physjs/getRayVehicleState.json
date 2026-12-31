@@ -1,73 +1,49 @@
 {
   "usage": "getRayVehicleState(car)",
-  "definition": "`getRayVehicleState(car)` returns a validated, self-contained copy of a ray-vehicle controller state — axes, signed speed (m/s) and every wheel's normalized settings, rolling angle (rad) and carried increment (rad) — without the `chassis` handle.",
+  "definition": "`getRayVehicleState(car)` returns a copy of the settings and the rolling history of a ray vehicle, without the chassis handle.",
   "details": [
-    "The copy holds `upAxis`, `forwardAxis`, `speed` and `wheels`. `controllerConvention` is kept only when the input defines it; a default (`physjs`) controller copies no convention key. Because the `chassis` handle is dropped, a snapshot restores on any chassis with `setRayVehicleState`.",
-    "The argument is an `RayVehicleState`, not necessarily a live controller: any object with `upAxis`, `forwardAxis`, `speed` and `wheels` works, so checkpoints (JSON, YAML, scenarios) read back as well as running controllers.",
-    "Reading validates and re-normalizes everything: the axes must be distinct values of 0, 1, 2 (`RangeError: expected distinct vehicle axes`) and a present convention must be `physjs` or `rapier` (`RangeError: invalid ray vehicle convention`); `speed` must be finite (`RangeError: vehicle speed must be a finite number; got ...`); each `wheels` entry re-runs the full `wheelOptions` rule set — field name checks, `direction` and `axle` normalized to unit length (`RangeError: invalid wheel axes`), `restLength` >= 0, `radius` > 0, the ten coefficients with their defaults — then `rotation` (`wheel rotation`) and `deltaRotation` (`rolling increment`) are checked finite.",
-    "Check order: the `wheels` array itself first (`TypeError: expected ray wheels`), then the axes, then `speed`, then per wheel the settings, `rotation` and finally `deltaRotation`, so the first failing field names the earliest damage. An unknown wheel field throws `TypeError: ray wheel has no field \"...\"`.",
-    "`wheelOptions` fills absent coefficients with the defaults (`maxTravel` 5, `stiffness` 5.88, `compression` 0.83, `relaxation` 0.88, `maxForce` 6000, `frictionSlip` 10.5, `sideStiffness` 1, `steering` 0, `engineForce` 0, `brake` 0) and scales every vector to plain `number[]`, so repeated snapshots always produce the identical canonical form and are equal under JSON comparison after a `setRayVehicleState` round trip.",
-    "`updateRayVehicle` writes the signed chassis speed and each wheel's `rotation` and `deltaRotation` back onto the controller after every step, so later snapshots of one car carry the live rolling history. The complementary writer is `setRayVehicleState`."
+    "The record has `upAxis`, `forwardAxis`, `speed` (m/s), `wheels` and, when it was set, `controllerConvention`. Each wheel has `options`, `rotation` and `deltaRotation` in radians.",
+    "The controller is not part of a world snapshot. Save this record together with `snapshot(world)`.",
+    "The record is plain data, so it can be stored as JSON when all values are finite.",
+    "The copy is independent. A later change of the vehicle does not change it.",
+    "The function checks each value, and throws an error when the vehicle data is not valid.",
+    "The function does not read the world, so the result has no pose and no velocity of the chassis. `speed` is the value from before the last update."
   ],
-  "exampleImports": "import { addBody, createRayVehicle, createWorld, getRayVehicleState, setLinearVelocity, setRayVehicleState, updateRayVehicle } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createRayVehicle, createWorld, getRayVehicleState, setLinearVelocity, setRayVehicleState, setRayVehicleWheel, updateRayVehicle } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Snapshot a controller after creation: default axes, zero speed and the fully normalized wheel settings.",
-      "input": "const world = createWorld({ dims: 3 });\nconst chassis = addBody(world, { type: 'dynamic', mass: 100, inertia: [30, 30, 30] });\nconst wheel = { anchor: [0.15, 0, 0.125], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nconst state = getRayVehicleState(car);\nconsole.log(JSON.stringify([state.upAxis, state.forwardAxis, state.speed, state.wheels.length]));\nconsole.log(JSON.stringify(state));",
-      "output": "[1,0,0,1]\n{\"upAxis\":1,\"forwardAxis\":0,\"speed\":0,\"wheels\":[{\"options\":{\"anchor\":[0.15,0,0.125],\"direction\":[0,-1,0],\"axle\":[-1,0,0],\"restLength\":0.5,\"radius\":0.3,\"maxTravel\":5,\"stiffness\":5.88,\"compression\":0.83,\"relaxation\":0.88,\"maxForce\":6000,\"frictionSlip\":10.5,\"sideStiffness\":1,\"steering\":0,\"engineForce\":0,\"brake\":0},\"rotation\":0,\"deltaRotation\":0}]}",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "The convention key survives only when the controller defines it.",
-      "input": "const world = createWorld({ dims: 3 });\nconst chassis = addBody(world, { type: 'dynamic', mass: 100, inertia: [30, 30, 30] });\nconst other = addBody(world, { type: 'dynamic', mass: 10, inertia: [3, 3, 3] });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 };\nconst strict = createRayVehicle(world, chassis, { controllerConvention: 'rapier', wheels: [wheel] });\nconst plain = createRayVehicle(world, other);\nconsole.log(JSON.stringify(['controllerConvention' in getRayVehicleState(strict), getRayVehicleState(strict).controllerConvention]));\nconsole.log(JSON.stringify(['controllerConvention' in getRayVehicleState(plain)]));",
-      "output": "[true,\"rapier\"]\n[false]",
-      "executed": true
+      "description": "Save a new vehicle. It has 1 wheel at a rolling angle of 0.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nconst state = getRayVehicleState(car);\nconst summary = [state.wheels.length, state.wheels[0].rotation, 'chassis' in state];\nassert.deepEqual(summary, [1, 0, false]);\nconsole.log(summary);",
+      "executed": true,
+      "output": "[1,0,false]"
     },
     {
       "section": "Scope",
-      "description": "The snapshot carries no chassis handle and is decoupled from the controller it came from.",
-      "input": "const world = createWorld({ dims: 3 });\nconst chassis = addBody(world, { type: 'dynamic', mass: 100, inertia: [30, 30, 30] });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nconst snapshot = getRayVehicleState(car);\nsnapshot.speed = -3;\nsnapshot.wheels[0].options.engineForce = 9;\nconsole.log(JSON.stringify([car.speed, car.wheels[0].options.engineForce, 'chassis' in snapshot]));",
-      "output": "[0,0,false]",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "A hand-built checkpoint reads back like a controller snapshot, and the vectors come back canonical.",
-      "input": "const checkpoint = {\n  upAxis: 1,\n  forwardAxis: 2,\n  speed: -4,\n  wheels: [\n    {\n      options: { anchor: [0, 0, 0], direction: [0, -2, 0], axle: [-2, 0, 0], restLength: 0.5, radius: 0.3 },\n      rotation: 0.25,\n      deltaRotation: -0.02,\n    },\n  ],\n};\nconst state = getRayVehicleState(checkpoint);\nconsole.log(JSON.stringify(state.wheels[0].options.direction));\nconsole.log(JSON.stringify([state.upAxis, state.forwardAxis, state.speed, state.wheels[0].rotation, state.wheels[0].deltaRotation]));",
-      "output": "[0,-1,0]\n[1,2,-4,0.25,-0.02]",
-      "executed": true
+      "description": "The state survives JSON.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nconst state = getRayVehicleState(car);\nconst copy = JSON.parse(JSON.stringify(state));\nassert.deepEqual(copy, state);\nassert.equal(copy.wheels[0].options.stiffness, 100);\nconsole.log(copy.wheels[0].options.stiffness);",
+      "executed": true,
+      "output": "100"
     },
     {
       "section": "Properties and Relations",
-      "description": "A snapshot seeds a different controller through setRayVehicleState and survives the round trip unchanged.",
-      "input": "const world = createWorld({ dims: 3 });\nconst chassis = addBody(world, { type: 'dynamic', mass: 100, inertia: [30, 30, 30] });\nconst other = addBody(world, { type: 'dynamic', mass: 10, inertia: [3, 3, 3] });\nconst wheel = { anchor: [0.15, 0, 0.125], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 };\nconst car = createRayVehicle(world, chassis, { forwardAxis: 2, controllerConvention: 'rapier', wheels: [wheel] });\nconst saved = getRayVehicleState(car);\nconst twin = createRayVehicle(world, other);\nsetRayVehicleState(twin, saved);\nconsole.log(JSON.stringify([twin.controllerConvention, twin.upAxis, twin.forwardAxis, twin.wheels.length]));\nconsole.log(JSON.stringify(getRayVehicleState(twin)) === JSON.stringify(saved));",
-      "output": "[\"rapier\",1,2,1]\ntrue",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "updateRayVehicle records the signed chassis speed on the controller, so the next snapshot reads the live value.",
-      "input": "const world = createWorld({ dims: 3 });\nconst chassis = addBody(world, { type: 'dynamic', mass: 100, inertia: [30, 30, 30], position: [0, 5, 0] });\nsetLinearVelocity(world, chassis, [2, 0, 0]);\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nconsole.log(JSON.stringify([getRayVehicleState(car).speed, updateRayVehicle(world, car, 0.02).length, getRayVehicleState(car).speed]));",
-      "output": "[0,1,2]",
-      "executed": true
+      "description": "`setRayVehicleState` restores the record. The engine force returns to 6 N.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nsetRayVehicleWheel(car, 0, { engineForce: 6 });\nconst saved = getRayVehicleState(car);\nsetRayVehicleWheel(car, 0, { engineForce: 0 });\nsetRayVehicleState(car, saved);\nconst { engineForce } = car.wheels[0].options;\nassert.equal(engineForce, 6);\nconsole.log(engineForce);",
+      "executed": true,
+      "output": "6"
     },
     {
       "section": "Possible Issues",
-      "description": "Every read re-validates, so corrupt speeds, axes, conventions, wheel lists and rolling angles throw instead of producing a bad checkpoint.",
-      "input": "const attempt = (fn) => {\n  try {\n    fn();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nconst world = createWorld({ dims: 3 });\nconst chassis = addBody(world, { type: 'dynamic', mass: 100, inertia: [30, 30, 30] });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nattempt(() => getRayVehicleState({ ...car, speed: NaN }));\nattempt(() => getRayVehicleState({ ...car, upAxis: 2, forwardAxis: 2 }));\nattempt(() => getRayVehicleState({ ...car, controllerConvention: 'bad' }));\nattempt(() => getRayVehicleState({ ...car, wheels: true }));\nattempt(() => getRayVehicleState({ ...car, wheels: [{ options: car.wheels[0].options, rotation: NaN, deltaRotation: 0 }] }));",
-      "output": "RangeError: vehicle speed must be a finite number; got NaN\nRangeError: expected distinct vehicle axes\nRangeError: invalid ray vehicle convention\nTypeError: expected ray wheels\nRangeError: wheel rotation must be a finite number; got NaN",
-      "executed": true
-    },
-    {
-      "section": "Possible Issues",
-      "description": "A planted wheel field with an unknown name fails on readback even if the value itself is harmless.",
-      "input": "const attempt = (fn) => {\n  try {\n    fn();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 };\nconst planted = {\n  upAxis: 1,\n  forwardAxis: 0,\n  speed: 0,\n  wheels: [{ options: { ...wheel, drive: 4 }, rotation: 0, deltaRotation: 0 }],\n};\nattempt(() => getRayVehicleState(planted));",
-      "output": "TypeError: ray wheel has no field \"drive\"; known fields: anchor, direction, axle, restLength, radius, maxTravel, stiffness, compression, relaxation, maxForce, frictionSlip, sideStiffness, steering, engineForce, brake",
-      "executed": true
+      "description": "`speed` is the speed before the last update, not the current speed. The chassis moves at 2 m/s, and the value is 0 until an update.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst road = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, road, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', position: [0, 1, 0] });\naddCollider(world, chassis, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst wheel = { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [0, 0, 1], restLength: 0.8, radius: 0.3, stiffness: 100 };\nconst car = createRayVehicle(world, chassis, { wheels: [wheel] });\nsetLinearVelocity(world, chassis, [2, 0, 0]);\nconst before = getRayVehicleState(car).speed;\nupdateRayVehicle(world, car, 1 / 60);\nconst after = getRayVehicleState(car).speed;\nassert.deepEqual([before, after], [0, 2]);\nconsole.log(before, after);",
+      "executed": true,
+      "output": "0 2"
     }
   ],
-  "seeAlsoText": "See [`createRayVehicle`](createRayVehicle.md) for the controller these states belong to, [`setRayVehicleState`](setRayVehicleState.md) for restoring a snapshot on an existing chassis, [`addRayVehicleWheel`](addRayVehicleWheel.md) and [`setRayVehicleWheel`](setRayVehicleWheel.md) for per-wheel edits, and [`updateRayVehicle`](updateRayVehicle.md) for the step that refreshes `speed` and the rolling angles before a read.",
-  "seeAlso": ["createRayVehicle", "setRayVehicleState", "addRayVehicleWheel", "setRayVehicleWheel", "updateRayVehicle"]
+  "seeAlsoText": "See [`setRayVehicleState`](setRayVehicleState.md) to restore the record, [`snapshot`](snapshot.md) for the world, and [`createRayVehicle`](createRayVehicle.md).",
+  "seeAlso": [
+    "setRayVehicleState",
+    "snapshot",
+    "createRayVehicle"
+  ]
 }

@@ -14,7 +14,7 @@
 applyDrag(world, body, point, flow, density, area, coefficient)
 ```
 
-`applyDrag(world, body, point, flow, density, area, coefficient)` applies the quadratic fluid drag `F = 0.5 * rho * A * Cd * |v| * v` in newtons (N) at the world point `point`, where `v = flow - velocityAtPoint(world, body, point)` is the relative velocity of the fluid flow `flow` past the body surface at that point, `rho` in kg/m^3, `A` in m^2 and `Cd` the dimensionless drag coefficient.
+`applyDrag(world, body, point, flow, density, area, coefficient)` adds a quadratic drag force at the world point `point` for one step: `0.5 density area coefficient |u| u`, where `u = flow - velocity of the body at point`.
 
 ## Import
 
@@ -24,14 +24,14 @@ import { applyDrag } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The force points along the relative velocity `v = flow - v_point`, not against it: a body moving faster than the flow is pushed back, and a body at rest in a flow is pushed along with the flow. The magnitude `|F| = 0.5 * rho * A * Cd * |v|^2` N uses the speed squared, so at `density = 2`, `area = 1`, `coefficient = 1` the force equals `|v| * v`.
-- The relative velocity is `velocityAtPoint(world, body, point)` minus nothing: it is `flow - (v + omega x r)` with `r = point - centre of mass`. At the centre of mass only the linear velocity enters, but at an offset point the rotational contribution `omega x r` enters too, so drag on a spinning body acts against the actual surface-point velocity.
-- The load is applied through `applyForceAtPoint`, so it also adds the moment `tau = r x F` in N m. In a 2-D world `point` is `[x, y]` and only the z component of the moment acts; in a 3-D world `point` is `[x, y, z]` in world coordinates.
-- `density`, `area` and `coefficient` are checked first: each must be a finite number and at least zero, else `RangeError: invalid drag parameters`. Zero values are accepted and add no force; negative values are rejected even though the formula would fold the sign into the direction.
-- After that `flow` and `point` are validated like any world vector input (`TypeError` for the wrong shape or length, `RangeError` for a non-finite component), a stale or foreign body handle throws `RangeError: body handle ... is stale or not from this world`, and a non-finite `r x F` throws `RangeError: torque overflow`.
-- The force goes into the one-step accumulator: `step` applies it once and resets it, and adding a load wakes a sleeping body. A steady flow field needs a call every step, and the direction is computed from the velocity at call time only — it is not updated during the step.
-- Static and kinematic bodies accept the call but their motion is unaffected. Use `setPersistentLoad` for a load written every step automatically.
-- There is no linear (low-Reynolds) term and no submersion or flow-field detection: the caller supplies the flow velocity at the surface point. Together with `applyBuoyancy` this gives the standard fluid pair, hydrostatic lift plus quadratic drag.
+- `flow` is the world velocity of the fluid in m/s. `density` is in kg/m^3, `area` is in m^2 and `coefficient` has no unit. The force is in N.
+- The force has the direction of the relative flow `u`, so it opposes the motion of the body through the fluid. It is zero when the point moves with the fluid.
+- The velocity of the body at `point` includes the spin. The force acts at `point`, so it also gives a moment about the centre of mass.
+- The force is computed once, from the velocities at the call. Call the function before each step. A large time step can change the sign of the relative velocity, because the force is explicit.
+- `point` and `flow` have 3 components in a 3-D world and 2 components in a 2-D world.
+- Calls add to other loads. Only a dynamic body responds, and a sleeping body wakes. A disabled body keeps the load, and the first step after the body is enabled applies it.
+- A `density`, `area` or `coefficient` that is negative or not finite throws a `RangeError` (`invalid drag parameters`).
+- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -44,177 +44,127 @@ function applyDrag(world: World, body: BodyHandle, point: NumericInput, flow: Nu
 Additional imports for these examples
 
 ```ts
-import { addBody, applyDrag, applyForceAtPoint, applyAngularImpulse, applyImpulse, createWorld, getLinearVelocity, step, velocityAtPoint } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, applyDrag, createWorld, getAngularVelocity, getLinearVelocity, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-A body at rest in a horizontal flow: 4 N along the flow, dv = 0.4 m/s in 0.1 s.
+A body moves at 10 m/s in still air. The drag is 0.5 * 1 * 0.2 * 1 * 100 = 10 N, so a step of 0.1 s on 1 kg reduces the speed to 9 m/s.
 
 **In[1]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-applyDrag(world, body, [0, 0], [2, 0], 2, 1, 1);
+const body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [10, 0] });
+applyDrag(world, body, [0, 0], [0, 0], 1, 0.2, 1);
 step(world, 0.1);
-console.log(JSON.stringify(getLinearVelocity(world, body)));
+const v = getLinearVelocity(world, body);
+assert.ok(Math.abs(v[0] - 9) < 1e-12 && Math.abs(v[1]) < 1e-12);
+console.log(v[0].toFixed(6));
 ```
 **Out[1]=**
 ```text
-[0.4,0]
-```
-
-In a 3-D world a drag point offset in y adds a moment about the z axis.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });
-applyDrag(world, body, [0, 1, 0], [2, 0, 0], 2, 1, 1);
-const { force, torque } = world.bodies.fields;
-console.log(JSON.stringify([Array.from(force.slice(0, 3)), Array.from(torque.slice(0, 3))]));
-```
-**Out[2]=**
-```text
-[[4,0,0],[0,0,-4]]
+9.000000
 ```
 
 ### Scope
 
-The force points from the body toward the flow: the resting body accelerates, the faster body decelerates.
+Wind of 4 m/s pushes a body that is at rest. The force is 0.5 * 2 * 1 * 1 * 16 = 16 N, so 1 s on 16 kg gives 1 m/s.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const a = addBody(world, { type: 'dynamic', mass: 1 });
-const b = addBody(world, { type: 'dynamic', mass: 1 });
-applyImpulse(world, b, [4, 0]);
-applyDrag(world, a, [0, 0], [2, 0], 2, 1, 1);
-applyDrag(world, b, [0, 0], [2, 0], 2, 1, 1);
-step(world, 0.125);
-console.log(JSON.stringify([getLinearVelocity(world, a), getLinearVelocity(world, b)]));
+const body = addBody(world, { type: 'dynamic', mass: 16 });
+applyDrag(world, body, [0, 0], [4, 0], 2, 1, 1);
+step(world, 1);
+const v = getLinearVelocity(world, body);
+assert.deepEqual(v, [1, 0]);
+console.log(v);
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-[[0.5,0],[3.5,0]]
-```
-
-Without a flow the drag brakes a moving body, and the braking force falls with the speed squared: force 16, 4, 2.25 N on the three steps.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-applyImpulse(world, body, [4, 0]);
-const speeds = [getLinearVelocity(world, body)[0]];
-for (let i = 0; i < 3; i++) {
-  applyDrag(world, body, [0, 0], [0, 0], 2, 1, 1);
-  step(world, 0.125);
-  speeds.push(getLinearVelocity(world, body)[0]);
-}
-console.log(JSON.stringify(speeds));
-```
-**Out[4]=**
-```text
-[4,2,1.5,1.21875]
+[1,0]
 ```
 
 ### Properties and Relations
 
-applyDrag is exactly an applyForceAtPoint with force 0.5 * rho * A * Cd * |v| * v, v = flow - velocityAtPoint.
+Drag at a point off the centre turns the body. The force of 0.5 N at an arm of 2 m gives a moment of -1 N m.
 
-**In[5]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const setup = () => {
-  const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1], position: [1, -2] });
-  applyImpulse(world, body, [1, 0.5]);
-  return body;
-};
-const a = setup();
-const b = setup();
-applyDrag(world, a, [3, -2], [0, 0], 2, 1, 1);
-const v = velocityAtPoint(world, b, [3, -2]);
-const rel = [0 - v[0], 0 - v[1]];
-const speed = Math.hypot(rel[0], rel[1]);
-applyForceAtPoint(world, b, [rel[0] * speed, rel[1] * speed], [3, -2]);
-const { force, torque } = world.bodies.fields;
-const round = (x) => Math.round(x * 1e12) / 1e12;
-console.log(JSON.stringify([
-  round(force[0]) === round(force[3]),
-  round(force[1]) === round(force[4]),
-  round(torque[2]) === round(torque[5]),
-]));
-```
-**Out[5]=**
-```text
-[true,true,true]
-```
-
-A spinning body at rest linearly: the drag point moves with omega x r, so the force and its moment oppose the spin.
-
-**In[6]:=**
+**In[3]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });
-applyAngularImpulse(world, body, [2]);
-applyDrag(world, body, [0, 1], [0, 0], 2, 1, 1);
-const { force, torque } = world.bodies.fields;
-console.log(JSON.stringify([Array.from(force.slice(0, 2)), getLinearVelocity(world, body), torque[2]]));
+applyDrag(world, body, [0, 2], [1, 0], 1, 1, 1);
+step(world, 1);
+const w = getAngularVelocity(world, body);
+assert.deepEqual(w, [-1]);
+console.log(w);
 ```
-**Out[6]=**
+**Out[3]=**
 ```text
-[[4,0],[0,0],-4]
+[-1]
+```
+
+The drag is zero when the body moves with the fluid. The speed stays 3 m/s.
+
+**In[4]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [3, 0] });
+applyDrag(world, body, [0, 0], [3, 0], 1000, 1, 1);
+step(world, 0.1);
+const v = getLinearVelocity(world, body);
+assert.deepEqual(v, [3, 0]);
+console.log(v);
+```
+**Out[4]=**
+```text
+[3,0]
 ```
 
 ### Possible Issues
 
-A negative or non-finite density, area or coefficient is rejected before any load is written.
+The force is explicit. With a long step, the velocity changes sign: 10 m/s becomes -40 m/s.
 
-**In[7]:=**
+**In[5]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-const attempt = (density, area, coefficient) => {
-  try {
-    applyDrag(world, body, [0, 0], [2, 0], density, area, coefficient);
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-attempt(-1, 1, 1);
-attempt(2, NaN, 1);
-attempt(2, 1, Infinity);
+const body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [10, 0] });
+applyDrag(world, body, [0, 0], [0, 0], 1, 1, 1);
+step(world, 1);
+const v = getLinearVelocity(world, body);
+assert.deepEqual(v, [-40, 0]);
+console.log(v);
 ```
-**Out[7]=**
+**Out[5]=**
 ```text
-RangeError: invalid drag parameters
-RangeError: invalid drag parameters
-RangeError: invalid drag parameters
+[-40,0]
 ```
 
-A density of zero adds no force, and a static body does not respond to the load.
+A handle carries no world identity. A handle from world `a` applies drag to the unrelated first body of world `b`, which slows from 2 m/s to 0 m/s.
 
-**In[8]:=**
+**In[6]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const s = addBody(world, { type: 'static' });
-const w = addBody(world, { type: 'dynamic', mass: 1 });
-applyDrag(world, s, [0, 0], [2, 0], 2, 1, 1);
-applyDrag(world, w, [0, 0], [2, 0], 0, 1, 1);
-step(world, 0.1);
-console.log(JSON.stringify([getLinearVelocity(world, s), getLinearVelocity(world, w)]));
+const a = createWorld({ dims: 2, gravity: [0, 0] });
+const b = createWorld({ dims: 2, gravity: [0, 0] });
+const fromA = addBody(a, { type: 'dynamic', mass: 1 });
+const other = addBody(b, { type: 'dynamic', mass: 1, linearVelocity: [2, 0] });
+applyDrag(b, fromA, [0, 0], [0, 0], 1, 1, 1);
+step(b, 1);
+const v = getLinearVelocity(b, other);
+assert.deepEqual(v, [0, 0]);
+console.log(v);
 ```
-**Out[8]=**
+**Out[6]=**
 ```text
-[[0,0],[0,0]]
+[0,0]
 ```
 
 ## See Also
 
-See [`applyForceAtPoint`](applyForceAtPoint.md) for the load path this function uses, [`velocityAtPoint`](velocityAtPoint.md) for the point velocity that enters the relative velocity, [`applyBuoyancy`](applyBuoyancy.md) for the hydrostatic lift that pairs with quadratic drag in a fluid, and [`setPersistentLoad`](setPersistentLoad.md) for a load that survives steps.
+See [`velocityAtPoint`](velocityAtPoint.md) for the velocity in the formula, [`applyForceAtPoint`](applyForceAtPoint.md) for the load, [`applyBuoyancy`](applyBuoyancy.md) for the hydrostatic force, and [`setDamping`](../world/setDamping.md) for linear damping.
 
-[`applyForceAtPoint`](applyForceAtPoint.md) · [`velocityAtPoint`](velocityAtPoint.md) · [`applyBuoyancy`](applyBuoyancy.md) · [`setPersistentLoad`](setPersistentLoad.md)
+[`velocityAtPoint`](velocityAtPoint.md) · [`applyForceAtPoint`](applyForceAtPoint.md) · [`applyBuoyancy`](applyBuoyancy.md) · [`setDamping`](../world/setDamping.md)
 
 ## Reference
 

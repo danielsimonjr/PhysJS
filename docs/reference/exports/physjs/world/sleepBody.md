@@ -14,7 +14,7 @@
 sleepBody(world, body)
 ```
 
-`sleepBody(world, body)` puts the dynamic body `body` names to sleep immediately: it zeroes the body's velocities and load accumulators, marks the body asleep so `step` skips it, and queues a `sleep` event.
+`sleepBody(world, body)` puts a dynamic body to sleep. The step then skips the body until it wakes.
 
 ## Import
 
@@ -24,13 +24,13 @@ import { sleepBody } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The call accepts only a dynamic body. A static, `kinematic-position` or `kinematic-velocity` body is left untouched and queues no event: the early return runs before the zeroing loop, so a checksum comparison is unchanged. The same silent return applies to a body that is already asleep, so a repeated call queues no second `sleep` event.
-- The handle is resolved through `requireSlot` before the type check, so a removed or foreign handle throws `RangeError: body handle <n> is stale or not from this world` - the check runs first for every argument.
-- Sleeping is immediate and uncoupled from the solver's sleep options: `sleepLinearSpeed` (m/s), `sleepAngularSpeed` (rad/s) and `sleepTime` (s) govern only the automatic `updateSleep` pass of `step`, and `canSleep: false` blocks only that pass. `sleepBody` runs no matter what those options say, so a body set with `setBodySolverOptions(world, body, { canSleep: false })` can still be put to sleep by hand.
-- After the call `step` skips the body: the native integrator and the WASM stepper both leave its pose frozen, and the solver treats it as immovable. Contact detection still finds its manifolds, so contact pairs stay cached while the body sleeps.
-- Waking clears the flag, resets the sleep timer to 0 and queues a `wake` event. The event fires only on the sleeping -> awake transition: `wakeSlot` returns before `emit` when the body is already awake, so a load on an awake body resets the sleep timer but queues no event. Waking comes from `wakeBody`, from any setter or load that touches the body (`applyImpulse`, `applyAngularImpulse`, `applyForce`, `applyTorque`, `setDamping`, `setGravityScale`, `setGravity` with its `wake` argument at its default `true`, `setAxisLocks`, `setMassProperties`, `setBodyType`, `setBodySolverOptions`), from collider edits that touch its manifolds, and during `step` from contact with an awake moving body or a moving kinematic body, including a wave along a jointed stack in one step.
-- The call also zeroes the force (N) and torque (N m, one component about +z in a 2D world) accumulators, so a load queued between steps is discarded if `sleepBody` runs before the next `step`.
-- Related: `wakeBody` reverses the state and emits `wake`, `isSleeping` reads the flag, `setBodySolverOptions` sets the automatic-sleep thresholds and `canSleep` used by `step`'s own `updateSleep` pass, and `step` skips the sleeper while it sleeps.
+- The call sets both velocities and the waiting one-step force and torque to zero.
+- A `sleep` event is queued.
+- A sleeping body still has contacts and is found by queries.
+- The body wakes when a setter, a load or an impulse changes it, or when a moving body touches it.
+- The call does nothing on a body that is not dynamic, and on a body that is already asleep.
+- A persistent load stays. It acts after the body wakes.
+- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -43,162 +43,107 @@ function sleepBody(world: World, body: BodyHandle): void
 Additional imports for these examples
 
 ```ts
-import { addBody, addCollider, applyForce, applyImpulse, createWorld, drainEvents, getAngularVelocity, getLinearVelocity, getPosition, isSleeping, removeBody, setBodySolverOptions, sleepBody, step, wakeBody } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, createWorld, drainEvents, getLinearVelocity, getPosition, isSleeping, sleepBody, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Sleep a moving body: the velocities are zeroed, the body reports asleep, and one `sleep` event is queued. The queue drains and clears, so the readout shows the whole queue.
+A sleeping body stops. The speed is 0 m/s.
 
 **In[1]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 2, linearVelocity: [3, 0], angularVelocity: [1] });
-console.log(isSleeping(world, body));
+const body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [3, 0] });
 sleepBody(world, body);
-console.log(JSON.stringify({ sleeping: isSleeping(world, body), linear: getLinearVelocity(world, body), angular: getAngularVelocity(world, body), events: drainEvents(world).map((e) => e.type) }));
+const result = { asleep: isSleeping(world, body), v: getLinearVelocity(world, body)[0] };
+assert.deepEqual(result, { asleep: true, v: 0 });
+console.log(result);
 ```
 **Out[1]=**
 ```text
-false
-{"sleeping":true,"linear":[0,0],"angular":[0],"events":["sleep"]}
-```
-
-A sleeping body is frozen: two steps under gravity leave its pose and velocity exactly at the values the call found. An awake body under 10 m/s^2 gravity starts a 1 m/s fall at the first step.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, -10] });
-const body = addBody(world, { type: 'dynamic', position: [0, 5] });
-addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
-sleepBody(world, body);
-step(world, 0.1);
-step(world, 0.1);
-console.log(JSON.stringify({ sleeping: isSleeping(world, body), position: getPosition(world, body), velocity: getLinearVelocity(world, body) }));
-```
-**Out[2]=**
-```text
-{"sleeping":true,"position":[0,5],"velocity":[0,0]}
+{"asleep":true,"v":0}
 ```
 
 ### Scope
 
-Only dynamic bodies sleep: a static ground and a moving `kinematic-velocity` body return without action and queue no event.
+Gravity does not move a sleeping body. The height stays 5 m.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const ground = addBody(world, { type: 'static' });
-addCollider(world, ground, { shape: { type: 'circle', radius: 2 }, density: 1 });
-const mover = addBody(world, { type: 'kinematic-velocity', linearVelocity: [1, 0] });
-sleepBody(world, ground);
-sleepBody(world, mover);
-console.log(JSON.stringify({ ground: isSleeping(world, ground), mover: isSleeping(world, mover), events: drainEvents(world).length }));
-```
-**Out[3]=**
-```text
-{"ground":false,"mover":false,"events":0}
-```
-
-The call overrides the solver options: a resting body with `canSleep: false` stays awake through a 1 s step, and `sleepBody` still sleeps it at once.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-setBodySolverOptions(world, body, { canSleep: false });
-step(world, 1);
-console.log(isSleeping(world, body));
+const world = createWorld({ dims: 2, gravity: [0, -10] });
+const body = addBody(world, { type: 'dynamic', mass: 1, position: [0, 5] });
 sleepBody(world, body);
-console.log(isSleeping(world, body));
+step(world, 1);
+const y = getPosition(world, body)[1];
+assert.equal(y, 5);
+console.log(y);
 ```
-**Out[4]=**
+**Out[2]=**
 ```text
-false
-true
+5
 ```
 
 ### Properties and Relations
 
-`sleepBody` pairs with `wakeBody`: a repeated call on an already-asleep body queues no second `sleep` event, and waking clears the flag and queues exactly one `wake` event.
+The call queues 1 `sleep` event, and a second call queues no more.
 
-**In[5]:=**
+**In[3]:=**
 ```ts
-const world = createWorld({ dims: 2 });
+const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', mass: 1 });
 sleepBody(world, body);
 sleepBody(world, body);
-console.log(JSON.stringify({ sleeping: isSleeping(world, body), events: drainEvents(world).map((e) => e.type) }));
-wakeBody(world, body);
-console.log(JSON.stringify({ sleeping: isSleeping(world, body), events: drainEvents(world).map((e) => e.type) }));
+const count = drainEvents(world).filter((e) => e.type === 'sleep').length;
+assert.equal(count, 1);
+console.log(count);
 ```
-**Out[5]=**
+**Out[3]=**
 ```text
-{"sleeping":true,"events":["sleep"]}
-{"sleeping":false,"events":["wake"]}
-```
-
-A load or impulse wakes the body as a side effect. An impulse of 1 N s on a 2 kg body starts 0.5 m/s (velocity change J/m), and the event queue records `sleep` then `wake`. A later `applyForce` resets the sleep timer but queues no event, because `wake` fires only on the sleeping -> awake transition.
-
-**In[6]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 2 });
-sleepBody(world, body);
-applyImpulse(world, body, [1, 0]);
-console.log(JSON.stringify({ sleeping: isSleeping(world, body), velocity: getLinearVelocity(world, body), events: drainEvents(world).map((e) => e.type) }));
-applyForce(world, body, [4, 0]);
-console.log(JSON.stringify(drainEvents(world).map((e) => e.type)));
-```
-**Out[6]=**
-```text
-{"sleeping":false,"velocity":[0.5,0],"events":["sleep","wake"]}
-[]
+1
 ```
 
 ### Possible Issues
 
-Loads queued between steps are discarded: `applyForce` wakes the body and queues 10 N, but the follow-up `sleepBody` zeroes the force accumulator before any step applies it, so the velocity stays at rest.
+A kinematic body does not sleep. The call has no effect, and the body moves on at 1 m/s.
 
-**In[7]:=**
+**In[4]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-sleepBody(world, body);
-drainEvents(world);
-applyForce(world, body, [10, 0]);
-sleepBody(world, body);
-step(world, 0.1);
-console.log(JSON.stringify({ sleeping: isSleeping(world, body), velocity: getLinearVelocity(world, body), events: drainEvents(world).map((e) => e.type) }));
+const lift = addBody(world, { type: 'kinematic-velocity', linearVelocity: [1, 0] });
+sleepBody(world, lift);
+const result = { asleep: isSleeping(world, lift), v: getLinearVelocity(world, lift)[0] };
+assert.deepEqual(result, { asleep: false, v: 1 });
+console.log(result);
 ```
-**Out[7]=**
+**Out[4]=**
 ```text
-{"sleeping":true,"velocity":[0,0],"events":["wake","sleep"]}
+{"asleep":false,"v":1}
 ```
 
-The handle is verified through `requireSlot` first, so a removed body throws the stale-handle error of `requireSlot`.
+A handle carries no world identity. The handle from world `a` puts the unrelated first body of world `b` to sleep.
 
-**In[8]:=**
+**In[5]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-removeBody(world, body);
-try {
-  sleepBody(world, body);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
+const a = createWorld({ dims: 2, gravity: [0, 0] });
+const b = createWorld({ dims: 2, gravity: [0, 0] });
+const fromA = addBody(a, { type: 'dynamic', mass: 1 });
+const other = addBody(b, { type: 'dynamic', mass: 1 });
+sleepBody(b, fromA);
+const states = [isSleeping(a, fromA), isSleeping(b, other)];
+assert.deepEqual(states, [false, true]);
+console.log(states);
 ```
-**Out[8]=**
+**Out[5]=**
 ```text
-RangeError: body handle 0 is stale or not from this world
+[false,true]
 ```
 
 ## See Also
 
-See [`wakeBody`](wakeBody.md) for the explicit wake that clears the flag and emits `wake`, [`isSleeping`](isSleeping.md) for the flag read, [`setBodySolverOptions`](setBodySolverOptions.md) for the automatic-sleep thresholds and `canSleep` that `sleepBody` overrides, [`applyImpulse`](applyImpulse.md) and [`applyForce`](applyForce.md) for the loads that wake a sleeper as a side effect, and [`step`](step.md) for the pass that skips the sleeper.
+See [`wakeBody`](../dynamics/wakeBody.md), [`isSleeping`](../dynamics/isSleeping.md), [`setBodySolverOptions`](setBodySolverOptions.md) for the sleep limits, and [`setBodyEnabled`](setBodyEnabled.md) to pause a body.
 
-[`wakeBody`](../dynamics/wakeBody.md) · [`isSleeping`](../dynamics/isSleeping.md) · [`setBodySolverOptions`](setBodySolverOptions.md) · [`applyImpulse`](../dynamics/applyImpulse.md) · [`applyForce`](../dynamics/applyForce.md) · [`step`](step.md)
+[`wakeBody`](../dynamics/wakeBody.md) · [`isSleeping`](../dynamics/isSleeping.md) · [`setBodySolverOptions`](setBodySolverOptions.md) · [`setBodyEnabled`](setBodyEnabled.md)
 
 ## Reference
 

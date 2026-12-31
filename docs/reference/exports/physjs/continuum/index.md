@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | [`AdaptiveMethod`](AdaptiveMethod.md) | type | Integration method for an adaptive step. |
 | [`AdaptiveModel`](AdaptiveModel.md) | type | Model that supports adaptive time steps. |
-| [`AdaptiveStepError`](AdaptiveStepError.md) | class | `new AdaptiveStepError(report, cause?)` records a failed adaptive integration: `stepAdaptive` throws it when error control cannot cover the  |
+| [`AdaptiveStepError`](AdaptiveStepError.md) | class | `new AdaptiveStepError(report, cause?)` is the error that `stepAdaptive` throws when it cannot cover the time interval within its limits. It |
 | [`AdaptiveStepOptions`](AdaptiveStepOptions.md) | interface | Error and step controls for adaptive integration. |
 | [`AdaptiveStepReport`](AdaptiveStepReport.md) | interface | Outcome of an adaptive integration step. |
 | [`addSoftBody`](addSoftBody.md) | function | Validate the complete lattice before inserting any particle into the world. |
@@ -104,7 +104,7 @@
 | [`AncfShellCouplingReport`](AncfShellCouplingReport.md) | interface | *Unverified: no doc comment* |
 | [`AncfShellElement`](AncfShellElement.md) | interface | *Unverified: no doc comment* |
 | [`AncfShellGeometry`](AncfShellGeometry.md) | type | *Unverified: no doc comment* |
-| [`AncfShellImpactError`](AncfShellImpactError.md) | class | RangeError subclass thrown when adaptive ANCF shell impact subdivision cannot complete an interval, leaving both coupled systems at their or |
+| [`AncfShellImpactError`](AncfShellImpactError.md) | class | `new AncfShellImpactError(reason, accepted, rejected, elapsed, cause?)` is the error that `stepAdaptiveCoupledAncfShell` throws when it cann |
 | [`AncfShellImpactEvent`](AncfShellImpactEvent.md) | interface | *Unverified: no doc comment* |
 | [`AncfShellImpactOptions`](AncfShellImpactOptions.md) | interface | Fixed-step coupling settings plus bounds for adaptive impact localization. |
 | [`AncfShellImpactReport`](AncfShellImpactReport.md) | interface | *Unverified: no doc comment* |
@@ -223,7 +223,7 @@
 | [`createStructure`](createStructure.md) | function | Assemble the small-strain dense stiffness matrix and inertia once. |
 | [`createThermal`](createThermal.md) | function | Assemble dense capacity and conductance matrices. |
 | [`createTriangleShell`](createTriangleShell.md) | function | Build a dense rotation-free triangular shell. |
-| [`createWagnerFrame`](createWagnerFrame.md) | function | *Unverified: no doc comment* |
+| [`createWagnerFrame`](createWagnerFrame.md) | function | `createWagnerFrame(options)` creates a beam frame that includes warping of the sections and the coupling between twist and axial stretch (th |
 | [`createWarpingFrame`](createWarpingFrame.md) | function | *Unverified: no doc comment* |
 | [`createWasmSoftStepper`](createWasmSoftStepper.md) | function | Compile the AssemblyScript integrator once and reuse it for coupled steps. |
 | [`createWebGPUCoupledFluidStepper`](createWebGPUCoupledFluidStepper.md) | function | Compile an asynchronous two-way SPH stepper. The device computes marker reactions and fluid motion, the supplied synchronous stepper advance |

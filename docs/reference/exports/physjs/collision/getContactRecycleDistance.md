@@ -14,7 +14,7 @@
 getContactRecycleDistance(world)
 ```
 
-`getContactRecycleDistance(world)` returns the world's cached-contact transport threshold in metres, the value `setContactRecycleDistance` wrote, or 0 when recycling is off.
+`getContactRecycleDistance(world)` returns the effective threshold, in metres, for the reuse of a cached contact after a pair moves. It returns 0 when no moving pair can reuse a contact.
 
 ## Import
 
@@ -24,13 +24,13 @@ import { getContactRecycleDistance } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The threshold is the maximum relative pose change, in metres, within which a cached contact manifold may be transported between steps without a fresh narrowphase search. A positive value enables moving-pair recycling; 0 disables it.
-- A fresh world returns 0: `SOLVER_DEFAULTS` has no `contactRecycleDistance`, so recycling is off unless it is set through `createWorld({ solver: { contactRecycleDistance } })` or `setContactRecycleDistance`.
-- The return value reads `world.solver.options` fresh on every call: 0 when `recycleContacts` is explicitly `false`, otherwise the stored `contactRecycleDistance` or 0 when absent.
-- The internal flag `solver.options.recycleContacts` is written only by `setContactRecycleDistance`, as `distance > 0`; `createWorld` stores the distance without the flag, so reading the flag there gives `undefined` and the getter still reports the stored distance.
-- Zero with `recycleContacts` explicitly `true` is meaningful: recycling stays enabled but only exact pose matches survive the transport test, in which only common rigid motion cancels.
-- The getter never validates and never throws. Every invalid input is rejected before a value can be stored: `setContactRecycleDistance` and `createWorld` raise a `TypeError` for a non-number and a `RangeError: ... must be a finite number >= 0` for a negative, `Infinity` or `NaN` distance.
-- Per-body opt-outs through `setBodyContactRecycling` are an independent permission layer and do not change this global threshold.
+- The threshold is the maximum relative motion, in metres, for which a step may transport a cached contact manifold to the new poses instead of running a fresh narrowphase search. It is a necessary condition, not a sufficient one: a relative turn, a sideways slip, a grazing depth, a sensor or a one-sided collider also forces a fresh search.
+- A fresh world returns 0, because `SOLVER_DEFAULTS` has no `contactRecycleDistance`. Set a distance through `createWorld({ solver: { contactRecycleDistance } })` or `setContactRecycleDistance`.
+- The function reads `world.solver.options` on every call: it returns 0 when `recycleContacts` is explicitly `false`, otherwise the stored `contactRecycleDistance`, or 0 when that option is absent.
+- Two writers control the flag `recycleContacts`. `createWorld` stores it only when the `solver` option contains it. `setContactRecycleDistance` always writes it as `distance > 0`. When the flag is absent, a step enables recycling if the distance is positive.
+- A return value of 0 does not always mean that recycling is off. With `recycleContacts: true` and no distance, a step still reuses a cached manifold when both poses are exactly unchanged. A call of `setContactRecycleDistance(world, 0)` turns off this reuse too.
+- The getter does not change the world and does not validate the stored value. `setContactRecycleDistance` and `createWorld` reject an invalid distance: a non-number throws `TypeError`, and a negative, infinite or `NaN` distance throws `RangeError` with the text `must be a finite number >= 0`.
+- Per-body opt-outs through `setBodyContactRecycling` are a separate permission and do not change this world threshold.
 
 ### TypeScript signatures
 
@@ -43,16 +43,18 @@ function getContactRecycleDistance(world: World): number
 Additional imports for these examples
 
 ```ts
-import { createWorld, getContactRecycleDistance, setContactRecycleDistance, addBody, setBodyContactRecycling, isBodyContactRecyclingEnabled } from '@danielsimonjr/physjs';
+import assert from "node:assert/strict";
+import { addBody, addCollider, createWorld, getContactRecycleDistance, isBodyContactRecyclingEnabled, setBodyContactRecycling, setContactRecycleDistance, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-A fresh world recycles nothing, so the reading is 0.
+A fresh world has no recycling distance, so the reading is 0.
 
 **In[1]:=**
 ```ts
 const w = createWorld({ dims: 2 });
+assert.equal(getContactRecycleDistance(w), 0);
 console.log(getContactRecycleDistance(w));
 ```
 **Out[1]=**
@@ -60,16 +62,18 @@ console.log(getContactRecycleDistance(w));
 0
 ```
 
-The reading follows the threshold: configured at creation, rewritten by setContactRecycleDistance, and 0 again when that setter disables it.
+The reading follows the threshold: 0.0035 m from the creation option, 0.01 m after `setContactRecycleDistance`, and 0 after that setter disables recycling.
 
 **In[2]:=**
 ```ts
 const w = createWorld({ dims: 2, solver: { contactRecycleDistance: 0.0035 } });
-console.log(getContactRecycleDistance(w));
+const readings = [getContactRecycleDistance(w)];
 setContactRecycleDistance(w, 0.01);
-console.log(getContactRecycleDistance(w));
+readings.push(getContactRecycleDistance(w));
 setContactRecycleDistance(w, 0);
-console.log(getContactRecycleDistance(w));
+readings.push(getContactRecycleDistance(w));
+assert.deepEqual(readings, [0.0035, 0.01, 0]);
+console.log(readings.join('\n'));
 ```
 **Out[2]=**
 ```text
@@ -80,14 +84,17 @@ console.log(getContactRecycleDistance(w));
 
 ### Scope
 
-The getter is the global gate for moving-pair recycling; each step reuses cached manifolds only when this distance is positive.
+Each world has its own threshold: a world created with 0 reads 0 beside a world that reads 0.0035 m, until the setter changes it.
 
 **In[3]:=**
 ```ts
 const off = createWorld({ dims: 2, solver: { contactRecycleDistance: 0 } });
 const on = createWorld({ dims: 2, solver: { contactRecycleDistance: 0.0035 } });
+assert.equal(getContactRecycleDistance(off), 0);
+assert.equal(getContactRecycleDistance(on), 0.0035);
 console.log(getContactRecycleDistance(off), getContactRecycleDistance(on));
 setContactRecycleDistance(off, 0.0035);
+assert.equal(getContactRecycleDistance(off), 0.0035);
 console.log(getContactRecycleDistance(off));
 ```
 **Out[3]=**
@@ -96,13 +103,15 @@ console.log(getContactRecycleDistance(off));
 0.0035
 ```
 
-The threshold stays global while per-body exclusions are tracked separately: excluding one body leaves the distance untouched.
+The threshold belongs to the world, and per-body exclusions are stored separately: the exclusion of one body leaves the distance at 0.0035 m.
 
 **In[4]:=**
 ```ts
 const w = createWorld({ dims: 2, solver: { contactRecycleDistance: 0.0035 } });
 const body = addBody(w, { type: 'dynamic' });
 setBodyContactRecycling(w, body, false);
+assert.equal(getContactRecycleDistance(w), 0.0035);
+assert.equal(isBodyContactRecyclingEnabled(w, body), false);
 console.log(getContactRecycleDistance(w));
 console.log(isBodyContactRecyclingEnabled(w, body));
 ```
@@ -114,14 +123,17 @@ false
 
 ### Properties and Relations
 
-Configuring through createWorld and through setContactRecycleDistance produce the same reading.
+The setter replaces a distance from `createWorld`: a world created with 0.005 m and a world created without a distance both read 0.009 m after the same call.
 
 **In[5]:=**
 ```ts
 const configured = createWorld({ dims: 2, solver: { contactRecycleDistance: 0.005 } });
+assert.equal(getContactRecycleDistance(configured), 0.005);
 setContactRecycleDistance(configured, 0.009);
 const viaSetter = createWorld({ dims: 2 });
 setContactRecycleDistance(viaSetter, 0.009);
+assert.equal(getContactRecycleDistance(configured), 0.009);
+assert.equal(getContactRecycleDistance(viaSetter), 0.009);
 console.log(getContactRecycleDistance(configured) === getContactRecycleDistance(viaSetter));
 console.log(getContactRecycleDistance(configured));
 ```
@@ -131,14 +143,18 @@ true
 0.009
 ```
 
-After a setContactRecycleDistance call, the internal flag `solver.options.recycleContacts` mirrors `distance > 0`: true for a positive distance, false for the disabling 0.
+After a `setContactRecycleDistance` call, the flag `solver.options.recycleContacts` equals `distance > 0`: true for 0.0035 m and false for 0.
 
 **In[6]:=**
 ```ts
 const w = createWorld({ dims: 2 });
 setContactRecycleDistance(w, 0.0035);
+assert.equal(w.solver.options.recycleContacts, true);
+assert.equal(getContactRecycleDistance(w), 0.0035);
 console.log(w.solver.options.recycleContacts, getContactRecycleDistance(w));
 setContactRecycleDistance(w, 0);
+assert.equal(w.solver.options.recycleContacts, false);
+assert.equal(getContactRecycleDistance(w), 0);
 console.log(w.solver.options.recycleContacts, getContactRecycleDistance(w));
 ```
 **Out[6]=**
@@ -149,11 +165,13 @@ false 0
 
 ### Possible Issues
 
-An explicit `recycleContacts: false` wins over a positive configured distance and masks it as 0.
+An explicit `recycleContacts: false` hides a positive distance: the world stores 0.0035 m, but the reading is 0.
 
 **In[7]:=**
 ```ts
 const w = createWorld({ dims: 3, solver: { contactRecycleDistance: 0.0035, recycleContacts: false } });
+assert.equal(w.solver.options.contactRecycleDistance, 0.0035);
+assert.equal(getContactRecycleDistance(w), 0);
 console.log(getContactRecycleDistance(w));
 ```
 **Out[7]=**
@@ -161,21 +179,56 @@ console.log(getContactRecycleDistance(w));
 0
 ```
 
-The getter itself never throws, but a value outside the rule can never reach it: both writers reject a negative and a non-finite distance with a RangeError.
+A reading of 0 does not prove that recycling is off: with `recycleContacts: true`, a resting ball reuses its manifold on step 2 because no pose changed. The recycled counts are 0 and then 1.
 
 **In[8]:=**
 ```ts
+const w = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { recycleContacts: true } });
+const floor = addBody(w, { type: 'static', position: [0, -1, 0] });
+addCollider(w, floor, { shape: { type: 'box', halfExtents: [5, 1, 5] }, density: 1 });
+const ball = addBody(w, { type: 'dynamic', position: [0, 0.5, 0] });
+addCollider(w, ball, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });
+const recycled = [];
+const profile = (p) => {
+  recycled.push(p.recycledManifolds);
+};
+step(w, 0.01, { profile });
+step(w, 0.01, { profile });
+assert.equal(getContactRecycleDistance(w), 0);
+assert.deepEqual(recycled, [0, 1]);
+console.log(JSON.stringify({ distance: getContactRecycleDistance(w), recycled }));
+```
+**Out[8]=**
+```text
+{"distance":0,"recycled":[0,1]}
+```
+
+An invalid distance does not reach the getter: `setContactRecycleDistance` rejects -1 and Infinity, `createWorld` rejects NaN, and the reading stays 0.
+
+**In[9]:=**
+```ts
 const w = createWorld({ dims: 2 });
+const errors = [];
 for (const bad of [-1, Infinity]) {
   try {
     setContactRecycleDistance(w, bad);
   } catch (e) {
-    console.log(e.name + ': ' + e.message);
+    errors.push(e.name + ': ' + e.message);
   }
 }
+assert.deepEqual(errors, [
+  'RangeError: contactRecycleDistance must be a finite number >= 0; got -1',
+  'RangeError: contactRecycleDistance must be a finite number >= 0; got Infinity',
+]);
+assert.throws(() => createWorld({ dims: 2, solver: { contactRecycleDistance: NaN } }), {
+  name: 'RangeError',
+  message: 'solver.contactRecycleDistance must be a finite number >= 0; got NaN',
+});
+assert.equal(getContactRecycleDistance(w), 0);
+console.log(errors.join('\n'));
 console.log(getContactRecycleDistance(w));
 ```
-**Out[8]=**
+**Out[9]=**
 ```text
 RangeError: contactRecycleDistance must be a finite number >= 0; got -1
 RangeError: contactRecycleDistance must be a finite number >= 0; got Infinity
@@ -184,7 +237,7 @@ RangeError: contactRecycleDistance must be a finite number >= 0; got Infinity
 
 ## See Also
 
-See [`setContactRecycleDistance`](setContactRecycleDistance.md), the only writer of the value read here, [`setBodyContactRecycling`](setBodyContactRecycling.md) and [`isBodyContactRecyclingEnabled`](isBodyContactRecyclingEnabled.md) for the per-body opt-out layer, and [`createWorld`](createWorld.md) for the option that seeds both.
+See [`setContactRecycleDistance`](setContactRecycleDistance.md) to change the threshold of a live world, [`createWorld`](../world/createWorld.md) for the `solver` options `contactRecycleDistance` and `recycleContacts`, and [`setBodyContactRecycling`](setBodyContactRecycling.md) and [`isBodyContactRecyclingEnabled`](isBodyContactRecyclingEnabled.md) for the per-body opt-out.
 
 [`setContactRecycleDistance`](setContactRecycleDistance.md) · [`setBodyContactRecycling`](setBodyContactRecycling.md) · [`isBodyContactRecyclingEnabled`](isBodyContactRecyclingEnabled.md) · [`createWorld`](../world/createWorld.md)
 

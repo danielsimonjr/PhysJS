@@ -14,7 +14,7 @@
 box2DJointEvents(world, thresholds?)
 ```
 
-`box2DJointEvents(world, thresholds?)` reads, without consuming them, the per-joint joint loads sampled before relaxation in the most recent ordered Box2D step, one event per joint that crosses its inclusive force or torque threshold.
+`box2DJointEvents(world, thresholds?)` returns the load of each joint in the last step of a 2-D world that used `box2DContactHooks`.
 
 ## Import
 
@@ -24,14 +24,14 @@ import { box2DJointEvents } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The return is an array of one event per reported joint, sorted ascending by joint handle. Each event carries `step` (the step index that produced it), `joint` (the handle), and the magnitudes `force` and `torque`.
-- Units: `force` is in newtons (N), the norm of the linear impulse components accumulated along the joint rows divided by `dt`; `torque` is in newton metres (N m), the magnitude of the angular impulse about the z axis of the x-y plane divided by `dt`.
-- The magnitudes are the compression loads sampled before the positional correction is removed (the biased impulses of the ordered pass), so an event torque can exceed the relaxed reaction that `getJointReaction` reads back.
-- The function requires a 2-D world running the ordered Box2D graph of `box2DContactHooks(world)`. Without that graph — no ordered step yet, any step run with plain hooks, or `OrderedGraph.refresh` bookkeeping — the read returns `[]`. The graph itself needs a 2-D sequential friction solver, which `box2DContactHooks` checks at setup.
-- `thresholds` is a `Map` from joint handle to `{ forceThreshold?, torqueThreshold? }`, inclusive comparisons in N and N m. An event qualifies when `force >= forceThreshold` or `torque >= torqueThreshold`. A joint absent from the map is never reported, so an empty `Map` reports nothing: pass `undefined` to see every solved joint.
-- Events are read-only and non-consuming: repeated calls return the same list, and the report survives `snapshot` / `restore`. At most one event per joint is raised per recorded step, even when several substeps cross the thresholds; with more than one substep the event carries `substep`, the one-based pass index of the first qualifying pass, and with a single substep the field is absent.
-- Checks run before the read. Throws `RangeError` `'Box2D joint events require a 2D world'` when `world.dims !== 2` and `RangeError` `'invalid Box2D joint event threshold'` when a threshold entry defines neither threshold, or defines a threshold that is not finite or is negative.
-- Related: `box3DJointEvents` (the 3-D sibling over `world.solver.box3D`, with a native torque option), `Box2DJointThreshold` (the threshold shape) and `Box2DJointEvent` (the event shape), `getJointReaction` (the relaxed reaction vector readback), `step` with `box2DContactHooks` (the producer of the report).
+- Each event has `step`, the `joint` handle, the `force` in N and the `torque` in N m. When the step had more than one substep, it also has `substep`, which counts from 1.
+- Without `thresholds`, the result has one event for each solved joint. With a map, a joint is in the result only when its force or its torque is equal to or greater than its threshold. A joint that is not in the map is left out.
+- A threshold record needs `forceThreshold`, `torqueThreshold` or both. A negative value, or a record without a value, throws a `RangeError`.
+- With substeps, the event has the first substep that meets a threshold, not the highest load.
+- The loads are read from the last step. If that step did not use the ordered solver, the result is an empty array. A joint is not solved when neither body can move, for example when the body that it holds is asleep. It then has no event.
+- The function does not change the world. A second call returns the same events. They are not in the queue of `drainEvents`.
+- The result is sorted by joint handle. A world of the other dimension throws a `RangeError`.
+- A joint handle belongs to one world. It holds no world identity, so in another world it can name an unrelated joint.
 
 ### TypeScript signatures
 
@@ -44,218 +44,171 @@ function box2DJointEvents(world: World, thresholds?: ReadonlyMap<JointHandle, Bo
 Additional imports for these examples
 
 ```ts
-import { addBody, addJoint, box2DContactHooks, box2DJointEvents, createWorld, restore, snapshot, step } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addJoint, box2DContactHooks, box2DJointEvents, createWorld, isSleeping, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-A 1 kg body anchored by a fixed joint under gravity 10 m/s^2, and the ordered step samples a nonzero joint load at step 1.
+A fixed joint holds a body of 1 kg against a gravity of 10 m/s^2. After the load settles, the joint force is 10 N.
 
 **In[1]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, -10] });
+const world = createWorld({ dims: 2, gravity: [0, -10], solver: { sleeping: false } });
 const base = addBody(world, { type: 'static' });
-const ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });
-const j = addJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1] });
-step(world, 0.01, box2DContactHooks(world));
-const e0 = box2DJointEvents(world)[0];
-console.log(Object.keys(e0).join(','));
-console.log(e0.joint === j, e0.step === 1, e0.force > 0);
+const load = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });
+const joint = addJoint(world, { type: 'fixed', bodyA: base, bodyB: load, anchorA: [0, -1] });
+const hooks = box2DContactHooks(world);
+for (let i = 0; i < 200; i++) step(world, 0.01, hooks);
+const [event] = box2DJointEvents(world);
+assert.equal(event.joint, joint);
+assert.equal(event.step, 200);
+assert.ok(Math.abs(event.force - 10) < 0.01);
+console.log(event.step, event.force.toFixed(1));
 ```
 **Out[1]=**
 ```text
-step,joint,force,torque
-true true true
-```
-
-Thresholds gate the read inclusively in newtons: a 1 N threshold passes the load, a 100 N threshold does not.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, -10] });
-const base = addBody(world, { type: 'static' });
-const ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });
-const j = addJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1] });
-step(world, 0.01, box2DContactHooks(world));
-console.log(box2DJointEvents(world, new Map([[j, { forceThreshold: 1 }]])).length);
-console.log(box2DJointEvents(world, new Map([[j, { forceThreshold: 100 }]])).length);
-```
-**Out[2]=**
-```text
-1
-0
+200 10.0
 ```
 
 ### Scope
 
-The read does not consume the reports; two calls return the same list.
+Use thresholds. A limit of 5 N gives 1 event and a limit of 100 N gives 0 events.
+
+**In[2]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, -10], solver: { sleeping: false } });
+const base = addBody(world, { type: 'static' });
+const load = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });
+const joint = addJoint(world, { type: 'fixed', bodyA: base, bodyB: load, anchorA: [0, -1] });
+const hooks = box2DContactHooks(world);
+for (let i = 0; i < 200; i++) step(world, 0.01, hooks);
+const counts = [5, 100].map((forceThreshold) => box2DJointEvents(world, new Map([[joint, { forceThreshold }]])).length);
+assert.deepEqual(counts, [1, 0]);
+console.log(counts);
+```
+**Out[2]=**
+```text
+[1,0]
+```
+
+### Properties and Relations
+
+The call does not consume the events. Two calls give equal lists of 1 event.
 
 **In[3]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, -10] });
+const world = createWorld({ dims: 2, gravity: [0, -10], solver: { sleeping: false } });
 const base = addBody(world, { type: 'static' });
-const ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });
-addJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1] });
-step(world, 0.01, box2DContactHooks(world));
-const first = JSON.stringify(box2DJointEvents(world));
-const second = JSON.stringify(box2DJointEvents(world));
-console.log(first === second && first.length > 0);
+const load = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });
+const joint = addJoint(world, { type: 'fixed', bodyA: base, bodyB: load, anchorA: [0, -1] });
+const hooks = box2DContactHooks(world);
+step(world, 0.01, hooks);
+const first = box2DJointEvents(world);
+const second = box2DJointEvents(world);
+assert.deepEqual(second, first);
+assert.equal(first.length, 1);
+console.log(first.length);
 ```
 **Out[3]=**
 ```text
-true
+1
 ```
 
-The report survives snapshot and restore without stepping again.
+### Possible Issues
+
+A normal step has no joint report. The list is empty although the joint carries the load.
 
 **In[4]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, -10] });
+const world = createWorld({ dims: 2, gravity: [0, -10], solver: { sleeping: false } });
 const base = addBody(world, { type: 'static' });
-const ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });
-addJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1] });
-step(world, 0.01, box2DContactHooks(world));
-const before = JSON.stringify(box2DJointEvents(world));
-restore(world, snapshot(world));
-const after = JSON.stringify(box2DJointEvents(world));
-console.log(after === before && after.length > 0);
+const load = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });
+const joint = addJoint(world, { type: 'fixed', bodyA: base, bodyB: load, anchorA: [0, -1] });
+const hooks = box2DContactHooks(world);
+step(world, 0.01, hooks);
+step(world, 0.01);
+const count = box2DJointEvents(world).length;
+assert.equal(count, 0);
+console.log(count);
 ```
 **Out[4]=**
 ```text
-true
+0
 ```
 
-With substeps the step records one load per pass, and the event names the first qualifying pass, one-based.
+A body that falls asleep has no joint event. With automatic sleep, the count after 200 steps is 0.
 
 **In[5]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, -10] });
 const base = addBody(world, { type: 'static' });
-const ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });
-const j = addJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1] });
-step(world, 0.01, box2DContactHooks(world, { substeps: 4 }));
-const events = box2DJointEvents(world, new Map([[j, { forceThreshold: 0 }]]));
-console.log(events.length, events[0].substep);
+const load = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });
+const joint = addJoint(world, { type: 'fixed', bodyA: base, bodyB: load, anchorA: [0, -1] });
+const hooks = box2DContactHooks(world);
+for (let i = 0; i < 200; i++) step(world, 0.01, hooks);
+const asleep = isSleeping(world, load);
+const count = box2DJointEvents(world).length;
+assert.equal(asleep, true);
+assert.equal(count, 0);
+console.log(asleep, count);
 ```
 **Out[5]=**
+```text
+true 0
+```
+
+A threshold record without a value throws.
+
+**In[6]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, -10], solver: { sleeping: false } });
+const base = addBody(world, { type: 'static' });
+const load = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });
+const joint = addJoint(world, { type: 'fixed', bodyA: base, bodyB: load, anchorA: [0, -1] });
+const hooks = box2DContactHooks(world);
+let message = '';
+try {
+  box2DJointEvents(world, new Map([[joint, {}]]));
+} catch (error) {
+  message = error.name + ': ' + error.message;
+}
+assert.equal(message, 'RangeError: invalid Box2D joint event threshold');
+console.log(message);
+```
+**Out[6]=**
+```text
+RangeError: invalid Box2D joint event threshold
+```
+
+A joint handle carries no world identity. The first joint of each world has the handle 1, so a map with a handle from another world selects the joint of this world.
+
+**In[7]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, -10], solver: { sleeping: false } });
+const base = addBody(world, { type: 'static' });
+const load = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });
+const joint = addJoint(world, { type: 'fixed', bodyA: base, bodyB: load, anchorA: [0, -1] });
+const hooks = box2DContactHooks(world);
+const other = createWorld({ dims: 2 });
+const foreign = addJoint(other, { type: 'fixed', bodyA: addBody(other, { type: 'static' }), bodyB: addBody(other, { type: 'dynamic', mass: 1 }), anchorA: [0, 0] });
+step(world, 0.01, hooks);
+const count = box2DJointEvents(world, new Map([[foreign, { forceThreshold: 0 }]])).length;
+assert.equal(foreign, joint);
+assert.equal(foreign, 1);
+assert.equal(count, 1);
+console.log(foreign, count);
+```
+**Out[7]=**
 ```text
 1 1
 ```
 
-### Properties and Relations
-
-The report lists every solved joint of the step, sorted ascending by joint handle.
-
-**In[6]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, -10] });
-const base = addBody(world, { type: 'static' });
-const a = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });
-const j1 = addJoint(world, { type: 'fixed', bodyA: base, bodyB: a, anchorA: [0, -1] });
-const b = addBody(world, { type: 'dynamic', mass: 1, position: [0, -2] });
-const j2 = addJoint(world, { type: 'fixed', bodyA: a, bodyB: b, anchorA: [0, -2] });
-step(world, 0.01, box2DContactHooks(world));
-const events = box2DJointEvents(world);
-console.log(events.length, events[0].joint === j1, events[1].joint === j2);
-```
-**Out[6]=**
-```text
-2 true true
-```
-
-The two thresholds match as an inclusive OR: a torque threshold of 0 accepts a joint whose torque magnitude is exactly zero.
-
-**In[7]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, -10] });
-const base = addBody(world, { type: 'static' });
-const ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });
-const j = addJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1] });
-step(world, 0.01, box2DContactHooks(world));
-console.log(box2DJointEvents(world, new Map([[j, { forceThreshold: 100 }]])).length);
-console.log(box2DJointEvents(world, new Map([[j, { forceThreshold: 100, torqueThreshold: 0 }]])).length);
-```
-**Out[7]=**
-```text
-0
-1
-```
-
-The report lives in the ordered solver graph; any step without ordered hooks clears it.
-
-**In[8]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, -10] });
-const base = addBody(world, { type: 'static' });
-const ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });
-addJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1] });
-step(world, 0.01, box2DContactHooks(world));
-console.log(box2DJointEvents(world).length);
-step(world, 0.01);
-console.log(box2DJointEvents(world).length);
-```
-**Out[8]=**
-```text
-1
-0
-```
-
-### Possible Issues
-
-A 3-D world, an entry with no threshold, a non-finite threshold, and a negative threshold all throw before the read.
-
-**In[9]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, -10] });
-const base = addBody(world, { type: 'static' });
-const ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });
-const j = addJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1] });
-const probe = (call) => {
-  try {
-    call();
-    console.log('no throw');
-  } catch (e) {
-    console.log(e.name + ': ' + e.message);
-  }
-};
-probe(() => box2DJointEvents(createWorld({ dims: 3 })));
-probe(() => box2DJointEvents(world, new Map([[j, {}]])));
-probe(() => box2DJointEvents(world, new Map([[j, { forceThreshold: NaN }]])));
-probe(() => box2DJointEvents(world, new Map([[j, { torqueThreshold: -1 }]])));
-```
-**Out[9]=**
-```text
-RangeError: Box2D joint events require a 2D world
-RangeError: invalid Box2D joint event threshold
-RangeError: invalid Box2D joint event threshold
-RangeError: invalid Box2D joint event threshold
-```
-
-A thresholds map reports only its own keys: an empty map reports nothing, and a key the world does not hold filters the joint out.
-
-**In[10]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, -10] });
-const base = addBody(world, { type: 'static' });
-const ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1] });
-const j = addJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1] });
-step(world, 0.01, box2DContactHooks(world));
-console.log(box2DJointEvents(world).length);
-console.log(box2DJointEvents(world, new Map()).length);
-console.log(box2DJointEvents(world, new Map([[99999, { forceThreshold: 0 }]])).length);
-```
-**Out[10]=**
-```text
-1
-0
-0
-```
-
 ## See Also
 
-See [`box3DJointEvents`](box3DJointEvents.md) for the 3-D sibling over `world.solver.box3D`, [`getJointReaction`](getJointReaction.md) for the relaxed per-component reaction readback, [`step`](step.md) with [`box2DContactHooks`](box2DContactHooks.md) hooks as the producer of the report, and [`snapshot`](snapshot.md) / [`restore`](restore.md) for carrying the report across a save.
+See [`box2DContactHooks`](box2DContactHooks.md) for the necessary step hooks, [`box3DJointEvents`](box3DJointEvents.md) for a 3-D world, and [`drainEvents`](../world/drainEvents.md) for the contact events.
 
-[`step`](../world/step.md) · [`createWorld`](../world/createWorld.md) · [`box2DContactHooks`](box2DContactHooks.md) · [`box3DJointEvents`](box3DJointEvents.md) · [`getJointReaction`](../joints/getJointReaction.md) · [`snapshot`](../world/snapshot.md) · [`restore`](../world/restore.md)
+[`box2DContactHooks`](box2DContactHooks.md) · [`box3DJointEvents`](box3DJointEvents.md) · [`drainEvents`](../world/drainEvents.md)
 
 ## Reference
 

@@ -14,7 +14,7 @@
 getChainSegments(world, handle)
 ```
 
-`getChainSegments(world, handle)` lists the collider handles of a live chain in segment order.
+`getChainSegments(world, handle)` returns a new array with the collider handles of the segments of a chain, in vertex order.
 
 ## Import
 
@@ -24,13 +24,11 @@ import { getChainSegments } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The list follows body-local vertex order: `handles[i]` is the edge leaving vertex i. An open chain of n vertices lists n − 1 handles; a `closed: true` loop lists n, one per vertex.
-- The list is a fresh array copy on every call, so an in-place edit of the result does not touch the chain record; the record copy still lives inside `getChain`.
-- Segment colliders are ordinary `segment2d` colliders: read one with `getCollider` for its full record, and `parentChain` on every listed handle resolves to the owning chain handle.
-- The list stays current across edits. `setChainVertices` maps handles and collider settings to segment indices, so extra segments inherit the final segment's settings; `spliceChainVertices` keeps the surviving start vertex's outgoing segment handle, reuses deleted slots and gives inserted segments fresh handles in insertion order.
-- After `removeChain`, or after removal of the owner body, every listed collider handle is gone and `getCollider` answers `undefined`; the chain handle itself then goes stale.
-- A stale, removed, unknown or foreign-world chain handle throws `RangeError` (`chain handle N is not live in this world`). Chains exist only in a `dims: 2` world.
-- Read the record with `getChain` (topology, body, vertices and the same handles), list chains with `getBodyChains` / `hasChain`, resolve the owner of any one segment with `getParentChain`, and patch segment coefficients through the handles with `setChainMaterial` / `getChainMaterial`.
+- Segment `i` starts at vertex `i`. An open chain has one segment less than it has vertices. A closed chain has the same number.
+- The handles work with the collider functions that read a collider or change its settings, for example `getCollider` and `setCollisionGroups`.
+- A segment cannot be removed or reshaped alone. `removeCollider` and `setColliderShape` throw a `RangeError` for it.
+- An edit of the vertices can add and remove handles. Read the list again after an edit.
+- A chain handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live chain of `world`; the call then uses that chain and does not throw. A handle that names no live chain throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -43,140 +41,112 @@ function getChainSegments(world: World, handle: ChainHandle): ColliderHandle[]
 Additional imports for these examples
 
 ```ts
-import { addBody, addChain, createWorld, getChain, getChainMaterial, getChainSegments, getCollider, getParentChain, removeChain, spliceChainVertices } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addChain, createWorld, getChainSegments, getCollider, getParentChain, removeCollider, setSensor } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-A three-vertex open chain lists two segment handles in vertex order, each still owned by the chain, and each call returns an independent copy.
+A chain of 4 vertices has 3 segments.
 
 **In[1]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const ground = addBody(world, { type: 'static' });
+const chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);
 const segments = getChainSegments(world, chain);
-console.log(JSON.stringify(segments), segments.length, getParentChain(world, segments[0]) === chain);
-const copy = getChainSegments(world, chain);
-copy.length = 0;
-console.log(JSON.stringify(getChainSegments(world, chain)), JSON.stringify(getChain(world, chain).handles));
+assert.equal(segments.length, 3);
+assert.deepEqual(segments, [1, 2, 3]);
+console.log(segments);
 ```
 **Out[1]=**
 ```text
-[1,2] 2 true
-[1,2] [1,2]
-```
-
-The count follows the topology: an open chain of 3 vertices has 2 segments, a closed loop of 4 vertices has 4, one per vertex.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const open = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);
-const loop = addChain(world, frame, [[0, 0], [2, 0], [2, 2], [0, 2]], { closed: true });
-console.log(getChainSegments(world, open).length, getChainSegments(world, loop).length);
-console.log(JSON.stringify(getChainSegments(world, loop)));
-```
-**Out[2]=**
-```text
-2 4
-[3,4,5,6]
+[1,2,3]
 ```
 
 ### Scope
 
-The list reflects the live chain: a splice keeps the surviving start vertex's outgoing segment handle, gives inserted segments fresh handles in insertion order and keeps the final edge's handle.
+Make the last segment a sensor.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);
-const [first, last] = getChainSegments(world, chain);
-spliceChainVertices(world, chain, 1, 0, [[1, -1], [-1, -2]]);
-const segments = getChainSegments(world, chain);
-console.log(JSON.stringify(segments), segments[0] === first, segments[3] === last);
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const ground = addBody(world, { type: 'static' });
+const chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);
+const last = getChainSegments(world, chain).at(-1);
+setSensor(world, last, true);
+const { sensor } = getCollider(world, last);
+assert.equal(sensor, true);
+console.log(sensor);
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-[1,3,4,2] true true
+true
 ```
 
 ### Properties and Relations
 
-The handles match `getChain().handles`, which also carries the topology and vertices, and every listed handle answers `getChainMaterial` at its own segment index.
+`getParentChain` is the opposite. Each of the 3 segments gives the chain.
 
-**In[4]:=**
+**In[3]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]], { materials: [{ friction: 0.2 }, { friction: 0.7 }] });
-const segments = getChainSegments(world, chain);
-console.log(JSON.stringify(segments), getChainSegments(world, chain) === getChain(world, chain).handles);
-for (const [i, s] of segments.entries()) console.log(s, getChainMaterial(world, chain, i).friction);
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const ground = addBody(world, { type: 'static' });
+const chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);
+const parents = getChainSegments(world, chain).map((h) => getParentChain(world, h));
+assert.deepEqual(parents, [chain, chain, chain]);
+console.log(parents.length, parents.every((p) => p === chain));
 ```
-**Out[4]=**
+**Out[3]=**
 ```text
-[1,2] false
-1 0.2
-2 0.7
+3 true
 ```
 
 ### Possible Issues
 
-After removeChain every listed collider handle is removed from the world and the chain handle itself goes stale.
+A segment cannot be removed alone.
+
+**In[4]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const ground = addBody(world, { type: 'static' });
+const chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);
+let message = '';
+try {
+  removeCollider(world, getChainSegments(world, chain)[0]);
+} catch (error) {
+  message = error.message;
+}
+assert.equal(message, 'remove the parent chain instead of its segment');
+console.log(message);
+```
+**Out[4]=**
+```text
+remove the parent chain instead of its segment
+```
+
+A chain handle carries no world identity. The handle from world `a` gives the 2 segments of the unrelated chain of world `b`.
 
 **In[5]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);
-const segments = getChainSegments(world, chain);
-removeChain(world, chain);
-console.log(getCollider(world, segments[0]), getCollider(world, segments[1]));
-try {
-  getChainSegments(world, chain);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
+const a = createWorld({ dims: 2, gravity: [0, 0] });
+const b = createWorld({ dims: 2, gravity: [0, 0] });
+const ha = addChain(a, addBody(a, { type: 'static' }), [[1, 0], [0, 0]]);
+const hb = addChain(b, addBody(b, { type: 'static' }), [[3, 0], [2, 0], [0, 0]]);
+const counts = [getChainSegments(a, ha).length, getChainSegments(b, ha).length];
+assert.deepEqual(counts, [1, 2]);
+console.log(counts);
 ```
 **Out[5]=**
 ```text
-undefined undefined
-RangeError: chain handle 1 is not live in this world
-```
-
-Only handles live in the given world answer: a chain handle from another world, and any unknown handle number, throw the same way.
-
-**In[6]:=**
-```ts
-const world = createWorld({ dims: 2 });
-const frame = addBody(world, { type: 'static' });
-const chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);
-const other = createWorld({ dims: 3 });
-try {
-  getChainSegments(other, chain);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
-try {
-  getChainSegments(world, 42);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
-```
-**Out[6]=**
-```text
-RangeError: chain handle 1 is not live in this world
-RangeError: chain handle 42 is not live in this world
+[1,2]
 ```
 
 ## See Also
 
-See [`getChain`](getChain.md) for the full record copy with topology and vertices, [`getBodyChains`](getBodyChains.md) and [`getParentChain`](getParentChain.md) for ownership lookups, [`setChainVertices`](setChainVertices.md) and [`spliceChainVertices`](spliceChainVertices.md) for the edits that renumber the list, and [`removeChain`](removeChain.md) for the removal that makes these handles stale.
+See [`getParentChain`](getParentChain.md), [`getChain`](getChain.md) for the vertices, [`setChainMaterial`](setChainMaterial.md) for the material of a segment, and [`addChain`](addChain.md).
 
-[`addChain`](addChain.md) · [`getChain`](getChain.md) · [`getBodyChains`](getBodyChains.md) · [`getParentChain`](getParentChain.md) · [`setChainVertices`](setChainVertices.md) · [`spliceChainVertices`](spliceChainVertices.md) · [`getChainMaterial`](getChainMaterial.md) · [`removeChain`](removeChain.md)
+[`getParentChain`](getParentChain.md) · [`getChain`](getChain.md) · [`setChainMaterial`](setChainMaterial.md) · [`addChain`](addChain.md)
 
 ## Reference
 

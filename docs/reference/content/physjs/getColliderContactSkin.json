@@ -1,94 +1,53 @@
 {
   "usage": "getColliderContactSkin(world, handle)",
-  "definition": "`getColliderContactSkin(world, handle)` returns the collider's stored contact skin in metres, the outward stand-off that pads force-producing contacts, or 0 when the collider has none.",
+  "definition": "`getColliderContactSkin(world, handle)` returns the contact skin of a collider, in metres. The default is 0.",
   "details": [
-    "The skin is a physical stand-off in metres: a finite non-negative number read with `?? 0`, so a collider authored without a `contactSkin` (or reset by `setColliderContactSkin(world, handle, 0)`) reads 0 and its record stores no field at all.",
-    "The effective gap for force-producing contacts is the SUM of both colliders' skins: a pair with geometric separation less than the sum produces contacts whose depth is the signed remainder, and either collider's skin alone widens the pair. Sensor pairs ignore both skins entirely: a sensor contact exists only when the bare surfaces overlap, so a skin-only gap produces neither contact geometry nor a `sensorBegin` event.",
-    "The read uses only the live-record lookup, so it works on every collider kind: sensors (which retain their setting for later use), packed colliders inside a voxel grid, and chain segments that carry the per-segment skin of their scenario asset.",
-    "Reading does not wake sleepers, does not invalidate contact caches and leaves the world checksum unchanged; waking and cache retirement belong to `setColliderContactSkin`.",
-    "Geometric queries (`raycast`, `shapeCast`, `overlap`, `projectPoint`, `colliderAabb`) use the bare surface and ignore the skin entirely; only contact resolution and the opt-in per-query margin see it.",
-    "A handle that was never minted, was removed with `removeCollider`, or belongs to a different world throws `RangeError: collider handle <n> is not live in this world`.",
-    "The same number is visible on the stored record as `getCollider(world, handle).contactSkin`; the getter is the defined read because it supplies the 0 default instead of `undefined`."
+    "The skin is a distance that is added around the shape for physical contacts only. Two colliders rest at a gap equal to the sum of their skins.",
+    "A sensor keeps its value, but the value has no effect while the collider is a sensor.",
+    "The function does not change the world. It also accepts a packed collider of a voxel grid.",
+    "A collider handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live collider of `world`; the call then uses that collider and does not throw. A handle that names no live collider throws a `RangeError`."
   ],
-  "exampleImports": "import { addBody, addCollider, colliderAabb, createWorld, drainEvents, findContacts, getCollider, getColliderContactSkin, getLinearVelocity, raycast, removeCollider, setColliderContactSkin, setColliderShape, setPosition, setSensor, snapshot, step } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getColliderContactSkin, setColliderContactSkin } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Read the skin authored in a collider descriptor and the 0 default of a bare collider on the same body.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst slab = addCollider(world, ground, { shape: { type: 'rectangle', halfExtents: [1, 0.25] }, density: 1, contactSkin: 0.1 });\nconst probe = addCollider(world, ground, { shape: { type: 'circle', radius: 0.25 }, density: 1, offset: [5, 0] });\nconsole.log(getColliderContactSkin(world, slab));\nconsole.log(getColliderContactSkin(world, probe));",
-      "output": "0.1\n0",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "The getter round-trips `setColliderContactSkin`, including the reset to 0, which deletes the stored field.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', position: [0, 0.4] });\nconst handle = addCollider(world, body, { shape: { type: 'circle', radius: 0.25 }, density: 1 });\nconsole.log(getColliderContactSkin(world, handle));\nsetColliderContactSkin(world, handle, 0.25);\nconsole.log(getColliderContactSkin(world, handle));\nsetColliderContactSkin(world, handle, 0);\nconsole.log(getColliderContactSkin(world, handle));",
-      "output": "0\n0.25\n0",
-      "executed": true
+      "description": "A new collider has a skin of 0 m.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst h = addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst skin = getColliderContactSkin(world, h);\nassert.equal(skin, 0);\nconsole.log(skin);",
+      "executed": true,
+      "output": "0"
     },
     {
       "section": "Scope",
-      "description": "A sensor retains its stored skin even though sensor pairs ignore both skins for contacts.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst handle = addCollider(world, body, { shape: { type: 'circle', radius: 0.25 }, density: 1, contactSkin: 0.05 });\nsetSensor(world, handle, true);\nconsole.log(getColliderContactSkin(world, handle));",
-      "output": "0.05",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "Reshaping a collider with `setColliderShape` preserves its skin.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst handle = addCollider(world, body, { shape: { type: 'circle', radius: 0.25 }, density: 1, contactSkin: 0.06 });\nsetColliderShape(world, handle, { type: 'circle', radius: 0.3 });\nconsole.log(getColliderContactSkin(world, handle));",
-      "output": "0.06",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "The accessor is dimension-agnostic: a 3-D box collider reads exactly the same way.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst handle = addCollider(world, ground, { shape: { type: 'box', halfExtents: [4, 0.25, 4] }, density: 1, offset: [0, -0.25, 0], contactSkin: 0.1 });\nconsole.log(getColliderContactSkin(world, handle));",
-      "output": "0.1",
-      "executed": true
+      "description": "Read a skin of 0.02 m from the descriptor.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst h = addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 1 }, density: 1, contactSkin: 0.02 });\nconst skin = getColliderContactSkin(world, h);\nassert.equal(skin, 0.02);\nconsole.log(skin);",
+      "executed": true,
+      "output": "0.02"
     },
     {
       "section": "Properties and Relations",
-      "description": "The stored record carries the same value; a zero skin is simply absent from the record, and the getter supplies the 0 default.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst handle = addCollider(world, body, { shape: { type: 'circle', radius: 0.25 }, density: 1 });\nconsole.log([getColliderContactSkin(world, handle), getCollider(world, handle).contactSkin ?? 'absent'].join(' '));\nsetColliderContactSkin(world, handle, 0.15);\nconsole.log([getColliderContactSkin(world, handle), getCollider(world, handle).contactSkin].join(' '));",
-      "output": "0 absent\n0.15 0.15",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "Force contacts see the SUM of both skins: a ball 0.10 above a plane keeps a contact while the combined skin is 0.15, and loses it when the plane's skin drops to 0.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'halfSpace2d', normal: [0, 1] }, density: 1, contactSkin: 0.1 });\nconst body = addBody(world, { type: 'dynamic', position: [0, 0.35] });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.25 }, density: 1, contactSkin: 0.05 });\nconsole.log(findContacts(world).length);\nsetColliderContactSkin(world, 1, 0);\nconsole.log(findContacts(world).length);",
-      "output": "1\n0",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "Geometric queries ignore the skin: the AABB and a ray against a skinned slab still refer to the bare surface.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst handle = addCollider(world, ground, { shape: { type: 'rectangle', halfExtents: [4, 0.25] }, density: 1, offset: [0, -0.25], contactSkin: 0.1 });\nconsole.log(colliderAabb(world, getCollider(world, handle)).max[1]);\nconsole.log(raycast(world, [0, 2], [0, -4]).distance);",
-      "output": "0\n2",
-      "executed": true
+      "description": "`setColliderContactSkin` sets the value: 0.1 m.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst h = addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetColliderContactSkin(world, h, 0.1);\nconst skin = getColliderContactSkin(world, h);\nassert.equal(skin, 0.1);\nconsole.log(skin);",
+      "executed": true,
+      "output": "0.1"
     },
     {
       "section": "Possible Issues",
-      "description": "Reading a removed handle throws; the live-record lookup is the only validation the getter performs.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst handle = addCollider(world, body, { shape: { type: 'circle', radius: 0.25 }, density: 1, contactSkin: 0.05 });\nremoveCollider(world, handle);\ntry {\n  getColliderContactSkin(world, handle);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
-      "output": "RangeError: collider handle 1 is not live in this world",
-      "executed": true
+      "description": "A handle that is not live throws.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nlet message = '';\ntry {\n  getColliderContactSkin(world, 7);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: collider handle 7 is not live in this world');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: collider handle 7 is not live in this world"
     },
     {
       "section": "Possible Issues",
-      "description": "A retained sensor skin does not pad the pair: a skin-only gap yields no contact or event, and a step only emits `sensorBegin` after the bodies geometrically overlap.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'halfSpace2d', normal: [0, 1] }, density: 1, contactSkin: 0.1 });\nconst body = addBody(world, { type: 'dynamic', position: [0, 0.35] });\nconst sphere = addCollider(world, body, { shape: { type: 'circle', radius: 0.25 }, density: 1, contactSkin: 0.05 });\nsetSensor(world, sphere, true);\nconsole.log(findContacts(world).length);\nsetPosition(world, body, [0, 0.2]);\nstep(world, 0.01);\nconsole.log(drainEvents(world).map((e) => e.type).join(','));\nconsole.log(getLinearVelocity(world, body)[1]);",
-      "output": "0\nsensorBegin\n0",
-      "executed": true
+      "description": "A collider handle carries no world identity. A handle from world `a` reads the skin of 0.5 m of the unrelated collider of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst ca = addCollider(a, addBody(a, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst cb = addCollider(b, addBody(b, { type: 'dynamic' }), { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetColliderContactSkin(b, cb, 0.5);\nconst skin = getColliderContactSkin(b, ca);\nassert.equal(skin, 0.5);\nconsole.log(skin);",
+      "executed": true,
+      "output": "0.5"
     }
   ],
-  "seeAlsoText": "See [`setColliderContactSkin`](setColliderContactSkin.md) for the validating write, [`addCollider`](addCollider.md) for the descriptor field, [`getCollider`](getCollider.md) for the raw record, [`setSensor`](setSensor.md) for the sensor toggle that makes pairs ignore the skins, and [`findContacts`](findContacts.md) for the skinned contact geometry.",
+  "seeAlsoText": "See [`setColliderContactSkin`](setColliderContactSkin.md) to change the value, and [`getCollider`](getCollider.md) for the full record.",
   "seeAlso": [
-    { "name": "setColliderContactSkin" },
-    { "name": "addCollider" },
-    { "name": "getCollider" },
-    { "name": "setSensor" },
-    { "name": "findContacts" }
+    "setColliderContactSkin",
+    "getCollider"
   ]
 }

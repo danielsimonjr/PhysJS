@@ -1,75 +1,67 @@
 {
   "usage": "voxels(data, voxelSize, options?)",
-  "definition": "`voxels(data, voxelSize, options?)` packs a sparse voxel occupancy into plain solid collider descriptors: contiguous cells merge into one `rectangle` (2-D) or `box` (3-D) with metre half-extents and offset, returning the `ColliderDescriptor` array for scenario assets, `principalCompound` or `addColliders`.",
+  "definition": "`voxels(data, voxelSize, options?)` packs filled cells into boxes and returns one collider descriptor for each box. It does not use a world.",
   "details": [
-    "Pure call with no world: voxel indices are unitless lattice coordinates, while `voxelSize` and `origin` are metres. The grid dimension is the length of `voxelSize`, and only 2 and 3 are accepted (`RangeError: expected two or three voxel dimensions`). Descriptors carry `shape: { type: 'rectangle' | 'box', halfExtents }` and `offset`, both in metres, in the frame the caller uses the descriptors in (body-local when attached to a body).",
-    "Each box has inclusive lower corner `min` and exclusive upper corner `max` in cell indices, with `halfExtents[k] = voxelSize[k] * (max[k] - min[k]) / 2` and `offset[k] = origin[k] + voxelSize[k] * (min[k] + max[k]) / 2`. Boxes come in lexicographic order of their lower corner, so each descriptor is centred on its cells.",
-    "`data` takes three forms: an array of index rows, each exactly `dims` numbers (`TypeError: voxel index must be an array of <n> numbers` otherwise); a packed `Int32Array` of coordinate tuples, used as integers, whose length must be a multiple of `dims` (`RangeError: incomplete voxel coordinate tuple`); or a packed `Float32Array`/`Float64Array` of sample points relative to the grid origin, where each coordinate lands in the cell `Math.floor(x / voxelSize[k])`. Any other value throws `TypeError: expected voxel index rows or packed voxel data`.",
-    "Row components must be finite integers in the signed 32-bit range: a fractional, `NaN` or out-of-range component throws `RangeError: voxel indices must be signed 32-bit integers`, and a non-finite or wrong-rule value is rejected first (`RangeError: voxel index[k] must be a finite number; got <v>`).",
-    "Duplicate cells count once. Packing grows rectangular runs in X, then Y, then Z, so every occupied cell belongs to exactly one box, face-adjacent cells merge into one collider with larger half-extents, and a distant outlier produces its own box with no gap geometry in between.",
-    "`options` sets cell zero through `origin` (metres, default the zero vector) and shares the `VoxelSettings` surface with `addVoxelGrid`; `density` defaults to 1, and the effective settings spread into every descriptor. An unknown key throws `TypeError: voxel options has no field \"<key>\"` listing the accepted fields.",
-    "The geometry is validated before return: a half-extent or offset that is not finite throws `RangeError: voxel bounds cannot be represented in metres` (for example a cell at grid index 1e9 with 1e300 m cells, whose offset overflows). A single cell with 1e308 m cells still yields finite half-extents of 5e+307 and is emitted.",
-    "Companions: `addVoxelGrid` attaches the same layout as an editable, mass-contributing grid with shared-face filtering, `setVoxel` and `setVoxels` edit its occupancy, `getVoxelGrid` returns the canonical cell rows that `voxels` also consumes, and `principalCompound` or `addColliders` turn the returned descriptors into a mass frame or live colliders."
+    "`voxelSize` holds the size of one cell in metres, with one value for each axis. Its length sets the dimension, which must be 2 or 3. Each value must be finite and more than 0.",
+    "`data` as an array of rows or as an `Int32Array` holds cell indices. `data` as a `Float32Array` or a `Float64Array` holds points in metres relative to `origin`; the function changes each coordinate to an index with `floor(x / size)`.",
+    "Cell `[i, j]` covers the area from `origin + [i, j] * size` to `origin + [i + 1, j + 1] * size`. `origin` is `[0, 0]` or `[0, 0, 0]` by default, in metres.",
+    "Duplicate cells count once. Cells that are adjacent are joined into larger boxes, first along x, then y, then z. Empty regions make no geometry.",
+    "Each descriptor has a `rectangle` shape (2-D) or a `box` shape (3-D) with `halfExtents`, and an `offset` to the centre of the box. All lengths are in metres.",
+    "`options` can also hold collider settings such as `density`, `friction` and `sensor`. Each descriptor has the same settings. An object in the settings, such as `collisionGroups`, is shared between the descriptors, but it is a copy of your object. The default density is 1.",
+    "The descriptors have no internal-face filter. Use `addVoxelGrid` for an editable grid with this filter.",
+    "An unknown option or a wrong data type throws a `TypeError`. An incomplete coordinate group, a bad index or a box that is too large for a finite value throws a `RangeError`.",
+    "The function does not check values such as the density. `addColliders` checks them later."
   ],
-  "exampleImports": "import { addBody, addVoxelGrid, createWorld, getColliderPose, getVoxelColliders, getVoxelGrid, voxels } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, addColliders, addVoxelGrid, createWorld, findContacts, getVoxelColliders, voxels } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Two face-adjacent 2-D cells pack into one rectangle: the box spans grid indices 0 and 1 on x, the half-extents are 1 m by 0.5 m, and the centre sits at grid index 1.",
-      "input": "const solids = voxels([[0, 0], [1, 0]], [1, 1], { density: 3 });\nconsole.log(solids.length);\nconsole.log(JSON.stringify(solids[0]));",
-      "output": "1\n{\"density\":3,\"shape\":{\"type\":\"rectangle\",\"halfExtents\":[1,0.5]},\"offset\":[1,0.5]}",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "A 3-D L of three cells packs into two boxes: the x-run of two cells at rest height merges into one box, and the cell stacked above gets its own. The omitted `options` leaves the default `density: 1` in every descriptor.",
-      "input": "const solids = voxels([[0, 0, 0], [1, 0, 0], [0, 1, 0]], [1, 1, 1]);\nconsole.log(solids.length);\nfor (const box of solids) console.log(JSON.stringify(box));",
-      "output": "2\n{\"density\":1,\"shape\":{\"type\":\"box\",\"halfExtents\":[1,0.5,0.5]},\"offset\":[1,0.5,0.5]}\n{\"density\":1,\"shape\":{\"type\":\"box\",\"halfExtents\":[0.5,0.5,0.5]},\"offset\":[0.5,1.5,0.5]}",
-      "executed": true
+      "description": "Two adjacent cells of 1 m become 1 rectangle. Its half extents are `[1, 0.5]` and its centre is `[1, 0.5]`.",
+      "input": "const parts = voxels([[0, 0], [1, 0]], [1, 1]);\nassert.equal(parts.length, 1);\nassert.deepEqual(parts[0].shape, { type: 'rectangle', halfExtents: [1, 0.5] });\nassert.deepEqual(parts[0].offset, [1, 0.5]);\nassert.equal(parts[0].density, 1);\nconsole.log(parts[0]);",
+      "executed": true,
+      "output": "{\"density\":1,\"shape\":{\"type\":\"rectangle\",\"halfExtents\":[1,0.5]},\"offset\":[1,0.5]}"
     },
     {
       "section": "Scope",
-      "description": "Packed `Float32Array` samples are interpreted relative to the grid origin: each coordinate floors by the cell size, so (-0.15, 0.45) is grid index [-1, 0], the second sample is [0, 0], and the neighbors merge into one rectangle.",
-      "input": "const samples = new Float32Array([-0.15, 0.45, 0.3, 0.25]);\nconst solids = voxels(samples, [1, 1]);\nconsole.log(solids.length);\nconsole.log(JSON.stringify(solids[0]));",
-      "output": "1\n{\"density\":1,\"shape\":{\"type\":\"rectangle\",\"halfExtents\":[1,0.5]},\"offset\":[0,0.5]}",
-      "executed": true
+      "description": "In 3-D an L shape of 3 cells needs 2 boxes.",
+      "input": "const parts = voxels([[0, 0, 0], [1, 0, 0], [0, 1, 0]], [1, 1, 1]);\nconst sizes = parts.map((part) => part.shape.halfExtents);\nassert.deepEqual(sizes, [[1, 0.5, 0.5], [0.5, 0.5, 0.5]]);\nconsole.log(sizes);",
+      "executed": true,
+      "output": "[[1,0.5,0.5],[0.5,0.5,0.5]]"
     },
     {
       "section": "Scope",
-      "description": "Duplicate rows count once, cells sort lexicographically, and an isolated cell at [2, 2] gets its own box with no gap geometry spanning the empty region between.",
-      "input": "const solids = voxels([[1, 0], [0, 0], [1, 0], [2, 2]], [1, 1]);\nconsole.log(solids.length);\nfor (const box of solids) console.log(JSON.stringify(box));",
-      "output": "2\n{\"density\":1,\"shape\":{\"type\":\"rectangle\",\"halfExtents\":[1,0.5]},\"offset\":[1,0.5]}\n{\"density\":1,\"shape\":{\"type\":\"rectangle\",\"halfExtents\":[0.5,0.5]},\"offset\":[2.5,2.5]}",
-      "executed": true
+      "description": "`origin` moves the grid, and the other options go into each descriptor. The box centre is at x = 10.5 m.",
+      "input": "const [part] = voxels([[0, 0]], [1, 1], { origin: [10, 0], density: 2, friction: 0.9 });\nassert.deepEqual(part.offset, [10.5, 0.5]);\nassert.deepEqual([part.density, part.friction], [2, 0.9]);\nconsole.log(part.offset, part.density, part.friction);",
+      "executed": true,
+      "output": "[10.5,0.5] 2 0.9"
     },
     {
       "section": "Properties and Relations",
-      "description": "The same packing drives both APIs: `addVoxelGrid` attaches two colliders for the 3-D L, `getColliderPose` reports the second box in metres, and rebuilding `voxels` from the record's canonical cells reproduces the same boxes.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst grid = addVoxelGrid(world, body, [[0, 0, 0], [1, 0, 0], [0, 1, 0]], [1, 1, 1]);\nconst handles = getVoxelColliders(world, grid);\nconst pose = getColliderPose(world, handles[1]);\nconst r = (a) => a.map((x) => Number(x.toFixed(6)));\nconst rebuilt = voxels(getVoxelGrid(world, grid).cells, [1, 1, 1]);\nconsole.log(\n  JSON.stringify({\n    count: handles.length,\n    shape: pose.shape,\n    position: r(pose.position),\n    rebuiltOffset: rebuilt[1].offset,\n  })\n);",
-      "output": "{\"count\":2,\"shape\":{\"type\":\"box\",\"halfExtents\":[0.5,0.5,0.5]},\"position\":[0.5,1.5,0.5],\"rebuiltOffset\":[0.5,1.5,0.5]}",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "Options flow into each descriptor and `origin` shifts cell zero: cells of 0.5 m by 2 m merge the pair into one box whose centre sits 10.5 m along x at half-height 1 m in the 2 m cells.",
-      "input": "const solids = voxels([[0, 0], [1, 0]], [0.5, 2], { friction: 0.5, density: 2, origin: [10, 0] });\nconsole.log(JSON.stringify(solids[0]));",
-      "output": "{\"friction\":0.5,\"density\":2,\"shape\":{\"type\":\"rectangle\",\"halfExtents\":[0.5,1]},\"offset\":[10.5,1]}",
-      "executed": true
+      "description": "`addVoxelGrid` uses the same packing. A grid with the same 4 cells has as many colliders as there are descriptors: 2.",
+      "input": "const cells = [[0, 0], [1, 0], [2, 0], [0, 1]];\nconst parts = voxels(cells, [1, 1]);\nconst world = createWorld({ dims: 2 });\nconst grid = addVoxelGrid(world, addBody(world, { type: 'static' }), cells, [1, 1]);\nconst handles = getVoxelColliders(world, grid);\nassert.deepEqual([parts.length, handles.length], [2, 2]);\nconsole.log(parts.length, handles.length);",
+      "executed": true,
+      "output": "2 2"
     },
     {
       "section": "Possible Issues",
-      "description": "Every input check throws before any geometry is built: the dimension count, the per-axis positive cell size, fractional indices, wrong-length rows and packed tuples that stop mid-coordinate.",
-      "input": "const attempt = (run) => {\n  try {\n    run();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(() => voxels([[0, 0]], [1, 1, 1, 1]));\nattempt(() => voxels([[0, 0]], [1, 0]));\nattempt(() => voxels([[0.2, 0]], [1, 1]));\nattempt(() => voxels([[0, 0, 0]], [1, 1]));\nattempt(() => voxels(new Int32Array([0, 0, 0]), [1, 1]));",
-      "output": "RangeError: expected two or three voxel dimensions\nRangeError: voxelSize[1] must be a finite number > 0; got 0\nRangeError: voxel indices must be signed 32-bit integers\nTypeError: voxel index must be an array of 2 numbers; got [0,0,0]\nRangeError: incomplete voxel coordinate tuple",
-      "executed": true
+      "description": "A float array holds points and not indices. With cells of 0.5 m the point `[1, 0]` is in cell 2, with its centre at x = 1.25 m. The row `[1, 0]` is cell 1, with its centre at x = 0.75 m.",
+      "input": "const point = voxels(new Float32Array([1, 0]), [0.5, 0.5])[0].offset;\nconst index = voxels([[1, 0]], [0.5, 0.5])[0].offset;\nassert.deepEqual([point, index], [[1.25, 0.25], [0.75, 0.25]]);\nconsole.log(point, index);",
+      "executed": true,
+      "output": "[1.25,0.25] [0.75,0.25]"
     },
     {
       "section": "Possible Issues",
-      "description": "Values that cannot become finite geometry throw: a non-finite sample, a foreign data shape, and a cell whose metre offset overflows double precision - while a single cell with 1e308 m cells still emits a finite descriptor.",
-      "input": "const attempt = (run) => {\n  try {\n    run();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(() => voxels(new Float64Array([0, NaN]), [1, 1]));\nattempt(() => voxels({ rows: [[0, 0]] }, [1, 1]));\nattempt(() => voxels([[1000000000, 0]], [1e300, 1]));\nconsole.log(JSON.stringify(voxels([[0, 0]], [1e308, 1e308])[0]));",
-      "output": "RangeError: voxel index[1] must be a finite number; got NaN\nTypeError: expected voxel index rows or packed voxel data\nRangeError: voxel bounds cannot be represented in metres\n{\"density\":1,\"shape\":{\"type\":\"rectangle\",\"halfExtents\":[5e+307,5e+307]},\"offset\":[5e+307,5e+307]}",
-      "executed": true
+      "description": "Plain descriptors keep the seam between two boxes. A ball on a flat top touches the seam corner too, so it has 2 contacts. The editable grid gives 1 contact.",
+      "input": "const cells = [[0, -1], [1, -1], [0, -2]];\nconst count = (attach) => {\n  const world = createWorld({ dims: 2 });\n  attach(world, addBody(world, { type: 'static' }));\n  const ball = addBody(world, { type: 'dynamic', position: [0.95, 0.23] });\n  addCollider(world, ball, { shape: { type: 'circle', radius: 0.25 }, density: 1 });\n  return findContacts(world).length;\n};\nconst plain = count((world, body) => addColliders(world, body, voxels(cells, [1, 1])));\nconst grid = count((world, body) => addVoxelGrid(world, body, cells, [1, 1]));\nassert.deepEqual([plain, grid], [2, 1]);\nconsole.log({ plain, grid });",
+      "executed": true,
+      "output": "{\"plain\":2,\"grid\":1}"
     }
   ],
-  "seeAlsoText": "See [`addVoxelGrid`](addVoxelGrid.md) for the editable, mass-contributing alternative, [`getVoxelGrid`](getVoxelGrid.md) for the occupancy records `voxels` consumes, [`setVoxel`](setVoxel.md) and [`setVoxels`](setVoxels.md) for occupancy edits, [`addColliders`](addColliders.md) for attaching the descriptors to a body, and [`principalCompound`](principalCompound.md) for the mass frame they define.",
-  "seeAlso": ["addVoxelGrid", "getVoxelGrid", "setVoxel", "setVoxels", "addColliders", "principalCompound"]
+  "seeAlsoText": "See [`addVoxelGrid`](addVoxelGrid.md) for an editable grid, [`addColliders`](addColliders.md) to attach the descriptors, [`principalCompound`](principalCompound.md) for a dynamic body with an unbalanced shape, and [`getVoxelColliders`](getVoxelColliders.md).",
+  "seeAlso": [
+    "addVoxelGrid",
+    "addColliders",
+    "principalCompound",
+    "getVoxelColliders"
+  ]
 }

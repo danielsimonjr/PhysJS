@@ -1,75 +1,55 @@
 {
   "usage": "wakeBody(world, body)",
-  "definition": "`wakeBody(world, body)` wakes the body that `handle` names: if it slept, the asleep flag clears and a `wake` event is queued, and in every case the sleep timer restarts at zero.",
+  "definition": "`wakeBody(world, body)` wakes a sleeping body and starts its sleep timer again.",
   "details": [
-    "The return value is `void` (no output). The call touches only the named body: no contact-driven wake wave runs, and no neighbour wakes.",
-    "A sleeping body has its linear and angular velocities zeroed and `step` skips it. Waking it makes it integrate again from motionless state: wakeBody writes no motion value, unlike a setter such as `setLinearVelocity`, which wakes the body and also writes the value.",
-    "The sleep timer is cleared even when the body is already awake, so the call delays the body's natural next sleep. Waking an awake body queues no event.",
-    "A `wake` event `{ type: 'wake', body }` is queued into `world.events` only when the body actually slept. Read queued events with `drainEvents`.",
-    "Any live handle is accepted, including static and kinematic bodies; since only dynamic bodies fall asleep naturally, waking them is a no-op apart from the timer reset. `sleepBody` refuses non-dynamic bodies, so they cannot be awake-event sources here.",
-    "The handle is checked first. Throws `RangeError` when the handle is stale (the body was removed) or does not belong to this world. Nothing is written when the check fails.",
-    "The solver option `sleeping: false` only stops `step` from putting bodies to sleep; it does not stop wakeBody or its `wake` event.",
-    "Related: `sleepBody` (the inverse call), `isSleeping` (the query), `drainEvents` (where the `wake` event appears), `step` (which runs the contact wave that wakes sleepers touched by awake movers)."
+    "When the body was asleep, a `wake` event is queued. When it was awake, only the timer returns to zero.",
+    "The velocities stay at zero, because the body lost them when it fell asleep.",
+    "A body at rest falls asleep again after the sleep time, 0.5 s by default. Call the function in each frame, or set `canSleep: false`, to keep a body awake.",
+    "On an awake dynamic body, the new timer delays its sleep. In the next step, the body also counts as moving, so it can wake sleeping bodies that it touches.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
   ],
-  "exampleImports": "import { addBody, applyForce, createWorld, drainEvents, getPosition, isSleeping, removeBody, sleepBody, step, wakeBody } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, drainEvents, getLinearVelocity, isSleeping, sleepBody, step, wakeBody } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Sleep a body, then wake it.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsleepBody(world, body);\nconst sleeping = isSleeping(world, body);\nwakeBody(world, body);\nconsole.log(JSON.stringify([sleeping, isSleeping(world, body)]));",
-      "output": "[true,false]",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "A `wake` event is queued only when the body actually slept.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nwakeBody(world, body);\nconst whenAwake = drainEvents(world).map((e) => e.type);\nsleepBody(world, body);\nwakeBody(world, body);\nconst whenAsleep = drainEvents(world).map((e) => e.type);\nconsole.log(JSON.stringify([whenAwake, whenAsleep]));",
-      "output": "[[],[\"sleep\",\"wake\"]]",
-      "executed": true
+      "description": "Wake a body.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsleepBody(world, body);\nwakeBody(world, body);\nconst asleep = isSleeping(world, body);\nassert.equal(asleep, false);\nconsole.log(asleep);",
+      "executed": true,
+      "output": "false"
     },
     {
       "section": "Scope",
-      "description": "The sleep timer restarts at zero, also for an awake body.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nworld.bodies.fields.sleepTimer[0] = 0.4;\nwakeBody(world, body);\nconsole.log(world.bodies.fields.sleepTimer[0]);",
-      "output": "0",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "`step` skips a sleeping body; after wakeBody the body integrates again.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [1, 0] });\nconst b = addBody(world, { type: 'dynamic', linearVelocity: [1, 0], position: [10, 0] });\nsleepBody(world, a);\nstep(world, 1);\nconst frozen = getPosition(world, a);\nwakeBody(world, a);\napplyForce(world, a, [2, 0]);\nstep(world, 1);\nconsole.log(JSON.stringify([frozen, getPosition(world, a), getPosition(world, b)]));",
-      "output": "[[0,0],[2,0],[12,0]]",
-      "executed": true
+      "description": "The queue has a `sleep` event and then a `wake` event.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsleepBody(world, body);\nwakeBody(world, body);\nconst types = drainEvents(world).map((e) => e.type);\nassert.deepEqual(types, ['sleep', 'wake']);\nconsole.log(types);",
+      "executed": true,
+      "output": "[\"sleep\",\"wake\"]"
     },
     {
       "section": "Properties and Relations",
-      "description": "Waking writes no motion value: the zeros that sleepBody set stay in place.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [3, 1] });\nsleepBody(world, body);\nwakeBody(world, body);\nconst { linearVelocity, force, torque } = world.bodies.fields;\nconsole.log(JSON.stringify([Array.from(linearVelocity.slice(0, 2)), Array.from(force.slice(0, 2)), torque[2]]));",
-      "output": "[[0,0],[0,0],0]",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "wakeBody names exactly one body; other sleepers stay asleep.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nconst b = addBody(world, { type: 'dynamic', mass: 1 });\nsleepBody(world, a);\nsleepBody(world, b);\nwakeBody(world, a);\nconsole.log(JSON.stringify([isSleeping(world, a), isSleeping(world, b)]));",
-      "output": "[false,true]",
-      "executed": true
+      "description": "A call in each frame keeps the body awake for 1 s, which is longer than the sleep time.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nfor (let i = 0; i < 10; i++) {\n  wakeBody(world, body);\n  step(world, 0.1);\n}\nconst result = [world.steps, isSleeping(world, body)];\nassert.deepEqual(result, [10, false]);\nconsole.log(result);",
+      "executed": true,
+      "output": "[10,false]"
     },
     {
       "section": "Possible Issues",
-      "description": "A removed body has a stale handle.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, body);\ntry {\n  wakeBody(world, body);\n} catch (e) {\n  console.log(e.name);\n}",
-      "output": "RangeError",
-      "executed": true
+      "description": "The body does not get its old velocity back. It was 3 m/s and is 0 m/s after the wake.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [3, 0] });\nsleepBody(world, body);\nwakeBody(world, body);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [0, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[0,0]"
     },
     {
       "section": "Possible Issues",
-      "description": "Waking an already-awake body queues no event, but still restarts the timer.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nwakeBody(world, body);\nworld.bodies.fields.sleepTimer[0] = 0.9;\nwakeBody(world, body);\nconsole.log(JSON.stringify([drainEvents(world).length, world.bodies.fields.sleepTimer[0]]));",
-      "output": "[0,0]",
-      "executed": true
+      "description": "A handle carries no world identity. The handle from world `a` wakes the unrelated first body of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1 });\nsleepBody(a, fromA);\nsleepBody(b, other);\nwakeBody(b, fromA);\nconst states = [isSleeping(a, fromA), isSleeping(b, other)];\nassert.deepEqual(states, [true, false]);\nconsole.log(states);",
+      "executed": true,
+      "output": "[true,false]"
     }
   ],
-  "seeAlsoText": "See [`sleepBody`](sleepBody.md) for the inverse call, [`isSleeping`](isSleeping.md) to query the state, [`drainEvents`](drainEvents.md) to read the `wake` event, and [`step`](step.md) for the contact wave that wakes sleepers.",
-  "seeAlso": ["sleepBody", "isSleeping", "drainEvents", "step"]
+  "seeAlsoText": "See [`sleepBody`](sleepBody.md), [`isSleeping`](isSleeping.md), and [`setBodySolverOptions`](setBodySolverOptions.md) for `canSleep`.",
+  "seeAlso": [
+    "sleepBody",
+    "isSleeping",
+    "setBodySolverOptions"
+  ]
 }

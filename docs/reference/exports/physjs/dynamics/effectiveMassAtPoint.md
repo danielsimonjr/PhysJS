@@ -14,7 +14,7 @@
 effectiveMassAtPoint(world, body, point, direction)
 ```
 
-`effectiveMassAtPoint(world, body, point, direction)` returns the mass in kg that an impulse along the world `direction` meets at the world `point`, including the moment arm about the mass centre; it returns Infinity when the point cannot move along the direction.
+`effectiveMassAtPoint(world, body, point, direction)` returns the mass in kg that an impulse along the world direction `direction` meets at the world point `point`: `1 / (n . M^-1 n + (r x n) . I^-1 (r x n))`.
 
 ## Import
 
@@ -24,12 +24,14 @@ import { effectiveMassAtPoint } from '@danielsimonjr/physjs';
 
 ## Details
 
-- For a unit normal `n` equal to the normalized `direction`, the arm `r` equal to `point` minus the centre of mass, the lock-aware per-axis inverse masses `M⁻¹` and the lock-aware world inverse inertia `I⁻¹`, the result is `1 / (n·M⁻¹n + (r × n)·I⁻¹(r × n))` in kg. Every term is squared, so the result is never negative.
-- The `direction` is normalized, so any nonzero multiple of a direction gives the same value. A zero direction throws `RangeError: invalid impulse direction`. A non-finite number in `point` or `direction` throws `RangeError` from input validation. A vector with the wrong length for the world (two entries in a 2D world, three in 3D) throws `TypeError`.
-- Returns `Infinity` when the inverse is 0: a static body, a kinematic body, or a `point` and `direction` combination with no response — for example a locked translation axis queried at a point whose arm is parallel to the direction, so the moment term is zero too. Throws `RangeError: point response overflow` when the inverse itself is not finite.
-- External joints are excluded: the value covers only this body's mass, inertia and axis locks. The read is live, so it reflects `setMassProperties`, `setDensity`, `setAxisLocks` and the body's current rotation immediately.
-- In a 2D world the inputs are `[x, y]`, the direction is lifted with z = 0, and the moment term is the scalar z moment. Rotating the body changes the world inverse inertia, so the value changes as the body turns.
-- `applyImpulse(world, body, J, point)` raises the impulse-point velocity so that `J·Δv = |J|² / m`; that `m` is the value this function returns. `getBodyMassProperties` returns the two building blocks of the same inverse: `effectiveInverseMass` and `effectiveWorldInverseInertia`.
+- `n` is `direction` as a unit vector, so the length of `direction` does not change the result. `r` is the arm from the centre of mass to `point`.
+- `I^-1` is the world inverse inertia. Locked translation and rotation axes have no response. A translation lock cannot lower the result. A rotation lock on only some axes can raise, keep or lower it.
+- The result is `Infinity` when the point cannot move in that direction. This is true for each static and kinematic body.
+- An impulse `J` along `n` changes the speed of the point along `n` by `J / result`.
+- Contacts and joints are not included.
+- The vectors have 3 components in a 3-D world and 2 components in a 2-D world. The function does not change the world.
+- A zero direction throws a `RangeError` (`invalid impulse direction`). A response that is not finite throws a `RangeError` (`point response overflow`).
+- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -42,172 +44,120 @@ function effectiveMassAtPoint(world: World, body: BodyHandle, point: NumericInpu
 Additional imports for these examples
 
 ```ts
-import { addBody, addCollider, applyImpulse, createWorld, effectiveMassAtPoint, getBodyMassProperties, setAxisLocks, setDensity, velocityAtPoint } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, applyImpulse, createWorld, effectiveMassAtPoint, setAxisLocks, velocityAtPoint } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-In a 2D world, an impulse through the centre of mass meets the plain mass, and an impulse 2 m away meets 3/7 of that mass; the direction is normalized, so its length does not matter.
+At the centre of mass the result is the mass, 2 kg.
 
 **In[1]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const body = addBody(world, { type: 'dynamic', mass: 3, inertia: [2], position: [0.5, 0.5] });
-const atCentre = effectiveMassAtPoint(world, body, [0.5, 0.5], [0, -3]);
-const offCentre = effectiveMassAtPoint(world, body, [2.5, 0.5], [0, -3]);
-const scaled = effectiveMassAtPoint(world, body, [2.5, 0.5], [0, -1]);
-console.log(
-  JSON.stringify({
-    atCentre,
-    offCentre: Math.round(offCentre * 1e12) / 1e12,
-    sameUnderScale: Math.round(scaled * 1e12) / 1e12,
-  })
-);
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic', mass: 2, inertia: [1] });
+const m = effectiveMassAtPoint(world, body, [0, 0], [1, 0]);
+assert.equal(m, 2);
+console.log(m);
 ```
 **Out[1]=**
 ```text
-{"atCentre":3,"offCentre":0.428571428571,"sameUnderScale":0.428571428571}
+2
 ```
 
 ### Scope
 
-In 3D, an impulse at a point 1 m from the mass centre meets the full 2 kg when it points along the arm, and 4/3 kg when it points across it, because the perpendicular arm contributes 1/4 kg⁻¹ m⁻² of inverse inertia about the z axis.
+At an arm of 1 m the body can also turn. The result is 1 / (1/2 + 1/2) = 1 kg. Along the arm it stays 2 kg.
 
 **In[2]:=**
 ```ts
-const world = createWorld({ dims: 3 });
-const body = addBody(world, { type: 'dynamic', mass: 2, inertia: [1, 2, 4], position: [1, 2, 3] });
-const alongArm = effectiveMassAtPoint(world, body, [2, 2, 3], [1, 0, 0]);
-const acrossArm = effectiveMassAtPoint(world, body, [2, 2, 3], [0, 1, 0]);
-console.log(JSON.stringify({ alongArm, acrossArm: Math.round(acrossArm * 1e12) / 1e12 }));
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic', mass: 2, inertia: [2] });
+const across = effectiveMassAtPoint(world, body, [1, 0], [0, 1]);
+const along = effectiveMassAtPoint(world, body, [1, 0], [1, 0]);
+assert.deepEqual([across, along], [1, 2]);
+console.log([across, along]);
 ```
 **Out[2]=**
 ```text
-{"alongArm":2,"acrossArm":1.333333333333}
+[1,2]
 ```
 
 ### Properties and Relations
 
-The value is the reciprocal of the same inverse that getBodyMassProperties reports piecewise: the linear term and the z-moment term on effectiveWorldInverseInertia.
+An impulse of 3 N s at that point changes the speed of the point by 3 / 1 = 3 m/s.
 
 **In[3]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const body = addBody(world, { type: 'dynamic', mass: 3, inertia: [2], position: [0.5, 0.5] });
-const m = getBodyMassProperties(world, body);
-const point = [2.5, 0.5];
-const dir = [0, -1];
-const mz = (point[0] - 0.5) * dir[1] - (point[1] - 0.5) * dir[0];
-const inverse = dir.reduce((s, d, i) => s + d * d * m.effectiveInverseMass[i], 0)
-  + mz * m.effectiveWorldInverseInertia[0][0] * mz;
-console.log(
-  JSON.stringify({
-    formula: Math.round((1 / inverse) * 1e12) / 1e12,
-    direct: Math.round(effectiveMassAtPoint(world, body, point, [0, -3]) * 1e12) / 1e12,
-  })
-);
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic', mass: 2, inertia: [2] });
+const m = effectiveMassAtPoint(world, body, [1, 0], [0, 1]);
+applyImpulse(world, body, [0, 3], [1, 0]);
+const speed = velocityAtPoint(world, body, [1, 0])[1];
+assert.equal(speed, 3 / m);
+assert.equal(speed, 3);
+console.log(speed);
 ```
 **Out[3]=**
 ```text
-{"formula":0.428571428571,"direct":0.428571428571}
+3
 ```
 
-An impulse J applied at the point raises the point velocity so that the work J·Δv equals |J|² / m, with m the value this function reports.
+A lock on the rotation removes the turn, so the result at the arm becomes the mass, 2 kg.
 
 **In[4]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const body = addBody(world, { type: 'dynamic', mass: 3, inertia: [2], position: [0.5, 0.5] });
-const point = [2.5, 0.5];
-const impulse = [0, -3];
-const mass = effectiveMassAtPoint(world, body, point, impulse);
-const before = velocityAtPoint(world, body, point);
-applyImpulse(world, body, impulse, point);
-const delta = velocityAtPoint(world, body, point).map((v, i) => v - before[i]);
-const work = impulse.reduce((s, v, i) => s + v * delta[i], 0);
-console.log(
-  JSON.stringify({
-    mass: Math.round(mass * 1e12) / 1e12,
-    speedSquaredOverMass: Math.round((9 / mass) * 1e12) / 1e12,
-    work: Math.round(work * 1e12) / 1e12,
-  })
-);
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'dynamic', mass: 2, inertia: [2] });
+setAxisLocks(world, body, { rotation: true });
+const m = effectiveMassAtPoint(world, body, [1, 0], [0, 1]);
+assert.equal(m, 2);
+console.log(m);
 ```
 **Out[4]=**
 ```text
-{"mass":0.428571428571,"speedSquaredOverMass":21,"work":21}
-```
-
-The read is live: an automatic mass frame driven by an offset collider gives the disk mass at its centre and a quarter of a third of it at the point below, and setDensity updates both at once.
-
-**In[5]:=**
-```ts
-const world = createWorld({ dims: 2 });
-const body = addBody(world, { type: 'dynamic', massFrame: 'automatic' });
-const collider = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, offset: [0, 2], density: 1 });
-const atTop = Math.round(effectiveMassAtPoint(world, body, [0, 2], [1, 0]) * 1e12) / 1e12;
-const below = Math.round(effectiveMassAtPoint(world, body, [0, 0], [1, 0]) * 1e12) / 1e12;
-setDensity(world, collider, 3);
-const heavier = Math.round(effectiveMassAtPoint(world, body, [0, 0], [1, 0]) * 1e12) / 1e12;
-console.log(JSON.stringify({ atTop, below, afterDensity3: heavier }));
-```
-**Out[5]=**
-```text
-{"atTop":3.14159265359,"below":0.349065850399,"afterDensity3":1.047197551197}
+2
 ```
 
 ### Possible Issues
 
-Infinity is unavailability, not a large mass: a static body answers Infinity, and so does a dynamic body queried along its locked axis at the mass centre, where the moment arm is zero; off centre the moment arm still turns the body, so the same locked direction answers 0.32 kg. Note that JSON.stringify turns Infinity into null, so read the value directly.
+A static body gives `Infinity`.
+
+**In[5]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const wall = addBody(world, { type: 'static' });
+const m = effectiveMassAtPoint(world, wall, [0, 0], [1, 0]);
+assert.equal(m, Infinity);
+console.log(String(m));
+```
+**Out[5]=**
+```text
+Infinity
+```
+
+A handle carries no world identity. A handle from world `a` reads the 9 kg of the unrelated first body of world `b`.
 
 **In[6]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const ball = addBody(world, { type: 'static' });
-const locked = createWorld({ dims: 2 });
-const body = addBody(locked, { type: 'dynamic', mass: 3, inertia: [2] });
-setAxisLocks(locked, body, { translation: [false, true] });
-console.log(
-  String(effectiveMassAtPoint(world, ball, [0, 1], [1, 0])),
-  String(effectiveMassAtPoint(locked, body, [0, 0], [0, 1])),
-  String(effectiveMassAtPoint(locked, body, [2.5, 0.5], [0, 1]))
-);
+const a = createWorld({ dims: 2 });
+const b = createWorld({ dims: 2 });
+const fromA = addBody(a, { type: 'dynamic', mass: 1 });
+addBody(b, { type: 'dynamic', mass: 9 });
+const m = Math.round(effectiveMassAtPoint(b, fromA, [0, 0], [1, 0]) * 1e9) / 1e9;
+assert.equal(m, 9);
+console.log(m);
 ```
 **Out[6]=**
 ```text
-Infinity Infinity 0.32
-```
-
-A zero direction throws RangeError('invalid impulse direction'), a non-finite entry throws RangeError from validation, and a 3-vector in a 2D world throws TypeError before any physics runs.
-
-**In[7]:=**
-```ts
-const world = createWorld({ dims: 2 });
-const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });
-const probe = (label, call) => {
-  try {
-    call();
-    console.log(label, 'no error');
-  } catch (error) {
-    console.log(label, error.constructor.name);
-  }
-};
-probe('zeroDirection', () => effectiveMassAtPoint(world, body, [0.5, 0.5], [0, 0]));
-probe('nanDirection', () => effectiveMassAtPoint(world, body, [0.5, 0.5], [0, NaN]));
-probe('vectorSize', () => effectiveMassAtPoint(world, body, [0.5, 0.5], [1, 0, 0]));
-```
-**Out[7]=**
-```text
-zeroDirection RangeError
-nanDirection RangeError
-vectorSize TypeError
+9
 ```
 
 ## See Also
 
-See [`getBodyMassProperties`](getBodyMassProperties.md) and [`BodyMassProperties`](BodyMassProperties.md) for the vector form of the same response, [`applyImpulse`](applyImpulse.md) and [`velocityAtPoint`](velocityAtPoint.md) for the actions this value predicts, and [`setAxisLocks`](setAxisLocks.md) and [`setMassProperties`](setMassProperties.md), which change it.
+See [`getBodyMassProperties`](getBodyMassProperties.md) for the full response, [`applyImpulse`](applyImpulse.md) for the impulse, and [`velocityAtPoint`](velocityAtPoint.md) for the speed of the point.
 
-[`getBodyMassProperties`](getBodyMassProperties.md) · [`BodyMassProperties`](BodyMassProperties.md) · [`applyImpulse`](applyImpulse.md) · [`velocityAtPoint`](velocityAtPoint.md) · [`setAxisLocks`](../world/setAxisLocks.md) · [`setMassProperties`](../world/setMassProperties.md)
+[`getBodyMassProperties`](getBodyMassProperties.md) · [`applyImpulse`](applyImpulse.md) · [`velocityAtPoint`](velocityAtPoint.md)
 
 ## Reference
 

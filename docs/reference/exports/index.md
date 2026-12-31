@@ -3,7 +3,7 @@
 <!-- BEGIN GENERATED (api-docs-gen) -->
 <!-- source-ref: 567d7ae82127c2af9a483d49f5a3f315cb87b323 -->
 
-Public API reference for **@danielsimonjr/physjs** (1924 exports across 31 categories; 1594 documented, 330 unverified).
+Public API reference for **@danielsimonjr/physjs** (1924 exports across 31 categories; 1595 documented, 329 unverified).
 
 ## Install
 

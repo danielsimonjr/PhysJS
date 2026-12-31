@@ -2,68 +2,80 @@
   "usage": "setBodyContactRecycling(world, body, enabled)",
   "definition": "`setBodyContactRecycling(world, body, enabled)` grants or withdraws per-body permission to reuse cached contact manifolds between steps; `enabled: false` also discards every cached contact witness of that body at once.",
   "details": [
-    "Validation runs before any state change: `requireSlot` first, so a removed, stale or foreign body handle raises `RangeError: body handle <h> is stale or not from this world`; then the flag is checked with `typeof`, raising `TypeError: expected a boolean recycling flag` for anything other than `true` or `false`.",
+    "Validation runs before any state change. The handle is checked first: a handle that names no live body in `world`, such as the handle of a removed body, raises `RangeError: body handle <h> is stale or not from this world`. Then the flag is checked with `typeof`, raising `TypeError: expected a boolean recycling flag` for anything other than `true` or `false`.",
+    "A body handle carries a slot index and a generation, but no world identity. A handle from another world is not detected when `world` holds a live body with the same number: the call then changes that unrelated body.",
     "`enabled: true` removes `body` from the solver's per-body exclusion map `world.solver.freshContacts` (`?.delete`, so it is a no-op when the map or the entry is absent) and leaves every cached manifold untouched.",
     "`enabled: false` creates `world.solver.freshContacts` lazily, stores `body -> true`, and immediately deletes every cached manifold in `world.solver.manifolds` whose `bodyA` or `bodyB` is `body`. The cached witnesses are gone, so re-enabling does not instantly restore reuse; detection rebuilds the cache.",
-    "The permission is read at the next contact detection, not at the call: every candidate pair with the excluded body on either side is tested fresh (`recycledManifolds: 0` in the step profile). Contacts are still computed, solved and reported for that pair, and events are unchanged; only the fresh manifold is withheld from `world.solver.manifolds`, so the pair stays uncached while the opt-out stands.",
-    "Re-enabling therefore costs one detection step: the first step after `enabled: true` recomputes and stores fresh witnesses (`recycledManifolds: 0`), and the next step with unchanged poses recycles again (`recycledManifolds: 1`). A body switched on and off between two steps behaves as freshly excluded.",
-    "The per-body layer is independent of the world-wide threshold from `setContactRecycleDistance` / `getContactRecycleDistance`: exclusion works with the threshold on or off, and the answer read back does not follow the threshold either.",
-    "The state is durable: no step clears the entry. It is removed only by `setBodyContactRecycling(world, body, true)` or by `removeBody`, which deletes the entry with the body; a body re-added into the freed slot starts enabled.",
+    "The permission is read at the next contact detection, not at the call: during an ordinary `step`, every candidate pair with the excluded body on either side is tested fresh and adds nothing to `recycledManifolds` in the step profile. Contacts are still computed, solved and reported for that pair, and events are unchanged; only the fresh manifold is withheld from `world.solver.manifolds`, so the pair stays uncached while the opt-out stands.",
+    "Re-enabling therefore costs one detection step: the first step after `enabled: true` recomputes and stores fresh witnesses, and the next step with unchanged poses recycles them again. Switching a body off and on again between two steps costs the same fresh detection, because the off call deleted the witnesses.",
+    "The per-body layer is independent of the world-wide threshold from `setContactRecycleDistance` / `getContactRecycleDistance`: the exclusion is stored with the threshold on or off, and `isBodyContactRecyclingEnabled` does not follow the threshold. A world reuses manifolds only when `solver.contactRecycleDistance` is positive or `solver.recycleContacts` is `true`. `createWorld` sets neither by default, so the opt-out has no visible effect in a default world.",
+    "The state is durable: no step clears the entry. It is removed by `setBodyContactRecycling(world, body, true)`, by `removeBody`, which deletes the entry with the body, or by `restore` of a snapshot that does not hold it. A body added into the freed slot has a new handle and starts enabled.",
     "The exported form always discards cached witnesses. The retained recording variant `changeBodyRecycling(world, body, enabled, true)` (not exported from the top-level index) stores only the opt-out and leaves `world.solver.manifolds` untouched.",
     "No units and no physics parameters are involved: the third argument is a plain boolean permission, orthogonal to the metres-denominated `contactRecycleDistance` threshold that governs how far a cached manifold may be transported."
   ],
-  "exampleImports": "import { createWorld, addBody, addCollider, step, drainEvents, snapshot, restore, removeBody, setBodyContactRecycling, isBodyContactRecyclingEnabled, setContactRecycleDistance, getContactRecycleDistance } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createWorld, addBody, addCollider, step, drainEvents, snapshot, restore, removeBody, setBodyContactRecycling, isBodyContactRecyclingEnabled, setContactRecycleDistance, getContactRecycleDistance } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
       "description": "The opt-out deletes the body's cached witnesses at once, keeps detection fresh while it stands, and re-enabling rebuilds the cache one step later.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0], solver: { contactRecycleDistance: 0.0035, sleeping: false } });\nconst a = addBody(w, { type: 'dynamic' });\naddCollider(w, a, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst b = addBody(w, { type: 'dynamic', position: [1, 0] });\naddCollider(w, b, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst counts = [];\nconst tick = () => step(w, 0.01, { profile: (p) => counts.push(String(p.recycledManifolds)) });\ntick();\ntick();\nsetBodyContactRecycling(w, b, false);\nconsole.log(w.solver.manifolds.size);\ntick();\ntick();\nsetBodyContactRecycling(w, b, true);\ntick();\ntick();\nconsole.log(counts.join(' '));",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0], solver: { contactRecycleDistance: 0.0035, sleeping: false } });\nconst a = addBody(w, { type: 'dynamic' });\naddCollider(w, a, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst b = addBody(w, { type: 'dynamic', position: [1, 0] });\naddCollider(w, b, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst counts = [];\nconst tick = () => step(w, 0.01, { profile: (p) => counts.push(p.recycledManifolds) });\ntick();\ntick();\nsetBodyContactRecycling(w, b, false);\nassert.equal(w.solver.manifolds.size, 0);\nconsole.log(w.solver.manifolds.size);\ntick();\ntick();\nsetBodyContactRecycling(w, b, true);\ntick();\ntick();\nassert.deepEqual(counts, [0, 1, 0, 0, 0, 1]);\nconsole.log(counts.join(' '));",
       "output": "0\n0 1 0 0 0 1",
       "executed": true
     },
     {
       "section": "Basic Examples",
       "description": "Two independent contact pairs: only the pair touched by the opted-out body goes back to fresh detection; the untouched pair keeps recycling.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0], solver: { contactRecycleDistance: 0.0035, sleeping: false } });\nconst make = (x) => {\n  const body = addBody(w, { type: 'dynamic', position: [x, 0] });\n  addCollider(w, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n  return body;\n};\nconst a = make(0);\nconst b = make(1);\nconst c = make(4);\nconst d = make(5);\nstep(w, 0.01);\nstep(w, 0.01);\nconsole.log(w.solver.manifolds.size);\nsetBodyContactRecycling(w, b, false);\nstep(w, 0.01, { profile: (p) => console.log('recycled', p.recycledManifolds) });\nsetBodyContactRecycling(w, c, false);\nsetBodyContactRecycling(w, d, false);\nstep(w, 0.01, { profile: (p) => console.log('recycled', p.recycledManifolds) });",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0], solver: { contactRecycleDistance: 0.0035, sleeping: false } });\nconst make = (x) => {\n  const body = addBody(w, { type: 'dynamic', position: [x, 0] });\n  addCollider(w, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n  return body;\n};\nconst a = make(0);\nconst b = make(1);\nconst c = make(4);\nconst d = make(5);\nstep(w, 0.01);\nstep(w, 0.01);\nassert.equal(w.solver.manifolds.size, 2);\nconsole.log(w.solver.manifolds.size);\nconst counts = [];\nconst profile = (p) => counts.push(p.recycledManifolds);\nsetBodyContactRecycling(w, b, false);\nstep(w, 0.01, { profile });\nsetBodyContactRecycling(w, c, false);\nsetBodyContactRecycling(w, d, false);\nstep(w, 0.01, { profile });\nassert.deepEqual(counts, [1, 0]);\nfor (const count of counts) console.log('recycled', count);",
       "output": "2\nrecycled 1\nrecycled 0",
       "executed": true
     },
     {
       "section": "Scope",
       "description": "The per-body flag is an independent permission layer next to the world-wide threshold: the threshold can be zero while one body stays excluded and the other enabled.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0], solver: { contactRecycleDistance: 0.0035 } });\nconst a = addBody(w, { type: 'dynamic' });\nconst b = addBody(w, { type: 'dynamic' });\nsetBodyContactRecycling(w, b, false);\nsetContactRecycleDistance(w, 0);\nconsole.log(getContactRecycleDistance(w), isBodyContactRecyclingEnabled(w, a), isBodyContactRecyclingEnabled(w, b));",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0], solver: { contactRecycleDistance: 0.0035 } });\nconst a = addBody(w, { type: 'dynamic' });\nconst b = addBody(w, { type: 'dynamic' });\nsetBodyContactRecycling(w, b, false);\nsetContactRecycleDistance(w, 0);\nassert.equal(getContactRecycleDistance(w), 0);\nassert.equal(isBodyContactRecyclingEnabled(w, a), true);\nassert.equal(isBodyContactRecyclingEnabled(w, b), false);\nconsole.log(getContactRecycleDistance(w), isBodyContactRecyclingEnabled(w, a), isBodyContactRecyclingEnabled(w, b));",
       "output": "0 true false",
       "executed": true
     },
     {
       "section": "Scope",
       "description": "The opt-out changes contact reuse, not contact existence: while a body is excluded its contacts are recomputed and solved every step and no contact events fire, so a persistent contact stays begun.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0], solver: { contactRecycleDistance: 0.0035, sleeping: false } });\nconst a = addBody(w, { type: 'dynamic' });\naddCollider(w, a, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst b = addBody(w, { type: 'dynamic', position: [1, 0] });\naddCollider(w, b, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(w, 0.01);\nconsole.log(drainEvents(w).map((e) => e.type).join(','));\nsetBodyContactRecycling(w, b, false);\nconst lines = [];\nfor (let i = 0; i < 3; i++) {\n  step(w, 0.01, { profile: (p) => lines.push('recycled ' + p.recycledManifolds) });\n  lines.push('events ' + drainEvents(w).length);\n}\nconsole.log(lines.join('\\n'));",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0], solver: { contactRecycleDistance: 0.0035, sleeping: false } });\nconst a = addBody(w, { type: 'dynamic' });\naddCollider(w, a, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst b = addBody(w, { type: 'dynamic', position: [1, 0] });\naddCollider(w, b, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(w, 0.01);\nconst first = drainEvents(w).map((e) => e.type).join(',');\nconsole.log(first);\nsetBodyContactRecycling(w, b, false);\nconst lines = [];\nfor (let i = 0; i < 3; i++) {\n  step(w, 0.01, {\n    profile: (p) => {\n      assert.equal(p.recycledManifolds, 0);\n      lines.push('recycled ' + p.recycledManifolds);\n    },\n  });\n  const events = drainEvents(w).length;\n  assert.equal(events, 0);\n  lines.push('events ' + events);\n}\nassert.equal(lines.length, 6);\nconsole.log(lines.join('\\n'));",
       "output": "contactBegin\nrecycled 0\nevents 0\nrecycled 0\nevents 0\nrecycled 0\nevents 0",
       "executed": true
     },
     {
       "section": "Properties and Relations",
-      "description": "The companion reader `isBodyContactRecyclingEnabled` reports the recorded permission: the exclusion survives steps, clears on re-enable, and `removeBody` drops it with the body so a re-added body starts enabled.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'dynamic' });\nsetBodyContactRecycling(w, body, false);\nstep(w, 0.01);\nstep(w, 0.01);\nconsole.log(isBodyContactRecyclingEnabled(w, body));\nsetBodyContactRecycling(w, body, true);\nconsole.log(isBodyContactRecyclingEnabled(w, body));\nremoveBody(w, body);\nconst replacement = addBody(w, { type: 'dynamic' });\nconsole.log(isBodyContactRecyclingEnabled(w, replacement));",
+      "description": "The companion reader `isBodyContactRecyclingEnabled` reports the recorded permission: the exclusion survives steps, clears on re-enable, and `removeBody` drops it with the body, so a body added into the freed slot starts enabled.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'dynamic' });\nsetBodyContactRecycling(w, body, false);\nstep(w, 0.01);\nstep(w, 0.01);\nconst excluded = isBodyContactRecyclingEnabled(w, body);\nsetBodyContactRecycling(w, body, true);\nconst restored = isBodyContactRecyclingEnabled(w, body);\nsetBodyContactRecycling(w, body, false);\nremoveBody(w, body);\nconst replacement = addBody(w, { type: 'dynamic' });\nconst fresh = isBodyContactRecyclingEnabled(w, replacement);\nassert.deepEqual([excluded, restored, fresh], [false, true, true]);\nconsole.log(excluded);\nconsole.log(restored);\nconsole.log(fresh);",
       "output": "false\ntrue\ntrue",
       "executed": true
     },
     {
       "section": "Properties and Relations",
       "description": "The opt-out is part of the solver state that `snapshot` captures and `restore` puts back, so a restored world carries the same per-body exclusions again.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0], solver: { contactRecycleDistance: 0.0035, sleeping: false } });\nconst a = addBody(w, { type: 'dynamic' });\naddCollider(w, a, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst b = addBody(w, { type: 'dynamic', position: [1, 0] });\naddCollider(w, b, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(w, 0.01);\nsetBodyContactRecycling(w, b, false);\nstep(w, 0.01);\nconst saved = snapshot(w);\nsetBodyContactRecycling(w, b, true);\nconsole.log(isBodyContactRecyclingEnabled(w, b));\nrestore(w, saved);\nconsole.log(isBodyContactRecyclingEnabled(w, b));",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0], solver: { contactRecycleDistance: 0.0035, sleeping: false } });\nconst a = addBody(w, { type: 'dynamic' });\naddCollider(w, a, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst b = addBody(w, { type: 'dynamic', position: [1, 0] });\naddCollider(w, b, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(w, 0.01);\nsetBodyContactRecycling(w, b, false);\nstep(w, 0.01);\nconst saved = snapshot(w);\nsetBodyContactRecycling(w, b, true);\nconst before = isBodyContactRecyclingEnabled(w, b);\nrestore(w, saved);\nconst after = isBodyContactRecyclingEnabled(w, b);\nassert.deepEqual([before, after], [true, false]);\nconsole.log(before);\nconsole.log(after);",
       "output": "true\nfalse",
       "executed": true
     },
     {
       "section": "Possible Issues",
-      "description": "Both arguments are validated before any state changes: the flag must be exactly `true` or `false`, and handle liveness is checked first, so a stale handle is reported as a `RangeError` even when the flag argument is also wrong.",
-      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'dynamic' });\ntry {\n  setBodyContactRecycling(w, body, 1);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nremoveBody(w, body);\ntry {\n  setBodyContactRecycling(w, body, false);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "description": "Both arguments are validated before any state changes. The flag must be exactly `true` or `false`. Handle liveness is checked first, so a stale handle is reported as a `RangeError` even when the flag argument is also wrong.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'dynamic' });\nconst errorOf = (run) => {\n  try {\n    run();\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst wrongFlag = errorOf(() => setBodyContactRecycling(w, body, 'yes'));\nremoveBody(w, body);\nconst staleAndWrongFlag = errorOf(() => setBodyContactRecycling(w, body, 'yes'));\nassert.equal(wrongFlag, 'TypeError: expected a boolean recycling flag');\nassert.equal(staleAndWrongFlag, 'RangeError: body handle 0 is stale or not from this world');\nconsole.log(wrongFlag);\nconsole.log(staleAndWrongFlag);",
       "output": "TypeError: expected a boolean recycling flag\nRangeError: body handle 0 is stale or not from this world",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle from another world is not always rejected. The first body of every new world has the same handle number, so a call with the wrong world changes the unrelated body there and leaves the intended body enabled.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst bodyOfA = addBody(a, { type: 'dynamic' });\nconst bodyOfB = addBody(b, { type: 'dynamic' });\nassert.equal(bodyOfA, bodyOfB);\nsetBodyContactRecycling(b, bodyOfA, false);\nconst unrelated = isBodyContactRecyclingEnabled(b, bodyOfB);\nconst intended = isBodyContactRecyclingEnabled(a, bodyOfA);\nassert.deepEqual([unrelated, intended], [false, true]);\nconsole.log(unrelated, intended);",
+      "output": "false true",
       "executed": true
     }
   ],
   "seeAlsoText": "See [`isBodyContactRecyclingEnabled`](isBodyContactRecyclingEnabled.md) to read the per-body permission back, and [`setContactRecycleDistance`](setContactRecycleDistance.md) with [`getContactRecycleDistance`](getContactRecycleDistance.md) for the independent world-wide transport threshold that decides how far a cached manifold may move between steps.",
-  "seeAlso": ["isBodyContactRecyclingEnabled", "setContactRecycleDistance", "getContactRecycleDistance"]
+  "seeAlso": [
+    "isBodyContactRecyclingEnabled",
+    "setContactRecycleDistance",
+    "getContactRecycleDistance"
+  ]
 }

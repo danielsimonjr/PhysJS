@@ -14,7 +14,7 @@
 getBodyOriginPose(world, body)
 ```
 
-`getBodyOriginPose(world, body)` returns the world pose of the body's original (authored) frame: `position` in m and `rotation` as `[angle]` in 2D or `[w, x, y, z]` in 3D, the frame that collider offsets, chain vertices and voxel grids resolve against, while `getPosition` and `getRotation` report the solver frame.
+`getBodyOriginPose(world, body)` returns `{ position, rotation }`: the world pose of the authored frame of a body.
 
 ## Import
 
@@ -24,14 +24,12 @@ import { getBodyOriginPose } from '@danielsimonjr/physjs';
 
 ## Details
 
-- Only a body created with `massFrame: 'automatic'` stores a frame. Any other body, including one in the default `'principal'` mode, has no frame, so the call returns the body's solver pose unchanged and coincides with `getPosition` and `getRotation`.
-- Units and projection: `position` is in m, `[x, y]` in a 2D world and `[x, y, z]` in 3D. `rotation` is one angle in radians about +z, normalized to (-pi, pi], in 2D, or a `[w, x, y, z]` unit quaternion in 3D.
-- For a body with a frame the solver pose that `getPosition` and `getRotation` report is this pose composed with `getBodyMassFrame`: the centre of mass sits at origin position plus the origin rotation applied to the frame position, and the solver axes are the origin axes turned by the frame rotation. `getBodyOriginPose` is the inverse change of basis that recovers the authored pose from the solver pose.
-- Collider offsets and rotations, chain vertices, voxel grid origins and authored joint coordinates all resolve in the original frame; `getColliderPlacement` reads them back. Contact, sensor and point queries on the collider records use the solver frame instead.
-- `setBodyOriginPose(world, body, position, rotation)` moves the original frame as a unit with the centre of mass following the stored arm. `setKinematicOriginTarget` drives the original frame as a motion target for kinematic bodies. `targetOrigin` converts a pending solver-frame target back to it.
-- The frame and the original poses are part of a world `snapshot`, and JSON and YAML scenarios replay author-space edits in the original frame, so restored or reloaded bodies report the same pose.
-- The handle is checked through `requireSlot`, so a removed or foreign handle throws `RangeError: body handle N is stale or not from this world`.
-- The call is pure inspection: it writes no field and wakes no body, and the returned arrays are detached copies, so writing into them changes nothing.
+- The authored frame is the frame of the `offset` and `rotation` values of the colliders. It does not move when the centre of mass changes.
+- For a body without `massFrame: "automatic"`, the result is equal to `getPosition` and `getRotation`.
+- `position` is in metres. `rotation` is a unit quaternion `[w, x, y, z]` in 3-D and `[angle]` about +z, in radians, in 2-D.
+- Use this pose to draw a model whose origin is the authored origin.
+- The arrays are copies.
+- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -44,160 +42,109 @@ function getBodyOriginPose(world: World, body: BodyHandle): { position: number[]
 Additional imports for these examples
 
 ```ts
-import { addBody, addCollider, createWorld, getBodyOriginPose, getPosition, removeBody, setBodyOriginPose, setKinematicOriginTarget, step } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addCollider, createWorld, getBodyOriginPose, getPosition, setAngularVelocity, setPosition, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Two point masses off centre move the solver centre of mass to [11, 0] while the original frame stays at the authored pose [10, 0]. Arrays round to 1e-6.
+The authored origin is at `[10, 0]`, and the centre of mass is at `[12, 0]`.
 
 **In[1]:=**
 ```ts
-const world = createWorld({ dims: 2 });
+const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', massFrame: 'automatic', position: [10, 0] });
-const part = { shape: { type: 'circle', radius: 0.5 }, density: 1 };
-addCollider(world, body, { ...part, offset: [-2, 0], massOverride: 1 });
-addCollider(world, body, { ...part, offset: [2, 0], massOverride: 3 });
-const r = (a) => a.map((x) => Number(x.toFixed(6)));
-const pose = getBodyOriginPose(world, body);
-console.log(
-  JSON.stringify({
-    origin: r(pose.position),
-    rotation: r(pose.rotation),
-    com: r(getPosition(world, body)),
-  })
-);
+const h = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1, offset: [2, 0] });
+const origin = getBodyOriginPose(world, body).position;
+const centre = getPosition(world, body);
+assert.deepEqual([origin, centre], [[10, 0], [12, 0]]);
+console.log(origin, centre);
 ```
 **Out[1]=**
 ```text
-{"origin":[10,0],"rotation":[0],"com":[11,0]}
-```
-
-In a 3D world an automatic body whose parts push the centre of mass still reports its authored pose, with a full `[w, x, y, z]` quaternion. Arrays round to 1e-6.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 3 });
-const body = addBody(world, { type: 'dynamic', massFrame: 'automatic', position: [1, -0.8, 1.4] });
-addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1, offset: [0.3, 0.2, -0.1] });
-const r = (a) => a.map((x) => Number(x.toFixed(6)));
-const pose = getBodyOriginPose(world, body);
-console.log(JSON.stringify({ position: r(pose.position), rotation: r(pose.rotation) }));
-```
-**Out[2]=**
-```text
-{"position":[1,-0.8,1.4],"rotation":[1,0,0,0]}
+[10,0] [12,0]
 ```
 
 ### Scope
 
-A body without `massFrame: 'automatic'` stores no frame, so the call returns its solver pose directly: `[x, y]` plus an angle in 2D and `[x, y, z]` plus a quaternion in 3D. Arrays round to 1e-6.
+In 3-D the rotation is a quaternion. A turn of pi/2 about z is `[cos(pi/4), 0, 0, sin(pi/4)]`.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
-const w2 = createWorld({ dims: 2 });
-const b2 = addBody(w2, { type: 'dynamic', mass: 2, inertia: [3], position: [4, -1], rotation: [0.6] });
-const w3 = createWorld({ dims: 3 });
-const b3 = addBody(w3, {
-  type: 'dynamic',
-  mass: 2,
-  inertia: [1, 2, 3],
-  position: [4, -1, 2],
-  rotation: [Math.cos(0.3), 0, 0, Math.sin(0.3)],
-});
-const r = (a) => a.map((x) => Number(x.toFixed(6)));
-console.log(
-  JSON.stringify([
-    { position: r(getBodyOriginPose(w2, b2).position), rotation: r(getBodyOriginPose(w2, b2).rotation) },
-    { position: r(getBodyOriginPose(w3, b3).position), rotation: r(getBodyOriginPose(w3, b3).rotation) },
-  ])
-);
+const world = createWorld({ dims: 3 });
+const half = Math.PI / 4;
+const body = addBody(world, { type: 'static', rotation: [Math.cos(half), 0, 0, Math.sin(half)] });
+const { rotation } = getBodyOriginPose(world, body);
+const expected = [Math.SQRT1_2, 0, 0, Math.SQRT1_2];
+assert.ok(rotation.every((x, i) => Math.abs(x - expected[i]) < 1e-12));
+console.log(rotation.map((x) => Math.abs(x).toFixed(6)));
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-[{"position":[4,-1],"rotation":[0.6]},{"position":[4,-1,2],"rotation":[0.955336,0,0,0.29552]}]
+["0.707107","0.000000","0.000000","0.707107"]
 ```
 
 ### Properties and Relations
 
-`setBodyOriginPose` moves the original frame as a unit; the stored mass arm follows it, so the centre of mass keeps its [1, 0] offset from the new origin and lands at [6, 1]. Arrays round to 1e-6.
+A spin turns the body about its centre of mass, so the authored origin moves on a circle. After a half turn it is at `[14, 0]`.
 
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 2 });
-const body = addBody(world, { type: 'dynamic', massFrame: 'automatic', position: [10, 0] });
-const part = { shape: { type: 'circle', radius: 0.5 }, density: 1 };
-addCollider(world, body, { ...part, offset: [-2, 0], massOverride: 1 });
-addCollider(world, body, { ...part, offset: [2, 0], massOverride: 3 });
-const r = (a) => a.map((x) => Number(x.toFixed(6)));
-setBodyOriginPose(world, body, [5, 1], [0]);
-const pose = getBodyOriginPose(world, body);
-console.log(JSON.stringify({ origin: r(pose.position), rotation: r(pose.rotation), com: r(getPosition(world, body)) }));
-```
-**Out[4]=**
-```text
-{"origin":[5,1],"rotation":[0],"com":[6,1]}
-```
-
-A kinematic origin target moves the original frame: after the step the pose sits at [3, 0] and the centre of mass keeps its [1, 0] arm at [4, 0]. Arrays round to 1e-6.
-
-**In[5]:=**
+**In[3]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'kinematic-position', massFrame: 'automatic' });
-addCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 }, offset: [1, 0] });
-setKinematicOriginTarget(world, body, { position: [3, 0] });
-step(world, 0.25);
-const r = (a) => a.map((x) => Number(x.toFixed(6)));
-console.log(JSON.stringify({ origin: r(getBodyOriginPose(world, body).position), com: r(getPosition(world, body)) }));
+const body = addBody(world, { type: 'dynamic', massFrame: 'automatic', position: [10, 0] });
+const h = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1, offset: [2, 0] });
+setAngularVelocity(world, body, [Math.PI]);
+step(world, 1);
+const { position } = getBodyOriginPose(world, body);
+assert.ok(Math.abs(position[0] - 14) < 1e-9 && Math.abs(position[1]) < 1e-9);
+console.log(position.map((x) => Math.abs(x).toFixed(6)));
 ```
-**Out[5]=**
+**Out[3]=**
 ```text
-{"origin":[3,0],"com":[4,0]}
+["14.000000","0.000000"]
 ```
 
 ### Possible Issues
 
-A removed or foreign handle is stale and throws instead of returning the authored pose.
+`setPosition` moves the centre of mass, not the authored origin. After a move to `[0, 0]`, the origin is at `[-2, 0]`. Use `setBodyOriginPose` for the origin.
 
-**In[6]:=**
+**In[4]:=**
 ```ts
-const world = createWorld({ dims: 2 });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-removeBody(world, body);
-try {
-  getBodyOriginPose(world, body);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
-```
-**Out[6]=**
-```text
-RangeError: body handle 0 is stale or not from this world
-```
-
-The returned pose is a detached copy: writing into it is silently discarded and the next call still reads the stored frame. Arrays round to 1e-6.
-
-**In[7]:=**
-```ts
-const world = createWorld({ dims: 2 });
+const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', massFrame: 'automatic', position: [10, 0] });
-addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, offset: [3, 0] });
-const pose = getBodyOriginPose(world, body);
-pose.position[0] = 99;
-const fresh = getBodyOriginPose(world, body);
-console.log(JSON.stringify({ fresh: fresh.position.map((x) => Number(x.toFixed(6))), mutated: pose.position[0] }));
+const h = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1, offset: [2, 0] });
+setPosition(world, body, [0, 0]);
+const { position } = getBodyOriginPose(world, body);
+assert.deepEqual(position, [-2, 0]);
+console.log(position);
 ```
-**Out[7]=**
+**Out[4]=**
 ```text
-{"fresh":[10,0],"mutated":99}
+[-2,0]
+```
+
+A handle carries no world identity. The handle from world `a` reads the pose `[7, 7]` of the unrelated first body of world `b`.
+
+**In[5]:=**
+```ts
+const a = createWorld({ dims: 2, gravity: [0, 0] });
+const b = createWorld({ dims: 2, gravity: [0, 0] });
+const fromA = addBody(a, { type: 'static' });
+addBody(b, { type: 'static', position: [7, 7] });
+const { position } = getBodyOriginPose(b, fromA);
+assert.deepEqual(position, [7, 7]);
+console.log(position);
+```
+**Out[5]=**
+```text
+[7,7]
 ```
 
 ## See Also
 
-See [`getBodyMassFrame`](getBodyMassFrame.md) for the relative solver frame this pose undoes, [`setBodyOriginPose`](setBodyOriginPose.md) to move the original frame as a unit, [`setKinematicOriginTarget`](setKinematicOriginTarget.md) to drive it as a kinematic motion target, [`getColliderPlacement`](getColliderPlacement.md) for authored collider coordinates, and [`getPosition`](getPosition.md) and [`getRotation`](getRotation.md) for the solver frame.
+See [`setBodyOriginPose`](setBodyOriginPose.md) to move the authored frame, [`getBodyMassFrame`](getBodyMassFrame.md), [`getPosition`](getPosition.md), and [`getNextBodyOriginPose`](getNextBodyOriginPose.md) for a pending target.
 
-[`getBodyMassFrame`](getBodyMassFrame.md) · [`setBodyOriginPose`](setBodyOriginPose.md) · [`setKinematicOriginTarget`](setKinematicOriginTarget.md) · [`getColliderPlacement`](getColliderPlacement.md) · [`getPosition`](getPosition.md) · [`getRotation`](getRotation.md)
+[`setBodyOriginPose`](setBodyOriginPose.md) · [`getBodyMassFrame`](getBodyMassFrame.md) · [`getPosition`](getPosition.md) · [`getNextBodyOriginPose`](getNextBodyOriginPose.md)
 
 ## Reference
 

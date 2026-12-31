@@ -1,74 +1,59 @@
 {
   "usage": "setMassProperties(world, body, mass, inertia)",
-  "definition": "`setMassProperties(world, body, mass, inertia)` writes an explicit mass in kg and principal inertia in kg m^2 onto a dynamic body, overriding collider-derived values until the next mass-bearing collider edit, and then refreshes the reciprocal columns, clears the body's contact impulses and wakes it.",
+  "definition": "`setMassProperties(world, body, mass, inertia)` sets the mass, in kg, and the principal moments of inertia, in kg m^2, of a dynamic body.",
   "details": [
-    "The `mass` column receives `mass` (kg) and the `inertia` column receives the principal moments about the body-frame axes (kg m^2). `refreshDerived` recomputes `inverseMass` and `inverseInertia` as their reciprocals, so every later impulse, contact and response read uses the new values.",
-    "`mass` must be a finite number > 0: zero, a negative value, NaN and `Infinity` all throw `RangeError: mass must be a finite number > 0; got <value>`. A non-number throws `TypeError: mass must be a number; got <type>`.",
-    "`inertia` is an array-like (`number[]` or `Float64Array`) of three moments Ix, Iy, Iz in 3D, each > 0 (Infinity allowed, which locks that rotation axis by a zero reciprocal); component errors report `inertia[k]`. In a 2D world it is one scalar moment about +z, lifted to `[Infinity, Infinity, I]` so the out-of-plane axes stay locked, and component errors likewise report `inertia[0]`. A shape error throws `TypeError: inertia must be an array of 3 numbers` in 3D (a single number in 2D).",
-    "Only dynamic bodies accept the call: a `static`, `kinematic-position` or `kinematic-velocity` body throws `RangeError: expected dynamic body`. The handle is resolved through `requireSlot` before the type check, so a removed or foreign handle throws `RangeError: body handle <n> is stale or not from this world`. Validation runs before any column is written, so a rejected call leaves the body unchanged.",
-    "The override is durable but not permanent: it survives steps and reads, and a later mass-bearing collider edit recomputes mass and inertia from the colliders (a further `setDensity` or `addCollider` on the body), reverting to collider-derived values. Switching type away from `dynamic` restores an infinite mass; switching back with `setBodyType` re-derives mass from the current colliders.",
-    "The call wakes a sleeping body (resetting its sleep timer and emitting a `wake` event) and clears the body's contact impulses, so cached responses computed against the old mass are not reused.",
-    "Inertia components are read in the body frame: the body's `rotation` carries the principal moments into the world response tensors reported by `getBodyMassProperties` and used by `applyImpulse` and `effectiveMassAtPoint`. The same columns can be seeded at creation through the `addBody` descriptor's `mass` and `inertia` fields or a collider's `density`; this call is the runtime way to change them."
+    "`inertia` is `[Ix, Iy, Iz]` in the body frame in 3-D, and `[Iz]` in 2-D.",
+    "The values replace the values from the colliders. The next change of a mass-bearing collider computes them from the colliders again.",
+    "With a moment of `Infinity`, torques and impulses cannot change the spin about that body axis. A spin that exists continues. The mass must be finite.",
+    "The centre of mass does not change. It stays at the body position.",
+    "The body wakes, and its stored contact impulses are cleared. The velocities do not change.",
+    "The function does not check if the moments are possible for a real body.",
+    "A mass or a moment that is not greater than 0 throws a `RangeError`. So does a body that is not dynamic.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
   ],
-  "exampleImports": "import { addBody, addCollider, applyImpulse, createWorld, effectiveMassAtPoint, getAngularVelocity, getBodyMassProperties, getLinearVelocity, getMass, setDensity, setMassProperties } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, applyAngularImpulse, applyForce, createWorld, getAngularVelocity, getBodyMassProperties, getLinearVelocity, getMass, setDensity, setMassProperties, step } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Replace explicit mass and inertia on a dynamic body and read back the written values and their reciprocals. Arrays round to 1e-6.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [2] });\nsetMassProperties(world, body, 5, [0.5]);\nconst r = (a) => a.map((x) => Number(x.toFixed(6)));\nconst p = getBodyMassProperties(world, body);\nconsole.log(JSON.stringify({\n  mass: p.mass,\n  inverseMass: r([p.inverseMass])[0],\n  linear: r(p.effectiveInverseMass),\n  principal: r(p.principalInertia),\n  inversePrincipal: r(p.inversePrincipalInertia),\n  angular: p.effectiveAngularInertia.map(r),\n}));",
-      "output": "{\"mass\":5,\"inverseMass\":0.2,\"linear\":[0.2,0.2],\"principal\":[0.5],\"inversePrincipal\":[2],\"angular\":[[0.5]]}",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "The written inertia scales the angular response: the same impulse at an arm of 1 m carries the moment r x J = -2 N m s about the centre, so the body moved to 4 kg m^2 spins at half the rate. Arrays round to 1e-6.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1, inertia: [2] });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [2] });\nsetMassProperties(world, b, 1, [4]);\napplyImpulse(world, a, [2, 0], [0, 1]);\napplyImpulse(world, b, [2, 0], [0, 1]);\nconst r = (a) => a.map((x) => Number(x.toFixed(6)));\nconsole.log(JSON.stringify({\n  a: { omega: r(getAngularVelocity(world, a)), v: r(getLinearVelocity(world, a)) },\n  b: { omega: r(getAngularVelocity(world, b)), v: r(getLinearVelocity(world, b)) },\n}));",
-      "output": "{\"a\":{\"omega\":[-1],\"v\":[2,0]},\"b\":{\"omega\":[-0.5],\"v\":[2,0]}}",
-      "executed": true
+      "description": "Set 4 kg and 2 kg m^2.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nsetMassProperties(world, body, 4, [2]);\nconst { mass, principalInertia } = getBodyMassProperties(world, body);\nassert.deepEqual([mass, principalInertia], [4, [2]]);\nconsole.log(mass, principalInertia);",
+      "executed": true,
+      "output": "4 [2]"
     },
     {
       "section": "Scope",
-      "description": "In a 2D world the inertia is one moment about +z. A push through the centre meets the mass alone; a push along y through a point offset 2 m along x carries the moment arm r x d = 2, so it meets mass 1 plus an effective 2/(2^2) from rotation and reads 1/3. Arrays round to 1e-6.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetMassProperties(world, body, 1, [2]);\nconst r = (x) => Number(x.toFixed(6));\nconsole.log(JSON.stringify({\n  atCentre: r(effectiveMassAtPoint(world, body, [0, 0], [1, 0])),\n  offsetAlongX: r(effectiveMassAtPoint(world, body, [2, 0], [1, 0])),\n  offsetAlongY: r(effectiveMassAtPoint(world, body, [2, 0], [0, 1])),\n}));",
-      "output": "{\"atCentre\":1,\"offsetAlongX\":1,\"offsetAlongY\":0.333333}",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "In a 3D world the inertia is three principal moments, and an infinite component locks that axis: [1, 2, Infinity] leaves no z response. A later call replaces all three at once. Arrays round to 1e-6.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetMassProperties(world, body, 1, [1, 2, Infinity]);\nconst r = (a) => a.map((x) => Number(x.toFixed(6)));\nconst p1 = getBodyMassProperties(world, body);\nconsole.log('[' + p1.principalInertia.join(',') + ']');\nconsole.log(JSON.stringify(p1.effectiveAngularInertia.map(r)));\nsetMassProperties(world, body, 2, [3, 4, 5]);\nconst p2 = getBodyMassProperties(world, body);\nconsole.log(JSON.stringify({ principal: p2.principalInertia, inverseMass: r(p2.effectiveInverseMass), angular: p2.effectiveAngularInertia.map(r) }));",
-      "output": "[1,2,Infinity]\n[[1,0,0],[0,2,0],[0,0,0]]\n{\"principal\":[3,4,5],\"inverseMass\":[0.5,0.5,0.5],\"angular\":[[3,0,0],[0,4,0],[0,0,5]]}",
-      "executed": true
+      "description": "In 3-D, infinite moments about x and z let the body turn only about its y axis.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nsetMassProperties(world, body, 1, [Infinity, 2, Infinity]);\napplyAngularImpulse(world, body, [4, 4, 4]);\nconst w = getAngularVelocity(world, body);\nassert.deepEqual(w, [0, 2, 0]);\nconsole.log(w);",
+      "executed": true,
+      "output": "[0,2,0]"
     },
     {
       "section": "Properties and Relations",
-      "description": "The override outlives reads and steps but not a mass-bearing collider edit: a density-1 unit circle derives mass pi (moment pi/2), the call overrides it, and the next `setDensity` recomputes from the collider again. Values show 9 decimals.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst collider = addCollider(world, body, { density: 1, shape: { type: 'circle', radius: 1 } });\nconst m9 = (x) => Number(x.toFixed(9));\nconst read = () => {\n  const p = getBodyMassProperties(world, body);\n  return { mass: m9(getMass(world, body)), moment: m9(p.principalInertia[0]) };\n};\nconst derived = read();\nsetMassProperties(world, body, 2, [1]);\nconst override = read();\nsetDensity(world, collider, 2);\nconst recomputed = read();\nconsole.log(JSON.stringify({ derived, override, recomputed }));",
-      "output": "{\"derived\":{\"mass\":3.141592654,\"moment\":1.570796327},\"override\":{\"mass\":2,\"moment\":1},\"recomputed\":{\"mass\":6.283185307,\"moment\":3.141592654}}",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "A dynamic body without a descriptor mass or a collider keeps the default infinite mass and ignores impulses; one call makes it a normal mass-2, inertia-4 body that the same impulse now moves.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconsole.log(String(getMass(world, body)));\napplyImpulse(world, body, [1, 0, 0]);\nconsole.log(JSON.stringify(getLinearVelocity(world, body)));\nsetMassProperties(world, body, 2, [4, 4, 4]);\nconsole.log(String(getMass(world, body)));\napplyImpulse(world, body, [1, 0, 0]);\nconsole.log(JSON.stringify(getLinearVelocity(world, body)));",
-      "output": "Infinity\n[0,0,0]\n2\n[0.5,0,0]",
-      "executed": true
+      "description": "A force of 8 N on 4 kg gives 2 m/s after 1 s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetMassProperties(world, body, 4, [1]);\napplyForce(world, body, [8, 0]);\nstep(world, 1);\nconst v = getLinearVelocity(world, body);\nassert.deepEqual(v, [2, 0]);\nconsole.log(v);",
+      "executed": true,
+      "output": "[2,0]"
     },
     {
       "section": "Possible Issues",
-      "description": "Only dynamic bodies have writable mass columns: static and kinematic bodies throw instead.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nfor (const type of ['static', 'kinematic-position', 'kinematic-velocity']) {\n  const body = addBody(world, { type });\n  try {\n    setMassProperties(world, body, 1, [1]);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n}",
-      "output": "RangeError: expected dynamic body\nRangeError: expected dynamic body\nRangeError: expected dynamic body",
-      "executed": true
+      "description": "A later collider edit removes the values. The mass changes from 50 kg to 2 kg.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst h = addCollider(world, body, { shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 1 });\nsetMassProperties(world, body, 50, [1]);\nconst set = getMass(world, body);\nsetDensity(world, h, 2);\nconst edited = getMass(world, body);\nassert.deepEqual([set, edited], [50, 2]);\nconsole.log([set, edited]);",
+      "executed": true,
+      "output": "[50,2]"
     },
     {
       "section": "Possible Issues",
-      "description": "Value checks report the first offending argument in a `RangeError` — in a 2D world a bad scalar moment reports as `inertia[0]` — a shape error is a `TypeError`, and both run before any write, so the checked mass is unchanged after the failed calls.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst fail = (w, b, mass, inertia) => {\n  try {\n    setMassProperties(w, b, mass, inertia);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nfail(world, body, 0, [1, 1, 1]);\nfail(world, body, NaN, [1, 1, 1]);\nfail(world, body, 1, [1, 2]);\nfail(world, body, 1, [1, 2, -1]);\nconsole.log(String(getMass(world, body)));\nconst planar = createWorld({ dims: 2, gravity: [0, 0] });\nconst flat = addBody(planar, { type: 'dynamic' });\nfail(planar, flat, 1, [-1]);\nfail(planar, flat, '2', [1]);",
-      "output": "RangeError: mass must be a finite number > 0; got 0\nRangeError: mass must be a finite number > 0; got NaN\nTypeError: inertia must be an array of 3 numbers; got [1,2]\nRangeError: inertia[2] must be a number > 0 (Infinity allowed); got -1\n1\nRangeError: inertia[0] must be a number > 0 (Infinity allowed); got -1\nTypeError: mass must be a number; got string",
-      "executed": true
+      "description": "A handle carries no world identity. The handle from world `a` changes the unrelated first body of world `b` to 9 kg.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'dynamic', mass: 1 });\nconst other = addBody(b, { type: 'dynamic', mass: 1 });\nsetMassProperties(b, fromA, 9, [1]);\nconst masses = [getMass(a, fromA), getMass(b, other)];\nassert.deepEqual(masses, [1, 9]);\nconsole.log(masses);",
+      "executed": true,
+      "output": "[1,9]"
     }
   ],
-  "seeAlsoText": "See [`getBodyMassProperties`](getBodyMassProperties.md) to read back the mass frame, [`getMass`](getMass.md) for the mass alone, [`effectiveMassAtPoint`](effectiveMassAtPoint.md) for the response an impulse sees at a point, [`setDensity`](setDensity.md) for the collider edit that recomputes the override, [`setBodyType`](setBodyType.md) for the type changes that re-derive or discard mass, and [`addBody`](addBody.md) for the descriptor fields that seed the same columns.",
-  "seeAlso": ["getBodyMassProperties", "getMass", "effectiveMassAtPoint", "setDensity", "setBodyType", "addBody"]
+  "seeAlsoText": "See [`getBodyMassProperties`](getBodyMassProperties.md), [`getMass`](getMass.md), [`setAdditionalMass`](setAdditionalMass.md) to add to the collider mass, and [`setDensity`](setDensity.md).",
+  "seeAlso": [
+    "getBodyMassProperties",
+    "getMass",
+    "setAdditionalMass",
+    "setDensity"
+  ]
 }

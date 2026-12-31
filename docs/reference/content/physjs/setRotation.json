@@ -1,83 +1,65 @@
 {
   "usage": "setRotation(world, handle, value)",
-  "definition": "`setRotation(world, handle, value)` sets the orientation of the body `handle` names: a unit quaternion `[w, x, y, z]` in a 3-D world or an angle in radians about +z in a 2-D world, normalized on write and in force from the next `step`.",
+  "definition": "`setRotation(world, handle, value)` sets the orientation of a body and wakes it. The value is a quaternion `[w, x, y, z]` in 3-D and `[angle]` about +z, in radians, in 2-D.",
   "details": [
-    "The orientation is the attitude of the body frame relative to the world frame; a body-frame vector rotates into the world frame by the quaternion. The unit is the radian in 2-D, and the convention is the right-hand rule: a positive 2-D angle turns counter-clockwise about +z.",
-    "In a 3-D world `value` is `[w, x, y, z]`; in a 2-D world it is `[angle]`, lifted to the stored quaternion `quaternionFromAxisAngle([0, 0, 1], angle)`. A quaternion entered in a 2-D world throws `TypeError: rotation must be an array of 1 numbers; got [1,0,0,0]`.",
-    "`value` is any array-like of numbers (a plain array or a typed view such as `Float64Array`), checked against the `rotation` `BODY_FIELDS` row: role `pose`, rule `finite`. After the check, `quaternionNormalize` stores a unit quaternion, so any input of non-zero length is accepted and rescaled - `getRotation` always reads a unit quaternion.",
-    "Any body type may be posed: the `rotation` field has role `pose`, so unlike the velocity setters there is no per-type gate, and a `static`, `kinematic-position`, `kinematic-velocity` or `dynamic` body all accept the set. The principal inertia stays in the body frame; the world inertia tensor is derived per query, so the set touches only the rotation column.",
-    "The write takes effect at once: `getRotation` reads it back before any `step`, the value persists until another setter or `step` changes it, and colliders and joint frames attached to the body resolve against the new pose at the next `step`.",
-    "Axis locks constrain velocity, not pose: `constrainVelocity` zeroes the angular velocity on the locked rotation axes after every field write, but a pose set through `setRotation` stands even under `setAxisLocks(..., { rotation: true })`.",
-    "The call wakes the body: `wakeSlot` resets the sleep timer, clears the `asleep` flag on a sleeping body and emits a `wake` event, so the pose set on a sleeper takes effect at the next `step`.",
-    "Validation order: the handle first (`requireSlot` throws `RangeError: body handle N is stale or not from this world` for a removed or foreign handle), then the value (`TypeError` for a wrong length or a non-number, `RangeError` for `NaN` or `Infinity`: `rotation[k] must be a finite number; got NaN`), then the zero-quaternion check (`RangeError: rotation must be a non-zero quaternion [w, x, y, z]`). The whole value is checked before anything is stored, so a rejected write leaves the world unchanged.",
-    "Related: `getRotation` reads the field. `setPosition` sets the other pose column, the `addBody` descriptor takes the same `rotation` value, and `setKinematicTarget` prescribes the pose over time instead of teleporting it; use this setter to pose a body directly."
+    "A 3-D quaternion is normalized. A turn by `angle` about the unit axis `u` is `[cos(angle/2), u sin(angle/2)]`.",
+    "A positive angle follows the right-hand rule. In 2-D it turns +x toward +y.",
+    "The body turns about its position. The position and the velocities do not change.",
+    "The rotation is a jump. It gives no velocity to contacts.",
+    "For a body with `massFrame: \"automatic\"`, the value is the orientation of the solver frame, which can differ from the authored axes. Use `setBodyOriginPose` for the authored frame.",
+    "A zero quaternion throws a `RangeError`. A value of the wrong length or type throws a `TypeError`.",
+    "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`."
   ],
-  "exampleImports": "import { addBody, createWorld, getAngularVelocity, getBodyType, getRotation, isSleeping, removeBody, setAxisLocks, setRotation, sleepBody } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, getRotation, setRotation, worldPoint } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Set the orientation of a 3-D body; a non-unit quaternion is normalized on write.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetRotation(world, body, [0, 0, 0, 5]);\nconsole.log(JSON.stringify(getRotation(world, body)));",
-      "output": "[0,0,0,1]",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "In a 2-D world the call takes an angle about +z and reads it back with `getRotation`.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetRotation(world, body, [0.5]);\nconst round = (x) => +x.toFixed(6);\nconsole.log(JSON.stringify(getRotation(world, body).map(round)));",
-      "output": "[0.5]",
-      "executed": true
+      "description": "Turn a planar body by pi/2. Its x axis then points along world y.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nsetRotation(world, body, [Math.PI / 2]);\nconst tip = worldPoint(world, body, [1, 0]);\nassert.ok(Math.abs(tip[0]) < 1e-12 && Math.abs(tip[1] - 1) < 1e-12);\nconsole.log(tip.map((x) => Math.abs(x).toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.000000\",\"1.000000\"]"
     },
     {
       "section": "Scope",
-      "description": "The `pose` role has no body-type gate: a static body takes the set and keeps it.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static' });\nsetRotation(world, body, [0, 0, Math.SQRT1_2, Math.SQRT1_2]);\nconst round = (x) => +x.toFixed(6);\nconsole.log(getBodyType(world, body), JSON.stringify(Array.from(getRotation(world, body)).map(round)));",
-      "output": "static [0,0,0.707107,0.707107]",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "The read-back angle of a 2-D set wraps to the interval (-pi, pi].",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetRotation(world, body, [Math.PI + 0.1]);\nconst round = (x) => +x.toFixed(6);\nconsole.log(JSON.stringify(getRotation(world, body).map(round)));",
-      "output": "[-3.041593]",
-      "executed": true
+      "description": "In 3-D, `[cos(pi/4), sin(pi/4), 0, 0]` is a turn of pi/2 about x. It moves y to z.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nconst half = Math.PI / 4;\nsetRotation(world, body, [Math.cos(half), Math.sin(half), 0, 0]);\nconst tip = worldPoint(world, body, [0, 1, 0]);\nassert.ok(Math.abs(tip[0]) < 1e-12 && Math.abs(tip[1]) < 1e-12 && Math.abs(tip[2] - 1) < 1e-12);\nconsole.log(tip.map((x) => Math.abs(x).toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.000000\",\"0.000000\",\"1.000000\"]"
     },
     {
       "section": "Properties and Relations",
-      "description": "The stored quaternion is rescaled to unit length on every write.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetRotation(world, body, [3, 0, 0, 4]);\nconst round = (x) => +x.toFixed(6);\nconsole.log(JSON.stringify(Array.from(getRotation(world, body)).map(round)));",
-      "output": "[0.6,0,0,0.8]",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "Axis locks bound velocity, not pose: a rotation lock keeps the pose set but holds the spin at zero.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetAxisLocks(world, body, { rotation: true });\nsetRotation(world, body, [0, 0, Math.SQRT1_2, Math.SQRT1_2]);\nconst round = (x) => +x.toFixed(6);\nconsole.log(JSON.stringify([Array.from(getRotation(world, body)).map(round), getAngularVelocity(world, body)]));",
-      "output": "[[0,0,0.707107,0.707107],[0,0,0]]",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "The set wakes a sleeping body, so the pose is live at the next step.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsleepBody(world, body);\nconst before = isSleeping(world, body);\nsetRotation(world, body, [2]);\nconst round = (x) => +x.toFixed(6);\nconsole.log(JSON.stringify([before, isSleeping(world, body), getRotation(world, body).map(round)]));",
-      "output": "[true,false,[2]]",
-      "executed": true
+      "description": "The quaternion is normalized. `[3, 0, 0, 4]` becomes `[0.6, 0, 0, 0.8]`.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nsetRotation(world, body, [3, 0, 0, 4]);\nconst q = getRotation(world, body);\nassert.ok([0.6, 0, 0, 0.8].every((x, i) => Math.abs(q[i] - x) < 1e-12));\nconsole.log(q.map((x) => x.toFixed(6)));",
+      "executed": true,
+      "output": "[\"0.600000\",\"0.000000\",\"0.000000\",\"0.800000\"]"
     },
     {
       "section": "Possible Issues",
-      "description": "A wrong length, a non-finite component and the zero quaternion throw before anything is written.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst attempt = (value) => {\n  try {\n    setRotation(world, body, value);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt([1, 2]);\nattempt([NaN, 0, 0, 0]);\nattempt([0, 0, 0, 0]);",
-      "output": "TypeError: rotation must be an array of 4 numbers; got [1,2]\nRangeError: rotation[0] must be a finite number; got NaN\nRangeError: rotation must be a non-zero quaternion [w, x, y, z]",
-      "executed": true
+      "description": "In 2-D the angle that you read is in the range from -pi to pi. A turn of 3 pi / 2 reads as -pi / 2 = -1.570796, and a turn of pi reads as -pi = -3.141593.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nsetRotation(world, body, [1.5 * Math.PI]);\nconst [angle] = getRotation(world, body);\nsetRotation(world, body, [Math.PI]);\nconst [half] = getRotation(world, body);\nassert.ok(Math.abs(angle + Math.PI / 2) < 1e-12 && Math.abs(half + Math.PI) < 1e-12);\nconsole.log(angle.toFixed(6), half.toFixed(6));",
+      "executed": true,
+      "output": "-1.570796 -3.141593"
     },
     {
       "section": "Possible Issues",
-      "description": "The handle of a removed body is stale and the call throws without acting.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, body);\ntry {\n  setRotation(world, body, [1]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
-      "output": "RangeError: body handle 0 is stale or not from this world",
-      "executed": true
+      "description": "A quaternion in the order `[x, y, z, w]` gives a wrong turn without an error. The identity `[0, 0, 0, 1]` of that order is a turn of pi about z here, so x becomes -x.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nsetRotation(world, body, [0, 0, 0, 1]);\nconst tip = worldPoint(world, body, [1, 0, 0]).map((x) => x + 0);\nassert.ok(Math.abs(tip[0] + 1) < 1e-12 && Math.abs(tip[1]) < 1e-12 && Math.abs(tip[2]) < 1e-12);\nconsole.log(tip);",
+      "executed": true,
+      "output": "[-1,0,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle carries no world identity. The handle from world `a` turns the unrelated first body of world `b` by 1 rad.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst fromA = addBody(a, { type: 'static' });\nconst other = addBody(b, { type: 'static' });\nsetRotation(b, fromA, [1]);\nconst angles = [getRotation(a, fromA)[0], getRotation(b, other)[0]].map((x) => Math.round(x * 1e9) / 1e9 + 0);\nassert.deepEqual(angles, [0, 1]);\nconsole.log(angles);",
+      "executed": true,
+      "output": "[0,1]"
     }
   ],
-  "seeAlsoText": "See [`getRotation`](getRotation.md) for the read side, [`setPosition`](setPosition.md) for the other pose column, [`setAngularVelocity`](setAngularVelocity.md) for spin instead of attitude, [`setAxisLocks`](setAxisLocks.md) to pin rotation axes, and [`setKinematicTarget`](setKinematicTarget.md) to prescribe the pose over time.",
-  "seeAlso": ["getRotation", "setPosition", "setAngularVelocity", "setAxisLocks", "setKinematicTarget"]
+  "seeAlsoText": "See [`getRotation`](getRotation.md), [`setPosition`](setPosition.md), [`setAngularVelocity`](setAngularVelocity.md) for a continuous turn, and [`setBodyOriginPose`](setBodyOriginPose.md).",
+  "seeAlso": [
+    "getRotation",
+    "setPosition",
+    "setAngularVelocity",
+    "setBodyOriginPose"
+  ]
 }

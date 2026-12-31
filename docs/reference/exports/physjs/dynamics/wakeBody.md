@@ -14,7 +14,7 @@
 wakeBody(world, body)
 ```
 
-`wakeBody(world, body)` wakes the body that `handle` names: if it slept, the asleep flag clears and a `wake` event is queued, and in every case the sleep timer restarts at zero.
+`wakeBody(world, body)` wakes a sleeping body and starts its sleep timer again.
 
 ## Import
 
@@ -24,14 +24,11 @@ import { wakeBody } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The return value is `void` (no output). The call touches only the named body: no contact-driven wake wave runs, and no neighbour wakes.
-- A sleeping body has its linear and angular velocities zeroed and `step` skips it. Waking it makes it integrate again from motionless state: wakeBody writes no motion value, unlike a setter such as `setLinearVelocity`, which wakes the body and also writes the value.
-- The sleep timer is cleared even when the body is already awake, so the call delays the body's natural next sleep. Waking an awake body queues no event.
-- A `wake` event `{ type: 'wake', body }` is queued into `world.events` only when the body actually slept. Read queued events with `drainEvents`.
-- Any live handle is accepted, including static and kinematic bodies; since only dynamic bodies fall asleep naturally, waking them is a no-op apart from the timer reset. `sleepBody` refuses non-dynamic bodies, so they cannot be awake-event sources here.
-- The handle is checked first. Throws `RangeError` when the handle is stale (the body was removed) or does not belong to this world. Nothing is written when the check fails.
-- The solver option `sleeping: false` only stops `step` from putting bodies to sleep; it does not stop wakeBody or its `wake` event.
-- Related: `sleepBody` (the inverse call), `isSleeping` (the query), `drainEvents` (where the `wake` event appears), `step` (which runs the contact wave that wakes sleepers touched by awake movers).
+- When the body was asleep, a `wake` event is queued. When it was awake, only the timer returns to zero.
+- The velocities stay at zero, because the body lost them when it fell asleep.
+- A body at rest falls asleep again after the sleep time, 0.5 s by default. Call the function in each frame, or set `canSleep: false`, to keep a body awake.
+- On an awake dynamic body, the new timer delays its sleep. In the next step, the body also counts as moving, so it can wake sleeping bodies that it touches.
+- A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
 
 ### TypeScript signatures
 
@@ -44,158 +41,113 @@ function wakeBody(world: World, body: BodyHandle): void
 Additional imports for these examples
 
 ```ts
-import { addBody, applyForce, createWorld, drainEvents, getPosition, isSleeping, removeBody, sleepBody, step, wakeBody } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, createWorld, drainEvents, getLinearVelocity, isSleeping, sleepBody, step, wakeBody } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Sleep a body, then wake it.
+Wake a body.
 
 **In[1]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', mass: 1 });
 sleepBody(world, body);
-const sleeping = isSleeping(world, body);
 wakeBody(world, body);
-console.log(JSON.stringify([sleeping, isSleeping(world, body)]));
+const asleep = isSleeping(world, body);
+assert.equal(asleep, false);
+console.log(asleep);
 ```
 **Out[1]=**
 ```text
-[true,false]
+false
 ```
 
-A `wake` event is queued only when the body actually slept.
+### Scope
+
+The queue has a `sleep` event and then a `wake` event.
 
 **In[2]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', mass: 1 });
-wakeBody(world, body);
-const whenAwake = drainEvents(world).map((e) => e.type);
 sleepBody(world, body);
 wakeBody(world, body);
-const whenAsleep = drainEvents(world).map((e) => e.type);
-console.log(JSON.stringify([whenAwake, whenAsleep]));
+const types = drainEvents(world).map((e) => e.type);
+assert.deepEqual(types, ['sleep', 'wake']);
+console.log(types);
 ```
 **Out[2]=**
 ```text
-[[],["sleep","wake"]]
+["sleep","wake"]
 ```
 
-### Scope
+### Properties and Relations
 
-The sleep timer restarts at zero, also for an awake body.
+A call in each frame keeps the body awake for 1 s, which is longer than the sleep time.
 
 **In[3]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', mass: 1 });
-world.bodies.fields.sleepTimer[0] = 0.4;
-wakeBody(world, body);
-console.log(world.bodies.fields.sleepTimer[0]);
+for (let i = 0; i < 10; i++) {
+  wakeBody(world, body);
+  step(world, 0.1);
+}
+const result = [world.steps, isSleeping(world, body)];
+assert.deepEqual(result, [10, false]);
+console.log(result);
 ```
 **Out[3]=**
 ```text
-0
-```
-
-`step` skips a sleeping body; after wakeBody the body integrates again.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const a = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [1, 0] });
-const b = addBody(world, { type: 'dynamic', linearVelocity: [1, 0], position: [10, 0] });
-sleepBody(world, a);
-step(world, 1);
-const frozen = getPosition(world, a);
-wakeBody(world, a);
-applyForce(world, a, [2, 0]);
-step(world, 1);
-console.log(JSON.stringify([frozen, getPosition(world, a), getPosition(world, b)]));
-```
-**Out[4]=**
-```text
-[[0,0],[2,0],[12,0]]
-```
-
-### Properties and Relations
-
-Waking writes no motion value: the zeros that sleepBody set stay in place.
-
-**In[5]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [3, 1] });
-sleepBody(world, body);
-wakeBody(world, body);
-const { linearVelocity, force, torque } = world.bodies.fields;
-console.log(JSON.stringify([Array.from(linearVelocity.slice(0, 2)), Array.from(force.slice(0, 2)), torque[2]]));
-```
-**Out[5]=**
-```text
-[[0,0],[0,0],0]
-```
-
-wakeBody names exactly one body; other sleepers stay asleep.
-
-**In[6]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const a = addBody(world, { type: 'dynamic', mass: 1 });
-const b = addBody(world, { type: 'dynamic', mass: 1 });
-sleepBody(world, a);
-sleepBody(world, b);
-wakeBody(world, a);
-console.log(JSON.stringify([isSleeping(world, a), isSleeping(world, b)]));
-```
-**Out[6]=**
-```text
-[false,true]
+[10,false]
 ```
 
 ### Possible Issues
 
-A removed body has a stale handle.
+The body does not get its old velocity back. It was 3 m/s and is 0 m/s after the wake.
 
-**In[7]:=**
+**In[4]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
-removeBody(world, body);
-try {
-  wakeBody(world, body);
-} catch (e) {
-  console.log(e.name);
-}
-```
-**Out[7]=**
-```text
-RangeError
-```
-
-Waking an already-awake body queues no event, but still restarts the timer.
-
-**In[8]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', mass: 1 });
+const body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [3, 0] });
+sleepBody(world, body);
 wakeBody(world, body);
-world.bodies.fields.sleepTimer[0] = 0.9;
-wakeBody(world, body);
-console.log(JSON.stringify([drainEvents(world).length, world.bodies.fields.sleepTimer[0]]));
+const v = getLinearVelocity(world, body);
+assert.deepEqual(v, [0, 0]);
+console.log(v);
 ```
-**Out[8]=**
+**Out[4]=**
 ```text
 [0,0]
 ```
 
+A handle carries no world identity. The handle from world `a` wakes the unrelated first body of world `b`.
+
+**In[5]:=**
+```ts
+const a = createWorld({ dims: 2, gravity: [0, 0] });
+const b = createWorld({ dims: 2, gravity: [0, 0] });
+const fromA = addBody(a, { type: 'dynamic', mass: 1 });
+const other = addBody(b, { type: 'dynamic', mass: 1 });
+sleepBody(a, fromA);
+sleepBody(b, other);
+wakeBody(b, fromA);
+const states = [isSleeping(a, fromA), isSleeping(b, other)];
+assert.deepEqual(states, [true, false]);
+console.log(states);
+```
+**Out[5]=**
+```text
+[true,false]
+```
+
 ## See Also
 
-See [`sleepBody`](sleepBody.md) for the inverse call, [`isSleeping`](isSleeping.md) to query the state, [`drainEvents`](drainEvents.md) to read the `wake` event, and [`step`](step.md) for the contact wave that wakes sleepers.
+See [`sleepBody`](../world/sleepBody.md), [`isSleeping`](isSleeping.md), and [`setBodySolverOptions`](../world/setBodySolverOptions.md) for `canSleep`.
 
-[`sleepBody`](../world/sleepBody.md) · [`isSleeping`](isSleeping.md) · [`drainEvents`](../world/drainEvents.md) · [`step`](../world/step.md)
+[`sleepBody`](../world/sleepBody.md) · [`isSleeping`](isSleeping.md) · [`setBodySolverOptions`](../world/setBodySolverOptions.md)
 
 ## Reference
 

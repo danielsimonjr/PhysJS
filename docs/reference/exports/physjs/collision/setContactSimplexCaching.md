@@ -14,7 +14,7 @@
 setContactSimplexCaching(world, enabled)
 ```
 
-`setContactSimplexCaching(world, enabled)` turns the solver-level recording of convex search hints on or off for `world`: a `true` write arms the outer contact pass to retain separating simplices, a `false` write also deletes the retained state so the counters reset.
+`setContactSimplexCaching(world, enabled)` turns the reuse of convex search hints in the contact pass of a simulation step on or off for `world`. A `false` write also deletes the stored hints and their counters.
 
 ## Import
 
@@ -24,12 +24,13 @@ import { setContactSimplexCaching } from '@danielsimonjr/physjs';
 
 ## Details
 
-- The write is `world.solver.options.cacheContactSimplices = enabled`, read back by `isContactSimplexCachingEnabled`. The flag is read first and the option is assigned only when the value actually changes, so repeated writes of the same value are idempotent and leave `world.solver.contactSimplices` untouched. When the world has no solver options object yet, the assignment starts from the solver defaults plus `warmStart: true` and `sleeping: true`; an existing options object is spread, so every other option the world carries is preserved.
-- `enabled` is checked to be a boolean before anything is read or written; any other value, including 0 and 1, throws `TypeError: expected a boolean simplex caching flag` and leaves the flag, the retained simplex state and all contacts unchanged.
-- A `false` write additionally runs `delete world.solver.contactSimplices`, so the retained hints recorded by the last outer contact pass disappear with the flag: every counter reported by `getContactSimplexStats` resets to 0 and, because the flag is off, keeps reporting zeros across subsequent steps until caching is enabled again. The first pass after a fresh enable is cold, so `warmStarts` returns 0 before warm-starting resumes on the following passes.
-- Only the outer contact pass of a step, a continuous step or a recording replay is affected; internal solver island substeps are excluded, and the flag never gates `findContacts`, whose optional `simplexCache` object records its own counters independent of this flag.
-- The flag is the same option that `createWorld({ solver: { cacheContactSimplices: true } })` sets and that a JSON or YAML scenario round-trips as `world.solver.cacheContactSimplices` through `loadScenario` and `serializeScenario`, so runtime writes, constructor options and scenario sources stay interchangeable.
-- The recording stops and starts without affecting contacts, manifolds or impulse recycling: contacts are produced identically whether the flag is on or off; only the retained search hints and the counters change.
+- The call sets the solver option `cacheContactSimplices`, which `isContactSimplexCachingEnabled` reads back. If the flag changes, the call replaces `world.solver.options` with a copy that has the new value and keeps every other option. A repeated `true` write changes nothing, so the stored hints stay. If a world has no solver options object, the copy starts from the solver defaults with `warmStart: true` and `sleeping: true`. `createWorld` always makes that object.
+- `enabled` must be a boolean. Any other value, for example 0 or 1, throws `TypeError: expected a boolean simplex caching flag` before the call reads or writes the world.
+- Every `false` write deletes `world.solver.contactSimplices`, so all the counters that `getContactSimplexStats` reports become 0. They stay 0 until a step runs with caching enabled again. A `true` write does not change the counters. The first step after the flag is turned on has no hints, so it reports 0 warm starts.
+- The flag applies to the outer contact pass of a discrete step, of each accepted substep of `stepContinuous`, and of a recording replay. Island substeps do not use it. `findContacts` does not read it: such a query reuses hints only through its own `simplexCache` option, which keeps separate counters.
+- The option is the same one that `createWorld({ solver: { cacheContactSimplices: true } })` and a JSON or YAML scenario set. `serializeScenario` writes the scenario document that it receives and does not read a live world, so a later call of this function is not in the document. `snapshot` and `restore` do carry the live flag and the stored hints.
+- Each hint is checked against the current poses before it is used, and a hint that fails gives an ordinary search. The contact result can differ from a run without caching by floating-point roundoff, so use the same setting when you compare replay checksums. The flag is separate from the reuse of contact manifolds (`recycleContacts` and `contactRecycleDistance`) and from impulse warm starting (`warmStart`).
+- The call does not wake a body and does not run a contact pass. The new setting takes effect at the next step.
 
 ### TypeScript signatures
 
@@ -42,12 +43,13 @@ function setContactSimplexCaching(world: World, enabled: boolean): void
 Additional imports for these examples
 
 ```ts
+import assert from 'node:assert/strict';
 import { addBody, addCollider, createContactSimplexCache, createWorld, findContacts, getContactSimplexStats, isContactSimplexCachingEnabled, setContactSimplexCaching, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Enabling at runtime arms the recording: a fresh world reads false, the first step records a cold search and the second confirms the hint in one evaluation.
+A new world has the flag off. After the flag is turned on, the first step does a cold search and stores 1 entry. The second step confirms the hint with 1 evaluation and counts 1 warm start.
 
 **In[1]:=**
 ```ts
@@ -56,14 +58,18 @@ const ground = addBody(world, { type: 'static' });
 addCollider(world, ground, { shape: { type: 'box', halfExtents: [0.9, 0.65, 0.75] }, density: 1 });
 const ball = addBody(world, { type: 'dynamic', position: [1.1, -0.4, 0.23] });
 addCollider(world, ball, { shape: { type: 'sphere', radius: 0.22 }, density: 1 });
+assert.equal(isContactSimplexCachingEnabled(world), false);
 console.log(isContactSimplexCachingEnabled(world));
 setContactSimplexCaching(world, true);
+assert.equal(isContactSimplexCachingEnabled(world), true);
 console.log(isContactSimplexCachingEnabled(world));
 step(world, 0.001);
 const cold = getContactSimplexStats(world);
+assert.deepEqual([cold.entries, cold.warmStarts, cold.fallbacks], [1, 0, 0]);
 console.log(cold.entries, cold.warmStarts, cold.fallbacks);
 step(world, 0.001);
 const warm = getContactSimplexStats(world);
+assert.deepEqual([warm.entries, warm.warmStarts, warm.evaluations], [1, 1, 1]);
 console.log(warm.entries, warm.warmStarts, warm.evaluations);
 ```
 **Out[1]=**
@@ -74,17 +80,23 @@ true
 1 1 1
 ```
 
-Repeated writes of the same value are idempotent, the written option is a boolean literal, and every other solver option the world already carries is preserved.
+A repeated write of the same value leaves the flag unchanged. The other solver options keep their values: the contact margin stays 0.08 m and the recycle distance stays 0.01 m.
 
 **In[2]:=**
 ```ts
 const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { broadphase: 'tree', contactMargin: 0.08, contactRecycleDistance: 0.01 } });
+const read = () => {
+  const { cacheContactSimplices, contactMargin, contactRecycleDistance } = world.solver.options;
+  return [isContactSimplexCachingEnabled(world), cacheContactSimplices, contactMargin, contactRecycleDistance];
+};
 setContactSimplexCaching(world, true);
 setContactSimplexCaching(world, true);
-console.log(isContactSimplexCachingEnabled(world), world.solver.options?.cacheContactSimplices, world.solver.options?.contactMargin, world.solver.options?.contactRecycleDistance);
+assert.deepEqual(read(), [true, true, 0.08, 0.01]);
+console.log(...read());
 setContactSimplexCaching(world, false);
 setContactSimplexCaching(world, false);
-console.log(isContactSimplexCachingEnabled(world), world.solver.options?.cacheContactSimplices, world.solver.options?.contactMargin, world.solver.options?.contactRecycleDistance);
+assert.deepEqual(read(), [false, false, 0.08, 0.01]);
+console.log(...read());
 ```
 **Out[2]=**
 ```text
@@ -94,7 +106,7 @@ false false 0.08 0.01
 
 ### Scope
 
-A false write deletes the retained state mid-stream: counters reset to 0 and stay there across steps until the flag is enabled again, and the first pass after re-enabling is cold.
+A `false` write deletes the stored state: the counters go from 1 warm start to all 0, and a step without caching leaves them at 0. The first step after the flag is turned on again is cold, with 1 entry and 0 warm starts.
 
 **In[3]:=**
 ```ts
@@ -103,16 +115,22 @@ const ground = addBody(world, { type: 'static' });
 addCollider(world, ground, { shape: { type: 'box', halfExtents: [0.9, 0.65, 0.75] }, density: 1 });
 const ball = addBody(world, { type: 'dynamic', position: [1.1, -0.4, 0.23] });
 addCollider(world, ball, { shape: { type: 'sphere', radius: 0.22 }, density: 1 });
+const zeros = { evaluations: 0, iterations: 0, warmStarts: 0, fallbacks: 0, entries: 0 };
 step(world, 0.001);
 step(world, 0.001);
+assert.equal(getContactSimplexStats(world).warmStarts, 1);
 console.log(getContactSimplexStats(world).warmStarts);
 setContactSimplexCaching(world, false);
+assert.deepEqual(getContactSimplexStats(world), zeros);
 console.log(JSON.stringify(getContactSimplexStats(world)));
 step(world, 0.001);
+assert.deepEqual(getContactSimplexStats(world), zeros);
 console.log(JSON.stringify(getContactSimplexStats(world)));
 setContactSimplexCaching(world, true);
 step(world, 0.001);
-console.log(getContactSimplexStats(world).entries, getContactSimplexStats(world).warmStarts);
+const { entries, warmStarts } = getContactSimplexStats(world);
+assert.deepEqual([entries, warmStarts], [1, 0]);
+console.log(entries, warmStarts);
 ```
 **Out[3]=**
 ```text
@@ -122,7 +140,7 @@ console.log(getContactSimplexStats(world).entries, getContactSimplexStats(world)
 1 0
 ```
 
-The solver flag never gates findContacts: a query-side cache warm-starts while the flag is off, and the write leaves both counters untouched.
+The flag does not control `findContacts`: the second query counts 1 warm start and 1 entry on its own cache while the flag is off. A `true` write then changes neither the query counters nor the solver counters, which stay 0.
 
 **In[4]:=**
 ```ts
@@ -131,12 +149,18 @@ const ground = addBody(world, { type: 'static' });
 addCollider(world, ground, { shape: { type: 'box', halfExtents: [0.9, 0.65, 0.75] }, density: 1 });
 const ball = addBody(world, { type: 'dynamic', position: [1.1, -0.4, 0.23] });
 addCollider(world, ball, { shape: { type: 'sphere', radius: 0.22 }, density: 1 });
+const zeros = { evaluations: 0, iterations: 0, warmStarts: 0, fallbacks: 0, entries: 0 };
 const cache = createContactSimplexCache();
 findContacts(world, { margin: 0.08, simplexCache: cache });
 findContacts(world, { margin: 0.08, simplexCache: cache });
+assert.deepEqual([cache.stats.warmStarts, cache.stats.entries], [1, 1]);
 console.log(cache.stats.warmStarts, cache.stats.entries);
+assert.deepEqual(getContactSimplexStats(world), zeros);
 console.log(JSON.stringify(getContactSimplexStats(world)));
 setContactSimplexCaching(world, true);
+assert.equal(isContactSimplexCachingEnabled(world), true);
+assert.equal(cache.stats.warmStarts, 1);
+assert.deepEqual(getContactSimplexStats(world), zeros);
 console.log(isContactSimplexCachingEnabled(world), cache.stats.warmStarts, JSON.stringify(getContactSimplexStats(world)));
 ```
 **Out[4]=**
@@ -148,7 +172,7 @@ true 1 {"evaluations":0,"iterations":0,"warmStarts":0,"fallbacks":0,"entries":0}
 
 ### Properties and Relations
 
-A repeat enable while the recording already runs keeps the retained hints: warm starts continue instead of restarting cold.
+A repeated `true` write keeps the stored hints: the next step still counts 1 warm start with 1 evaluation and does not start cold.
 
 **In[5]:=**
 ```ts
@@ -160,11 +184,16 @@ addCollider(world, ball, { shape: { type: 'sphere', radius: 0.22 }, density: 1 }
 step(world, 0.001);
 step(world, 0.001);
 step(world, 0.001);
-console.log(getContactSimplexStats(world).entries, getContactSimplexStats(world).warmStarts);
+const before = getContactSimplexStats(world);
+assert.deepEqual([before.entries, before.warmStarts], [1, 1]);
+console.log(before.entries, before.warmStarts);
 setContactSimplexCaching(world, true);
+assert.equal(isContactSimplexCachingEnabled(world), true);
+assert.deepEqual(getContactSimplexStats(world), before);
 console.log(isContactSimplexCachingEnabled(world));
 step(world, 0.001);
 const again = getContactSimplexStats(world);
+assert.deepEqual([again.entries, again.warmStarts, again.evaluations], [1, 1, 1]);
 console.log(again.entries, again.warmStarts, again.evaluations);
 ```
 **Out[5]=**
@@ -176,7 +205,7 @@ true
 
 ### Possible Issues
 
-A non-boolean flag is rejected before anything is read or written: the recorded state and the flag survive unchanged.
+A value that is not a boolean throws before any change: the counters and the flag stay as they were.
 
 **In[6]:=**
 ```ts
@@ -188,12 +217,18 @@ addCollider(world, ball, { shape: { type: 'sphere', radius: 0.22 }, density: 1 }
 step(world, 0.001);
 step(world, 0.001);
 const before = JSON.stringify(getContactSimplexStats(world));
+let message = 'accepted';
 try {
   setContactSimplexCaching(world, 1);
 } catch (e) {
-  console.log(e.name, e.message);
+  message = e.name + ' ' + e.message;
 }
-console.log(JSON.stringify(getContactSimplexStats(world)) === before, isContactSimplexCachingEnabled(world));
+assert.equal(message, 'TypeError expected a boolean simplex caching flag');
+console.log(message);
+const same = JSON.stringify(getContactSimplexStats(world)) === before;
+assert.equal(same, true);
+assert.equal(isContactSimplexCachingEnabled(world), true);
+console.log(same, isContactSimplexCachingEnabled(world));
 ```
 **Out[6]=**
 ```text
@@ -201,13 +236,16 @@ TypeError expected a boolean simplex caching flag
 true true
 ```
 
-Disabling a world that never had the option writes nothing back: the options object stays absent while the flag reads false.
+A `false` write on a world that never had the option does not add it: the option stays undefined, the flag reads false and all the counters are 0.
 
 **In[7]:=**
 ```ts
 const world = createWorld({ dims: 2 });
 setContactSimplexCaching(world, false);
-console.log(isContactSimplexCachingEnabled(world), world.solver.options?.cacheContactSimplices, JSON.stringify(getContactSimplexStats(world)));
+assert.equal(isContactSimplexCachingEnabled(world), false);
+assert.equal(world.solver.options.cacheContactSimplices, undefined);
+assert.deepEqual(getContactSimplexStats(world), { evaluations: 0, iterations: 0, warmStarts: 0, fallbacks: 0, entries: 0 });
+console.log(isContactSimplexCachingEnabled(world), world.solver.options.cacheContactSimplices, JSON.stringify(getContactSimplexStats(world)));
 ```
 **Out[7]=**
 ```text
@@ -216,7 +254,7 @@ false undefined {"evaluations":0,"iterations":0,"warmStarts":0,"fallbacks":0,"en
 
 ## See Also
 
-See [`isContactSimplexCachingEnabled`](isContactSimplexCachingEnabled.md) for the read side of the same flag, [`getContactSimplexStats`](getContactSimplexStats.md) for the retained pass state that a `false` write deletes, [`createContactSimplexCache`](createContactSimplexCache.md) for the query-side cache that runs independently of this flag, and [`createWorld`](createWorld.md) for setting the option at construction.
+See [`isContactSimplexCachingEnabled`](isContactSimplexCachingEnabled.md) to read the flag, [`getContactSimplexStats`](getContactSimplexStats.md) for the counters that a `false` write deletes, [`createContactSimplexCache`](createContactSimplexCache.md) for the query-side cache that works independently of this flag, and [`createWorld`](../world/createWorld.md) for setting the option at construction.
 
 [`isContactSimplexCachingEnabled`](isContactSimplexCachingEnabled.md) · [`getContactSimplexStats`](getContactSimplexStats.md) · [`createContactSimplexCache`](createContactSimplexCache.md) · [`createWorld`](../world/createWorld.md)
 

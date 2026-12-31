@@ -1,75 +1,57 @@
 {
   "usage": "drainEvents(world)",
-  "definition": "`drainEvents(world)` returns the events that completed steps queued in `world.events`, oldest first, and clears the queue.",
+  "definition": "`drainEvents(world)` returns the events that were queued since the last call, oldest first, and empties the queue.",
   "details": [
-    "`step` queues events in `world.events`. `drainEvents` splices the whole queue out, so the return value is a fresh array, a second call returns `[]`, and undrained events accumulate until a call reads them.",
-    "Each event names a pair or one body. Pair events carry `colliderA` (the lower handle), `colliderB` (the higher), `bodyA` and `bodyB`. The body events `wake` and `sleep` carry `body`.",
-    "A solid pair queues `contactBegin` when it starts touching and `contactEnd` when it stops. A pair touches while any manifold point has depth >= 0; points inside the margin only do not count. Transitions report for every pair by default. If either collider carries an `activeEvents` mask, the pair reports only when the union of the two masks includes `COLLISION_EVENTS`.",
-    "When either collider is a sensor, `sensorBegin`/`sensorEnd` replace the contact transitions. A sensor pair skips the impulse solve, so velocities are unchanged by an overlap.",
-    "`hit` and `contactForce` are solved-impact reports that queue once per touching pair per step, after the transitions. `hit` reports one record at the fastest approaching manifold point: `point`, the world-frame unit `normal` from A toward B, `approachSpeed` in m/s measured before the impulse solve, and `normalImpulse` in N s. `contactForce` reports `totalForce` in N, `totalForceMagnitude` in N, `maxForceDirection` and `maxForceMagnitude` in N, and `pointCount`.",
-    "`hitSpeedThreshold` on either collider enables `hit` reports for the pair, and the smaller threshold of the pair sets the bar. `contactForceThreshold` works the same way; a collider that carries an `activeEvents` mask contributes its threshold only when the mask includes `CONTACT_FORCE_EVENTS`, otherwise Infinity. While both thresholds of a pair stay at their defaults (Infinity), the pair queues no impact records.",
-    "If a collider is removed or disabled, only a pair that was announced before queues its end event.",
-    "Related: `step` queues the events; `setActiveEvents` selects which pairs report transitions; `setSensor` makes a collider a sensor; `setColliderEventThresholds` sets the impact thresholds; stepper factories such as `createWasmStepper` and `createParallelStepper` queue the same records."
+    "The event types are `contactBegin`, `contactEnd`, `sensorBegin`, `sensorEnd`, `hit`, `contactForce`, `wake` and `sleep`.",
+    "A pair event has `colliderA`, `colliderB`, `bodyA` and `bodyB`. A `wake` or `sleep` event has `body`.",
+    "`step` queues events. Other functions also queue `wake` and `sleep` events, for example `sleepBody` and `applyImpulse`.",
+    "The queue is part of the world, so `snapshot` saves it. It grows until you call this function. Call it after each step.",
+    "A `hit` event needs a `hitSpeedThreshold` on a collider. A `contactForce` event needs a `contactForceThreshold` or the `CONTACT_FORCE_EVENTS` flag.",
+    "The handles in the events belong to `world`. A handle holds no world identity: used with another world, it can name an unrelated live object. An event can also name a collider or a body that was removed later."
   ],
-  "exampleImports": "import { addBody, addCollider, createWorld, drainEvents, getLinearVelocity, removeBody, setBodyEnabled, setPosition, step } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, drainEvents, getBodyType, sleepBody, step, wakeBody } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Two balls in a zero-gravity 2-D world close at 4 m/s; the first step queues a begin, a hit and a force report.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', position: [-0.5, 0], linearVelocity: [2, 0] });\naddCollider(world, a, {\n  shape: { type: 'circle', radius: 0.5 },\n  density: 1,\n  friction: 0,\n  restitution: 0.75,\n  hitSpeedThreshold: 2.5,\n});\nconst b = addBody(world, { type: 'dynamic', position: [0.5, 0], linearVelocity: [-2, 0] });\naddCollider(world, b, {\n  shape: { type: 'circle', radius: 0.5 },\n  density: 1,\n  friction: 0,\n  restitution: 0.75,\n  contactForceThreshold: 100,\n});\nstep(world, 1 / 120);\nconsole.log(JSON.stringify(drainEvents(world).map((e) => e.type)));",
-      "output": "[\"contactBegin\",\"hit\",\"contactForce\"]",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "Read the records: `colliderA` is the lower handle, the hit normal points from A toward B, and `approachSpeed` is the closing speed in m/s.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', position: [-0.5, 0], linearVelocity: [2, 0] });\nconst colliderA = addCollider(world, a, {\n  shape: { type: 'circle', radius: 0.5 },\n  density: 1,\n  friction: 0,\n  restitution: 0.75,\n  hitSpeedThreshold: 2.5,\n});\nconst b = addBody(world, { type: 'dynamic', position: [0.5, 0], linearVelocity: [-2, 0] });\naddCollider(world, b, {\n  shape: { type: 'circle', radius: 0.5 },\n  density: 1,\n  friction: 0,\n  restitution: 0.75,\n  contactForceThreshold: 100,\n});\nstep(world, 1 / 120);\nconst [begin, hit, force] = drainEvents(world);\nconsole.log(JSON.stringify([\n  begin.type,\n  begin.colliderA === colliderA,\n  begin.bodyB === b,\n  hit.type,\n  hit.normal[0],\n  hit.approachSpeed,\n  force.type,\n  force.totalForce[0] === force.totalForceMagnitude,\n  force.maxForceMagnitude === force.totalForceMagnitude,\n]));",
-      "output": "[\"contactBegin\",true,true,\"hit\",1,4,\"contactForce\",true,true]",
-      "executed": true
+      "description": "Two circles that overlap give 1 `contactBegin` event at the first step.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nfor (const x of [0, 1.5]) addCollider(world, addBody(world, { type: 'dynamic', position: [x, 0] }), { shape, density: 1 });\nstep(world, 0.001);\nconst begins = drainEvents(world).filter((e) => e.type === 'contactBegin');\nassert.equal(begins.length, 1);\nassert.deepEqual([begins[0].colliderA, begins[0].colliderB], [1, 2]);\nconsole.log(begins.length, begins[0].colliderA, begins[0].colliderB);",
+      "executed": true,
+      "output": "1 1 2"
     },
     {
       "section": "Scope",
-      "description": "A sensor pair queues `sensorBegin` on step, nothing while the overlap persists, and `sensorEnd` when the sensor body is disabled.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst support = addBody(world, { type: 'static' });\naddCollider(world, support, {\n  shape: { type: 'circle', radius: 0.5 },\n  density: 1,\n  sensor: true,\n});\nconst visitor = addBody(world, { type: 'dynamic', position: [0, 0.95], linearVelocity: [-1, 0] });\naddCollider(world, visitor, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nconst first = drainEvents(world).map((e) => e.type);\nconst speed = getLinearVelocity(world, visitor)[0];\nstep(world, 0.01);\nconst repeat = drainEvents(world).length;\nsetBodyEnabled(world, support, false);\nstep(world, 0.01);\nconsole.log(JSON.stringify([first, speed, repeat, drainEvents(world).map((e) => e.type)]));",
-      "output": "[[\"sensorBegin\"],-1,0,[\"sensorEnd\"]]",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "Two steps without a drain keep all four records: the drain returns them oldest first and leaves the queue empty.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', position: [-0.5, 0], linearVelocity: [2, 0] });\naddCollider(world, a, {\n  shape: { type: 'circle', radius: 0.5 },\n  density: 1,\n  friction: 0,\n  restitution: 0.75,\n  hitSpeedThreshold: 2.5,\n});\nconst b = addBody(world, { type: 'dynamic', position: [0.5, 0], linearVelocity: [-2, 0] });\naddCollider(world, b, {\n  shape: { type: 'circle', radius: 0.5 },\n  density: 1,\n  friction: 0,\n  restitution: 0.75,\n  contactForceThreshold: 100,\n});\nstep(world, 1 / 120);\nstep(world, 1 / 120);\nconst events = drainEvents(world).map((e) => e.type);\nconsole.log(JSON.stringify([events, drainEvents(world).length, world.events.length]));",
-      "output": "[[\"contactBegin\",\"hit\",\"contactForce\",\"contactEnd\"],0,0]",
-      "executed": true
+      "description": "A sensor gives `sensorBegin` instead of `contactBegin`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\naddCollider(world, addBody(world, { type: 'static' }), { shape, density: 1, sensor: true });\naddCollider(world, addBody(world, { type: 'dynamic', position: [1, 0] }), { shape, density: 1 });\nstep(world, 0.001);\nconst types = drainEvents(world).map((e) => e.type);\nassert.deepEqual(types, ['sensorBegin']);\nconsole.log(types);",
+      "executed": true,
+      "output": "[\"sensorBegin\"]"
     },
     {
       "section": "Properties and Relations",
-      "description": "Transitions queue on their own; `hitSpeedThreshold` and `contactForceThreshold` decide whether `hit` and `contactForce` join them.",
-      "input": "const impact = (speed, force) => {\n  const world = createWorld({ dims: 2, gravity: [0, 0] });\n  const a = addBody(world, { type: 'dynamic', position: [-0.5, 0], linearVelocity: [2, 0] });\n  addCollider(world, a, {\n    shape: { type: 'circle', radius: 0.5 },\n    density: 1,\n    friction: 0,\n    restitution: 0.75,\n    ...(speed !== null && { hitSpeedThreshold: speed }),\n  });\n  const b = addBody(world, { type: 'dynamic', position: [0.5, 0], linearVelocity: [-2, 0] });\n  addCollider(world, b, {\n    shape: { type: 'circle', radius: 0.5 },\n    density: 1,\n    friction: 0,\n    restitution: 0.75,\n    ...(force !== null && { contactForceThreshold: force }),\n  });\n  step(world, 1 / 120);\n  return drainEvents(world).map((e) => e.type);\n};\nconsole.log(JSON.stringify([impact(2.5, 100), impact(5, 400)]));",
-      "output": "[[\"contactBegin\",\"hit\",\"contactForce\"],[\"contactBegin\"]]",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "Two pairs that touch in one step queue two begins, oldest first; the drain splices `world.events` down to zero.",
-      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nfor (const x of [-2, 2]) {\n  const ground = addBody(world, { type: 'static', position: [x, -0.5, 0] });\n  addCollider(world, ground, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\n  const ball = addBody(world, { type: 'dynamic', position: [x, 0.45, 0] });\n  addCollider(world, ball, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\n}\nstep(world, 0.01);\nconst types = drainEvents(world).map((e) => e.type);\nconsole.log(JSON.stringify([types, world.events.length]));",
-      "output": "[[\"contactBegin\",\"contactBegin\"],0]",
-      "executed": true
+      "description": "The call empties the queue. A second call returns 0 events.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsleepBody(world, body);\nconst counts = [drainEvents(world).length, drainEvents(world).length];\nassert.deepEqual(counts, [1, 0]);\nconsole.log(counts);",
+      "executed": true,
+      "output": "[1,0]"
     },
     {
       "section": "Possible Issues",
-      "description": "A second drain returns `[]`, an edit queues nothing by itself, and the end event appears only on the step after the separation.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst support = addBody(world, { type: 'static' });\naddCollider(world, support, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst body = addBody(world, { type: 'dynamic', position: [0, 0.95] });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nconst first = drainEvents(world).length;\nconst repeat = drainEvents(world).length;\nsetPosition(world, body, [4, 0]);\nconst pending = drainEvents(world).length;\nstep(world, 0.01);\nconsole.log(JSON.stringify([first, repeat, pending, drainEvents(world).map((e) => e.type)]));",
-      "output": "[1,0,0,[\"contactEnd\"]]",
-      "executed": true
+      "description": "Events collect in the queue until you drain it. After 3 sleep and wake cycles it has 6 events.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nfor (let i = 0; i < 3; i++) {\n  sleepBody(world, body);\n  wakeBody(world, body);\n}\nconst count = drainEvents(world).length;\nassert.equal(count, 6);\nconsole.log(count);",
+      "executed": true,
+      "output": "6"
     },
     {
       "section": "Possible Issues",
-      "description": "Removing one body of an announced pair still queues the end event on the next step.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst support = addBody(world, { type: 'static' });\naddCollider(world, support, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst body = addBody(world, { type: 'dynamic', position: [0, 0.95] });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\ndrainEvents(world);\nremoveBody(world, support);\nstep(world, 0.01);\nconsole.log(JSON.stringify(drainEvents(world).map((e) => e.type)));",
-      "output": "[\"contactEnd\"]",
-      "executed": true
+      "description": "A handle in an event carries no world identity. The body 0 of a `sleep` event of world `a` also names the unrelated first body of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nsleepBody(a, addBody(a, { type: 'dynamic', mass: 1 }));\naddBody(b, { type: 'static' });\nconst [{ body }] = drainEvents(a);\nconst type = getBodyType(b, body);\nassert.equal(body, 0);\nassert.equal(type, 'static');\nconsole.log(body, type);",
+      "executed": true,
+      "output": "0 static"
     }
   ],
-  "seeAlsoText": "See [`step`](step.md) for when events queue, [`setActiveEvents`](setActiveEvents.md) for transition subscriptions, [`setSensor`](setSensor.md) for sensor overlaps, and [`setColliderEventThresholds`](setColliderEventThresholds.md) for hit and contact-force thresholds.",
-  "seeAlso": ["step", "setActiveEvents", "setSensor", "setColliderEventThresholds"]
+  "seeAlsoText": "See [`step`](step.md), [`setActiveEvents`](setActiveEvents.md) and [`setColliderEventThresholds`](setColliderEventThresholds.md) to select events, and [`getBodyContacts`](getBodyContacts.md) for the current contacts.",
+  "seeAlso": [
+    "step",
+    "setActiveEvents",
+    "setColliderEventThresholds",
+    "getBodyContacts"
+  ]
 }

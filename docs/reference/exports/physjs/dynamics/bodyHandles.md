@@ -14,7 +14,7 @@
 bodyHandles(world)
 ```
 
-`bodyHandles(world)` returns one handle for every live body in the world, in slot order, as a fresh array. Paused bodies stay listed; removed bodies drop out and their handles can never come back.
+`bodyHandles(world)` returns a new array with the handle of each live body of `world`, in slot order.
 
 ## Import
 
@@ -24,12 +24,12 @@ import { bodyHandles } from '@danielsimonjr/physjs';
 
 ## Details
 
-- A handle packs one body slot index and the slot's generation counter into the safe integer `generation * 2^24 + slot`. A fresh world has generation 0 for every slot, so the first bodies list as 0, 1, 2, ... and one world holds at most 2^24 bodies.
-- The list covers every live allocation of any type: static, kinematic and dynamic. A paused body (created with `enabled: false` or paused with `setBodyEnabled`) keeps its slot and stays listed even though `step` skips it.
-- Released slots are skipped. `removeBody` clears the slot's alive flag and bumps its generation, so the removed handle vanishes from the list and stops resolving in every function that takes a handle (`RangeError: body handle N is stale or not from this world`).
-- Freed slots are reused last-in first-out. A body added into a reused slot keeps the slot's position in the list but carries a new generation-tagged handle, so the list order is ascending slot index, not strict creation order after removals.
-- Each call scans slots 0 up to the high-water mark `world.bodies.size` and allocates a new array, so the result is a snapshot, never a live view, and comparing two calls with `===` gives false.
-- Related: `bodyCount` returns `bodyHandles(world).length` without allocating the list; `hasBody` tests one handle; `explode` and the per-step move-event report scan this list internally.
+- The list includes disabled bodies and sleeping bodies. Only removal takes a body out of the list.
+- Slot order is not always creation order. `addBody` uses a released slot again before it takes a new slot, so a new body can come before an older body.
+- A handle packs the slot index and the generation of the slot: `generation * 2^24 + index`. The handle of a body in a reused slot is different from the handle of the removed body.
+- The array is a copy. A change of the array does not change the world, and a later change of the world does not change the array.
+- The number of handles is equal to `bodyCount(world)`.
+- A handle holds no world identity. Use each handle only with the world that made it.
 
 ### TypeScript signatures
 
@@ -42,148 +42,110 @@ function bodyHandles(world: World): BodyHandle[]
 Additional imports for these examples
 
 ```ts
-import { addBody, bodyCount, bodyHandles, createWorld, getLinearVelocity, hasBody, isBodyEnabled, removeBody, setBodyEnabled, step } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, bodyCount, bodyHandles, createWorld, getBodyType, getMass, removeBody } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-List the handles of three bodies of different types in a new world.
+List the handles of 2 bodies.
 
 **In[1]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-addBody(world, { type: 'static' });
-addBody(world, { type: 'dynamic', mass: 1 });
-addBody(world, { type: 'kinematic-velocity', linearVelocity: [1, 0] });
-console.log(JSON.stringify(bodyHandles(world)));
+const a = addBody(world, { type: 'static' });
+const b = addBody(world, { type: 'dynamic', mass: 1 });
+const handles = bodyHandles(world);
+assert.deepEqual(handles, [a, b]);
+assert.deepEqual(handles, [0, 1]);
+console.log(handles);
 ```
 **Out[1]=**
 ```text
-[0,1,2]
-```
-
-The list length matches bodyCount and the store's live count.
-
-**In[2]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-for (let i = 0; i < 4; i++) addBody(world, { type: 'dynamic', mass: 1 });
-console.log(JSON.stringify([bodyHandles(world).length, bodyCount(world), world.bodies.live]));
-```
-**Out[2]=**
-```text
-[4,4,4]
+[0,1]
 ```
 
 ### Scope
 
-Handles stay valid across steps, and each call returns a fresh snapshot array.
+Use the list to visit all bodies. The total mass of the dynamic bodies is 5 kg.
 
-**In[3]:=**
+**In[2]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const a = addBody(world, { type: 'dynamic', mass: 1 });
-const b = addBody(world, { type: 'static' });
-step(world, 0.1);
-console.log(JSON.stringify([a, b, bodyHandles(world), bodyHandles(world) === bodyHandles(world)]));
+addBody(world, { type: 'dynamic', mass: 2 });
+addBody(world, { type: 'dynamic', mass: 3 });
+addBody(world, { type: 'static' });
+const total = bodyHandles(world)
+  .filter((h) => getBodyType(world, h) === 'dynamic')
+  .reduce((sum, h) => sum + getMass(world, h), 0);
+assert.equal(total, 5);
+console.log(total);
 ```
-**Out[3]=**
+**Out[2]=**
 ```text
-[0,1,[0,1],false]
-```
-
-A paused body keeps its slot and stays listed even though step skips it.
-
-**In[4]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const paused = addBody(world, { type: 'dynamic', mass: 1 });
-setBodyEnabled(world, paused, false);
-console.log(JSON.stringify([bodyHandles(world).length, isBodyEnabled(world, paused)]));
-```
-**Out[4]=**
-```text
-[1,false]
+5
 ```
 
 ### Properties and Relations
 
-A handle is generation * 2^24 + slot: a body added into a freed slot keeps the slot's position but gets a new generation-tagged handle.
+A disabled body stays in the list. The count is equal to `bodyCount`: 2.
 
-**In[5]:=**
+**In[3]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const a = addBody(world, { type: 'dynamic', mass: 1 });
+addBody(world, { type: 'dynamic', mass: 1, enabled: false });
 addBody(world, { type: 'dynamic', mass: 1 });
-removeBody(world, a);
-const b = addBody(world, { type: 'static' });
-console.log(JSON.stringify(bodyHandles(world)));
-console.log(b === 2 ** 24 + 0);
+const counts = [bodyHandles(world).length, bodyCount(world)];
+assert.deepEqual(counts, [2, 2]);
+console.log(counts);
 ```
-**Out[5]=**
+**Out[3]=**
 ```text
-[16777216,1]
-true
-```
-
-Every handle the list holds resolves in hasBody; a removed handle holds in neither.
-
-**In[6]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const a = addBody(world, { type: 'dynamic', mass: 1 });
-addBody(world, { type: 'dynamic', mass: 1 });
-removeBody(world, a);
-console.log(JSON.stringify(bodyHandles(world).every((h) => hasBody(world, h))));
-```
-**Out[6]=**
-```text
-true
+[2,2]
 ```
 
 ### Possible Issues
 
-A removed body drops out of the list and its handle goes stale.
+A new body can take the slot of a removed body. The new handle 16777216 = 2^24 comes before the older handle 1.
 
-**In[7]:=**
+**In[4]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
-const a = addBody(world, { type: 'dynamic', mass: 1 });
-removeBody(world, a);
-console.log(JSON.stringify(bodyHandles(world)));
-try {
-  getLinearVelocity(world, a);
-} catch (e) {
-  console.log(e.name + ': ' + e.message);
-}
+const first = addBody(world, { type: 'static' });
+addBody(world, { type: 'static' });
+removeBody(world, first);
+addBody(world, { type: 'static' });
+const handles = bodyHandles(world);
+assert.deepEqual(handles, [2 ** 24, 1]);
+console.log(handles);
 ```
-**Out[7]=**
+**Out[4]=**
 ```text
-[]
-RangeError: body handle 0 is stale or not from this world
+[16777216,1]
 ```
 
-The list order is slot order, so a mid-slot removal leaves a gap rather than renumbering the later bodies.
+A handle carries no world identity. The first body of each new world has the handle 0, so the lists of 2 worlds can be equal.
 
-**In[8]:=**
+**In[5]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-addBody(world, { type: 'dynamic', mass: 1 });
-const b = addBody(world, { type: 'dynamic', mass: 1 });
-addBody(world, { type: 'dynamic', mass: 1 });
-removeBody(world, b);
-console.log(JSON.stringify(bodyHandles(world)));
+const a = createWorld({ dims: 2 });
+const b = createWorld({ dims: 2 });
+addBody(a, { type: 'static' });
+addBody(b, { type: 'dynamic', mass: 1 });
+const lists = [bodyHandles(a), bodyHandles(b)];
+assert.deepEqual(lists, [[0], [0]]);
+console.log(lists);
 ```
-**Out[8]=**
+**Out[5]=**
 ```text
-[0,2]
+[[0],[0]]
 ```
 
 ## See Also
 
-See [`bodyCount`](bodyCount.md) for the count without allocating a list, [`removeBody`](removeBody.md) for how handles go stale, [`hasBody`](hasBody.md) to test one handle, and [`addBody`](addBody.md) for which handles are minted.
+See [`bodyCount`](../world/bodyCount.md) for the number of bodies, [`hasBody`](../world/hasBody.md) to test one handle, [`addBody`](../world/addBody.md) and [`removeBody`](../world/removeBody.md) to change the list.
 
-[`bodyCount`](../world/bodyCount.md) · [`removeBody`](../world/removeBody.md) · [`hasBody`](../world/hasBody.md) · [`addBody`](../world/addBody.md)
+[`bodyCount`](../world/bodyCount.md) · [`hasBody`](../world/hasBody.md) · [`addBody`](../world/addBody.md) · [`removeBody`](../world/removeBody.md)
 
 ## Reference
 

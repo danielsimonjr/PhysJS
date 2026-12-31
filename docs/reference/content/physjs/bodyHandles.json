@@ -1,73 +1,57 @@
 {
   "usage": "bodyHandles(world)",
-  "definition": "`bodyHandles(world)` returns one handle for every live body in the world, in slot order, as a fresh array. Paused bodies stay listed; removed bodies drop out and their handles can never come back.",
+  "definition": "`bodyHandles(world)` returns a new array with the handle of each live body of `world`, in slot order.",
   "details": [
-    "A handle packs one body slot index and the slot's generation counter into the safe integer `generation * 2^24 + slot`. A fresh world has generation 0 for every slot, so the first bodies list as 0, 1, 2, ... and one world holds at most 2^24 bodies.",
-    "The list covers every live allocation of any type: static, kinematic and dynamic. A paused body (created with `enabled: false` or paused with `setBodyEnabled`) keeps its slot and stays listed even though `step` skips it.",
-    "Released slots are skipped. `removeBody` clears the slot's alive flag and bumps its generation, so the removed handle vanishes from the list and stops resolving in every function that takes a handle (`RangeError: body handle N is stale or not from this world`).",
-    "Freed slots are reused last-in first-out. A body added into a reused slot keeps the slot's position in the list but carries a new generation-tagged handle, so the list order is ascending slot index, not strict creation order after removals.",
-    "Each call scans slots 0 up to the high-water mark `world.bodies.size` and allocates a new array, so the result is a snapshot, never a live view, and comparing two calls with `===` gives false.",
-    "Related: `bodyCount` returns `bodyHandles(world).length` without allocating the list; `hasBody` tests one handle; `explode` and the per-step move-event report scan this list internally."
+    "The list includes disabled bodies and sleeping bodies. Only removal takes a body out of the list.",
+    "Slot order is not always creation order. `addBody` uses a released slot again before it takes a new slot, so a new body can come before an older body.",
+    "A handle packs the slot index and the generation of the slot: `generation * 2^24 + index`. The handle of a body in a reused slot is different from the handle of the removed body.",
+    "The array is a copy. A change of the array does not change the world, and a later change of the world does not change the array.",
+    "The number of handles is equal to `bodyCount(world)`.",
+    "A handle holds no world identity. Use each handle only with the world that made it."
   ],
-  "exampleImports": "import { addBody, bodyCount, bodyHandles, createWorld, getLinearVelocity, hasBody, isBodyEnabled, removeBody, setBodyEnabled, step } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, bodyCount, bodyHandles, createWorld, getBodyType, getMass, removeBody } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "List the handles of three bodies of different types in a new world.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddBody(world, { type: 'static' });\naddBody(world, { type: 'dynamic', mass: 1 });\naddBody(world, { type: 'kinematic-velocity', linearVelocity: [1, 0] });\nconsole.log(JSON.stringify(bodyHandles(world)));",
-      "output": "[0,1,2]",
-      "executed": true
-    },
-    {
-      "section": "Basic Examples",
-      "description": "The list length matches bodyCount and the store's live count.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nfor (let i = 0; i < 4; i++) addBody(world, { type: 'dynamic', mass: 1 });\nconsole.log(JSON.stringify([bodyHandles(world).length, bodyCount(world), world.bodies.live]));",
-      "output": "[4,4,4]",
-      "executed": true
+      "description": "List the handles of 2 bodies.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1 });\nconst handles = bodyHandles(world);\nassert.deepEqual(handles, [a, b]);\nassert.deepEqual(handles, [0, 1]);\nconsole.log(handles);",
+      "executed": true,
+      "output": "[0,1]"
     },
     {
       "section": "Scope",
-      "description": "Handles stay valid across steps, and each call returns a fresh snapshot array.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nconst b = addBody(world, { type: 'static' });\nstep(world, 0.1);\nconsole.log(JSON.stringify([a, b, bodyHandles(world), bodyHandles(world) === bodyHandles(world)]));",
-      "output": "[0,1,[0,1],false]",
-      "executed": true
-    },
-    {
-      "section": "Scope",
-      "description": "A paused body keeps its slot and stays listed even though step skips it.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst paused = addBody(world, { type: 'dynamic', mass: 1 });\nsetBodyEnabled(world, paused, false);\nconsole.log(JSON.stringify([bodyHandles(world).length, isBodyEnabled(world, paused)]));",
-      "output": "[1,false]",
-      "executed": true
+      "description": "Use the list to visit all bodies. The total mass of the dynamic bodies is 5 kg.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddBody(world, { type: 'dynamic', mass: 2 });\naddBody(world, { type: 'dynamic', mass: 3 });\naddBody(world, { type: 'static' });\nconst total = bodyHandles(world)\n  .filter((h) => getBodyType(world, h) === 'dynamic')\n  .reduce((sum, h) => sum + getMass(world, h), 0);\nassert.equal(total, 5);\nconsole.log(total);",
+      "executed": true,
+      "output": "5"
     },
     {
       "section": "Properties and Relations",
-      "description": "A handle is generation * 2^24 + slot: a body added into a freed slot keeps the slot's position but gets a new generation-tagged handle.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\naddBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, a);\nconst b = addBody(world, { type: 'static' });\nconsole.log(JSON.stringify(bodyHandles(world)));\nconsole.log(b === 2 ** 24 + 0);",
-      "output": "[16777216,1]\ntrue",
-      "executed": true
-    },
-    {
-      "section": "Properties and Relations",
-      "description": "Every handle the list holds resolves in hasBody; a removed handle holds in neither.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\naddBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, a);\nconsole.log(JSON.stringify(bodyHandles(world).every((h) => hasBody(world, h))));",
-      "output": "true",
-      "executed": true
+      "description": "A disabled body stays in the list. The count is equal to `bodyCount`: 2.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddBody(world, { type: 'dynamic', mass: 1, enabled: false });\naddBody(world, { type: 'dynamic', mass: 1 });\nconst counts = [bodyHandles(world).length, bodyCount(world)];\nassert.deepEqual(counts, [2, 2]);\nconsole.log(counts);",
+      "executed": true,
+      "output": "[2,2]"
     },
     {
       "section": "Possible Issues",
-      "description": "A removed body drops out of the list and its handle goes stale.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, a);\nconsole.log(JSON.stringify(bodyHandles(world)));\ntry {\n  getLinearVelocity(world, a);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
-      "output": "[]\nRangeError: body handle 0 is stale or not from this world",
-      "executed": true
+      "description": "A new body can take the slot of a removed body. The new handle 16777216 = 2^24 comes before the older handle 1.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst first = addBody(world, { type: 'static' });\naddBody(world, { type: 'static' });\nremoveBody(world, first);\naddBody(world, { type: 'static' });\nconst handles = bodyHandles(world);\nassert.deepEqual(handles, [2 ** 24, 1]);\nconsole.log(handles);",
+      "executed": true,
+      "output": "[16777216,1]"
     },
     {
       "section": "Possible Issues",
-      "description": "The list order is slot order, so a mid-slot removal leaves a gap rather than renumbering the later bodies.",
-      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddBody(world, { type: 'dynamic', mass: 1 });\nconst b = addBody(world, { type: 'dynamic', mass: 1 });\naddBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, b);\nconsole.log(JSON.stringify(bodyHandles(world)));",
-      "output": "[0,2]",
-      "executed": true
+      "description": "A handle carries no world identity. The first body of each new world has the handle 0, so the lists of 2 worlds can be equal.",
+      "input": "const a = createWorld({ dims: 2 });\nconst b = createWorld({ dims: 2 });\naddBody(a, { type: 'static' });\naddBody(b, { type: 'dynamic', mass: 1 });\nconst lists = [bodyHandles(a), bodyHandles(b)];\nassert.deepEqual(lists, [[0], [0]]);\nconsole.log(lists);",
+      "executed": true,
+      "output": "[[0],[0]]"
     }
   ],
-  "seeAlsoText": "See [`bodyCount`](bodyCount.md) for the count without allocating a list, [`removeBody`](removeBody.md) for how handles go stale, [`hasBody`](hasBody.md) to test one handle, and [`addBody`](addBody.md) for which handles are minted.",
-  "seeAlso": ["bodyCount", "removeBody", "hasBody", "addBody"]
+  "seeAlsoText": "See [`bodyCount`](bodyCount.md) for the number of bodies, [`hasBody`](hasBody.md) to test one handle, [`addBody`](addBody.md) and [`removeBody`](removeBody.md) to change the list.",
+  "seeAlso": [
+    "bodyCount",
+    "hasBody",
+    "addBody",
+    "removeBody"
+  ]
 }

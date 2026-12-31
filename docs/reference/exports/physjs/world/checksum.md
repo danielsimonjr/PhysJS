@@ -14,7 +14,7 @@
 checksum(world)
 ```
 
-`checksum(world)` compresses the world's snapshot bytes into a 32-bit FNV-1a hash and returns it as 8 lowercase hex digits. Equal world states give equal checksums; any stored state change gives a different one.
+`checksum(world)` returns a 32-bit FNV-1a hash of the snapshot of `world`, as a string of 8 hexadecimal digits.
 
 ## Import
 
@@ -22,20 +22,16 @@ checksum(world)
 import { checksum } from '@danielsimonjr/physjs';
 ```
 
-### Other imports
-
-```ts
-import { SNAPSHOT_FORMAT, snapshot, restore } from '@danielsimonjr/physjs';
-```
-
 ## Details
 
-- The hash is 32-bit FNV-1a over the exact bytes of `snapshot(world)`: the offset basis is 0x811c9dc5, each byte is folded with `Math.imul(hash ^ byte, 0x01000193)`, and the unsigned 32-bit result is returned as a zero-padded 8-digit lowercase hex string. The digest of a checksum equals `hash.toString(16).padStart(8, '0')` computed over `new Uint8Array(snapshot(world))`.
-- The compressed bytes are the snapshot encoding, not a semantic view: the header (`PHYSJS-SNAPSHOT`, `SNAPSHOT_FORMAT`, the `BODY_FIELDS` layout, `dims`, `integrator`) plus the whole world record, with numbers as exact float64 bits and objects and maps in insertion order. The encoder is deterministic, so two worlds built with the same options serialize to identical bytes and get equal checksums.
-- Every field the codec stores participates. Besides body positions and velocities that physics changes, `world.time` and `world.steps` advance on each `step` call, so a world that has stepped at all never matches a fresh one, even with no moving bodies.
-- `restore(world, saved)` returns the checksum to the saved value because the restored world serializes to the same bytes. This makes checksum comparisons the cheap way to verify that a step sequence is deterministic or that a failed operation mutated nothing (failed calls roll back their writes).
-- A 32-bit hash is not a cryptographic digest: the space is 2^32, so distinct states can collide, and a matching checksum does not prove the world is the expected one. Use `snapshot` bytes plus `restore` validation for untrusted data.
-- Each call re-encodes the whole world and hashes it, at the cost of `snapshot` plus one pass over its bytes; the result is a plain string with no reference to the world.
+- The hash covers the same bytes that `snapshot` returns: bodies, colliders, joints, solver state, queued events, time and step count.
+- Two worlds with the same complete state have the same checksum. Use the value to test that a replay is exact.
+- The hash starts at `0x811c9dc5`. For each byte it does an exclusive or, and then a multiplication by `0x01000193` modulo 2^32. The digits are lower case, with zeros added on the left.
+- The call does not change the world.
+- A value of 32 bits can be equal for different worlds. The hash is not a cryptographic hash. Compare the snapshots when the test must be exact.
+- The value depends on all stored state. The event queue, the body capacity and the order of the insertions have an effect, although the poses are equal.
+- Unverified: whether two different JavaScript engines give the same checksum for the same calls.
+- The function encodes the complete world at each call. The work grows with the size of the snapshot.
 
 ### TypeScript signatures
 
@@ -48,154 +44,136 @@ function checksum(world: World): string
 Additional imports for these examples
 
 ```ts
-import { addBody, addCollider, checksum, createWorld, restore, snapshot, step } from '@danielsimonjr/physjs';
+import assert from 'node:assert/strict';
+import { addBody, addCollider, checksum, createWorld, drainEvents, restore, sleepBody, snapshot, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
 
-Checksum an empty world; the result is an 8-digit lowercase hex string.
+The checksum has 8 hexadecimal digits, and a step changes it.
 
 **In[1]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const sum = checksum(world);
-console.log(sum.length, /^[0-9a-f]{8}$/.test(sum));
+const world = createWorld({ dims: 2 });
+addBody(world, { type: 'dynamic', mass: 1 });
+const before = checksum(world);
+step(world, 1 / 60);
+const after = checksum(world);
+assert.match(before, /^[0-9a-f]{8}$/);
+assert.equal(before.length, 8);
+assert.notEqual(after, before);
+console.log(before.length, after !== before);
 ```
 **Out[1]=**
 ```text
 8 true
 ```
 
-Two fresh worlds built with the same options hash identically; after `step` advances `time` and `steps` they no longer match.
+### Scope
+
+Two worlds that get the same calls have the same checksum after 30 steps.
 
 **In[2]:=**
 ```ts
-const a = createWorld({ dims: 2, gravity: [0, 0] });
-const b = createWorld({ dims: 2, gravity: [0, 0] });
-const freshEqual = checksum(a) === checksum(b);
-step(b, 0.01);
-console.log([freshEqual, checksum(a) === checksum(b)]);
+const run = () => {
+  const world = createWorld({ dims: 3 });
+  const floor = addBody(world, { type: 'static', position: [0, -1, 0] });
+  addCollider(world, floor, { shape: { type: 'box', halfExtents: [5, 1, 5] }, density: 1 });
+  const ball = addBody(world, { type: 'dynamic', position: [0, 0.6, 0] });
+  addCollider(world, ball, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });
+  for (let i = 0; i < 30; i++) step(world, 1 / 60);
+  return checksum(world);
+};
+const equal = run() === run();
+assert.equal(equal, true);
+console.log(equal);
 ```
 **Out[2]=**
 ```text
-[true,false]
+true
 ```
 
-### Scope
+### Properties and Relations
 
-The checksum covers the whole world including colliders, not just body positions.
+The checksum is the FNV-1a hash of the snapshot bytes. A direct calculation gives the same 8 digits.
 
 **In[3]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-const body = addBody(world, { type: 'dynamic', position: [1, 0] });
-const bare = checksum(world);
-addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
-console.log(checksum(world) !== bare);
+const world = createWorld({ dims: 2 });
+addBody(world, { type: 'dynamic', mass: 1, position: [1, 2] });
+let hash = 0x811c9dc5;
+for (const byte of new Uint8Array(snapshot(world))) hash = Math.imul(hash ^ byte, 0x01000193);
+const expected = (hash >>> 0).toString(16).padStart(8, '0');
+const equal = checksum(world) === expected;
+assert.equal(expected.length, 8);
+assert.equal(equal, true);
+console.log(equal);
 ```
 **Out[3]=**
 ```text
 true
 ```
 
-The checksum is a pure function of the current state: repeated calls agree until the world changes.
+`restore` brings the old checksum back.
 
 **In[4]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-console.log(checksum(world) === checksum(world));
-step(world, 0.01);
-console.log(world.steps);
+const world = createWorld({ dims: 2 });
+addBody(world, { type: 'dynamic', mass: 1 });
+const saved = snapshot(world);
+const before = checksum(world);
+step(world, 0.1);
+restore(world, saved);
+const equal = checksum(world) === before;
+assert.equal(equal, true);
+console.log(equal);
 ```
 **Out[4]=**
 ```text
 true
-1
 ```
 
-### Properties and Relations
+### Possible Issues
 
-The checksum is exactly FNV-1a over the snapshot bytes, even after the body store grows.
+The event queue is part of the state. A read of the events changes the checksum, although no body moves.
 
 **In[5]:=**
 ```ts
-const world = createWorld({ dims: 2, initialBodyCapacity: 1 });
-for (let i = 0; i < 17; i++) {
-  const b = addBody(world, { type: 'dynamic', position: [i * 0.9, 0] });
-  addCollider(world, b, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
-}
-step(world, 0.01);
-const saved = snapshot(world);
-let hash = 0x811c9dc5;
-for (const byte of new Uint8Array(saved)) hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
-console.log(checksum(world) === hash.toString(16).padStart(8, '0'));
+const world = createWorld({ dims: 2 });
+const body = addBody(world, { type: 'dynamic', mass: 1 });
+sleepBody(world, body);
+const before = checksum(world);
+const events = drainEvents(world);
+const changed = checksum(world) !== before;
+assert.equal(events.length, 1);
+assert.equal(changed, true);
+console.log(changed);
 ```
 **Out[5]=**
 ```text
 true
 ```
 
-Stepping leaves the saved state, and restore brings the checksum back to it.
+The body capacity is part of the state. Two empty worlds with the capacities 8 and 64 have different checksums.
 
 **In[6]:=**
 ```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-addBody(world, { type: 'dynamic', mass: 1 });
-const saved = snapshot(world);
-const savedSum = checksum(world);
-step(world, 0.01);
-console.log(checksum(world) !== savedSum);
-restore(world, saved);
-console.log([checksum(world) === savedSum]);
+const small = checksum(createWorld({ dims: 2, initialBodyCapacity: 8 }));
+const large = checksum(createWorld({ dims: 2, initialBodyCapacity: 64 }));
+const equal = small === large;
+assert.equal(equal, false);
+console.log(equal);
 ```
 **Out[6]=**
 ```text
-true
-[true]
-```
-
-### Possible Issues
-
-A matching checksum does not certify every part you care about: time and steps count too, so a world that has merely stepped differs from an identical-looking fresh one. Reset both by restoring a saved snapshot.
-
-**In[7]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-addBody(world, { type: 'static' });
-const freshSum = checksum(world);
-restore(world, snapshot(world));
-step(world, 0.01);
-console.log(JSON.stringify([checksum(world) !== freshSum, world.time]));
-```
-**Out[7]=**
-```text
-[true,0.01]
-```
-
-checksum takes a world, not saved bytes: it cannot report on a snapshot ArrayBuffer until a world holds that state. Compare states by restoring into a second world and comparing checksums.
-
-**In[8]:=**
-```ts
-const world = createWorld({ dims: 2, gravity: [0, 0] });
-addBody(world, { type: 'dynamic', mass: 1, position: [0, 1] });
-step(world, 0.01);
-const saved = snapshot(world);
-const copy = createWorld({ dims: 2, gravity: [0, 0] });
-console.log(checksum(copy) === checksum(world));
-restore(copy, saved);
-console.log(checksum(copy) === checksum(world));
-```
-**Out[8]=**
-```text
 false
-true
 ```
 
 ## See Also
 
-See [`snapshot`](snapshot.md) for the bytes the hash covers, [`restore`](restore.md) for putting a saved state back, and [`SNAPSHOT_FORMAT`](SNAPSHOT_FORMAT.md) for the format version that makes checksums comparable.
+See [`snapshot`](snapshot.md) for the bytes behind the hash, [`restore`](restore.md), [`step`](step.md), [`drainEvents`](drainEvents.md), and [`createParallelStepper`](createParallelStepper.md).
 
-[`snapshot`](snapshot.md) · [`restore`](restore.md) · [`SNAPSHOT_FORMAT`](SNAPSHOT_FORMAT.md) · `encodeEnvelope` · `decodeEnvelope`
+[`snapshot`](snapshot.md) · [`restore`](restore.md) · [`step`](step.md) · [`drainEvents`](drainEvents.md) · [`createParallelStepper`](createParallelStepper.md)
 
 ## Reference
 

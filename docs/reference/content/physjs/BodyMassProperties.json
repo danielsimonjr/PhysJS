@@ -1,75 +1,56 @@
 {
   "usage": "interface BodyMassProperties",
-  "definition": "`BodyMassProperties` is the detached snapshot of a body's mass, principal moments of inertia and impulse response, including axis locks, that `getBodyMassProperties(world, body)` returns.",
+  "definition": "`interface BodyMassProperties` is the record that `getBodyMassProperties` returns. It holds the mass, the principal moments, and the world-frame response of one body to impulses.",
   "details": [
-    "`mass` is in kg; `principalInertia` and `effectiveAngularInertia` are in kg m²; the inverse quantities are in kg⁻¹ and kg⁻¹ m⁻². `mass`, `inverseMass`, `principalInertia` and `inversePrincipalInertia` are the stored values and ignore axis locks; the three `effective*` members include them.",
-    "In 2D, `effectiveInverseMass` has two entries, the principal arrays have one (the z axis) and both matrices are 1×1. In 3D the arrays have three entries and both matrices are 3×3, indexed by row then column in world axes.",
-    "A static body, a kinematic body, or a dynamic body that has no mass yet reports `mass` as `Infinity`, `inverseMass` as 0 and zero response. A 0 in `effectiveAngularInertia` marks a direction that cannot rotate, not a body with no inertia.",
-    "The object is a detached view: writing to it does not change the body, and it does not update after later changes. Read it again after changing mass, rotation or locks."
+    "The record is a copy. Later changes of the body do not change it.",
+    "The names with `effective` include the axis locks of the body. The other names do not.",
+    "The vectors and matrices have 3 axes in 3-D. In 2-D the translation part has 2 axes and the rotation part has 1 axis, about z.",
+    "Contacts and joints are not included."
   ],
   "members": {
-    "mass": "Stored body mass in kg; `Infinity` for a body with no finite mass.",
-    "inverseMass": "Stored inverse mass in kg⁻¹; 0 for a body with infinite mass.",
-    "effectiveInverseMass": "Inverse mass in kg⁻¹ along each world translation axis (`dims` entries); 0 on a locked axis.",
-    "principalInertia": "Principal moments of inertia in kg m² in the solver frame: one entry in 2D, three in 3D.",
-    "inversePrincipalInertia": "Stored inverse principal moments in kg⁻¹ m⁻², in the same order as `principalInertia`; 0 for an infinite moment.",
-    "effectiveWorldInverseInertia": "Symmetric world-space inverse inertia matrix in kg⁻¹ m⁻², with rotation locks applied. A locked axis has a zero row and column.",
-    "effectiveAngularInertia": "Pseudoinverse of `effectiveWorldInverseInertia` on the mobile angular subspace, in kg m². Immobile directions are 0. In 3D, eigenvalues at or below 1e-12 times the largest absolute matrix entry count as immobile."
+    "mass": "Mass in kg. `Infinity` for a static or kinematic body.",
+    "inverseMass": "`1 / mass`, in 1/kg. 0 for an infinite mass.",
+    "effectiveInverseMass": "One value in 1/kg for each world translation axis. A locked axis has 0.",
+    "principalInertia": "Principal moments in the frame of `getRotation`, in kg m^2. With `massFrame: 'automatic'` this frame can differ from the authored frame. The array has 3 values in 3-D, 1 value in 2-D.",
+    "inversePrincipalInertia": "Reciprocals of the principal moments, in 1/(kg m^2). An infinite moment gives 0.",
+    "effectiveWorldInverseInertia": "World-frame inverse inertia `R I^-1 R^T` with locked axes removed, as rows then columns, in 1/(kg m^2).",
+    "effectiveAngularInertia": "Pseudoinverse of `effectiveWorldInverseInertia` on the axes that can turn, in kg m^2. An axis without response has 0."
   },
-  "seeAlsoText": "See [`getBodyMassProperties`](getBodyMassProperties.md), which produces this object, [`effectiveMassAtPoint`](effectiveMassAtPoint.md) for the scalar response at a point, and [`setMassProperties`](setMassProperties.md) and [`setAxisLocks`](setAxisLocks.md), which change the reported values.",
-  "seeAlso": [
-    {
-      "name": "getBodyMassProperties"
-    },
-    {
-      "name": "effectiveMassAtPoint"
-    },
-    {
-      "name": "setMassProperties"
-    },
-    {
-      "name": "setAxisLocks"
-    },
-    {
-      "name": "getBodyMassFrame"
-    }
-  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, getBodyMassProperties, getMass, setAxisLocks, setMassProperties } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Read the properties of a 2D dynamic body with mass 3 kg and inertia 2 kg m².",
-      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic', mass: 3, inertia: [2] });\nconsole.log(JSON.stringify(getBodyMassProperties(world, body)));",
-      "output": "{\"mass\":3,\"inverseMass\":0.3333333333333333,\"effectiveInverseMass\":[0.3333333333333333,0.3333333333333333],\"principalInertia\":[2],\"inversePrincipalInertia\":[0.5],\"effectiveWorldInverseInertia\":[[0.5]],\"effectiveAngularInertia\":[[2]]}",
-      "executed": true
+      "description": "The record of a planar body of 2 kg and 4 kg m^2.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2, inertia: [4] });\nconst record = getBodyMassProperties(world, body);\nassert.deepEqual(record, {\n  mass: 2,\n  inverseMass: 0.5,\n  effectiveInverseMass: [0.5, 0.5],\n  principalInertia: [4],\n  inversePrincipalInertia: [0.25],\n  effectiveWorldInverseInertia: [[0.25]],\n  effectiveAngularInertia: [[4]],\n});\nconsole.log(record);",
+      "executed": true,
+      "output": "{\"mass\":2,\"inverseMass\":0.5,\"effectiveInverseMass\":[0.5,0.5],\"principalInertia\":[4],\"inversePrincipalInertia\":[0.25],\"effectiveWorldInverseInertia\":[[0.25]],\"effectiveAngularInertia\":[[4]]}"
     },
     {
       "section": "Scope",
-      "description": "In 3D, rotate a body and lock one translation axis: `principalInertia` keeps the authored values, the world matrices carry those moments permuted by the rotation, and the locked y axis reads 0 in `effectiveInverseMass`.",
-      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, {\n  type: 'dynamic',\n  mass: 2,\n  inertia: [1, 2, 4],\n  rotation: [0.5, 0.5, 0.5, 0.5],\n});\nsetAxisLocks(world, body, { translation: [false, true, false] });\nconst p = getBodyMassProperties(world, body);\nconsole.log(\n  JSON.stringify({\n    inverseMass: p.inverseMass,\n    effectiveInverseMass: p.effectiveInverseMass,\n    principalInertia: p.principalInertia,\n    effectiveWorldInverseInertia: p.effectiveWorldInverseInertia,\n    effectiveAngularInertia: p.effectiveAngularInertia,\n  })\n);",
-      "output": "{\"inverseMass\":0.5,\"effectiveInverseMass\":[0.5,0,0.5],\"principalInertia\":[1,2,4],\"effectiveWorldInverseInertia\":[[0.25,0,0],[0,1,0],[0,0,0.5]],\"effectiveAngularInertia\":[[4,0,0],[0,1,0],[0,0,2]]}",
-      "executed": true
+      "description": "In 3-D the rotation part has 3 axes: 3 moments and a 3 x 3 matrix.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 2, 4] });\nconst { principalInertia, effectiveWorldInverseInertia: m } = getBodyMassProperties(world, body);\nassert.deepEqual(principalInertia, [1, 2, 4]);\nassert.deepEqual([m.length, m[0].length], [3, 3]);\nconsole.log(principalInertia, [m.length, m[0].length]);",
+      "executed": true,
+      "output": "[1,2,4] [3,3]"
     },
     {
       "section": "Properties and Relations",
-      "description": "On a free 3D body, effectiveWorldInverseInertia and effectiveAngularInertia are matrix inverses (their product is the identity), and locking a rotation axis zeros that row and column in both.",
-      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', mass: 4, inertia: [1, 2, 5], rotation: [0.5, 0.5, 0.5, 0.5] });\nconst free = getBodyMassProperties(world, body);\nconst mul = (A, B) => A.map((r) => B[0].map((_, j) => Math.round(r.reduce((s, v, k) => s + v * B[k][j], 0) * 1e12) / 1e12));\nsetAxisLocks(world, body, { rotation: [false, true, false] });\nconst locked = getBodyMassProperties(world, body);\nconsole.log(JSON.stringify({ massProduct: free.mass * free.inverseMass, freeIdentity: mul(free.effectiveWorldInverseInertia, free.effectiveAngularInertia), lockedRow1: locked.effectiveAngularInertia[1], lockedProd: mul(locked.effectiveWorldInverseInertia, locked.effectiveAngularInertia) }));",
-      "output": "{\"massProduct\":1,\"freeIdentity\":[[1,0,0],[0,1,0],[0,0,1]],\"lockedRow1\":[0,0,0],\"lockedProd\":[[1,0,0],[0,0,0],[0,0,1]]}",
-      "executed": true
+      "description": "A rotation lock changes the `effective` values only. The principal moment stays 4 kg m^2 and the effective response is 0.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [4] });\nsetAxisLocks(world, body, { rotation: true });\nconst { principalInertia, effectiveWorldInverseInertia } = getBodyMassProperties(world, body);\nassert.deepEqual(principalInertia, [4]);\nassert.deepEqual(effectiveWorldInverseInertia, [[0]]);\nconsole.log(principalInertia, effectiveWorldInverseInertia);",
+      "executed": true,
+      "output": "[4] [[0]]"
     },
     {
       "section": "Possible Issues",
-      "description": "A static body reports mass as Infinity, inverseMass as 0, and zero response. Note that JSON.stringify turns Infinity into null, so check mass === Infinity directly.",
-      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst p = getBodyMassProperties(world, body);\nconsole.log(JSON.stringify({ isInfiniteMass: p.mass === Infinity, jsonMass: JSON.parse(JSON.stringify({ mass: p.mass })).mass, inverseMass: p.inverseMass, effectiveInverseMass: p.effectiveInverseMass, effectiveAngularInertia: p.effectiveAngularInertia }));",
-      "output": "{\"isInfiniteMass\":true,\"jsonMass\":null,\"inverseMass\":0,\"effectiveInverseMass\":[0,0],\"effectiveAngularInertia\":[[0]]}",
-      "executed": true
-    },
-    {
-      "section": "Possible Issues",
-      "description": "The returned object is a detached snapshot: mutating it does not change the body, and later setMassProperties calls do not update the earlier snapshot.",
-      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic', mass: 2, inertia: [3] });\nconst snap = getBodyMassProperties(world, body);\nsnap.principalInertia[0] = 999;\nsetMassProperties(world, body, 5, [6]);\nconst fresh = getBodyMassProperties(world, body);\nconsole.log(JSON.stringify({ snapMass: snap.mass, freshMass: fresh.mass, freshInertia: fresh.principalInertia }));",
-      "output": "{\"snapMass\":2,\"freshMass\":5,\"freshInertia\":[6]}",
-      "executed": true
+      "description": "The record does not follow the body. It still shows 1 kg after the mass changes to 5 kg.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });\nconst record = getBodyMassProperties(world, body);\nsetMassProperties(world, body, 5, [1]);\nconst masses = [record.mass, getMass(world, body)];\nassert.deepEqual(masses, [1, 5]);\nconsole.log(masses);",
+      "executed": true,
+      "output": "[1,5]"
     }
   ],
-  "exampleImports": "import { addBody, createWorld, getBodyMassProperties, setAxisLocks, setMassProperties } from '@danielsimonjr/physjs';"
+  "seeAlsoText": "See [`getBodyMassProperties`](getBodyMassProperties.md), which returns this record, [`setMassProperties`](setMassProperties.md) to set the values, and [`effectiveMassAtPoint`](effectiveMassAtPoint.md) for one point and direction.",
+  "seeAlso": [
+    "getBodyMassProperties",
+    "setMassProperties",
+    "effectiveMassAtPoint"
+  ]
 }

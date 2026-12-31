@@ -45,7 +45,7 @@ The codebase is organized into the following modules:
 - **functions**: 126 files
 - **functions/collision**: 58 files
 - **functions/continuum**: 167 files
-- **functions/dynamics**: 25 files
+- **functions/dynamics**: 26 files
 - **functions/fmi**: 16 files
 - **functions/joints**: 17 files
 - **functions/multibody**: 20 files
@@ -9955,7 +9955,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Interfaces: `RollingBlock`
-- Functions: `rollingLength`, `pointResistance`, `rollingBlock`, `seedResistance`, `sweepResistance`, `cacheResistance`, `totalResistance`
+- Functions: `rollingLength`, `contactLoad`, `pointResistance`, `rollingBlock`, `seedResistance`, `sweepResistance`, `cacheResistance`, `totalResistance`
 
 ---
 
@@ -10002,6 +10002,25 @@ The codebase is organized into the following modules:
 
 ---
 
+### `functions/src/dynamics/smc.ts` - Per-collider Chrono Smooth Contact (SMC) material laws:
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `ColliderRecord, ShapeDescriptor, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `add, dot, length, scale, sub, Vec` | Import |
+
+**Exports:**
+- Interfaces: `SmcPairParams`, `SmcPointEvaluation`
+- Types: `SmcForceModel`, `SmcTangentialModel`, `SmcAdhesionModel`
+- Functions: `shapeCurvatureRadius`, `resolveSmcPair`, `evaluateSmc`, `projectShear`, `updateShearHistory`
+
+---
+
 ### `functions/src/dynamics/solver.ts` - The constraint solver: projected Gauss-Seidel over velocity rows. A row is a
 
 **External Dependencies:**
@@ -10030,7 +10049,8 @@ The codebase is organized into the following modules:
 | `./sample` | `worldInverseInertia` | Import |
 | `./nsc` | `incomingSpeed, nscBlock, nscTarget, nscWitness, solveNsc, NscState, NscBlock, NscContactOptions` | Import |
 | `./friction-cone` | `projectFrictionCone` | Import |
-| `./rolling` | `rollingBlock, rollingLength, pointResistance, seedResistance, sweepResistance, cacheResistance, totalResistance, RollingBlock` | Import |
+| `./rolling` | `rollingBlock, rollingLength, pointResistance, seedResistance, sweepResistance, cacheResistance, totalResistance, contactLoad, RollingBlock` | Import |
+| `./smc` | `evaluateSmc, projectShear, resolveSmcPair, updateShearHistory, SmcTangentialModel` | Import |
 | `./box-planar` | `OrderedGraph` | Import |
 | `./box-settings` | `currentFrame, isOrdered, projectAfterSolve` | Import |
 | `./contact-response` | `NormalResponse, ContactResponse` | Import |
@@ -12391,14 +12411,14 @@ The codebase is organized into the following modules:
 
 | File | Imports From | Exports To |
 |------|--------------|------------|
-| `functions/src/collision/vector` | 0 files | 230 files |
+| `functions/src/collision/vector` | 0 files | 231 files |
 | `functions/src/continuum/common` | 1 file | 185 files |
 | `functions/src/collision/pose` | 3 files | 119 files |
 | `functions/src/world/bodies` | 12 files | 108 files |
 | `functions/src/world/validate` | 0 files | 120 files |
 | `functions/src/index` | 112 files | 0 files |
 | `functions/src/world/handles` | 0 files | 85 files |
-| `functions/src/dynamics/solver` | 17 files | 52 files |
+| `functions/src/dynamics/solver` | 18 files | 52 files |
 | `functions/src/joints/joints` | 17 files | 44 files |
 | `functions/src/continuum/nonlinear` | 4 files | 56 files |
 | `functions/src/continuum/index` | 55 files | 1 file |
@@ -12582,7 +12602,7 @@ graph TD
         N67[explosion]
         N68[friction-cone]
         N69[integrators]
-        N70[...15 more]
+        N70[...16 more]
     end
 
     subgraph Functions/fmi
@@ -12739,17 +12759,17 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1203 |
+| Total Source Files | 1205 |
 | Subsystems | 13 |
-| Total Lines of Code | 293750 |
-| Total Exports | 4827 |
+| Total Lines of Code | 294745 |
+| Total Exports | 4838 |
 | Total Re-exports | 1252 |
 | Total Classes | 33 |
-| Total Interfaces | 1042 |
-| Total Functions | 2186 |
+| Total Interfaces | 1044 |
+| Total Functions | 2192 |
 | Total Type Guards | 20 |
 | Total Enums | 0 |
-| Type-only Imports | 793 |
+| Type-only Imports | 794 |
 | Runtime Cyclic Components | 5 |
 | Type-only Cyclic Components | 21 |
 | Files in Runtime Cycles | 49 |

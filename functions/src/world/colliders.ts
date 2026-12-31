@@ -346,12 +346,15 @@ function buildRecord(
   )
     throw new RangeError('collider mass properties out of range');
   const materials = Object.fromEntries(
-    // Keep snapshots of worlds that never opted into radius scaling byte-compatible.
+    // Keep snapshots of worlds that never opted into radius scaling or SMC byte-compatible.
     MATERIAL_NAMES.filter(
       (name) =>
-        name !== 'rollingResistance' ||
-        descriptor.rollingResistance !== undefined ||
-        previous?.rollingResistance !== undefined
+        (name !== 'rollingResistance' &&
+          name !== 'youngModulus' &&
+          name !== 'poissonRatio' &&
+          name !== 'adhesion') ||
+        descriptor[name] !== undefined ||
+        previous?.[name] !== undefined
     ).map((name) => {
       const { initial, rule } = MATERIAL_FIELDS[name];
       const value = descriptor[name] ?? previous?.[name] ?? initial;

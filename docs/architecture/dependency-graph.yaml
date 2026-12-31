@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1203
+  totalFiles: 1205
   totalModules: 5
-  totalExports: 4827
+  totalExports: 4838
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -17218,6 +17218,7 @@ modules:
           typeOnly: false
       exports:
         - rollingLength
+        - contactLoad
         - RollingBlock
         - pointResistance
         - rollingBlock
@@ -17283,6 +17284,36 @@ modules:
         - updateSleep
         - isSleeping
         - wakeBody
+    functions/src/dynamics/smc.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - ColliderRecord
+            - ShapeDescriptor
+            - World
+          typeOnly: true
+        - file: functions/src/collision/vector.ts
+          imports:
+            - add
+            - dot
+            - length
+            - scale
+            - sub
+            - Vec
+          typeOnly: false
+      exports:
+        - SmcForceModel
+        - SmcTangentialModel
+        - SmcAdhesionModel
+        - SmcPairParams
+        - SmcPointEvaluation
+        - shapeCurvatureRadius
+        - resolveSmcPair
+        - evaluateSmc
+        - projectShear
+        - updateShearHistory
     functions/src/dynamics/solver.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -17387,7 +17418,16 @@ modules:
             - sweepResistance
             - cacheResistance
             - totalResistance
+            - contactLoad
             - RollingBlock
+          typeOnly: false
+        - file: functions/src/dynamics/smc.ts
+          imports:
+            - evaluateSmc
+            - projectShear
+            - resolveSmcPair
+            - updateShearHistory
+            - SmcTangentialModel
           typeOnly: false
         - file: functions/src/dynamics/box-planar.ts
           imports:
@@ -41206,6 +41246,39 @@ modules:
             - SimplexCache
           typeOnly: false
       exports: []
+    functions/tests/smc-material.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - applyForce
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - getAngularVelocity
+            - getLinearVelocity
+            - getPosition
+            - restore
+            - setAxisLocks
+            - setColliderMaterial
+            - snapshot
+            - step
+            - BodyHandle
+            - ShapeDescriptor
+            - World
+          typeOnly: false
+        - file: functions/src/dynamics/rolling.ts
+          imports:
+            - cacheResistance
+            - rollingBlock
+            - seedResistance
+            - sweepResistance
+          typeOnly: false
+      exports: []
     functions/tests/snapshot-codec.test.ts:
       externalDependencies:
         - bun:test
@@ -48751,29 +48824,29 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1203
-  totalSourceFiles: 1203
+  totalTypeScriptFiles: 1205
+  totalSourceFiles: 1205
   totalModules: 5
-  totalLinesOfCode: 293750
-  totalExports: 4827
+  totalLinesOfCode: 294745
+  totalExports: 4838
   entryRoots: 2
-  reachableFiles: 485
+  reachableFiles: 486
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
   runtimeCircularDeps: 4090
   typeOnlyCircularDeps: 904
-  totalTypeOnlyImports: 793
+  totalTypeOnlyImports: 794
   noImporterFileCount: 6
-  unusedExportsCount: 16
+  unusedExportsCount: 21
   circularDepsTruncated: true
   runtimeCyclicComponents: 5
   typeOnlyCyclicComponents: 21
   runtimeFilesInCycles: 49
   typeOnlyFilesInCycles: 283
   totalClasses: 33
-  totalInterfaces: 1042
-  totalFunctions: 2186
+  totalInterfaces: 1044
+  totalFunctions: 2192
   totalTypeGuards: 20
   totalEnums: 0
   totalConstants: 160
@@ -48782,7 +48855,7 @@ reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 485
+  reachableCount: 486
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs

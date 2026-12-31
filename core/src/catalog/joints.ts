@@ -34,6 +34,10 @@ export type LinearMode =
   | 'rope'
   /** Translation along the axis attached to body A. */
   | 'slider'
+  /** Anchor B stays on the plane through anchor A normal to A's axis. */
+  | 'plane'
+  /** Coupled axial translation and rotation along A's axis (s = pitch / (2*pi) * theta). */
+  | 'screw'
   /** A damped spring along the anchor line, applied as a load. */
   | 'spring'
   /** Bounded world velocity drive. */
@@ -89,7 +93,7 @@ export interface JointTypeRecord {
   /** World dimensions the joint type works in. */
   readonly dims: readonly number[];
   /** Optional controlled coordinate, measured in metres or radians. */
-  readonly drive?: 'linear' | 'angular' | 'wheel';
+  readonly drive?: 'linear' | 'angular' | 'wheel' | 'cylindrical';
   /** Optional axisControls map, validated separately from flat numeric fields. */
   readonly axisControls?: 'all' | 'angular';
   /** Type-specific parameters, keyed by descriptor field. */
@@ -130,6 +134,17 @@ const linear = {
   axis,
   maxMotorForce: optionalNonNegative,
 } as const;
+const cylindricalRotary = {
+  angularLimits: drive.limits,
+  angularMotorSpeed: drive.motorSpeed,
+  maxMotorTorque: optionalNonNegative,
+  angularMotorTarget: drive.motorSpeed,
+  angularMotorStiffness: { components: 1, scalar: true, rule: 'positive', optional: true },
+  angularMotorDamping: optionalNonNegative,
+  angularHertz: optionalNonNegative,
+  angularDampingRatio: optionalNonNegative,
+  targetAngle: drive.motorSpeed,
+} as const;
 
 /** Every joint type. */
 export const JOINT_TYPES = deepFreeze([
@@ -159,6 +174,17 @@ export const JOINT_TYPES = deepFreeze([
     angular: 'free',
     dims: [2, 3],
     params: { axis: { ...axis, optional: true }, ratio: positiveScalar },
+  },
+  {
+    name: 'rackPinion',
+    linear: 'transmission',
+    angular: 'free',
+    dims: [2, 3],
+    params: {
+      axis: { ...axis, optional: true },
+      rackAxis: axis,
+      pitchRadius: positiveScalar,
+    },
   },
   { name: 'filter', linear: 'free', angular: 'free', dims: [2, 3], params: {} },
   {
@@ -197,8 +223,43 @@ export const JOINT_TYPES = deepFreeze([
     linear: 'slider',
     angular: 'hinge',
     dims: [3],
+    drive: 'cylindrical',
+    params: { ...linear, ...cylindricalRotary },
+  },
+  {
+    name: 'screw',
+    linear: 'screw',
+    angular: 'hinge',
+    dims: [3],
+    drive: 'angular',
+    params: {
+      axis,
+      pitch: { components: 1, scalar: true, rule: 'finite' },
+      ...angular,
+    },
+  },
+  {
+    name: 'planar',
+    linear: 'plane',
+    angular: 'hinge',
+    dims: [3],
+    drive: 'angular',
+    params: { axis, ...angular },
+  },
+  {
+    name: 'pointOnLine',
+    linear: 'slider',
+    angular: 'free',
+    dims: [2, 3],
     drive: 'linear',
     params: linear,
+  },
+  {
+    name: 'pointOnPlane',
+    linear: 'plane',
+    angular: 'free',
+    dims: [3],
+    params: { axis },
   },
   {
     name: 'parallel',

@@ -61,5 +61,5 @@ Inspect type imports separately from runtime imports.
 | --- | ---: | --- |
 | entryRoots | 2 | dependency-graph.json |
 | runtimeCircularDeps | 295 | dependency-graph.json |
-| runtimeCyclicComponents | 5 | dependency-graph.json |
+| runtimeCyclicComponents | 6 | dependency-graph.json |
 | typeOnlyCircularDeps | 4617 | dependency-graph.json |

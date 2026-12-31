@@ -66,6 +66,7 @@ export function collectBridgeJoints(
   const bridge = new Map<JointHandle, JointRecord>();
   for (const [handle, joint] of world.joints.byHandle) {
     if (!links.has(joint.bodyA) && !links.has(joint.bodyB)) continue;
+    if (joint.enabled === false) continue;
     if (world.bodies.disabled?.has(joint.bodyA) || world.bodies.disabled?.has(joint.bodyB))
       continue;
     if (

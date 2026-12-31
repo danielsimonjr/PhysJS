@@ -100,7 +100,7 @@ for (const dims of [2, 3] as const) {
       removeCollider(w, part);
       expect(() => getColliderContacts(w, part)).toThrow(/collider/);
       removeBody(w, moving);
-      expect(() => getBodyContacts(w, moving)).toThrow(/stale/);
+      expect(() => getBodyContacts(w, moving)).toThrow(/not a live body in this world/);
     });
     it('reports independent contact data, preserves postSolve and restores the accepted pairs', () => {
       const w = createWorld({ dims, gravity: v(0) });

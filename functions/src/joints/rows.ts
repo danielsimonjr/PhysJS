@@ -944,12 +944,14 @@ function enteringDamping(
 export function prepareJointRows(
   world: World,
   dt: number,
-  nsc?: NscContactOptions
+  nsc?: NscContactOptions,
+  skipJoints?: ReadonlySet<JointHandle>
 ): JointRowBuilder {
   let sampled: Map<JointHandle, PinSample> | undefined;
   for (const [handle, joint] of world.joints.byHandle) {
     const linearized = joint.pinBushing?.integration === 'linearized';
     if (
+      skipJoints?.has(handle) ||
       (!joint.servo?.sampled && !linearized) ||
       world.bodies.disabled?.has(joint.bodyA) ||
       world.bodies.disabled?.has(joint.bodyB)
@@ -984,6 +986,7 @@ export function prepareJointRows(
       );
   }
   if (
+    !skipJoints?.size &&
     !nsc?.joints?.size &&
     !world.joints.torqueConverters?.size &&
     !slips &&
@@ -1030,7 +1033,8 @@ export function prepareJointRows(
       engines,
       gearboxes,
       sampled,
-      nsc
+      nsc,
+      skipJoints
     );
 }
 
@@ -1047,7 +1051,8 @@ function jointRows(
   engines?: ReadonlyMap<string, ReturnType<typeof engineLoad>>,
   gearboxes?: ReadonlyMap<string, ReturnType<typeof gearboxLoad>>,
   sampled?: ReadonlyMap<JointHandle, PinSample>,
-  nsc?: NscContactOptions
+  nsc?: NscContactOptions,
+  skipJoints?: ReadonlySet<JointHandle>
 ) {
   let welds: WeldPass | undefined;
   const relaxed: { row: Row; mass: number }[] = [];
@@ -1080,6 +1085,7 @@ function jointRows(
   };
   for (const [handle, joint] of world.joints.byHandle) {
     if (
+      skipJoints?.has(handle) ||
       !joint.mimic ||
       world.bodies.disabled?.has(joint.bodyA) ||
       world.bodies.disabled?.has(joint.bodyB)
@@ -1267,7 +1273,11 @@ function jointRows(
     });
   }
   for (const [handle, joint] of world.joints.byHandle) {
-    if (world.bodies.disabled?.has(joint.bodyA) || world.bodies.disabled?.has(joint.bodyB))
+    if (
+      skipJoints?.has(handle) ||
+      world.bodies.disabled?.has(joint.bodyA) ||
+      world.bodies.disabled?.has(joint.bodyB)
+    )
       continue;
     const modes = MODES.get(joint.type)!;
     if (modes.linear === 'spring') continue;
@@ -1639,11 +1649,15 @@ function jointRows(
  * torque accumulators: `F = (k (l - rest) + c dl/dt)` along the anchor line,
  * pulling the anchors together when stretched.
  */
-export function applySpringLoads(world: World): void {
+export function applySpringLoads(world: World, skipJoints?: ReadonlySet<JointHandle>): void {
   const { fields } = world.bodies;
   const LINEAR = BODY_FIELDS.force.components;
   for (const [handle, joint] of world.joints.byHandle) {
-    if (world.bodies.disabled?.has(joint.bodyA) || world.bodies.disabled?.has(joint.bodyB))
+    if (
+      skipJoints?.has(handle) ||
+      world.bodies.disabled?.has(joint.bodyA) ||
+      world.bodies.disabled?.has(joint.bodyB)
+    )
       continue;
     // A deliberately slow motor can move below the sleep speed.
     if (

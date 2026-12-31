@@ -358,9 +358,15 @@ function settledBushing(world: World, joint: JointRecord) {
 
 /** Store winding and elastic history after positions and kinematic targets have been accepted.
  * Queries and trial constraint assembly leave the committed branch unchanged. */
-export function updateHingeAngles(world: World): void {
+export function updateHingeAngles(
+  world: World,
+  skipJoints?: ReadonlySet<JointHandle>,
+  onlyJoints?: ReadonlySet<JointHandle>
+): void {
   for (const [id, joint] of world.joints.byHandle) {
     if (
+      skipJoints?.has(id) ||
+      (onlyJoints && !onlyJoints.has(id)) ||
       (joint.unwrappedAngle === undefined && !joint.bushing) ||
       world.bodies.disabled?.has(joint.bodyA) ||
       world.bodies.disabled?.has(joint.bodyB)

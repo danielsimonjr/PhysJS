@@ -746,6 +746,7 @@ Use `bun install --frozen-lockfile`, `bun run build`, `bun run typecheck`, `bun 
 | Joint toggling and implicit springs | [Controls](CONSTRAINTS.md#controls) | [Enable/disable and implicit springs](../../functions/tests/joint-enable-and-spring.test.ts) |
 | Live Box3D material callbacks and rounded hull patches | [Diagnostics](DIAGNOSTICS.md) | [Box3D material callbacks and rounded patches](../../functions/tests/box3d-live-material-patches.test.ts) |
 | Hertzian, cohesive, polydisperse DEM and rigid coupling | [Granular particles](CONTINUUM.md) | [Hertz, cohesion, rolling resistance and rigid coupling](../../functions/tests/granular.test.ts) |
+| Full symmetric 3x3 and singular inertia tensors | [Body controls](MOTION.md#body-controls) | [Full 3x3, singular and spin-only inertia](../../functions/tests/live-inertia-tensor.test.ts) |
 | Diagnostics and deterministic restart | [Replay](DIAGNOSTICS.md) | [Playback](../../functions/tests/diagnostics.test.ts), [backend checks](../../functions/tests/wasm.test.ts) |
 
 ## Further validation

@@ -50,7 +50,7 @@ The codebase is organized into the following modules:
 - **functions/joints**: 17 files
 - **functions/multibody**: 20 files
 - **functions/ros2**: 11 files
-- **functions/world**: 23 files
+- **functions/world**: 24 files
 
 ---
 
@@ -2088,7 +2088,7 @@ The codebase is organized into the following modules:
 | `./dynamics/solver` | `ContactMaterial, JointResponse, SolvedContact, StepHooks, StepProfile` | Re-export (type-only) |
 | `./world/mass-frame` | `getBodyMassFrame, getBodyOriginPose, getColliderPlacement, setBodyOriginPose` | Re-export |
 | `./world/colliders` | `principalCompound, PrincipalCompound` | Re-export |
-| `./world/mobility` | `getAxisLocks, setAxisLocks, setMassProperties, setBodyType, sleepBody, setGravity, setDamping, setGravityScale, getWorldSolverOptions, setWorldSolverOptions, AxisLocks` | Re-export |
+| `./world/mobility` | `getAxisLocks, setAxisLocks, setMassProperties, MassPropertiesOptions, setBodyType, sleepBody, setGravity, setDamping, setGravityScale, getWorldSolverOptions, setWorldSolverOptions, AxisLocks` | Re-export |
 | `./world/colliders` | `setColliderShape, getColliderPose, setColliderPoses, ColliderPoseEdit, setColliderShapes, ColliderShapeEdit, setColliderMaterial, getColliderContactSkin, setColliderContactSkin, setColliderEventThresholds, setSurfaceVelocity, setMaterialRules, setDensity, getAdditionalMass, setAdditionalMass, setColliderMass` | Re-export |
 | `./collision/terrain` | `*` | Re-export |
 | `./collision/decomposition` | `*` | Re-export |
@@ -2212,43 +2212,43 @@ The codebase is organized into the following modules:
   * from ./dynamics/ray-vehicle, stepContinuous, ContinuousImpact, ContinuousOptions,
   * from ./world/body-solver, ContactMaterial, JointResponse, SolvedContact, StepHooks, StepProfile,
   getBodyMassFrame, getBodyOriginPose, getColliderPlacement, setBodyOriginPose, principalCompound,
-  PrincipalCompound, getAxisLocks, setAxisLocks, setMassProperties, setBodyType, sleepBody,
-  setGravity, setDamping, setGravityScale, getWorldSolverOptions, setWorldSolverOptions, AxisLocks,
-  setColliderShape, getColliderPose, setColliderPoses, ColliderPoseEdit, setColliderShapes,
-  ColliderShapeEdit, setColliderMaterial, getColliderContactSkin, setColliderContactSkin,
-  setColliderEventThresholds, setSurfaceVelocity, setMaterialRules, setDensity, getAdditionalMass,
-  setAdditionalMass, setColliderMass, * from ./collision/terrain, * from ./collision/decomposition,
-  * from ./world/chains, * from ./world/voxels, * from ./diagnostics, * from ./vehicle,
-  * from ./shell-tire, setJointServo, setWheelSteering, * from ./instruments, enuToGeodetic,
-  geodeticToEnu, readGnss, readMagnetometer, GnssReference, GnssSample, MagnetometerSample,
-  * from ./geomagnetic, * from ./acquisition, * from ./urdf, createQueryIndex, QueryIndex,
-  * from ./multibody, SphericalDrive, SphericalLimits, SteeringDrive, JointSpring, MotorDrive,
-  solveIslandJob, IslandJob, IslandResult, * from ./world/parallel, * from ./soil, * from ./tracks,
-  * from ./hydraulics, * from ./hydraulic-step, pac02NormalForce, pac89NormalForce, tmeasyNormalForce,
-  tmsimpleNormalForce, TMeasyCurve, TMeasyModel, TMsimpleCurve, TMsimpleModel, loadFialaTireJson,
-  chronoFialaNormalForce, ChronoFialaModel, loadPac02Tir, Pac02TirOptions, pac02RelaxationLengths,
-  Pac02Model, Pac02Coefficient, Pac89Model, estimateTMsimpleTire, TMsimpleEstimateOptions,
-  sampleTireSinglePoint, TireSinglePointContact, sampleTireFourPoint, TireFourPointContact,
-  TireFourPointOptions, TireFourPointSample, sampleTireEnvelope, sampleTireTread, TireTreadOptions,
-  TireTreadSample, TireEnvelopeContact, TireEnvelopeOptions, evaluateTire, stepPac02Tire,
-  stepPac89Tire, stepTMeasyTire, stepTMsimpleTire, TireModel, TireInput, TireForces,
-  * from ./continuum/webgpu, setContactRecycleDistance, getContactRecycleDistance,
-  setBodyContactRecycling, isBodyContactRecyclingEnabled, BoxGeometryEdit, BoxSurface, BoxMixCallback,
-  BoxMaterialEdit, inspectBoxRecording, replayBoxCommands, BoxContinuousImpact, BoxContactImpulse,
-  BoxReplayOptions, BoxProxy, BoxProxyState, boxContactFilter, boxQueryFilter, BoxShapeFilter,
-  BoxQueryFilter, BoxFilterShape, BoxCustomFilter, BoxHitEvent, BoxContactEvent, BoxContactState,
-  BoxSubscriptions, BoxIslandState, BoxBodyEvent, BoxSleepEvent, BoxShapeSlots, BoxSensorEvent,
-  BoxSensorState, BoxSweepState, BoxWorldSettings, box2DContactHooks, box2DJointEvents,
-  box3DJointEvents, Box3DJointEvent, Box3DJointThreshold, Box2DContactOptions, Box2DJointEvent,
-  Box2DJointThreshold, box3DContactHooks, Box3DContactOptions, ContactResponse, NscContactOptions,
-  NscJointOptions, BoxQuery, boxSceneQueries, createBoxQueryIndex, firstBoxHits, BoxSceneQueries,
-  BoxQueryIndex, BoxQueryBindings, BoxHitIdentity, BoxOverlapHit, BoxRayHit, BoxShapeHit,
-  BoxSceneOptions, BoxRayOptions, BoxCastOptions, BoxBodyQueries, BoxBodyHit, BoxBodyPlane,
-  BoxBodyTransform, BoxBodyOptions, BoxBodyCastOptions, BoxBodyMoverOptions, BoxShapeProxy,
-  BoxQueryShape, BoxQueryTag, getBoxBodyPose, BoxBodyFrame, BoxJointState, BoxJointSettings,
-  decodeBoxSnapshot, replayBoxRecording, * from ./ros2/messages, * from ./ros2/chrono,
-  * from ./ros2/rover, * from ./ros2/rover-drive, * from ./ros2/mcap, * from ./ros2/bridge,
-  * from ./ros2/lifecycle, * from ./ros2/velocity, * from ./pid, * from ./fmi
+  PrincipalCompound, getAxisLocks, setAxisLocks, setMassProperties, MassPropertiesOptions,
+  setBodyType, sleepBody, setGravity, setDamping, setGravityScale, getWorldSolverOptions,
+  setWorldSolverOptions, AxisLocks, setColliderShape, getColliderPose, setColliderPoses,
+  ColliderPoseEdit, setColliderShapes, ColliderShapeEdit, setColliderMaterial, getColliderContactSkin,
+  setColliderContactSkin, setColliderEventThresholds, setSurfaceVelocity, setMaterialRules,
+  setDensity, getAdditionalMass, setAdditionalMass, setColliderMass, * from ./collision/terrain,
+  * from ./collision/decomposition, * from ./world/chains, * from ./world/voxels,
+  * from ./diagnostics, * from ./vehicle, * from ./shell-tire, setJointServo, setWheelSteering,
+  * from ./instruments, enuToGeodetic, geodeticToEnu, readGnss, readMagnetometer, GnssReference,
+  GnssSample, MagnetometerSample, * from ./geomagnetic, * from ./acquisition, * from ./urdf,
+  createQueryIndex, QueryIndex, * from ./multibody, SphericalDrive, SphericalLimits, SteeringDrive,
+  JointSpring, MotorDrive, solveIslandJob, IslandJob, IslandResult, * from ./world/parallel,
+  * from ./soil, * from ./tracks, * from ./hydraulics, * from ./hydraulic-step, pac02NormalForce,
+  pac89NormalForce, tmeasyNormalForce, tmsimpleNormalForce, TMeasyCurve, TMeasyModel, TMsimpleCurve,
+  TMsimpleModel, loadFialaTireJson, chronoFialaNormalForce, ChronoFialaModel, loadPac02Tir,
+  Pac02TirOptions, pac02RelaxationLengths, Pac02Model, Pac02Coefficient, Pac89Model,
+  estimateTMsimpleTire, TMsimpleEstimateOptions, sampleTireSinglePoint, TireSinglePointContact,
+  sampleTireFourPoint, TireFourPointContact, TireFourPointOptions, TireFourPointSample,
+  sampleTireEnvelope, sampleTireTread, TireTreadOptions, TireTreadSample, TireEnvelopeContact,
+  TireEnvelopeOptions, evaluateTire, stepPac02Tire, stepPac89Tire, stepTMeasyTire, stepTMsimpleTire,
+  TireModel, TireInput, TireForces, * from ./continuum/webgpu, setContactRecycleDistance,
+  getContactRecycleDistance, setBodyContactRecycling, isBodyContactRecyclingEnabled, BoxGeometryEdit,
+  BoxSurface, BoxMixCallback, BoxMaterialEdit, inspectBoxRecording, replayBoxCommands,
+  BoxContinuousImpact, BoxContactImpulse, BoxReplayOptions, BoxProxy, BoxProxyState, boxContactFilter,
+  boxQueryFilter, BoxShapeFilter, BoxQueryFilter, BoxFilterShape, BoxCustomFilter, BoxHitEvent,
+  BoxContactEvent, BoxContactState, BoxSubscriptions, BoxIslandState, BoxBodyEvent, BoxSleepEvent,
+  BoxShapeSlots, BoxSensorEvent, BoxSensorState, BoxSweepState, BoxWorldSettings, box2DContactHooks,
+  box2DJointEvents, box3DJointEvents, Box3DJointEvent, Box3DJointThreshold, Box2DContactOptions,
+  Box2DJointEvent, Box2DJointThreshold, box3DContactHooks, Box3DContactOptions, ContactResponse,
+  NscContactOptions, NscJointOptions, BoxQuery, boxSceneQueries, createBoxQueryIndex, firstBoxHits,
+  BoxSceneQueries, BoxQueryIndex, BoxQueryBindings, BoxHitIdentity, BoxOverlapHit, BoxRayHit,
+  BoxShapeHit, BoxSceneOptions, BoxRayOptions, BoxCastOptions, BoxBodyQueries, BoxBodyHit,
+  BoxBodyPlane, BoxBodyTransform, BoxBodyOptions, BoxBodyCastOptions, BoxBodyMoverOptions,
+  BoxShapeProxy, BoxQueryShape, BoxQueryTag, getBoxBodyPose, BoxBodyFrame, BoxJointState,
+  BoxJointSettings, decodeBoxSnapshot, replayBoxRecording, * from ./ros2/messages,
+  * from ./ros2/chrono, * from ./ros2/rover, * from ./ros2/rover-drive, * from ./ros2/mcap,
+  * from ./ros2/bridge, * from ./ros2/lifecycle, * from ./ros2/velocity, * from ./pid, * from ./fmi
   ```
 
 
@@ -11592,7 +11592,7 @@ The codebase is organized into the following modules:
 **External Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/mathts-functions` | `quaternionNormalize` |
+| `@danielsimonjr/mathts-functions` | `quaternionMultiply, quaternionNormalize` |
 
 **Workspace Dependencies:**
 | Package | Import |
@@ -11604,6 +11604,7 @@ The codebase is organized into the following modules:
 |------|---------|------|
 | `../dynamics/box-topology` | `reconnectBoxJoints` | Import |
 | `./mobility` | `constrainVelocity` | Import |
+| `./inertia` | `resolveInertia` | Import |
 | `../dynamics/sleep` | `wakeSlot` | Import |
 | `../joints/shafts` | `resetBodyShafts` | Import |
 | `../joints/joints` | `removeBodyJoints` | Import |
@@ -11787,7 +11788,7 @@ The codebase is organized into the following modules:
   getAdditionalMass, recomputeMass, setMaterialRules, setSurfaceVelocity, setColliderMaterial,
   readMaterial, setDensity, setColliderMass, setColliderShapes, reframeBoxColliders,
   clearBodyImpulses, clearContactImpulses, refreshBodyCollisions, getColliderPose, setColliderPoses,
-  setColliderShape, commitChainSegments, validateVoxelTemplate, commitVoxelBoxes
+  setColliderShape, commitChainSegments, validateVoxelTemplate, commitVoxelBoxes, reframeBodyForMass
   ```
 
 
@@ -11896,6 +11897,25 @@ The codebase is organized into the following modules:
 
 ---
 
+### `functions/src/world/inertia.ts` - Validation and principal-axis diagonalization for manual mass and full 3x3
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `eigSym3, mat3ToQuat, quaternionNormalize` |
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `NumericInput, World` |
+
+**Exports:**
+- Interfaces: `ResolvedInertia`
+- Types: `SingularInertiaPolicy`
+- Functions: `readManualMass`, `resolveInertia`
+
+---
+
 ### `functions/src/world/island-step.ts` - island-step module
 
 **Workspace Dependencies:**
@@ -11954,7 +11974,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/world/mobility.ts` - Update world-level solver, threshold and sleep settings atomically at runtime.
+### `functions/src/world/mobility.ts` - Override collider-derived mass and inertia until the next mass-bearing collider edit.
 
 **Workspace Dependencies:**
 | Package | Import |
@@ -11968,14 +11988,15 @@ The codebase is organized into the following modules:
 | `./create-world` | `resolveSolverOptions` | Import |
 | `./events` | `emit` | Import |
 | `./bodies` | `getBodyType, refreshDerived, writeMassProperties` | Import |
-| `./colliders` | `clearBodyImpulses, recomputeMass` | Import |
+| `./colliders` | `clearBodyImpulses, recomputeMass, reframeBodyForMass` | Import |
+| `./inertia` | `readManualMass, resolveInertia, SingularInertiaPolicy` | Import |
 | `./handles` | `packHandle, requireSlot` | Import |
-| `./planar` | `readWorldValue, readWorldVector` | Import |
+| `./planar` | `readWorldVector` | Import |
 | `./validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
 | `../dynamics/sleep` | `wakeSlot` | Import |
 
 **Exports:**
-- Interfaces: `AxisLocks`
+- Interfaces: `AxisLocks`, `MassPropertiesOptions`
 - Functions:
 
   ```text
@@ -12250,7 +12271,7 @@ The codebase is organized into the following modules:
 | `functions/src/collision/vector` | 0 files | 229 files |
 | `functions/src/continuum/common` | 1 file | 185 files |
 | `functions/src/collision/pose` | 3 files | 118 files |
-| `functions/src/world/bodies` | 11 files | 107 files |
+| `functions/src/world/bodies` | 12 files | 107 files |
 | `functions/src/world/validate` | 0 files | 118 files |
 | `functions/src/index` | 110 files | 0 files |
 | `functions/src/world/handles` | 0 files | 82 files |
@@ -12279,12 +12300,12 @@ The codebase is organized into the following modules:
 | `functions/src/box-snapshot` | 26 files | 3 files |
 | `functions/src/continuum/ancf-cable` | 17 files | 12 files |
 | `functions/src/world/continuous` | 24 files | 4 files |
+| `functions/src/world/mobility` | 10 files | 18 files |
 | `functions/src/articulated-track` | 19 files | 8 files |
 | `functions/src/box-contact-events` | 15 files | 12 files |
 | `functions/src/continuum/soft-surface` | 19 files | 8 files |
 | `functions/src/joints/rows` | 22 files | 5 files |
 | `functions/src/multibody/scene` | 20 files | 7 files |
-| `functions/src/world/mobility` | 9 files | 18 files |
 | `functions/src/collision/proxy` | 4 files | 22 files |
 | `functions/src/continuum/soft-cluster` | 13 files | 13 files |
 
@@ -12506,7 +12527,7 @@ graph TD
         N122[create-world]
         N123[events]
         N124[handles]
-        N125[...13 more]
+        N125[...14 more]
     end
 
     N7 --> N11
@@ -12593,17 +12614,17 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1188 |
+| Total Source Files | 1190 |
 | Subsystems | 13 |
-| Total Lines of Code | 284267 |
-| Total Exports | 4718 |
-| Total Re-exports | 1220 |
+| Total Lines of Code | 284943 |
+| Total Exports | 4725 |
+| Total Re-exports | 1221 |
 | Total Classes | 33 |
-| Total Interfaces | 1026 |
-| Total Functions | 2131 |
+| Total Interfaces | 1028 |
+| Total Functions | 2134 |
 | Total Type Guards | 16 |
 | Total Enums | 0 |
-| Type-only Imports | 793 |
+| Type-only Imports | 794 |
 | Runtime Cyclic Components | 4 |
 | Type-only Cyclic Components | 21 |
 | Files in Runtime Cycles | 45 |

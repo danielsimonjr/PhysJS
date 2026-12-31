@@ -1,19 +1,19 @@
 {
-  "totalFiles": 1188,
+  "totalFiles": 1190,
   "byDisposition": {
-    "reachable": 480,
+    "reachable": 481,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 560,
+    "test": 561,
     "tool": 8,
     "config": 5,
     "bench": 0,
     "example": 127
   },
   "byArea": {
-    "src": 488,
-    "tests": 560,
+    "src": 489,
+    "tests": 561,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1013
+    "@danielsimonjr/physjs": 1015
   },
   "files": [
     {
@@ -155,7 +155,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 44
+      "loc": 51
     },
     {
       "file": "core/src/types/collider.ts",
@@ -3361,7 +3361,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 493
+      "loc": 494
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -4187,7 +4187,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 210
+      "loc": 211
     },
     {
       "file": "functions/src/wmm2025.ts",
@@ -4201,7 +4201,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 305
+      "loc": 325
     },
     {
       "file": "functions/src/world/body-solver.ts",
@@ -4236,7 +4236,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1632
+      "loc": 1679
     },
     {
       "file": "functions/src/world/continuous.ts",
@@ -4267,6 +4267,13 @@
       "loc": 46
     },
     {
+      "file": "functions/src/world/inertia.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 201
+    },
+    {
       "file": "functions/src/world/island-step.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
@@ -4278,14 +4285,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 232
+      "loc": 231
     },
     {
       "file": "functions/src/world/mobility.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 245
+      "loc": 297
     },
     {
       "file": "functions/src/world/observations.ts",
@@ -6232,6 +6239,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 253
+    },
+    {
+      "file": "functions/tests/live-inertia-tensor.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 348
     },
     {
       "file": "functions/tests/materials.test.ts",

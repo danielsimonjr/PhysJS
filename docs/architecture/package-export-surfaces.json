@@ -428,6 +428,7 @@
       "MATERIAL_FIELDS",
       "MAX_BODIES",
       "MagnetometerSample",
+      "MassPropertiesOptions",
       "MaterialFieldName",
       "MaterialRules",
       "MooneyRivlinMaterial",

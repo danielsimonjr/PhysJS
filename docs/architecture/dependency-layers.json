@@ -7480,6 +7480,7 @@
               "getAxisLocks",
               "setAxisLocks",
               "setMassProperties",
+              "MassPropertiesOptions",
               "setBodyType",
               "sleepBody",
               "setGravity",
@@ -8455,6 +8456,7 @@
           "getAxisLocks",
           "setAxisLocks",
           "setMassProperties",
+          "MassPropertiesOptions",
           "setBodyType",
           "sleepBody",
           "setGravity",
@@ -8881,6 +8883,7 @@
           "getAxisLocks",
           "setAxisLocks",
           "setMassProperties",
+          "MassPropertiesOptions",
           "setBodyType",
           "sleepBody",
           "setGravity",
@@ -42967,6 +42970,7 @@
           {
             "package": "@danielsimonjr/mathts-functions",
             "imports": [
+              "quaternionMultiply",
               "quaternionNormalize"
             ]
           }
@@ -42983,6 +42987,12 @@
             "file": "./mobility",
             "imports": [
               "constrainVelocity"
+            ]
+          },
+          {
+            "file": "./inertia",
+            "imports": [
+              "resolveInertia"
             ]
           },
           {
@@ -43697,7 +43707,8 @@
           "setColliderShape",
           "commitChainSegments",
           "validateVoxelTemplate",
-          "commitVoxelBoxes"
+          "commitVoxelBoxes",
+          "reframeBodyForMass"
         ],
         "interfaces": [
           "PrincipalCompound",
@@ -43743,7 +43754,8 @@
           "setColliderShape",
           "commitChainSegments",
           "validateVoxelTemplate",
-          "commitVoxelBoxes"
+          "commitVoxelBoxes",
+          "reframeBodyForMass"
         ]
       },
       "functions/src/world/continuous.ts": {
@@ -44112,6 +44124,42 @@
           "GENERATION_LIMIT"
         ]
       },
+      "functions/src/world/inertia.ts": {
+        "description": "Validation and principal-axis diagonalization for manual mass and full 3x3",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "eigSym3",
+              "mat3ToQuat",
+              "quaternionNormalize"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "NumericInput",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "readManualMass",
+          "resolveInertia"
+        ],
+        "interfaces": [
+          "ResolvedInertia"
+        ],
+        "functions": [
+          "readManualMass",
+          "resolveInertia"
+        ]
+      },
       "functions/src/world/island-step.ts": {
         "description": "island-step module",
         "externalDependencies": [],
@@ -44304,7 +44352,7 @@
         ]
       },
       "functions/src/world/mobility.ts": {
-        "description": "Update world-level solver, threshold and sleep settings atomically at runtime.",
+        "description": "Override collider-derived mass and inertia until the next mass-bearing collider edit.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -44338,7 +44386,16 @@
             "file": "./colliders",
             "imports": [
               "clearBodyImpulses",
-              "recomputeMass"
+              "recomputeMass",
+              "reframeBodyForMass"
+            ]
+          },
+          {
+            "file": "./inertia",
+            "imports": [
+              "readManualMass",
+              "resolveInertia",
+              "SingularInertiaPolicy"
             ]
           },
           {
@@ -44351,7 +44408,6 @@
           {
             "file": "./planar",
             "imports": [
-              "readWorldValue",
               "readWorldVector"
             ]
           },
@@ -44404,7 +44460,8 @@
           "locksAt"
         ],
         "interfaces": [
-          "AxisLocks"
+          "AxisLocks",
+          "MassPropertiesOptions"
         ],
         "functions": [
           "setAxisLocks",
@@ -46387,6 +46444,7 @@
         "functions/src/world/create-world.ts",
         "functions/src/world/events.ts",
         "functions/src/world/handles.ts",
+        "functions/src/world/inertia.ts",
         "functions/src/world/island-step.ts",
         "functions/src/world/mass-frame.ts",
         "functions/src/world/mobility.ts",

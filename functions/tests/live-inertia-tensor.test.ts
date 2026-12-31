@@ -242,9 +242,16 @@ describe('spin-only, translate-only and immobile dynamic bodies', () => {
   });
 
   it('handles translate-only, fully immobile, all integrators and snapshot round-trip without NaN', () => {
-    for (const integrator of ['semi-implicit-euler', 'angular-momentum', 'gyroscopic-euler'] as const) {
+    for (const integrator of [
+      'semi-implicit-euler',
+      'angular-momentum',
+      'gyroscopic-euler',
+    ] as const) {
       const w = createWorld({ dims: 3, gravity: [0, -10, 0], integrator });
-      const q = quaternionFromAxisAngle([1, 2, 3].map((x) => x / Math.hypot(1, 2, 3)), 0.5);
+      const q = quaternionFromAxisAngle(
+        [1, 2, 3].map((x) => x / Math.hypot(1, 2, 3)),
+        0.5
+      );
       const coupled = addBody(w, {
         type: 'dynamic',
         mass: 2,
@@ -304,17 +311,13 @@ describe('spin-only, translate-only and immobile dynamic bodies', () => {
     const before = checksum(w3);
 
     // Indefinite matrix (eigenvalues 3, -1, 0)
-    expect(() =>
-      setMassProperties(w3, b, 2, [1, 2, 0, 2, 1, 0, 0, 0, 0])
-    ).toThrow(RangeError);
+    expect(() => setMassProperties(w3, b, 2, [1, 2, 0, 2, 1, 0, 0, 0, 0])).toThrow(RangeError);
     // Asymmetric matrix
-    expect(() =>
-      setMassProperties(w3, b, 2, [2, 1, 0, -1, 2, 0, 0, 0, 2])
-    ).toThrow(RangeError);
+    expect(() => setMassProperties(w3, b, 2, [2, 1, 0, -1, 2, 0, 0, 0, 2])).toThrow(RangeError);
     // Non-finite entry inside 3x3 tensor
-    expect(() =>
-      setMassProperties(w3, b, 2, [2, 0, 0, 0, Infinity, 0, 0, 0, 2])
-    ).toThrow(RangeError);
+    expect(() => setMassProperties(w3, b, 2, [2, 0, 0, 0, Infinity, 0, 0, 0, 2])).toThrow(
+      RangeError
+    );
     // Negative mass / negative diagonal inertia
     expect(() => setMassProperties(w3, b, -1, [1, 1, 1])).toThrow(RangeError);
     expect(() => setMassProperties(w3, b, 1, [1, -1, 1])).toThrow(RangeError);
@@ -330,17 +333,13 @@ describe('spin-only, translate-only and immobile dynamic bodies', () => {
       })
     ).toThrow(RangeError);
     // Unknown option key rejected
-    expect(() =>
-      setMassProperties(w3, b, 1, [1, 1, 1], { bad: 1 } as never)
-    ).toThrow();
+    expect(() => setMassProperties(w3, b, 1, [1, 1, 1], { bad: 1 } as never)).toThrow();
     expect(checksum(w3)).toBe(before);
 
     // 9-element tensor rejected in 2D
     const w2 = createWorld({ dims: 2, gravity: [0, 0] });
     const b2 = addBody(w2, { type: 'dynamic', mass: 1, inertia: [1] });
-    expect(() =>
-      setMassProperties(w2, b2, 1, [1, 0, 0, 0, 1, 0, 0, 0, 1])
-    ).toThrow(TypeError);
+    expect(() => setMassProperties(w2, b2, 1, [1, 0, 0, 0, 1, 0, 0, 0, 1])).toThrow(TypeError);
     expect(() =>
       addBody(w2, { type: 'dynamic', mass: 1, inertiaTensor: [1, 0, 0, 0, 1, 0, 0, 0, 1] })
     ).toThrow(RangeError);

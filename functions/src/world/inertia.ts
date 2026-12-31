@@ -31,8 +31,7 @@ const IMMOBILE_INERTIA: [number, number, number] = [Infinity, Infinity, Infinity
  */
 export function readManualMass(mass: number): number {
   if (typeof mass !== 'number') throw new TypeError('mass must be a number');
-  if (Number.isNaN(mass) || mass < 0)
-    throw new RangeError('mass must be non-negative or Infinity');
+  if (Number.isNaN(mass) || mass < 0) throw new RangeError('mass must be non-negative or Infinity');
   if (mass === 0 || mass === Infinity) return Infinity;
   if (!Number.isFinite(1 / mass)) throw new RangeError('mass is too small to invert');
   return mass;
@@ -68,10 +67,8 @@ export function resolveInertia(
   const raw = readNumberList(label, input);
 
   if (world.dims === 2) {
-    if (requireMatrix)
-      throw new RangeError('inertiaTensor requires a 3D world');
-    if (raw.length !== 1)
-      throw new TypeError(`inertia expects 1 value in 2D; got ${raw.length}`);
+    if (requireMatrix) throw new RangeError('inertiaTensor requires a 3D world');
+    if (raw.length !== 1) throw new TypeError(`inertia expects 1 value in 2D; got ${raw.length}`);
     const iz = diagonalEntry('inertia', raw[0] as number);
     return {
       inertia: [Infinity, Infinity, iz],
@@ -133,8 +130,7 @@ export function resolveInertia(
   ] as const) {
     const a = tensor[3 * i + j]!;
     const b = tensor[3 * j + i]!;
-    if (Math.abs(a - b) > symTol)
-      throw new RangeError(`${label} must be symmetric`);
+    if (Math.abs(a - b) > symTol) throw new RangeError(`${label} must be symmetric`);
     const avg = 0.5 * (a + b);
     tensor[3 * i + j] = avg;
     tensor[3 * j + i] = avg;
@@ -163,8 +159,7 @@ export function resolveInertia(
     rotation = [q[0]!, q[1]!, q[2]!, q[3]!];
   }
 
-  if (eigen.some((v) => v < negTol))
-    throw new RangeError(`${label} must be positive semidefinite`);
+  if (eigen.some((v) => v < negTol)) throw new RangeError(`${label} must be positive semidefinite`);
 
   const principal: [number, number, number] = [
     eigen[0]! <= nullTol || !Number.isFinite(1 / eigen[0]!) ? Infinity : eigen[0]!,

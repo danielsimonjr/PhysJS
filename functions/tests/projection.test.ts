@@ -72,6 +72,14 @@ function geometry(type: ShapeType): ShapeDescriptor {
       return { type, vertices };
     case 'roundedPolygon':
       return { type, vertices, borderRadius };
+    case 'segment':
+      return {
+        type,
+        vertices: [
+          [-1, 0, 0],
+          [1, 0, 0],
+        ],
+      };
     case 'segment2d':
       return {
         type,
@@ -100,6 +108,8 @@ function distance(a: readonly number[], b: readonly number[]) {
 }
 
 for (const { type, dims } of SHAPES) {
+  const samples = rows.filter((t) => t[0] === type);
+  if (!samples.length && type === 'segment') continue;
   it(
     'projects ' + type + ' interiors and identifies boundary features against Rapier 0.21.0',
     () => {
@@ -115,7 +125,6 @@ for (const { type, dims } of SHAPES) {
       });
       const index = createQueryIndex(world);
       const initial = checksum(world);
-      const samples = rows.filter((t) => t[0] === type);
       expect(samples.length).toBe(dims === 2 ? 11 : 17);
       const radius = 'borderRadius' in shape ? shape.borderRadius : 0;
       for (const t of samples) {

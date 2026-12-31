@@ -403,7 +403,7 @@ describe('ANCF cable torsion (optional 7th twist DOF)', () => {
       num += phi[i]! * kPhiI;
     }
     const omegaMulti = Math.sqrt(num / den);
-    const omegaExact = ((Math.PI / (2 * L)) * cWave);
+    const omegaExact = (Math.PI / (2 * L)) * cWave;
     expect(Math.abs(omegaMulti - omegaExact) / omegaExact).toBeLessThan(2e-3);
 
     // 3. Kelvin-Voigt torsionDamp + Rayleigh damping monotonic energy decay on both dense & sparse LU
@@ -464,10 +464,18 @@ describe('ANCF cable torsion (optional 7th twist DOF)', () => {
     // 2. 7-DOF cable with hinges (independent branch twist!), springs, frames (with twist & non-3-aligned block transform!), and self/sphere contact
     const net = createAncfCable({
       nodes: [
-        { position: [0, 0, 0], slope: [1, 0, 0], fixed: [true, true, true, true, true, true, true] },
+        {
+          position: [0, 0, 0],
+          slope: [1, 0, 0],
+          fixed: [true, true, true, true, true, true, true],
+        },
         { position: [1, 0, 0], slope: [1, 0, 0] },
         { position: [1, 0, 0], slope: [1, 0, 0] },
-        { position: [2, 0, 0], slope: [1, 0, 0], fixed: [false, false, false, false, false, false, true] },
+        {
+          position: [2, 0, 0],
+          slope: [1, 0, 0],
+          fixed: [false, false, false, false, false, false, true],
+        },
       ],
       elements: [
         { nodes: [0, 1], young: 1e7, shear: 5e6, area: 1e-4, inertia: 2e-9, density: 1000 },
@@ -583,17 +591,9 @@ describe('ANCF cable torsion (optional 7th twist DOF)', () => {
       })
     ).toThrow(/shear|torsion/i);
     // Non-positive shear/torsion/polarInertia or negative torsionDamp
-    expect(() =>
-      createAncfCable(straightCableOptions(1, 1, { shear: 0 }))
-    ).toThrow();
-    expect(() =>
-      createAncfCable(straightCableOptions(1, 1, { torsion: 0 }))
-    ).toThrow();
-    expect(() =>
-      createAncfCable(straightCableOptions(1, 1, { polarInertia: -1 }))
-    ).toThrow();
-    expect(() =>
-      createAncfCable(straightCableOptions(1, 1, { torsionDamp: -0.1 }))
-    ).toThrow();
+    expect(() => createAncfCable(straightCableOptions(1, 1, { shear: 0 }))).toThrow();
+    expect(() => createAncfCable(straightCableOptions(1, 1, { torsion: 0 }))).toThrow();
+    expect(() => createAncfCable(straightCableOptions(1, 1, { polarInertia: -1 }))).toThrow();
+    expect(() => createAncfCable(straightCableOptions(1, 1, { torsionDamp: -0.1 }))).toThrow();
   });
 });

@@ -8,7 +8,7 @@ import {
   ancfCableSection,
   ancfCableSpringForces,
   createAncfCable,
-  createAncfCableCoupling,
+  createAncfCableFrameCoupling,
   createSparseAncfCable,
   createWorld,
   loadContinuum,
@@ -369,7 +369,8 @@ describe('ANCF cable torsion (optional 7th twist DOF)', () => {
       initialStep: period / 200,
       maxStep: period / 80,
       relativeTolerance: 1e-7,
-      absoluteTolerance: 1e-9,
+      displacementTolerance: 1e-9,
+      velocityTolerance: 1e-9,
     });
     const rEnd = ancfCableResponse(one);
     expect(one.displacement[13]).toBeCloseTo(theta0 * Math.cos(omega1Single * tEnd), 4);
@@ -489,10 +490,9 @@ describe('ANCF cable torsion (optional 7th twist DOF)', () => {
         },
       ],
       selfContact: {
-        mode: 'line',
-        radius: 0.01,
-        stiffness: 1e4,
-        maxSpacing: 0.5,
+        cableRadius: 0.01,
+        normalStiffness: 1e4,
+        automatic: { maxSpacing: 0.5 },
       },
     });
     // Apply opposite torques on hinged nodes 1 and 2 -> branch twists must stay independent!
@@ -519,13 +519,14 @@ describe('ANCF cable torsion (optional 7th twist DOF)', () => {
     const coupledCable = createAncfCable({
       ...straightCableOptions(1, 1, { shear: 5e6, inertia: 2e-9 }),
       sphereContact: {
-        stiffness: 1e4,
+        cableRadius: 0.01,
+        normalStiffness: 1e4,
         spheres: [{ center: [0.5, 0.5, 0], radius: 0.05 }],
       },
     });
-    const coupling = createAncfCableCoupling(world, coupledCable, {
-      frames: [{ body: anchor, node: 1, mode: 'position' }],
-    });
+    const coupling = createAncfCableFrameCoupling(world, coupledCable, [
+      { body: anchor, node: 1, mode: 'position' },
+    ]);
     coupledCable.load[7 * 1 + 6] = 0.01;
     stepCoupledAncfCable(coupling, 0.005);
     const bytes = snapshotAncfCableCoupling(coupling);

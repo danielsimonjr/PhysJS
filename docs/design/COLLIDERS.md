@@ -1,6 +1,6 @@
 # Colliders, sensors and terrain
 
-Every collider has a shape and positive density. The optional `offset` and `rotation` are relative to the body. Use metres for offsets, a one-element array of radians in a planar world and a unit quaternion in wxyz order in 3D. Bounds, contacts, queries and ray hits use the same composed transform. The origin of each finite solid shape must coincide with its own centroid.
+Every collider has a shape and positive density. The optional `offset` and `rotation` are relative to the body. Use metres for offsets, a one-element array of radians in a planar world and a unit quaternion in wxyz order in 3D. Bounds, contacts, queries and ray hits use the same composed transform. The origin of each finite solid shape must coincide with its own centroid; use `convexPolygon`, `convexHull`, `roundedPolygon`, `roundedTriangle`, `roundedConvexHull` or `frustumHull` to centre arbitrary point clouds automatically.
 
 ## Interaction controls
 

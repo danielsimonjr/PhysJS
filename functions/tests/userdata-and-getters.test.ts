@@ -282,14 +282,15 @@ describe('userData on bodies, colliders and joints', () => {
         userData: obj,
       });
       const mb = createMultibody({
-        dims: 3,
+        gravity: [0, 0, 0],
         links: [
           {
             id: 'slider',
-            joint: { type: 'prismatic', axis: [1, 0, 0] },
+            type: 'prismatic',
+            axis: [1, 0, 0],
             mass: 1,
             inertia: [1, 1, 1],
-            velocity: [20, 0, 0],
+            speed: 20,
           },
         ],
       });

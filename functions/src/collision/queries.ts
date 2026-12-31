@@ -36,29 +36,70 @@ import { pointProxy, shapeProxy, type Proxy } from './proxy';
 import { copyShape, requireWorldShape } from '../world/colliders';
 import { validateShape } from './shapes';
 import { contactFaces, acceptSurfaceContact } from './surface-contact';
+import { hasVoxelLinks } from './voxel-contact';
 import { acceptChainContact, acceptChainRay } from './chain';
 import { sweep } from './sweep';
 import { rigidMotion, castMotion, rigidSweep } from './rigid-sweep';
 import { sweepTarget } from './sweep-target';
 import { add, cross, scale, length, neg, sub, unit } from './vector';
 import { moverSlop, type CollisionPlane } from './planes';
+import {
+  isFiniteAabb,
+  mergeSortedHandles,
+  queryTreeMask,
+  syncQueryBvh,
+  useLinearQuery,
+  type LiveQueryBvh,
+} from './query-bvh';
 
 import { boxFacePatch } from './character-box';
 
 export type { ShapeFeature, SurfaceProjection } from './projection';
 
-import { candidates, type QueryFilter } from './query-filter';
+import { candidates, passesFilter, prepareFilter, type QueryFilter } from './query-filter';
 export type { QueryFilter } from './query-filter';
 
+interface NeighbourCache {
+  readonly byBody: Map<BodyHandle, ReadonlyMap<ColliderHandle, ColliderRecord>>;
+  full?: ReadonlyMap<ColliderHandle, ColliderRecord>;
+}
+
 // A filtered-out neighbour must not obscure an otherwise exposed face.
-function filteredNeighbours(world: World, options: QueryFilter) {
-  return options.flags ||
-    options.predicate ||
-    options.types ||
-    options.excludeBody !== undefined ||
-    options.excludeCollider !== undefined
-    ? new Map(candidates(world, options))
-    : undefined;
+// Resolve lazily so queries that never touch compounds or linked voxels avoid full-world scans.
+function resolveNeighbours(
+  world: World,
+  bvh: LiveQueryBvh | undefined,
+  c: ColliderRecord,
+  options: QueryFilter,
+  flags: number,
+  cache: NeighbourCache
+): ReadonlyMap<ColliderHandle, ColliderRecord> | undefined {
+  const hasNarrowFilter = Boolean(
+    options.flags || options.predicate || options.types || options.excludeCollider !== undefined
+  );
+  if (!hasNarrowFilter && options.excludeBody === undefined) return undefined;
+  const voxelLinked = hasVoxelLinks(world, c);
+  if (!c.fixInternalEdges && !voxelLinked) return undefined;
+  if (!voxelLinked) {
+    if (!hasNarrowFilter) return undefined;
+    if (bvh) {
+      let map = cache.byBody.get(c.body);
+      if (!map) {
+        const filtered = new Map<ColliderHandle, ColliderRecord>();
+        const owned = bvh.byBody.get(c.body);
+        if (owned) {
+          for (const h of owned) {
+            const rec = world.colliders.byHandle.get(h);
+            if (rec && passesFilter(world, h, rec, options, flags)) filtered.set(h, rec);
+          }
+        }
+        cache.byBody.set(c.body, filtered);
+        map = filtered;
+      }
+      return map;
+    }
+  }
+  return (cache.full ??= new Map(candidates(world, options)));
 }
 
 const triple = (v: readonly number[]): [number, number, number] => [v[0]!, v[1]!, v[2]!];
@@ -115,7 +156,79 @@ export function raycast(
   maxDistance = Infinity,
   filter?: RayOptions
 ): SceneRayHit | undefined {
-  return raycastAll(world, origin, direction, maxDistance, filter)[0];
+  checkRayOptions(filter);
+  checkSkipInitial(filter?.skipInitial);
+  const o = readWorldVector(world, 'origin', origin);
+  const { direction: d } = normalizeRay(readWorldVector(world, 'direction', direction));
+  readValue('maxDistance', maxDistance, {
+    components: 1,
+    scalar: true,
+    rule: 'positiveOrInfinite',
+  });
+  const flt = filter ?? {};
+  const flags = prepareFilter(flt);
+  let best: SceneRayHit | undefined;
+  let limit = maxDistance;
+  function testCollider(handle: ColliderHandle, collider: ColliderRecord) {
+    if (!passesFilter(world, handle, collider, flt, flags)) return;
+    const result = rayOnPose(collider.shape, colliderPose(world, collider), o, d, limit, filter);
+    if (
+      !result ||
+      (filter?.skipInitial && result.hit.distance === 0) ||
+      !acceptChainRay(collider, result.localNormal)
+    )
+      return;
+    const { distance } = result.hit;
+    if (
+      !best ||
+      distance < best.distance ||
+      (distance === best.distance && handle < best.collider)
+    ) {
+      best = { collider: handle, body: collider.body, ...result.hit };
+      limit = distance;
+    }
+  }
+  if (useLinearQuery(world)) {
+    for (const [handle, collider] of world.colliders.byHandle) {
+      if (!passesFilter(world, handle, collider, flt, flags)) continue;
+      if (rayAabb(o, d, colliderAabb(world, collider), limit) === undefined) continue;
+      const result = rayOnPose(collider.shape, colliderPose(world, collider), o, d, limit, filter);
+      if (
+        !result ||
+        (filter?.skipInitial && result.hit.distance === 0) ||
+        !acceptChainRay(collider, result.localNormal)
+      )
+        continue;
+      const { distance } = result.hit;
+      if (
+        !best ||
+        distance < best.distance ||
+        (distance === best.distance && handle < best.collider)
+      ) {
+        best = { collider: handle, body: collider.body, ...result.hit };
+        limit = distance;
+      }
+    }
+    return best;
+  }
+  const bvh = syncQueryBvh(world);
+  const { byHandle } = world.colliders;
+  for (const handle of bvh.planes) {
+    const collider = byHandle.get(handle)!;
+    if (rayAabb(o, d, colliderAabb(world, collider), limit) === undefined) continue;
+    testCollider(handle, collider);
+  }
+  bvh.tree.visitRay(
+    o,
+    d,
+    limit,
+    (handle) => {
+      testCollider(handle, byHandle.get(handle)!);
+      return limit;
+    },
+    queryTreeMask(filter)
+  );
+  return best;
 }
 
 /** All ray intersections sorted by distance then collider handle. */
@@ -211,7 +324,37 @@ function scanRay(
     rule: 'positiveOrInfinite',
   });
   let limit = span;
-  for (const [handle, collider] of candidates(world, filter)) {
+  const flt = filter ?? {};
+  const flags = prepareFilter(flt);
+  if (useLinearQuery(world)) {
+    for (const [handle, collider] of candidates(world, flt)) {
+      if (rayAabb(o, d, colliderAabb(world, collider), limit) === undefined) continue;
+      const result = rayOnPose(collider.shape, colliderPose(world, collider), o, d, limit, filter);
+      if (
+        !result ||
+        (filter?.skipInitial && result.hit.distance === 0) ||
+        !acceptChainRay(collider, result.localNormal)
+      )
+        continue;
+      const clip = emit({ collider: handle, body: collider.body, ...result.hit }, span);
+      if (clip === 0) break;
+      if (clip < 1)
+        limit = Math.min(
+          limit,
+          clip === result.hit.distance / span ? result.hit.distance : clip * span
+        );
+    }
+    return;
+  }
+  const bvh = syncQueryBvh(world);
+  const { byHandle } = world.colliders;
+  const handles = mergeSortedHandles(
+    bvh.tree.queryRay(o, d, span, queryTreeMask(filter)),
+    bvh.planes
+  );
+  for (const handle of handles) {
+    const collider = byHandle.get(handle)!;
+    if (!passesFilter(world, handle, collider, flt, flags)) continue;
     if (rayAabb(o, d, colliderAabb(world, collider), limit) === undefined) continue;
     const result = rayOnPose(collider.shape, colliderPose(world, collider), o, d, limit, filter);
     if (
@@ -265,12 +408,39 @@ function* touching(
   box: ReturnType<typeof colliderAabb>,
   filter?: QueryFilter
 ) {
-  for (const entry of candidates(world, filter)) {
-    const collider = entry[1];
-    if (!aabbOverlap(colliderAabb(world, collider), box)) continue;
+  const flt = filter ?? {};
+  const flags = prepareFilter(flt);
+  if (useLinearQuery(world) || !isFiniteAabb(box)) {
+    for (const entry of candidates(world, flt)) {
+      const collider = entry[1];
+      if (!aabbOverlap(colliderAabb(world, collider), box)) continue;
+      const target = colliderProxy(world, collider);
+      if (probe.halfSpace && target.halfSpace) {
+        if (sharedSpace(probe.center, probe.halfSpace, target.center, target.halfSpace))
+          yield entry;
+        continue;
+      }
+      const near = proximity(probe, target);
+      if (
+        near.separation <= 0 &&
+        ((probe.core === 'point' && probe.radius === 0) ||
+          acceptChainContact(collider, target, near, false))
+      )
+        yield entry;
+    }
+    return;
+  }
+  const bvh = syncQueryBvh(world);
+  const { byHandle } = world.colliders;
+  const handles = mergeSortedHandles(bvh.tree.query(box, queryTreeMask(filter)), bvh.planes);
+  for (const handle of handles) {
+    const collider = byHandle.get(handle)!;
+    if (!passesFilter(world, handle, collider, flt, flags)) continue;
+    if (isHalfSpace(collider.shape) && !aabbOverlap(colliderAabb(world, collider), box)) continue;
     const target = colliderProxy(world, collider);
     if (probe.halfSpace && target.halfSpace) {
-      if (sharedSpace(probe.center, probe.halfSpace, target.center, target.halfSpace)) yield entry;
+      if (sharedSpace(probe.center, probe.halfSpace, target.center, target.halfSpace))
+        yield [handle, collider] as const;
       continue;
     }
     const near = proximity(probe, target);
@@ -279,7 +449,7 @@ function* touching(
       ((probe.core === 'point' && probe.radius === 0) ||
         acceptChainContact(collider, target, near, false))
     )
-      yield entry;
+      yield [handle, collider] as const;
   }
 }
 
@@ -408,15 +578,52 @@ function* moverContacts(
   options: MoverOptions,
   margin: number
 ) {
-  const selected = filteredNeighbours(world, options);
-  for (const [collider, c] of selected ?? candidates(world, options)) {
-    if (!aabbOverlap(box, colliderAabb(world, c))) continue;
+  const flags = prepareFilter(options);
+  const neighbours: NeighbourCache = { byBody: new Map() };
+  if (useLinearQuery(world) || !isFiniteAabb(box)) {
+    for (const [collider, c] of candidates(world, options)) {
+      if (!aabbOverlap(box, colliderAabb(world, c))) continue;
+      const target = colliderProxy(world, c);
+      const near = proximity(probe, target);
+      if (
+        near.separation > margin ||
+        !acceptSurfaceContact(
+          contactFaces(
+            world,
+            c,
+            undefined,
+            undefined,
+            resolveNeighbours(world, undefined, c, options, flags, neighbours)
+          ),
+          target,
+          near,
+          false
+        )
+      )
+        continue;
+      yield { collider, c, target, near };
+    }
+    return;
+  }
+  const bvh = syncQueryBvh(world);
+  const { byHandle } = world.colliders;
+  const handles = mergeSortedHandles(bvh.tree.query(box, queryTreeMask(options)), bvh.planes);
+  for (const collider of handles) {
+    const c = byHandle.get(collider)!;
+    if (!passesFilter(world, collider, c, options, flags)) continue;
+    if (isHalfSpace(c.shape) && !aabbOverlap(box, colliderAabb(world, c))) continue;
     const target = colliderProxy(world, c);
     const near = proximity(probe, target);
     if (
       near.separation > margin ||
       !acceptSurfaceContact(
-        contactFaces(world, c, undefined, undefined, selected),
+        contactFaces(
+          world,
+          c,
+          undefined,
+          undefined,
+          resolveNeighbours(world, bvh, c, options, flags, neighbours)
+        ),
         target,
         near,
         false
@@ -636,14 +843,29 @@ function* inBounds(world: World, min: NumericInput, max: NumericInput, filter?: 
     max: triple(readWorldVector(world, 'max', max)),
   };
   if (box.min.some((x, k) => x > box.max[k]!)) throw new RangeError('min must not exceed max');
-  for (const entry of candidates(world, filter)) {
-    const c = entry[1];
-    if (
-      isHalfSpace(c.shape)
-        ? touchesPlane(planeAt(c.shape, colliderPose(world, c)), box)
-        : aabbOverlap(box, colliderAabb(world, c))
-    )
-      yield entry;
+  const flt = filter ?? {};
+  const flags = prepareFilter(flt);
+  if (useLinearQuery(world)) {
+    for (const entry of candidates(world, flt)) {
+      const c = entry[1];
+      if (
+        isHalfSpace(c.shape)
+          ? touchesPlane(planeAt(c.shape, colliderPose(world, c)), box)
+          : aabbOverlap(box, colliderAabb(world, c))
+      )
+        yield entry;
+    }
+    return;
+  }
+  const bvh = syncQueryBvh(world);
+  const { byHandle } = world.colliders;
+  const handles = mergeSortedHandles(bvh.tree.query(box, queryTreeMask(filter)), bvh.planes);
+  for (const handle of handles) {
+    const c = byHandle.get(handle)!;
+    if (!passesFilter(world, handle, c, flt, flags)) continue;
+    if (isHalfSpace(c.shape) && !touchesPlane(planeAt(c.shape, colliderPose(world, c)), box))
+      continue;
+    yield [handle, c] as const;
   }
 }
 
@@ -668,16 +890,35 @@ export function projectPointAndGetFeature(
   filter?: QueryFilter
 ): FeatureProjection | undefined {
   const p = readWorldVector(world, 'point', point);
+  const flt = filter ?? {};
+  const flags = prepareFilter(flt);
   let best: FeatureProjection | undefined;
-  for (const [handle, c] of candidates(world, filter)) {
+  function consider(handle: ColliderHandle, c: ColliderRecord) {
+    if (!passesFilter(world, handle, c, flt, flags)) return;
     const hit = boundaryProjection(c.shape, colliderPose(world, c), p);
     if (
-      best &&
-      (hit.distance > best.distance || (hit.distance === best.distance && handle > best.collider))
+      !best ||
+      hit.distance < best.distance ||
+      (hit.distance === best.distance && handle < best.collider)
     )
-      continue;
-    best = { ...hit, collider: handle, body: c.body };
+      best = { ...hit, collider: handle, body: c.body };
   }
+  if (useLinearQuery(world)) {
+    for (const [handle, c] of world.colliders.byHandle) consider(handle, c);
+    return best;
+  }
+  const bvh = syncQueryBvh(world);
+  const { byHandle } = world.colliders;
+  for (const handle of bvh.planes) consider(handle, byHandle.get(handle)!);
+  bvh.tree.visitNearest(
+    p,
+    (handle) => {
+      consider(handle, byHandle.get(handle)!);
+      return best ? best.distance : Infinity;
+    },
+    queryTreeMask(filter),
+    COLLISION_DEFAULTS.tolerance
+  );
   return best;
 }
 
@@ -691,12 +932,19 @@ export function projectPoint(
     throw new TypeError('solid must be boolean');
   if (filter?.solid === false) return projectPointAndGetFeature(world, point, filter);
   const p = readWorldVector(world, 'point', point);
+  const flt = filter ?? {};
+  const flags = prepareFilter(flt);
   const probe = pointProxy(p);
   let best: PointProjection | undefined;
-  for (const [handle, c] of candidates(world, filter)) {
+  function consider(handle: ColliderHandle, c: ColliderRecord) {
+    if (!passesFilter(world, handle, c, flt, flags)) return;
     const near = proximity(probe, colliderProxy(world, c));
     const distance = Math.max(0, near.separation);
-    if (best && best.distance <= distance) continue;
+    if (
+      best &&
+      (distance > best.distance || (distance === best.distance && handle >= best.collider))
+    )
+      return;
     const inside = near.separation <= 0;
     best = {
       collider: handle,
@@ -707,6 +955,22 @@ export function projectPoint(
       normal: triple(inside ? [0, 0, 0] : neg(near.normal)),
     };
   }
+  if (useLinearQuery(world)) {
+    for (const [handle, c] of world.colliders.byHandle) consider(handle, c);
+    return best;
+  }
+  const bvh = syncQueryBvh(world);
+  const { byHandle } = world.colliders;
+  for (const handle of bvh.planes) consider(handle, byHandle.get(handle)!);
+  bvh.tree.visitNearest(
+    p,
+    (handle) => {
+      consider(handle, byHandle.get(handle)!);
+      return best ? best.distance : Infinity;
+    },
+    queryTreeMask(filter),
+    COLLISION_DEFAULTS.tolerance
+  );
   return best;
 }
 
@@ -864,13 +1128,16 @@ function scanShapes(
   const cast =
     slop === undefined ? undefined : { linearSlop: slop, canEncroach: !!options.canEncroach };
   const { tolerance } = COLLISION_DEFAULTS;
+  const flags = prepareFilter(options);
   let best: ShapeCastHit | undefined;
   let limit = maxFraction;
-  const filtered = options.slide ? filteredNeighbours(world, options) : undefined;
-  for (const [handle, c] of filtered ?? candidates(world, options)) {
+  const neighbours: NeighbourCache = { byBody: new Map() };
+  let stopped = false;
+
+  function testCandidate(handle: ColliderHandle, c: ColliderRecord, bvh: LiveQueryBvh | undefined) {
     if (isHalfSpace(local) && isHalfSpace(c.shape))
       throw new RangeError('cannot cast one half-space against another');
-    if (!aabbOverlap(box, colliderAabb(world, c))) continue;
+    if (isHalfSpace(c.shape) && !aabbOverlap(box, colliderAabb(world, c))) return;
     const target = slop === undefined ? skin : sweepTarget(local, c.shape, slop);
     const hit =
       motion.angle || options.tangents !== undefined || options.trajectory !== undefined
@@ -883,22 +1150,27 @@ function scanShapes(
             slop === undefined ? undefined : slop * 0.25
           )
         : sweep(local, pose, v, colliderProxy(world, c), target, limit, undefined, cast);
-    if (!hit) continue;
+    if (!hit) return;
     if (
       options.slide
         ? !acceptSurfaceContact(
-            contactFaces(world, c, undefined, undefined, filtered),
+            contactFaces(
+              world,
+              c,
+              undefined,
+              undefined,
+              resolveNeighbours(world, bvh, c, options, flags, neighbours)
+            ),
             hit.proxyB,
             hit.near,
             false
           )
         : !acceptChainContact(c, hit.proxyB, hit.near, false)
     )
-      continue;
+      return;
     const { near, fraction, closing } = hit;
-    if (fraction === 0 && (options.skipInitial || (options.slide && closing <= tolerance)))
-      continue;
-    if (best && fraction === best.fraction && handle > best.collider) continue;
+    if (fraction === 0 && (options.skipInitial || (options.slide && closing <= tolerance))) return;
+    if (best && fraction === best.fraction && handle > best.collider) return;
     const normal = neg(near.normal);
     const point = [...near.pointB];
     if (world.dims === 2) {
@@ -917,12 +1189,62 @@ function scanShapes(
     };
     if (emit) {
       const clip = emit(result);
-      if (clip === 0) break;
+      if (clip === 0) {
+        stopped = true;
+        return;
+      }
       limit = Math.min(limit, clip);
     } else {
       best = result;
       limit = fraction;
     }
+  }
+
+  if (useLinearQuery(world) || !isFiniteAabb(box)) {
+    for (const [handle, c] of candidates(world, options)) {
+      if (isHalfSpace(local) && isHalfSpace(c.shape))
+        throw new RangeError('cannot cast one half-space against another');
+      if (!aabbOverlap(box, colliderAabb(world, c))) continue;
+      testCandidate(handle, c, undefined);
+      if (stopped) break;
+    }
+    return best;
+  }
+
+  const bvh = syncQueryBvh(world);
+  const { byHandle } = world.colliders;
+  const mask = queryTreeMask(options);
+
+  // For single-hit linear casts, traverse dynamic-tree cast hits in fraction order with early out.
+  if (
+    !emit &&
+    !motion.angle &&
+    options.tangents === undefined &&
+    options.trajectory === undefined &&
+    !isHalfSpace(local)
+  ) {
+    for (const handle of bvh.planes) {
+      const c = byHandle.get(handle)!;
+      if (!passesFilter(world, handle, c, options, flags)) continue;
+      testCandidate(handle, c, bvh);
+    }
+    const pad = skin + 1e-6 + (slop === undefined ? 0 : slop * 1.25);
+    const startBox = poseAabb(pose, kernelOf(local).halfExtents(local), pad);
+    for (const treeHit of bvh.tree.cast(startBox, v, mask)) {
+      if (treeHit.fraction > limit + 1e-9) break;
+      const c = byHandle.get(treeHit.id)!;
+      if (!passesFilter(world, treeHit.id, c, options, flags)) continue;
+      testCandidate(treeHit.id, c, bvh);
+    }
+    return best;
+  }
+
+  const handles = mergeSortedHandles(bvh.tree.query(box, mask), bvh.planes);
+  for (const handle of handles) {
+    const c = byHandle.get(handle)!;
+    if (!passesFilter(world, handle, c, options, flags)) continue;
+    testCandidate(handle, c, bvh);
+    if (stopped) break;
   }
   return best;
 }

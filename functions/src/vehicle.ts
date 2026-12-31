@@ -6,7 +6,7 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { bodyPose, colliderPose, directionToWorld, pointToWorld } from './collision/pose';
-import { add, cross, dot, neg, scale, sub, unit } from './collision/vector';
+import { add, cross, dot, length, neg, scale, sub, unit } from './collision/vector';
 import { raycast, type QueryFilter } from './collision/queries';
 import { COMBINERS } from './dynamics/solver';
 import {
@@ -60,6 +60,31 @@ import {
   type VehicleSteeringRack,
 } from './vehicle-steering';
 import { columnBodies } from './vehicle-column';
+import {
+  checkedSteeringMode,
+  computeLimitedSlipBiases,
+  computeWheelSteerAngles,
+  legacySteerAngles,
+  resolveVehicleAxles,
+  validateMultiAxleSteering,
+  type ResolvedVehicleAxle,
+  type VehicleAxleOptions,
+  type VehicleSteeringMode,
+} from './vehicle-multi-axle';
+import {
+  applyRockerBogieDamping,
+  checkedRockerBogie,
+  getVehicleRockerBogieState,
+  mountRockerBogie,
+  rockerBogieBodies,
+  rockerBogieCornerMass,
+  type VehicleRockerBogie,
+  type VehicleRockerBogieLinkOptions,
+  type VehicleRockerBogieOptions,
+  type VehicleRockerBogieSideHandles,
+  type VehicleRockerBogieSideState,
+  type VehicleRockerBogieState,
+} from './vehicle-rocker-bogie';
 import { checkedTire, patchForces, type TireInput, type TireModel, type TireForces } from './tires';
 import { fields, scalar } from './continuum/common';
 import { velocityAtPoint } from './dynamics/actions';
@@ -189,12 +214,33 @@ export type {
   VehicleWishbone,
   VehicleWishboneState,
 } from './vehicle-wishbone';
+export {
+  getVehicleRockerBogieState,
+  type VehicleRockerBogie,
+  type VehicleRockerBogieLinkOptions,
+  type VehicleRockerBogieOptions,
+  type VehicleRockerBogieSideHandles,
+  type VehicleRockerBogieSideState,
+  type VehicleRockerBogieState,
+  type VehicleAxleOptions,
+  type VehicleSteeringMode,
+};
 
-/** Four equal tyres on a rectangular footprint, local forward +Z and up +Y. */
+/** Multi-axle wheeled vehicle configuration (2 or more axles), local forward +Z and up +Y. */
 export interface VehicleOptions {
   readonly wheelbase: number;
   readonly track: number;
-  /** Height of the four suspension mounts relative to the chassis origin. */
+  /** Optional N-axle layout (2+ axles, 6x6, 8x8, etc.) overriding the 2-axle rectangular footprint. */
+  readonly axles?: readonly VehicleAxleOptions[];
+  /** Rear-axle steering gain for 2-axle 4WS (-1 counter-steer, +1 parallel, 0 default). Mutually exclusive with axles. */
+  readonly rearSteerRatio?: number;
+  /** Multi-axle steering mode ('ackermann' default, 'counter' or 'crab'). */
+  readonly steeringMode?: VehicleSteeringMode;
+  /** Optional explicit longitudinal turn center Z_icr (m) in chassis local +Z for multi-axle Ackermann. */
+  readonly steeringCenterZ?: number;
+  /** Physical 6-wheel rocker-bogie rover suspension with differential bar. Requires 3 axles and excludes suspension/shaftDrive. */
+  readonly rockerBogie?: VehicleRockerBogieOptions;
+  /** Height of the suspension mounts relative to the chassis origin. */
   readonly anchorY: number;
   readonly radius: number;
   readonly restLength: number;
@@ -257,6 +303,8 @@ export interface Vehicle {
   readonly shaftDrive?: VehicleShaftDrive;
   /** Present for a vehicle with physical suspension. Wheel order follows telemetry. */
   readonly struts?: readonly VehicleStrut[];
+  /** Present for a 6-wheel rover with physical rocker-bogie linkage and differential bar. */
+  readonly rockerBogie?: VehicleRockerBogie;
   /** The front rack, when physical steering is enabled. */
   readonly rack?: VehicleSteeringRack;
   /** Present only when an inertial tire model was selected. */
@@ -275,6 +323,8 @@ export interface VehicleInput {
   readonly brake: number;
   /** Signed steering in [-1,1]. Positive steers toward +X. */
   readonly steering: number;
+  /** Optional runtime steering mode override ('ackermann', 'counter' or 'crab'). */
+  readonly steeringMode?: VehicleSteeringMode;
   /** Optional end-of-step Ackermann steering for spin transport only, in [-1,1]. */
   readonly nextSteering?: number;
   /** -1 reverse, 0 neutral, 1 through gears.length forward, or 'auto' for automatic shifting. */
@@ -400,8 +450,9 @@ export function setVehicleState(vehicle: Vehicle, state: VehicleState): void {
         rule: 'finite',
       })
     : undefined;
+  const wheelCount = vehicle.state.wheelSpeeds.length;
   const vector = (key: keyof VehicleState) =>
-    readValue(key, state[key], { components: 4, rule: 'finite' });
+    readValue(key, state[key], { components: wheelCount, rule: 'finite' });
   const speeds = vector('wheelSpeeds'),
     angles = vector('wheelAngles');
   if (vehicle.powertrain) setPowertrainState(vehicle.powertrain, state.powertrain!);
@@ -413,20 +464,27 @@ export function setVehicleState(vehicle: Vehicle, state: VehicleState): void {
   if (axes) vehicle.state.spinAxes!.set(axes);
 }
 
-function initialSpeeds(world: World, chassis: BodyHandle, o: VehicleOptions) {
+function initialSpeeds(
+  world: World,
+  chassis: BodyHandle,
+  o: VehicleOptions,
+  axles: readonly ResolvedVehicleAxle[]
+) {
   const pose = bodyPose(world, chassis);
   const forward = directionToWorld(pose, [0, 0, 1]);
-  return Float64Array.from([0, 1, 2, 3], (i) => {
+  const wheelCount = axles.length * 2;
+  return Float64Array.from({ length: wheelCount }, (_, i) => {
+    const axle = axles[Math.floor(i / 2)]!;
     const hub = pointToWorld(pose, [
-      ((i % 2 === 0 ? -1 : 1) * o.track) / 2,
-      o.anchorY - (o.suspension?.initialLength ?? o.restLength),
-      ((i < 2 ? 1 : -1) * o.wheelbase) / 2,
+      ((i % 2 === 0 ? -1 : 1) * axle.track) / 2,
+      axle.anchorY - (o.suspension?.initialLength ?? axle.restLength),
+      axle.z,
     ]);
     const toe = i < 2 ? (o.suspension?.steering?.toe ?? 0) : 0;
     const heading = toe
       ? directionToWorld(pose, [(i === 0 ? 1 : -1) * Math.sin(toe), 0, Math.cos(toe)])
       : forward;
-    const rolling = dot(velocityAtPoint(world, chassis, hub), heading) / o.radius;
+    const rolling = dot(velocityAtPoint(world, chassis, hub), heading) / axle.radius;
     if (!o.shaftDrive?.housingFeedback) return rolling;
     const axis = steeredAxis(pose, 0, o.camber?.[i] ?? 0);
     return rolling - dot(axis, getAngularVelocity(world, chassis));
@@ -444,7 +502,20 @@ export interface CVTVehicleOptions extends Omit<VehicleOptions, 'automatic'> {
   readonly automatic: CVTTransmissionOptions;
 }
 
-function compactCVT(v: VehicleOptions | CVTVehicleOptions): v is CVTVehicleOptions {
+/** Multi-axle input where wheelbase, frontDrive and frontBrake derive automatically from axles. */
+export interface MultiAxleVehicleOptions extends Omit<
+  VehicleOptions,
+  'wheelbase' | 'frontDrive' | 'frontBrake' | 'axles'
+> {
+  readonly axles: readonly VehicleAxleOptions[];
+  readonly wheelbase?: number;
+  readonly frontDrive?: number;
+  readonly frontBrake?: number;
+}
+
+function compactCVT(
+  v: VehicleOptions | CVTVehicleOptions | MultiAxleVehicleOptions
+): v is CVTVehicleOptions {
   return v.automatic?.cvt !== undefined && v.automatic.shiftBands === undefined;
 }
 
@@ -452,17 +523,16 @@ function compactCVT(v: VehicleOptions | CVTVehicleOptions): v is CVTVehicleOptio
 export function createVehicle(
   world: World,
   chassis: BodyHandle,
-  options: VehicleOptions | CVTVehicleOptions
+  options: VehicleOptions | CVTVehicleOptions | MultiAxleVehicleOptions
 ): Vehicle;
 export function createVehicle(world: World, chassis: BodyHandle, options: VehicleOptions): Vehicle;
 export function createVehicle(
   world: World,
   chassis: BodyHandle,
-  input: VehicleOptions | CVTVehicleOptions
+  input: VehicleOptions | CVTVehicleOptions | MultiAxleVehicleOptions
 ): Vehicle {
   chassisMass(world, chassis);
   const positive = [
-    'wheelbase',
     'track',
     'radius',
     'restLength',
@@ -472,12 +542,19 @@ export function createVehicle(
     'finalDrive',
   ] as const;
   const nonnegative = ['damping', 'friction', 'cornering', 'maxBrakeTorque'] as const;
-  const fractions = ['frontDrive', 'frontBrake', 'efficiency'] as const;
   fields('vehicle', input, [
+    'wheelbase',
+    'frontDrive',
+    'frontBrake',
+    'efficiency',
     ...positive,
     ...nonnegative,
-    ...fractions,
     'anchorY',
+    'axles',
+    'rearSteerRatio',
+    'steeringMode',
+    'steeringCenterZ',
+    'rockerBogie',
     'torqueCurve',
     'gears',
     'tire',
@@ -496,13 +573,35 @@ export function createVehicle(
     'shaftDrive',
     'spinTransport',
   ]);
-  const options: VehicleOptions = compactCVT(input)
-    ? { ...input, automatic: { ...input.automatic, shiftBands: [] } }
-    : input;
-  for (const name of positive) scalar(name, options[name]);
-  for (const name of nonnegative) scalar(name, options[name], 'nonNegative');
-  for (const name of fractions) scalar(name, options[name], 'unitInterval');
-  scalar('anchorY', options.anchorY, 'finite');
+  for (const name of positive) scalar(name, input[name]);
+  for (const name of nonnegative) scalar(name, input[name], 'nonNegative');
+  scalar('efficiency', input.efficiency, 'unitInterval');
+  scalar('anchorY', input.anchorY, 'finite');
+  const resolved = resolveVehicleAxles(input);
+  const { axles } = resolved;
+  const wheelCount = axles.length * 2;
+  const steeringMode = checkedSteeringMode(input.steeringMode);
+  if (input.steeringCenterZ !== undefined)
+    scalar('steeringCenterZ', input.steeringCenterZ, 'finite');
+  const options: VehicleOptions = {
+    ...(compactCVT(input)
+      ? { ...input, automatic: { ...input.automatic, shiftBands: [] } }
+      : (input as VehicleOptions)),
+    wheelbase: resolved.wheelbase,
+    frontDrive: resolved.frontDrive,
+    frontBrake: resolved.frontBrake,
+    ...(input.axles !== undefined && {
+      axles: Object.freeze(input.axles.map((a) => Object.freeze({ ...a }))),
+    }),
+  };
+  const checkedRb =
+    options.rockerBogie === undefined ? undefined : checkedRockerBogie(options.rockerBogie, axles);
+  if (checkedRb && options.suspension !== undefined)
+    throw new RangeError('rockerBogie cannot be combined with suspension');
+  if (checkedRb && options.shaftDrive !== undefined)
+    throw new RangeError('rockerBogie cannot be combined with shaftDrive');
+  if (options.shaftDrive !== undefined && axles.length !== 2)
+    throw new RangeError('shaftDrive requires exactly two axles');
   if (options.spinTransport !== undefined && typeof options.spinTransport !== 'boolean')
     throw new TypeError('spinTransport must be boolean');
   if (options.spinTransport && !options.tire)
@@ -514,11 +613,8 @@ export function createVehicle(
     options.automatic?.clutchTorque === undefined
   )
     throw new RangeError('spinTransport requires a physical rotor or zero drivetrainInertia');
-  if (
-    options.suspension?.steering === undefined &&
-    options.maxSteer >= Math.atan2(2 * options.wheelbase, options.track)
-  )
-    throw new RangeError('Steering would turn an inner wheel past 90 degrees');
+  if (options.suspension?.steering === undefined)
+    validateMultiAxleSteering(axles, options.maxSteer, steeringMode, options.steeringCenterZ);
   if (
     options.shaftDrive !== undefined &&
     (options.tireIntegration !== 'explicit' ||
@@ -594,7 +690,10 @@ export function createVehicle(
     throw new RangeError('contactMoment requires explicit disc contact without tread strips');
   if (options.mixedTerrain !== undefined && typeof options.mixedTerrain !== 'boolean')
     throw new TypeError('mixedTerrain must be boolean');
-  if (options.mixedTerrain && (!options.suspension || options.treadStrips === undefined))
+  if (
+    options.mixedTerrain &&
+    ((!options.suspension && !checkedRb) || options.treadStrips === undefined)
+  )
     throw new RangeError('mixedTerrain requires physical suspension and treadStrips');
   if (options.treadStrips !== undefined) {
     checkStripCount(options.treadStrips);
@@ -609,7 +708,9 @@ export function createVehicle(
     );
   if (
     options.soilShear !== undefined &&
-    (!options.suspension || !hasTread(options.tire) || options.tire.width === undefined)
+    ((!options.suspension && !checkedRb) ||
+      !hasTread(options.tire) ||
+      options.tire.width === undefined)
   )
     throw new RangeError('soil shear requires physical suspension and tire width');
   if (options.tire?.model === 'chronoFiala' && options.tireIntegration === 'implicit')
@@ -620,11 +721,15 @@ export function createVehicle(
     const tire = checkedTire(options.tire);
     if (hasTread(tire) && options.tireContact === 'fourPoint')
       scalar('squared width', tire.width! ** 2);
-    if (hasTread(tire)) checkTireRadius(tire, options.radius);
+    if (hasTread(tire)) {
+      for (const axle of axles) checkTireRadius(tire, axle.radius);
+    }
     const camber =
       options.camber === undefined
         ? undefined
-        : Object.freeze(readValue('camber', options.camber, { components: 4, rule: 'finite' }));
+        : Object.freeze(
+            readValue('camber', options.camber, { components: wheelCount, rule: 'finite' })
+          );
     if (camber?.some((a) => Math.abs(a) >= Math.PI / 2))
       throw new RangeError('camber outside upright range');
     if (options.frictionRule !== undefined && !COMBINE_RULES.includes(options.frictionRule))
@@ -632,6 +737,7 @@ export function createVehicle(
     scalar('wheelInertia', options.wheelInertia);
     if (options.drivetrainInertia !== undefined)
       scalar('drivetrainInertia', options.drivetrainInertia, 'nonNegative');
+    const driveSq = axles.reduce((sum, a) => sum + a.driveShare ** 2, 0);
     // A weighted wheel speed sees sum(share^2 / I) under a common output impulse.
     const powertrain =
       options.automatic === undefined
@@ -647,9 +753,7 @@ export function createVehicle(
               drivetrainInertia: options.drivetrainInertia,
             }),
             ...(options.automatic?.clutchTorque !== undefined && {
-              outputInertia:
-                (2 * options.wheelInertia!) /
-                (options.frontDrive ** 2 + (1 - options.frontDrive) ** 2),
+              outputInertia: (2 * options.wheelInertia!) / driveSq,
             }),
           });
     const suspension =
@@ -657,16 +761,18 @@ export function createVehicle(
         ? undefined
         : checkedSuspension(options.suspension, options.restLength, options.track);
     const state = {
-      wheelSpeeds: initialSpeeds(world, chassis, options),
-      wheelAngles: new Float64Array(4),
+      wheelSpeeds: initialSpeeds(world, chassis, options, axles),
+      wheelAngles: new Float64Array(wheelCount),
       ...(options.spinTransport && {
-        spinAxes: initialSpinAxes(bodyPose(world, chassis), options),
+        spinAxes: initialSpinAxes(bodyPose(world, chassis), options, wheelCount),
       }),
       ...(tire.model === 'pac02' &&
-        tire.relaxation && { relaxedSlip: new Float64Array(8 * (options.treadStrips ?? 1)) }),
+        tire.relaxation && {
+          relaxedSlip: new Float64Array(2 * wheelCount * (options.treadStrips ?? 1)),
+        }),
       ...(hasTread(tire) &&
         tire.model !== 'chronoFiala' && {
-          bristles: new Float64Array(8 * (options.treadStrips ?? 1)),
+          bristles: new Float64Array(2 * wheelCount * (options.treadStrips ?? 1)),
         }),
     };
     const shaftDrive =
@@ -682,12 +788,14 @@ export function createVehicle(
         shaftDrive.longitudinalCount ?? 0,
         options.wheelInertia!
       );
+    const soilShear = options.soilShear === undefined ? undefined : checkedShear(options.soilShear);
+    const rockerBogie = checkedRb && mountRockerBogie(world, chassis, axles, checkedRb);
     return Object.freeze({
       chassis,
       ...(shaftDrive && { shaftDrive }),
       options: Object.freeze({
         ...options,
-        ...(options.soilShear !== undefined && { soilShear: checkedShear(options.soilShear) }),
+        ...(soilShear && { soilShear }),
         gears,
         torqueCurve,
         ...(powertrain && { automatic: powertrain.options.automatic }),
@@ -697,7 +805,8 @@ export function createVehicle(
         ...(suspension && { suspension }),
       }),
       ...(powertrain && { powertrain }),
-      ...(suspension && mountStruts(world, chassis, options, suspension)),
+      ...(suspension && mountStruts(world, chassis, options, suspension, axles)),
+      ...(rockerBogie && { rockerBogie }),
       state: Object.freeze(state),
     });
   }
@@ -707,7 +816,12 @@ export function createVehicle(
     options.frictionRule !== undefined
   )
     throw new TypeError('inertia and a tire friction rule require a tire model');
-  return Object.freeze({ chassis, options: Object.freeze({ ...options, gears, torqueCurve }) });
+  const rockerBogie = checkedRb && mountRockerBogie(world, chassis, axles, checkedRb);
+  return Object.freeze({
+    chassis,
+    ...(rockerBogie && { rockerBogie }),
+    options: Object.freeze({ ...options, gears, torqueCurve }),
+  });
 }
 
 function engineTorque(options: VehicleOptions, rpm: number): number {
@@ -731,6 +845,10 @@ interface WheelCommand {
   speed: number;
   share: number;
   brakeShare: number;
+  radius: number;
+  restLength: number;
+  stiffness: number;
+  damping: number;
 }
 
 /** Solve the bounded wheel torque, including static brake lock. */
@@ -866,6 +984,7 @@ interface SolvedWheel {
 function inertialWheels(
   world: World,
   vehicle: Vehicle,
+  axles: readonly ResolvedVehicleAxle[],
   wheels: WheelCommand[],
   mass: number,
   ratio: number,
@@ -878,6 +997,10 @@ function inertialWheels(
   const { options: o, chassis } = vehicle;
   const state = vehicle.state!,
     model = o.tire!;
+  const wheelCount = wheels.length;
+  const lsdBiases = vehicle.shaftDrive
+    ? undefined
+    : computeLimitedSlipBiases(axles, state.wheelSpeeds, o.wheelInertia!, dt);
   const pose = bodyPose(world, chassis);
   const down = directionToWorld(pose, [0, -1, 0]);
   const explicit =
@@ -912,7 +1035,14 @@ function inertialWheels(
     }
   };
   const struts = vehicle.struts;
-  const suspension = struts && new Set(struts.flatMap(suspensionBodies));
+  const rb = vehicle.rockerBogie;
+  const suspension =
+    struts || rb
+      ? new Set([
+          ...(struts ? struts.flatMap(suspensionBodies) : []),
+          ...(rb ? rockerBogieBodies(rb) : []),
+        ])
+      : undefined;
   if (vehicle.rack) suspension!.add(vehicle.rack.body);
   if (vehicle.rack?.pitman) suspension!.add(vehicle.rack.pitman.arm);
   const column = vehicle.rack?.column;
@@ -932,22 +1062,37 @@ function inertialWheels(
   // Sample road profiles and soil from the same entering hub poses.
   const hubs = wheels.map((wheel, i) => {
     const frame = spindle(wheel, i);
-    const hub = frame.strut ? getPosition(world, frame.strut.body) : undefined;
+    const rbWheel = rb?.wheels[i];
+    const hub = frame.strut
+      ? getPosition(world, frame.strut.body)
+      : rbWheel
+        ? pointToWorld(bodyPose(world, rbWheel.body), rbWheel.localHub)
+        : undefined;
     const mixed =
       soil && o.mixedTerrain && hub && hasTread(model)
-        ? mixedTread(world, soil, hub, frame.axle, o.radius, model.width!, filter)
+        ? mixedTread(world, soil, hub, frame.axle, wheel.radius, model.width!, filter)
         : undefined;
-    return { ...frame, hub, mixed };
+    return { ...frame, hub, rbWheel, mixed };
   });
   const solveWheel = (wheel: WheelCommand, i: number, ground?: SoilContact): SolvedWheel => {
-    const { anchor, steering, speed, share, brakeShare } = wheel;
+    const {
+      anchor,
+      steering,
+      speed,
+      share,
+      brakeShare,
+      radius: wheelRadius,
+      restLength: wheelRestLength,
+      stiffness: wheelStiffness,
+      damping: wheelDamping,
+    } = wheel;
     const inertia = scalar('reflected wheel inertia', o.wheelInertia! + reflected * share);
     const initial = state.wheelSpeeds[i]!;
-    const driveTorque = axleTorque * share;
+    const driveTorque = axleTorque * share + (lsdBiases ? lsdBiases[i]! : 0);
     const service = input.brake * o.maxBrakeTorque * brakeShare;
-    const { strut, upright, heading, nominal, axle, hub, mixed } = hubs[i]!;
+    const { strut, upright, heading, nominal, axle, hub, rbWheel, mixed } = hubs[i]!;
     const mount = pointToWorld(pose, anchor);
-    const loadedBody = strut?.body ?? chassis;
+    const loadedBody = strut?.body ?? rbWheel?.body ?? chassis;
     // Rotor coordinates are relative to their moving housing. The tyre
     // sees absolute spin including the projection of chassis rotation.
     const surfaceSpin = vehicle.shaftDrive?.options.housingFeedback
@@ -964,7 +1109,14 @@ function inertialWheels(
               model,
               side: i % 2 ? 'right' : 'left',
               options: o,
-              center: hub ?? add(mount, scale(down, o.restLength)),
+              spring: {
+                radius: wheelRadius,
+                restLength: wheelRestLength,
+                stiffness: wheelStiffness,
+                damping: wheelDamping,
+              },
+              ...(rbWheel && { carrier: { tireDamping: o.rockerBogie?.tireDamping ?? 0 } }),
+              center: hub ?? add(mount, scale(down, wheelRestLength)),
               axle,
               down,
               initial: surfaceSpin,
@@ -974,7 +1126,8 @@ function inertialWheels(
               relaxedSlip: state.relaxedSlip?.subarray(stride * i, stride * (i + 1)),
               ...(strut &&
                 hub && {
-                  compression: strutTarget(world, strut, o.restLength) - dot(sub(hub, mount), down),
+                  compression:
+                    strutTarget(world, strut, wheelRestLength) - dot(sub(hub, mount), down),
                 }),
               surface: (e) => roadMotion(world, o, e.hit, e),
             })
@@ -1049,16 +1202,18 @@ function inertialWheels(
     }
     const useDisc = o.tireContact !== undefined && o.tireContact !== 'ray';
     const disc = useDisc && hasTread(model) && down[1]! < -1e-6;
-    const center = disc ? (hub ?? add(mount, scale(down, o.restLength))) : undefined;
+    const center = disc ? (hub ?? add(mount, scale(down, wheelRestLength))) : undefined;
     const spring =
-      disc && !strut ? { travel: o.restLength, stiffness: o.stiffness, tire: model } : undefined;
+      disc && !strut && !rbWheel
+        ? { travel: wheelRestLength, stiffness: wheelStiffness, tire: model }
+        : undefined;
     const sampled =
       center && disc
         ? o.tireContact === 'singlePoint'
-          ? singlePointContact(world, center, axle, o.radius, filter, spring)
+          ? singlePointContact(world, center, axle, wheelRadius, filter, spring)
           : o.tireContact === 'fourPoint'
-            ? fourPointContact(world, center, axle, o.radius, model.width!, filter, spring)
-            : envelopeContact(world, center, axle, o.radius, filter, spring)
+            ? fourPointContact(world, center, axle, wheelRadius, model.width!, filter, spring)
+            : envelopeContact(world, center, axle, wheelRadius, filter, spring)
         : undefined;
     const envelope = sampled && 'envelope' in sampled ? sampled.envelope : undefined;
     const fourPoint = sampled && 'fourPoint' in sampled ? sampled.fourPoint : undefined;
@@ -1066,7 +1221,13 @@ function inertialWheels(
     const patch = envelope ?? fourPoint ?? singlePoint;
     const hit = useDisc
       ? patch?.hit
-      : raycast(world, hub ?? mount, down, hub ? o.radius : o.restLength + o.radius, filter);
+      : raycast(
+          world,
+          hub ?? mount,
+          down,
+          hub ? wheelRadius : wheelRestLength + wheelRadius,
+          filter
+        );
     const tilted = hasTread(model) && model.width !== undefined;
     const frame = patch ?? (tilted && hit ? tireFrame(axle, hit.normal) : undefined);
     const tangent =
@@ -1079,7 +1240,7 @@ function inertialWheels(
     let contact: WheelContact | undefined;
     let tire: TireForces | undefined;
     let rolling = 0,
-      radius = o.radius;
+      radius = wheelRadius;
     let rollingAtForce: ((force: number) => number) | undefined;
     let bristles: readonly [number, number] = [0, 0];
     const spin = (force: number) =>
@@ -1110,17 +1271,23 @@ function inertialWheels(
       const velocity = conveyor ? sub(relative, conveyor) : relative;
       const compression =
         strut && hub
-          ? strutTarget(world, strut, o.restLength) - dot(sub(hub, mount), down)
-          : (sampled?.compression ??
-            Math.min(o.restLength, o.radius + o.restLength - hit.distance));
-      const depth = patch?.depth ?? (hub ? Math.max(0, o.radius - hit.distance) : undefined);
+          ? strutTarget(world, strut, wheelRestLength) - dot(sub(hub, mount), down)
+          : rbWheel
+            ? Math.max(0, wheelRadius - hit.distance)
+            : (sampled?.compression ??
+              Math.min(wheelRestLength, wheelRadius + wheelRestLength - hit.distance));
+      const depth = patch?.depth ?? (hub ? Math.max(0, wheelRadius - hit.distance) : undefined);
       const elastic =
         depth !== undefined && hasTread(model)
-          ? radialForce(model, o.radius, depth)
-          : o.stiffness * compression;
+          ? radialForce(model, wheelRadius, depth)
+          : wheelStiffness * compression;
       // The rigid guide provides its own spring and damper. At an unsprung
       // carrier only tire compliance and hub-to-road velocity load the tread.
-      const damping = strut ? (o.suspension?.tireDamping ?? 0) : o.damping;
+      const damping = strut
+        ? (o.suspension?.tireDamping ?? 0)
+        : rbWheel
+          ? (o.rockerBogie?.tireDamping ?? (hasTread(model) ? 0 : wheelDamping))
+          : wheelDamping;
       const normalLoad = Math.max(0, elastic - damping * dot(relative, n));
       if (!Number.isFinite(normalLoad)) throw new RangeError('wheel load overflow');
       // A separating damper can unload a geometric overlap completely.
@@ -1129,9 +1296,9 @@ function inertialWheels(
         rolling =
           model.model === 'pac02' || model.model === 'chronoFiala'
             ? 0
-            : (model.rollingResistance ?? 0) * normalLoad * o.radius;
+            : (model.rollingResistance ?? 0) * normalLoad * wheelRadius;
         const input = {
-          radius: o.radius,
+          radius: wheelRadius,
           normalLoad,
           friction,
           longitudinalSpeed: dot(velocity, forward),
@@ -1145,10 +1312,11 @@ function inertialWheels(
         };
         // Guide constraints couple carrier and sprung mass transversely.
         const supported =
-          mass / 4 +
+          mass / wheelCount +
           (strut?.tieRod ? frontMass : 0) +
-          (strut ? suspensionCornerMass(world, strut) : 0);
-        const response = dt * (1 / supported + 4 * roadInverse);
+          (strut ? suspensionCornerMass(world, strut) : 0) +
+          (rb ? rockerBogieCornerMass(world, rb, i) : 0);
+        const response = dt * (1 / supported + wheelCount * roadInverse);
         const tm = hasTread(model)
           ? prepareTread(
               model,
@@ -1364,7 +1532,7 @@ function inertialWheels(
             });
       const drive = spinReaction(
         history,
-        4,
+        wheelCount,
         directionToWorld(pose, [1, 0, 0]),
         getAngularVelocity(world, chassis),
         old,
@@ -1375,7 +1543,7 @@ function inertialWheels(
         momentum?.longitudinal &&
         spinReaction(
           history,
-          5,
+          wheelCount + 1,
           directionToWorld(pose, [0, 0, 1]),
           getAngularVelocity(world, chassis),
           momentum.longitudinal.old,
@@ -1386,7 +1554,7 @@ function inertialWheels(
       if (longitudinal) loads.add(chassis, [0, 0, 0], longitudinal.transportTorque);
       loads.add(chassis, [0, 0, 0], drive.transportTorque);
     }
-    for (const { report, reaction, couple, loadedBody } of solved) {
+    for (const [i, { report, reaction, couple, loadedBody }] of solved.entries()) {
       if (report.contact) {
         const { hit, force } = report.contact;
         const patches = report.tread?.strips ?? [{ force, couple, envelope: report.envelope }];
@@ -1408,22 +1576,28 @@ function inertialWheels(
           }
         }
       }
-      loads.add(loadedBody, report.soil?.force ?? [0, 0, 0], reaction);
+      const { rbWheel, hub } = hubs[i]!;
+      if (rbWheel && report.soil) {
+        // The arm centre is not the hub, so the force keeps its lever arm.
+        loads.atPoint(loadedBody, report.soil.force, hub!);
+        loads.add(loadedBody, [0, 0, 0], reaction);
+      } else loads.add(loadedBody, report.soil?.force ?? [0, 0, 0], reaction);
     }
+    applyRockerBogieDamping(world, vehicle, loads);
     flywheelReaction(loads);
   };
   if (soil !== undefined) {
-    if (!vehicle.struts || !hasTread(model) || model.width === undefined)
+    if ((!vehicle.struts && !vehicle.rockerBogie) || !hasTread(model) || model.width === undefined)
       throw new RangeError('soil wheels require physical suspension and tire width');
     const width = model.width;
-    const treads = hubs.map(({ strut, axle, hub, mixed }, i) => {
-      const body = strut!.body;
+    const treads = hubs.map(({ strut, rbWheel, axle, hub, mixed }, i) => {
+      const body = strut ? strut.body : rbWheel!.body;
       return {
         center: hub!,
         axis: axle,
-        radius: o.radius,
+        radius: wheels[i]!.radius,
         width,
-        velocity: getLinearVelocity(world, body),
+        velocity: strut ? getLinearVelocity(world, body) : velocityAtPoint(world, body, hub!),
         angularVelocity: add(getAngularVelocity(world, body), scale(axle, state.wheelSpeeds[i]!)),
         ...(o.soilShear && { shear: o.soilShear }),
         ...(mixed && { covered: mixed.covered }),
@@ -1435,8 +1609,9 @@ function inertialWheels(
   shaft?.commit();
   if (transport) {
     for (const [i, w] of transport.wheels.entries()) state.spinAxes!.set(w.predictedAxis, i * 3);
-    state.spinAxes!.set(transport.drive.predictedAxis, 12);
-    if (transport.longitudinal) state.spinAxes!.set(transport.longitudinal.predictedAxis, 15);
+    state.spinAxes!.set(transport.drive.predictedAxis, wheelCount * 3);
+    if (transport.longitudinal)
+      state.spinAxes!.set(transport.longitudinal.predictedAxis, (wheelCount + 1) * 3);
   }
   // Commit only loaded patches. Uncovered strips, including those now
   // supported entirely by soil, release their previous slip history.
@@ -1479,13 +1654,14 @@ export function applyVehicle(
   requireEnabledChassis(world, chassis);
   const mass = chassisMass(world, chassis);
   checkStruts(world, vehicle, true);
-  if (soil !== undefined && !vehicle.struts)
+  if (soil !== undefined && !vehicle.struts && !vehicle.rockerBogie)
     throw new RangeError('soil wheels require physical suspension and tire width');
   scalar('dt', dt);
   fields('vehicle input', input, [
     'throttle',
     'brake',
     'steering',
+    'steeringMode',
     'gear',
     ...(vehicle.powertrain || vehicle.shaftDrive?.options.lockupTorque !== undefined
       ? ['clutch']
@@ -1495,6 +1671,7 @@ export function applyVehicle(
     ...(vehicle.state?.spinAxes && !vehicle.rack ? ['nextSteering'] : []),
   ]);
   const { throttle, brake, steering, gear } = input;
+  const steeringMode = checkedSteeringMode(input.steeringMode ?? o.steeringMode);
   scalar('throttle', throttle, 'unitInterval');
   scalar('brake', brake, 'unitInterval');
   scalar('steering', steering, 'finite');
@@ -1516,19 +1693,29 @@ export function applyVehicle(
           o.finalDrive * (gear === -1 ? -o.reverseRatio : gear === 0 ? 0 : o.gears[gear - 1]!),
           'finite'
         );
+  const { axles } = resolveVehicleAxles(o);
+  const wheelCount = axles.length * 2;
   const pose = bodyPose(world, chassis);
-  const curvature = Math.tan(o.maxSteer * steering) / o.wheelbase;
-  const forecast =
-    input.nextSteering === undefined
-      ? undefined
-      : Math.tan(o.maxSteer * input.nextSteering) / o.wheelbase;
-  const wheels = Array.from({ length: 4 }, (_, i) => {
-    const front = i < 2;
-    const x = ((i % 2 === 0 ? -1 : 1) * o.track) / 2;
-    const anchor = [x, o.anchorY, ((front ? 1 : -1) * o.wheelbase) / 2];
+  const legacySteering =
+    o.axles === undefined &&
+    !o.rearSteerRatio &&
+    o.steeringCenterZ === undefined &&
+    steeringMode === 'ackermann';
+  const steerAnglesFor = (command: number) =>
+    legacySteering
+      ? legacySteerAngles(o.wheelbase!, o.track, o.maxSteer, command)
+      : computeWheelSteerAngles(axles, o.maxSteer, command, steeringMode, o.steeringCenterZ);
+  const steerAngles = steerAnglesFor(steering);
+  const endSteerAngles =
+    input.nextSteering === undefined ? undefined : steerAnglesFor(input.nextSteering);
+  const wheels: WheelCommand[] = Array.from({ length: wheelCount }, (_, i) => {
+    const axle = axles[Math.floor(i / 2)]!;
+    const x = ((i % 2 === 0 ? -1 : 1) * axle.track) / 2;
+    const anchor = [x, axle.anchorY, axle.z];
     // A physical rack steers the upright itself. Keep the tyre aligned
     // with its carrier even while the servo lags the driver's request.
     const strut = vehicle.struts?.[i];
+    const rbWheel = vehicle.rockerBogie?.wheels[i];
     const rear = rearLinkage(strut);
     const frame =
       strut && (strut.wishbone || strut.tieRod || rear) ? bodyPose(world, strut.body) : pose;
@@ -1536,22 +1723,24 @@ export function applyVehicle(
       ? trailingHeading(pose, frame)
       : strut?.tieRod
         ? wheelHeading(pose, frame)
-        : front
-          ? Math.atan2(o.wheelbase * curvature, 1 - x * curvature)
-          : 0;
+        : steerAngles[i]!;
     const forward = rear || strut?.tieRod ? [0, 0, 1] : [Math.sin(angle), 0, Math.cos(angle)];
-    const hub = pointToWorld(pose, [x, o.anchorY - o.restLength, anchor[2]!]);
+    const hub = rbWheel
+      ? pointToWorld(bodyPose(world, rbWheel.body), rbWheel.localHub)
+      : pointToWorld(pose, [x, axle.anchorY - axle.restLength, anchor[2]!]);
     const velocity = vehicle.struts
       ? getLinearVelocity(world, vehicle.struts[i]!.body)
-      : velocityAtPoint(world, chassis, hub);
+      : rbWheel
+        ? velocityAtPoint(world, rbWheel.body, hub)
+        : velocityAtPoint(world, chassis, hub);
     // Suspension pitch turns the carrier about the bearing. Project the rolling
     // direction into the chassis plane so bump velocity alone adds no road speed.
     const rollingDirection = rear
       ? directionToWorld(pose, [Math.sin(angle), 0, Math.cos(angle)])
       : directionToWorld(frame, forward);
     const speed = dot(velocity, rollingDirection);
-    const share = (front ? o.frontDrive : 1 - o.frontDrive) / 2;
-    const brakeShare = (front ? o.frontBrake : 1 - o.frontBrake) / 2;
+    const share = axle.driveShare / 2;
+    const brakeShare = axle.brakeShare / 2;
     return {
       anchor,
       steering: angle,
@@ -1559,9 +1748,13 @@ export function applyVehicle(
       speed,
       share,
       brakeShare,
-      ...(front &&
-        forecast !== undefined && {
-          endSteering: Math.atan2(o.wheelbase * forecast, 1 - x * forecast),
+      radius: axle.radius,
+      restLength: axle.restLength,
+      stiffness: axle.stiffness,
+      damping: axle.damping,
+      ...(endSteerAngles !== undefined &&
+        axle.steerRatio !== 0 && {
+          endSteering: endSteerAngles[i]!,
         }),
     };
   });
@@ -1569,6 +1762,7 @@ export function applyVehicle(
     const { reports, shaft, spinTransport } = inertialWheels(
       world,
       vehicle,
+      axles,
       wheels,
       mass,
       0,
@@ -1589,8 +1783,11 @@ export function applyVehicle(
       ratio: shaftDrive.gearbox.ratio,
     };
   }
+  // A weighted sum of one radius can round away from it.
+  const meanRadius =
+    o.axles === undefined ? o.radius : axles.reduce((sum, a) => sum + a.radius * a.driveShare, 0);
   const road = vehicle.state
-    ? wheels.reduce((speed, w, i) => speed + vehicle.state!.wheelSpeeds[i]! * o.radius * w.share, 0)
+    ? wheels.reduce((speed, w, i) => speed + vehicle.state!.wheelSpeeds[i]! * w.radius * w.share, 0)
     : wheels.reduce((speed, w) => speed + w.speed * w.share, 0);
   const powertrain =
     vehicle.powertrain &&
@@ -1599,7 +1796,7 @@ export function applyVehicle(
       {
         gear,
         throttle,
-        speed: road / o.radius,
+        speed: road / meanRadius,
         ...(input.clutch !== undefined && { clutch: input.clutch }),
       },
       dt
@@ -1609,7 +1806,7 @@ export function applyVehicle(
     powertrain?.rpm ??
     scalar(
       'engine rpm',
-      Math.max(o.torqueCurve[0]![0]!, (Math.abs(road * ratio) * 30) / (Math.PI * o.radius)),
+      Math.max(o.torqueCurve[0]![0]!, (Math.abs(road * ratio) * 30) / (Math.PI * meanRadius)),
       'nonNegative'
     );
   const torque = powertrain?.engineTorque ?? engineTorque(o, rpm) * throttle;
@@ -1619,6 +1816,7 @@ export function applyVehicle(
     const { reports, spinTransport } = inertialWheels(
       world,
       vehicle,
+      axles,
       wheels,
       mass,
       ratio,
@@ -1644,27 +1842,82 @@ export function applyVehicle(
     const driveTorque = axleTorque * w.share;
     // Limit the viscous coefficient near rest to avoid reversing a rolling chassis.
     const resistance = Math.min(
-      mass / (4 * dt),
-      (brake * o.maxBrakeTorque * w.brakeShare) / (o.radius * Math.max(0.1, Math.abs(w.speed)))
+      mass / (wheelCount * dt),
+      (brake * o.maxBrakeTorque * w.brakeShare) / (w.radius * Math.max(0.1, Math.abs(w.speed)))
     );
     return {
       ...w,
       driveTorque,
-      drive: scalar('drive', driveTorque / o.radius, 'finite'),
+      drive: scalar('drive', driveTorque / w.radius, 'finite'),
       resistance: scalar('brake resistance', resistance, 'nonNegative'),
     };
   });
   const loads = new PendingLoads(world);
+  const rb = vehicle.rockerBogie;
+  const rbExclude = rb ? new Set(rockerBogieBodies(rb)) : undefined;
+  const rbFilter: QueryFilter | undefined = rbExclude
+    ? { excludeBody: chassis, excludeSensors: true, predicate: (_, c) => !rbExclude.has(c.body) }
+    : undefined;
+  const down = rb ? directionToWorld(pose, [0, -1, 0]) : undefined;
   const reports = commands.map(
-    ({ anchor, steering, forward, speed, driveTorque, drive, resistance }) => {
+    (
+      {
+        anchor,
+        steering,
+        forward,
+        speed,
+        driveTorque,
+        drive,
+        resistance,
+        radius,
+        restLength,
+        stiffness,
+        damping,
+      },
+      i
+    ) => {
+      if (rb) {
+        const rbWheel = rb.wheels[i]!;
+        const hub = pointToWorld(bodyPose(world, rbWheel.body), rbWheel.localHub);
+        const hit = raycast(world, hub, down!, radius, rbFilter);
+        let contact: WheelContact | undefined;
+        if (hit && dot(hit.normal, down!) < -1e-6) {
+          const n = hit.normal;
+          const heading = directionToWorld(pose, forward);
+          const side = unit(cross(n, heading), 1e-9);
+          if (side) {
+            const forwardDir = cross(side, n);
+            const v = sub(
+              velocityAtPoint(world, rbWheel.body, hit.point),
+              velocityAtPoint(world, hit.body, hit.point)
+            );
+            const compression = Math.max(0, radius - hit.distance);
+            const normalLoad = Math.max(0, stiffness * compression - damping * dot(v, n));
+            const traction = add(
+              scale(forwardDir, drive - resistance * dot(v, forwardDir)),
+              scale(side, -o.cornering * dot(v, side))
+            );
+            const demand = length(traction);
+            const force = add(
+              scale(n, normalLoad),
+              scale(traction, demand > 0 ? Math.min(1, (o.friction * normalLoad) / demand) : 0)
+            );
+            if (!Number.isFinite(normalLoad) || !force.every(Number.isFinite))
+              throw new RangeError('wheel force overflow');
+            contact = { hit, compression, normalLoad, force };
+            loads.contact(rbWheel.body, hit.body, force, hit.point);
+          }
+        }
+        return { anchor, steering, speed, driveTorque, contact };
+      }
       const contact = previewRayWheel(world, chassis, {
         anchor,
         forward,
         direction: [0, -1, 0],
-        radius: o.radius,
-        restLength: o.restLength,
-        stiffness: o.stiffness,
-        damping: o.damping,
+        radius,
+        restLength,
+        stiffness,
+        damping,
         friction: o.friction,
         cornering: o.cornering,
         drive,
@@ -1674,6 +1927,7 @@ export function applyVehicle(
       return { anchor, steering, speed, driveTorque, contact };
     }
   );
+  applyRockerBogieDamping(world, vehicle, loads);
   loads.commit();
   return { rpm, engineTorque: torque, ratio, wheels: reports };
 }

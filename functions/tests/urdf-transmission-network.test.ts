@@ -6,7 +6,7 @@ import {
   coupledTransmissionToJoints,
   createTransmissionNetwork,
   getUrdfTransmissionNetworkState,
-  loadUrdf,
+  importUrdf,
   step,
   transmissionNetworkFromCoupled,
   transmissionNetworkFromSimple,
@@ -193,7 +193,7 @@ describe('General N x M URDF transmission networks', () => {
   });
 
   it('drives a live 3-joint URDF robot atomically across effort, speed, position and release modes', () => {
-    const robot = loadUrdf(makeThreeJointUrdf(), { gravity: [0, 0, 0] });
+    const robot = importUrdf({ documentElement: makeThreeJointUrdf() }, { gravity: [0, 0, 0] });
     const net = createTransmissionNetwork({
       name: 'wrist3',
       joints: ['j1', 'j2', 'j3'],

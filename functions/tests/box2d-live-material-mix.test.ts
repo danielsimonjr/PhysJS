@@ -17,6 +17,7 @@ import {
   setChainVertices,
   snapshot,
   step,
+  type ColliderHandle,
   withMaterialMix,
 } from '../src/index';
 
@@ -27,6 +28,7 @@ describe('Live Box2D/3D materialMixHooks, 2D normal-following tangentSpeeds and 
       const ground = addBody(world, { type: 'static', position: [0, 0] });
       addCollider(world, ground, {
         shape: { type: 'rectangle', halfExtents: [10, 0.5] },
+        density: 1,
         friction: 0.5,
         restitution: 0.2,
         userMaterialId: 10,
@@ -79,6 +81,7 @@ describe('Live Box2D/3D materialMixHooks, 2D normal-following tangentSpeeds and 
     const floor = addBody(world, { type: 'static', position: [0, 0] });
     addCollider(world, floor, {
       shape: { type: 'rectangle', halfExtents: [5, 0.5] },
+      density: 1,
       friction: 0.9,
       userMaterialId: 1,
     });
@@ -138,7 +141,7 @@ describe('Live Box2D/3D materialMixHooks, 2D normal-following tangentSpeeds and 
       friction: 0.9,
     });
 
-    const tangentSpeeds = new Map<number, number>(segments.map((h) => [h, 3.0]));
+    const tangentSpeeds = new Map<ColliderHandle, number>(segments.map((h) => [h, 3.0]));
     const hooks = withMaterialMix(box2DContactHooks(world, { substeps: 4 }), { tangentSpeeds });
     for (let i = 0; i < 60; i++) step(world, 1 / 60, hooks);
     // Positive tangentSpeed drives the ball right (+X) and up onto the sloped segment (+Y).
@@ -197,18 +200,18 @@ describe('Live Box2D/3D materialMixHooks, 2D normal-following tangentSpeeds and 
 
     const ts = setup();
     const wasm = setup();
-    const stepper = createWasmStepper(wasm.world);
+    const stepper = createWasmStepper();
     let snap: ArrayBuffer | undefined;
     for (let i = 0; i < 20; i++) {
       step(ts.world, 1 / 60, ts.hooks);
-      stepper.step(1 / 60, wasm.hooks);
+      stepper(wasm.world, 1 / 60, wasm.hooks);
       if (i === 10) snap = snapshot(wasm.world);
     }
     expect(checksum(wasm.world)).toBe(checksum(ts.world));
 
     restore(wasm.world, snap!);
     expect(getChainMaterial(wasm.world, wasm.chain, 0).userMaterialId).toBe(42);
-    for (let i = 11; i < 20; i++) stepper.step(1 / 60, wasm.hooks);
+    for (let i = 11; i < 20; i++) stepper(wasm.world, 1 / 60, wasm.hooks);
     expect(checksum(wasm.world)).toBe(checksum(ts.world));
   });
 
@@ -218,7 +221,7 @@ describe('Live Box2D/3D materialMixHooks, 2D normal-following tangentSpeeds and 
     expect(() => materialMixHooks({ frictionCallback: 123 as unknown as () => number })).toThrow(
       TypeError
     );
-    expect(() => materialMixHooks({ tangentSpeeds: new Map([[1, NaN]]) })).toThrow(RangeError);
+    expect(() => materialMixHooks({ tangentSpeeds: new Map([[1 as ColliderHandle, NaN]]) })).toThrow(RangeError);
     expect(() =>
       addChain(
         world,

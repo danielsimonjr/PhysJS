@@ -2039,7 +2039,7 @@ The codebase is organized into the following modules:
 | File | Imports | Type |
 |------|---------|------|
 | `./collision/dynamic-tree` | `*` | Re-export |
-| `./collision/broadphase` | `colliderAabb` | Re-export |
+| `./collision/broadphase` | `colliderAabb, resetBroadphaseTree` | Re-export |
 | `./collision/contacts` | `findContacts` | Re-export |
 | `./collision/contacts` | `ContactOptions` | Re-export (type-only) |
 | `./collision/contact-simplex` | `createContactSimplexCache, getContactSimplexStats, setContactSimplexCaching, isContactSimplexCachingEnabled, ContactSimplexStats, ContactSimplexCache` | Re-export |
@@ -2086,7 +2086,7 @@ The codebase is organized into the following modules:
 | `./dynamics/solver` | `ContactMaterial, JointResponse, SolvedContact, StepHooks, StepProfile` | Re-export (type-only) |
 | `./world/mass-frame` | `getBodyMassFrame, getBodyOriginPose, getColliderPlacement, setBodyOriginPose` | Re-export |
 | `./world/colliders` | `principalCompound, PrincipalCompound` | Re-export |
-| `./world/mobility` | `getAxisLocks, setAxisLocks, setMassProperties, setBodyType, sleepBody, setGravity, setDamping, setGravityScale, AxisLocks` | Re-export |
+| `./world/mobility` | `getAxisLocks, setAxisLocks, setMassProperties, setBodyType, sleepBody, setGravity, setDamping, setGravityScale, getWorldSolverOptions, setWorldSolverOptions, AxisLocks` | Re-export |
 | `./world/colliders` | `setColliderShape, getColliderPose, setColliderPoses, ColliderPoseEdit, setColliderShapes, ColliderShapeEdit, setColliderMaterial, getColliderContactSkin, setColliderContactSkin, setColliderEventThresholds, setSurfaceVelocity, setMaterialRules, setDensity, getAdditionalMass, setAdditionalMass, setColliderMass` | Re-export |
 | `./collision/terrain` | `*` | Re-export |
 | `./collision/decomposition` | `*` | Re-export |
@@ -2176,9 +2176,9 @@ The codebase is organized into the following modules:
   ContactPoint, IntegratorName, JointAxis, JointAxisControl, JointAxisControls, JointAxisMotor,
   JointDescriptor, JointHandle, JointRecord, JointTypeName, NumericInput, NumericOutput, PairEvent,
   ContactForceEvent, HitEvent, PhysicsEvent, RayHit, ShapeDescriptor, SolverDefaults, SphereShape,
-  World, WorldOptions, * from ./collision/dynamic-tree, colliderAabb, findContacts, ContactOptions,
-  createContactSimplexCache, getContactSimplexStats, setContactSimplexCaching,
-  isContactSimplexCachingEnabled, ContactSimplexStats, ContactSimplexCache,
+  World, WorldOptions, * from ./collision/dynamic-tree, colliderAabb, resetBroadphaseTree,
+  findContacts, ContactOptions, createContactSimplexCache, getContactSimplexStats,
+  setContactSimplexCaching, isContactSimplexCachingEnabled, ContactSimplexStats, ContactSimplexCache,
   * from ./collision/queries, * from ./collision/shape-pair, solvePlanes, clipVector, CollisionPlane,
   SolvedPlane, PlaneSolverResult, roundedPolygon, roundedTriangle, roundedConvexHull, validateShape,
   applyForce, applyTorque, setPersistentLoad, addPersistentLoad, clearPersistentLoad,
@@ -2211,42 +2211,42 @@ The codebase is organized into the following modules:
   * from ./world/body-solver, ContactMaterial, JointResponse, SolvedContact, StepHooks, StepProfile,
   getBodyMassFrame, getBodyOriginPose, getColliderPlacement, setBodyOriginPose, principalCompound,
   PrincipalCompound, getAxisLocks, setAxisLocks, setMassProperties, setBodyType, sleepBody,
-  setGravity, setDamping, setGravityScale, AxisLocks, setColliderShape, getColliderPose,
-  setColliderPoses, ColliderPoseEdit, setColliderShapes, ColliderShapeEdit, setColliderMaterial,
-  getColliderContactSkin, setColliderContactSkin, setColliderEventThresholds, setSurfaceVelocity,
-  setMaterialRules, setDensity, getAdditionalMass, setAdditionalMass, setColliderMass,
-  * from ./collision/terrain, * from ./collision/decomposition, * from ./world/chains,
-  * from ./world/voxels, * from ./diagnostics, * from ./vehicle, * from ./shell-tire, setJointServo,
-  setWheelSteering, * from ./instruments, enuToGeodetic, geodeticToEnu, readGnss, readMagnetometer,
-  GnssReference, GnssSample, MagnetometerSample, * from ./geomagnetic, * from ./acquisition,
-  * from ./urdf, createQueryIndex, QueryIndex, * from ./multibody, SphericalDrive, SphericalLimits,
-  SteeringDrive, JointSpring, MotorDrive, solveIslandJob, IslandJob, IslandResult,
-  * from ./world/parallel, * from ./soil, * from ./tracks, * from ./hydraulics,
-  * from ./hydraulic-step, pac02NormalForce, pac89NormalForce, tmeasyNormalForce, tmsimpleNormalForce,
-  TMeasyCurve, TMeasyModel, TMsimpleCurve, TMsimpleModel, loadFialaTireJson, chronoFialaNormalForce,
-  ChronoFialaModel, loadPac02Tir, Pac02TirOptions, pac02RelaxationLengths, Pac02Model,
-  Pac02Coefficient, Pac89Model, estimateTMsimpleTire, TMsimpleEstimateOptions, sampleTireSinglePoint,
-  TireSinglePointContact, sampleTireFourPoint, TireFourPointContact, TireFourPointOptions,
-  TireFourPointSample, sampleTireEnvelope, sampleTireTread, TireTreadOptions, TireTreadSample,
-  TireEnvelopeContact, TireEnvelopeOptions, evaluateTire, stepPac02Tire, stepPac89Tire,
-  stepTMeasyTire, stepTMsimpleTire, TireModel, TireInput, TireForces, * from ./continuum/webgpu,
-  setContactRecycleDistance, getContactRecycleDistance, setBodyContactRecycling,
-  isBodyContactRecyclingEnabled, BoxGeometryEdit, BoxSurface, BoxMixCallback, BoxMaterialEdit,
-  inspectBoxRecording, replayBoxCommands, BoxContinuousImpact, BoxContactImpulse, BoxReplayOptions,
-  BoxProxy, BoxProxyState, boxContactFilter, boxQueryFilter, BoxShapeFilter, BoxQueryFilter,
-  BoxFilterShape, BoxCustomFilter, BoxHitEvent, BoxContactEvent, BoxContactState, BoxSubscriptions,
-  BoxIslandState, BoxBodyEvent, BoxSleepEvent, BoxShapeSlots, BoxSensorEvent, BoxSensorState,
-  BoxSweepState, BoxWorldSettings, box2DContactHooks, box2DJointEvents, box3DJointEvents,
-  Box3DJointEvent, Box3DJointThreshold, Box2DContactOptions, Box2DJointEvent, Box2DJointThreshold,
-  box3DContactHooks, Box3DContactOptions, ContactResponse, NscContactOptions, NscJointOptions,
-  BoxQuery, boxSceneQueries, createBoxQueryIndex, firstBoxHits, BoxSceneQueries, BoxQueryIndex,
-  BoxQueryBindings, BoxHitIdentity, BoxOverlapHit, BoxRayHit, BoxShapeHit, BoxSceneOptions,
-  BoxRayOptions, BoxCastOptions, BoxBodyQueries, BoxBodyHit, BoxBodyPlane, BoxBodyTransform,
-  BoxBodyOptions, BoxBodyCastOptions, BoxBodyMoverOptions, BoxShapeProxy, BoxQueryShape, BoxQueryTag,
-  getBoxBodyPose, BoxBodyFrame, BoxJointState, BoxJointSettings, decodeBoxSnapshot,
-  replayBoxRecording, * from ./ros2/messages, * from ./ros2/chrono, * from ./ros2/rover,
-  * from ./ros2/rover-drive, * from ./ros2/mcap, * from ./ros2/bridge, * from ./ros2/lifecycle,
-  * from ./ros2/velocity, * from ./pid, * from ./fmi
+  setGravity, setDamping, setGravityScale, getWorldSolverOptions, setWorldSolverOptions, AxisLocks,
+  setColliderShape, getColliderPose, setColliderPoses, ColliderPoseEdit, setColliderShapes,
+  ColliderShapeEdit, setColliderMaterial, getColliderContactSkin, setColliderContactSkin,
+  setColliderEventThresholds, setSurfaceVelocity, setMaterialRules, setDensity, getAdditionalMass,
+  setAdditionalMass, setColliderMass, * from ./collision/terrain, * from ./collision/decomposition,
+  * from ./world/chains, * from ./world/voxels, * from ./diagnostics, * from ./vehicle,
+  * from ./shell-tire, setJointServo, setWheelSteering, * from ./instruments, enuToGeodetic,
+  geodeticToEnu, readGnss, readMagnetometer, GnssReference, GnssSample, MagnetometerSample,
+  * from ./geomagnetic, * from ./acquisition, * from ./urdf, createQueryIndex, QueryIndex,
+  * from ./multibody, SphericalDrive, SphericalLimits, SteeringDrive, JointSpring, MotorDrive,
+  solveIslandJob, IslandJob, IslandResult, * from ./world/parallel, * from ./soil, * from ./tracks,
+  * from ./hydraulics, * from ./hydraulic-step, pac02NormalForce, pac89NormalForce, tmeasyNormalForce,
+  tmsimpleNormalForce, TMeasyCurve, TMeasyModel, TMsimpleCurve, TMsimpleModel, loadFialaTireJson,
+  chronoFialaNormalForce, ChronoFialaModel, loadPac02Tir, Pac02TirOptions, pac02RelaxationLengths,
+  Pac02Model, Pac02Coefficient, Pac89Model, estimateTMsimpleTire, TMsimpleEstimateOptions,
+  sampleTireSinglePoint, TireSinglePointContact, sampleTireFourPoint, TireFourPointContact,
+  TireFourPointOptions, TireFourPointSample, sampleTireEnvelope, sampleTireTread, TireTreadOptions,
+  TireTreadSample, TireEnvelopeContact, TireEnvelopeOptions, evaluateTire, stepPac02Tire,
+  stepPac89Tire, stepTMeasyTire, stepTMsimpleTire, TireModel, TireInput, TireForces,
+  * from ./continuum/webgpu, setContactRecycleDistance, getContactRecycleDistance,
+  setBodyContactRecycling, isBodyContactRecyclingEnabled, BoxGeometryEdit, BoxSurface, BoxMixCallback,
+  BoxMaterialEdit, inspectBoxRecording, replayBoxCommands, BoxContinuousImpact, BoxContactImpulse,
+  BoxReplayOptions, BoxProxy, BoxProxyState, boxContactFilter, boxQueryFilter, BoxShapeFilter,
+  BoxQueryFilter, BoxFilterShape, BoxCustomFilter, BoxHitEvent, BoxContactEvent, BoxContactState,
+  BoxSubscriptions, BoxIslandState, BoxBodyEvent, BoxSleepEvent, BoxShapeSlots, BoxSensorEvent,
+  BoxSensorState, BoxSweepState, BoxWorldSettings, box2DContactHooks, box2DJointEvents,
+  box3DJointEvents, Box3DJointEvent, Box3DJointThreshold, Box2DContactOptions, Box2DJointEvent,
+  Box2DJointThreshold, box3DContactHooks, Box3DContactOptions, ContactResponse, NscContactOptions,
+  NscJointOptions, BoxQuery, boxSceneQueries, createBoxQueryIndex, firstBoxHits, BoxSceneQueries,
+  BoxQueryIndex, BoxQueryBindings, BoxHitIdentity, BoxOverlapHit, BoxRayHit, BoxShapeHit,
+  BoxSceneOptions, BoxRayOptions, BoxCastOptions, BoxBodyQueries, BoxBodyHit, BoxBodyPlane,
+  BoxBodyTransform, BoxBodyOptions, BoxBodyCastOptions, BoxBodyMoverOptions, BoxShapeProxy,
+  BoxQueryShape, BoxQueryTag, getBoxBodyPose, BoxBodyFrame, BoxJointState, BoxJointSettings,
+  decodeBoxSnapshot, replayBoxRecording, * from ./ros2/messages, * from ./ros2/chrono,
+  * from ./ros2/rover, * from ./ros2/rover-drive, * from ./ros2/mcap, * from ./ros2/bridge,
+  * from ./ros2/lifecycle, * from ./ros2/velocity, * from ./pid, * from ./fmi
   ```
 
 
@@ -11858,7 +11858,7 @@ The codebase is organized into the following modules:
 | `./validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
 
 **Exports:**
-- Functions: `createWorld`
+- Functions: `resolveSolverOptions`, `createWorld`
 
 ---
 
@@ -11952,16 +11952,18 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/world/mobility.ts` - mobility module
+### `functions/src/world/mobility.ts` - Update world-level solver, threshold and sleep settings atomically at runtime.
 
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `BODY_TYPES, BODY_FIELDS, BodyHandle, BodyTypeName, NumericInput, World` |
+| `@danielsimonjr/physjs-core` | `BODY_TYPES, BODY_FIELDS, SOLVER_DEFAULTS, BodyHandle, BodyTypeName, NumericInput, SolverState, World, WorldOptions` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `../collision/broadphase` | `resetBroadphaseTree` | Import |
+| `./create-world` | `resolveSolverOptions` | Import |
 | `./events` | `emit` | Import |
 | `./bodies` | `getBodyType, refreshDerived, writeMassProperties` | Import |
 | `./colliders` | `clearBodyImpulses, recomputeMass` | Import |
@@ -11976,7 +11978,8 @@ The codebase is organized into the following modules:
 
   ```text
   setAxisLocks, installAxisLocks, getAxisLocks, constrainVelocity, projectLockedVelocity, setGravity,
-  sleepBody, setBodyType, setMassProperties, setDamping, setGravityScale, locksAt
+  sleepBody, setBodyType, setMassProperties, setDamping, setGravityScale, getWorldSolverOptions,
+  setWorldSolverOptions, locksAt
   ```
 
 
@@ -12266,7 +12269,7 @@ The codebase is organized into the following modules:
 | `functions/src/continuum/spatial-beam` | 28 files | 11 files |
 | `functions/src/world/planar` | 2 files | 36 files |
 | `functions/src/dynamics/sleep` | 3 files | 34 files |
-| `functions/src/collision/broadphase` | 10 files | 25 files |
+| `functions/src/collision/broadphase` | 10 files | 26 files |
 | `functions/src/continuum/solid` | 14 files | 18 files |
 | `functions/src/multibody/model` | 10 files | 22 files |
 | `functions/src/continuum/soft-step` | 28 files | 3 files |
@@ -12279,9 +12282,9 @@ The codebase is organized into the following modules:
 | `functions/src/continuum/soft-surface` | 19 files | 8 files |
 | `functions/src/joints/rows` | 22 files | 5 files |
 | `functions/src/multibody/scene` | 20 files | 7 files |
+| `functions/src/world/mobility` | 9 files | 18 files |
 | `functions/src/collision/proxy` | 4 files | 22 files |
 | `functions/src/continuum/soft-cluster` | 13 files | 13 files |
-| `functions/src/box-mass` | 12 files | 13 files |
 
 ---
 
@@ -12588,14 +12591,14 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1186 |
+| Total Source Files | 1187 |
 | Subsystems | 13 |
-| Total Lines of Code | 283822 |
-| Total Exports | 4708 |
-| Total Re-exports | 1215 |
+| Total Lines of Code | 284065 |
+| Total Exports | 4714 |
+| Total Re-exports | 1218 |
 | Total Classes | 33 |
 | Total Interfaces | 1025 |
-| Total Functions | 2128 |
+| Total Functions | 2131 |
 | Total Type Guards | 16 |
 | Total Enums | 0 |
 | Type-only Imports | 795 |

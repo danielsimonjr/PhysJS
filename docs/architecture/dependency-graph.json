@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1186,
+    "totalFiles": 1187,
     "totalModules": 5,
-    "totalExports": 4708
+    "totalExports": 4714
   },
   "modules": {
     "src": {
@@ -26773,7 +26773,8 @@
           {
             "file": "functions/src/collision/broadphase.ts",
             "imports": [
-              "colliderAabb"
+              "colliderAabb",
+              "resetBroadphaseTree"
             ],
             "typeOnly": false
           },
@@ -28137,6 +28138,8 @@
               "setGravity",
               "setDamping",
               "setGravityScale",
+              "getWorldSolverOptions",
+              "setWorldSolverOptions",
               "AxisLocks"
             ],
             "typeOnly": false
@@ -29393,6 +29396,7 @@
           "PACKAGE_NAME",
           "VERSION",
           "colliderAabb",
+          "resetBroadphaseTree",
           "findContacts",
           "ContactOptions",
           "createContactSimplexCache",
@@ -29558,6 +29562,8 @@
           "setGravity",
           "setDamping",
           "setGravityScale",
+          "getWorldSolverOptions",
+          "setWorldSolverOptions",
           "AxisLocks",
           "setColliderShape",
           "getColliderPose",
@@ -41495,6 +41501,7 @@
           }
         ],
         "exports": [
+          "resolveSolverOptions",
           "createWorld"
         ]
       },
@@ -41750,10 +41757,27 @@
             "imports": [
               "BODY_TYPES",
               "BODY_FIELDS",
+              "SOLVER_DEFAULTS",
               "BodyHandle",
               "BodyTypeName",
               "NumericInput",
-              "World"
+              "SolverState",
+              "World",
+              "WorldOptions"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/broadphase.ts",
+            "imports": [
+              "resetBroadphaseTree"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/create-world.ts",
+            "imports": [
+              "resolveSolverOptions"
             ],
             "typeOnly": false
           },
@@ -41827,6 +41851,8 @@
           "setMassProperties",
           "setDamping",
           "setGravityScale",
+          "getWorldSolverOptions",
+          "setWorldSolverOptions",
           "locksAt"
         ]
       },
@@ -62170,6 +62196,39 @@
         ],
         "exports": []
       },
+      "functions/tests/world-solver-options.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "box2DContactHooks",
+              "box3DContactHooks",
+              "checksum",
+              "createWasmStepper",
+              "createWorld",
+              "drainEvents",
+              "findContacts",
+              "getLinearVelocity",
+              "getWorldSolverOptions",
+              "isSleeping",
+              "resetBroadphaseTree",
+              "restore",
+              "setWorldSolverOptions",
+              "sleepBody",
+              "snapshot",
+              "step"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/world.test.ts": {
         "externalDependencies": [
           "@danielsimonjr/mathts-functions",
@@ -65505,18 +65564,18 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1186,
-    "totalSourceFiles": 1186,
+    "totalTypeScriptFiles": 1187,
+    "totalSourceFiles": 1187,
     "totalModules": 5,
-    "totalLinesOfCode": 283822,
-    "totalExports": 4708,
+    "totalLinesOfCode": 284065,
+    "totalExports": 4714,
     "entryRoots": 2,
     "reachableFiles": 482,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
-    "runtimeCircularDeps": 1767,
-    "typeOnlyCircularDeps": 1027,
+    "runtimeCircularDeps": 1950,
+    "typeOnlyCircularDeps": 1024,
     "totalTypeOnlyImports": 795,
     "noImporterFileCount": 6,
     "unusedExportsCount": 15,
@@ -65527,11 +65586,11 @@
     "typeOnlyFilesInCycles": 281,
     "totalClasses": 33,
     "totalInterfaces": 1025,
-    "totalFunctions": 2128,
+    "totalFunctions": 2131,
     "totalTypeGuards": 16,
     "totalEnums": 0,
     "totalConstants": 159,
-    "totalReExports": 1215
+    "totalReExports": 1218
   },
   "reachability": {
     "roots": [
@@ -65551,6 +65610,6 @@
     "testOnly": []
   },
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 1027 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 1024 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

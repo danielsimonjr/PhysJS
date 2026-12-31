@@ -8,22 +8,22 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 1194
+**Total files**: 1197
 
 ## Disposition counts
 
 | Disposition | Count | Meaning |
 | --- | --: | --- |
-| `reachable` | 481 | A `src`-area file that an entry root reaches. |
+| `reachable` | 483 | A `src`-area file that an entry root reaches. |
 | `build-entry` | 2 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
 | `test-only` | 0 | A `src`-area file that only a test reaches. |
 | `orphan` | 6 | A `src`-area file that nothing reaches. Delete it, or wire it to a root. |
-| `test` | 565 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file. |
+| `test` | 566 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file. |
 | `tool` | 8 | A file in a `tools/` or `scripts/` folder outside `src/`. |
 | `config` | 5 | A `*.config.*` file of TypeScript or JavaScript. |
 | `example` | 127 | A file in `examples/` or `docs/`. |
 | `bench` | 0 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file. |
-| **Total** | **1194** | |
+| **Total** | **1197** | |
 
 ## Per-area counts
 
@@ -31,8 +31,8 @@ This report lists each source file that the map census finds, with a disposition
 | --- | --: |
 | `config` | 5 |
 | `examples` | 127 |
-| `src` | 489 |
-| `tests` | 565 |
+| `src` | 491 |
+| `tests` | 566 |
 | `tools` | 8 |
 
 ## Per-package counts
@@ -40,7 +40,7 @@ This report lists each source file that the map census finds, with a disposition
 | Package | Files |
 | --- | --: |
 | `(root)` | 148 |
-| `@danielsimonjr/physjs` | 1019 |
+| `@danielsimonjr/physjs` | 1022 |
 | `@danielsimonjr/physjs-core` | 27 |
 
 ## All files
@@ -524,7 +524,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/hydraulic-rail.ts` | @danielsimonjr/physjs | src | reachable | 363 |
 | `functions/src/hydraulic-step.ts` | @danielsimonjr/physjs | src | reachable | 361 |
 | `functions/src/hydraulics.ts` | @danielsimonjr/physjs | src | reachable | 477 |
-| `functions/src/index.ts` | @danielsimonjr/physjs | src | build-entry | 501 |
+| `functions/src/index.ts` | @danielsimonjr/physjs | src | build-entry | 503 |
 | `functions/src/instrument-options.ts` | @danielsimonjr/physjs | src | reachable | 57 |
 | `functions/src/instruments.ts` | @danielsimonjr/physjs | src | reachable | 311 |
 | `functions/src/joints/axes.ts` | @danielsimonjr/physjs | src | reachable | 197 |
@@ -573,12 +573,14 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/ros2/bridge.ts` | @danielsimonjr/physjs | src | reachable | 266 |
 | `functions/src/ros2/chrono.ts` | @danielsimonjr/physjs | src | reachable | 154 |
 | `functions/src/ros2/encoding.ts` | @danielsimonjr/physjs | src | reachable | 47 |
-| `functions/src/ros2/lifecycle.ts` | @danielsimonjr/physjs | src | reachable | 50 |
+| `functions/src/ros2/lifecycle.ts` | @danielsimonjr/physjs | src | reachable | 70 |
 | `functions/src/ros2/mcap.ts` | @danielsimonjr/physjs | src | reachable | 216 |
 | `functions/src/ros2/messages.ts` | @danielsimonjr/physjs | src | reachable | 275 |
 | `functions/src/ros2/rover-drive.ts` | @danielsimonjr/physjs | src | reachable | 138 |
 | `functions/src/ros2/rover.ts` | @danielsimonjr/physjs | src | reachable | 172 |
+| `functions/src/ros2/service-host.ts` | @danielsimonjr/physjs | src | reachable | 378 |
 | `functions/src/ros2/services.ts` | @danielsimonjr/physjs | src | reachable | 169 |
+| `functions/src/ros2/std-srvs.ts` | @danielsimonjr/physjs | src | reachable | 86 |
 | `functions/src/ros2/velocity.ts` | @danielsimonjr/physjs | src | reachable | 64 |
 | `functions/src/ros2/writer.ts` | @danielsimonjr/physjs | src | reachable | 64 |
 | `functions/src/scenario-snapshot.ts` | @danielsimonjr/physjs | src | reachable | 526 |
@@ -1020,6 +1022,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/ros2-drive.test.ts` | @danielsimonjr/physjs | tests | test | 82 |
 | `functions/tests/ros2-rover.test.ts` | @danielsimonjr/physjs | tests | test | 178 |
 | `functions/tests/ros2-sensors.test.ts` | @danielsimonjr/physjs | tests | test | 123 |
+| `functions/tests/ros2-service-host.test.ts` | @danielsimonjr/physjs | tests | test | 490 |
 | `functions/tests/ros2.test.ts` | @danielsimonjr/physjs | tests | test | 168 |
 | `functions/tests/rotation-observations.test.ts` | @danielsimonjr/physjs | tests | test | 100 |
 | `functions/tests/rotation.test.ts` | @danielsimonjr/physjs | tests | test | 104 |

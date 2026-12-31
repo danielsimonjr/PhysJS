@@ -8101,6 +8101,20 @@
             "reExport": true
           },
           {
+            "file": "./ros2/std-srvs",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./ros2/service-host",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./ros2/velocity",
             "imports": [
               "*"
@@ -9106,6 +9120,8 @@
           "* from ./ros2/mcap",
           "* from ./ros2/bridge",
           "* from ./ros2/lifecycle",
+          "* from ./ros2/std-srvs",
+          "* from ./ros2/service-host",
           "* from ./ros2/velocity",
           "* from ./pid",
           "* from ./fmi"
@@ -42761,13 +42777,19 @@
           "ros2GetState",
           "ros2ChangeState",
           "readRos2State",
-          "readRos2ChangeState"
+          "readRos2ChangeState",
+          "ros2StateResponse",
+          "readRos2ChangeStateRequest",
+          "ros2ChangeStateResponse"
         ],
         "functions": [
           "ros2GetState",
           "ros2ChangeState",
           "readRos2State",
-          "readRos2ChangeState"
+          "readRos2ChangeState",
+          "ros2StateResponse",
+          "readRos2ChangeStateRequest",
+          "ros2ChangeStateResponse"
         ]
       },
       "functions/src/ros2/mcap.ts": {
@@ -43052,6 +43074,46 @@
           "readRos2RassorDriver"
         ]
       },
+      "functions/src/ros2/service-host.ts": {
+        "description": "Host ROS 2 services over a Foxglove WebSocket v1 server socket.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./bridge",
+            "imports": [
+              "ROS2_BRIDGE_PROTOCOLS",
+              "Ros2Socket"
+            ]
+          },
+          {
+            "file": "./mcap",
+            "imports": [
+              "validateRos2Topic"
+            ]
+          },
+          {
+            "file": "./services",
+            "imports": [
+              "cdr",
+              "uint32",
+              "Ros2Service"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "createRos2ServiceHost"
+        ],
+        "interfaces": [
+          "Ros2ServiceSchema",
+          "Ros2HostedService",
+          "Ros2ServiceHostOptions"
+        ],
+        "functions": [
+          "createRos2ServiceHost"
+        ]
+      },
       "functions/src/ros2/services.ts": {
         "description": "services module",
         "externalDependencies": [],
@@ -43077,6 +43139,48 @@
           "uint32",
           "cdr",
           "createServiceClient"
+        ]
+      },
+      "functions/src/ros2/std-srvs.ts": {
+        "description": "std-srvs module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./writer",
+            "imports": [
+              "Writer"
+            ]
+          },
+          {
+            "file": "./services",
+            "imports": [
+              "cdr"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "ros2Empty",
+          "readRos2Empty",
+          "ros2TriggerRequest",
+          "ros2TriggerResponse",
+          "readRos2TriggerResponse",
+          "ros2SetBoolRequest",
+          "readRos2SetBoolRequest",
+          "ros2SetBoolResponse",
+          "readRos2SetBoolResponse"
+        ],
+        "functions": [
+          "ros2Empty",
+          "readRos2Empty",
+          "ros2TriggerRequest",
+          "ros2TriggerResponse",
+          "readRos2TriggerResponse",
+          "ros2SetBoolRequest",
+          "readRos2SetBoolRequest",
+          "ros2SetBoolResponse",
+          "readRos2SetBoolResponse"
         ]
       },
       "functions/src/ros2/velocity.ts": {
@@ -46589,7 +46693,9 @@
         "functions/src/ros2/messages.ts",
         "functions/src/ros2/rover-drive.ts",
         "functions/src/ros2/rover.ts",
+        "functions/src/ros2/service-host.ts",
         "functions/src/ros2/services.ts",
+        "functions/src/ros2/std-srvs.ts",
         "functions/src/ros2/velocity.ts",
         "functions/src/ros2/writer.ts"
       ]

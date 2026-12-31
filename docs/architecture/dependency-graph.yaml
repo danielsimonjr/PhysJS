@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1194
+  totalFiles: 1197
   totalModules: 5
-  totalExports: 4753
+  totalExports: 4769
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -20621,9 +20621,31 @@ modules:
         - file: functions/src/ros2/lifecycle.ts
           imports:
             - readRos2ChangeState
+            - readRos2ChangeStateRequest
             - readRos2State
             - ros2ChangeState
+            - ros2ChangeStateResponse
             - ros2GetState
+            - ros2StateResponse
+          typeOnly: false
+        - file: functions/src/ros2/std-srvs.ts
+          imports:
+            - readRos2Empty
+            - readRos2SetBoolRequest
+            - readRos2SetBoolResponse
+            - readRos2TriggerResponse
+            - ros2Empty
+            - ros2SetBoolRequest
+            - ros2SetBoolResponse
+            - ros2TriggerRequest
+            - ros2TriggerResponse
+          typeOnly: false
+        - file: functions/src/ros2/service-host.ts
+          imports:
+            - Ros2HostedService
+            - Ros2ServiceHostOptions
+            - Ros2ServiceSchema
+            - createRos2ServiceHost
           typeOnly: false
         - file: functions/src/ros2/velocity.ts
           imports:
@@ -24032,6 +24054,9 @@ modules:
         - ros2ChangeState
         - readRos2State
         - readRos2ChangeState
+        - ros2StateResponse
+        - readRos2ChangeStateRequest
+        - ros2ChangeStateResponse
     functions/src/ros2/mcap.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -24201,6 +24226,30 @@ modules:
         - readRos2ViperDriver
         - readRos2ViperControl
         - readRos2RassorDriver
+    functions/src/ros2/service-host.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/ros2/bridge.ts
+          imports:
+            - ROS2_BRIDGE_PROTOCOLS
+            - Ros2Socket
+          typeOnly: false
+        - file: functions/src/ros2/mcap.ts
+          imports:
+            - validateRos2Topic
+          typeOnly: false
+        - file: functions/src/ros2/services.ts
+          imports:
+            - cdr
+            - uint32
+            - Ros2Service
+          typeOnly: false
+      exports:
+        - Ros2ServiceSchema
+        - Ros2HostedService
+        - Ros2ServiceHostOptions
+        - createRos2ServiceHost
     functions/src/ros2/services.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -24214,6 +24263,28 @@ modules:
         - uint32
         - cdr
         - createServiceClient
+    functions/src/ros2/std-srvs.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/ros2/writer.ts
+          imports:
+            - Writer
+          typeOnly: false
+        - file: functions/src/ros2/services.ts
+          imports:
+            - cdr
+          typeOnly: false
+      exports:
+        - ros2Empty
+        - readRos2Empty
+        - ros2TriggerRequest
+        - ros2TriggerResponse
+        - readRos2TriggerResponse
+        - ros2SetBoolRequest
+        - readRos2SetBoolRequest
+        - ros2SetBoolResponse
+        - readRos2SetBoolResponse
     functions/src/ros2/velocity.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -39808,6 +39879,43 @@ modules:
             - Ros2Record
           typeOnly: false
       exports: []
+    functions/tests/ros2-service-host.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - checksum
+            - createRos2Bridge
+            - createRos2ServiceHost
+            - createWorld
+            - getPosition
+            - readRos2ChangeState
+            - readRos2ChangeStateRequest
+            - readRos2Empty
+            - readRos2SetBoolRequest
+            - readRos2SetBoolResponse
+            - readRos2State
+            - readRos2TriggerResponse
+            - restore
+            - ROS2_BRIDGE_PROTOCOLS
+            - ros2ChangeState
+            - ros2ChangeStateResponse
+            - ros2Empty
+            - ros2GetState
+            - ros2SetBoolRequest
+            - ros2SetBoolResponse
+            - ros2StateResponse
+            - ros2TriggerRequest
+            - ros2TriggerResponse
+            - snapshot
+            - step
+            - Ros2Socket
+          typeOnly: false
+      exports: []
     functions/tests/ros2.test.ts:
       externalDependencies:
         - bun:test
@@ -48196,13 +48304,13 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1194
-  totalSourceFiles: 1194
+  totalTypeScriptFiles: 1197
+  totalSourceFiles: 1197
   totalModules: 5
-  totalLinesOfCode: 287630
-  totalExports: 4753
+  totalLinesOfCode: 288606
+  totalExports: 4769
   entryRoots: 2
-  reachableFiles: 483
+  reachableFiles: 485
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
@@ -48217,17 +48325,17 @@ statistics:
   runtimeFilesInCycles: 46
   typeOnlyFilesInCycles: 282
   totalClasses: 33
-  totalInterfaces: 1032
-  totalFunctions: 2152
+  totalInterfaces: 1035
+  totalFunctions: 2165
   totalTypeGuards: 19
   totalEnums: 0
   totalConstants: 160
-  totalReExports: 1228
+  totalReExports: 1230
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 483
+  reachableCount: 485
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs

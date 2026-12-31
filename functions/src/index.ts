@@ -496,6 +496,8 @@ export * from './ros2/rover-drive';
 export * from './ros2/mcap';
 export * from './ros2/bridge';
 export * from './ros2/lifecycle';
+export * from './ros2/std-srvs';
+export * from './ros2/service-host';
 export * from './ros2/velocity';
 export * from './pid';
 export * from './fmi';

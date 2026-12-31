@@ -49,7 +49,7 @@ The codebase is organized into the following modules:
 - **functions/fmi**: 16 files
 - **functions/joints**: 17 files
 - **functions/multibody**: 20 files
-- **functions/ros2**: 11 files
+- **functions/ros2**: 13 files
 - **functions/world**: 23 files
 
 ---
@@ -2157,6 +2157,8 @@ The codebase is organized into the following modules:
 | `./ros2/mcap` | `*` | Re-export |
 | `./ros2/bridge` | `*` | Re-export |
 | `./ros2/lifecycle` | `*` | Re-export |
+| `./ros2/std-srvs` | `*` | Re-export |
+| `./ros2/service-host` | `*` | Re-export |
 | `./ros2/velocity` | `*` | Re-export |
 | `./pid` | `*` | Re-export |
 | `./fmi` | `*` | Re-export |
@@ -2252,7 +2254,8 @@ The codebase is organized into the following modules:
   BoxQueryShape, BoxQueryTag, getBoxBodyPose, BoxBodyFrame, BoxJointState, BoxJointSettings,
   decodeBoxSnapshot, replayBoxRecording, * from ./ros2/messages, * from ./ros2/chrono,
   * from ./ros2/rover, * from ./ros2/rover-drive, * from ./ros2/mcap, * from ./ros2/bridge,
-  * from ./ros2/lifecycle, * from ./ros2/velocity, * from ./pid, * from ./fmi
+  * from ./ros2/lifecycle, * from ./ros2/std-srvs, * from ./ros2/service-host, * from ./ros2/velocity,
+  * from ./pid, * from ./fmi
   ```
 
 
@@ -11492,7 +11495,7 @@ The codebase is organized into the following modules:
 | `./services` | `cdr` | Import |
 
 **Exports:**
-- Functions: `ros2GetState`, `ros2ChangeState`, `readRos2State`, `readRos2ChangeState`
+- Functions: `ros2GetState`, `ros2ChangeState`, `readRos2State`, `readRos2ChangeState`, `ros2StateResponse`, `readRos2ChangeStateRequest`, `ros2ChangeStateResponse`
 
 ---
 
@@ -11580,6 +11583,21 @@ The codebase is organized into the following modules:
 
 ---
 
+### `functions/src/ros2/service-host.ts` - Host ROS 2 services over a Foxglove WebSocket v1 server socket.
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./bridge` | `ROS2_BRIDGE_PROTOCOLS, Ros2Socket` | Import |
+| `./mcap` | `validateRos2Topic` | Import |
+| `./services` | `cdr, uint32, Ros2Service` | Import |
+
+**Exports:**
+- Interfaces: `Ros2ServiceSchema`, `Ros2HostedService`, `Ros2ServiceHostOptions`
+- Functions: `createRos2ServiceHost`
+
+---
+
 ### `functions/src/ros2/services.ts` - services module
 
 **Internal Dependencies:**
@@ -11590,6 +11608,25 @@ The codebase is organized into the following modules:
 **Exports:**
 - Interfaces: `Ros2Service`
 - Functions: `uint32`, `cdr`, `createServiceClient`
+
+---
+
+### `functions/src/ros2/std-srvs.ts` - std-srvs module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./writer` | `Writer` | Import |
+| `./services` | `cdr` | Import |
+
+**Exports:**
+- Functions:
+
+  ```text
+  ros2Empty, readRos2Empty, ros2TriggerRequest, ros2TriggerResponse, readRos2TriggerResponse,
+  ros2SetBoolRequest, readRos2SetBoolRequest, ros2SetBoolResponse, readRos2SetBoolResponse
+  ```
+
 
 ---
 
@@ -12295,7 +12332,7 @@ The codebase is organized into the following modules:
 | `functions/src/collision/pose` | 3 files | 118 files |
 | `functions/src/world/bodies` | 12 files | 107 files |
 | `functions/src/world/validate` | 0 files | 118 files |
-| `functions/src/index` | 110 files | 0 files |
+| `functions/src/index` | 112 files | 0 files |
 | `functions/src/world/handles` | 0 files | 83 files |
 | `functions/src/dynamics/solver` | 17 files | 52 files |
 | `functions/src/joints/joints` | 17 files | 44 files |
@@ -12533,9 +12570,9 @@ graph TD
         N109[messages]
         N110[rover-drive]
         N111[rover]
-        N112[services]
-        N113[velocity]
-        N114[...1 more]
+        N112[service-host]
+        N113[services]
+        N114[...3 more]
     end
 
     subgraph Functions/world
@@ -12636,14 +12673,14 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1194 |
+| Total Source Files | 1197 |
 | Subsystems | 13 |
-| Total Lines of Code | 287630 |
-| Total Exports | 4753 |
-| Total Re-exports | 1228 |
+| Total Lines of Code | 288606 |
+| Total Exports | 4769 |
+| Total Re-exports | 1230 |
 | Total Classes | 33 |
-| Total Interfaces | 1032 |
-| Total Functions | 2152 |
+| Total Interfaces | 1035 |
+| Total Functions | 2165 |
 | Total Type Guards | 19 |
 | Total Enums | 0 |
 | Type-only Imports | 793 |

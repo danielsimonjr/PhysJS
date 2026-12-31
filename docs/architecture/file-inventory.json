@@ -1,19 +1,19 @@
 {
-  "totalFiles": 1194,
+  "totalFiles": 1197,
   "byDisposition": {
-    "reachable": 481,
+    "reachable": 483,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 565,
+    "test": 566,
     "tool": 8,
     "config": 5,
     "bench": 0,
     "example": 127
   },
   "byArea": {
-    "src": 489,
-    "tests": 565,
+    "src": 491,
+    "tests": 566,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1019
+    "@danielsimonjr/physjs": 1022
   },
   "files": [
     {
@@ -3368,7 +3368,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 501
+      "loc": 503
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -3711,7 +3711,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 50
+      "loc": 70
     },
     {
       "file": "functions/src/ros2/mcap.ts",
@@ -3742,11 +3742,25 @@
       "loc": 172
     },
     {
+      "file": "functions/src/ros2/service-host.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 378
+    },
+    {
       "file": "functions/src/ros2/services.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
       "loc": 169
+    },
+    {
+      "file": "functions/src/ros2/std-srvs.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 86
     },
     {
       "file": "functions/src/ros2/velocity.ts",
@@ -6834,6 +6848,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 123
+    },
+    {
+      "file": "functions/tests/ros2-service-host.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 490
     },
     {
       "file": "functions/tests/ros2.test.ts",

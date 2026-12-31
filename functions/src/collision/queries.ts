@@ -362,7 +362,8 @@ function scanRay(
   for (const handle of handles) {
     const collider = byHandle.get(handle)!;
     if (!passesFilter(world, handle, collider, flt, flags)) continue;
-    if (rayAabb(o, d, colliderAabb(world, collider), limit) === undefined) continue;
+    const pad = collider.shape.type === 'segment' ? COLLISION_DEFAULTS.tolerance : 0;
+    if (rayAabb(o, d, colliderAabb(world, collider, pad), limit) === undefined) continue;
     const result = rayOnPose(collider.shape, colliderPose(world, collider), o, d, limit, filter);
     if (
       !result ||

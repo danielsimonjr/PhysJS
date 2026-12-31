@@ -1,11 +1,11 @@
 {
-  "totalFiles": 1187,
+  "totalFiles": 1188,
   "byDisposition": {
     "reachable": 480,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 559,
+    "test": 560,
     "tool": 8,
     "config": 5,
     "bench": 0,
@@ -13,7 +13,7 @@
   },
   "byArea": {
     "src": 488,
-    "tests": 559,
+    "tests": 560,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1012
+    "@danielsimonjr/physjs": 1013
   },
   "files": [
     {
@@ -3018,14 +3018,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 243
+      "loc": 338
     },
     {
       "file": "functions/src/diagnostics.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 474
+      "loc": 473
     },
     {
       "file": "functions/src/dynamics/actions.ts",
@@ -5700,6 +5700,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 409
+    },
+    {
+      "file": "functions/tests/debug-render-modes.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 108
     },
     {
       "file": "functions/tests/debug-render.test.ts",

@@ -8,7 +8,7 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 1187
+**Total files**: 1188
 
 ## Disposition counts
 
@@ -18,12 +18,12 @@ This report lists each source file that the map census finds, with a disposition
 | `build-entry` | 2 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
 | `test-only` | 0 | A `src`-area file that only a test reaches. |
 | `orphan` | 6 | A `src`-area file that nothing reaches. Delete it, or wire it to a root. |
-| `test` | 559 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file. |
+| `test` | 560 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file. |
 | `tool` | 8 | A file in a `tools/` or `scripts/` folder outside `src/`. |
 | `config` | 5 | A `*.config.*` file of TypeScript or JavaScript. |
 | `example` | 127 | A file in `examples/` or `docs/`. |
 | `bench` | 0 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file. |
-| **Total** | **1187** | |
+| **Total** | **1188** | |
 
 ## Per-area counts
 
@@ -32,7 +32,7 @@ This report lists each source file that the map census finds, with a disposition
 | `config` | 5 |
 | `examples` | 127 |
 | `src` | 488 |
-| `tests` | 559 |
+| `tests` | 560 |
 | `tools` | 8 |
 
 ## Per-package counts
@@ -40,7 +40,7 @@ This report lists each source file that the map census finds, with a disposition
 | Package | Files |
 | --- | --: |
 | `(root)` | 148 |
-| `@danielsimonjr/physjs` | 1012 |
+| `@danielsimonjr/physjs` | 1013 |
 | `@danielsimonjr/physjs-core` | 27 |
 
 ## All files
@@ -474,8 +474,8 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/continuum/warping-frame.ts` | @danielsimonjr/physjs | src | reachable | 832 |
 | `functions/src/continuum/warping-taper.ts` | @danielsimonjr/physjs | src | reachable | 108 |
 | `functions/src/continuum/webgpu.ts` | @danielsimonjr/physjs | src | reachable | 385 |
-| `functions/src/debug-render.ts` | @danielsimonjr/physjs | src | reachable | 243 |
-| `functions/src/diagnostics.ts` | @danielsimonjr/physjs | src | reachable | 474 |
+| `functions/src/debug-render.ts` | @danielsimonjr/physjs | src | reachable | 338 |
+| `functions/src/diagnostics.ts` | @danielsimonjr/physjs | src | reachable | 473 |
 | `functions/src/dynamics/actions.ts` | @danielsimonjr/physjs | src | reachable | 184 |
 | `functions/src/dynamics/box-planar.ts` | @danielsimonjr/physjs | src | reachable | 763 |
 | `functions/src/dynamics/box-settings.ts` | @danielsimonjr/physjs | src | reachable | 81 |
@@ -858,6 +858,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/coupled-cosserat.test.ts` | @danielsimonjr/physjs | tests | test | 440 |
 | `functions/tests/cubic-sweep.test.ts` | @danielsimonjr/physjs | tests | test | 212 |
 | `functions/tests/curved-shell.test.ts` | @danielsimonjr/physjs | tests | test | 409 |
+| `functions/tests/debug-render-modes.test.ts` | @danielsimonjr/physjs | tests | test | 108 |
 | `functions/tests/debug-render.test.ts` | @danielsimonjr/physjs | tests | test | 173 |
 | `functions/tests/decomposition.test.ts` | @danielsimonjr/physjs | tests | test | 450 |
 | `functions/tests/diagnostics.test.ts` | @danielsimonjr/physjs | tests | test | 159 |

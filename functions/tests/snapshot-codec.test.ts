@@ -18,7 +18,9 @@ it('retains the format-1 scalar, typed slice and UTF-8 encodings', () => {
   expect(Buffer.from(encodeEnvelope(value))).toEqual(fixture);
   expect(decodeEnvelope(fixture)).toEqual(value);
   expect(() => encodeEnvelope(null)).toThrow(TypeError);
-  expect(() => encodeEnvelope(1n)).toThrow(TypeError);
+  expect(() => encodeEnvelope(Symbol('unsupported'))).toThrow(TypeError);
+  const bigints = [0n, 1n, -1n, 0xffffffffffffffffn, 1n << 63n, -(1n << 100n)];
+  expect(decodeEnvelope(encodeEnvelope(bigints))).toEqual(bigints);
 });
 
 it('encodes long ASCII, partial ASCII prefixes and non-BMP keys across growth boundaries', () => {

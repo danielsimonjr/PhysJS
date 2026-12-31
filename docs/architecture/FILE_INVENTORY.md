@@ -482,7 +482,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/dynamics/box-spatial.ts` | @danielsimonjr/physjs | src | reachable | 85 |
 | `functions/src/dynamics/box-topology.ts` | @danielsimonjr/physjs | src | reachable | 216 |
 | `functions/src/dynamics/contact-response.ts` | @danielsimonjr/physjs | src | reachable | 160 |
-| `functions/src/dynamics/controller.ts` | @danielsimonjr/physjs | src | reachable | 575 |
+| `functions/src/dynamics/controller.ts` | @danielsimonjr/physjs | src | reachable | 587 |
 | `functions/src/dynamics/friction-cone.ts` | @danielsimonjr/physjs | src | reachable | 24 |
 | `functions/src/dynamics/integrators.ts` | @danielsimonjr/physjs | src | reachable | 198 |
 | `functions/src/dynamics/islands.ts` | @danielsimonjr/physjs | src | reachable | 86 |
@@ -830,7 +830,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/chain.test.ts` | @danielsimonjr/physjs | tests | test | 218 |
 | `functions/tests/character-clip.test.ts` | @danielsimonjr/physjs | tests | test | 112 |
 | `functions/tests/character-footprint.test.ts` | @danielsimonjr/physjs | tests | test | 75 |
-| `functions/tests/character-platforms.test.ts` | @danielsimonjr/physjs | tests | test | 158 |
+| `functions/tests/character-platforms.test.ts` | @danielsimonjr/physjs | tests | test | 320 |
 | `functions/tests/character-push.test.ts` | @danielsimonjr/physjs | tests | test | 177 |
 | `functions/tests/character-reference.test.ts` | @danielsimonjr/physjs | tests | test | 96 |
 | `functions/tests/character-tilted.test.ts` | @danielsimonjr/physjs | tests | test | 119 |

@@ -48752,7 +48752,9 @@
               "createWorld",
               "checksum",
               "createWasmStepper",
+              "getLinearVelocity",
               "moveCharacter",
+              "moveCharacterAndPush",
               "step",
               "setKinematicOriginTarget"
             ],
@@ -65779,7 +65781,7 @@
     "totalTypeScriptFiles": 1192,
     "totalSourceFiles": 1192,
     "totalModules": 5,
-    "totalLinesOfCode": 286048,
+    "totalLinesOfCode": 286222,
     "totalExports": 4740,
     "entryRoots": 2,
     "reachableFiles": 482,

@@ -50,11 +50,18 @@ import { boxSubsteps, isPlanar, ordered, type BoxSettings } from './box-settings
 export type Box2DContactOptions = Partial<Omit<ContactResponse, 'frictionAfterMotion'>> & {
   /** Positive integer solves per detection and reporting interval. Defaults to one. */
   readonly substeps?: number;
+  /** Optional linear speed cap applied after each substep, m/s. */
+  readonly maxLinearSpeed?: number;
 };
 
 /** Select one ordered compression sweep, integration, then ordered relaxation
  * for contacts and the Box2D joint families in a planar world. */
 export function box2DContactHooks(world: World, options: Box2DContactOptions = {}): StepHooks {
+  if (
+    options.maxLinearSpeed !== undefined &&
+    !(Number.isFinite(options.maxLinearSpeed) && options.maxLinearSpeed > 0)
+  )
+    throw new RangeError('invalid maximum linear speed');
   const response: BoxSettings = {
     hertz: options.hertz ?? 30,
     dampingRatio: options.dampingRatio ?? 10,
@@ -66,7 +73,11 @@ export function box2DContactHooks(world: World, options: Box2DContactOptions = {
   };
   validateResponse(response);
   validatePlanar(world, response);
-  return { contactResponse: response, [allocatedContacts]: (current) => orderedContacts(current) };
+  return {
+    contactResponse: response,
+    ...(options.maxLinearSpeed !== undefined && { maxLinearSpeed: options.maxLinearSpeed }),
+    [allocatedContacts]: (current) => orderedContacts(current),
+  };
 }
 
 export function validatePlanar(world: World, response: ContactResponse) {
@@ -343,6 +354,7 @@ export class OrderedGraph {
       return { a: { slot: a }, b: { slot: b } };
     };
     for (const [handle, joint] of world.joints.byHandle) {
+      if (joint.enabled === false) continue;
       const pair = endpoints(joint);
       if (!pair) continue;
       graph.groups.push({

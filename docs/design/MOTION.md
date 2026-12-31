@@ -9,7 +9,7 @@ Use SI units and right-handed axes. World vectors have two components in a plana
 - `setAxisLocks(w, b, { translation: [false, true], rotation: true })` restricts a planar body to horizontal motion. See [world-axis locks](#world-axis-locks) for individual 3D rotation controls.
 - `setBodyType` derives mass from attached shapes when returning to dynamic motion. Use `setMassProperties` after the switch for a body without mass-bearing shapes. Changes to contributing shapes replace manual mass properties. `setDensity` updates one shape and validates the resulting compound.
 - `setKinematicTarget` moves a position-driven body during the next step. Velocities follow the position difference and shortest rotation, then reset at the destination. Pending targets survive snapshots.
-- `sleepBody`, `wakeBody`, `setGravity`, `setGravityScale` and `setDamping` control rest and response at runtime.
+- `sleepBody`, `wakeBody`, `wakeTouching`, `setGravity`, `setGravityScale` and `setDamping` control rest and response at runtime. Connected dynamic bodies (through active non-sensor contacts or non-filter joints) sleep as an island only once every member is ready, while static bodies, sensors and filter joints never merge islands. `wakeTouching(world, body, options?)` wakes sleeping dynamic bodies touching `body` (and, unless `propagate: false`, their connected sleeping islands) in deterministic slot order.
 
 ### Targets in the authored frame
 
@@ -296,7 +296,7 @@ const proposal = moveCharacter(world, ball, position, desiredTranslation, {
 
 All three optional distances and times below default to zero.
 
-- `platformDt` multiplies the platform velocity at the obstacle witness, including rotation. A blocking hit triggers the transfer. Supply a small downward displacement when walking along a level platform. A character with no input receives no automatic tangential motion. For position targets, the velocity is the last accepted motion. For a contact patch, the last active point sets the remaining normal displacement and the average point supplies the tangential velocity. Each tangential component retains the largest absolute contribution from nearby kinematic surfaces, avoiding duplicate travel across slide iterations. The subsequent sweep checks other obstacles.
+- `platformDt` multiplies the platform velocity at the obstacle witness, including rotation. By default a blocking hit triggers the transfer (matching Rapier 0.21.0). Set `carryStanding: true` alongside `platformDt` to carry a standing or purely horizontally moving character on a supporting kinematic platform without needing a downward probe input; jumping (`dot(displacement, up) > 0`) still detaches cleanly and carried motion is swept against walls and dynamic obstacles. For position targets, the velocity is the last accepted motion. For a contact patch, the last active point sets the remaining normal displacement and the average point supplies the tangential velocity. Each tangential component retains the largest absolute contribution from nearby kinematic surfaces, avoiding duplicate travel across slide iterations. The subsequent sweep checks other obstacles.
 - `groundPrediction` extends the support search beyond the skin without changing the proposed position. The `supported` flag requires a normal with an upward component of at least 0.001. The stricter `grounded` flag also requires a walkable slope. Use `snapToGround` separately to adjust height.
 - `maxRecovery` limits the total length of up to four corrections when the requested displacement is at most 10 µm. The controller resolves the deepest overlap exceeding 10 µm first and tries to restore the skin distance. These corrections do not create impact impulses. If the budget runs out, another call can continue recovery.
 
@@ -360,7 +360,7 @@ The last row isolates contact ordering and the sequential impulse calculation. T
 
 ### Mover collision planes
 
-Use `collideMover` to collect contacts at the mover's current pose, `solvePlanes` to correct a proposed translation, and `clipVector` to remove motion into active obstacles. These functions leave the world and input planes unchanged. The example starts a capsule 5 cm inside the floor.
+Use `castMover` to sweep a mover along a translation with mover slop and sliding initial-contact rules (returning `{ fraction, hit? }`, defaulting to `excludeSensors: true`), `collideMover` to collect contacts at the mover's current pose, `solvePlanes` to correct a proposed translation, and `clipVector` to remove motion into active obstacles. These functions leave the world and input planes unchanged. Both `castMover` and `collideMover` are also available on `createQueryIndex(world)`. The example starts a capsule 5 cm inside the floor.
 
 ```ts
 import {

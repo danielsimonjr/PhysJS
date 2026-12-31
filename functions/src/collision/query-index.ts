@@ -11,15 +11,17 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { copyShape, requireWorldShape } from '../world/colliders';
-import { readWorldRotation, readWorldVector } from '../world/planar';
+import { PLANAR_VIEWS, readWorldRotation, readWorldVector } from '../world/planar';
 import { aabbOverlap, colliderAabb, poseAabb } from './broadphase';
-import { makePose } from './pose';
+import { bodyPose, composeColliderPose, makePose } from './pose';
 import { castMotion } from './rigid-sweep';
 import { halfSpaceBounds, isHalfSpace } from './half-space';
+import { moverSlop } from './planes';
 import { kernelOf } from './shape-kernels';
 import { validateShape } from './shapes';
 import { normalizeRay } from './local-ray';
 import { checkedMask } from './interaction';
+import { markPreFilteredScene } from './query-bvh';
 import * as queries from './queries';
 
 type Indexed<F> = F extends (world: World, ...args: infer A) => infer R ? (...args: A) => R : never;
@@ -43,10 +45,12 @@ export interface QueryIndex {
   projectPointAndGetFeature: Indexed<typeof queries.projectPointAndGetFeature>;
   queryAabb: Indexed<typeof queries.queryAabb>;
   overlap: Indexed<typeof queries.overlap>;
+  overlapBody: Indexed<typeof queries.overlapBody>;
   visitPointHits: Indexed<typeof queries.visitPointHits>;
   visitAabb: Indexed<typeof queries.visitAabb>;
   visitOverlaps: Indexed<typeof queries.visitOverlaps>;
   collideMover: Indexed<typeof queries.collideMover>;
+  castMover: Indexed<typeof queries.castMover>;
   shapeCast: Indexed<typeof queries.shapeCast>;
   shapeCastAll: Indexed<typeof queries.shapeCastAll>;
   visitShapeHits: Indexed<typeof queries.visitShapeHits>;
@@ -192,7 +196,7 @@ export function queryCapture(world: World) {
     handles.sort((a, b) => a - b);
     const byHandle = new Map<ColliderHandle, ColliderRecord>();
     for (const h of handles) byHandle.set(h, scene.colliders.byHandle.get(h)!);
-    return { ...scene, colliders: { ...scene.colliders, byHandle } };
+    return markPreFilteredScene({ ...scene, colliders: { ...scene.colliders, byHandle } });
   }
   const around = (bounds: Aabb) => select((box) => aabbOverlap(box, bounds));
   function atPoint(point: NumericInput) {
@@ -218,7 +222,10 @@ export function queryCapture(world: World) {
       Math.hypot(...p.map((x, k) => Math.max(0, box.min[k]! - x, x - box.max[k]!)));
     let best: T | undefined;
     const byHandle = new Map<ColliderHandle, ColliderRecord>();
-    const leafScene = { ...scene, colliders: { ...scene.colliders, byHandle } };
+    const leafScene = markPreFilteredScene({
+      ...scene,
+      colliders: { ...scene.colliders, byHandle },
+    });
     function visit(node: Node, bound: number) {
       if (best && bound > best.distance + COLLISION_DEFAULTS.tolerance) return;
       if ('handle' in node) {
@@ -303,6 +310,39 @@ export function queryCapture(world: World) {
       const box = bounds(data.scene, shape, position, rotation);
       return queries.overlap(around(box), shape, position, rotation, filter);
     },
+    overlapBody(body, options = {}) {
+      const current = bodyPose(data.scene, body);
+      const parent =
+        options.position === undefined && options.rotation === undefined
+          ? current
+          : makePose(
+              options.position === undefined
+                ? current.position
+                : readWorldVector(data.scene, 'position', options.position),
+              options.rotation === undefined
+                ? current.rotation
+                : readWorldRotation(data.scene, 'rotation', options.rotation)
+            );
+      const userPredicate = options.predicate;
+      const filter: queries.QueryFilter = {
+        ...options,
+        predicate: (handle, record) =>
+          record.body !== body && (userPredicate === undefined || userPredicate(handle, record)),
+      };
+      const hits = new Set<ColliderHandle>();
+      for (const [, collider] of data.scene.colliders.byHandle) {
+        if (collider.body !== body || collider.enabled === false) continue;
+        const pose = composeColliderPose(parent, collider);
+        const box = isHalfSpace(collider.shape)
+          ? halfSpaceBounds(collider.shape, pose, 0)
+          : poseAabb(pose, kernelOf(collider.shape).halfExtents(collider.shape), 0);
+        const pos = pose.position.slice(0, data.scene.dims);
+        const rot =
+          data.scene.dims === 2 ? PLANAR_VIEWS.angle.project(pose.rotation) : pose.rotation;
+        for (const h of queries.overlap(around(box), collider.shape, pos, rot, filter)) hits.add(h);
+      }
+      return Array.from(hits).sort((a, b) => a - b);
+    },
     visitOverlaps(shape, position, visitor, rotation, filter) {
       const box = bounds(data.scene, shape, position, rotation);
       return queries.visitOverlaps(around(box), shape, position, visitor, rotation, filter);
@@ -310,6 +350,13 @@ export function queryCapture(world: World) {
     collideMover(shape, origin, options = {}) {
       const box = bounds(data.scene, shape, origin, options.rotation, COLLISION_DEFAULTS.tolerance);
       return queries.collideMover(around(box), shape, origin, options);
+    },
+    castMover(shape, origin, translation, options = {}) {
+      const { box } = castMotion(data.scene, shape, origin, translation, {
+        ...options,
+        linearSlop: options.linearSlop ?? moverSlop,
+      });
+      return queries.castMover(around(box), shape, origin, translation, options);
     },
     shapeCast(shape, origin, displacement, options = {}) {
       const { box } = castMotion(data.scene, shape, origin, displacement, options);

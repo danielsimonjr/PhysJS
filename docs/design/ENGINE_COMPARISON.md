@@ -740,6 +740,7 @@ Use `bun install --frozen-lockfile`, `bun run build`, `bun run typecheck`, `bun 
 | UPT and Physlib | [Lean elaboration](TENSOR.md#independent-lean-check), [rotation and numerical checks](TENSOR.md#spin-and-orbital-motion) | [Mechanics and conditional theorem generation](../../functions/tests/tensor.test.ts) |
 | WebGPU particle simulation | [Numerical precision and limits](WEBGPU_PARTICLES.md) | [Device comparison](../../examples/webgpu-particles.mjs), [host tests](../../functions/tests/webgpu.test.ts) |
 | Live island sleep and touching wakes | [Body controls](MOTION.md#body-controls) | [Island sleep and wakeTouching](../../functions/tests/island-sleep.test.ts) |
+| Hertzian, cohesive, polydisperse DEM and rigid coupling | [Granular particles](CONTINUUM.md) | [Hertz, cohesion, rolling resistance and rigid coupling](../../functions/tests/granular.test.ts) |
 | Diagnostics and deterministic restart | [Replay](DIAGNOSTICS.md) | [Playback](../../functions/tests/diagnostics.test.ts), [backend checks](../../functions/tests/wasm.test.ts) |
 
 ## Further validation

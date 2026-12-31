@@ -60,6 +60,7 @@ export function shaftJoints(world: World, p: Device) {
     const joint = world.joints.byHandle.get(handle);
     if (
       !joint ||
+      joint.enabled === false ||
       world.bodies.disabled?.has(joint.bodyA) ||
       world.bodies.disabled?.has(joint.bodyB)
     )

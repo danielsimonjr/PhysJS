@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1190,
+    "totalFiles": 1191,
     "totalModules": 5,
-    "totalExports": 4726
+    "totalExports": 4732
   },
   "modules": {
     "src": {
@@ -27034,6 +27034,8 @@
               "getJointCoordinate",
               "getJointAxisCoordinate",
               "getUniversalJointState",
+              "isJointEnabled",
+              "setJointEnabled",
               "setJointCollideConnected",
               "setJointLockedAxes",
               "setJointAxisMotor",
@@ -29502,6 +29504,8 @@
           "getJointCoordinate",
           "getJointAxisCoordinate",
           "getUniversalJointState",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -30219,6 +30223,8 @@
               "moverDrive",
               "specialControls",
               "vectorDrive",
+              "checkedSpringModel",
+              "checkedSpringJointSettings",
               "checkedSpringSettings",
               "JointSpring",
               "MotorDrive",
@@ -30330,6 +30336,8 @@
           "getJoint",
           "updateHingeAngles",
           "replaceJoint",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -30861,9 +30869,11 @@
           "sphericalLimits",
           "steeringDrive",
           "moverDrive",
+          "checkedSpringModel",
           "JointSpring",
           "MotorDrive",
           "springSettings",
+          "checkedSpringJointSettings",
           "checkedSpringSettings",
           "specialControls"
         ]
@@ -52252,6 +52262,43 @@
         ],
         "exports": []
       },
+      "functions/tests/joint-enable-and-spring.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addJoint",
+              "applyTorque",
+              "checksum",
+              "createScenario",
+              "createWasmStepper",
+              "createWorld",
+              "getJoint",
+              "getJointCoordinate",
+              "getJointReaction",
+              "getLinearVelocity",
+              "getPosition",
+              "isJointEnabled",
+              "isSleeping",
+              "restore",
+              "setJointEnabled",
+              "setJointSpring",
+              "sleepBody",
+              "snapshot",
+              "step",
+              "JointHandle"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/joint-springs.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -65673,11 +65720,11 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1190,
-    "totalSourceFiles": 1190,
+    "totalTypeScriptFiles": 1191,
+    "totalSourceFiles": 1191,
     "totalModules": 5,
-    "totalLinesOfCode": 284717,
-    "totalExports": 4726,
+    "totalLinesOfCode": 285185,
+    "totalExports": 4732,
     "entryRoots": 2,
     "reachableFiles": 482,
     "dormantFiles": 6,
@@ -65695,11 +65742,11 @@
     "typeOnlyFilesInCycles": 281,
     "totalClasses": 33,
     "totalInterfaces": 1029,
-    "totalFunctions": 2134,
-    "totalTypeGuards": 16,
+    "totalFunctions": 2138,
+    "totalTypeGuards": 17,
     "totalEnums": 0,
     "totalConstants": 160,
-    "totalReExports": 1222
+    "totalReExports": 1224
   },
   "reachability": {
     "roots": [

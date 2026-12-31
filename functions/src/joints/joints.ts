@@ -42,6 +42,8 @@ import {
   moverDrive,
   specialControls,
   vectorDrive,
+  checkedSpringModel,
+  checkedSpringJointSettings,
   checkedSpringSettings,
   type JointSpring,
   type MotorDrive,
@@ -76,6 +78,7 @@ const SHARED_KEYS = [
   'anchorA',
   'anchorB',
   'collideConnected',
+  'enabled',
   'breakForce',
   'breakTorque',
 ];
@@ -87,6 +90,7 @@ const BY_NAME = new Map<string, { row: JointTypeRecord; keys: ReadonlySet<string
       keys: new Set([
         ...SHARED_KEYS,
         ...Object.keys(row.params),
+        ...(row.linear === 'spring' ? ['springModel'] : []),
         ...(row.axisControls ? ['axisControls', 'continuousAxis'] : []),
         ...(row.drive === 'angular' ? ['continuousAngle'] : []),
       ]),
@@ -152,6 +156,12 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
   if (typeof collideConnected !== 'boolean') {
     throw new TypeError('collideConnected must be a boolean');
   }
+  const enabled = descriptor.enabled ?? true;
+  if (typeof enabled !== 'boolean') {
+    throw new TypeError('enabled must be a boolean');
+  }
+  const springModel =
+    row.linear === 'spring' ? checkedSpringModel(descriptor.springModel) : undefined;
   if (descriptor.continuousAngle !== undefined && typeof descriptor.continuousAngle !== 'boolean')
     throw new TypeError('continuousAngle must be a boolean');
   const { continuousAxis } = descriptor;
@@ -223,6 +233,8 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
     localAxisB: axisB ? triple(directionToLocal(poseB, axisB)) : [0, 0, 0],
     reference: [reference[0]!, reference[1]!, reference[2]!, reference[3]!],
     collideConnected,
+    ...(!enabled && { enabled: false }),
+    ...(springModel && springModel !== 'explicit' && { springModel }),
     stiffness: param(row, descriptor, 'stiffness')?.[0] ?? 0,
     damping: param(row, descriptor, 'damping')?.[0] ?? 0,
     restLength:
@@ -361,6 +373,7 @@ function settledBushing(world: World, joint: JointRecord) {
 export function updateHingeAngles(world: World): void {
   for (const [id, joint] of world.joints.byHandle) {
     if (
+      joint.enabled === false ||
       (joint.unwrappedAngle === undefined && !joint.bushing) ||
       world.bodies.disabled?.has(joint.bodyA) ||
       world.bodies.disabled?.has(joint.bodyB)
@@ -399,6 +412,20 @@ export function replaceJoint(world: World, handle: JointHandle, joint: JointReco
   if (!wake) return;
   wakeSlot(world, requireSlot(world.bodies, joint.bodyA));
   wakeSlot(world, requireSlot(world.bodies, joint.bodyB));
+}
+
+/** Whether a live joint currently participates in stepping and pair exclusion. */
+export function isJointEnabled(world: World, handle: JointHandle): boolean {
+  return liveJoint(world, handle).enabled !== false;
+}
+
+/** Enable or disable a joint without removing its handle or drive configuration. */
+export function setJointEnabled(world: World, handle: JointHandle, enabled: boolean): void {
+  const joint = liveJoint(world, handle);
+  if (typeof enabled !== 'boolean') throw new TypeError('enabled must be a boolean');
+  if ((joint.enabled !== false) === enabled) return;
+  const { enabled: _prev, reaction: _last, ...rest } = joint;
+  replaceJoint(world, handle, enabled ? rest : { ...rest, enabled: false });
 }
 
 /** Allow or suppress contacts between the connected bodies. A different
@@ -552,23 +579,34 @@ export function setJointServo(
   });
 }
 
-/** Replace the axial or frame springs, preserving any independent velocity drive. */
+/** Replace the axial, frame or spring-joint settings, preserving any independent velocity drive. */
 export function setJointSpring(
   world: World,
   handle: JointHandle,
   settings: JointSpring = {}
 ): void {
-  const {
-    axisSpring: _axis,
-    angularSpring: _angular,
-    linearSpring: _linear,
-    ...joint
-  } = liveJoint(world, handle);
-  const options = checkedSpringSettings(
-    BY_NAME.get(joint.type)!.row,
-    settings,
-    joint.unwrappedAngle !== undefined
-  );
+  const current = liveJoint(world, handle);
+  const { row } = BY_NAME.get(current.type)!;
+  if (row.linear === 'spring') {
+    const parsed = checkedSpringJointSettings(row, settings);
+    const { springModel: _oldModel, ...base } = current;
+    const nextModel =
+      parsed.springModel === undefined
+        ? current.springModel
+        : parsed.springModel === 'explicit'
+          ? undefined
+          : parsed.springModel;
+    replaceJoint(world, handle, {
+      ...base,
+      ...(parsed.stiffness !== undefined && { stiffness: parsed.stiffness }),
+      ...(parsed.damping !== undefined && { damping: parsed.damping }),
+      ...(parsed.restLength !== undefined && { restLength: parsed.restLength }),
+      ...(nextModel !== undefined && { springModel: nextModel }),
+    });
+    return;
+  }
+  const { axisSpring: _axis, angularSpring: _angular, linearSpring: _linear, ...joint } = current;
+  const options = checkedSpringSettings(row, settings, joint.unwrappedAngle !== undefined);
   replaceJoint(world, handle, {
     ...joint,
     ...options,
@@ -879,10 +917,10 @@ export function removeBodyJoints(world: World, body: BodyHandle): void {
   detachCouplings(world);
 }
 
-/** Whether a joint without `collideConnected` links the two bodies. */
+/** Whether an enabled joint without `collideConnected` links the two bodies. */
 export function jointExcludes(world: World, a: BodyHandle, b: BodyHandle): boolean {
   for (const joint of world.joints.byHandle.values()) {
-    if (joint.collideConnected) continue;
+    if (joint.enabled === false || joint.collideConnected) continue;
     if ((joint.bodyA === a && joint.bodyB === b) || (joint.bodyA === b && joint.bodyB === a)) {
       return true;
     }

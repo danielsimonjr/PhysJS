@@ -7172,8 +7172,10 @@
               "setCollisionGroups",
               "setSolverGroups",
               "addCollider",
+              "applyMassFromShapes",
               "getCollider",
-              "removeCollider"
+              "removeCollider",
+              "MassUpdateOptions"
             ],
             "reExport": true
           },
@@ -7194,17 +7196,23 @@
               "getJointCoordinate",
               "getJointAxisCoordinate",
               "getUniversalJointState",
+              "isJointEnabled",
+              "setJointEnabled",
               "setJointCollideConnected",
               "setJointLockedAxes",
               "setJointAxisMotor",
               "setJointAxisLimits",
               "setJointMotor",
               "setJointLimits",
+              "setJointFrames",
+              "getJointSeparation",
               "getJointReaction",
               "getTransmissionState",
               "addJoint",
               "getJoint",
-              "removeJoint"
+              "removeJoint",
+              "JointFrameEdit",
+              "JointSeparation"
             ],
             "reExport": true
           },
@@ -8352,8 +8360,10 @@
           "setCollisionGroups",
           "setSolverGroups",
           "addCollider",
+          "applyMassFromShapes",
           "getCollider",
           "removeCollider",
+          "MassUpdateOptions",
           "setMoverDrive",
           "setPogoSpring",
           "getPogoState",
@@ -8368,17 +8378,23 @@
           "getJointCoordinate",
           "getJointAxisCoordinate",
           "getUniversalJointState",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
           "setJointAxisLimits",
           "setJointMotor",
           "setJointLimits",
+          "setJointFrames",
+          "getJointSeparation",
           "getJointReaction",
           "getTransmissionState",
           "addJoint",
           "getJoint",
           "removeJoint",
+          "JointFrameEdit",
+          "JointSeparation",
           "addPlanetary",
           "removePlanetary",
           "getPlanetaryState",
@@ -8767,8 +8783,10 @@
           "setCollisionGroups",
           "setSolverGroups",
           "addCollider",
+          "applyMassFromShapes",
           "getCollider",
           "removeCollider",
+          "MassUpdateOptions",
           "setMoverDrive",
           "setPogoSpring",
           "getPogoState",
@@ -8783,17 +8801,23 @@
           "getJointCoordinate",
           "getJointAxisCoordinate",
           "getUniversalJointState",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
           "setJointAxisLimits",
           "setJointMotor",
           "setJointLimits",
+          "setJointFrames",
+          "getJointSeparation",
           "getJointReaction",
           "getTransmissionState",
           "addJoint",
           "getJoint",
           "removeJoint",
+          "JointFrameEdit",
+          "JointSeparation",
           "addPlanetary",
           "removePlanetary",
           "getPlanetaryState",
@@ -18314,7 +18338,9 @@
           {
             "file": "./pose",
             "imports": [
+              "bodyPose",
               "colliderPose",
+              "composeColliderPose",
               "directionToLocal",
               "directionToWorld",
               "makePose"
@@ -18473,6 +18499,7 @@
           "visitRayHits",
           "overlap",
           "visitOverlaps",
+          "overlapBody",
           "characterContacts",
           "characterContactPatches",
           "collideMover",
@@ -18500,6 +18527,7 @@
           "RayCastHit",
           "CastVisit",
           "OverlapVisit",
+          "BodyOverlapOptions",
           "MoverOptions",
           "MoverPlane",
           "PointProjection",
@@ -18517,6 +18545,7 @@
           "visitRayHits",
           "overlap",
           "visitOverlaps",
+          "overlapBody",
           "characterContacts",
           "characterContactPatches",
           "collideMover",
@@ -18603,6 +18632,7 @@
           {
             "file": "../world/planar",
             "imports": [
+              "PLANAR_VIEWS",
               "readWorldRotation",
               "readWorldVector"
             ]
@@ -18618,6 +18648,8 @@
           {
             "file": "./pose",
             "imports": [
+              "bodyPose",
+              "composeColliderPose",
               "makePose"
             ]
           },
@@ -38728,7 +38760,9 @@
             "package": "@danielsimonjr/mathts-functions",
             "imports": [
               "quaternionConjugate",
-              "quaternionMultiply"
+              "quaternionMultiply",
+              "quaternionNormalize",
+              "quaternionRotate"
             ]
           }
         ],
@@ -38751,6 +38785,7 @@
               "cross",
               "dot",
               "length",
+              "scale",
               "sub",
               "unit"
             ]
@@ -38784,6 +38819,8 @@
               "moverDrive",
               "specialControls",
               "vectorDrive",
+              "checkedSpringModel",
+              "checkedSpringJointSettings",
               "checkedSpringSettings",
               "JointSpring",
               "MotorDrive",
@@ -38833,7 +38870,8 @@
             "imports": [
               "sphereCoordinates",
               "wheelCoordinates",
-              "hingeAngle"
+              "hingeAngle",
+              "rotationError"
             ]
           },
           {
@@ -38862,6 +38900,7 @@
           {
             "file": "../world/planar",
             "imports": [
+              "readWorldRotation",
               "readWorldVector"
             ]
           },
@@ -38880,6 +38919,7 @@
             "directory": "core",
             "imports": [
               "JOINT_TYPES",
+              "JointAxesMask",
               "BodyHandle",
               "JointAxis",
               "JointAxisMotor",
@@ -38900,6 +38940,8 @@
           "getJoint",
           "updateHingeAngles",
           "replaceJoint",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -38922,10 +38964,16 @@
           "setWheelSteering",
           "setWheelSteeringLimits",
           "getWheelState",
+          "setJointFrames",
+          "getJointSeparation",
           "setJointLimits",
           "getJointReaction",
           "removeBodyJoints",
           "jointExcludes"
+        ],
+        "interfaces": [
+          "JointFrameEdit",
+          "JointSeparation"
         ],
         "functions": [
           "addJoint",
@@ -38935,6 +38983,8 @@
           "getJoint",
           "updateHingeAngles",
           "replaceJoint",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -38957,6 +39007,8 @@
           "setWheelSteering",
           "setWheelSteeringLimits",
           "getWheelState",
+          "setJointFrames",
+          "getJointSeparation",
           "setJointLimits",
           "getJointReaction",
           "removeBodyJoints",
@@ -39485,7 +39537,9 @@
           "sphericalLimits",
           "steeringDrive",
           "moverDrive",
+          "checkedSpringModel",
           "springSettings",
+          "checkedSpringJointSettings",
           "checkedSpringSettings",
           "specialControls"
         ],
@@ -39502,7 +39556,9 @@
           "sphericalLimits",
           "steeringDrive",
           "moverDrive",
+          "checkedSpringModel",
           "springSettings",
+          "checkedSpringJointSettings",
           "checkedSpringSettings",
           "specialControls"
         ]
@@ -43681,6 +43737,7 @@
           "setAdditionalMass",
           "getAdditionalMass",
           "recomputeMass",
+          "applyMassFromShapes",
           "setMaterialRules",
           "setSurfaceVelocity",
           "setColliderMaterial",
@@ -43701,6 +43758,7 @@
         ],
         "interfaces": [
           "PrincipalCompound",
+          "MassUpdateOptions",
           "ColliderPoseEdit"
         ],
         "functions": [
@@ -43727,6 +43785,7 @@
           "setAdditionalMass",
           "getAdditionalMass",
           "recomputeMass",
+          "applyMassFromShapes",
           "setMaterialRules",
           "setSurfaceVelocity",
           "setColliderMaterial",
@@ -44510,18 +44569,21 @@
           "getBodyContacts",
           "getColliderContacts",
           "getSensorOverlaps",
+          "getBodySensorOverlaps",
           "querySensorOverlaps"
         ],
         "interfaces": [
           "BodyMoveEvent",
           "RigidStepReport",
-          "ActiveContact"
+          "ActiveContact",
+          "BodySensorOverlap"
         ],
         "functions": [
           "stepWithReports",
           "getBodyContacts",
           "getColliderContacts",
           "getSensorOverlaps",
+          "getBodySensorOverlaps",
           "querySensorOverlaps"
         ]
       },

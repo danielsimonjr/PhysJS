@@ -48,7 +48,7 @@ import { acceptsBodyTypes, checkedMask } from '../collision/interaction';
 import { chainSettings } from '../collision/chain';
 import { contactFaces, acceptSurfaceContact } from '../collision/surface-contact';
 import { pairSkin, skinRoundoff } from '../collision/skin';
-import { contactAabb, groupsMatch } from '../collision/broadphase';
+import { contactAabb, groupsMatch, treeMask } from '../collision/broadphase';
 import { createDynamicTree } from '../collision/dynamic-tree';
 import { proximity } from '../collision/narrowphase';
 import { colliderPose, pointToLocal } from '../collision/pose';
@@ -138,22 +138,39 @@ export function setColliderEventThresholds(
   world.colliders.byHandle.set(handle, { ...rest, ...thresholds(settings) });
 }
 
-const GROUP_KEYS = new Set(['membership', 'filter']);
+const GROUP_KEYS = new Set(['membership', 'filter', 'groupIndex']);
+const MAX_U64 = 0xffffffffffffffffn;
 
 function flag(label: string, value: boolean): boolean {
   if (typeof value !== 'boolean') throw new TypeError(`${label} must be boolean`);
   return value;
 }
 
-/** Validate the membership and filter groups. */
+/** Validate the membership/filter bitmasks (uint32 number or uint64 bigint) and optional signed int32 groupIndex. */
 export function groups(label: string, value: InteractionGroups): InteractionGroups {
   requireRecord(label, value);
   rejectUnknownKeys(label, value, GROUP_KEYS);
   for (const mask of [value.membership, value.filter]) {
-    if (!Number.isInteger(mask) || mask < 0 || mask > 0xffffffff)
-      throw new RangeError(`${label} masks must be unsigned 32-bit integers`);
+    if (typeof mask === 'bigint') {
+      if (mask < 0n || mask > MAX_U64)
+        throw new RangeError(`${label} bigint masks must be unsigned 64-bit integers`);
+    } else if (!Number.isInteger(mask) || mask < 0 || mask > 0xffffffff) {
+      throw new RangeError(`${label} masks must be unsigned 32-bit integers or 64-bit bigints`);
+    }
   }
-  return { membership: value.membership, filter: value.filter };
+  if (value.groupIndex !== undefined) {
+    if (
+      !Number.isInteger(value.groupIndex) ||
+      value.groupIndex < -0x80000000 ||
+      value.groupIndex > 0x7fffffff
+    )
+      throw new RangeError(`${label} groupIndex must be a signed 32-bit integer`);
+  }
+  return {
+    membership: value.membership,
+    filter: value.filter,
+    ...(value.groupIndex ? { groupIndex: value.groupIndex } : undefined),
+  };
 }
 
 function materialRules(rules: MaterialRules): MaterialRules {
@@ -1359,7 +1376,7 @@ function editWakeList(
       !world.bodies.fields.asleep[requireSlot(world.bodies, c.body)]
     )
       continue;
-    sleepers.upsert(h, contactAabb(world, c), c.collisionGroups?.membership);
+    sleepers.upsert(h, contactAabb(world, c), treeMask(c.collisionGroups, 'membership'));
   }
   if (!sleepers.size) return wake;
   for (const c of edits.values()) {
@@ -1368,7 +1385,7 @@ function editWakeList(
     const a = shapeProxy(c.shape, colliderPose(world, c));
     const candidates = isHalfSpace(c.shape)
       ? byHandle.keys()
-      : sleepers.query(box, c.collisionGroups?.filter);
+      : sleepers.query(box, treeMask(c.collisionGroups, 'filter'));
     for (const h of candidates) {
       const other = after(h);
       if (

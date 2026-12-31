@@ -360,6 +360,7 @@
               "VoxelGridHandle",
               "VoxelGridRecord",
               "VoxelSettings",
+              "GroupMask",
               "InteractionGroups",
               "MaterialRules",
               "ColliderStore"
@@ -547,6 +548,7 @@
           "VoxelGridHandle",
           "VoxelGridRecord",
           "VoxelSettings",
+          "GroupMask",
           "InteractionGroups",
           "MaterialRules",
           "ColliderStore",
@@ -678,6 +680,7 @@
           "VoxelGridHandle",
           "VoxelGridRecord",
           "VoxelSettings",
+          "GroupMask",
           "InteractionGroups",
           "MaterialRules",
           "ColliderStore",
@@ -1063,7 +1066,7 @@
         ]
       },
       "core/src/types/collider.ts": {
-        "description": "Type definitions (10 interfaces, 8 type aliases)",
+        "description": "Two-way collision or solver filter. Each mask may be an unsigned 32-bit `number`",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -3012,6 +3015,12 @@
               "QueryFilter"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./collision/broadphase",
+            "imports": [
+              "groupsEqual"
+            ]
           },
           {
             "file": "./world/colliders",
@@ -5531,6 +5540,12 @@
             "file": "./dynamics/solver",
             "imports": [
               "pairKey"
+            ]
+          },
+          {
+            "file": "./collision/broadphase",
+            "imports": [
+              "groupsEqual"
             ]
           },
           {
@@ -8217,6 +8232,7 @@
               "VoxelGridHandle",
               "VoxelGridRecord",
               "VoxelSettings",
+              "GroupMask",
               "InteractionGroups",
               "CollisionCoreName",
               "CollisionDefaults",
@@ -8314,6 +8330,7 @@
           "VoxelGridHandle",
           "VoxelGridRecord",
           "VoxelSettings",
+          "GroupMask",
           "InteractionGroups",
           "CollisionCoreName",
           "CollisionDefaults",
@@ -8739,6 +8756,7 @@
           "VoxelGridHandle",
           "VoxelGridRecord",
           "VoxelSettings",
+          "GroupMask",
           "InteractionGroups",
           "CollisionCoreName",
           "CollisionDefaults",
@@ -16570,6 +16588,7 @@
               "ColliderHandle",
               "BodyHandle",
               "ColliderRecord",
+              "GroupMask",
               "InteractionGroups",
               "World"
             ]
@@ -16577,6 +16596,8 @@
         ],
         "exports": [
           "aabbOverlap",
+          "treeMask",
+          "groupsEqual",
           "groupsMatch",
           "poseAabb",
           "colliderAabb",
@@ -16590,6 +16611,8 @@
           "RetainedPairs"
         ],
         "functions": [
+          "treeMask",
+          "groupsEqual",
           "groupsMatch",
           "poseAabb",
           "colliderAabb",
@@ -16768,6 +16791,12 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./broadphase",
+            "imports": [
+              "groupsEqual"
+            ]
+          },
           {
             "file": "./pose",
             "imports": [
@@ -18640,7 +18669,8 @@
           {
             "file": "./broadphase",
             "imports": [
-              "colliderAabb"
+              "colliderAabb",
+              "treeMask"
             ]
           },
           {
@@ -18667,6 +18697,7 @@
               "BodyHandle",
               "ColliderHandle",
               "ColliderRecord",
+              "InteractionGroups",
               "World"
             ]
           }
@@ -43734,7 +43765,8 @@
             "file": "../collision/broadphase",
             "imports": [
               "contactAabb",
-              "groupsMatch"
+              "groupsMatch",
+              "treeMask"
             ]
           },
           {
@@ -44014,7 +44046,8 @@
             "file": "../collision/broadphase",
             "imports": [
               "groupsMatch",
-              "aabbOverlap"
+              "aabbOverlap",
+              "treeMask"
             ]
           },
           {
@@ -45472,6 +45505,12 @@
             ]
           },
           {
+            "file": "../collision/broadphase",
+            "imports": [
+              "groupsEqual"
+            ]
+          },
+          {
             "file": "./mass-frame",
             "imports": [
               "originPose"
@@ -45642,6 +45681,7 @@
           "functions/src/box-proxies.ts",
           "functions/src/box-recycle.ts",
           "functions/src/collision/broadphase.ts",
+          "functions/src/collision/compound-faces.ts",
           "functions/src/collision/contacts.ts",
           "functions/src/collision/query-bvh.ts",
           "functions/src/collision/surface-contact.ts",
@@ -45776,6 +45816,7 @@
           "functions/src/collision/box-cylinder.ts",
           "functions/src/collision/box-plane.ts",
           "functions/src/collision/broadphase.ts",
+          "functions/src/collision/compound-faces.ts",
           "functions/src/collision/contact-simplex.ts",
           "functions/src/collision/contacts.ts",
           "functions/src/collision/cubic-motion.ts",

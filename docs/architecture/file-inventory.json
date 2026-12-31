@@ -1,11 +1,11 @@
 {
-  "totalFiles": 1196,
+  "totalFiles": 1197,
   "byDisposition": {
     "reachable": 482,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 566,
+    "test": 567,
     "tool": 8,
     "config": 5,
     "bench": 0,
@@ -13,7 +13,7 @@
   },
   "byArea": {
     "src": 490,
-    "tests": 566,
+    "tests": 567,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1021
+    "@danielsimonjr/physjs": 1022
   },
   "files": [
     {
@@ -148,7 +148,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 144
+      "loc": 145
     },
     {
       "file": "core/src/types/body.ts",
@@ -162,7 +162,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 278
+      "loc": 287
     },
     {
       "file": "core/src/types/collision.ts",
@@ -1233,7 +1233,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 301
+      "loc": 300
     },
     {
       "file": "functions/src/box-geometry.ts",
@@ -1408,7 +1408,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1776
+      "loc": 1774
     },
     {
       "file": "functions/src/box-toi.ts",
@@ -1464,7 +1464,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 291
+      "loc": 344
     },
     {
       "file": "functions/src/collision/chain-patch.ts",
@@ -1492,7 +1492,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 192
+      "loc": 191
     },
     {
       "file": "functions/src/collision/contact-simplex.ts",
@@ -1674,7 +1674,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 330
+      "loc": 333
     },
     {
       "file": "functions/src/collision/query-filter.ts",
@@ -3368,7 +3368,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 505
+      "loc": 506
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -4243,7 +4243,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1806
+      "loc": 1823
     },
     {
       "file": "functions/src/world/continuous.ts",
@@ -4327,7 +4327,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 310
+      "loc": 334
     },
     {
       "file": "functions/src/world/step.ts",
@@ -4362,7 +4362,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 691
+      "loc": 688
     },
     {
       "file": "functions/src/world/wake.ts",
@@ -6213,6 +6213,13 @@
       "loc": 142
     },
     {
+      "file": "functions/tests/interaction-groups.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 363
+    },
+    {
       "file": "functions/tests/interactions.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -7092,7 +7099,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 52
+      "loc": 54
     },
     {
       "file": "functions/tests/soft-activation.test.ts",
@@ -8399,6 +8406,6 @@
   ],
   "skippedLinks": [],
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 1018 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 1000 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

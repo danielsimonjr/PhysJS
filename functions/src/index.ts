@@ -81,6 +81,7 @@ export type {
   VoxelGridHandle,
   VoxelGridRecord,
   VoxelSettings,
+  GroupMask,
   InteractionGroups,
   CollisionCoreName,
   CollisionDefaults,

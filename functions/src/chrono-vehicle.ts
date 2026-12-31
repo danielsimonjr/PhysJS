@@ -187,22 +187,22 @@ function readCurvePairs(label: string, value: unknown, xScale = 1): Pair[] {
   });
 }
 
-function splitAxlePair<T>(
-  value: ChronoAxlePair<T> | undefined
-): { readonly front?: T; readonly rear?: T } {
+function splitAxlePair(
+  value: ChronoAxlePair<ChronoJsonSource> | undefined
+): { readonly front?: ChronoJsonSource; readonly rear?: ChronoJsonSource } {
   if (value === undefined) return {};
   if (Array.isArray(value)) {
     if (value.length !== 2) throw new TypeError('axle pair array must have length 2');
-    return { front: value[0] as T, rear: value[1] as T };
+    return { front: value[0] as ChronoJsonSource, rear: value[1] as ChronoJsonSource };
   }
   if (typeof value === 'object' && value !== null && ('front' in value || 'rear' in value)) {
-    const obj = value as { front?: T; rear?: T };
+    const obj = value as { front?: ChronoJsonSource; rear?: ChronoJsonSource };
     return {
       ...(obj.front !== undefined ? { front: obj.front } : {}),
       ...(obj.rear !== undefined ? { rear: obj.rear } : {}),
     };
   }
-  return { front: value as T, rear: value as T };
+  return { front: value as ChronoJsonSource, rear: value as ChronoJsonSource };
 }
 
 function expectTemplate(doc: JsonRecord, expectedType: string, label: string): string {
@@ -844,12 +844,21 @@ function parseTire(
     const inertia = posVec3('Inertia', doc.Inertia ?? [0.8, 1.4, 0.8]);
     const est = recordAt(doc, 'Estimate');
     if (est) {
+      const rawAspect = scalar('Aspect Ratio', est['Aspect Ratio']);
+      const aspectRatio = rawAspect > 1 ? rawAspect / 100 : rawAspect;
+      const rawRim = scalar('Rim Diameter', est['Rim Diameter']);
+      const rimDiameter = rawRim > 2 ? rawRim * 0.0254 : rawRim;
+      const ratedLoad =
+        est['Rated Load'] !== undefined
+          ? scalar('Rated Load', est['Rated Load'])
+          : 9.81 * 45 * 10 ** (0.01247 * scalar('Load Index', est['Load Index'] ?? 95));
       const fitted = estimateTMsimpleTire({
-        class: est['Class'] === 'truck' ? 'truck' : 'passenger',
+        category: est['Class'] === 'truck' ? 'truck' : 'passenger',
+        ratedLoad,
+        mass,
         width: scalar('Width', est['Width']),
-        aspectRatio: scalar('Aspect Ratio', est['Aspect Ratio']),
-        rimDiameter: scalar('Rim Diameter', est['Rim Diameter']),
-        loadIndex: scalar('Load Index', est['Load Index'] ?? 95),
+        aspectRatio,
+        rimDiameter,
       });
       return {
         template,

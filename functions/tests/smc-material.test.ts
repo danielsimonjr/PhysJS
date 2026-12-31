@@ -9,6 +9,7 @@ import {
   getLinearVelocity,
   getPosition,
   restore,
+  setAxisLocks,
   setColliderMaterial,
   snapshot,
   step,
@@ -216,8 +217,8 @@ describe('Chrono per-collider SMC contact model (Hertz, Hooke, Flores, adhesion,
       const ball = addBody(world, {
         type: 'dynamic',
         position: [0, 0.195, 0],
-        fixedRotation: true,
       });
+      setAxisLocks(world, ball, { rotation: true });
       addCollider(world, ball, {
         shape: { type: 'sphere', radius: 0.2 },
         density: 1,

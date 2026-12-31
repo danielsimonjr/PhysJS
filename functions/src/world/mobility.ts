@@ -140,6 +140,11 @@ export function projectLockedVelocity(
   });
 }
 
+/** Read world gravity in m/s^2 (`[gx, gy]` in 2D, `[gx, gy, gz]` in 3D). */
+export function getGravity(world: World): number[] {
+  return Array.from(world.gravity.subarray(0, world.dims));
+}
+
 /** Update world gravity and optionally wake bodies. */
 export function setGravity(world: World, gravity: NumericInput, wake = true): void {
   world.gravity.set(readWorldVector(world, 'gravity', gravity));
@@ -287,6 +292,15 @@ export function setMassProperties(
   wakeSlot(world, slot);
 }
 
+/** Read linear and angular damping coefficients (1/s) for a body. */
+export function getDamping(world: World, body: BodyHandle): { linear: number; angular: number } {
+  const slot = requireSlot(world.bodies, body);
+  return {
+    linear: world.bodies.fields.linearDamping[slot]!,
+    angular: world.bodies.fields.angularDamping[slot]!,
+  };
+}
+
 /** Set linear and angular damping for a body. */
 export function setDamping(world: World, body: BodyHandle, linear: number, angular: number): void {
   const slot = requireSlot(world.bodies, body);
@@ -295,6 +309,12 @@ export function setDamping(world: World, body: BodyHandle, linear: number, angul
   world.bodies.fields.linearDamping[slot] = linear;
   world.bodies.fields.angularDamping[slot] = angular;
   wakeSlot(world, slot);
+}
+
+/** Read the gravity multiplier for a body. */
+export function getGravityScale(world: World, body: BodyHandle): number {
+  const slot = requireSlot(world.bodies, body);
+  return world.bodies.fields.gravityScale[slot]!;
 }
 
 /** Set the gravity multiplier for a body. */

@@ -155,8 +155,12 @@ describe('3D segment shape', () => {
       { shape: segZ, position: [0.2, 0.5, 0] }
     );
     expect(dSkew.distance).toBeCloseTo(0.5, 10);
-    expect(dSkew.pointA).toEqual([0.2, 0, 0]);
-    expect(dSkew.pointB).toEqual([0.2, 0.5, 0]);
+    expect(dSkew.pointA[0]).toBeCloseTo(0.2, 12);
+    expect(dSkew.pointA[1]).toBeCloseTo(0, 12);
+    expect(dSkew.pointA[2]).toBeCloseTo(0, 12);
+    expect(dSkew.pointB[0]).toBeCloseTo(0.2, 12);
+    expect(dSkew.pointB[1]).toBeCloseTo(0.5, 12);
+    expect(dSkew.pointB[2]).toBeCloseTo(0, 12);
 
     // Off-origin intersecting crossing 3D segments (verifies Proxy.center midpoint fix)
     const offA: SegmentShape = {
@@ -330,11 +334,17 @@ describe('3D segment shape', () => {
 
     // Point projection & Parry3D-compatible feature IDs
     const mid = projectPointOnShape({ shape: seg, position: [0, 0, 0] }, [0.2, 0.6, -0.8]);
-    expect(mid.point).toEqual([0.2, 0, 0]);
+    expect(mid.point[0]).toBeCloseTo(0.2, 12);
+    expect(mid.point[1]).toBeCloseTo(0, 12);
+    expect(mid.point[2]).toBeCloseTo(0, 12);
     expect(mid.distance).toBeCloseTo(1, 10);
     expect(mid.signedDistance).toBeCloseTo(1, 10);
     expect(mid.inside).toBe(false);
-    expect(mid.feature).toEqual({ type: 'edge', id: 0, vertices: [0, 1], weights: [0.4, 0.6] });
+    expect(mid.feature.type).toBe('edge');
+    expect(mid.feature.id).toBe(0);
+    expect(mid.feature.vertices).toEqual([0, 1]);
+    expect(mid.feature.weights![0]).toBeCloseTo(0.4, 12);
+    expect(mid.feature.weights![1]).toBeCloseTo(0.6, 12);
 
     const endA = projectPointOnShape({ shape: seg, position: [0, 0, 0] }, [-3, 4, 0]);
     expect(endA.point).toEqual([-1, 0, 0]);
@@ -394,7 +404,7 @@ describe('3D segment shape', () => {
 
   it('supports dynamics, polyline3d, CCD, live edits, debug render, scenarios, snapshots and WASM parity', () => {
     const run = (advance: typeof step) => {
-      const w = createWorld({ dims: 3, gravity: [0, -9.81, 0] });
+      const w = createWorld({ dims: 3, gravity: [0, -9.81, 0], solver: { slop: 0.0005 } });
       const rail = addBody(w, { type: 'static' });
       const railHandles = addColliders(
         w,

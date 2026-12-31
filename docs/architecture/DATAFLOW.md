@@ -67,5 +67,5 @@ For portable initial conditions, use [the scenario format](../design/SCENARIOS.m
 
 | Claim | Value | Source |
 | --- | ---: | --- |
-| totalFunctions | 2131 | dependency-graph.json |
+| totalFunctions | 2133 | dependency-graph.json |
 | totalTypeOnlyImports | 795 | dependency-graph.json |

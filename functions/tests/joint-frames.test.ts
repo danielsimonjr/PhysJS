@@ -283,8 +283,7 @@ describe('setJointFrames', () => {
     const rec = getJoint(world, hinge)!;
     const axisA = quaternionRotate(getRotation(world, ground), [...rec.localAxisA]);
     const axisB = quaternionRotate(getRotation(world, arm), [...rec.localAxisB]);
-    const alignmentDot =
-      axisA[0]! * axisB[0]! + axisA[1]! * axisB[1]! + axisA[2]! * axisB[2]!;
+    const alignmentDot = axisA[0]! * axisB[0]! + axisA[1]! * axisB[1]! + axisA[2]! * axisB[2]!;
     expect(alignmentDot).toBeCloseTo(1, 6);
     expect(getJointSeparation(world, hinge).angular).toBeLessThan(1e-6);
     expect(getRotation(world, arm)[0]!).toBeCloseTo(Math.SQRT1_2, 5);

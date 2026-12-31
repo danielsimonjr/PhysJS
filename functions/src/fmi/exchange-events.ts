@@ -18,16 +18,39 @@ import { groupsMatch } from '../collision/broadphase';
 import { isHalfSpace } from '../collision/half-space';
 import { acceptsBodyTypes } from '../collision/interaction';
 import { manifoldPoints, proximity, witnessPoint } from '../collision/narrowphase';
-import { bodyPose, colliderPose, directionToWorld, pointToWorld, type Pose } from '../collision/pose';
+import {
+  bodyPose,
+  colliderPose,
+  directionToWorld,
+  pointToWorld,
+  type Pose,
+} from '../collision/pose';
 import { shapeProxy } from '../collision/proxy';
-import { AXES, add, cross, dot, length, neg, scale, sub, unit, type Vec } from '../collision/vector';
+import {
+  AXES,
+  add,
+  cross,
+  dot,
+  length,
+  neg,
+  scale,
+  sub,
+  unit,
+  type Vec,
+} from '../collision/vector';
 import { applyForceAtPoint } from '../dynamics/actions';
 import { applyTorque } from '../dynamics/loads';
 import { worldInverseInertia } from '../dynamics/sample';
 import { COMBINERS } from '../dynamics/solver';
 import { pseudoSolve } from '../multibody/loops';
 import type { LoadedScenario } from '../scenario';
-import { getBodyType, setAngularVelocity, setLinearVelocity, setPosition, setRotation } from '../world/bodies';
+import {
+  getBodyType,
+  setAngularVelocity,
+  setLinearVelocity,
+  setPosition,
+  setRotation,
+} from '../world/bodies';
 
 type BodyLocks = NonNullable<World['locks']> extends Map<BodyHandle, infer L> ? L : never;
 
@@ -145,8 +168,7 @@ function combineProp(
   const vb = b[field] ?? def.initial;
   const ruleA = a.combine?.[field] ?? def.combine;
   const ruleB = b.combine?.[field] ?? def.combine;
-  const rule =
-    COMBINE_RULES.indexOf(ruleA) >= COMBINE_RULES.indexOf(ruleB) ? ruleA : ruleB;
+  const rule = COMBINE_RULES.indexOf(ruleA) >= COMBINE_RULES.indexOf(ruleB) ? ruleA : ruleB;
   return COMBINERS[rule](va, vb);
 }
 
@@ -267,7 +289,9 @@ export function prepareRigidEvents(
       j.rotary?.motor !== undefined ||
       j.axisControls !== undefined
     )
-      throw new TypeError(`model exchange does not support discontinuous or breakable joint options on ${j.type}`);
+      throw new TypeError(
+        `model exchange does not support discontinuous or breakable joint options on ${j.type}`
+      );
     if (!j.collideConnected) excludedPairs.add(pairKey(j.bodyA, j.bodyB));
     joints.push(j);
   }
@@ -400,7 +424,11 @@ export function prepareRigidEvents(
     ropes.length;
   const hasLocks = entries.some((e) => e.lock !== undefined);
   const hasConstraints =
-    hasLocks || joints.length > 0 || contactPairs.length > 0 || stops.length > 0 || ropes.length > 0;
+    hasLocks ||
+    joints.length > 0 ||
+    contactPairs.length > 0 ||
+    stops.length > 0 ||
+    ropes.length > 0;
   const restThreshold = Math.max(
     1e-4,
     base.solver.options?.restitutionThreshold ?? SOLVER_DEFAULTS.restitutionThreshold
@@ -496,11 +524,7 @@ export function prepareRigidEvents(
     if (!e || !e.dynamic) return [0, 0, 0];
     const im = base.bodies.fields.inverseMass[e.slot]!;
     const lk = e.lock?.translation;
-    return [
-      lk?.[0] ? 0 : im,
-      lk?.[1] ? 0 : im,
-      flat || lk?.[2] ? 0 : im,
-    ];
+    return [lk?.[0] ? 0 : im, lk?.[1] ? 0 : im, flat || lk?.[2] ? 0 : im];
   }
 
   function invInertiaMul(
@@ -511,7 +535,8 @@ export function prepareRigidEvents(
     if (!e || !e.dynamic) return [0, 0, 0];
     const invI = base.bodies.fields.inverseInertia.subarray(e.slot * 3, e.slot * 3 + 3);
     if (flat) {
-      const locked = e.lock?.rotation === true || (Array.isArray(e.lock?.rotation) && e.lock.rotation[2]);
+      const locked =
+        e.lock?.rotation === true || (Array.isArray(e.lock?.rotation) && e.lock.rotation[2]);
       return [0, 0, locked ? 0 : invI[2]! * v[2]!];
     }
     const pose = bodyPose(world, e.body);
@@ -524,11 +549,7 @@ export function prepareRigidEvents(
     const vB = linVel(row.b, x);
     const wA = angVel(row.a, x);
     const wB = angVel(row.b, x);
-    return (
-      dot(row.lin, sub(vB, vA)) +
-      dot(row.angB, wB) -
-      dot(row.angA, wA)
-    );
+    return dot(row.lin, sub(vB, vA)) + dot(row.angB, wB) - dot(row.angA, wA);
   }
 
   function rowAcc(row: ConstraintRow, accel: Float64Array): number {
@@ -539,9 +560,7 @@ export function prepareRigidEvents(
       if (!flat) {
         sum += row.lin[2] * accel[i + 2]!;
         sum +=
-          row.angB[0] * accel[i + 3]! +
-          row.angB[1] * accel[i + 4]! +
-          row.angB[2] * accel[i + 5]!;
+          row.angB[0] * accel[i + 3]! + row.angB[1] * accel[i + 4]! + row.angB[2] * accel[i + 5]!;
       } else {
         sum += row.angB[2] * accel[i + 2]!;
       }
@@ -552,9 +571,7 @@ export function prepareRigidEvents(
       if (!flat) {
         sum -= row.lin[2] * accel[i + 2]!;
         sum -=
-          row.angA[0] * accel[i + 3]! +
-          row.angA[1] * accel[i + 4]! +
-          row.angA[2] * accel[i + 5]!;
+          row.angA[0] * accel[i + 3]! + row.angA[1] * accel[i + 4]! + row.angA[2] * accel[i + 5]!;
       } else {
         sum -= row.angA[2] * accel[i + 2]!;
       }
@@ -578,14 +595,16 @@ export function prepareRigidEvents(
       if (e.lock.rotation) {
         const wOff = vOff + dims;
         if (flat) {
-          const lk = e.lock.rotation === true || (Array.isArray(e.lock.rotation) && e.lock.rotation[2]);
+          const lk =
+            e.lock.rotation === true || (Array.isArray(e.lock.rotation) && e.lock.rotation[2]);
           if (lk && x[wOff] !== 0) {
             x[wOff] = 0;
             changed = true;
           }
         } else {
           for (let k = 0; k < 3; k++) {
-            const lk = e.lock.rotation === true || (Array.isArray(e.lock.rotation) && e.lock.rotation[k]);
+            const lk =
+              e.lock.rotation === true || (Array.isArray(e.lock.rotation) && e.lock.rotation[k]);
             if (lk && x[wOff + k] !== 0) {
               x[wOff + k] = 0;
               changed = true;
@@ -630,7 +649,9 @@ export function prepareRigidEvents(
                 k < dims ? world.bodies.fields.linearVelocity[eA.slot * 3 + k]! : 0
               ),
               cross(
-                Array.from(world.bodies.fields.angularVelocity.subarray(eA.slot * 3, eA.slot * 3 + 3)),
+                Array.from(
+                  world.bodies.fields.angularVelocity.subarray(eA.slot * 3, eA.slot * 3 + 3)
+                ),
                 rA
               )
             )
@@ -641,7 +662,9 @@ export function prepareRigidEvents(
                 k < dims ? world.bodies.fields.linearVelocity[eB.slot * 3 + k]! : 0
               ),
               cross(
-                Array.from(world.bodies.fields.angularVelocity.subarray(eB.slot * 3, eB.slot * 3 + 3)),
+                Array.from(
+                  world.bodies.fields.angularVelocity.subarray(eB.slot * 3, eB.slot * 3 + 3)
+                ),
                 rB
               )
             )
@@ -670,7 +693,10 @@ export function prepareRigidEvents(
           const speed = dot(axis, sub(wB, wA));
           const u = Math.max(
             -j.servo.maxEffort,
-            Math.min(j.servo.maxEffort, j.servo.stiffness * (j.servo.target - q) - j.servo.damping * speed)
+            Math.min(
+              j.servo.maxEffort,
+              j.servo.stiffness * (j.servo.target - q) - j.servo.damping * speed
+            )
           );
           const tau = scale(axis, u);
           if (eA?.dynamic) applyTorque(world, j.bodyA, flat ? [-tau[2]!] : neg(tau));
@@ -684,18 +710,26 @@ export function prepareRigidEvents(
           const rB = sub(pB, poseB.position);
           const vA = eA
             ? add(
-                Array.from(world.bodies.fields.linearVelocity.subarray(eA.slot * 3, eA.slot * 3 + 3)),
+                Array.from(
+                  world.bodies.fields.linearVelocity.subarray(eA.slot * 3, eA.slot * 3 + 3)
+                ),
                 cross(
-                  Array.from(world.bodies.fields.angularVelocity.subarray(eA.slot * 3, eA.slot * 3 + 3)),
+                  Array.from(
+                    world.bodies.fields.angularVelocity.subarray(eA.slot * 3, eA.slot * 3 + 3)
+                  ),
                   rA
                 )
               )
             : [0, 0, 0];
           const vB = eB
             ? add(
-                Array.from(world.bodies.fields.linearVelocity.subarray(eB.slot * 3, eB.slot * 3 + 3)),
+                Array.from(
+                  world.bodies.fields.linearVelocity.subarray(eB.slot * 3, eB.slot * 3 + 3)
+                ),
                 cross(
-                  Array.from(world.bodies.fields.angularVelocity.subarray(eB.slot * 3, eB.slot * 3 + 3)),
+                  Array.from(
+                    world.bodies.fields.angularVelocity.subarray(eB.slot * 3, eB.slot * 3 + 3)
+                  ),
                   rB
                 )
               )
@@ -703,10 +737,14 @@ export function prepareRigidEvents(
           const speed = dot(axis, sub(vB, vA));
           const u = Math.max(
             -j.servo.maxEffort,
-            Math.min(j.servo.maxEffort, j.servo.stiffness * (j.servo.target - s) - j.servo.damping * speed)
+            Math.min(
+              j.servo.maxEffort,
+              j.servo.stiffness * (j.servo.target - s) - j.servo.damping * speed
+            )
           );
           const f = scale(axis, u);
-          if (eA?.dynamic) applyForceAtPoint(world, j.bodyA, neg(f).slice(0, dims), pA.slice(0, dims));
+          if (eA?.dynamic)
+            applyForceAtPoint(world, j.bodyA, neg(f).slice(0, dims), pA.slice(0, dims));
           if (eB?.dynamic) applyForceAtPoint(world, j.bodyB, f.slice(0, dims), pB.slice(0, dims));
         }
       }
@@ -792,15 +830,19 @@ export function prepareRigidEvents(
           const vPerp = sub(relV, scale(n, vn));
           pushAnchor(n, dot(vPerp, vPerp) / dist);
         }
-      } else if (j.type === 'prismatic' || j.type === 'cylindrical' || j.type === 'pointOnLine' || j.type === 'screw') {
+      } else if (
+        j.type === 'prismatic' ||
+        j.type === 'cylindrical' ||
+        j.type === 'pointOnLine' ||
+        j.type === 'screw'
+      ) {
         const axA = directionToWorld(poseA, j.localAxisA);
         const sep = sub(pB, pA);
         const relV = sub(add(vB, cross(wB, rB)), add(vA, cross(wA, rA)));
         const perp = flat ? [vec3([-axA[1]!, axA[0]!, 0])] : perpBasis(axA);
         for (const tk of perp) {
           const wCrossT = cross(wA, tk);
-          const extra =
-            2 * dot(wCrossT, relV) + dot(cross(wA, wCrossT), sep);
+          const extra = 2 * dot(wCrossT, relV) + dot(cross(wA, wCrossT), sep);
           // Account for moving-frame rotation of tk on body A: J_angA = (rA + sep) x tk
           const rAPlus = vec3(add(rA, sep));
           rows.push({
@@ -867,10 +909,7 @@ export function prepareRigidEvents(
           const [t1, t2] = perpBasis(nA);
           for (const tk of [t1, t2]) {
             const c = cross(nB, tk);
-            const bias = dot(
-              add(cross(cross(wB, nB), tk), cross(nB, cross(wA, tk))),
-              sub(wB, wA)
-            );
+            const bias = dot(add(cross(cross(wB, nB), tk), cross(nB, cross(wA, tk))), sub(wB, wA));
             pushAngular(c, bias);
           }
         }
@@ -879,10 +918,7 @@ export function prepareRigidEvents(
         const axA = directionToWorld(poseA, j.localAxisA);
         const axB = directionToWorld(poseB, j.localAxisB);
         const c = cross(axA, axB);
-        const bias = dot(
-          add(cross(cross(wA, axA), axB), cross(axA, cross(wB, axB))),
-          sub(wB, wA)
-        );
+        const bias = dot(add(cross(cross(wA, axA), axB), cross(axA, cross(wB, axB))), sub(wB, wA));
         pushAngular(c, bias);
       }
     }
@@ -1172,9 +1208,7 @@ export function prepareRigidEvents(
         if (!mode.active) continue;
         const ev = pairEvals[i]!;
         const mask = pointMasks[i]!;
-        const [t1, t2] = flat
-          ? [vec3([-ev.n[1], ev.n[0], 0]), vec3([0, 0, 1])]
-          : perpBasis(ev.n);
+        const [t1, t2] = flat ? [vec3([-ev.n[1], ev.n[0], 0]), vec3([0, 0, 1])] : perpBasis(ev.n);
         for (let p = 0; p < ev.points.length; p++) {
           if (!mask[p]) continue;
           const pt = ev.points[p]!;
@@ -1364,12 +1398,7 @@ export function prepareRigidEvents(
     }
   }
 
-  function applyPositionNudge(
-    world: World,
-    x: Float64Array,
-    row: ConstraintRow,
-    deltaGap: number
-  ) {
+  function applyPositionNudge(world: World, x: Float64Array, row: ConstraintRow, deltaGap: number) {
     if (Math.abs(deltaGap) <= 0) return;
     const imA = linInvMass(row.a);
     const imB = linInvMass(row.b);
@@ -1486,14 +1515,11 @@ export function prepareRigidEvents(
       const ev = pairEvals[i]!;
       if (ev.near.separation > TOUCH_EPS && !modes.contacts[i]!.active) continue;
       if (ev.near.separation <= TOUCH_EPS) touchingPairs.add(i);
-      const [t1, t2] = flat
-        ? [vec3([-ev.n[1], ev.n[0], 0]), vec3([0, 0, 1])]
-        : perpBasis(ev.n);
+      const [t1, t2] = flat ? [vec3([-ev.n[1], ev.n[0], 0]), vec3([0, 0, 1])] : perpBasis(ev.n);
       for (const pt of ev.points) {
         if (pt.gap > TOUCH_EPS && !modes.contacts[i]!.active) continue;
         const vn = pt.vn;
-        const bounce =
-          pair.restitution > 0 && -vn > restThreshold ? -pair.restitution * vn : 0;
+        const bounce = pair.restitution > 0 && -vn > restThreshold ? -pair.restitution * vn : 0;
         const nRow: ConstraintRow = {
           a: pair.entryA,
           b: pair.entryB,
@@ -1692,7 +1718,13 @@ export function prepareRigidEvents(
                 const em = effMassOf(fRow);
                 if (em > 0) {
                   const imp = -em * rowVel(fRow, x);
-                  applyBodyDeltaVel(world, x, fRow.a, scale(fRow.lin, -imp), scale(fRow.angA, -imp));
+                  applyBodyDeltaVel(
+                    world,
+                    x,
+                    fRow.a,
+                    scale(fRow.lin, -imp),
+                    scale(fRow.angA, -imp)
+                  );
                   applyBodyDeltaVel(world, x, fRow.b, scale(fRow.lin, imp), scale(fRow.angB, imp));
                 }
               }

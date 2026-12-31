@@ -137,7 +137,9 @@ export function exchangeTrees(
           : [prefix + 'speed', 'm/s', 'm/s2'];
         if (limits) {
           if (!addIndicator)
-            throw new TypeError('model exchange cannot advance joint stops, backlash or shaft devices');
+            throw new TypeError(
+              'model exchange cannot advance joint stops, backlash or shaft devices'
+            );
           stops.push({
             modeIndex: modeCount++,
             qIndex,
@@ -167,12 +169,7 @@ export function exchangeTrees(
     return { id, entry, start, split, end, stops };
   });
 
-  function stage(
-    time: number,
-    x: Float64Array,
-    modes: Uint8Array,
-    indicatorsOut?: Float64Array
-  ) {
+  function stage(time: number, x: Float64Array, modes: Uint8Array, indicatorsOut?: Float64Array) {
     const mechanisms = new Map(
       entries.map(({ id, entry, start, split, end }) => {
         const multibody = {

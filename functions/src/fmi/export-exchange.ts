@@ -189,11 +189,7 @@ export function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportO
   ]);
   const poseWidth = flat ? 3 : 7;
 
-  function computeRigidFreeDerivatives(
-    world: World,
-    x: Float64Array,
-    outRates: Float64Array
-  ) {
+  function computeRigidFreeDerivatives(world: World, x: Float64Array, outRates: Float64Array) {
     const { fields } = world.bodies;
     const sample = new Float64Array(SAMPLE_LAYOUT.length);
     for (const { body, slot, offset: i, lock } of entries) {
@@ -229,8 +225,7 @@ export function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportO
       for (const [k, w] of omega.entries()) {
         const axis = flat ? 2 : k;
         const rotLocked =
-          lock?.rotation === true ||
-          (Array.isArray(lock?.rotation) && lock.rotation[axis]);
+          lock?.rotation === true || (Array.isArray(lock?.rotation) && lock.rotation[axis]);
         outRates[i + poseWidth + dims + k] = rotLocked
           ? 0
           : sample[SAMPLE_LAYOUT.angular + axis]! + gyro[axis]! - fields.angularDamping[slot]! * w;
@@ -471,11 +466,7 @@ export function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportO
         const floatLen = 8 * (1 + inputs.length + n);
         const expectedLen = prefix.length + 1 + floatLen + totalModeBytes;
         const next = phases[bytes[prefix.length]!];
-        if (
-          !next ||
-          bytes.length !== expectedLen ||
-          prefix.some((b, i) => bytes[i] !== b)
-        )
+        if (!next || bytes.length !== expectedLen || prefix.some((b, i) => bytes[i] !== b))
           throw new RangeError('incompatible model exchange state');
         const v = new DataView(bytes.buffer, bytes.byteOffset + prefix.length + 1);
         const t = v.getFloat64(0, true);

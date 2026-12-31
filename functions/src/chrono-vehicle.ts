@@ -187,6 +187,19 @@ function readCurvePairs(label: string, value: unknown, xScale = 1): Pair[] {
   });
 }
 
+function normalizeShaftCurve(pairs: readonly Pair[], loss: boolean): Pair[] {
+  const nonNeg = pairs
+    .filter(([x]) => x >= 0)
+    .map(([x, y]) => [x, loss ? Math.min(0, y) : Math.max(0, y)] as const);
+  if (nonNeg.length === 0) return loss ? [[0, 0], [100, -10]] : [[0, 100], [100, 100]];
+  if (nonNeg[0]![0] > 0) {
+    nonNeg.unshift([0, loss ? 0 : nonNeg[0]![1]]);
+  } else if (loss && nonNeg[0]![1] !== 0) {
+    nonNeg[0] = [0, 0];
+  }
+  return nonNeg;
+}
+
 function splitAxlePair(
   value: ChronoAxlePair<ChronoJsonSource> | undefined
 ): { readonly front?: ChronoJsonSource; readonly rear?: ChronoJsonSource } {
@@ -1300,7 +1313,7 @@ export function importChronoVehicleJson(
         initialSpeed: 100,
         turbineInertia: scalar('Input Shaft Inertia', transDoc['Input Shaft Inertia'] ?? 0.2),
         outputInertia: scalar('Output Shaft Inertia', transDoc['Output Shaft Inertia'] ?? 0.2),
-        ...(lossCurve ? { lossCurve } : {}),
+        ...(lossCurve ? { lossCurve: normalizeShaftCurve(lossCurve, true) } : {}),
         converter: { capacityFactor: capFactor, torqueRatio: trMap },
         gearbox: {
           shiftBands,
@@ -1392,7 +1405,7 @@ export function importChronoVehicleJson(
     maxBrakeTorque,
     frontBrake,
     frontDrive,
-    torqueCurve,
+    torqueCurve: shaftDrive ? normalizeShaftCurve(torqueCurve, false) : torqueCurve,
     gears,
     reverseRatio,
     finalDrive,

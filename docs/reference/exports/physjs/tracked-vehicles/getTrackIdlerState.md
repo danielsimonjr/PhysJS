@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/track-idler.ts:212`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/track-idler.ts#L212)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/track-idler.ts:212`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/track-idler.ts#L212)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function getTrackIdlerState(w: World, idler: TrackIdler): TrackIdlerState
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/track-idler.ts#L212`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/track-idler.ts#L212)
+- Source [`functions/src/track-idler.ts#L212`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/track-idler.ts#L212)
 
 <!-- END GENERATED -->

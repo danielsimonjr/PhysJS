@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/fmi/coupling.ts:19`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/fmi/coupling.ts#L19)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/fmi/coupling.ts:19`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/fmi/coupling.ts#L19)
 
 **Usage**
 
@@ -40,6 +40,6 @@ type Fmi3Axis =
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/coupling.ts#L19`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/fmi/coupling.ts#L19)
+- Source [`functions/src/fmi/coupling.ts#L19`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/fmi/coupling.ts#L19)
 
 <!-- END GENERATED -->

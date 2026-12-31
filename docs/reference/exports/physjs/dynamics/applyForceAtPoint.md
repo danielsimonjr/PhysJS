@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:43`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/dynamics/actions.ts#L43)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:43`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/dynamics/actions.ts#L43)
 
 **Usage**
 
@@ -43,7 +43,7 @@ function applyForceAtPoint(world: World, body: BodyHandle, force: NumericInput, 
 Additional imports for these examples
 
 ```ts
-import { addBody, applyForceAtPoint, createWorld, applyForce, applyTorque, getAngularVelocity, getLinearVelocity, step } from '@danielsimonjr/physjs';
+import { addBody, applyForce, applyTorque, createWorld, getAngularVelocity, getLinearVelocity, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
@@ -52,8 +52,6 @@ Push a 2-D body 1 m to the right of its center and step once: v = F dt / m and o
 
 **In[1]:=**
 ```ts
-import { addBody, applyForceAtPoint, createWorld, getAngularVelocity, getLinearVelocity, step } from '@danielsimonjr/physjs';
-
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', mass: 2, inertia: [4] });
 applyForceAtPoint(world, body, [0, 4], [1, 0]);
@@ -71,8 +69,6 @@ In 3-D the force, point and moment are 3-vectors. The moment arm is measured fro
 
 **In[2]:=**
 ```ts
-import { addBody, applyForceAtPoint, createWorld } from '@danielsimonjr/physjs';
-
 const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
 const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], position: [1, 2, 3] });
 applyForceAtPoint(world, body, new Float64Array([0, 0, 2]), new Float64Array([1, 3, 3]));
@@ -88,8 +84,6 @@ Loads accumulate until the next step, which clears them. Opposite forces at diff
 
 **In[3]:=**
 ```ts
-import { addBody, applyForceAtPoint, createWorld, step } from '@danielsimonjr/physjs';
-
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });
 applyForceAtPoint(world, body, [0, 3], [1, 0]);
@@ -110,8 +104,6 @@ The call equals applyForce plus applyTorque with tau = r x F, where r is the poi
 
 **In[4]:=**
 ```ts
-import { addBody, applyForceAtPoint, createWorld, applyForce, applyTorque } from '@danielsimonjr/physjs';
-
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const a = addBody(world, { type: 'dynamic', mass: 1, inertia: [1], position: [2, 1] });
 const b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1], position: [2, 1] });
@@ -134,8 +126,6 @@ A force whose line of action passes through the body position produces no moment
 
 **In[5]:=**
 ```ts
-import { addBody, applyForceAtPoint, createWorld } from '@danielsimonjr/physjs';
-
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1], position: [1, 1] });
 applyForceAtPoint(world, body, [2, 2], [4, 4]);
@@ -152,8 +142,6 @@ Static bodies accept the call but do not move.
 
 **In[6]:=**
 ```ts
-import { addBody, applyForceAtPoint, createWorld, getAngularVelocity, getLinearVelocity, step } from '@danielsimonjr/physjs';
-
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'static' });
 applyForceAtPoint(world, body, [0, 4], [1, 0]);
@@ -169,8 +157,6 @@ Invalid input and moment overflow throw before any load is written. The running 
 
 **In[7]:=**
 ```ts
-import { addBody, applyForceAtPoint, createWorld } from '@danielsimonjr/physjs';
-
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });
 const attempt = (force, point) => {
@@ -208,6 +194,6 @@ See [`applyForce`](applyForce.md) and [`applyTorque`](applyTorque.md) for separa
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/actions.ts#L43`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/dynamics/actions.ts#L43)
+- Source [`functions/src/dynamics/actions.ts#L43`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/dynamics/actions.ts#L43)
 
 <!-- END GENERATED -->

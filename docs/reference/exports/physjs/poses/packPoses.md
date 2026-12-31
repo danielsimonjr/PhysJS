@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/poses.ts:22`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/poses.ts#L22)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/poses.ts:22`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/poses.ts#L22)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function packPoses(world: World, bodies: readonly BodyHandle[], out?: PoseBuffer
 - [Public API index](../../../API.md)
 - [Poses category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/poses.ts#L22`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/poses.ts#L22)
+- Source [`functions/src/poses.ts#L22`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/poses.ts#L22)
 
 <!-- END GENERATED -->

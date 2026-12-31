@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-machine.ts:48`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/hydraulic-machine.ts#L48)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-machine.ts:48`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/hydraulic-machine.ts#L48)
 
 **Usage**
 
@@ -62,6 +62,6 @@ interface HydraulicMachineReport
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-machine.ts#L48`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/hydraulic-machine.ts#L48)
+- Source [`functions/src/hydraulic-machine.ts#L48`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/hydraulic-machine.ts#L48)
 
 <!-- END GENERATED -->

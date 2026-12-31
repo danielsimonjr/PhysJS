@@ -16,7 +16,7 @@
     "stack": "Inherited from `Error`; captures the throw site inside `stepAdaptive`.",
     "cause": "The most recent trial's failed implicit solve — `NewtonFailure`, `InvalidDeformation` or `SparseSolveError` — when the last rejected trial failed with a solver error; `undefined` for tolerance-driven failures and for the `'attempt-limit'` and `'no-progress'` reasons."
   },
-  "exampleImports": "import { createSolid, createPlanarBeam, stepAdaptive } from '@danielsimonjr/physjs';",
+  "exampleImports": "import { createPlanarBeam, createSolid, stepAdaptive } from '@danielsimonjr/physjs';",
   "seeAlsoText": "See [`stepAdaptive`](stepAdaptive.md) for the controls and the successful-report case, [`AdaptiveStepReport`](AdaptiveStepReport.md) for the attached diagnostics, and [`NewtonFailure`](NewtonFailure.md) and [`SparseSolveError`](SparseSolveError.md) for the wrapped solver errors.",
   "seeAlso": [
     {
@@ -41,56 +41,56 @@
     {
       "section": "Basic Examples",
       "description": "Construct the error directly and inspect its diagnostic fields.",
-      "input": "import { AdaptiveStepError } from '@danielsimonjr/physjs';\n\nconst err = new AdaptiveStepError({\n  method: 'sdirk2',\n  reason: 'minimum-step',\n  accepted: 3,\n  rejected: 12,\n  solverFailures: 0,\n  solves: 96,\n  elapsed: 0.05,\n  minAcceptedStep: 0.005,\n  maxAcceptedStep: 0.02,\n  maxError: 0.92,\n  lastError: 4.6,\n  nextStep: 0.005,\n});\nconsole.log(\n  JSON.stringify({ name: err.name, message: err.message, reason: err.report.reason, lastError: err.report.lastError, cause: err.cause })\n);\n",
+      "input": "const err = new AdaptiveStepError({\n  method: 'sdirk2',\n  reason: 'minimum-step',\n  accepted: 3,\n  rejected: 12,\n  solverFailures: 0,\n  solves: 96,\n  elapsed: 0.05,\n  minAcceptedStep: 0.005,\n  maxAcceptedStep: 0.02,\n  maxError: 0.92,\n  lastError: 4.6,\n  nextStep: 0.005,\n});\nconsole.log(\n  JSON.stringify({ name: err.name, message: err.message, reason: err.report.reason, lastError: err.report.lastError, cause: err.cause })\n);",
       "output": "{\"name\":\"AdaptiveStepError\",\"message\":\"Adaptive step failed (minimum-step) after 3 accepted and 12 rejected steps\",\"reason\":\"minimum-step\",\"lastError\":4.6}",
       "executed": true
     },
     {
       "section": "Basic Examples",
       "description": "Catch the error thrown by a rejected adaptive step and read its report.",
-      "input": "import { createSolid, stepAdaptive } from '@danielsimonjr/physjs';\n\nfunction oscillator() {\n  const s = createSolid({\n    nodes: [\n      { position: [0, 0, 0], fixed: [true, true, true] },\n      { position: [1, 0, 0], fixed: [false, true, true] },\n    ],\n    elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],\n  });\n  s.displacement[3] = 0.1;\n  return s;\n}\n\nconst s = oscillator();\ntry {\n  stepAdaptive(s, 0.5, { minStep: 0.5, relativeTolerance: 1e-8 });\n} catch (e) {\n  console.log(\n    JSON.stringify({\n      name: e.name,\n      reason: e.report.reason,\n      rejected: e.report.rejected,\n      lastError: e.report.lastError,\n      cause: e.cause,\n    })\n  );\n}\n",
+      "input": "function oscillator() {\n  const s = createSolid({\n    nodes: [\n      { position: [0, 0, 0], fixed: [true, true, true] },\n      { position: [1, 0, 0], fixed: [false, true, true] },\n    ],\n    elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],\n  });\n  s.displacement[3] = 0.1;\n  return s;\n}\n\nconst s = oscillator();\ntry {\n  stepAdaptive(s, 0.5, { minStep: 0.5, relativeTolerance: 1e-8 });\n} catch (e) {\n  console.log(\n    JSON.stringify({\n      name: e.name,\n      reason: e.report.reason,\n      rejected: e.report.rejected,\n      lastError: e.report.lastError,\n      cause: e.cause,\n    })\n  );\n}",
       "output": "{\"name\":\"AdaptiveStepError\",\"reason\":\"minimum-step\",\"rejected\":1,\"lastError\":7050.857907297627}",
       "executed": true
     },
     {
       "section": "Scope",
-      "description": "Forward an underlying solver error through the standard `cause` option.",
-      "input": "import { AdaptiveStepError } from '@danielsimonjr/physjs';\n\nfunction report() {\n  return {\n    method: 'sdirk2', reason: 'attempt-limit', accepted: 12, rejected: 88,\n    solverFailures: 2, solves: 1200, elapsed: 0.03, minAcceptedStep: 0.001,\n    maxAcceptedStep: 0.004, maxError: 0.2, lastError: Infinity, nextStep: 0.001,\n  };\n}\nconst cause = new Error('Broken linear solve');\nconst wrapped = new AdaptiveStepError(report(), cause);\nconsole.log(\n  JSON.stringify({ forwarded: wrapped.cause === cause, message: wrapped.message })\n);\n",
-      "output": "{\"forwarded\":true,\"message\":\"Adaptive step failed (attempt-limit) after 12 accepted and 88 rejected steps\"}",
+      "description": "Hitting maxAttempts throws AdaptiveStepError with reason 'attempt-limit' and no underlying solver cause.",
+      "input": "const s = createSolid({\n  nodes: [\n    { position: [0, 0, 0], fixed: [true, true, true] },\n    { position: [1, 0, 0], fixed: [false, true, true] },\n  ],\n  elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],\n});\ns.displacement[3] = 0.1;\ntry {\n  stepAdaptive(s, 0.5, { maxAttempts: 1, relativeTolerance: 1e-8 });\n} catch (e) {\n  console.log(JSON.stringify({ name: e.name, reason: e.report.reason, accepted: e.report.accepted, rejected: e.report.rejected, hasCause: e.cause !== undefined }));\n}",
+      "output": "{\"name\":\"AdaptiveStepError\",\"reason\":\"attempt-limit\",\"accepted\":0,\"rejected\":1,\"hasCause\":false}",
       "executed": true
     },
     {
       "section": "Scope",
-      "description": "Different failure reasons produce different messages.",
-      "input": "import { AdaptiveStepError } from '@danielsimonjr/physjs';\n\nfunction base() {\n  return {\n    method: 'sdirk2', reason: 'attempt-limit', accepted: 0, rejected: 0,\n    solverFailures: 0, solves: 0, elapsed: 0, minAcceptedStep: 0,\n    maxAcceptedStep: 0, maxError: 0, lastError: 0, nextStep: 0.001,\n  };\n}\nconst limited = new AdaptiveStepError({ ...base(), reason: 'attempt-limit', accepted: 4, rejected: 1 });\nconst stalled = new AdaptiveStepError({ ...base(), reason: 'no-progress', accepted: 0, rejected: 0 });\nconsole.log(JSON.stringify([limited.message, stalled.message]));\n",
-      "output": "[\"Adaptive step failed (attempt-limit) after 4 accepted and 1 rejected steps\",\"Adaptive step failed (no-progress) after 0 accepted and 0 rejected steps\"]",
+      "description": "AdaptiveStepError also reports failures from the 'backward-euler' integrator, recording method and step counts in report.",
+      "input": "const s = createSolid({\n  nodes: [\n    { position: [0, 0, 0], fixed: [true, true, true] },\n    { position: [1, 0, 0], fixed: [false, true, true] },\n  ],\n  elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],\n});\ns.displacement[3] = 0.1;\ntry {\n  stepAdaptive(s, 0.5, { method: 'backward-euler', minStep: 0.5, relativeTolerance: 1e-8 });\n} catch (e) {\n  console.log(JSON.stringify({ method: e.report.method, reason: e.report.reason, message: e.message }));\n}",
+      "output": "{\"method\":\"backward-euler\",\"reason\":\"minimum-step\",\"message\":\"Adaptive step failed (minimum-step) after 0 accepted and 1 rejected steps\"}",
       "executed": true
     },
     {
       "section": "Properties and Relations",
       "description": "The error is a `RangeError` and its report carries the full diagnostic key set.",
-      "input": "import { AdaptiveStepError } from '@danielsimonjr/physjs';\n\nconst err = new AdaptiveStepError({\n  method: 'backward-euler', reason: 'attempt-limit', accepted: 2, rejected: 3,\n  solverFailures: 0, solves: 9, elapsed: 0.02, minAcceptedStep: 0.005,\n  maxAcceptedStep: 0.01, maxError: 0.4, lastError: 1.2, nextStep: 0.008,\n});\nconst reportKeys = Object.keys(err.report).join(', ');\nconsole.log(\n  JSON.stringify({\n    rangeError: err instanceof RangeError,\n    typeError: err instanceof TypeError,\n    stringForm: String(err),\n    reportKeys,\n  })\n);\n",
+      "input": "const err = new AdaptiveStepError({\n  method: 'backward-euler', reason: 'attempt-limit', accepted: 2, rejected: 3,\n  solverFailures: 0, solves: 9, elapsed: 0.02, minAcceptedStep: 0.005,\n  maxAcceptedStep: 0.01, maxError: 0.4, lastError: 1.2, nextStep: 0.008,\n});\nconst reportKeys = Object.keys(err.report).join(', ');\nconsole.log(\n  JSON.stringify({\n    rangeError: err instanceof RangeError,\n    typeError: err instanceof TypeError,\n    stringForm: String(err),\n    reportKeys,\n  })\n);",
       "output": "{\"rangeError\":true,\"typeError\":false,\"stringForm\":\"AdaptiveStepError: Adaptive step failed (attempt-limit) after 2 accepted and 3 rejected steps\",\"reportKeys\":\"method, reason, accepted, rejected, solverFailures, solves, elapsed, minAcceptedStep, maxAcceptedStep, maxError, lastError, nextStep\"}",
       "executed": true
     },
     {
       "section": "Properties and Relations",
       "description": "A report from a real thrown error preserves the step diagnostics even after the rollback.",
-      "input": "import { createSolid, stepAdaptive } from '@danielsimonjr/physjs';\n\nfunction oscillator() {\n  const s = createSolid({\n    nodes: [\n      { position: [0, 0, 0], fixed: [true, true, true] },\n      { position: [1, 0, 0], fixed: [false, true, true] },\n    ],\n    elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],\n  });\n  s.displacement[3] = 0.1;\n  return s;\n}\n\nconst s = oscillator();\ntry {\n  stepAdaptive(s, 0.5, { minStep: 0.5, relativeTolerance: 1e-8 });\n} catch (e) {\n  const r = e.report;\n  console.log(\n    JSON.stringify({\n      method: r.method,\n      elapsed: r.elapsed,\n      minAcceptedStep: r.minAcceptedStep,\n      maxAcceptedStep: r.maxAcceptedStep,\n      maxError: r.maxError,\n      lastError: r.lastError,\n      nextStep: r.nextStep,\n    })\n  );\n}\n",
+      "input": "function oscillator() {\n  const s = createSolid({\n    nodes: [\n      { position: [0, 0, 0], fixed: [true, true, true] },\n      { position: [1, 0, 0], fixed: [false, true, true] },\n    ],\n    elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],\n  });\n  s.displacement[3] = 0.1;\n  return s;\n}\n\nconst s = oscillator();\ntry {\n  stepAdaptive(s, 0.5, { minStep: 0.5, relativeTolerance: 1e-8 });\n} catch (e) {\n  const r = e.report;\n  console.log(\n    JSON.stringify({\n      method: r.method,\n      elapsed: r.elapsed,\n      minAcceptedStep: r.minAcceptedStep,\n      maxAcceptedStep: r.maxAcceptedStep,\n      maxError: r.maxError,\n      lastError: r.lastError,\n      nextStep: r.nextStep,\n    })\n  );\n}",
       "output": "{\"method\":\"sdirk2\",\"elapsed\":0,\"minAcceptedStep\":0,\"maxAcceptedStep\":0,\"maxError\":0,\"lastError\":7050.857907297627,\"nextStep\":0.5}",
       "executed": true
     },
     {
       "section": "Possible Issues",
       "description": "A failed adaptive step leaves the model state unchanged.",
-      "input": "import { createSolid, stepAdaptive } from '@danielsimonjr/physjs';\n\nfunction oscillator() {\n  const s = createSolid({\n    nodes: [\n      { position: [0, 0, 0], fixed: [true, true, true] },\n      { position: [1, 0, 0], fixed: [false, true, true] },\n    ],\n    elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],\n  });\n  s.displacement[3] = 0.0;\n  s.velocity[3] = 0.2;\n  return s;\n}\n\nconst s = oscillator();\nconst before = structuredClone(s);\ntry {\n  stepAdaptive(s, 0.5, { minStep: 0.5, relativeTolerance: 1e-8 });\n} catch (e) {\n  const unchanged =\n    s.time === before.time &&\n    s.displacement[3] === before.displacement[3] &&\n    s.velocity[3] === before.velocity[3] &&\n    s.reaction[3] === before.reaction[3];\n  console.log(\n    JSON.stringify({ unchanged, reason: e.report.reason, cause: e.cause })\n  );\n}\n",
+      "input": "function oscillator() {\n  const s = createSolid({\n    nodes: [\n      { position: [0, 0, 0], fixed: [true, true, true] },\n      { position: [1, 0, 0], fixed: [false, true, true] },\n    ],\n    elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],\n  });\n  s.displacement[3] = 0.0;\n  s.velocity[3] = 0.2;\n  return s;\n}\n\nconst s = oscillator();\nconst before = structuredClone(s);\ntry {\n  stepAdaptive(s, 0.5, { minStep: 0.5, relativeTolerance: 1e-8 });\n} catch (e) {\n  const unchanged =\n    s.time === before.time &&\n    s.displacement[3] === before.displacement[3] &&\n    s.velocity[3] === before.velocity[3] &&\n    s.reaction[3] === before.reaction[3];\n  console.log(\n    JSON.stringify({ unchanged, reason: e.report.reason, cause: e.cause })\n  );\n}",
       "output": "{\"unchanged\":true,\"reason\":\"minimum-step\"}",
       "executed": true
     },
     {
       "section": "Possible Issues",
       "description": "When an implicit stage solve fails, `cause` exposes the underlying solver error.",
-      "input": "import { createPlanarBeam, stepAdaptive } from '@danielsimonjr/physjs';\n\nconst beam = createPlanarBeam({\n  nodes: [\n    { position: [0, 0], fixed: [true, true, true] },\n    { position: [1, 0], fixed: [true, true, true], prescribed: [-1, 0, 0] },\n  ],\n  elements: [{ nodes: [0, 1], young: 1, area: 1, density: 1, iz: 1 }],\n});\n\ntry {\n  stepAdaptive(beam, 1, { minStep: 0.5, maxStep: 0.5 });\n} catch (e) {\n  console.log(\n    JSON.stringify({\n      reason: e.report.reason,\n      solverFailures: e.report.solverFailures,\n      cause: String(e.cause),\n    })\n  );\n}\n",
+      "input": "const beam = createPlanarBeam({\n  nodes: [\n    { position: [0, 0], fixed: [true, true, true] },\n    { position: [1, 0], fixed: [true, true, true], prescribed: [-1, 0, 0] },\n  ],\n  elements: [{ nodes: [0, 1], young: 1, area: 1, density: 1, iz: 1 }],\n});\n\ntry {\n  stepAdaptive(beam, 1, { minStep: 0.5, maxStep: 0.5 });\n} catch (e) {\n  console.log(\n    JSON.stringify({\n      reason: e.report.reason,\n      solverFailures: e.report.solverFailures,\n      cause: String(e.cause),\n    })\n  );\n}",
       "output": "{\"reason\":\"minimum-step\",\"solverFailures\":1,\"cause\":\"RangeError: Collapsed beam chord\"}",
       "executed": true
     }

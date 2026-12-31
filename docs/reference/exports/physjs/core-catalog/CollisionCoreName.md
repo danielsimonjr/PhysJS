@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`core/src/catalog/collision-cores.ts:31`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/core/src/catalog/collision-cores.ts#L31)
+**Kind:** type · **Entry:** `.` · **Source:** [`core/src/catalog/collision-cores.ts:31`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/core/src/catalog/collision-cores.ts#L31)
 
 **Usage**
 
@@ -39,6 +39,6 @@ type CollisionCoreName = (typeof COLLISION_CORES)[number]['name'];
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/collision-cores.ts#L31`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/core/src/catalog/collision-cores.ts#L31)
+- Source [`core/src/catalog/collision-cores.ts#L31`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/core/src/catalog/collision-cores.ts#L31)
 
 <!-- END GENERATED -->

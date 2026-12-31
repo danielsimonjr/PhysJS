@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-machine.ts:40`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/hydraulic-machine.ts#L40)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-machine.ts:40`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/hydraulic-machine.ts#L40)
 
 **Usage**
 
@@ -50,6 +50,6 @@ interface ScenarioHydraulicMachine
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-machine.ts#L40`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/hydraulic-machine.ts#L40)
+- Source [`functions/src/hydraulic-machine.ts#L40`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/hydraulic-machine.ts#L40)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/mass-properties.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/dynamics/mass-properties.ts#L10)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/mass-properties.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/dynamics/mass-properties.ts#L10)
 
 **Usage**
 
@@ -54,18 +54,21 @@ interface BodyMassProperties
 
 ## Examples
 
+Additional imports for these examples
+
+```ts
+import { addBody, createWorld, getBodyMassProperties, setAxisLocks, setMassProperties } from '@danielsimonjr/physjs';
+```
+
 ### Basic Examples
 
 Read the properties of a 2D dynamic body with mass 3 kg and inertia 2 kg m².
 
 **In[1]:=**
 ```ts
-import { createWorld, addBody, getBodyMassProperties } from '@danielsimonjr/physjs';
-
 const world = createWorld({ dims: 2 });
 const body = addBody(world, { type: 'dynamic', mass: 3, inertia: [2] });
 console.log(JSON.stringify(getBodyMassProperties(world, body)));
-
 ```
 **Out[1]=**
 ```text
@@ -78,8 +81,6 @@ In 3D, rotate a body and lock one translation axis: `principalInertia` keeps the
 
 **In[2]:=**
 ```ts
-import { createWorld, addBody, setAxisLocks, getBodyMassProperties } from '@danielsimonjr/physjs';
-
 const world = createWorld({ dims: 3 });
 const body = addBody(world, {
   type: 'dynamic',
@@ -98,11 +99,62 @@ console.log(
     effectiveAngularInertia: p.effectiveAngularInertia,
   })
 );
-
 ```
 **Out[2]=**
 ```text
 {"inverseMass":0.5,"effectiveInverseMass":[0.5,0,0.5],"principalInertia":[1,2,4],"effectiveWorldInverseInertia":[[0.25,0,0],[0,1,0],[0,0,0.5]],"effectiveAngularInertia":[[4,0,0],[0,1,0],[0,0,2]]}
+```
+
+### Properties and Relations
+
+On a free 3D body, effectiveWorldInverseInertia and effectiveAngularInertia are matrix inverses (their product is the identity), and locking a rotation axis zeros that row and column in both.
+
+**In[3]:=**
+```ts
+const world = createWorld({ dims: 3 });
+const body = addBody(world, { type: 'dynamic', mass: 4, inertia: [1, 2, 5], rotation: [0.5, 0.5, 0.5, 0.5] });
+const free = getBodyMassProperties(world, body);
+const mul = (A, B) => A.map((r) => B[0].map((_, j) => Math.round(r.reduce((s, v, k) => s + v * B[k][j], 0) * 1e12) / 1e12));
+setAxisLocks(world, body, { rotation: [false, true, false] });
+const locked = getBodyMassProperties(world, body);
+console.log(JSON.stringify({ massProduct: free.mass * free.inverseMass, freeIdentity: mul(free.effectiveWorldInverseInertia, free.effectiveAngularInertia), lockedRow1: locked.effectiveAngularInertia[1], lockedProd: mul(locked.effectiveWorldInverseInertia, locked.effectiveAngularInertia) }));
+```
+**Out[3]=**
+```text
+{"massProduct":1,"freeIdentity":[[1,0,0],[0,1,0],[0,0,1]],"lockedRow1":[0,0,0],"lockedProd":[[1,0,0],[0,0,0],[0,0,1]]}
+```
+
+### Possible Issues
+
+A static body reports mass as Infinity, inverseMass as 0, and zero response. Note that JSON.stringify turns Infinity into null, so check mass === Infinity directly.
+
+**In[4]:=**
+```ts
+const world = createWorld({ dims: 2 });
+const body = addBody(world, { type: 'static' });
+const p = getBodyMassProperties(world, body);
+console.log(JSON.stringify({ isInfiniteMass: p.mass === Infinity, jsonMass: JSON.parse(JSON.stringify({ mass: p.mass })).mass, inverseMass: p.inverseMass, effectiveInverseMass: p.effectiveInverseMass, effectiveAngularInertia: p.effectiveAngularInertia }));
+```
+**Out[4]=**
+```text
+{"isInfiniteMass":true,"jsonMass":null,"inverseMass":0,"effectiveInverseMass":[0,0],"effectiveAngularInertia":[[0]]}
+```
+
+The returned object is a detached snapshot: mutating it does not change the body, and later setMassProperties calls do not update the earlier snapshot.
+
+**In[5]:=**
+```ts
+const world = createWorld({ dims: 2 });
+const body = addBody(world, { type: 'dynamic', mass: 2, inertia: [3] });
+const snap = getBodyMassProperties(world, body);
+snap.principalInertia[0] = 999;
+setMassProperties(world, body, 5, [6]);
+const fresh = getBodyMassProperties(world, body);
+console.log(JSON.stringify({ snapMass: snap.mass, freshMass: fresh.mass, freshInertia: fresh.principalInertia }));
+```
+**Out[5]=**
+```text
+{"snapMass":2,"freshMass":5,"freshInertia":[6]}
 ```
 
 ## See Also
@@ -116,6 +168,6 @@ See [`getBodyMassProperties`](getBodyMassProperties.md), which produces this obj
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/mass-properties.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/dynamics/mass-properties.ts#L10)
+- Source [`functions/src/dynamics/mass-properties.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/dynamics/mass-properties.ts#L10)
 
 <!-- END GENERATED -->

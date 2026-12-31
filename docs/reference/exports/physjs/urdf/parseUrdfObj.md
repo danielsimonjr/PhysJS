@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf-mesh.ts:88`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/urdf-mesh.ts#L88)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf-mesh.ts:88`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/urdf-mesh.ts#L88)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function parseUrdfObj(text: string): TriangleData
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf-mesh.ts#L88`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/urdf-mesh.ts#L88)
+- Source [`functions/src/urdf-mesh.ts#L88`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/urdf-mesh.ts#L88)
 
 <!-- END GENERATED -->

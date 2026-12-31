@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/joints/shaft-gearbox.ts:23`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/joints/shaft-gearbox.ts#L23)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/joints/shaft-gearbox.ts:23`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/joints/shaft-gearbox.ts#L23)
 
 **Usage**
 
@@ -39,6 +39,6 @@ type ShaftGearSelector = 'auto' | number;
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/shaft-gearbox.ts#L23`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/joints/shaft-gearbox.ts#L23)
+- Source [`functions/src/joints/shaft-gearbox.ts#L23`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/joints/shaft-gearbox.ts#L23)
 
 <!-- END GENERATED -->

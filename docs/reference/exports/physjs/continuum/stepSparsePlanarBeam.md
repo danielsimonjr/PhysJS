@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/planar-beam.ts:445`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/planar-beam.ts#L445)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/planar-beam.ts:445`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/continuum/planar-beam.ts#L445)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function stepSparsePlanarBeam(s: SparsePlanarBeam, dt: number, options?: SparseP
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/planar-beam.ts#L445`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/planar-beam.ts#L445)
+- Source [`functions/src/continuum/planar-beam.ts#L445`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/continuum/planar-beam.ts#L445)
 
 <!-- END GENERATED -->

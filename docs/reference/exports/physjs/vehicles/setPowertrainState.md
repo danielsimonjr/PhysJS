@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-powertrain.ts:258`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/vehicle-powertrain.ts#L258)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-powertrain.ts:258`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/vehicle-powertrain.ts#L258)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function setPowertrainState(p: MappedPowertrain, state: PowertrainState): void
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-powertrain.ts#L258`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/vehicle-powertrain.ts#L258)
+- Source [`functions/src/vehicle-powertrain.ts#L258`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/vehicle-powertrain.ts#L258)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/adaptive.ts:132`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/adaptive.ts#L132)
+**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/adaptive.ts:132`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/continuum/adaptive.ts#L132)
 
 **Usage**
 
@@ -56,7 +56,7 @@ new AdaptiveStepError(report: AdaptiveStepReport, cause?: unknown): AdaptiveStep
 Additional imports for these examples
 
 ```ts
-import { createSolid, createPlanarBeam, stepAdaptive } from '@danielsimonjr/physjs';
+import { createPlanarBeam, createSolid, stepAdaptive } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
@@ -65,8 +65,6 @@ Construct the error directly and inspect its diagnostic fields.
 
 **In[1]:=**
 ```ts
-import { AdaptiveStepError } from '@danielsimonjr/physjs';
-
 const err = new AdaptiveStepError({
   method: 'sdirk2',
   reason: 'minimum-step',
@@ -84,7 +82,6 @@ const err = new AdaptiveStepError({
 console.log(
   JSON.stringify({ name: err.name, message: err.message, reason: err.report.reason, lastError: err.report.lastError, cause: err.cause })
 );
-
 ```
 **Out[1]=**
 ```text
@@ -95,8 +92,6 @@ Catch the error thrown by a rejected adaptive step and read its report.
 
 **In[2]:=**
 ```ts
-import { createSolid, stepAdaptive } from '@danielsimonjr/physjs';
-
 function oscillator() {
   const s = createSolid({
     nodes: [
@@ -123,7 +118,6 @@ try {
     })
   );
 }
-
 ```
 **Out[2]=**
 ```text
@@ -132,52 +126,50 @@ try {
 
 ### Scope
 
-Forward an underlying solver error through the standard `cause` option.
+Hitting maxAttempts throws AdaptiveStepError with reason 'attempt-limit' and no underlying solver cause.
 
 **In[3]:=**
 ```ts
-import { AdaptiveStepError } from '@danielsimonjr/physjs';
-
-function report() {
-  return {
-    method: 'sdirk2', reason: 'attempt-limit', accepted: 12, rejected: 88,
-    solverFailures: 2, solves: 1200, elapsed: 0.03, minAcceptedStep: 0.001,
-    maxAcceptedStep: 0.004, maxError: 0.2, lastError: Infinity, nextStep: 0.001,
-  };
+const s = createSolid({
+  nodes: [
+    { position: [0, 0, 0], fixed: [true, true, true] },
+    { position: [1, 0, 0], fixed: [false, true, true] },
+  ],
+  elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],
+});
+s.displacement[3] = 0.1;
+try {
+  stepAdaptive(s, 0.5, { maxAttempts: 1, relativeTolerance: 1e-8 });
+} catch (e) {
+  console.log(JSON.stringify({ name: e.name, reason: e.report.reason, accepted: e.report.accepted, rejected: e.report.rejected, hasCause: e.cause !== undefined }));
 }
-const cause = new Error('Broken linear solve');
-const wrapped = new AdaptiveStepError(report(), cause);
-console.log(
-  JSON.stringify({ forwarded: wrapped.cause === cause, message: wrapped.message })
-);
-
 ```
 **Out[3]=**
 ```text
-{"forwarded":true,"message":"Adaptive step failed (attempt-limit) after 12 accepted and 88 rejected steps"}
+{"name":"AdaptiveStepError","reason":"attempt-limit","accepted":0,"rejected":1,"hasCause":false}
 ```
 
-Different failure reasons produce different messages.
+AdaptiveStepError also reports failures from the 'backward-euler' integrator, recording method and step counts in report.
 
 **In[4]:=**
 ```ts
-import { AdaptiveStepError } from '@danielsimonjr/physjs';
-
-function base() {
-  return {
-    method: 'sdirk2', reason: 'attempt-limit', accepted: 0, rejected: 0,
-    solverFailures: 0, solves: 0, elapsed: 0, minAcceptedStep: 0,
-    maxAcceptedStep: 0, maxError: 0, lastError: 0, nextStep: 0.001,
-  };
+const s = createSolid({
+  nodes: [
+    { position: [0, 0, 0], fixed: [true, true, true] },
+    { position: [1, 0, 0], fixed: [false, true, true] },
+  ],
+  elements: [{ type: 'truss', nodes: [0, 1], area: 1, density: 2, young: 4 }],
+});
+s.displacement[3] = 0.1;
+try {
+  stepAdaptive(s, 0.5, { method: 'backward-euler', minStep: 0.5, relativeTolerance: 1e-8 });
+} catch (e) {
+  console.log(JSON.stringify({ method: e.report.method, reason: e.report.reason, message: e.message }));
 }
-const limited = new AdaptiveStepError({ ...base(), reason: 'attempt-limit', accepted: 4, rejected: 1 });
-const stalled = new AdaptiveStepError({ ...base(), reason: 'no-progress', accepted: 0, rejected: 0 });
-console.log(JSON.stringify([limited.message, stalled.message]));
-
 ```
 **Out[4]=**
 ```text
-["Adaptive step failed (attempt-limit) after 4 accepted and 1 rejected steps","Adaptive step failed (no-progress) after 0 accepted and 0 rejected steps"]
+{"method":"backward-euler","reason":"minimum-step","message":"Adaptive step failed (minimum-step) after 0 accepted and 1 rejected steps"}
 ```
 
 ### Properties and Relations
@@ -186,8 +178,6 @@ The error is a `RangeError` and its report carries the full diagnostic key set.
 
 **In[5]:=**
 ```ts
-import { AdaptiveStepError } from '@danielsimonjr/physjs';
-
 const err = new AdaptiveStepError({
   method: 'backward-euler', reason: 'attempt-limit', accepted: 2, rejected: 3,
   solverFailures: 0, solves: 9, elapsed: 0.02, minAcceptedStep: 0.005,
@@ -202,7 +192,6 @@ console.log(
     reportKeys,
   })
 );
-
 ```
 **Out[5]=**
 ```text
@@ -213,8 +202,6 @@ A report from a real thrown error preserves the step diagnostics even after the 
 
 **In[6]:=**
 ```ts
-import { createSolid, stepAdaptive } from '@danielsimonjr/physjs';
-
 function oscillator() {
   const s = createSolid({
     nodes: [
@@ -244,7 +231,6 @@ try {
     })
   );
 }
-
 ```
 **Out[6]=**
 ```text
@@ -257,8 +243,6 @@ A failed adaptive step leaves the model state unchanged.
 
 **In[7]:=**
 ```ts
-import { createSolid, stepAdaptive } from '@danielsimonjr/physjs';
-
 function oscillator() {
   const s = createSolid({
     nodes: [
@@ -286,7 +270,6 @@ try {
     JSON.stringify({ unchanged, reason: e.report.reason, cause: e.cause })
   );
 }
-
 ```
 **Out[7]=**
 ```text
@@ -297,8 +280,6 @@ When an implicit stage solve fails, `cause` exposes the underlying solver error.
 
 **In[8]:=**
 ```ts
-import { createPlanarBeam, stepAdaptive } from '@danielsimonjr/physjs';
-
 const beam = createPlanarBeam({
   nodes: [
     { position: [0, 0], fixed: [true, true, true] },
@@ -318,7 +299,6 @@ try {
     })
   );
 }
-
 ```
 **Out[8]=**
 ```text
@@ -336,6 +316,6 @@ See [`stepAdaptive`](stepAdaptive.md) for the controls and the successful-report
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/adaptive.ts#L132`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/adaptive.ts#L132)
+- Source [`functions/src/continuum/adaptive.ts#L132`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/continuum/adaptive.ts#L132)
 
 <!-- END GENERATED -->

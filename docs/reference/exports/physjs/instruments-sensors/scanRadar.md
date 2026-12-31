@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/instruments.ts:245`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/instruments.ts#L245)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/instruments.ts:245`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/instruments.ts#L245)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function scanRadar(world: World, mount: InstrumentMount, options: RadarOptions):
 - [Public API index](../../../API.md)
 - [Instruments & Sensors category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/instruments.ts#L245`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/instruments.ts#L245)
+- Source [`functions/src/instruments.ts#L245`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/instruments.ts#L245)
 
 <!-- END GENERATED -->

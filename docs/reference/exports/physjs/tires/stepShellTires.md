@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/shell-tire.ts:644`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/shell-tire.ts#L644)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/shell-tire.ts:644`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/shell-tire.ts#L644)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function stepShellTires(world: World, dt: number, batch: readonly ShellSpindle[]
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/shell-tire.ts#L644`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/shell-tire.ts#L644)
+- Source [`functions/src/shell-tire.ts#L644`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/shell-tire.ts#L644)
 
 <!-- END GENERATED -->

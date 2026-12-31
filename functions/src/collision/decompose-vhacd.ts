@@ -1,0 +1,802 @@
+/**
+ * Volumetric Hierarchical Approximate Convex Decomposition (V-HACD) over a
+ * voxelized triangle mesh, producing fitted 3D convex hulls with concavity
+ * control, greedy hull merging, and optional vertex-count capping.
+ *
+ * Follows the Mamou V-HACD volumetric binary-plane splitting objective used by
+ * Rapier's `VHACD` (Apache-2.0, dimforge/rapier / Khaled Mamou V-HACD),
+ * implemented natively on top of MathTS `convexHull3D`.
+ */
+import { convexHull3D } from '@danielsimonjr/mathts-functions';
+import { EPS } from './decompose-planar';
+import { closedMesh, sampleMesh } from './decompose-volume';
+
+type Point = number[];
+
+/** Voxel fill strategy for V-HACD decomposition. */
+export type VhacdFillMode = 'flood' | 'surface' | 'raycast';
+
+/** Tuning controls matching Rapier's `VHACDParameters`. */
+export interface VhacdOptions {
+  /** Voxel grid samples across the longest axis (1..512). Default 16. */
+  readonly resolution: number;
+  /** Maximum allowed normalized concavity in [0, 1]. Default 0.01. */
+  readonly concavity: number;
+  /** Bias toward balanced-volume splits in [0, 1]. Default 0.05. */
+  readonly alpha: number;
+  /** Bias toward symmetric mid-span splits in [0, 1]. Default 0.05. */
+  readonly beta: number;
+  /** Granularity step for candidate clipping planes (1..16). Default 4. */
+  readonly planeDownsampling: number;
+  /** Boundary-voxel subsampling factor during split scoring (1..16). Default 4. */
+  readonly convexHullDownsampling: number;
+  /** Maximum number of output convex hulls (>= 1). */
+  readonly maxConvexHulls: number;
+  /** Optional vertex budget per output convex hull (>= 4). */
+  readonly maxVerticesPerHull?: number;
+  /** Interior filling strategy: `'flood'` (default), `'surface'` (open soups), or `'raycast'` (exact parity cavities). */
+  readonly fillMode: VhacdFillMode;
+}
+
+const triple = (a: Point, b: Point, c: Point) =>
+  a[0]! * (b[1]! * c[2]! - b[2]! * c[1]!) +
+  a[1]! * (b[2]! * c[0]! - b[0]! * c[2]!) +
+  a[2]! * (b[0]! * c[1]! - b[1]! * c[0]!);
+
+/** Exact SAT triangle-vs-AABB overlap test (Akenine-Möller, 13 separating axes). */
+function triangleIntersectsBox(
+  p0: Point,
+  p1: Point,
+  p2: Point,
+  cx: number,
+  cy: number,
+  cz: number,
+  hx: number,
+  hy: number,
+  hz: number
+): boolean {
+  const v0x = p0[0]! - cx,
+    v0y = p0[1]! - cy,
+    v0z = p0[2]! - cz;
+  const v1x = p1[0]! - cx,
+    v1y = p1[1]! - cy,
+    v1z = p1[2]! - cz;
+  const v2x = p2[0]! - cx,
+    v2y = p2[1]! - cy,
+    v2z = p2[2]! - cz;
+
+  // 3 box axes
+  if (Math.min(v0x, v1x, v2x) > hx || Math.max(v0x, v1x, v2x) < -hx) return false;
+  if (Math.min(v0y, v1y, v2y) > hy || Math.max(v0y, v1y, v2y) < -hy) return false;
+  if (Math.min(v0z, v1z, v2z) > hz || Math.max(v0z, v1z, v2z) < -hz) return false;
+
+  const e0x = v1x - v0x,
+    e0y = v1y - v0y,
+    e0z = v1z - v0z;
+  const e1x = v2x - v1x,
+    e1y = v2y - v1y,
+    e1z = v2z - v1z;
+  const e2x = v0x - v2x,
+    e2y = v0y - v2y,
+    e2z = v0z - v2z;
+
+  // Triangle plane normal
+  const nx = e0y * e1z - e0z * e1y;
+  const ny = e0z * e1x - e0x * e1z;
+  const nz = e0x * e1y - e0y * e1x;
+  const rN = hx * Math.abs(nx) + hy * Math.abs(ny) + hz * Math.abs(nz);
+  const dN = nx * v0x + ny * v0y + nz * v0z;
+  if (Math.abs(dN) > rN) return false;
+
+  // 9 edge x box-axis cross products
+  const edges: readonly [number, number, number][] = [
+    [e0x, e0y, e0z],
+    [e1x, e1y, e1z],
+    [e2x, e2y, e2z],
+  ];
+  for (const [ex, ey, ez] of edges) {
+    // Axis = (1,0,0) x e = (0, -ez, ey)
+    {
+      const pA = -ez * v0y + ey * v0z;
+      const pB = -ez * v1y + ey * v1z;
+      const pC = -ez * v2y + ey * v2z;
+      const rad = hy * Math.abs(ez) + hz * Math.abs(ey);
+      if (Math.min(pA, pB, pC) > rad || Math.max(pA, pB, pC) < -rad) return false;
+    }
+    // Axis = (0,1,0) x e = (ez, 0, -ex)
+    {
+      const pA = ez * v0x - ex * v0z;
+      const pB = ez * v1x - ex * v1z;
+      const pC = ez * v2x - ex * v2z;
+      const rad = hx * Math.abs(ez) + hz * Math.abs(ex);
+      if (Math.min(pA, pB, pC) > rad || Math.max(pA, pB, pC) < -rad) return false;
+    }
+    // Axis = (0,0,1) x e = (-ey, ex, 0)
+    {
+      const pA = -ey * v0x + ex * v0y;
+      const pB = -ey * v1x + ex * v1y;
+      const pC = -ey * v2x + ex * v2y;
+      const rad = hx * Math.abs(ey) + hy * Math.abs(ex);
+      if (Math.min(pA, pB, pC) > rad || Math.max(pA, pB, pC) < -rad) return false;
+    }
+  }
+  return true;
+}
+
+function rasterizeSurface(
+  points: Point[],
+  indices: number[],
+  counts: readonly [number, number, number],
+  widths: readonly [number, number, number]
+): Uint8Array {
+  const [nx, ny, nz] = counts;
+  const [dx, dy, dz] = widths;
+  const grid = new Uint8Array(nx * ny * nz);
+  const pad = 1e-9;
+  const hx = dx * 0.5 + pad,
+    hy = dy * 0.5 + pad,
+    hz = dz * 0.5 + pad;
+  for (let t = 0; t < indices.length; t += 3) {
+    const p0 = points[indices[t]!]!,
+      p1 = points[indices[t + 1]!]!,
+      p2 = points[indices[t + 2]!]!;
+    const minI = Math.max(0, Math.floor((Math.min(p0[0]!, p1[0]!, p2[0]!) - pad) / dx));
+    const maxI = Math.min(nx - 1, Math.floor((Math.max(p0[0]!, p1[0]!, p2[0]!) + pad) / dx));
+    const minJ = Math.max(0, Math.floor((Math.min(p0[1]!, p1[1]!, p2[1]!) - pad) / dy));
+    const maxJ = Math.min(ny - 1, Math.floor((Math.max(p0[1]!, p1[1]!, p2[1]!) + pad) / dy));
+    const minK = Math.max(0, Math.floor((Math.min(p0[2]!, p1[2]!, p2[2]!) - pad) / dz));
+    const maxK = Math.min(nz - 1, Math.floor((Math.max(p0[2]!, p1[2]!, p2[2]!) + pad) / dz));
+    for (let k = minK; k <= maxK; k++) {
+      const cz = (k + 0.5) * dz;
+      const kOff = k * ny;
+      for (let j = minJ; j <= maxJ; j++) {
+        const cy = (j + 0.5) * dy;
+        const rowOff = (kOff + j) * nx;
+        for (let i = minI; i <= maxI; i++) {
+          if (grid[rowOff + i]) continue;
+          if (triangleIntersectsBox(p0, p1, p2, (i + 0.5) * dx, cy, cz, hx, hy, hz)) {
+            grid[rowOff + i] = 1;
+          }
+        }
+      }
+    }
+  }
+  return grid;
+}
+
+function floodFillExterior(
+  surface: Uint8Array,
+  counts: readonly [number, number, number]
+): Uint8Array {
+  const [nx, ny, nz] = counts;
+  const px = nx + 2,
+    py = ny + 2,
+    pz = nz + 2;
+  const padded = new Uint8Array(px * py * pz);
+  for (let k = 0; k < nz; k++) {
+    for (let j = 0; j < ny; j++) {
+      const srcOff = (k * ny + j) * nx;
+      const dstOff = ((k + 1) * py + (j + 1)) * px + 1;
+      for (let i = 0; i < nx; i++) padded[dstOff + i] = surface[srcOff + i]!;
+    }
+  }
+  const queue = new Int32Array(px * py * pz);
+  let head = 0,
+    tail = 0;
+  padded[0] = 2;
+  queue[tail++] = 0;
+  const strideY = px,
+    strideZ = px * py;
+  while (head < tail) {
+    const idx = queue[head++]!;
+    const i = idx % px;
+    const rem = (idx - i) / px;
+    const j = rem % py;
+    const k = (rem - j) / py;
+    if (i > 0 && padded[idx - 1] === 0) {
+      padded[idx - 1] = 2;
+      queue[tail++] = idx - 1;
+    }
+    if (i + 1 < px && padded[idx + 1] === 0) {
+      padded[idx + 1] = 2;
+      queue[tail++] = idx + 1;
+    }
+    if (j > 0 && padded[idx - strideY] === 0) {
+      padded[idx - strideY] = 2;
+      queue[tail++] = idx - strideY;
+    }
+    if (j + 1 < py && padded[idx + strideY] === 0) {
+      padded[idx + strideY] = 2;
+      queue[tail++] = idx + strideY;
+    }
+    if (k > 0 && padded[idx - strideZ] === 0) {
+      padded[idx - strideZ] = 2;
+      queue[tail++] = idx - strideZ;
+    }
+    if (k + 1 < pz && padded[idx + strideZ] === 0) {
+      padded[idx + strideZ] = 2;
+      queue[tail++] = idx + strideZ;
+    }
+  }
+  const filled = new Uint8Array(nx * ny * nz);
+  for (let k = 0; k < nz; k++) {
+    for (let j = 0; j < ny; j++) {
+      const dstOff = (k * ny + j) * nx;
+      const srcOff = ((k + 1) * py + (j + 1)) * px + 1;
+      for (let i = 0; i < nx; i++) {
+        if (padded[srcOff + i] !== 2) filled[dstOff + i] = 1;
+      }
+    }
+  }
+  return filled;
+}
+
+function voxelize(
+  points: Point[],
+  indices: number[],
+  max: Point,
+  resolution: number,
+  fillMode: VhacdFillMode
+) {
+  const counts = max.map((x) => Math.max(1, Math.ceil(x * resolution - EPS))) as [
+    number,
+    number,
+    number,
+  ];
+  const widths = max.map((x, k) => x / counts[k]!) as [number, number, number];
+  const [nx, ny, nz] = counts;
+  let grid: Uint8Array;
+  const fillFromBlocks = (blocks: readonly { min: Point; max: Point }[]) => {
+    const out = new Uint8Array(nx * ny * nz);
+    for (const b of blocks) {
+      for (let k = b.min[2]!; k < b.max[2]!; k++) {
+        for (let j = b.min[1]!; j < b.max[1]!; j++) {
+          const row = (k * ny + j) * nx;
+          for (let i = b.min[0]!; i < b.max[0]!; i++) out[row + i] = 1;
+        }
+      }
+    }
+    return out;
+  };
+  if (fillMode === 'raycast') {
+    const mesh = closedMesh(points, indices);
+    const { blocks } = sampleMesh(mesh, max, resolution, nx * ny * nz);
+    grid = fillFromBlocks(blocks);
+  } else if (fillMode === 'surface') {
+    grid = rasterizeSurface(points, indices, counts, widths);
+  } else {
+    // 'flood': prefer exact centre-sampled occupancy on closed two-manifold meshes
+    // (no boundary dilation), falling back to conservative rasterization + exterior BFS
+    // for open, non-manifold, or self-intersecting meshes.
+    try {
+      const mesh = closedMesh(points, indices);
+      const { blocks } = sampleMesh(mesh, max, resolution, nx * ny * nz);
+      grid = fillFromBlocks(blocks);
+    } catch {
+      const surface = rasterizeSurface(points, indices, counts, widths);
+      grid = floodFillExterior(surface, counts);
+    }
+  }
+  const voxels: number[] = [];
+  for (let k = 0; k < nz; k++) {
+    for (let j = 0; j < ny; j++) {
+      const row = (k * ny + j) * nx;
+      for (let i = 0; i < nx; i++) {
+        if (grid[row + i]) voxels.push(row + i);
+      }
+    }
+  }
+  if (!voxels.length) throw new RangeError('no occupied voxels, increase resolution');
+  return { voxels: Int32Array.from(voxels), counts, widths };
+}
+
+function hullFromPoints(pts: Point[]): { vertices: Point[]; volume: number } {
+  const faces = convexHull3D(pts);
+  const used = new Map<number, number>();
+  const vertices: Point[] = [];
+  let signed6 = 0;
+  const origin = pts[faces[0]![0]!]!;
+  const rel = (idx: number) => {
+    const p = pts[idx]!;
+    return [p[0]! - origin[0]!, p[1]! - origin[1]!, p[2]! - origin[2]!];
+  };
+  for (const [a, b, c] of faces) {
+    signed6 += triple(rel(a!), rel(b!), rel(c!));
+    for (const idx of [a!, b!, c!]) {
+      if (!used.has(idx)) {
+        used.set(idx, vertices.length);
+        vertices.push(pts[idx]!);
+      }
+    }
+  }
+  return { vertices, volume: Math.abs(signed6) / 6 };
+}
+
+function reduceHullVertices(vertices: Point[], limit: number): Point[] {
+  if (vertices.length <= limit) return vertices;
+  const picked: number[] = [];
+  const chosen = new Uint8Array(vertices.length);
+  const take = (idx: number) => {
+    if (!chosen[idx]) {
+      chosen[idx] = 1;
+      picked.push(idx);
+    }
+  };
+  // Seed with an extremal tetrahedron so volume stays strictly positive for any limit >= 4.
+  let minX = 0,
+    maxX = 0;
+  for (let i = 1; i < vertices.length; i++) {
+    if (vertices[i]![0]! < vertices[minX]![0]!) minX = i;
+    if (vertices[i]![0]! > vertices[maxX]![0]!) maxX = i;
+  }
+  take(minX);
+  take(maxX);
+  // Pick farthest from line (minX, maxX)
+  const p0 = vertices[minX]!,
+    p1 = vertices[maxX]!;
+  const ux = p1[0]! - p0[0]!,
+    uy = p1[1]! - p0[1]!,
+    uz = p1[2]! - p0[2]!;
+  let bestLine = -1,
+    bestLineD = -1;
+  for (let i = 0; i < vertices.length; i++) {
+    if (chosen[i]) continue;
+    const vx = vertices[i]![0]! - p0[0]!,
+      vy = vertices[i]![1]! - p0[1]!,
+      vz = vertices[i]![2]! - p0[2]!;
+    const cx = uy * vz - uz * vy,
+      cy = uz * vx - ux * vz,
+      cz = ux * vy - uy * vx;
+    const d2 = cx * cx + cy * cy + cz * cz;
+    if (d2 > bestLineD) {
+      bestLineD = d2;
+      bestLine = i;
+    }
+  }
+  if (bestLine >= 0) take(bestLine);
+  // Pick farthest from plane (p0, p1, p2)
+  if (picked.length === 3) {
+    const p2 = vertices[picked[2]!]!;
+    const wx = p2[0]! - p0[0]!,
+      wy = p2[1]! - p0[1]!,
+      wz = p2[2]! - p0[2]!;
+    const nx = uy * wz - uz * wy,
+      ny = uz * wx - ux * wz,
+      nz = ux * wy - uy * wx;
+    let bestPlane = -1,
+      bestPlaneD = -1;
+    for (let i = 0; i < vertices.length; i++) {
+      if (chosen[i]) continue;
+      const d = Math.abs(
+        nx * (vertices[i]![0]! - p0[0]!) +
+          ny * (vertices[i]![1]! - p0[1]!) +
+          nz * (vertices[i]![2]! - p0[2]!)
+      );
+      if (d > bestPlaneD) {
+        bestPlaneD = d;
+        bestPlane = i;
+      }
+    }
+    if (bestPlane >= 0) take(bestPlane);
+  }
+  // Farthest-point sampling for the remaining vertex budget.
+  while (picked.length < limit) {
+    let best = -1,
+      bestD2 = -1;
+    for (let i = 0; i < vertices.length; i++) {
+      if (chosen[i]) continue;
+      const q = vertices[i]!;
+      let minD2 = Infinity;
+      for (const j of picked) {
+        const p = vertices[j]!;
+        const dx = q[0]! - p[0]!,
+          dy = q[1]! - p[1]!,
+          dz = q[2]! - p[2]!;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < minD2) minD2 = d2;
+      }
+      if (minD2 > bestD2) {
+        bestD2 = minD2;
+        best = i;
+      }
+    }
+    if (best < 0) break;
+    take(best);
+  }
+  return hullFromPoints(picked.map((i) => vertices[i]!)).vertices;
+}
+
+interface VhacdPart {
+  voxels: Int32Array;
+  min: [number, number, number];
+  max: [number, number, number];
+  voxelVolume: number;
+  hullVertices: Point[];
+  hullVolume: number;
+  concavity: number;
+  depth: number;
+  done: boolean;
+}
+
+/** Run V-HACD volumetric convex hull decomposition in normalized `[0, max]` space. */
+export function vhacdMesh(
+  points: Point[],
+  indices: number[],
+  max: Point,
+  options: VhacdOptions
+): { parts: Point[][]; measure: number } {
+  const { voxels: allVoxels, counts, widths } = voxelize(
+    points,
+    indices,
+    max,
+    options.resolution,
+    options.fillMode
+  );
+  const [nx, ny, nz] = counts;
+  const [dx, dy, dz] = widths;
+  const cellVolume = dx * dy * dz;
+  const totalCells = nx * ny * nz;
+  const cxStride = nx + 1,
+    cyStride = ny + 1;
+  const stamp = new Uint32Array(totalCells);
+  const cornerStamp = new Uint32Array((nx + 1) * (ny + 1) * (nz + 1));
+  let tag = 0;
+  let cTag = 0;
+
+  const decode = (idx: number): [number, number, number] => {
+    const i = idx % nx;
+    const rem = (idx - i) / nx;
+    const j = rem % ny;
+    const k = (rem - j) / ny;
+    return [i, j, k];
+  };
+
+  const boundsOf = (list: Int32Array): { min: [number, number, number]; max: [number, number, number] } => {
+    let minX = nx,
+      minY = ny,
+      minZ = nz;
+    let maxX = -1,
+      maxY = -1,
+      maxZ = -1;
+    for (let m = 0; m < list.length; m++) {
+      const [i, j, k] = decode(list[m]!);
+      if (i < minX) minX = i;
+      if (i > maxX) maxX = i;
+      if (j < minY) minY = j;
+      if (j > maxY) maxY = j;
+      if (k < minZ) minZ = k;
+      if (k > maxZ) maxZ = k;
+    }
+    return { min: [minX, minY, minZ], max: [maxX, maxY, maxZ] };
+  };
+
+  const hullOfVoxels = (list: Int32Array, downsample: number) => {
+    const myTag = ++tag;
+    for (let m = 0; m < list.length; m++) stamp[list[m]!] = myTag;
+    const boundaryVoxels: number[] = [];
+    const strideY = nx,
+      strideZ = nx * ny;
+    for (let m = 0; m < list.length; m++) {
+      const idx = list[m]!;
+      const [i, j, k] = decode(idx);
+      const interior =
+        i > 0 &&
+        i + 1 < nx &&
+        j > 0 &&
+        j + 1 < ny &&
+        k > 0 &&
+        k + 1 < nz &&
+        stamp[idx - 1] === myTag &&
+        stamp[idx + 1] === myTag &&
+        stamp[idx - strideY] === myTag &&
+        stamp[idx + strideY] === myTag &&
+        stamp[idx - strideZ] === myTag &&
+        stamp[idx + strideZ] === myTag;
+      if (!interior) boundaryVoxels.push(idx);
+    }
+    const step = downsample > 1 && boundaryVoxels.length > 32 ? downsample : 1;
+    const myCTag = ++cTag;
+    const pts: Point[] = [];
+    const emitVoxel = (idx: number) => {
+      const [i, j, k] = decode(idx);
+      for (let dk = 0; dk <= 1; dk++) {
+        const ck = k + dk;
+        const kOff = ck * cyStride;
+        for (let dj = 0; dj <= 1; dj++) {
+          const cj = j + dj;
+          const row = (kOff + cj) * cxStride;
+          for (let di = 0; di <= 1; di++) {
+            const ci = i + di;
+            const cIdx = row + ci;
+            if (cornerStamp[cIdx] !== myCTag) {
+              cornerStamp[cIdx] = myCTag;
+              pts.push([ci * dx, cj * dy, ck * dz]);
+            }
+          }
+        }
+      }
+    };
+    if (step === 1) {
+      for (const idx of boundaryVoxels) emitVoxel(idx);
+    } else {
+      // Keep the 6 extremal boundary voxels so downsampling never shrinks the AABB.
+      let eMinX = 0,
+        eMaxX = 0,
+        eMinY = 0,
+        eMaxY = 0,
+        eMinZ = 0,
+        eMaxZ = 0;
+      const [i0, j0, k0] = decode(boundaryVoxels[0]!);
+      let bMinX = i0,
+        bMaxX = i0,
+        bMinY = j0,
+        bMaxY = j0,
+        bMinZ = k0,
+        bMaxZ = k0;
+      for (let m = 0; m < boundaryVoxels.length; m++) {
+        const idx = boundaryVoxels[m]!;
+        const [i, j, k] = decode(idx);
+        if (i < bMinX) {
+          bMinX = i;
+          eMinX = m;
+        }
+        if (i > bMaxX) {
+          bMaxX = i;
+          eMaxX = m;
+        }
+        if (j < bMinY) {
+          bMinY = j;
+          eMinY = m;
+        }
+        if (j > bMaxY) {
+          bMaxY = j;
+          eMaxY = m;
+        }
+        if (k < bMinZ) {
+          bMinZ = k;
+          eMinZ = m;
+        }
+        if (k > bMaxZ) {
+          bMaxZ = k;
+          eMaxZ = m;
+        }
+        if (m % step === 0) emitVoxel(idx);
+      }
+      for (const e of [eMinX, eMaxX, eMinY, eMaxY, eMinZ, eMaxZ]) emitVoxel(boundaryVoxels[e]!);
+    }
+    return hullFromPoints(pts);
+  };
+
+  const splitConnected = (list: Int32Array): Int32Array[] => {
+    const myTag = ++tag;
+    for (let m = 0; m < list.length; m++) stamp[list[m]!] = myTag;
+    const seenTag = ++tag;
+    const components: Int32Array[] = [];
+    const queue = new Int32Array(list.length);
+    const strideY = nx,
+      strideZ = nx * ny;
+    for (let m = 0; m < list.length; m++) {
+      const seed = list[m]!;
+      if (stamp[seed] !== myTag) continue;
+      let head = 0,
+        tail = 0;
+      stamp[seed] = seenTag;
+      queue[tail++] = seed;
+      while (head < tail) {
+        const idx = queue[head++]!;
+        const [i, j, k] = decode(idx);
+        if (i > 0 && stamp[idx - 1] === myTag) {
+          stamp[idx - 1] = seenTag;
+          queue[tail++] = idx - 1;
+        }
+        if (i + 1 < nx && stamp[idx + 1] === myTag) {
+          stamp[idx + 1] = seenTag;
+          queue[tail++] = idx + 1;
+        }
+        if (j > 0 && stamp[idx - strideY] === myTag) {
+          stamp[idx - strideY] = seenTag;
+          queue[tail++] = idx - strideY;
+        }
+        if (j + 1 < ny && stamp[idx + strideY] === myTag) {
+          stamp[idx + strideY] = seenTag;
+          queue[tail++] = idx + strideY;
+        }
+        if (k > 0 && stamp[idx - strideZ] === myTag) {
+          stamp[idx - strideZ] = seenTag;
+          queue[tail++] = idx - strideZ;
+        }
+        if (k + 1 < nz && stamp[idx + strideZ] === myTag) {
+          stamp[idx + strideZ] = seenTag;
+          queue[tail++] = idx + strideZ;
+        }
+      }
+      components.push(queue.slice(0, tail));
+    }
+    return components;
+  };
+
+  const rootComponents = splitConnected(allVoxels);
+  const rawRootParts = rootComponents.map((comp) => {
+    const hull = hullOfVoxels(comp, 1);
+    const { min, max: bMax } = boundsOf(comp);
+    return {
+      voxels: comp,
+      min,
+      max: bMax,
+      voxelVolume: comp.length * cellVolume,
+      hullVertices: hull.vertices,
+      hullVolume: hull.volume,
+    };
+  });
+  const rootHullVolume = Math.max(
+    EPS,
+    rawRootParts.reduce((sum, p) => sum + p.hullVolume, 0)
+  );
+  const makePart = (list: Int32Array, depth: number): VhacdPart => {
+    const hull = hullOfVoxels(list, 1);
+    const { min, max: bMax } = boundsOf(list);
+    const voxelVolume = list.length * cellVolume;
+    const concavity = Math.max(0, hull.volume - voxelVolume) / rootHullVolume;
+    return {
+      voxels: list,
+      min,
+      max: bMax,
+      voxelVolume,
+      hullVertices: hull.vertices,
+      hullVolume: hull.volume,
+      concavity,
+      depth,
+      done: false,
+    };
+  };
+
+  const parts: VhacdPart[] = rawRootParts.map((p) => ({
+    ...p,
+    concavity: Math.max(0, p.hullVolume - p.voxelVolume) / rootHullVolume,
+    depth: 0,
+    done: false,
+  }));
+
+  // Hierarchical binary splitting on the most concave remaining part.
+  while (parts.length < options.maxConvexHulls) {
+    let bestIdx = -1;
+    let maxConc = options.concavity;
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i]!;
+      if (!p.done && p.depth < 24 && p.voxels.length > 1 && p.concavity > maxConc) {
+        maxConc = p.concavity;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx < 0) break;
+    const target = parts[bestIdx]!;
+    let bestAxis = -1,
+      bestCut = -1,
+      bestCost = Infinity;
+
+    for (let axis = 0; axis < 3; axis++) {
+      const lo = target.min[axis]!,
+        hi = target.max[axis]!;
+      if (lo >= hi) continue;
+      const span = hi - lo + 1;
+      const mid = lo + Math.floor(span / 2);
+      const cuts = new Set<number>();
+      for (let c = lo + 1; c <= hi; c += options.planeDownsampling) cuts.add(c);
+      cuts.add(mid);
+      const sortedCuts = [...cuts].sort((a, b) => a - b);
+      for (const cut of sortedCuts) {
+        const left: number[] = [];
+        const right: number[] = [];
+        for (let m = 0; m < target.voxels.length; m++) {
+          const idx = target.voxels[m]!;
+          const coords = decode(idx);
+          if (coords[axis]! < cut) left.push(idx);
+          else right.push(idx);
+        }
+        if (!left.length || !right.length) continue;
+        const hL = hullOfVoxels(Int32Array.from(left), options.convexHullDownsampling);
+        const hR = hullOfVoxels(Int32Array.from(right), options.convexHullDownsampling);
+        const vL = left.length * cellVolume;
+        const vR = right.length * cellVolume;
+        const concTerm = (Math.max(0, hL.volume - vL) + Math.max(0, hR.volume - vR)) / rootHullVolume;
+        const balTerm = (options.alpha * Math.abs(vL - vR)) / rootHullVolume;
+        const symTerm = (options.beta * Math.abs(cut - (lo + hi + 1) * 0.5)) / span;
+        const cost = concTerm + balTerm + symTerm;
+        if (cost < bestCost) {
+          bestCost = cost;
+          bestAxis = axis;
+          bestCut = cut;
+        }
+      }
+    }
+
+    if (bestAxis < 0) {
+      target.done = true;
+      continue;
+    }
+
+    const leftArr: number[] = [];
+    const rightArr: number[] = [];
+    for (let m = 0; m < target.voxels.length; m++) {
+      const idx = target.voxels[m]!;
+      const coords = decode(idx);
+      if (coords[bestAxis]! < bestCut) leftArr.push(idx);
+      else rightArr.push(idx);
+    }
+    const leftComps = splitConnected(Int32Array.from(leftArr));
+    const rightComps = splitConnected(Int32Array.from(rightArr));
+    const splitLists =
+      parts.length - 1 + leftComps.length + rightComps.length <= options.maxConvexHulls
+        ? [...leftComps, ...rightComps]
+        : [Int32Array.from(leftArr), Int32Array.from(rightArr)];
+    const children = splitLists.map((list) => makePart(list, target.depth + 1));
+    parts.splice(bestIdx, 1, ...children);
+  }
+
+  // Greedy convex hull merging: merge adjacent pairs whose combined concavity stays within budget,
+  // or enforce maxConvexHulls if disconnected components initially exceeded the budget.
+  const touching = (a: VhacdPart, b: VhacdPart) =>
+    a.min[0] <= b.max[0] + 1 &&
+    b.min[0] <= a.max[0] + 1 &&
+    a.min[1] <= b.max[1] + 1 &&
+    b.min[1] <= a.max[1] + 1 &&
+    a.min[2] <= b.max[2] + 1 &&
+    b.min[2] <= a.max[2] + 1;
+
+  while (parts.length > 1) {
+    const mustShrink = parts.length > options.maxConvexHulls;
+    let bestI = -1,
+      bestJ = -1;
+    let bestConc = mustShrink ? Infinity : options.concavity;
+    let bestHull: { vertices: Point[]; volume: number } | undefined;
+    for (let i = 0; i < parts.length; i++) {
+      const a = parts[i]!;
+      for (let j = i + 1; j < parts.length; j++) {
+        const b = parts[j]!;
+        if (!mustShrink && !touching(a, b)) continue;
+        const merged = hullFromPoints([...a.hullVertices, ...b.hullVertices]);
+        const conc = Math.max(0, merged.volume - (a.voxelVolume + b.voxelVolume)) / rootHullVolume;
+        if (conc <= bestConc) {
+          bestConc = conc;
+          bestI = i;
+          bestJ = j;
+          bestHull = merged;
+        }
+      }
+    }
+    if (bestI < 0 || !bestHull) break;
+    const a = parts[bestI]!,
+      b = parts[bestJ]!;
+    const mergedVoxels = new Int32Array(a.voxels.length + b.voxels.length);
+    mergedVoxels.set(a.voxels, 0);
+    mergedVoxels.set(b.voxels, a.voxels.length);
+    parts[bestI] = {
+      voxels: mergedVoxels,
+      min: [
+        Math.min(a.min[0], b.min[0]),
+        Math.min(a.min[1], b.min[1]),
+        Math.min(a.min[2], b.min[2]),
+      ],
+      max: [
+        Math.max(a.max[0], b.max[0]),
+        Math.max(a.max[1], b.max[1]),
+        Math.max(a.max[2], b.max[2]),
+      ],
+      voxelVolume: a.voxelVolume + b.voxelVolume,
+      hullVertices: bestHull.vertices,
+      hullVolume: bestHull.volume,
+      concavity: bestConc,
+      depth: Math.min(a.depth, b.depth),
+      done: true,
+    };
+    parts.splice(bestJ, 1);
+  }
+
+  const finalHulls = parts.map((p) =>
+    options.maxVerticesPerHull !== undefined
+      ? reduceHullVertices(p.hullVertices, options.maxVerticesPerHull)
+      : p.hullVertices
+  );
+  const measure = allVoxels.length * cellVolume;
+  return { parts: finalHulls, measure };
+}

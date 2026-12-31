@@ -220,6 +220,7 @@ export function wrenchRow(
     },
     impulse: 0,
     stopSpeed: Infinity,
+    stopSpeedNeg: -Infinity,
     speed: () => measure(),
     initialSpeed: () => measure(undefined, true),
     trial(amount: number) {
@@ -286,10 +287,22 @@ export function boxedChange(
   target: number,
   compliance: number,
   lower: number,
-  upper: number
+  upper: number,
+  cappedPos = false,
+  cappedNeg = false
 ): number {
   const denom = r.inverse + compliance;
   if (denom <= 1e-15) return 0;
+  if (!compliance) {
+    if (target >= r.stopSpeed) {
+      target = r.stopSpeed;
+      cappedPos = true;
+    }
+    if (target <= r.stopSpeedNeg) {
+      target = r.stopSpeedNeg;
+      cappedNeg = true;
+    }
+  }
   const current = r.speed() + compliance * r.impulse - target;
   if (Math.abs(current) < 1e-12) return 0;
   if (current > 0 && r.impulse <= lower) return 0;
@@ -345,26 +358,53 @@ export function boxedChange(
   let previous: State[] | undefined;
   for (let i = 0; i < 64; i++) {
     const res = evalRes(change);
-    if (
-      !compliance &&
-      r.minimumInverse === 0 &&
-      previous &&
-      ((current < 0 && res.value < -1e-10 && change > a && change > 0) ||
-        (current > 0 && res.value > 1e-10 && change < a && change < 0)) &&
-      r.stopped(previous, res.states)
-    ) {
-      return a;
+    if (!compliance && r.minimumInverse === 0 && previous && r.stopped(previous, res.states)) {
+      if (
+        current < 0 &&
+        res.value < -1e-10 &&
+        !Number.isFinite(r.stopSpeed) &&
+        change > a &&
+        change > 0
+      ) {
+        const reachable = res.speed;
+        if (reachable < target - 1e-10) {
+          r.stopSpeed = reachable;
+          return boxedChange(r, reachable, 0, lower, upper, true, cappedNeg);
+        }
+      }
+      if (
+        current > 0 &&
+        res.value > 1e-10 &&
+        !Number.isFinite(r.stopSpeedNeg) &&
+        change < a &&
+        change < 0
+      ) {
+        const reachable = res.speed;
+        if (reachable > target + 1e-10) {
+          r.stopSpeedNeg = reachable;
+          return boxedChange(r, reachable, 0, lower, upper, cappedPos, true);
+        }
+      }
     }
     previous = res.states;
-    if (Math.abs(res.value) < 1e-11) return change;
-    if (res.value < 0) lo = change;
-    else hi = change;
+    const capped = current < 0 ? cappedPos : cappedNeg;
+    if (!capped && Math.abs(res.value) < 1e-11) return change;
+    if (current < 0) {
+      if (res.value < (cappedPos ? -1e-12 : 0)) lo = change;
+      else hi = change;
+    } else {
+      if (res.value > (cappedNeg ? 1e-12 : 0)) hi = change;
+      else lo = change;
+    }
     if (
       Number.isFinite(lo) &&
       Number.isFinite(hi) &&
       hi - lo <= 1e-13 * Math.max(1, Math.abs(change))
-    )
+    ) {
+      if (cappedPos && current < 0) return hi;
+      if (cappedNeg && current > 0) return lo;
       return 0.5 * (lo + hi);
+    }
     const slope = (res.value - fa) / (change - a);
     a = change;
     fa = res.value;
@@ -707,6 +747,11 @@ export function solveLinkContacts(
     });
     for (let i = 0; i < iterations; i++) {
       rigidRebound?.sweep();
+      if (compiledJoints) {
+        for (const jr of compiledJoints.rows) {
+          apply(jr.row, boxedChange(jr.row, jr.target, jr.compliance, jr.lower, jr.upper));
+        }
+      }
       for (const p of rebounds)
         apply(p.normal, normalChange(p.normal, p.speed, 0, p.capped, p.minimum));
     }

@@ -22,29 +22,13 @@ import { angularAxes, axisGeometry, linearAxes } from '../joints/axes';
 import { hingeAngle, rotate, rotationError, sphereCoordinates } from '../joints/coordinates';
 import { removeJoint } from '../joints/joints';
 import { alignment } from '../joints/pin-bushing';
-import { transmissionGeometry } from '../joints/transmission';
 import { requireSlot } from '../world/handles';
 import { wrenchRow, type ContactLink, type LinkRow } from './contact';
 import type { MotionPhase } from './step';
 
 const MODES = new Map<string, JointTypeRecord>(JOINT_TYPES.map((row) => [row.name, row]));
 
-const SUPPORTED_BRIDGE_TYPES = new Set([
-  'fixed',
-  'revolute',
-  'hinge',
-  'prismatic',
-  'cylindrical',
-  'spherical',
-  'distance',
-  'rope',
-  'spring',
-  'generic',
-  'universal',
-  'motor',
-  'gear',
-  'pulley',
-]);
+const SUPPORTED_BRIDGE_TYPES = new Set(['fixed', 'hinge', 'spherical', 'distance', 'rope']);
 
 type Component = 'motor' | 'spring';
 
@@ -102,11 +86,17 @@ export function collectBridgeJoints(
     checkPorts(world.joints.torqueConverters);
     checkPorts(world.joints.shaftEngines);
     checkPorts(world.joints.shaftGearboxes);
+    for (const other of world.joints.byHandle.values()) {
+      if (other.enabled !== false && other.mimic && bridge.has(other.mimic.source)) {
+        throw new RangeError('cannot attach a mimic source joint to a mapped link');
+      }
+    }
   }
   return bridge;
 }
 
-/** Wake sleeping dynamic rigid bodies attached to mapped links via bridge joints. */
+/** Wake sleeping dynamic rigid bodies attached to mapped links via bridge joints
+ * and keep sleep timers reset on actively driven bodies. */
 export function wakeLinkJoints(
   world: World,
   links: ReadonlyMap<BodyHandle, ContactLink>,
@@ -122,7 +112,7 @@ export function wakeLinkJoints(
     ] as const) {
       if (links.has(handle)) continue;
       const slot = requireSlot(world.bodies, handle);
-      if (!BODY_TYPES[typeIndex[slot]!]!.dynamic || !fields.asleep[slot]) continue;
+      if (!BODY_TYPES[typeIndex[slot]!]!.dynamic) continue;
       const linkMoving = otherLink?.mechanism.state.velocity.some((v) => Math.abs(v) > 1e-12);
       const driven =
         !!(joint.motor && joint.motor.maxEffort > 0) ||
@@ -133,9 +123,8 @@ export function wakeLinkJoints(
         !!joint.rotationSpring?.hertz ||
         !!joint.linearDrive ||
         !!joint.angularDrive ||
-        joint.type === 'spring' ||
         !!(joint.axisControls && Object.values(joint.axisControls).some((c) => c.motor?.maxEffort));
-      if (linkMoving || driven) wakeSlot(world, slot);
+      if (driven || (fields.asleep[slot] && linkMoving)) wakeSlot(world, slot);
     }
   }
 }
@@ -317,29 +306,76 @@ export function compileBridgeJoints(
       }
     };
 
+    const pushBudgeted = (
+      items: {
+        readonly row: LinkRow;
+        readonly target: number;
+        readonly compliance: number;
+      }[],
+      cap: number,
+      isAngular: boolean,
+      component: Component
+    ) => {
+      if (!items.length) return;
+      if (!Number.isFinite(cap)) {
+        for (const item of items) {
+          push(item.row, item.target, item.compliance, -Infinity, Infinity, isAngular, component);
+        }
+        return;
+      }
+      const requests = items.map((item) => {
+        const denom = item.row.inverse + item.compliance;
+        return denom > 1e-15 ? Math.abs((item.target - item.row.speed()) / denom) : 0;
+      });
+      const total = Math.hypot(...requests);
+      items.forEach((item, i) => {
+        const bound = cap * (total > 0 ? requests[i]! / total : 1 / Math.sqrt(items.length));
+        push(item.row, item.target, item.compliance, -bound, bound, isAngular, component);
+      });
+    };
+
     const pushFrame = (angular: boolean, locked: boolean) => {
       const spring = angular ? (joint.angularSpring ?? joint.rotationSpring) : joint.linearSpring;
       const drive = angular ? joint.angularDrive : joint.linearDrive;
       if (!locked && !spring && !drive) return;
-      const error =
-        !spring && !locked
-          ? [0, 0, 0]
-          : angular
-            ? rotationVector(rotationError(joint, poseA, poseB, joint.rotationSpring?.target))
-            : sub(pB, pA);
+      let error: number[];
+      if (!spring && !locked) {
+        error = [0, 0, 0];
+      } else if (angular) {
+        const qErr = rotationError(joint, poseA, poseB, joint.rotationSpring?.target);
+        const vec = rotationVector(qErr);
+        if (spring === joint.rotationSpring && spring?.hertz) {
+          const size = length(vec);
+          const factor = size > 1e-12 ? (2 * Math.atan2(size / 2, Math.abs(qErr[0]!))) / size : 1;
+          error = scale(vec, factor);
+        } else {
+          error = vec;
+        }
+      } else {
+        error = sub(pB, pA);
+      }
       const axisIndices = world.dims === 2 ? (angular ? [2] : [0, 1]) : [0, 1, 2];
+      const springItems: {
+        readonly row: LinkRow;
+        readonly target: number;
+        readonly compliance: number;
+      }[] = [];
+      const driveItems: {
+        readonly row: LinkRow;
+        readonly target: number;
+        readonly compliance: number;
+      }[] = [];
       for (const k of axisIndices) {
         const axis = AXES[k]!;
         if (spring?.hertz) {
-          const cap = 'cap' in spring && spring.cap !== undefined ? dt * spring.cap : Infinity;
-          pushFrequency(
-            spring,
-            error[k]!,
-            angular ? makeAngular(axis) : makeLinear(axis),
-            angular,
-            -cap,
-            cap
-          );
+          const row = angular ? makeAngular(axis) : makeLinear(axis);
+          if (row.inverse > 1e-15) {
+            const { gain, bias } = frequencyGains(spring, dt);
+            const compliance = row.inverse / gain;
+            if (Number.isFinite(compliance)) {
+              springItems.push({ row, target: (-bias * error[k]!) / dt, compliance });
+            }
+          }
         } else if (locked) {
           const target = (-correction * error[k]!) / dt;
           push(
@@ -352,17 +388,18 @@ export function compileBridgeJoints(
           );
         }
         if (drive) {
-          const cap = dt * drive.cap;
-          push(
-            angular ? makeAngular(axis) : makeLinear(axis),
-            drive.velocity[k]!,
-            0,
-            -cap,
-            cap,
-            angular,
-            'motor'
-          );
+          const row = angular ? makeAngular(axis) : makeLinear(axis);
+          if (row.inverse > 1e-15) {
+            driveItems.push({ row, target: drive.velocity[k]!, compliance: 0 });
+          }
         }
+      }
+      if (springItems.length && spring) {
+        const cap = 'cap' in spring && spring.cap !== undefined ? dt * spring.cap : Infinity;
+        pushBudgeted(springItems, cap, angular, 'spring');
+      }
+      if (driveItems.length && drive) {
+        pushBudgeted(driveItems, dt * drive.cap, angular, 'motor');
       }
     };
 
@@ -425,32 +462,22 @@ export function compileBridgeJoints(
       }
     };
 
-    // Linear rows
+    // Linear rows (fixed/hinge/spherical locked, distance, rope)
     if (modes.linear === 'locked') {
       pushFrame(false, true);
-    } else if (modes.linear === 'motor') {
-      pushFrame(false, false);
-    } else if (
-      modes.linear === 'distance' ||
-      modes.linear === 'rope' ||
-      modes.linear === 'spring'
-    ) {
+    } else if (modes.linear === 'distance' || modes.linear === 'rope') {
       const offset = sub(pB, pA);
       const dist = length(offset);
       const driven = joint.motor || joint.servo || joint.axisSpring || joint.limits;
-      if (modes.linear === 'distance' && !driven && joint.restLength === 0) {
+      const elastic = modes.linear === 'rope' && joint.stiffness > 0;
+      if (!driven && !elastic && joint.restLength === 0) {
         pushFrame(false, true);
       } else {
         const normal = unit(offset) ?? [1, 0, 0];
         const makeRadial = () => makeLinear(normal);
-        if (modes.linear === 'spring') {
-          const row = makeRadial();
-          if (row.inverse > 1e-15) {
-            pushSuspension(joint.stiffness, joint.damping, joint.restLength, dist, row, false);
-          }
-        } else if (modes.linear === 'rope') {
+        if (modes.linear === 'rope') {
           const gap = joint.restLength - dist;
-          if (joint.stiffness > 0) {
+          if (elastic) {
             const row = makeRadial();
             const gain = joint.damping + dt * joint.stiffness;
             if (gain > 0 && row.inverse > 1e-15) {
@@ -469,38 +496,11 @@ export function compileBridgeJoints(
           push(makeRadial(), (correction * gap) / dt, 0, -Infinity, Infinity, false);
         }
       }
-    } else if (modes.linear === 'slider') {
-      const axis = rotate(poseA.rotation, joint.localAxisA);
-      const delta = sub(pB, pA);
-      for (const t of tangents(axis)) {
-        if (world.dims === 2 && Math.abs(t[2]!) > 0.5) continue;
-        push(makePoint(t, pB), (-correction * dot(delta, t)) / dt, 0, -Infinity, Infinity, false);
-      }
-      pushCoordinate(dot(axis, delta), () => makePoint(axis, pB), false);
-    } else if (modes.linear === 'generic') {
-      pushGenericAxes(false);
-    } else if (modes.linear === 'transmission') {
-      const geom = transmissionGeometry(joint, poseA, poseB);
-      if (geom) {
-        const row = wrenchRow(
-          world,
-          links,
-          joint.bodyA,
-          joint.bodyB,
-          geom.direction,
-          cross(sub(geom.pointA, poseA.position), geom.direction),
-          cross(sub(geom.pointB, poseB.position), geom.direction),
-          bodies
-        );
-        push(row, 0, 0, -Infinity, Infinity, false);
-      }
     }
 
-    // Angular rows
+    // Angular rows (fixed, hinge, spherical)
     if (modes.angular === 'locked') {
       pushFrame(true, true);
-    } else if (modes.angular === 'motor') {
-      pushFrame(true, false);
     } else if (modes.angular === 'hinge') {
       const axisA = rotate(poseA.rotation, joint.localAxisA);
       const axisB = rotate(poseB.rotation, joint.localAxisB);
@@ -520,19 +520,6 @@ export function compileBridgeJoints(
             : 0;
         pushCoordinate(angle, () => makeAngular(axisA), true);
       }
-    } else if (modes.angular === 'universal') {
-      const u = rotate(poseA.rotation, joint.localAxisA);
-      const v = rotate(poseB.rotation, joint.localAxisB);
-      const d = cross(u, v);
-      const err = Math.atan2(dot(u, v), length(d));
-      push(
-        makeAngular(unit(d, 1e-10) ?? tangents(u)[0]!),
-        (correction * err) / dt,
-        0,
-        -Infinity,
-        Infinity,
-        true
-      );
     } else if (modes.angular === 'spherical') {
       pushFrame(true, false);
       if (joint.axisControls) pushGenericAxes(true);
@@ -564,8 +551,6 @@ export function compileBridgeJoints(
           );
         }
       }
-    } else if (modes.angular === 'generic') {
-      pushGenericAxes(true);
     }
 
     entries.push({ handle, joint, rows: jointRows, poseB });

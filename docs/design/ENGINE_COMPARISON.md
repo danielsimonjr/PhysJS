@@ -748,6 +748,7 @@ Use `bun install --frozen-lockfile`, `bun run build`, `bun run typecheck`, `bun 
 | Hertzian, cohesive, polydisperse DEM and rigid coupling | [Granular particles](CONTINUUM.md) | [Hertz, cohesion, rolling resistance and rigid coupling](../../functions/tests/granular.test.ts) |
 | Full symmetric 3x3 and singular inertia tensors | [Body controls](MOTION.md#body-controls) | [Full 3x3, singular and spin-only inertia](../../functions/tests/live-inertia-tensor.test.ts) |
 | Chrono::Vehicle 10 JSON template importer | [Vehicle models](VEHICLE.md) | [Chrono vehicle JSON templates](../../functions/tests/chrono-vehicle.test.ts) |
+| ROS 2 service hosting and std_srvs codecs | [Hosting services](ROS2.md#hosting-services) | [Service host loopback and Jazzy CDR codecs](../../functions/tests/ros2-service-host.test.ts) |
 | ANCF cable torsion (7-DOF twist) | [ANCF cables](ANCF_CABLES.md) | [ANCF cable torsion, modes, SDIRK2 energy and ecosystem](../../functions/tests/ancf-cable-torsion.test.ts) |
 | Diagnostics and deterministic restart | [Replay](DIAGNOSTICS.md) | [Playback](../../functions/tests/diagnostics.test.ts), [backend checks](../../functions/tests/wasm.test.ts) |
 

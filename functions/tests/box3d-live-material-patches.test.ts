@@ -142,8 +142,8 @@ describe('Live Box3D userMaterialId, custom mixing callbacks and rounded hull pa
       density: 1,
     });
 
-    // RoundedConvexPolyhedron resting on a 2-triangle mesh at y=0.
-    const meshBody = addBody(world, { type: 'static', position: [3, 0, 0] });
+    // RoundedConvexPolyhedron resting on a 2-triangle mesh at y=0 (separate from floor).
+    const meshBody = addBody(world, { type: 'static', position: [10, 0, 0] });
     const meshTris: ColliderHandle[] = [
       addCollider(world, meshBody, {
         shape: {
@@ -168,7 +168,7 @@ describe('Live Box3D userMaterialId, custom mixing callbacks and rounded hull pa
         density: 1,
       }),
     ];
-    const rpoly = addBody(world, { type: 'dynamic', position: [3, 0.5, 0] });
+    const rpoly = addBody(world, { type: 'dynamic', position: [10, 0.5, 0] });
     const rpolyCol = addCollider(world, rpoly, {
       shape: {
         type: 'roundedConvexPolyhedron',

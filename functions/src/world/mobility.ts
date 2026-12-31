@@ -12,7 +12,7 @@ import {
 import { resetBroadphaseTree } from '../collision/broadphase';
 import { resolveSolverOptions } from './create-world';
 import { emit } from './events';
-import { getBodyType, refreshDerived, writeMassProperties } from './bodies';
+import { getBodyType, refreshDerived, setRawInertia, writeMassProperties } from './bodies';
 import { clearBodyImpulses, recomputeMass, reframeBodyForMass } from './colliders';
 import { readManualMass, resolveInertia, type SingularInertiaPolicy } from './inertia';
 import { packHandle, requireSlot } from './handles';
@@ -29,7 +29,21 @@ export interface AxisLocks {
   readonly rotation?: boolean | readonly boolean[];
 }
 
+/** Options for {@link setAxisLocks}. */
+export interface SetAxisLocksOptions {
+  /** Allow storing locks on static or kinematic bodies (applied when retyped to dynamic). Default false. */
+  readonly allowPrescribed?: boolean;
+}
+
+/** Options for {@link setBodyType}. */
+export interface SetBodyTypeOptions {
+  /** Preserve existing motion locks across body type transitions instead of clearing them. Default false. */
+  readonly preserveLocks?: boolean;
+}
+
 const lockKeys = new Set(['translation', 'rotation']);
+const setAxisLocksOptionKeys = new Set(['allowPrescribed']);
+const setBodyTypeOptionKeys = new Set(['preserveLocks']);
 
 function flags(input: unknown, length: number): boolean[] {
   if (!Array.isArray(input) || input.length !== length)
@@ -40,8 +54,24 @@ function flags(input: unknown, length: number): boolean[] {
 }
 
 /** Replace the body's world-axis locks, clearing omitted axes. */
-export function setAxisLocks(world: World, body: BodyHandle, locks: AxisLocks): void {
-  if (getBodyType(world, body) !== 'dynamic') throw new RangeError('expected dynamic body');
+export function setAxisLocks(
+  world: World,
+  body: BodyHandle,
+  locks: AxisLocks,
+  options?: SetAxisLocksOptions
+): void {
+  let allowPrescribed = false;
+  if (options !== undefined) {
+    requireRecord('axis lock options', options);
+    rejectUnknownKeys('axis lock options', options, setAxisLocksOptionKeys);
+    if (options.allowPrescribed !== undefined) {
+      if (typeof options.allowPrescribed !== 'boolean')
+        throw new TypeError('allowPrescribed must be boolean');
+      allowPrescribed = options.allowPrescribed;
+    }
+  }
+  if (!allowPrescribed && getBodyType(world, body) !== 'dynamic')
+    throw new RangeError('expected dynamic body');
   installAxisLocks(world, body, locks);
 }
 
@@ -135,7 +165,22 @@ export function sleepBody(world: World, body: BodyHandle): void {
 }
 
 /** Change the motion model. Returning to dynamic derives fresh mass from the current shapes. */
-export function setBodyType(world: World, body: BodyHandle, type: BodyTypeName): void {
+export function setBodyType(
+  world: World,
+  body: BodyHandle,
+  type: BodyTypeName,
+  options?: SetBodyTypeOptions
+): void {
+  let preserveLocks = false;
+  if (options !== undefined) {
+    requireRecord('body type options', options);
+    rejectUnknownKeys('body type options', options, setBodyTypeOptionKeys);
+    if (options.preserveLocks !== undefined) {
+      if (typeof options.preserveLocks !== 'boolean')
+        throw new TypeError('preserveLocks must be boolean');
+      preserveLocks = options.preserveLocks;
+    }
+  }
   const slot = requireSlot(world.bodies, body);
   const index = BODY_TYPES.findIndex((r) => r.name === type);
   if (index < 0) throw new RangeError('unknown body type');
@@ -156,8 +201,13 @@ export function setBodyType(world: World, body: BodyHandle, type: BodyTypeName):
     typeIndex[slot] = before;
     throw error;
   }
+  setRawInertia(world, body, undefined);
   clearBodyImpulses(world, body);
-  world.locks?.delete(body);
+  if (preserveLocks) {
+    if (type === 'dynamic') constrainVelocity(world, body);
+  } else {
+    world.locks?.delete(body);
+  }
   world.targets?.delete(body);
   const history = world.bodies.targetMotion;
   if (history?.delete(body) && !history.size) delete world.bodies.targetMotion;
@@ -236,6 +286,7 @@ export function setMassProperties(
 
   commitFrame?.();
   writeMassProperties(world, slot, storedMass, resolved.inertia);
+  setRawInertia(world, body, resolved.rawTensor);
   refreshDerived(world, slot);
   clearBodyImpulses(world, body);
   wakeSlot(world, slot);

@@ -335,9 +335,11 @@ export { principalCompound, type PrincipalCompound } from './world/colliders';
 export {
   getAxisLocks,
   setAxisLocks,
+  type SetAxisLocksOptions,
   setMassProperties,
   type MassPropertiesOptions,
   setBodyType,
+  type SetBodyTypeOptions,
   sleepBody,
   getGravity,
   setGravity,

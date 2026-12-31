@@ -145,6 +145,54 @@ describe('GNSS satellite signals and WLS navigation fix', () => {
     expect(underdetermined.gdop).toBe(Infinity);
   });
 
+  it('returns an invalid fix for singular or ill-conditioned geometry', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, { type: 'static', position: [0, 0, 0] });
+    const constellation = createWalkerConstellation();
+    const full = readGnssSignal(world, { body }, MADISON, { constellation });
+    const top = full.observations
+      .filter((o) => o.used)
+      .sort((a, b) => b.elevationDeg - a.elevationDeg)
+      .slice(0, 4)
+      .map((o) => constellation.find((sv) => sv.prn === o.prn)!);
+    const [a, b, c, d] = top as [
+      SatelliteEphemeris,
+      SatelliteEphemeris,
+      SatelliteEphemeris,
+      SatelliteEphemeris,
+    ];
+    const copy = (sv: SatelliteEphemeris, prn: number, offsetRad = 0): SatelliteEphemeris => ({
+      ...sv,
+      prn,
+      meanAnomaly0Rad: sv.meanAnomaly0Rad + offsetRad,
+    });
+    const read = (sats: SatelliteEphemeris[]) =>
+      readGnssSignal(world, { body }, MADISON, { constellation: sats });
+
+    const singular = [
+      // rank 1: one line of sight four times
+      [a, copy(a, 101), copy(a, 102), copy(a, 103)],
+      // rank 2: two lines of sight
+      [a, b, copy(a, 101), copy(b, 102)],
+      // rank 3: three lines of sight
+      [a, b, c, copy(c, 101)],
+    ];
+    // Fourth satellite about 3 m from the third: full rank on paper only.
+    const illConditioned = [a, b, c, copy(c, 101, 1e-7)];
+    for (const sats of [...singular, illConditioned]) {
+      const sample = read(sats);
+      expect(sample.satellitesUsed).toBe(4);
+      expect(sample.fixValid).toBe(false);
+      expect(Number.isNaN(sample.latitude)).toBe(true);
+      expect(sample.gdop).toBe(Infinity);
+    }
+
+    const wellConditioned = read([a, b, c, d]);
+    expect(wellConditioned.fixValid).toBe(true);
+    expect(wellConditioned.gdop).toBeGreaterThan(1);
+    expect(Number.isFinite(wellConditioned.gdop)).toBe(true);
+  });
+
   it('models elevation-monotonic ionospheric and tropospheric delays and broadcast correction', () => {
     const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
     const body = addBody(world, { type: 'static', position: [0, 0, 0] });

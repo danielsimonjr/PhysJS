@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1205
+  totalFiles: 1209
   totalModules: 5
-  totalExports: 4850
+  totalExports: 4867
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -1657,6 +1657,10 @@ modules:
             - contactFaces
             - acceptSurfaceContact
           typeOnly: false
+        - file: functions/src/collision/triangle-edges.ts
+          imports:
+            - TriangleEdgePass
+          typeOnly: true
       exports:
         - SweepCallbacks
         - deferredSweeps
@@ -4058,7 +4062,6 @@ modules:
             - ColliderHandle
             - BodyHandle
             - ColliderRecord
-            - GroupMask
             - InteractionGroups
             - World
           typeOnly: false
@@ -4067,6 +4070,11 @@ modules:
             - createDynamicTree
             - aabbOverlap
             - DynamicTree
+          typeOnly: false
+        - file: functions/src/collision/group-masks.ts
+          imports:
+            - FULL_MASK
+            - groupsEqual
           typeOnly: false
         - file: functions/src/collision/interaction.ts
           imports:
@@ -4112,8 +4120,8 @@ modules:
           typeOnly: false
       exports:
         - aabbOverlap
-        - treeMask
         - groupsEqual
+        - treeMask
         - groupsMatch
         - poseAabb
         - colliderAabb
@@ -4352,7 +4360,12 @@ modules:
           imports:
             - contactFaces
             - acceptSurfaceContact
+            - resolveSurfaceContact
           typeOnly: false
+        - file: functions/src/collision/triangle-edges.ts
+          imports:
+            - TriangleEdgePass
+          typeOnly: true
         - file: functions/src/collision/vector.ts
           imports:
             - neg
@@ -4375,6 +4388,7 @@ modules:
         - file: functions/src/collision/narrowphase.ts
           imports:
             - manifoldPoints
+            - projectedTriangleManifold
             - proximity
             - witnessPoint
           typeOnly: false
@@ -4591,6 +4605,18 @@ modules:
         - GjkSampling
         - gjk
         - epa
+    functions/src/collision/group-masks.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - GroupMask
+            - InteractionGroups
+          typeOnly: true
+      exports:
+        - FULL_MASK
+        - groupsEqual
     functions/src/collision/half-space.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -4878,6 +4904,7 @@ modules:
         - clip
         - witnessPoint
         - manifoldPoints
+        - projectedTriangleManifold
     functions/src/collision/offset-ray.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -5243,6 +5270,12 @@ modules:
           imports:
             - acceptChainContact
             - acceptChainRay
+          typeOnly: false
+        - file: functions/src/collision/triangle-edges.ts
+          imports:
+            - acceptTriangleRay
+            - resolveTriangleContact
+            - TriangleEdgePass
           typeOnly: false
         - file: functions/src/collision/sweep.ts
           imports:
@@ -6208,6 +6241,15 @@ modules:
             - VoxelPoseAtImpact
             - VoxelSurfaces
           typeOnly: false
+        - file: functions/src/collision/triangle-edges.ts
+          imports:
+            - acceptTriangleSensor
+            - resolveTriangleContact
+            - triangleFaces
+            - TriangleContactDecision
+            - TriangleEdgePass
+            - TriangleSurfaceRecord
+          typeOnly: false
         - file: core/src/index.ts
           imports:
             - ColliderRecord
@@ -6236,7 +6278,9 @@ modules:
             - neg
           typeOnly: false
       exports:
+        - ContactSurfaceRecord
         - contactFaces
+        - resolveSurfaceContact
         - acceptSurfaceContact
     functions/src/collision/surface-kernels.ts:
       externalDependencies:
@@ -6355,6 +6399,7 @@ modules:
       exports:
         - SurfaceOptions
         - ChainOptions
+        - TriangleMeshOptions
         - TerrainMaterial
         - HeightfieldOptions
         - Heightfield2dOptions
@@ -6366,6 +6411,62 @@ modules:
         - TriangleMeshBinding
         - addTriangleMesh
         - setTriangleMeshVertices
+    functions/src/collision/triangle-edges.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - COLLISION_DEFAULTS
+            - BodyHandle
+            - ColliderHandle
+            - ColliderRecord
+            - NumericInput
+            - TriangleShape
+            - World
+          typeOnly: false
+        - file: functions/src/collision/group-masks.ts
+          imports:
+            - groupsEqual
+          typeOnly: false
+        - file: functions/src/collision/narrowphase.ts
+          imports:
+            - Proximity
+          typeOnly: true
+        - file: functions/src/collision/pose.ts
+          imports:
+            - directionToLocal
+            - directionToWorld
+            - makePose
+            - pointToLocal
+            - pointToWorld
+          typeOnly: false
+        - file: functions/src/collision/proxy.ts
+          imports:
+            - Proxy
+          typeOnly: true
+        - file: functions/src/collision/vector.ts
+          imports:
+            - cross
+            - dot
+            - length
+            - neg
+            - sub
+            - unit
+            - Vec
+          typeOnly: false
+      exports:
+        - TriangleBlockedEdge
+        - TriangleEdgeNeighbor
+        - TriangleEdgeData
+        - TriangleSurfaceRecord
+        - TriangleContactDecision
+        - TriangleEdgePass
+        - invalidateTriangleEdges
+        - triangleFaces
+        - acceptTriangleRay
+        - acceptTriangleSensor
+        - resolveTriangleContact
     functions/src/collision/vector.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -14123,6 +14224,10 @@ modules:
             - contactFaces
             - acceptSurfaceContact
           typeOnly: false
+        - file: functions/src/collision/triangle-edges.ts
+          imports:
+            - TriangleEdgePass
+          typeOnly: true
         - file: functions/src/collision/vector.ts
           imports:
             - add
@@ -20127,6 +20232,7 @@ modules:
             - SurfaceOptions
             - TerrainMaterial
             - TriangleMeshBinding
+            - TriangleMeshOptions
             - addTriangleMesh
             - chain2d
             - heightfield
@@ -29345,6 +29451,11 @@ modules:
           imports:
             - isHalfSpace
           typeOnly: false
+        - file: functions/src/collision/triangle-edges.ts
+          imports:
+            - invalidateTriangleEdges
+            - TriangleEdgePass
+          typeOnly: false
         - file: functions/src/collision/query-bvh.ts
           imports:
             - markQueryBodyDirty
@@ -29587,6 +29698,10 @@ modules:
             - contactFaces
             - acceptSurfaceContact
           typeOnly: false
+        - file: functions/src/collision/triangle-edges.ts
+          imports:
+            - TriangleEdgePass
+          typeOnly: true
         - file: functions/src/collision/skin.ts
           imports:
             - contactPadding
@@ -43523,6 +43638,61 @@ modules:
             - uptMechanics
           typeOnly: false
       exports: []
+    functions/tests/terrain-internal-edges.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addColliders
+            - addTriangleMesh
+            - checksum
+            - collideMover
+            - createParallelStepper
+            - createScenario
+            - createWasmStepper
+            - createWorld
+            - drainEvents
+            - findContacts
+            - getCollider
+            - getLinearVelocity
+            - getPosition
+            - heightfield
+            - loadScenario
+            - moveCharacter
+            - overlap
+            - raycast
+            - removeCollider
+            - restore
+            - runPhysicsJob
+            - serializeScenario
+            - setActiveEvents
+            - setBodySolverOptions
+            - setColliderEnabled
+            - setColliderEventThresholds
+            - setCollisionGroups
+            - setSensor
+            - setTriangleMeshVertices
+            - shapeCast
+            - snapshot
+            - step
+            - stepContinuous
+            - triangleMesh
+            - SolverWorker
+            - World
+          typeOnly: false
+        - file: functions/src/collision/contacts.ts
+          imports:
+            - planContacts
+          typeOnly: false
+        - file: functions/src/collision/surface-contact.ts
+          imports:
+            - contactFaces
+          typeOnly: false
+      exports: []
     functions/tests/terrain.test.ts:
       externalDependencies:
         - bun:test
@@ -44597,6 +44767,30 @@ modules:
             - loadContinuum
             - serializeContinuum
             - TriangleShellOptions
+          typeOnly: false
+      exports: []
+    functions/tests/triangle-edge-cache-regression.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addColliders
+            - addHeightfield
+            - createWorld
+            - findContacts
+            - getCollider
+            - getHeightfieldColliders
+            - heightfield
+            - replayBoxCommands
+            - setCollisionGroups
+            - setHeightfieldHeights
+            - setHeightfieldHoles
+            - BodyHandle
+            - World
           typeOnly: false
       exports: []
     functions/tests/triangle-load-chrono.test.ts:
@@ -48910,38 +49104,38 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1205
-  totalSourceFiles: 1205
+  totalTypeScriptFiles: 1209
+  totalSourceFiles: 1209
   totalModules: 5
-  totalLinesOfCode: 295234
-  totalExports: 4850
+  totalLinesOfCode: 296971
+  totalExports: 4867
   entryRoots: 2
-  reachableFiles: 486
+  reachableFiles: 488
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
   runtimeCircularDeps: 4090
   typeOnlyCircularDeps: 898
-  totalTypeOnlyImports: 792
+  totalTypeOnlyImports: 799
   noImporterFileCount: 6
-  unusedExportsCount: 21
+  unusedExportsCount: 25
   circularDepsTruncated: true
   runtimeCyclicComponents: 5
   typeOnlyCyclicComponents: 21
   runtimeFilesInCycles: 49
   typeOnlyFilesInCycles: 284
   totalClasses: 33
-  totalInterfaces: 1050
-  totalFunctions: 2200
+  totalInterfaces: 1054
+  totalFunctions: 2207
   totalTypeGuards: 20
   totalEnums: 0
-  totalConstants: 160
+  totalConstants: 161
   totalReExports: 1250
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 486
+  reachableCount: 488
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs

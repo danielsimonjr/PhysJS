@@ -357,4 +357,87 @@ describe('Chrono mechanical joints (screw, rackPinion, planar, pointOnLine, poin
     expect(checksum(clone)).toBe(checksum(world));
     expect(getCylindricalState(world, cyl).angle).toBeLessThan(2.5 * Math.PI);
   });
+
+  it('preserves rackPinion coupling when the mounting chassis rolls out of plane', () => {
+    function run(chassisRollRate: number) {
+      const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+      const ground = addBody(world, { type: 'static' });
+      const chassis = addBody(world, {
+        type: 'dynamic',
+        mass: 10,
+        inertia: [10, 10, 10],
+        angularVelocity: [chassisRollRate, 0, 0],
+      });
+      const pinion = addBody(world, {
+        type: 'dynamic',
+        mass: 1,
+        inertia: [1, 1, 0.5],
+        angularVelocity: [chassisRollRate, 0, 0],
+      });
+      const rack = addBody(world, {
+        type: 'dynamic',
+        mass: 4,
+        inertia: [2, 2, 2],
+        angularVelocity: [chassisRollRate, 0, 0],
+      });
+      addJoint(world, {
+        type: 'hinge',
+        bodyA: ground,
+        bodyB: chassis,
+        anchorA: [0, 0, 0],
+        axis: [1, 0, 0],
+      });
+      addJoint(world, {
+        type: 'hinge',
+        bodyA: chassis,
+        bodyB: pinion,
+        anchorA: [0, 0, 0],
+        axis: [0, 0, 1],
+      });
+      addJoint(world, {
+        type: 'prismatic',
+        bodyA: chassis,
+        bodyB: rack,
+        anchorA: [0, 0, 0],
+        axis: [1, 0, 0],
+      });
+      const rp = addJoint(world, {
+        type: 'rackPinion',
+        bodyA: pinion,
+        bodyB: rack,
+        anchorA: [0, 0, 0],
+        anchorB: [0, 0, 0],
+        axis: [0, 0, 1],
+        rackAxis: [1, 0, 0],
+        pitchRadius: 0.25,
+      });
+
+      const dt = 1 / 240;
+      let definedSteps = 0;
+      for (let i = 0; i < 240; i++) {
+        // Drive pinion around its current world spin axis (chassis local +Z).
+        const q = getRotation(world, pinion);
+        const ax = [
+          2 * (q[1]! * q[3]! + q[0]! * q[2]!),
+          2 * (q[2]! * q[3]! - q[0]! * q[1]!),
+          1 - 2 * (q[1]! * q[1]! + q[2]! * q[2]!),
+        ];
+        applyTorque(world, pinion, [6 * ax[0]!, 6 * ax[1]!, 6 * ax[2]!]);
+        step(world, dt);
+        if (getTransmissionState(world, rp) !== undefined) definedSteps++;
+      }
+      return {
+        definedSteps,
+        rackX: getPosition(world, rack)[0]!,
+        pinionW: getAngularVelocity(world, pinion),
+      };
+    }
+
+    const still = run(0);
+    const rolling = run(1);
+    expect(still.definedSteps).toBe(240);
+    expect(rolling.definedSteps).toBe(240);
+    expect(Math.abs(rolling.rackX)).toBeGreaterThan(0.5);
+    expect(rolling.rackX).toBeCloseTo(still.rackX, 2);
+  });
 });

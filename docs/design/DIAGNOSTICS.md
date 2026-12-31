@@ -66,7 +66,7 @@ const { vertices, colors } = debugRender(world, {
 const segmentCount = vertices.length / (2 * world.dims);
 ```
 
-Two consecutive vertices form a line segment. A vertex has XY or XYZ coordinates in metres and four corresponding RGBA values with alpha 1. The frame starts with half-metre body axes at the centre of mass, followed by collider outlines and three lines per joint from the authored origin through the two anchors to the other origin. Sleeping objects appear dimmer and disabled ones appear grey.
+Two consecutive vertices form a line segment. A vertex has XY or XYZ coordinates in metres and four corresponding RGBA values with alpha 1. By default (`DebugRenderMode.DEFAULT`), the frame starts with half-metre body axes at the centre of mass (`RIGID_BODY_AXES`), followed by collider outlines (`COLLIDER_SHAPES`) and three lines per joint (`JOINTS`) from the authored origin through the two anchors to the other origin. Pass `mode` with `DebugRenderMode` bitmask flags to toggle individual layers or add world bounding boxes (`COLLIDER_AABBS`, skipping unbounded half-spaces) and contact normals/penetrations (`CONTACTS`). Sleeping objects appear dimmer and disabled ones appear grey.
 
 The filter accepts the same flags, groups, body types, exclusions and predicate as [scene queries](QUERY_INDEX.md). It evaluates each eligible collider once. Use a pure predicate. A rejected shape hides its own outline, its body's axes and any joint attached to that body. Other accepted shapes remain visible. Bodies with no colliders retain their axes unless explicitly excluded by handle.
 

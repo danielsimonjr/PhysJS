@@ -92,7 +92,8 @@ export function queueContactReports(world: World, points: readonly ReportPoint[]
     const { colliderA, colliderB, bodyA, bodyB, normal } = contact;
     const a = world.colliders.byHandle.get(colliderA)!;
     const b = world.colliders.byHandle.get(colliderB)!;
-    const speed = Math.min(a.hitSpeedThreshold ?? Infinity, b.hitSpeedThreshold ?? Infinity);
+    const worldHit = world.solver.options?.hitSpeedThreshold ?? Infinity;
+    const speed = Math.min(a.hitSpeedThreshold ?? worldHit, b.hitSpeedThreshold ?? worldHit);
     const threshold = Math.min(forceThreshold(a), forceThreshold(b));
     const count = contact.points.length;
     if (speed === Infinity && threshold === Infinity) {

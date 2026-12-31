@@ -1185,6 +1185,8 @@ export interface Box3DContactOptions {
   readonly dampingRatio?: number;
   /** Maximum overlap recovery speed in m/s. Default 3. */
   readonly maxSpeed?: number;
+  /** Optional linear speed cap applied after each substep, m/s. */
+  readonly maxLinearSpeed?: number;
 }
 
 /** Create step hooks for Box3D-style hull and terrain contact patches.
@@ -1194,6 +1196,11 @@ export function box3DContactHooks(world: World, options: Box3DContactOptions = {
     throw new RangeError('expected a 3D sequential contact solver');
   if (options.orderedJoints !== undefined && typeof options.orderedJoints !== 'boolean')
     throw new TypeError('expected a boolean joint ordering setting');
+  if (
+    options.maxLinearSpeed !== undefined &&
+    !(Number.isFinite(options.maxLinearSpeed) && options.maxLinearSpeed > 0)
+  )
+    throw new RangeError('invalid maximum linear speed');
   const contactResponse = {
     ...(options.orderedJoints && { [ordered]: options.substeps ?? 1 }),
     [spatial]: options.substeps ?? 1,
@@ -1235,6 +1242,7 @@ export function box3DContactHooks(world: World, options: Box3DContactOptions = {
   const parts = new Map(meshes.map((list, i) => [BigInt(i), list]));
   return {
     contactResponse,
+    ...(options.maxLinearSpeed !== undefined && { maxLinearSpeed: options.maxLinearSpeed }),
     ...(options.orderedJoints && {
       [allocatedContacts]: (current: World) => orderedContacts(current, parts),
     }),

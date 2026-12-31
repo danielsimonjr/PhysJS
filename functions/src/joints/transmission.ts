@@ -20,17 +20,22 @@ interface Frame {
 
 /** Tangency points and the common direction of positive line speed.
  * A collapsed or misaligned pair has no well-defined contact line. */
-export function transmissionGeometry(joint: ShaftMount, a: Frame, b: Frame) {
+export function transmissionGeometry(joint: ShaftMount, a: Frame, b: Frame, strict = false) {
   const drive = joint.transmission!;
   const axis = rotate(a.rotation, joint.localAxisA);
   const other = rotate(b.rotation, joint.localAxisB);
   const centerA = add(a.position, rotate(a.rotation, joint.localAnchorA));
   const centerB = add(b.position, rotate(b.rotation, joint.localAnchorB));
   if (drive.kind === 'rackPinion') {
-    if (Math.abs(dot(axis, other)) > 1e-6) return;
-    // Pinion spin +omega around `axis` drives the rack at +R * omega along `other`.
-    const pitch = add(centerA, scale(cross(other, axis), drive.pitchRadius));
-    return { centerA, centerB, pointA: pitch, pointB: [...pitch], direction: other };
+    const tilt = dot(axis, other);
+    if (strict && Math.abs(tilt) > 1e-6) return;
+    const proj = sub(other, scale(axis, tilt));
+    const len = length(proj);
+    if (!(len > 1e-6 && Number.isFinite(len))) return;
+    const direction = scale(proj, 1 / len);
+    // Pinion spin +omega around `axis` drives the rack at +R * omega along `direction`.
+    const pitch = add(centerA, scale(cross(direction, axis), drive.pitchRadius));
+    return { centerA, centerB, pointA: pitch, pointB: [...pitch], direction };
   }
   if (length(sub(axis, other)) > 1e-6) return;
   const delta = sub(centerB, centerA);

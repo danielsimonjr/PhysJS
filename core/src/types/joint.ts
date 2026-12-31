@@ -45,6 +45,10 @@ export interface JointDescriptor {
   readonly anchorB?: NumericInput;
   /** Whether the two bodies still collide with each other. Defaults to false. */
   readonly collideConnected?: boolean;
+  /** Whether the joint participates in stepping and body-pair exclusion. Defaults to true. */
+  readonly enabled?: boolean;
+  /** Spring integration model for spring joints: 'explicit' (default), 'force' or 'acceleration'. */
+  readonly springModel?: 'explicit' | 'force' | 'acceleration';
   /** Generic joint lock mask, the bitwise OR of JointAxesMask entries. Defaults to zero. */
   readonly lockedAxes?: number;
   /** Per-axis controls for generic joints or the angular axes of spherical joints. */
@@ -260,6 +264,10 @@ export interface JointRecord {
   readonly unwrappedAngle?: number;
   /** Whether the bodies collide with each other. */
   readonly collideConnected: boolean;
+  /** Omitted when enabled; false while paused via setJointEnabled. */
+  readonly enabled?: boolean;
+  /** Integration model for spring joints. Omitted for explicit force loads. */
+  readonly springModel?: 'force' | 'acceleration';
   /** Spring, elastic rope or wheel stiffness in N/m. */
   readonly stiffness: number;
   /** Spring damping, N s/m. */

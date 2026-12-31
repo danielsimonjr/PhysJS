@@ -221,7 +221,9 @@ describe('Live Box2D/3D materialMixHooks, 2D normal-following tangentSpeeds and 
     expect(() => materialMixHooks({ frictionCallback: 123 as unknown as () => number })).toThrow(
       TypeError
     );
-    expect(() => materialMixHooks({ tangentSpeeds: new Map([[1 as ColliderHandle, NaN]]) })).toThrow(RangeError);
+    expect(() =>
+      materialMixHooks({ tangentSpeeds: new Map([[1 as ColliderHandle, NaN]]) })
+    ).toThrow(RangeError);
     expect(() =>
       addChain(
         world,

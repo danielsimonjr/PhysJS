@@ -1,5 +1,69 @@
 # @danielsimonjr/physjs
 
+## 0.29.0
+
+### Minor Changes
+
+- 7d35e05: Add independently suspended road wheels with torsion bars, allow pure viscous distance dampers and support eight-node ANCF shells with thickness curvature. Carry named particle selections across automatic tears and restore Box3D sweep bounds across restarts.
+- f8dee09: Tie a point mass to a deforming face, sample material at mesh seams and remove competing pressure on enclosed spheres.
+- 30a2f34: Apply distributed tractions and clipped water pressure to shell elements, retain flat chain support and sample deformable pressure on contact skins.
+- b949856: Add non-smooth contact sweeps and an explicit spin diagnostic, beam corotation options, geometry replacement during replay and limits for volume correction.
+- 8110da4: Separate simplex meshes with a blade and restore cut surfaces from checkpoints. Apply simultaneous contact forces to several patches of an ANCF shell. Replay directional sensor filters and sweep callbacks in Box order. Add single-point tire contact, spindle moments, longitudinal drivelines and independently controlled differential locks.
+- 710309c: Add anisotropic cloth, cloth tubes, pressure shells, triangular bending constraints and filtered tear loads. Visit and clip scene casts, group Box3D hits by native shape and read child and triangle IDs. Simulate free curvature and enhanced strain in solid bricks, import Chrono Fiala tires and model transient PAC02 slip.
+- 1f50c4f: Couple rigid bodies to deformable ANCF panels, model torsion between the transmission and differential, and transfer disconnected soft meshes to independent bodies. Preserve named divisions in scene checkpoints. Reduce the cost of writing snapshots and constructing collision poses.
+- 3bea81a: Add coupled plasticity in spatial beams, elastic segmented track bands, suspension ray recovery on embedded wheels and Box contact retention during short separations.
+- 42cafe5: Apply forces and impulses through a particle selection, prescribe moving cable supports, couple pivoted idlers to suspension arms and retain both moment arms as Box contacts slide and roll.
+- 49dd896: Project joint rows alongside non-smooth contacts and configure track pin layouts. Vary the warping amplitude along a beam, retain sleeping islands across narrow gaps and remove duplicate sphere reactions at internal edges.
+- 5a81681: Drive wheeled vehicles with physical shafts and account for spinning wheel momentum in turns. Track heat, cooling and wear separately for each synchronized gear. Restore Box sleeping sets, move events and bullet order against moving targets. Integrate distributed spline mass and eccentric inertia. Call ROS 2 lifecycle services and exchange Chrono body, driver and rover messages with URDF and vehicle controllers.
+- 6ffc374: Transfer character motion and impulses across clipped contact faces, preserve locked wheel response, replay island splits, segment identities and compound sensors, integrate TMsimple tires and shared converter cooling, and solve coupled beam sections with graded materials and yielding fibers.
+- f6b4ecc: Couple axial strain and twist in restrained beams, retain ordered wake-up on body edits and apply pressure and torque to rigid supports.
+- 099ad31: Slide spline beams through a moving guide, configure box contact margins, retain Box2D wake order and distribute pressure on cylinders, cones and capsules.
+- 7c8947a: Add sliding cable guides, circular sprocket pockets, sampled track brakes, transfer of rigid proxy colliders on fracture and Box3D broad-phase leaf reuse.
+- 6aa6d93: Match consistent mass for aligned beams with reversed principal inertias, preserve simultaneous Box3D contact order and report particle damage and surface membership across fractures.
+- fca5da4: Add transient and steady heat conduction and transfer thermal expansion to tetrahedral solids. Open partial cracks while preserving connected material, apply chassis acceleration feedback to shaft drives and reduce the cost of spatial collision queries.
+- 9dc8da1: Connect cable branches at hinges, add compound shoe pads and split rims, bound polytope growth for shallow contacts, reproduce Box sleep timers and support per-body pauses for soft bodies.
+- 3cf2805: Add automatic and requested tensile fracture, localize tool impacts on ANCF panels and support compliant half-shafts with inboard or wheel brakes. Improve directional sensor queries on rotated and compound shapes in Box replay mode.
+- 25c205e: Measure free approach speeds before applying cached impulses. Add per-particle and distributed loads, connect cable points through axial springs and retain Box3D contact permissions during deferred filter edits.
+- 52d3148: Transfer standalone skins across soft-body fractures, preserve contact admission in Box replay, add track pin bushings and resolve moving beam inertia and damping.
+- 8a20a72: Apply suspension and tire impulses with a ray vehicle controller. Replay ordered Box sensor visits and multi-shape bullet sweeps. Model mapped shaft engines, synchronized gear changes and yielding Cosserat beams with higher-order splines. Use WebAssembly rigid phases with articulated mechanisms and export reduced scenes through FMI 3.
+- 39a323c: Integrate angular motion in beam node frames, replay static compound updates and set extra soft iteration counts by connected group.
+- be6bf89: Interpolate finite shell rotations in moving frames, track Box pre-solve subscriptions and apply rigid contact skins to soft pressure.
+- 7aeafae: Couple spline guides to rotating bodies, match fresh Box3D sphere callbacks and control pressure limits on overlapping surfaces.
+- 916e77f: Model eccentric beam bushings, support group sleep on soft bodies and retain Box3D compound child contact lifetimes.
+- f2c6365: Export rigid and articulated equations for FMI 3 integrators, read joint reactions in Box recordings, and generate filtered line and colour buffers. Simulate PAC89 and PAC02 tires, import TIR coefficients, apply viscous beam damping and solve elastic and plastic eight-node bricks.
+- d91a248: Measure roller contact on narrow pads, apply follower loads to spline beams, retain Box3D seam materials and distribute pressure across a tangent grid.
+- 09cbf28: Split soft ropes while preserving mass and particle handles. Match rest shapes, track directional permanent strain and distinguish applied from retained impulses. Query a Box3D body at a supplied transform and report ordered Box2D and Box3D hits. Core records optional spatial endpoint order for replay. Simulate Mooney–Rivlin rubber, laminated triangular shells, semi-trailing arms and a shared leaf-sprung axle.
+- 8b75e79: Preserve joint anchors when fragments separate, select corotated frames for single solid elements and carry the result through checkpoints. Add curved ANCF bricks, right-angle track reductions, brake steering and continuous sensor capacity replay.
+- abacf64: Optionally retain and transport up to four rounded roller contacts with per-point normals, force reporting and snapshot support. Retain chain contact order over bends, select material frames and rotary inertia cells on distorted panels, and support moving planes with explicit mass properties.
+- 9b51998: Transfer separated bodies by original material measure, preserve parent names across repeated tears and distribute strand mass by adjoining length. Add twenty-node bricks, tracked pivot steering, torque bias and rotated parent bounds for Box3D sensor callbacks.
+- f45b706: Transfer collision meshes with fractured clusters and keep their slots through checkpoints. Model double-pin tracks and four-node ANCF shells. Account for remaining flight time in Box2D replay after a clipped impact.
+- aef7944: Add sampled pin bending and paired track connectors, fully coupled tapered beam sections, joint-frame transfers on fracture and static target margin tracking in Box replay.
+- b8e62ea: Support dense and sparse dielectric electrostatics, a continuously variable transmission and collision-only steps in Box recording replay. Queue strand or mesh tears in JSON and YAML, preserve pending requests in checkpoints and limit automatic strand damage per step.
+- 79f71aa: Solve corotational and stable neo-Hookean soft triangles and tetrahedra with dense or sparse MathTS systems. Apply follower pressure, line traction and prescribed edge slopes to laminated shell triangles. Simulate a three-link rear axle. Report ordered Box2D and Box3D contact transitions and refine rotating impact times.
+- 3070ceb: Solve track idler guides and offset tensioners, support tapered stiffness and inertia in restrained warping, retain contact materials across short separations and improve character pushes on tilted boxes.
+- be6bf89: Carry an optional initial cylinder search direction across rotated world frames. Accept bilinear warped panels, replay empty round contacts and configure pressure on distinct regions in a single lattice.
+- 9308aa8: Attach ordinary rigid colliders to soft clusters, route independent tracks on a moving vehicle, couple cable endpoints to dynamic bodies and preserve Box motion locks across body type changes.
+- 978a1dc: Assign local stiffness and tear resistance to soft cells. Damp elastic motion, retain permanent strain and restore per-cell history. Model MacPherson struts and Pitman steering. Load laminated ANCF shells with pressure and distributed couples. Refine Box sweeps on segments, triangles and compound children and expose impact feature indices. Bound penetration recovery across impact slices and keep rotating edge sweeps conservative through close passes.
+- 69fdcc7: Add finite strain in fiber sections, wake connected bodies in recorded edit order and distribute pressure across overlapping deformable surfaces.
+
+### Patch Changes
+
+- Updated dependencies [7d35e05]
+- Updated dependencies [3bea81a]
+- Updated dependencies [42cafe5]
+- Updated dependencies [5a81681]
+- Updated dependencies [6ffc374]
+- Updated dependencies [7c8947a]
+- Updated dependencies [52d3148]
+- Updated dependencies [8a20a72]
+- Updated dependencies [09cbf28]
+- Updated dependencies [abacf64]
+- Updated dependencies [aef7944]
+- Updated dependencies [3070ceb]
+- Updated dependencies [be6bf89]
+- Updated dependencies [9308aa8]
+  - @danielsimonjr/physjs-core@0.26.0
+
 ## 0.28.0
 
 ### Minor Changes

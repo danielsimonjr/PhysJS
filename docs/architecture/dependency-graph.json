@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1197,
+    "totalFiles": 1199,
     "totalModules": 5,
-    "totalExports": 4781
+    "totalExports": 4799
   },
   "modules": {
     "src": {
@@ -5647,6 +5647,228 @@
           "loadFialaTireJson"
         ]
       },
+      "functions/src/collision/body-queries.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BODY_FIELDS",
+              "COLLISION_DEFAULTS",
+              "BodyHandle",
+              "ColliderHandle",
+              "ColliderRecord",
+              "NumericInput",
+              "ShapeDescriptor",
+              "World"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/colliders.ts",
+            "imports": [
+              "copyShape",
+              "requireWorldShape"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/handles.ts",
+            "imports": [
+              "requireSlot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/mass-frame.ts",
+            "imports": [
+              "originPose"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/planar.ts",
+            "imports": [
+              "PLANAR_VIEWS",
+              "readWorldRotation",
+              "readWorldVector"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/validate.ts",
+            "imports": [
+              "readValue"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/chain.ts",
+            "imports": [
+              "acceptChainContact",
+              "acceptChainRay"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/half-space.ts",
+            "imports": [
+              "isHalfSpace"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/local-ray.ts",
+            "imports": [
+              "checkRayOptions",
+              "normalizeRay",
+              "rayOnPose"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/narrowphase.ts",
+            "imports": [
+              "proximity"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/planes.ts",
+            "imports": [
+              "moverSlop"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "bodyPose",
+              "composeColliderPose",
+              "directionToLocal",
+              "directionToWorld",
+              "makePose",
+              "Pose"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/projection.ts",
+            "imports": [
+              "boundaryProjection"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/proxy.ts",
+            "imports": [
+              "pointProxy",
+              "shapeProxy",
+              "Proxy"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/query-filter.ts",
+            "imports": [
+              "passesFilter",
+              "prepareFilter",
+              "QueryFilter"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/rigid-sweep.ts",
+            "imports": [
+              "castMotion",
+              "rigidMotion",
+              "rigidSweep"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/shapes.ts",
+            "imports": [
+              "validateShape"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/surface-contact.ts",
+            "imports": [
+              "acceptSurfaceContact",
+              "contactFaces"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/sweep.ts",
+            "imports": [
+              "sweep"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/sweep-target.ts",
+            "imports": [
+              "sweepTarget"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "add",
+              "cross",
+              "length",
+              "neg",
+              "scale",
+              "sub",
+              "unit",
+              "Vec"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/queries.ts",
+            "imports": [
+              "scanShapes",
+              "CastOptions",
+              "FeatureProjection",
+              "MoverOptions",
+              "MoverPlane",
+              "PointProjection",
+              "ProjectionOptions",
+              "RayOptions",
+              "SceneRayHit",
+              "ShapeCastHit"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "BodyQueryFrame",
+          "BodyPoseOverride",
+          "BodyTargetOptions",
+          "BodyCastOptions",
+          "BodyCastHit",
+          "BodyRayOptions",
+          "BodyShapeCastOptions",
+          "BodyProjectionOptions",
+          "BodyMoverOptions",
+          "resolveBodyPose",
+          "bodyPartCastOptions",
+          "castBody",
+          "castBodyAll",
+          "raycastBody",
+          "shapeCastBody",
+          "projectPointOnBody",
+          "collideMoverBody"
+        ]
+      },
       "functions/src/collision/box-cylinder.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -7665,7 +7887,8 @@
           "castMover",
           "shapeCast",
           "shapeCastAll",
-          "visitShapeHits"
+          "visitShapeHits",
+          "scanShapes"
         ]
       },
       "functions/src/collision/query-bvh.ts": {
@@ -7897,6 +8120,13 @@
             "file": "functions/src/collision/query-bvh.ts",
             "imports": [
               "markPreFilteredScene"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/body-queries.ts",
+            "imports": [
+              "*"
             ],
             "typeOnly": false
           },
@@ -27023,6 +27253,7 @@
               "queryAabb",
               "raycast",
               "raycastAll",
+              "scanShapes",
               "shapeCast",
               "shapeCastAll",
               "visitAabb",
@@ -27030,6 +27261,29 @@
               "visitPointHits",
               "visitRayHits",
               "visitShapeHits"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/body-queries.ts",
+            "imports": [
+              "BodyCastHit",
+              "BodyCastOptions",
+              "BodyMoverOptions",
+              "BodyPoseOverride",
+              "BodyProjectionOptions",
+              "BodyQueryFrame",
+              "BodyRayOptions",
+              "BodyShapeCastOptions",
+              "BodyTargetOptions",
+              "bodyPartCastOptions",
+              "castBody",
+              "castBodyAll",
+              "collideMoverBody",
+              "projectPointOnBody",
+              "raycastBody",
+              "resolveBodyPose",
+              "shapeCastBody"
             ],
             "typeOnly": false
           },
@@ -45013,6 +45267,44 @@
             "file": "functions/src/continuum/beam-wrench.ts",
             "imports": [
               "wrenchLaw"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/body-casts.test.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions",
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addColliders",
+              "castBody",
+              "castBodyAll",
+              "checksum",
+              "collideMoverBody",
+              "createQueryIndex",
+              "createWorld",
+              "isSleeping",
+              "projectPointOnBody",
+              "raycastBody",
+              "removeBody",
+              "replayBoxRecording",
+              "seekFrame",
+              "setBodyEnabled",
+              "setColliderEnabled",
+              "setPosition",
+              "shapeCastBody",
+              "sleepBody"
             ],
             "typeOnly": false
           }
@@ -66245,18 +66537,18 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1197,
-    "totalSourceFiles": 1197,
+    "totalTypeScriptFiles": 1199,
+    "totalSourceFiles": 1199,
     "totalModules": 5,
-    "totalLinesOfCode": 289339,
-    "totalExports": 4781,
+    "totalLinesOfCode": 290432,
+    "totalExports": 4799,
     "entryRoots": 2,
-    "reachableFiles": 484,
+    "reachableFiles": 485,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
     "runtimeCircularDeps": 4089,
-    "typeOnlyCircularDeps": 1000,
+    "typeOnlyCircularDeps": 994,
     "totalTypeOnlyImports": 793,
     "noImporterFileCount": 6,
     "unusedExportsCount": 16,
@@ -66264,21 +66556,21 @@
     "runtimeCyclicComponents": 4,
     "typeOnlyCyclicComponents": 21,
     "runtimeFilesInCycles": 47,
-    "typeOnlyFilesInCycles": 283,
+    "typeOnlyFilesInCycles": 284,
     "totalClasses": 33,
-    "totalInterfaces": 1034,
-    "totalFunctions": 2166,
+    "totalInterfaces": 1042,
+    "totalFunctions": 2175,
     "totalTypeGuards": 19,
     "totalEnums": 0,
     "totalConstants": 160,
-    "totalReExports": 1237
+    "totalReExports": 1238
   },
   "reachability": {
     "roots": [
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 484,
+    "reachableCount": 485,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",
@@ -66291,6 +66583,6 @@
     "testOnly": []
   },
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 1000 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 994 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

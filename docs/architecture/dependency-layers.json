@@ -7101,6 +7101,13 @@
             "reExport": true
           },
           {
+            "file": "./collision/body-queries",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./collision/shape-pair",
             "imports": [
               "*"
@@ -8795,6 +8802,7 @@
           "ContactSimplexStats",
           "ContactSimplexCache",
           "* from ./collision/queries",
+          "* from ./collision/body-queries",
           "* from ./collision/shape-pair",
           "solvePlanes",
           "clipVector",
@@ -16372,6 +16380,228 @@
       }
     },
     "functions/collision": {
+      "functions/src/collision/body-queries.ts": {
+        "description": "Direct body-level spatial queries: whole-body sweeps (`castBody`, `castBodyAll`)",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "quaternionMultiply",
+              "quaternionNormalize",
+              "quaternionRotate"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/colliders",
+            "imports": [
+              "copyShape",
+              "requireWorldShape"
+            ]
+          },
+          {
+            "file": "../world/handles",
+            "imports": [
+              "requireSlot"
+            ]
+          },
+          {
+            "file": "../world/mass-frame",
+            "imports": [
+              "originPose"
+            ]
+          },
+          {
+            "file": "../world/planar",
+            "imports": [
+              "PLANAR_VIEWS",
+              "readWorldRotation",
+              "readWorldVector"
+            ]
+          },
+          {
+            "file": "../world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./chain",
+            "imports": [
+              "acceptChainContact",
+              "acceptChainRay"
+            ]
+          },
+          {
+            "file": "./half-space",
+            "imports": [
+              "isHalfSpace"
+            ]
+          },
+          {
+            "file": "./local-ray",
+            "imports": [
+              "checkRayOptions",
+              "normalizeRay",
+              "rayOnPose"
+            ]
+          },
+          {
+            "file": "./narrowphase",
+            "imports": [
+              "proximity"
+            ]
+          },
+          {
+            "file": "./planes",
+            "imports": [
+              "moverSlop"
+            ]
+          },
+          {
+            "file": "./pose",
+            "imports": [
+              "bodyPose",
+              "composeColliderPose",
+              "directionToLocal",
+              "directionToWorld",
+              "makePose",
+              "Pose"
+            ]
+          },
+          {
+            "file": "./projection",
+            "imports": [
+              "boundaryProjection"
+            ]
+          },
+          {
+            "file": "./proxy",
+            "imports": [
+              "pointProxy",
+              "shapeProxy",
+              "Proxy"
+            ]
+          },
+          {
+            "file": "./query-filter",
+            "imports": [
+              "passesFilter",
+              "prepareFilter",
+              "QueryFilter"
+            ]
+          },
+          {
+            "file": "./rigid-sweep",
+            "imports": [
+              "castMotion",
+              "rigidMotion",
+              "rigidSweep"
+            ]
+          },
+          {
+            "file": "./shapes",
+            "imports": [
+              "validateShape"
+            ]
+          },
+          {
+            "file": "./surface-contact",
+            "imports": [
+              "acceptSurfaceContact",
+              "contactFaces"
+            ]
+          },
+          {
+            "file": "./sweep",
+            "imports": [
+              "sweep"
+            ]
+          },
+          {
+            "file": "./sweep-target",
+            "imports": [
+              "sweepTarget"
+            ]
+          },
+          {
+            "file": "./vector",
+            "imports": [
+              "add",
+              "cross",
+              "length",
+              "neg",
+              "scale",
+              "sub",
+              "unit",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./queries",
+            "imports": [
+              "scanShapes",
+              "CastOptions",
+              "FeatureProjection",
+              "MoverOptions",
+              "MoverPlane",
+              "PointProjection",
+              "ProjectionOptions",
+              "RayOptions",
+              "SceneRayHit",
+              "ShapeCastHit"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BODY_FIELDS",
+              "COLLISION_DEFAULTS",
+              "BodyHandle",
+              "ColliderHandle",
+              "ColliderRecord",
+              "NumericInput",
+              "ShapeDescriptor",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "resolveBodyPose",
+          "bodyPartCastOptions",
+          "castBody",
+          "castBodyAll",
+          "raycastBody",
+          "shapeCastBody",
+          "projectPointOnBody",
+          "collideMoverBody"
+        ],
+        "interfaces": [
+          "BodyPoseOverride",
+          "BodyTargetOptions",
+          "BodyCastOptions",
+          "BodyCastHit",
+          "BodyRayOptions",
+          "BodyShapeCastOptions",
+          "BodyProjectionOptions",
+          "BodyMoverOptions"
+        ],
+        "functions": [
+          "resolveBodyPose",
+          "bodyPartCastOptions",
+          "castBody",
+          "castBodyAll",
+          "raycastBody",
+          "shapeCastBody",
+          "projectPointOnBody",
+          "collideMoverBody"
+        ]
+      },
       "functions/src/collision/box-cylinder.ts": {
         "description": "box-cylinder module",
         "externalDependencies": [],
@@ -18605,7 +18835,8 @@
           "castMover",
           "shapeCast",
           "shapeCastAll",
-          "visitShapeHits"
+          "visitShapeHits",
+          "scanShapes"
         ],
         "reExported": [
           "SurfaceRayOptions",
@@ -18651,7 +18882,8 @@
           "castMover",
           "shapeCast",
           "shapeCastAll",
-          "visitShapeHits"
+          "visitShapeHits",
+          "scanShapes"
         ]
       },
       "functions/src/collision/query-bvh.ts": {
@@ -18876,6 +19108,12 @@
             "file": "./query-bvh",
             "imports": [
               "markPreFilteredScene"
+            ]
+          },
+          {
+            "file": "./body-queries",
+            "imports": [
+              "*"
             ]
           },
           {
@@ -45813,6 +46051,7 @@
           "functions/src/box-transitions.ts",
           "functions/src/box-wind.ts",
           "functions/src/box-world.ts",
+          "functions/src/collision/body-queries.ts",
           "functions/src/collision/box-cylinder.ts",
           "functions/src/collision/box-plane.ts",
           "functions/src/collision/broadphase.ts",
@@ -46420,6 +46659,7 @@
     {
       "name": "Functions/collision",
       "files": [
+        "functions/src/collision/body-queries.ts",
         "functions/src/collision/box-cylinder.ts",
         "functions/src/collision/box-plane.ts",
         "functions/src/collision/broadphase.ts",

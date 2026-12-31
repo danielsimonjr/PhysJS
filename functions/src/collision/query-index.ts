@@ -414,10 +414,17 @@ export function queryCapture(world: World) {
           options
         );
         const { box } = castMotion(data.scene, collider.shape, origin, displacement, castOptions);
-        queries.scanShapes(around(box), collider.shape, origin, displacement, castOptions, (hit) => {
-          hits.push({ ...hit, sourceCollider });
-          return 1;
-        });
+        queries.scanShapes(
+          around(box),
+          collider.shape,
+          origin,
+          displacement,
+          castOptions,
+          (hit) => {
+            hits.push({ ...hit, sourceCollider });
+            return 1;
+          }
+        );
       }
       return hits.sort(
         (a, b) =>

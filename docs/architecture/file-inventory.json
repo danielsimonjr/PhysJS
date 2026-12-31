@@ -1,19 +1,19 @@
 {
-  "totalFiles": 1197,
+  "totalFiles": 1199,
   "byDisposition": {
-    "reachable": 482,
+    "reachable": 483,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 567,
+    "test": 568,
     "tool": 8,
     "config": 5,
     "bench": 0,
     "example": 127
   },
   "byArea": {
-    "src": 490,
-    "tests": 567,
+    "src": 491,
+    "tests": 568,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1022
+    "@danielsimonjr/physjs": 1024
   },
   "files": [
     {
@@ -1446,6 +1446,13 @@
       "loc": 266
     },
     {
+      "file": "functions/src/collision/body-queries.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 600
+    },
+    {
       "file": "functions/src/collision/box-cylinder.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
@@ -1688,7 +1695,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 375
+      "loc": 468
     },
     {
       "file": "functions/src/collision/recycle.ts",
@@ -3368,7 +3375,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 506
+      "loc": 507
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -4755,6 +4762,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 409
+    },
+    {
+      "file": "functions/tests/body-casts.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 399
     },
     {
       "file": "functions/tests/body-ccd.test.ts",
@@ -8406,6 +8420,6 @@
   ],
   "skippedLinks": [],
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 1000 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 994 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

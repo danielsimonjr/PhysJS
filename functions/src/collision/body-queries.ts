@@ -156,8 +156,7 @@ export function resolveBodyPose(
     const massFrame = world.bodies.massFrames?.get(body);
     if (!massFrame) return makePose(basePos, rot);
     const worldPos = add(basePos, quaternionRotate([...rot], [...massFrame.position]));
-    if (!worldPos.every(Number.isFinite))
-      throw new RangeError('body query transform out of range');
+    if (!worldPos.every(Number.isFinite)) throw new RangeError('body query transform out of range');
     const worldRot = quaternionNormalize(quaternionMultiply([...rot], [...massFrame.rotation]));
     return makePose(worldPos, worldRot);
   }
@@ -181,12 +180,7 @@ function bodyEndSolverRotation(
   return massFrame ? quaternionNormalize(quaternionMultiply(q, [...massFrame.rotation])) : q;
 }
 
-function* ownedTargetColliders(
-  world: World,
-  body: BodyHandle,
-  filter: QueryFilter,
-  flags: number
-) {
+function* ownedTargetColliders(world: World, body: BodyHandle, filter: QueryFilter, flags: number) {
   // Direct single-body target queries see enabled colliders even on disabled bodies
   // (matching Box3D b3Body_*), while still skipping disabled colliders and applying filters.
   for (const [handle, collider] of world.colliders.byHandle) {
@@ -208,8 +202,7 @@ export function bodyPartCastOptions(
   const origin = pose.position.slice(0, world.dims);
   const rotation =
     world.dims === 2 ? PLANAR_VIEWS.angle.project(pose.rotation) : [...pose.rotation];
-  const rotating =
-    options.angularDisplacement !== undefined || options.endRotation !== undefined;
+  const rotating = options.angularDisplacement !== undefined || options.endRotation !== undefined;
   let endRotation: NumericInput | undefined;
   if (options.endRotation !== undefined) {
     const bodyEnd = bodyEndSolverRotation(world, body, options.endRotation, options.frame);
@@ -252,7 +245,15 @@ export function castBody(
   for (const [sourceCollider, collider] of world.colliders.byHandle) {
     if (collider.body !== body || collider.enabled === false) continue;
     const { origin, castOptions } = bodyPartCastOptions(world, body, parent, collider, options);
-    const hit = scanShapes(world, collider.shape, origin, displacement, castOptions, undefined, limit);
+    const hit = scanShapes(
+      world,
+      collider.shape,
+      origin,
+      displacement,
+      castOptions,
+      undefined,
+      limit
+    );
     if (!hit) continue;
     if (
       !best ||
@@ -430,8 +431,12 @@ export function shapeCastBody(
     )
       continue;
     const { near, fraction, closing } = hit;
-    if (fraction === 0 && (options.skipInitial || (options.slide && closing <= tolerance))) continue;
-    if (best && (fraction > best.fraction || (fraction === best.fraction && handle >= best.collider)))
+    if (fraction === 0 && (options.skipInitial || (options.slide && closing <= tolerance)))
+      continue;
+    if (
+      best &&
+      (fraction > best.fraction || (fraction === best.fraction && handle >= best.collider))
+    )
       continue;
     const normal = neg(near.normal);
     const point = add(near.pointB, shift);

@@ -301,18 +301,11 @@ describe('live body-level queries on World and QueryIndex', () => {
         const refRay = reference.find(
           (r) => r[0] === poseId && r[1] === String(k) && r[2] === '0'
         )!;
-        const rHit = raycastBody(
-          world,
-          body!,
-          origin,
-          translation,
-          Math.abs(p[3]!) * maxFraction,
-          {
-            bodyPosition: position,
-            bodyRotation: q,
-            bodyFrame: 'origin',
-          }
-        );
+        const rHit = raycastBody(world, body!, origin, translation, Math.abs(p[3]!) * maxFraction, {
+          bodyPosition: position,
+          bodyRotation: q,
+          bodyFrame: 'origin',
+        });
         expect(!!rHit).toBe(refRay[3] === '1');
         if (rHit) {
           expect(rHit.distance / Math.abs(p[3]!)).toBeCloseTo(Number(refRay[6]), 5);
@@ -375,9 +368,7 @@ describe('live body-level queries on World and QueryIndex', () => {
     const b = addBody(w, { type: 'static' });
     addCollider(w, b, { shape: { type: 'sphere', radius: 1 }, density: 1 });
 
-    expect(() =>
-      raycastBody(w, b, [0, 0, 0], [0, 0, 0])
-    ).toThrow();
+    expect(() => raycastBody(w, b, [0, 0, 0], [0, 0, 0])).toThrow();
     expect(() =>
       raycastBody(w, b, [0, 2, 0], [0, -1, 0], 10, { bodyFrame: 'bad' as 'solver' })
     ).toThrow(/frame/);
@@ -392,8 +383,6 @@ describe('live body-level queries on World and QueryIndex', () => {
     expect(() =>
       collideMoverBody(w, b, { type: 'halfSpace', normal: [0, 1, 0] }, [0, 0, 0])
     ).toThrow(/finite/);
-    expect(() =>
-      castBody(w, b, [Number.NaN, 0, 0])
-    ).toThrow();
+    expect(() => castBody(w, b, [Number.NaN, 0, 0])).toThrow();
   });
 });

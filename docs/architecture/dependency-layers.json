@@ -448,6 +448,7 @@
               "ConvexPolyhedronShape",
               "CylinderShape",
               "ConeShape",
+              "SegmentShape",
               "Segment2dShape",
               "HalfSpaceShape",
               "HalfSpace2dShape",
@@ -594,6 +595,7 @@
           "ConvexPolyhedronShape",
           "CylinderShape",
           "ConeShape",
+          "SegmentShape",
           "Segment2dShape",
           "HalfSpaceShape",
           "HalfSpace2dShape",
@@ -726,6 +728,7 @@
           "ConvexPolyhedronShape",
           "CylinderShape",
           "ConeShape",
+          "SegmentShape",
           "Segment2dShape",
           "HalfSpaceShape",
           "HalfSpace2dShape",
@@ -1236,7 +1239,7 @@
         ]
       },
       "core/src/types/shape.ts": {
-        "description": "Type definitions (21 interfaces, 1 type aliases)",
+        "description": "Type definitions (22 interfaces, 1 type aliases)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -1259,6 +1262,7 @@
           "Capsule2dShape",
           "PolygonShape",
           "ConvexPolyhedronShape",
+          "SegmentShape",
           "Segment2dShape",
           "TriangleShape",
           "RoundedBoxShape",
@@ -8204,6 +8208,7 @@
               "ConvexPolyhedronShape",
               "CylinderShape",
               "ConeShape",
+              "SegmentShape",
               "Segment2dShape",
               "HalfSpaceShape",
               "HalfSpace2dShape",
@@ -8302,6 +8307,7 @@
           "ConvexPolyhedronShape",
           "CylinderShape",
           "ConeShape",
+          "SegmentShape",
           "Segment2dShape",
           "HalfSpaceShape",
           "HalfSpace2dShape",
@@ -8728,6 +8734,7 @@
           "ConvexPolyhedronShape",
           "CylinderShape",
           "ConeShape",
+          "SegmentShape",
           "Segment2dShape",
           "HalfSpaceShape",
           "HalfSpace2dShape",
@@ -18293,7 +18300,9 @@
           {
             "file": "./vector",
             "imports": [
+              "add",
               "cross",
+              "scale",
               "sub",
               "unit",
               "Vec"
@@ -19610,7 +19619,8 @@
             "file": "./surface-kernels",
             "imports": [
               "TRIANGLE_KERNEL",
-              "SEGMENT_KERNEL"
+              "SEGMENT_KERNEL",
+              "SEGMENT3D_KERNEL"
             ]
           },
           {
@@ -20121,9 +20131,12 @@
           {
             "file": "./vector",
             "imports": [
+              "add",
               "cross",
               "dot",
+              "length",
               "neg",
+              "scale",
               "sub",
               "unit",
               "Vec"
@@ -20144,16 +20157,19 @@
             "imports": [
               "COLLISION_DEFAULTS",
               "Segment2dShape",
+              "SegmentShape",
               "TriangleShape"
             ]
           }
         ],
         "exports": [
           "SEGMENT_KERNEL",
+          "SEGMENT3D_KERNEL",
           "TRIANGLE_KERNEL"
         ],
         "constants": [
           "SEGMENT_KERNEL",
+          "SEGMENT3D_KERNEL",
           "TRIANGLE_KERNEL"
         ]
       },
@@ -20304,6 +20320,7 @@
         ],
         "exports": [
           "chain2d",
+          "polyline3d",
           "triangleMesh",
           "heightfield2d",
           "heightfield",
@@ -20319,6 +20336,7 @@
         ],
         "functions": [
           "chain2d",
+          "polyline3d",
           "triangleMesh",
           "heightfield2d",
           "heightfield",

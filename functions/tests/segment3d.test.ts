@@ -232,7 +232,10 @@ describe('3D segment shape', () => {
     const ground = addBody(wBox, { type: 'static', position: [0, 0, 0] });
     const boxBody = addBody(wBox, { type: 'dynamic', position: [0, 0.45, 0] });
     addCollider(wBox, ground, { shape: segX, density: 1 });
-    addCollider(wBox, boxBody, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });
+    addCollider(wBox, boxBody, {
+      shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] },
+      density: 1,
+    });
     const boxContacts = findContacts(wBox);
     expect(boxContacts).toHaveLength(1);
     expect(boxContacts[0]!.points.length).toBe(2);

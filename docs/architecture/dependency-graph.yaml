@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1197
+  totalFiles: 1198
   totalModules: 5
-  totalExports: 4781
+  totalExports: 4786
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -428,6 +428,7 @@ modules:
             - ConvexPolyhedronShape
             - CylinderShape
             - ConeShape
+            - SegmentShape
             - Segment2dShape
             - HalfSpaceShape
             - HalfSpace2dShape
@@ -565,6 +566,7 @@ modules:
         - ConvexPolyhedronShape
         - CylinderShape
         - ConeShape
+        - SegmentShape
         - Segment2dShape
         - HalfSpaceShape
         - HalfSpace2dShape
@@ -730,6 +732,7 @@ modules:
         - Capsule2dShape
         - PolygonShape
         - ConvexPolyhedronShape
+        - SegmentShape
         - Segment2dShape
         - TriangleShape
         - RoundedBoxShape
@@ -4968,7 +4971,9 @@ modules:
           typeOnly: false
         - file: functions/src/collision/vector.ts
           imports:
+            - add
             - cross
+            - scale
             - sub
             - unit
             - Vec
@@ -5779,6 +5784,7 @@ modules:
           imports:
             - TRIANGLE_KERNEL
             - SEGMENT_KERNEL
+            - SEGMENT3D_KERNEL
           typeOnly: false
         - file: functions/src/collision/half-space.ts
           imports:
@@ -6087,13 +6093,17 @@ modules:
           imports:
             - COLLISION_DEFAULTS
             - Segment2dShape
+            - SegmentShape
             - TriangleShape
           typeOnly: false
         - file: functions/src/collision/vector.ts
           imports:
+            - add
             - cross
             - dot
+            - length
             - neg
+            - scale
             - sub
             - unit
             - Vec
@@ -6104,6 +6114,7 @@ modules:
           typeOnly: true
       exports:
         - SEGMENT_KERNEL
+        - SEGMENT3D_KERNEL
         - TRIANGLE_KERNEL
     functions/src/collision/sweep-target.ts:
       externalDependencies: []
@@ -6199,6 +6210,7 @@ modules:
         - HeightfieldOptions
         - Heightfield2dOptions
         - chain2d
+        - polyline3d
         - triangleMesh
         - heightfield2d
         - heightfield
@@ -18493,6 +18505,7 @@ modules:
             - ConvexPolyhedronShape
             - CylinderShape
             - ConeShape
+            - SegmentShape
             - Segment2dShape
             - HalfSpaceShape
             - HalfSpace2dShape
@@ -19829,6 +19842,7 @@ modules:
             - chain2d
             - heightfield
             - heightfield2d
+            - polyline3d
             - setTerrainGeometry
             - setTriangleMeshVertices
             - triangleMesh
@@ -20809,6 +20823,7 @@ modules:
         - ConvexPolyhedronShape
         - CylinderShape
         - ConeShape
+        - SegmentShape
         - Segment2dShape
         - HalfSpaceShape
         - HalfSpace2dShape
@@ -40258,6 +40273,52 @@ modules:
             - Scenario
           typeOnly: false
       exports: []
+    functions/tests/segment3d.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addColliders
+            - castRayOnShape
+            - checksum
+            - colliderAabb
+            - createQueryIndex
+            - createWasmStepper
+            - createWorld
+            - debugDraw
+            - debugRender
+            - DebugRenderMode
+            - findContacts
+            - getCollider
+            - getPosition
+            - loadScenario
+            - overlap
+            - pointQuery
+            - polyline3d
+            - projectPoint
+            - projectPointAndGetFeature
+            - projectPointOnShape
+            - raycast
+            - raycastAll
+            - restore
+            - serializeScenario
+            - setColliderShape
+            - setTerrainGeometry
+            - shapeCast
+            - shapeCastAll
+            - shapeContact
+            - shapeDistance
+            - snapshot
+            - step
+            - stepContinuous
+            - timeOfImpact
+            - SegmentShape
+          typeOnly: false
+      exports: []
     functions/tests/shaft-break.test.ts:
       externalDependencies:
         - bun:test
@@ -48397,11 +48458,11 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1197
-  totalSourceFiles: 1197
+  totalTypeScriptFiles: 1198
+  totalSourceFiles: 1198
   totalModules: 5
-  totalLinesOfCode: 289339
-  totalExports: 4781
+  totalLinesOfCode: 290062
+  totalExports: 4786
   entryRoots: 2
   reachableFiles: 484
   dormantFiles: 6
@@ -48418,12 +48479,12 @@ statistics:
   runtimeFilesInCycles: 47
   typeOnlyFilesInCycles: 283
   totalClasses: 33
-  totalInterfaces: 1034
-  totalFunctions: 2166
+  totalInterfaces: 1035
+  totalFunctions: 2167
   totalTypeGuards: 19
   totalEnums: 0
-  totalConstants: 160
-  totalReExports: 1237
+  totalConstants: 161
+  totalReExports: 1239
 reachability:
   roots:
     - core/src/index.ts

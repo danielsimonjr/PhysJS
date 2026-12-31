@@ -153,7 +153,7 @@ The codebase is organized into the following modules:
 | `./types/solver` | `BodySolverOptions, CachedImpulse, CachedManifold, ContactSimplex, ContactSimplexState, SolverState, TouchingPair` | Re-export (type-only) |
 | `./types/joint` | `JointAxisControl, JointAxisControls, JointAxisMotor, JointDescriptor, JointHandle, JointRecord, PlanetaryRecord, ClutchRecord, TorqueConverterRecord, ShaftEngineRecord, ShaftGearboxRecord, JointStore` | Re-export (type-only) |
 | `./types/numeric` | `NumericInput, NumericOutput` | Re-export (type-only) |
-| `./types/shape` | `BoxShape, RoundedBoxShape, RoundedRectangleShape, RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape, RoundedTriangleShape, RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape, Segment2dShape, HalfSpaceShape, HalfSpace2dShape, TriangleShape, Capsule2dShape, CapsuleShape, CircleShape, PolygonShape, RectangleShape, ShapeDescriptor, SphereShape` | Re-export (type-only) |
+| `./types/shape` | `BoxShape, RoundedBoxShape, RoundedRectangleShape, RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape, RoundedTriangleShape, RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape, SegmentShape, Segment2dShape, HalfSpaceShape, HalfSpace2dShape, TriangleShape, Capsule2dShape, CapsuleShape, CircleShape, PolygonShape, RectangleShape, ShapeDescriptor, SphereShape` | Re-export (type-only) |
 | `./types/world` | `BodyStore, World, WorldOptions` | Re-export (type-only) |
 
 **Exports:**
@@ -181,9 +181,9 @@ The codebase is organized into the following modules:
   ShaftGearboxRecord, JointStore, NumericInput, NumericOutput, BoxShape, RoundedBoxShape,
   RoundedRectangleShape, RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape,
   RoundedTriangleShape, RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape,
-  Segment2dShape, HalfSpaceShape, HalfSpace2dShape, TriangleShape, Capsule2dShape, CapsuleShape,
-  CircleShape, PolygonShape, RectangleShape, ShapeDescriptor, SphereShape, BodyStore, World,
-  WorldOptions
+  SegmentShape, Segment2dShape, HalfSpaceShape, HalfSpace2dShape, TriangleShape, Capsule2dShape,
+  CapsuleShape, CircleShape, PolygonShape, RectangleShape, ShapeDescriptor, SphereShape, BodyStore,
+  World, WorldOptions
   ```
 
 
@@ -446,7 +446,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `core/src/types/shape.ts` - Type definitions (21 interfaces, 1 type aliases)
+### `core/src/types/shape.ts` - Type definitions (22 interfaces, 1 type aliases)
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -458,9 +458,10 @@ The codebase is organized into the following modules:
 
   ```text
   SphereShape, BoxShape, CapsuleShape, CircleShape, RectangleShape, Capsule2dShape, PolygonShape,
-  ConvexPolyhedronShape, Segment2dShape, TriangleShape, RoundedBoxShape, RoundedRectangleShape,
-  RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape, RoundedTriangleShape,
-  RoundedConvexPolyhedronShape, HalfSpaceShape, HalfSpace2dShape, CylinderShape, ConeShape
+  ConvexPolyhedronShape, SegmentShape, Segment2dShape, TriangleShape, RoundedBoxShape,
+  RoundedRectangleShape, RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape,
+  RoundedTriangleShape, RoundedConvexPolyhedronShape, HalfSpaceShape, HalfSpace2dShape, CylinderShape,
+  ConeShape
   ```
 
 - Types: `ShapeDescriptor`
@@ -2047,7 +2048,7 @@ The codebase is organized into the following modules:
 | Package | Import |
 |---------|--------|
 | `@danielsimonjr/physjs-core` | `ActiveCollisionTypes, ActiveEvents, ActiveHooks, SolverFlags, QueryFilterFlags, BODY_FIELDS, BODY_TYPES, COLLISION_CORES, COLLISION_DEFAULTS, EVENT_TYPES, INTEGRATOR_CATALOG, JOINT_TYPES, JointAxesMask, COMBINE_RULES, MATERIAL_FIELDS, PACKAGE_NAME, SHAPES, SOLVER_DEFAULTS, SUPPORTED_DIMS, VALUE_RULES, VERSION, WORLD_DEFAULTS` |
-| `@danielsimonjr/physjs-core` | `Aabb, BodyDescriptor, BodySolverOptions, BodyEvent, BodyHandle, BodyTypeName, BoxShape, RoundedBoxShape, RoundedRectangleShape, RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape, RoundedTriangleShape, RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape, Segment2dShape, HalfSpaceShape, HalfSpace2dShape, TriangleShape, CapsuleShape, Capsule2dShape, CircleShape, RectangleShape, PolygonShape, ShapeType, CombineRule, MaterialRules, MaterialFieldName, ColliderDescriptor, ColliderMassProperties, ContactEventThresholds, ColliderHandle, ColliderRecord, ChainCornerPolicy, ChainHandle, ChainRecord, HeightfieldHandle, HeightfieldMaterial, HeightfieldRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings, GroupMask, InteractionGroups, CollisionCoreName, CollisionDefaults, ContactManifold, ContactPoint, IntegratorName, JointAxis, JointAxisControl, JointAxisControls, JointAxisMotor, JointDescriptor, JointHandle, JointRecord, JointTypeName, NumericInput, NumericOutput, PairEvent, ContactForceEvent, HitEvent, PhysicsEvent, RayHit, ShapeDescriptor, SolverDefaults, SphereShape, World, WorldOptions` |
+| `@danielsimonjr/physjs-core` | `Aabb, BodyDescriptor, BodySolverOptions, BodyEvent, BodyHandle, BodyTypeName, BoxShape, RoundedBoxShape, RoundedRectangleShape, RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape, RoundedTriangleShape, RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape, SegmentShape, Segment2dShape, HalfSpaceShape, HalfSpace2dShape, TriangleShape, CapsuleShape, Capsule2dShape, CircleShape, RectangleShape, PolygonShape, ShapeType, CombineRule, MaterialRules, MaterialFieldName, ColliderDescriptor, ColliderMassProperties, ContactEventThresholds, ColliderHandle, ColliderRecord, ChainCornerPolicy, ChainHandle, ChainRecord, HeightfieldHandle, HeightfieldMaterial, HeightfieldRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings, GroupMask, InteractionGroups, CollisionCoreName, CollisionDefaults, ContactManifold, ContactPoint, IntegratorName, JointAxis, JointAxisControl, JointAxisControls, JointAxisMotor, JointDescriptor, JointHandle, JointRecord, JointTypeName, NumericInput, NumericOutput, PairEvent, ContactForceEvent, HitEvent, PhysicsEvent, RayHit, ShapeDescriptor, SolverDefaults, SphereShape, World, WorldOptions` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -2182,9 +2183,9 @@ The codebase is organized into the following modules:
   SUPPORTED_DIMS, VALUE_RULES, CORE_VERSION, WORLD_DEFAULTS, Aabb, BodyDescriptor, BodySolverOptions,
   BodyEvent, BodyHandle, BodyTypeName, BoxShape, RoundedBoxShape, RoundedRectangleShape,
   RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape, RoundedTriangleShape,
-  RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape, Segment2dShape,
-  HalfSpaceShape, HalfSpace2dShape, TriangleShape, CapsuleShape, Capsule2dShape, CircleShape,
-  RectangleShape, PolygonShape, ShapeType, CombineRule, MaterialRules, MaterialFieldName,
+  RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape, SegmentShape,
+  Segment2dShape, HalfSpaceShape, HalfSpace2dShape, TriangleShape, CapsuleShape, Capsule2dShape,
+  CircleShape, RectangleShape, PolygonShape, ShapeType, CombineRule, MaterialRules, MaterialFieldName,
   ColliderDescriptor, ColliderMassProperties, ContactEventThresholds, ColliderHandle, ColliderRecord,
   ChainCornerPolicy, ChainHandle, ChainRecord, HeightfieldHandle, HeightfieldMaterial,
   HeightfieldRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings, GroupMask,
@@ -4753,7 +4754,7 @@ The codebase is organized into the following modules:
 | `./half-space` | `isHalfSpace, planeAt` | Import |
 | `./shape-kernels` | `kernelOf` | Import |
 | `./pose` | `directionToLocal, directionToWorld, pointToWorld, Pose` | Import |
-| `./vector` | `cross, sub, unit, Vec` | Import |
+| `./vector` | `add, cross, scale, sub, unit, Vec` | Import |
 
 **Exports:**
 - Interfaces: `Proxy`
@@ -5148,7 +5149,7 @@ The codebase is organized into the following modules:
 | File | Imports | Type |
 |------|---------|------|
 | `./kernels` | `BOX_KERNEL, CAPSULE_KERNEL, SPHERE_KERNEL, ShapeKernel` | Import |
-| `./surface-kernels` | `TRIANGLE_KERNEL, SEGMENT_KERNEL` | Import |
+| `./surface-kernels` | `TRIANGLE_KERNEL, SEGMENT_KERNEL, SEGMENT3D_KERNEL` | Import |
 | `./half-space` | `HALF_SPACE_KERNEL` | Import |
 | `./hull` | `HULL_KERNEL` | Import |
 | `./round` | `ROUND_KERNEL` | Import |
@@ -5293,16 +5294,16 @@ The codebase is organized into the following modules:
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, Segment2dShape, TriangleShape` |
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, Segment2dShape, SegmentShape, TriangleShape` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
-| `./vector` | `cross, dot, neg, sub, unit, Vec` | Import |
+| `./vector` | `add, cross, dot, length, neg, scale, sub, unit, Vec` | Import |
 | `./kernels` | `ShapeKernel` | Import (type-only) |
 
 **Exports:**
-- Constants: `SEGMENT_KERNEL`, `TRIANGLE_KERNEL`
+- Constants: `SEGMENT_KERNEL`, `SEGMENT3D_KERNEL`, `TRIANGLE_KERNEL`
 
 ---
 
@@ -5363,7 +5364,7 @@ The codebase is organized into the following modules:
 **Exports:**
 - Interfaces: `ChainOptions`, `HeightfieldOptions`, `Heightfield2dOptions`, `TriangleMeshBinding`
 - Types: `SurfaceOptions`, `TerrainMaterial`
-- Functions: `chain2d`, `triangleMesh`, `heightfield2d`, `heightfield`, `setTerrainGeometry`, `addTriangleMesh`, `setTriangleMeshVertices`
+- Functions: `chain2d`, `polyline3d`, `triangleMesh`, `heightfield2d`, `heightfield`, `setTerrainGeometry`, `addTriangleMesh`, `setTriangleMeshVertices`
 
 ---
 
@@ -12684,14 +12685,14 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1197 |
+| Total Source Files | 1198 |
 | Subsystems | 13 |
-| Total Lines of Code | 289339 |
-| Total Exports | 4781 |
-| Total Re-exports | 1237 |
+| Total Lines of Code | 290062 |
+| Total Exports | 4786 |
+| Total Re-exports | 1239 |
 | Total Classes | 33 |
-| Total Interfaces | 1034 |
-| Total Functions | 2166 |
+| Total Interfaces | 1035 |
+| Total Functions | 2167 |
 | Total Type Guards | 19 |
 | Total Enums | 0 |
 | Type-only Imports | 793 |

@@ -1,11 +1,11 @@
 {
-  "totalFiles": 1197,
+  "totalFiles": 1198,
   "byDisposition": {
     "reachable": 482,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 567,
+    "test": 568,
     "tool": 8,
     "config": 5,
     "bench": 0,
@@ -13,7 +13,7 @@
   },
   "byArea": {
     "src": 490,
-    "tests": 567,
+    "tests": 568,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1022
+    "@danielsimonjr/physjs": 1023
   },
   "files": [
     {
@@ -127,7 +127,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 191
+      "loc": 198
     },
     {
       "file": "core/src/catalog/value-rules.ts",
@@ -148,7 +148,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 145
+      "loc": 146
     },
     {
       "file": "core/src/types/body.ts",
@@ -197,7 +197,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 183
+      "loc": 190
     },
     {
       "file": "core/src/types/solver.ts",
@@ -218,7 +218,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "tests",
       "disposition": "test",
-      "loc": 268
+      "loc": 269
     },
     {
       "file": "core/tests/index.test.ts",
@@ -1247,7 +1247,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 178
+      "loc": 179
     },
     {
       "file": "functions/src/box-host-edits.ts",
@@ -1324,7 +1324,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 233
+      "loc": 234
     },
     {
       "file": "functions/src/box-proxy-tree.ts",
@@ -1499,7 +1499,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 318
+      "loc": 319
     },
     {
       "file": "functions/src/collision/contacts.ts",
@@ -1597,7 +1597,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 168
+      "loc": 169
     },
     {
       "file": "functions/src/collision/narrowphase.ts",
@@ -1653,14 +1653,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 304
+      "loc": 316
     },
     {
       "file": "functions/src/collision/proxy.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 113
+      "loc": 117
     },
     {
       "file": "functions/src/collision/queries.ts",
@@ -1765,7 +1765,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 40
+      "loc": 41
     },
     {
       "file": "functions/src/collision/shape-pair.ts",
@@ -1807,7 +1807,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 81
+      "loc": 147
     },
     {
       "file": "functions/src/collision/sweep-target.ts",
@@ -1828,7 +1828,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 466
+      "loc": 499
     },
     {
       "file": "functions/src/collision/vector.ts",
@@ -3032,7 +3032,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 473
+      "loc": 474
     },
     {
       "file": "functions/src/dynamics/actions.ts",
@@ -3368,7 +3368,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 506
+      "loc": 507
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -6637,7 +6637,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 348
+      "loc": 357
     },
     {
       "file": "functions/tests/quadratic-bending.test.ts",
@@ -6918,6 +6918,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 77
+    },
+    {
+      "file": "functions/tests/segment3d.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 576
     },
     {
       "file": "functions/tests/shaft-break.test.ts",

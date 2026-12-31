@@ -18,7 +18,7 @@ import {
   type SparseSolveReport,
 } from './sparse-solver';
 
-/** Temperature in K or °C. Use one scale consistently throughout the simulation. */
+/** Temperature in K or °C. Use one scale consistently throughout the simulation; two-way thermoelastic coupling requires `absoluteTemperature` in K. */
 export interface ThermalNode {
   readonly position: readonly number[];
   readonly temperature: number;
@@ -97,7 +97,7 @@ export interface ThermalOptions {
   readonly nodes: readonly ThermalNode[];
   readonly elements: readonly ThermalElement[];
   readonly boundaries?: readonly ThermalBoundary[];
-  /** Positive-definite lumped (equal shares on linear cells, HRZ scaling on quadratic cells) by default. */
+  /** Defaults to `'lumped'` for linear-only meshes and `'consistent'` when any order-2 (`tet10`, `hex20`) element is present. Explicit `'lumped'` is rejected on order-2 meshes. */
   readonly capacityModel?: 'lumped' | 'consistent';
 }
 
@@ -150,7 +150,7 @@ function assemble<M extends Matrix | CsrMatrix>(
   matrix: (n: number) => { add(i: number, j: number, value: number): void; finish(): M }
 ) {
   fields('thermal', options, ['nodes', 'elements', 'boundaries', 'capacityModel']);
-  const { nodes, elements, boundaries = [], capacityModel = 'lumped' } = options;
+  const { nodes, elements, boundaries = [] } = options;
   if (
     !Array.isArray(nodes) ||
     !nodes.length ||
@@ -159,8 +159,25 @@ function assemble<M extends Matrix | CsrMatrix>(
     !Array.isArray(boundaries)
   )
     throw new RangeError('Expected a thermal mesh with nodes and elements');
+  let order2Kind: 'tet10' | 'hex20' | undefined;
+  for (const element of elements) {
+    const kind = element?.type ?? 'tetra';
+    if (kind === 'tetra' && (element as ThermalTetraElement).order === 2) {
+      order2Kind = 'tet10';
+      break;
+    }
+    if (kind === 'hexa' && (element as ThermalHexaElement).order === 2) {
+      order2Kind = 'hex20';
+      break;
+    }
+  }
+  const capacityModel = options.capacityModel ?? (order2Kind ? 'consistent' : 'lumped');
   if (capacityModel !== 'lumped' && capacityModel !== 'consistent')
     throw new RangeError('Unknown capacityModel');
+  if (capacityModel === 'lumped' && order2Kind)
+    throw new RangeError(
+      `Order-2 ${order2Kind} thermal elements do not support capacityModel 'lumped'; use 'consistent'`
+    );
   const n = nodes.length;
   const rest = new Float64Array(n * 3),
     temperature = new Float64Array(n),

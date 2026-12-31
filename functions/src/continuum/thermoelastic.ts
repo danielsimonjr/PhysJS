@@ -44,7 +44,7 @@ export interface ThermoelasticStepOptions {
   readonly thermalIntegrator?: ThermalIntegrator;
   readonly structureIntegrator?: StructureIntegrator;
   readonly coupling?: 'one-way' | 'two-way';
-  /** Reference absolute temperature in K for Gough–Joule coupling. Defaults to referenceTemperature. */
+  /** Reference absolute temperature in K (finite, > 0). Required whenever two-way coupling is used. */
   readonly absoluteTemperature?: number | readonly number[];
   readonly maxCouplingIterations?: number;
   readonly couplingTolerance?: number;
@@ -126,6 +126,17 @@ function propertyAt(
 function checkPropertyShape(value: number | readonly number[], count: number, message: string) {
   if (typeof value !== 'number' && (!Array.isArray(value) || value.length !== count))
     throw new RangeError(message);
+}
+
+function validateAbsoluteTemperature(
+  value: number | readonly number[] | undefined,
+  count: number
+): number | readonly number[] {
+  if (value === undefined)
+    throw new RangeError('Expected positive finite absoluteTemperature in K');
+  checkPropertyShape(value, count, 'Expected scalar or one absoluteTemperature per element');
+  for (let i = 0; i < count; i++) propertyAt('absoluteTemperature', value, i, 'positive');
+  return value;
 }
 
 function check(s: Mechanical, t: Field, expansion: ThermalExpansion) {
@@ -258,17 +269,13 @@ export function thermoelasticDissipation(
   t: Field,
   velocity: Float64Array,
   expansion: ThermalExpansion,
-  absoluteTemperature: number | readonly number[] = expansion.referenceTemperature
+  absoluteTemperature: number | readonly number[]
 ): Float64Array {
   check(s, t, expansion);
   if (velocity.length !== s.velocity.length)
     throw new RangeError('Expected one velocity per structural degree of freedom');
   finite(velocity);
-  checkPropertyShape(
-    absoluteTemperature,
-    t.elements.length,
-    'Expected scalar or one absoluteTemperature per element'
-  );
+  validateAbsoluteTemperature(absoluteTemperature, t.elements.length);
   const power = new Float64Array(t.temperature.length);
   for (const [i, e] of s.elements.entries()) {
     const te = t.elements[i]!;
@@ -363,7 +370,7 @@ export function thermoelasticElementStress(
     const u0 = Array.from(s.displacement.subarray(3 * e.nodes[0]!, 3 * e.nodes[0]! + 3));
     const u1 = Array.from(s.displacement.subarray(3 * e.nodes[1]!, 3 * e.nodes[1]! + 3));
     const totalStrain = dot(sub(u1, u0), e.axis) / e.length;
-    const dT = deltaT(t.temperature, te.nodes, [1 - xi, xi], ref);
+    const dT = 0.5 * (t.temperature[te.nodes[0]!]! - ref + (t.temperature[te.nodes[1]!]! - ref));
     const thermalStrain = scalar('thermal strain', alpha * dT, 'finite');
     const elasticStrain = scalar('elastic strain', totalStrain - thermalStrain, 'finite');
     const stress = scalar('thermal stress', e.young * elasticStrain, 'finite');
@@ -479,14 +486,8 @@ export function createThermoelastic(options: ThermoelasticOptions): Thermoelasti
   const structure = createStructure(options.structure);
   const thermal = createThermal(options.thermal);
   check(structure, thermal, options.expansion);
-  if (options.absoluteTemperature !== undefined) {
-    checkPropertyShape(
-      options.absoluteTemperature,
-      thermal.elements.length,
-      'Expected scalar or one absoluteTemperature per element'
-    );
-    for (let i = 0; i < thermal.elements.length; i++)
-      propertyAt('absoluteTemperature', options.absoluteTemperature, i, 'positive');
+  if (coupling === 'two-way' || options.absoluteTemperature !== undefined) {
+    validateAbsoluteTemperature(options.absoluteTemperature, thermal.elements.length);
   }
   return {
     type: 'thermoelastic',
@@ -515,14 +516,8 @@ export function createSparseThermoelastic(options: ThermoelasticOptions): Sparse
   const structure = createSparseStructure(options.structure);
   const thermal = createSparseThermal(options.thermal);
   check(structure, thermal, options.expansion);
-  if (options.absoluteTemperature !== undefined) {
-    checkPropertyShape(
-      options.absoluteTemperature,
-      thermal.elements.length,
-      'Expected scalar or one absoluteTemperature per element'
-    );
-    for (let i = 0; i < thermal.elements.length; i++)
-      propertyAt('absoluteTemperature', options.absoluteTemperature, i, 'positive');
+  if (coupling === 'two-way' || options.absoluteTemperature !== undefined) {
+    validateAbsoluteTemperature(options.absoluteTemperature, thermal.elements.length);
   }
   return {
     type: 'sparse-thermoelastic',
@@ -553,16 +548,59 @@ function diffNorm2(a: Float64Array, b: Float64Array): number {
 
 /**
  * Advance coupled thermoelasticity by `dt` seconds.
+ * Accepts either a bundled `Thermoelastic` / `SparseThermoelastic` model (reading its stored
+ * `coupling` and `absoluteTemperature` by default) or separate `(structure, thermal, dt, expansion, options?)`.
  * Supports one-way staggered stepping (default) and Aitken-accelerated two-way Gough–Joule coupling,
  * committing both mechanical and thermal states atomically only after full convergence.
  */
+export function stepThermoelastic(
+  model: Thermoelastic | SparseThermoelastic,
+  dt: number,
+  options?: ThermoelasticStepOptions
+): ThermoelasticStepReport;
 export function stepThermoelastic(
   s: Mechanical,
   t: Field,
   dt: number,
   expansion: ThermalExpansion,
-  options: ThermoelasticStepOptions = {}
+  options?: ThermoelasticStepOptions
+): ThermoelasticStepReport;
+export function stepThermoelastic(
+  sOrModel: Mechanical | Thermoelastic | SparseThermoelastic,
+  tOrDt: Field | number,
+  dtOrOptions?: number | ThermoelasticStepOptions,
+  expansionArg?: ThermalExpansion,
+  optionsArg: ThermoelasticStepOptions = {}
 ): ThermoelasticStepReport {
+  let s: Mechanical;
+  let t: Field;
+  let dt: number;
+  let expansion: ThermalExpansion;
+  let options: ThermoelasticStepOptions;
+  let defaultCoupling: 'one-way' | 'two-way' = 'one-way';
+  let defaultAbsoluteTemperature: number | readonly number[] | undefined;
+
+  if (
+    sOrModel &&
+    (sOrModel.type === 'thermoelastic' || sOrModel.type === 'sparse-thermoelastic')
+  ) {
+    if (expansionArg !== undefined)
+      throw new RangeError('Unexpected extra arguments for bundled thermoelastic model');
+    s = sOrModel.structure;
+    t = sOrModel.thermal;
+    dt = tOrDt as number;
+    expansion = sOrModel.expansion;
+    options = (dtOrOptions as ThermoelasticStepOptions | undefined) ?? {};
+    defaultCoupling = sOrModel.coupling;
+    defaultAbsoluteTemperature = sOrModel.absoluteTemperature;
+  } else {
+    s = sOrModel as Mechanical;
+    t = tOrDt as Field;
+    dt = dtOrOptions as number;
+    expansion = expansionArg as ThermalExpansion;
+    options = optionsArg;
+  }
+
   fields('thermoelastic step', options, [
     'thermal',
     'structure',
@@ -575,7 +613,7 @@ export function stepThermoelastic(
   ]);
   const thermalMethod = options.thermalIntegrator ?? 'backward-euler';
   const structureMethod = options.structureIntegrator ?? 'backward-euler';
-  const coupling = options.coupling ?? 'one-way';
+  const coupling = options.coupling ?? defaultCoupling;
   if (coupling !== 'one-way' && coupling !== 'two-way')
     throw new RangeError('Expected one-way or two-way thermoelastic coupling');
   if (s.time !== t.time)
@@ -590,6 +628,9 @@ export function stepThermoelastic(
   };
 
   if (coupling === 'one-way') {
+    if (options.absoluteTemperature !== undefined) {
+      validateAbsoluteTemperature(options.absoluteTemperature, t.elements.length);
+    }
     const trial = {
       ...t,
       temperature: t.temperature.slice(),
@@ -628,7 +669,10 @@ export function stepThermoelastic(
     throw new RangeError('Expected positive integer maxCouplingIterations');
   const tol = options.couplingTolerance ?? 1e-10;
   scalar('couplingTolerance', tol);
-  const T0 = options.absoluteTemperature ?? expansion.referenceTemperature;
+  const T0 = validateAbsoluteTemperature(
+    options.absoluteTemperature ?? defaultAbsoluteTemperature,
+    t.elements.length
+  );
 
   let uGuess = s.displacement.slice();
   let prevRes: Float64Array | undefined;

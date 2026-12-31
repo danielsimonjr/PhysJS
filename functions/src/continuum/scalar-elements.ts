@@ -85,7 +85,7 @@ interface MatrixBuilder {
   add(i: number, j: number, value: number): void;
 }
 
-/** Add consistent or HRZ-lumped positive-definite element heat capacity into C and row-sum `capacity`. */
+/** Add consistent or linear-element lumped heat capacity into C and row-sum `capacity`. */
 export function assembleCapacity(
   C: MatrixBuilder,
   capacity: Float64Array,
@@ -96,6 +96,11 @@ export function assembleCapacity(
   lowerMass?: readonly (readonly number[])[]
 ): readonly number[] {
   const count = ids.length;
+  if (model === 'lumped' && (count === 10 || count === 20)) {
+    throw new RangeError(
+      `Order-2 ${count === 10 ? 'tet10' : 'hex20'} thermal elements do not support capacityModel 'lumped'; use 'consistent'`
+    );
+  }
   if (!lowerMass) {
     // Exact linear simplex (tet4) or 1D bar (truss).
     const share = totalHeat / count;
@@ -283,8 +288,9 @@ export function generalizedScalarMesh(points: number[][]) {
   const parent = new Int32Array(points.length).fill(-1);
   // Triangular faces: value = +1/-1 side sign (single tet) or 0 (shared interior).
   const triFaces = new Map<string, number>();
-  // Quad faces: count of adjacent bricks (1 = exterior, 2 = interior).
+  // Quad faces: count of adjacent bricks (1 = exterior, 2 = interior) and their perimeter edges.
   const quadFaces = new Map<string, number>();
+  const quadFaceEdges = new Map<string, Set<string>>();
   // Edge midpoint registry for shared-edge compatibility on quadratic volume elements.
   const midpoints = new Map<string, number>();
   // Nodes belonging to truss elements and used 1-node end caps.
@@ -355,13 +361,22 @@ export function generalizedScalarMesh(points: number[][]) {
     const local = ids.map((i) => points[i]!);
     const { hexa: geom, volume, gradients } = hexahedron(local, false, reduced);
     for (const face of hexaFaces) {
-      const key = face
-        .map((c) => ids[c]!)
-        .sort((a, b) => a - b)
-        .join(',');
+      const corners = face.map((c) => ids[c]!);
+      const key = [...corners].sort((a, b) => a - b).join(',');
       const seen = quadFaces.get(key) ?? 0;
       if (seen >= 2) throw new RangeError('Invalid hexahedral face adjacency');
       quadFaces.set(key, seen + 1);
+      if (seen === 0) {
+        quadFaceEdges.set(
+          key,
+          new Set([
+            edgeKey(corners[0]!, corners[1]!),
+            edgeKey(corners[1]!, corners[2]!),
+            edgeKey(corners[2]!, corners[3]!),
+            edgeKey(corners[3]!, corners[0]!),
+          ])
+        );
+      }
     }
     registerEdges(ids, hexaEdges, order === 2 ? 8 : undefined);
     join(ids);
@@ -417,6 +432,17 @@ export function generalizedScalarMesh(points: number[][]) {
       const ids = scalarIndices(nodes, points.length, 3).sort((a, b) => a - b);
       const key = ids.join(',');
       if (!triFaces.get(key)) throw new RangeError('Expected a distinct exterior boundary');
+      for (const [a, b] of [
+        [0, 1],
+        [1, 2],
+        [2, 0],
+      ] as const) {
+        const mid = midpoints.get(edgeKey(ids[a]!, ids[b]!));
+        if (mid !== undefined && mid !== -1)
+          throw new RangeError(
+            'Quadratic tetrahedral face requires a 6-node triangular boundary, not 3-node'
+          );
+      }
       triFaces.delete(key);
       const [p, q, r] = ids.map((i) => points[i]!) as [number[], number[], number[]];
       const area = scalar('boundary area', length(cross(sub(q, p), sub(r, p))) / 2);
@@ -471,19 +497,35 @@ export function generalizedScalarMesh(points: number[][]) {
         .join(',');
       if (quadFaces.get(cornerKey) !== 1)
         throw new RangeError('Expected a distinct exterior boundary');
+      const faceEdges: readonly (readonly [number, number])[] = [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 0],
+      ];
+      const perimeter = quadFaceEdges.get(cornerKey)!;
+      for (const [a, b] of faceEdges) {
+        if (!perimeter.has(edgeKey(ids[a]!, ids[b]!)))
+          throw new RangeError(
+            'Quad boundary nodes must follow the perimeter edges of the parent face'
+          );
+      }
       if (quadratic) {
-        const faceEdges: readonly (readonly [number, number])[] = [
-          [0, 1],
-          [1, 2],
-          [2, 3],
-          [3, 0],
-        ];
         for (const [k, [a, b]] of faceEdges.entries()) {
           if (midpoints.get(edgeKey(ids[a]!, ids[b]!)) !== ids[4 + k]!)
             throw new RangeError('Boundary midside nodes do not match parent quadratic face');
         }
+      } else {
+        for (const [a, b] of faceEdges) {
+          const mid = midpoints.get(edgeKey(ids[a]!, ids[b]!));
+          if (mid !== undefined && mid !== -1)
+            throw new RangeError(
+              'Quadratic hexahedral face requires an 8-node quadrilateral boundary, not 4-node'
+            );
+        }
       }
       quadFaces.delete(cornerKey);
+      quadFaceEdges.delete(cornerKey);
       const { area, fluxWeights, convectionMatrix } = integrateQuadFace(
         ids.map((i) => points[i]!),
         quadratic,

@@ -83,8 +83,9 @@ describe('full symmetric 3x3 inertia tensors', () => {
       }
     }
     const props = getBodyMassProperties(world, b);
+    const actualWorldInvI = props.effectiveWorldInverseInertia.flat();
     for (let i = 0; i < 9; i++) {
-      expect(props.effectiveWorldInverseInertia[i]!).toBeCloseTo(expectedWorldInvI[i]!, 10);
+      expect(actualWorldInvI[i]!).toBeCloseTo(expectedWorldInvI[i]!, 10);
     }
 
     // Apply a world torque and check angular velocity = expectedWorldInvI * tau * dt.
@@ -160,18 +161,23 @@ describe('full symmetric 3x3 inertia tensors', () => {
     // Box3D strict singular: 'zero' policy collapses entire inverse inertia to zero.
     setMassProperties(w, b, 1, rank2, { singular: 'zero' });
     const propsZero = getBodyMassProperties(w, b);
-    expect(propsZero.effectiveWorldInverseInertia.every((x) => x === 0)).toBe(true);
+    expect(propsZero.effectiveWorldInverseInertia.flat().every((x) => x === 0)).toBe(true);
 
     // Rank-1 tensor: moments [3, 0, 0] -> only e0 responds.
     const rank1 = rotatedTensor(q, [3, 0, 0]);
     setMassProperties(w, b, 1, rank1);
     const propsR1 = getBodyMassProperties(w, b);
+    const actualInv1 = propsR1.effectiveWorldInverseInertia.flat();
     const expectedInv1 = rotatedTensor(q, [1 / 3, 0, 0]);
-    for (let i = 0; i < 9; i++) expect(propsR1.effectiveWorldInverseInertia[i]!).toBeCloseTo(expectedInv1[i]!, 10);
+    for (let i = 0; i < 9; i++) expect(actualInv1[i]!).toBeCloseTo(expectedInv1[i]!, 10);
 
     // Rank-0 (9 zeros) and 2D zero inertia.
     setMassProperties(w, b, 1, [0, 0, 0, 0, 0, 0, 0, 0, 0]);
-    expect(getBodyMassProperties(w, b).effectiveWorldInverseInertia.every((x) => x === 0)).toBe(true);
+    expect(
+      getBodyMassProperties(w, b)
+        .effectiveWorldInverseInertia.flat()
+        .every((x) => x === 0)
+    ).toBe(true);
 
     const w2 = createWorld({ dims: 2, gravity: [0, 0] });
     const b2 = addBody(w2, { type: 'dynamic', mass: 2, inertia: [1] });

@@ -433,6 +433,34 @@ export function acceptTriangleRay(c: ColliderRecord, localNormal: Vec): boolean 
 }
 
 /**
+ * Front/back test of a one-sided triangle in a sensor pair. Shared edges do not matter here: a
+ * sensor reports an overlap and has no normal to correct. A normal in the triangle's plane, such
+ * as that of a box side at a seam, has no side of its own. `other` is then in front when it
+ * extends at least as far in front of the plane as behind it.
+ */
+export function acceptTriangleSensor(
+  c: ColliderRecord,
+  proxy: Proxy,
+  near: Proximity,
+  isA: boolean,
+  other?: Proxy
+): boolean {
+  if (!c.oneSided || c.shape.type !== 'triangle') return true;
+  const pose = proxy.pose!;
+  const { tolerance } = COLLISION_DEFAULTS;
+  const faceNormal = triangleLocalNormal(c.shape);
+  const n = directionToLocal(pose, isA ? near.normal : neg(near.normal));
+  const facing = dot(n, faceNormal);
+  // A half-space has no finite extent to compare.
+  if (Math.abs(facing) > tolerance || !other || other.halfSpace) return facing >= -tolerance;
+  const up = directionToWorld(pose, faceNormal);
+  const origin = pointToWorld(pose, toTriple(c.shape.vertices[0]));
+  const front = dot(sub(other.support(up), origin), up);
+  const back = dot(sub(other.support(neg(up)), origin), up);
+  return front + back >= -2 * tolerance;
+}
+
+/**
  * Filter a triangle contact normal against one-sided orientation and shared-edge Voronoi regions.
  * When `allowProjection` is true and a sharp/deep core penetrates a flat or concave seam,
  * returns `{ action: 'project', worldNormal }` to redirect the normal onto the true face normal.

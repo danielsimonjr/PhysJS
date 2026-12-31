@@ -2,6 +2,7 @@ import { compoundFaces, coversWitness, type SurfaceRecord } from './compound-fac
 import { coversVoxelPatch } from './voxel-patch';
 import { voxelFaces, type VoxelPoseAtImpact, type VoxelSurfaces } from './voxel-contact';
 import {
+  acceptTriangleSensor,
   resolveTriangleContact,
   triangleFaces,
   type TriangleContactDecision,
@@ -19,7 +20,8 @@ import { neg } from './vector';
 export type ContactSurfaceRecord = SurfaceRecord & VoxelSurfaces & TriangleSurfaceRecord;
 
 /** Get the faces of a collider for surface contact tests. Loops over many colliders share a
- * `pass` so that they check the triangle edge cache against the collider map only once. */
+ * `pass` so that they check the triangle edge cache against the collider map only once. Sensor
+ * pairs ignore internal edges, so a sensor on either side skips the neighbour lookup. */
 export function contactFaces(
   world: World,
   c: ColliderRecord,
@@ -28,7 +30,7 @@ export function contactFaces(
   selected?: ReadonlyMap<ColliderHandle, ColliderRecord>,
   pass?: TriangleEdgePass
 ): ContactSurfaceRecord {
-  if (c.fixInternalEdges && !c.sensor) {
+  if (c.fixInternalEdges && !c.sensor && !other?.sensor) {
     return c.shape.type === 'triangle'
       ? triangleFaces(world, c, selected, pass)
       : compoundFaces(world, c, selected);
@@ -36,20 +38,23 @@ export function contactFaces(
   return voxelFaces(world, c, other, atImpact, selected);
 }
 
-/** Reject or project a contact against compound, voxel, chain or triangle surface rules. */
+/** Reject or project a contact against compound, voxel, chain or triangle surface rules.
+ * Pass `otherProxy` for sensor pairs so that a one-sided triangle can test which side it is on. */
 export function resolveSurfaceContact(
   c: ContactSurfaceRecord,
   proxy: Proxy,
   near: Proximity,
   isA: boolean,
   other?: ColliderRecord,
-  allowProjection = false
+  allowProjection = false,
+  otherProxy?: Proxy
 ): TriangleContactDecision {
   if (c.oneSided && c.shape.type === 'segment2d')
     return { action: acceptChainContact(c, proxy, near, isA) ? 'accept' : 'reject' };
   if (c.shape.type === 'triangle' && (c.oneSided || c.triangleEdges)) {
     if (c.sensor || other?.sensor) {
-      return c.oneSided ? resolveTriangleContact(c, proxy, near, isA, false) : { action: 'accept' };
+      const accepted = acceptTriangleSensor(c, proxy, near, isA, otherProxy);
+      return { action: accepted ? 'accept' : 'reject' };
     }
     return resolveTriangleContact(c, proxy, near, isA, allowProjection);
   }
@@ -77,7 +82,8 @@ export function acceptSurfaceContact(
   proxy: Proxy,
   near: Proximity,
   isA: boolean,
-  other?: ColliderRecord
+  other?: ColliderRecord,
+  otherProxy?: Proxy
 ): boolean {
-  return resolveSurfaceContact(c, proxy, near, isA, other, false).action === 'accept';
+  return resolveSurfaceContact(c, proxy, near, isA, other, false, otherProxy).action === 'accept';
 }

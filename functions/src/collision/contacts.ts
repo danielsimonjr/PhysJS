@@ -220,9 +220,9 @@ export function testContact(
       return;
     clipped = patch.points;
   } else {
-    const decA = resolveSurfaceContact(a.record, A, near, true, b.record, true);
+    const decA = resolveSurfaceContact(a.record, A, near, true, b.record, true, B);
     if (decA.action === 'reject') return;
-    const decB = resolveSurfaceContact(b.record, B, near, false, a.record, true);
+    const decB = resolveSurfaceContact(b.record, B, near, false, a.record, true, A);
     if (decB.action === 'reject') return;
     if (decA.action === 'project' || decB.action === 'project') {
       const triangleIsA = decA.action === 'project';
@@ -409,15 +409,38 @@ export function planContacts(
       const prediction = predict && world.solver.bodyOptions?.get(record.body)?.softCcdPrediction;
       shape = {
         handle,
-        record: record.fixInternalEdges
-          ? contactFaces(world, record, undefined, undefined, undefined, pass)
-          : record,
+        record:
+          record.fixInternalEdges && record.shape.type !== 'triangle'
+            ? contactFaces(world, record)
+            : record,
         pose: colliderPose(world, record),
         ...(prediction && { prediction }),
       };
       inputs.set(handle, shape);
     }
     return shape;
+  }
+  // Triangles get their edge data on the first solid pair, because sensor pairs do not use it.
+  // Solid pairs share one annotated shape, so a worker job clones it only once.
+  const edged = new Map<ColliderHandle, ContactShape>();
+  function withEdges(shape: ContactShape, other: ContactShape): ContactShape {
+    const { handle, record } = shape;
+    if (
+      record.shape.type !== 'triangle' ||
+      !record.fixInternalEdges ||
+      record.sensor ||
+      other.record.sensor
+    )
+      return shape;
+    let surface = edged.get(handle);
+    if (!surface) {
+      surface = {
+        ...shape,
+        record: contactFaces(world, record, undefined, undefined, undefined, pass),
+      };
+      edged.set(handle, surface);
+    }
+    return surface;
   }
   function forPair(shape: ContactShape, other: ContactShape): ContactShape {
     if (!hasVoxelLinks(world, shape.record)) {
@@ -427,7 +450,7 @@ export function planContacts(
         boxPlanePair(shape.record, other.record)
       )
         return envelopeBox(shape, other, boxPlaneEnvelope);
-      return shape;
+      return withEdges(shape, other);
     }
     return { ...shape, record: contactFaces(world, shape.record, other.record) };
   }

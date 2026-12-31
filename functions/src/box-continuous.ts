@@ -366,19 +366,25 @@ export function deferredSweeps(
             // A ghost neighbour need not exist as a target in this world.
             // Reserve angular ownership for ordinary sweeps and manifolds.
             const chain = refine && cb.oneSided && cb.shape.type === 'segment2d';
+            // Only a target can be a sensor here. It makes the mover skip internal-edge filtering.
+            const sensorTarget = cb.sensor ? cb : undefined;
             if (
               !acceptSurfaceContact(
-                contactFaces(world, ca, undefined, undefined, undefined, edgePass),
+                contactFaces(world, ca, sensorTarget, undefined, undefined, edgePass),
                 hit.proxyA,
                 hit.near,
-                true
+                true,
+                sensorTarget,
+                hit.proxyB
               ) ||
               (!chain &&
                 !acceptSurfaceContact(
                   contactFaces(world, cb, undefined, undefined, undefined, edgePass),
                   hit.proxyB,
                   hit.near,
-                  false
+                  false,
+                  undefined,
+                  hit.proxyA
                 ))
             )
               continue;

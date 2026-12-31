@@ -3,12 +3,13 @@ import { describe, expect, it } from 'bun:test';
 import {
   addBody,
   addCollider,
+  applyVehicle,
   createVehicle,
   createWorld,
   getPosition,
   importChronoVehicleJson,
   loadFialaTireJson,
-  stepVehicle,
+  step,
 } from '../src/index';
 
 const hmmwvFialaJson = `// Chrono 10 HMMWV Fiala tire sample
@@ -211,7 +212,8 @@ describe('importChronoVehicleJson', () => {
     const body = addBody(world, { ...imported.chassis, position: [0, 0.9, 0] });
     const vehicle = createVehicle(world, body, imported.options);
     for (let i = 0; i < 40; i++) {
-      stepVehicle(world, vehicle, 1 / 120, { throttle: 0.5, steer: 0.08, brake: 0 });
+      applyVehicle(world, vehicle, { throttle: 0.5, steering: 0.08, brake: 0, gear: 1 }, 1 / 120);
+      step(world, 1 / 120);
     }
     const pos = getPosition(world, body);
     expect(pos.every(Number.isFinite)).toBe(true);
@@ -344,7 +346,8 @@ describe('importChronoVehicleJson', () => {
     const body = addBody(world, { ...imported.chassis, position: [0, 0.75, 0] });
     const vehicle = createVehicle(world, body, imported.options);
     for (let i = 0; i < 30; i++) {
-      stepVehicle(world, vehicle, 1 / 120, { throttle: 0.4, steer: 0.05, brake: 0 });
+      applyVehicle(world, vehicle, { throttle: 0.4, steering: 0.05, brake: 0, gear: 1 }, 1 / 120);
+      step(world, 1 / 120);
     }
     expect(getPosition(world, body).every(Number.isFinite)).toBe(true);
   });

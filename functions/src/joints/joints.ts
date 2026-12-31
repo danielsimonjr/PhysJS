@@ -390,7 +390,7 @@ function detachCouplings(world: World) {
 export function unlinkJoint(world: World, handle: JointHandle) {
   const record = world.joints.byHandle.get(handle);
   if (record === undefined)
-    throw new RangeError(`joint handle ${handle} is not live in this world`);
+    throw new RangeError(`joint handle ${handle} is not a live joint in this world`);
   removeBoxConnection(world, handle, record);
   world.joints.byHandle.delete(handle);
   deleteUserData(world, 'joints', handle);
@@ -463,7 +463,7 @@ export function updateHingeAngles(world: World): void {
 
 function liveJoint(world: World, handle: JointHandle): JointRecord {
   const joint = getJoint(world, handle);
-  if (!joint) throw new RangeError(`joint handle ${handle} is not live in this world`);
+  if (!joint) throw new RangeError(`joint handle ${handle} is not a live joint in this world`);
   return joint;
 }
 

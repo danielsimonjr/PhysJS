@@ -98,6 +98,6 @@ describe('addCollider', () => {
     expect(getCollider(world, h)).toBeUndefined();
     expect(() =>
       addCollider(world, body, { shape: { type: 'sphere', radius: 1 }, density: 1 })
-    ).toThrow(/stale/);
+    ).toThrow(/not a live body in this world/);
   });
 });

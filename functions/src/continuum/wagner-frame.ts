@@ -243,8 +243,13 @@ function initialize(options: WagnerFrameOptions) {
           beam.endWarping.modeScale === undefined
             ? 1
             : scalar('warping modeScale', beam.endWarping.modeScale);
+        const endYoung =
+          beam.endWarping.young === undefined
+            ? young
+            : scalar('end warping young', beam.endWarping.young);
         const endCwNorm =
-          scalar('end warpingConstant', beam.endWarping.warpingConstant) / (endScale * endScale);
+          ((endYoung / young) * scalar('end warpingConstant', beam.endWarping.warpingConstant)) /
+          (endScale * endScale);
         minCw = Math.min(Cw, endCwNorm);
       }
       const qBend = (IyMem * Ry * Ry - 2 * IyzMem * Ry * Rz + IzMem * Rz * Rz) / det;

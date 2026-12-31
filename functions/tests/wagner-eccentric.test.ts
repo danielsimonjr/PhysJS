@@ -501,6 +501,30 @@ describe('eccentric and asymmetric nonlinear Wagner warping', () => {
       })
     ).not.toThrow();
 
+    // When endWarping.young < beam.young, end-B warping rigidity is reduced by endYoung / young
+    const endYoung = 250;
+    const endMinI4 =
+      (ipS * ipS) / 0.5 +
+      (Ry * Ry) / 0.006 +
+      (Rz * Rz) / 0.004 +
+      0.00005 ** 2 / ((endYoung / 1000) * 0.0005);
+    const endWarping = {
+      young: endYoung,
+      warpingConstant: 0.0005,
+    };
+    expect(() =>
+      createWagnerFrame({
+        ...opts,
+        elements: [{ ...baseElem, endWarping, polarFourthMoment: (minI4 + endMinI4) * 0.5 }],
+      })
+    ).toThrow(/polarFourthMoment/);
+    expect(() =>
+      createWagnerFrame({
+        ...opts,
+        elements: [{ ...baseElem, endWarping, polarFourthMoment: endMinI4 * 1.0001 }],
+      })
+    ).not.toThrow();
+
     // Invalid polarThirdMoment / wagnerSectorialMoment must throw
     expect(() =>
       createWagnerFrame({

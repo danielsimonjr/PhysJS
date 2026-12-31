@@ -7103,6 +7103,14 @@
             "reExport": true
           },
           {
+            "file": "./world/wake",
+            "imports": [
+              "wakeTouching",
+              "WakeTouchingOptions"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./world/bodies",
             "imports": [
               "addBody",
@@ -8293,6 +8301,8 @@
           "LoadAdder",
           "isSleeping",
           "wakeBody",
+          "wakeTouching",
+          "WakeTouchingOptions",
           "addBody",
           "bodyCount",
           "getAngularVelocity",
@@ -8703,6 +8713,8 @@
           "LoadAdder",
           "isSleeping",
           "wakeBody",
+          "wakeTouching",
+          "WakeTouchingOptions",
           "addBody",
           "bodyCount",
           "getAngularVelocity",
@@ -18444,6 +18456,7 @@
           "visitAabb",
           "projectPointAndGetFeature",
           "projectPoint",
+          "castMover",
           "shapeCast",
           "shapeCastAll",
           "visitShapeHits"
@@ -18468,7 +18481,9 @@
           "FeatureProjection",
           "ShapeHit",
           "ShapeCastHit",
-          "CastOptions"
+          "CastOptions",
+          "MoverCastOptions",
+          "MoverCastResult"
         ],
         "functions": [
           "raycast",
@@ -18485,6 +18500,7 @@
           "visitAabb",
           "projectPointAndGetFeature",
           "projectPoint",
+          "castMover",
           "shapeCast",
           "shapeCastAll",
           "visitShapeHits"
@@ -18590,6 +18606,12 @@
             "imports": [
               "halfSpaceBounds",
               "isHalfSpace"
+            ]
+          },
+          {
+            "file": "./planes",
+            "imports": [
+              "moverSlop"
             ]
           },
           {
@@ -36875,6 +36897,7 @@
             "imports": [
               "packHandle",
               "requireSlot",
+              "slotOf",
               "disabledSlot"
             ]
           },
@@ -43185,6 +43208,12 @@
             ]
           },
           {
+            "file": "../joints/rows",
+            "imports": [
+              "jointLinks"
+            ]
+          },
+          {
             "file": "../dynamics/solver",
             "imports": [
               "normalizedRotation",
@@ -45162,6 +45191,69 @@
           "removeVoxelGrid",
           "detachVoxelNeighbors"
         ]
+      },
+      "functions/src/world/wake.ts": {
+        "description": "Waking connected bodies across touching contacts and joints.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/contacts",
+            "imports": [
+              "findContacts"
+            ]
+          },
+          {
+            "file": "../dynamics/sleep",
+            "imports": [
+              "isSleeping",
+              "wakeBody"
+            ]
+          },
+          {
+            "file": "../joints/rows",
+            "imports": [
+              "jointLinks"
+            ]
+          },
+          {
+            "file": "./handles",
+            "imports": [
+              "disabledSlot",
+              "requireSlot",
+              "slotOf"
+            ]
+          },
+          {
+            "file": "./validate",
+            "imports": [
+              "rejectUnknownKeys",
+              "requireRecord"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BODY_TYPES",
+              "SOLVER_DEFAULTS",
+              "BodyHandle",
+              "ContactManifold",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "wakeTouching"
+        ],
+        "interfaces": [
+          "WakeTouchingOptions"
+        ],
+        "functions": [
+          "wakeTouching"
+        ]
       }
     }
   },
@@ -46291,7 +46383,8 @@
         "functions/src/world/storage.ts",
         "functions/src/world/targets.ts",
         "functions/src/world/validate.ts",
-        "functions/src/world/voxels.ts"
+        "functions/src/world/voxels.ts",
+        "functions/src/world/wake.ts"
       ]
     }
   ]

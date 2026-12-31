@@ -4,11 +4,9 @@ import {
   addCollider,
   addColliders,
   castRayOnShape,
-  castShapePair,
   checksum,
   colliderAabb,
   createQueryIndex,
-  createScenario,
   createWasmStepper,
   createWorld,
   debugDraw,
@@ -28,6 +26,7 @@ import {
   raycastAll,
   restore,
   serializeScenario,
+  setBodyCcd,
   setColliderShape,
   setTerrainGeometry,
   shapeCast,
@@ -41,8 +40,8 @@ import {
   type SegmentShape,
 } from '../src/index';
 
-const wasmScalar = createWasmStepper({ simd: false });
-const wasmSimd = createWasmStepper({ simd: true });
+const wasmScalar = createWasmStepper({ simd: 'off' });
+const wasmSimd = createWasmStepper({ simd: 'auto' });
 
 describe('3D segment shape', () => {
   it('validates catalog constraints, surface mass rules, and degenerate inputs', () => {
@@ -180,8 +179,8 @@ describe('3D segment shape', () => {
       { shape: offB, position: [0, 0, 0] }
     );
     expect(crossContact).toBeDefined();
-    expect(crossContact!.depth).toBeCloseTo(0, 10);
-    expect(Math.abs(crossContact!.normal[1])).toBeCloseTo(1, 10);
+    expect(crossContact!.separation).toBeCloseTo(0, 10);
+    expect(Math.abs(crossContact!.normal[1]!)).toBeCloseTo(1, 10);
     expect(crossContact!.pointA[0]).toBeCloseTo(3, 10);
     expect(crossContact!.pointA[2]).toBeCloseTo(0, 10);
 
@@ -199,7 +198,7 @@ describe('3D segment shape', () => {
     );
     expect(colContact).toBeDefined();
     expect(colContact!.pointA[0]).toBeCloseTo(3.5, 10);
-    expect(Math.abs(colContact!.normal[0])).toBeCloseTo(0, 10);
+    expect(Math.abs(colContact!.normal[0]!)).toBeCloseTo(0, 10);
 
     // Parallel 3D segments touching produce a 2-point manifold
     const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
@@ -313,12 +312,20 @@ describe('3D segment shape', () => {
     expect(collinear?.normal).toEqual([-1, 0, 0]);
 
     // Ray starting ON the segment with solid: true and solid: false both return t = 0
-    const onSolid = castRayOnShape({ shape: seg, position: [0, 0, 0] }, [0, 0, 0], [0, -1, 0], {
-      solid: true,
-    });
-    const onHollow = castRayOnShape({ shape: seg, position: [0, 0, 0] }, [0, 0, 0], [0, -1, 0], {
-      solid: false,
-    });
+    const onSolid = castRayOnShape(
+      { shape: seg, position: [0, 0, 0] },
+      [0, 0, 0],
+      [0, -1, 0],
+      Infinity,
+      { solid: true }
+    );
+    const onHollow = castRayOnShape(
+      { shape: seg, position: [0, 0, 0] },
+      [0, 0, 0],
+      [0, -1, 0],
+      Infinity,
+      { solid: false }
+    );
     expect(onSolid?.distance).toBe(0);
     expect(onHollow?.distance).toBe(0);
 
@@ -378,21 +385,12 @@ describe('3D segment shape', () => {
       );
     }
 
-    // Pairwise castShapePair & timeOfImpact with translating segment
-    const pairCast = castShapePair(
-      { shape: seg, position: [0, 2, 0] },
-      [0, -4, 0],
-      { shape: { type: 'sphere', radius: 0.5 }, position: [0, 0, 0] },
-      [0, 0, 0]
-    );
-    expect(pairCast?.fraction).toBeCloseTo(0.375, 6);
+    // Pairwise timeOfImpact with translating segment
     const toi = timeOfImpact(
-      { shape: seg, position: [0, 2, 0] },
-      [0, -4, 0],
-      { shape: { type: 'sphere', radius: 0.5 }, position: [0, 0, 0] },
-      [0, 0, 0]
+      { shape: seg, position: [0, 2, 0], displacement: [0, -4, 0] },
+      { shape: { type: 'sphere', radius: 0.5 }, position: [0, 0, 0], displacement: [0, 0, 0] }
     );
-    expect(toi?.time).toBeCloseTo(0.375, 6);
+    expect(toi?.fraction).toBeCloseTo(0.375, 6);
   });
 
   it('supports dynamics, polyline3d, CCD, live edits, debug render, scenarios, snapshots and WASM parity', () => {
@@ -460,7 +458,7 @@ describe('3D segment shape', () => {
 
     // Debug render & debugDraw emit segment wireframes
     const lines: number[] = [];
-    debugDraw(ts.w, { line: (a, b) => lines.push(a[0]!, b[0]!) });
+    debugDraw(ts.w, { line: (_h, a, b) => lines.push(a[0]!, b[0]!) });
     expect(lines.length).toBeGreaterThan(0);
     const buf = debugRender(ts.w, { mode: DebugRenderMode.COLLIDER_SHAPES });
     expect(buf.vertices.length).toBeGreaterThan(0);
@@ -481,26 +479,39 @@ describe('3D segment shape', () => {
       type: 'dynamic',
       position: [0, 2, 0],
       linearVelocity: [0, -100, 0],
-      ccd: true,
     });
+    setBodyCcd(wCcd, bullet, true);
     addCollider(wCcd, bullet, { shape: { type: 'sphere', radius: 0.25 }, density: 1 });
     expect(stepContinuous(wCcd, 0.05)).toBeGreaterThan(1);
     expect(getPosition(wCcd, bullet)[1]!).toBeGreaterThanOrEqual(0.2);
 
     // JSON & YAML scenario round-trip
-    const s = createScenario({ dims: 3 });
-    const railId = addBody(s.world, { type: 'static' });
-    addCollider(s.world, railId, {
-      shape: {
-        type: 'segment',
-        vertices: [
-          [-1, 0, 0],
-          [1, 0, 0],
+    const yaml = serializeScenario(
+      {
+        version: 1,
+        world: { dims: 3 },
+        assets: [
+          {
+            id: 'rail',
+            body: { type: 'static' },
+            colliders: [
+              {
+                shape: {
+                  type: 'segment',
+                  vertices: [
+                    [-1, 0, 0],
+                    [1, 0, 0],
+                  ],
+                },
+                density: 1,
+              },
+            ],
+          },
         ],
+        instances: [{ id: 'r1', asset: 'rail' }],
       },
-      density: 1,
-    });
-    const yaml = serializeScenario(s, 'yaml');
+      'yaml'
+    );
     const reloaded = loadScenario(yaml, 'yaml');
     expect(Array.from(reloaded.world.colliders.byHandle.values())[0]!.shape).toEqual({
       type: 'segment',

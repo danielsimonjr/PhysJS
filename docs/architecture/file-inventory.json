@@ -3074,7 +3074,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 575
+      "loc": 587
     },
     {
       "file": "functions/src/dynamics/friction-cone.ts",
@@ -5503,7 +5503,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 158
+      "loc": 320
     },
     {
       "file": "functions/tests/character-push.test.ts",

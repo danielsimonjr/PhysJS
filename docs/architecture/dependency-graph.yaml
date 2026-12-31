@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1201
+  totalFiles: 1203
   totalModules: 5
-  totalExports: 4821
+  totalExports: 4852
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -9530,9 +9530,14 @@ modules:
           typeOnly: true
       exports:
         - hexaEdges
+        - hexaFaces
         - HexaGeometry
+        - hexaWeights
+        - hexaDerivatives
         - hexahedron
         - checkHexaTrial
+        - gauss3
+        - gauss5
         - hexaMass
         - natural
         - hexaJacobian
@@ -10249,10 +10254,13 @@ modules:
             - Thermal
             - ThermalBoundary
             - ThermalElement
+            - ThermalHexaElement
             - ThermalIntegrator
             - ThermalNode
             - ThermalOptions
             - ThermalReport
+            - ThermalTetraElement
+            - ThermalTrussElement
             - createSparseThermal
             - createThermal
             - solveSparseThermal
@@ -10292,10 +10300,30 @@ modules:
           typeOnly: false
         - file: functions/src/continuum/thermoelastic.ts
           imports:
+            - createThermoelastic
+            - createSparseThermoelastic
+            - Thermoelastic
+            - SparseThermoelastic
+            - ThermoelasticOptions
+          typeOnly: false
+        - file: functions/src/continuum/thermoelastic.ts
+          imports:
+            - SparseThermoelastic
             - ThermalExpansion
+            - Thermoelastic
+            - ThermoelasticContinuumStress
+            - ThermoelasticElementStress
+            - ThermoelasticOptions
+            - ThermoelasticStepOptions
+            - ThermoelasticStepReport
+            - ThermoelasticTrussStress
+            - createSparseThermoelastic
+            - createThermoelastic
             - solveThermoelastic
             - stepThermoelastic
             - thermalExpansionLoad
+            - thermoelasticDissipation
+            - thermoelasticElementStress
             - thermoelasticStress
           typeOnly: false
         - file: functions/src/continuum/sparse-modes.ts
@@ -11187,11 +11215,12 @@ modules:
         - file: functions/src/continuum/structure.ts
           imports:
             - Structure
-            - StructuralElement
           typeOnly: true
       exports:
         - edges
         - TetraGeometry
+        - tetraWeights
+        - tetraDerivatives
         - quadraticMass
         - quadraticTetra
         - checkQuadraticTrial
@@ -11199,7 +11228,69 @@ modules:
         - barycentric
         - tetraVolume
         - tetraPoint
+        - triangleQuadrature
         - tetraFaceForces
+    functions/src/continuum/scalar-elements.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/collision/vector.ts
+          imports:
+            - cross
+            - dot
+            - length
+            - scale
+            - sub
+            - unit
+            - Vec
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - scalar
+          typeOnly: false
+        - file: functions/src/continuum/hexahedron.ts
+          imports:
+            - gauss3
+            - gauss5
+            - hexaEdges
+            - hexaFaces
+            - hexaGradients
+            - hexahedron
+            - hexaMass
+            - hexaWeights
+            - natural
+            - HexaGeometry
+          typeOnly: false
+        - file: functions/src/continuum/linear-tetra.ts
+          imports:
+            - linearTetra
+          typeOnly: false
+        - file: functions/src/continuum/quadratic-tetra.ts
+          imports:
+            - barycentric
+            - edges
+            - quadraticMass
+            - quadraticTetra
+            - tetraGradients
+            - tetraWeights
+            - triangleQuadrature
+            - TetraGeometry
+          typeOnly: false
+        - file: functions/src/continuum/scalar-tetra.ts
+          imports:
+            - addScalarBlock
+            - scalarIndices
+            - ScalarMatrix
+          typeOnly: false
+      exports:
+        - ScalarStation
+        - ScalarElementData
+        - ScalarBoundaryData
+        - assembleCapacity
+        - generalizedScalarMesh
+        - assembleConductance
+        - evaluateScalarElement
+        - accumulateElementInternalFlux
     functions/src/continuum/scalar-tetra.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -15602,12 +15693,20 @@ modules:
             - scalar
             - vector
           typeOnly: false
+        - file: functions/src/continuum/scalar-elements.ts
+          imports:
+            - accumulateElementInternalFlux
+            - assembleCapacity
+            - assembleConductance
+            - evaluateScalarElement
+            - generalizedScalarMesh
+            - ScalarBoundaryData
+            - ScalarElementData
+          typeOnly: false
         - file: functions/src/continuum/scalar-tetra.ts
           imports:
-            - scalarMesh
             - denseScalarMatrix
             - scalarTensor
-            - addScalarBlock
             - ScalarMatrix
           typeOnly: false
         - file: functions/src/continuum/sparse-solver.ts
@@ -15619,6 +15718,9 @@ modules:
           typeOnly: false
       exports:
         - ThermalNode
+        - ThermalTetraElement
+        - ThermalHexaElement
+        - ThermalTrussElement
         - ThermalElement
         - ThermalBoundary
         - ThermalOptions
@@ -15639,39 +15741,73 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: functions/src/collision/vector.ts
+          imports:
+            - dot
+            - sub
+          typeOnly: false
         - file: functions/src/continuum/common.ts
           imports:
             - fields
             - finite
             - scalar
           typeOnly: false
+        - file: functions/src/continuum/hexahedron.ts
+          imports:
+            - hexaWeights
+            - natural
+          typeOnly: false
         - file: functions/src/continuum/quadratic-tetra.ts
           imports:
             - barycentric
+            - tetraWeights
           typeOnly: false
         - file: functions/src/continuum/structure.ts
           imports:
-            - solveStatic
+            - createSparseStructure
+            - createStructure
+            - hexaStressAt
             - solveSparseStatic
+            - solveStatic
             - stepSparseStructure
             - stepStructure
             - tetraStressAt
-            - Structure
-            - SparseStructure
+            - SparseSolveReport
             - SparseSolverOptions
+            - SparseStructure
+            - Structure
+            - StructureIntegrator
+            - StructureOptions
           typeOnly: false
         - file: functions/src/continuum/thermal.ts
           imports:
-            - stepThermal
+            - createSparseThermal
+            - createThermal
             - stepSparseThermal
-            - Thermal
+            - stepThermal
             - SparseThermal
+            - Thermal
+            - ThermalIntegrator
+            - ThermalOptions
+            - ThermalReport
           typeOnly: false
       exports:
         - ThermalExpansion
+        - ThermoelasticStepOptions
+        - ThermoelasticOptions
+        - ThermoelasticStepReport
+        - ThermoelasticTrussStress
+        - ThermoelasticContinuumStress
+        - ThermoelasticElementStress
+        - Thermoelastic
+        - SparseThermoelastic
         - thermalExpansionLoad
+        - thermoelasticDissipation
+        - thermoelasticElementStress
         - thermoelasticStress
         - solveThermoelastic
+        - createThermoelastic
+        - createSparseThermoelastic
         - stepThermoelastic
     functions/src/continuum/timoshenko.ts:
       externalDependencies: []
@@ -19356,6 +19492,7 @@ modules:
             - SparseSpatialSurfaceResponse
             - SparseStructure
             - SparseThermal
+            - SparseThermoelastic
             - SparseTriangleShell
             - SparseTriangleShellResponse
             - SparseWagnerFrame
@@ -19415,10 +19552,20 @@ modules:
             - ThermalBoundary
             - ThermalElement
             - ThermalExpansion
+            - ThermalHexaElement
             - ThermalIntegrator
             - ThermalNode
             - ThermalOptions
             - ThermalReport
+            - ThermalTetraElement
+            - ThermalTrussElement
+            - Thermoelastic
+            - ThermoelasticContinuumStress
+            - ThermoelasticElementStress
+            - ThermoelasticOptions
+            - ThermoelasticStepOptions
+            - ThermoelasticStepReport
+            - ThermoelasticTrussStress
             - TimoshenkoMassInterpolation
             - TriangleShell
             - TriangleShellEdgeLoad
@@ -19537,6 +19684,7 @@ modules:
             - createSparseSpatialShell
             - createSparseStructure
             - createSparseThermal
+            - createSparseThermoelastic
             - createSparseTriangleShell
             - createSparseWagnerFrame
             - createSparseWarpingFrame
@@ -19544,6 +19692,7 @@ modules:
             - createSpatialShell
             - createStructure
             - createThermal
+            - createThermoelastic
             - createTriangleShell
             - createWagnerFrame
             - createWarpingFrame
@@ -19790,6 +19939,8 @@ modules:
             - thermalExpansionLoad
             - thermalPower
             - thermalResponse
+            - thermoelasticDissipation
+            - thermoelasticElementStress
             - thermoelasticStress
             - triangleShellLoadResponse
             - triangleShellModes
@@ -43355,6 +43506,37 @@ modules:
             - ThermalIntegrator
           typeOnly: false
       exports: []
+    functions/tests/thermoelastic-general.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - createSparseStructure
+            - createSparseThermal
+            - createSparseThermoelastic
+            - createStructure
+            - createThermal
+            - createThermoelastic
+            - loadContinuum
+            - serializeContinuum
+            - solveSparseThermal
+            - solveThermal
+            - solveThermoelastic
+            - stepThermal
+            - stepThermoelastic
+            - thermalEnergy
+            - thermalPower
+            - thermalResponse
+            - thermoelasticDissipation
+            - thermoelasticElementStress
+            - thermoelasticStress
+            - ContinuumScenario
+            - ThermalElement
+            - ThermalNode
+          typeOnly: false
+      exports: []
     functions/tests/thermoelastic.test.ts:
       externalDependencies:
         - bun:test
@@ -48628,13 +48810,13 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1201
-  totalSourceFiles: 1201
+  totalTypeScriptFiles: 1203
+  totalSourceFiles: 1203
   totalModules: 5
-  totalLinesOfCode: 293145
-  totalExports: 4821
+  totalLinesOfCode: 295402
+  totalExports: 4852
   entryRoots: 2
-  reachableFiles: 484
+  reachableFiles: 485
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
@@ -48642,24 +48824,24 @@ statistics:
   typeOnlyCircularDeps: 904
   totalTypeOnlyImports: 791
   noImporterFileCount: 6
-  unusedExportsCount: 16
+  unusedExportsCount: 19
   circularDepsTruncated: true
   runtimeCyclicComponents: 5
   typeOnlyCyclicComponents: 21
   runtimeFilesInCycles: 49
   typeOnlyFilesInCycles: 283
   totalClasses: 33
-  totalInterfaces: 1040
-  totalFunctions: 2185
+  totalInterfaces: 1051
+  totalFunctions: 2198
   totalTypeGuards: 20
   totalEnums: 0
-  totalConstants: 160
+  totalConstants: 164
   totalReExports: 1249
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 484
+  reachableCount: 485
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs

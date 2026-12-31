@@ -44,7 +44,7 @@ The codebase is organized into the following modules:
 - **core/types**: 9 files
 - **functions**: 126 files
 - **functions/collision**: 58 files
-- **functions/continuum**: 167 files
+- **functions/continuum**: 168 files
 - **functions/dynamics**: 24 files
 - **functions/fmi**: 16 files
 - **functions/joints**: 17 files
@@ -6817,11 +6817,11 @@ The codebase is organized into the following modules:
 - Functions:
 
   ```text
-  hexahedron, checkHexaTrial, hexaMass, natural, hexaJacobian, hexaGradients, hexaCurvature,
-  hexaPoint, hexaVolume, hexaFaceForces
+  hexaWeights, hexaDerivatives, hexahedron, checkHexaTrial, hexaMass, natural, hexaJacobian,
+  hexaGradients, hexaCurvature, hexaPoint, hexaVolume, hexaFaceForces
   ```
 
-- Constants: `hexaEdges`
+- Constants: `hexaEdges`, `hexaFaces`, `gauss3`, `gauss5`
 
 ---
 
@@ -6876,6 +6876,7 @@ The codebase is organized into the following modules:
 | `./thermal` | `*` | Re-export |
 | `./electrostatic` | `createElectrostatic, createSparseElectrostatic, Electrostatic, SparseElectrostatic, ElectrostaticOptions` | Import |
 | `./electrostatic` | `*` | Re-export |
+| `./thermoelastic` | `createThermoelastic, createSparseThermoelastic, Thermoelastic, SparseThermoelastic, ThermoelasticOptions` | Import |
 | `./thermoelastic` | `*` | Re-export |
 | `./sparse-modes` | `sparseStructureModes, SparseModeError, SparseModeOptions, SparseModeReport` | Re-export |
 | `./warping-frame` | `createWarpingFrame, createSparseWarpingFrame, WarpingFrame, SparseWarpingFrame, WarpingFrameInput` | Import |
@@ -7206,12 +7207,37 @@ The codebase is organized into the following modules:
 | `../collision/vector` | `add, cross, dot, length, scale, sub, Vec` | Import |
 | `./common` | `finite, scalar, vector` | Import |
 | `./nonlinear` | `InvalidDeformation` | Import |
-| `./structure` | `Structure, StructuralElement` | Import (type-only) |
+| `./structure` | `Structure` | Import (type-only) |
 
 **Exports:**
 - Interfaces: `TetraGeometry`
-- Functions: `quadraticMass`, `quadraticTetra`, `checkQuadraticTrial`, `tetraGradients`, `barycentric`, `tetraVolume`, `tetraPoint`, `tetraFaceForces`
-- Constants: `edges`
+- Functions:
+
+  ```text
+  tetraWeights, tetraDerivatives, quadraticMass, quadraticTetra, checkQuadraticTrial, tetraGradients,
+  barycentric, tetraVolume, tetraPoint, tetraFaceForces
+  ```
+
+- Constants: `edges`, `triangleQuadrature`
+
+---
+
+### `functions/src/continuum/scalar-elements.ts` - scalar-elements module
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/vector` | `cross, dot, length, scale, sub, unit, Vec` | Import |
+| `./common` | `scalar` | Import |
+| `./hexahedron` | `gauss3, gauss5, hexaEdges, hexaFaces, hexaGradients, hexahedron, hexaMass, hexaWeights, natural, HexaGeometry` | Import |
+| `./linear-tetra` | `linearTetra` | Import |
+| `./quadratic-tetra` | `barycentric, edges, quadraticMass, quadraticTetra, tetraGradients, tetraWeights, triangleQuadrature, TetraGeometry` | Import |
+| `./scalar-tetra` | `addScalarBlock, scalarIndices, ScalarMatrix` | Import |
+
+**Exports:**
+- Interfaces: `ScalarStation`, `ScalarBoundaryData`
+- Types: `ScalarElementData`
+- Functions: `assembleCapacity`, `generalizedScalarMesh`, `assembleConductance`, `evaluateScalarElement`, `accumulateElementInternalFlux`
 
 ---
 
@@ -9239,12 +9265,19 @@ The codebase is organized into the following modules:
 |------|---------|------|
 | `../collision/vector` | `dot, length` | Import |
 | `./common` | `fields, finite, scalar, vector` | Import |
-| `./scalar-tetra` | `scalarMesh, denseScalarMatrix, scalarTensor, addScalarBlock, ScalarMatrix` | Import |
+| `./scalar-elements` | `accumulateElementInternalFlux, assembleCapacity, assembleConductance, evaluateScalarElement, generalizedScalarMesh, ScalarBoundaryData, ScalarElementData` | Import |
+| `./scalar-tetra` | `denseScalarMatrix, scalarTensor, ScalarMatrix` | Import |
 | `./sparse-solver` | `solveFree, Triplets, SparseSolverOptions, SparseSolveReport` | Import |
 
 **Exports:**
-- Interfaces: `ThermalNode`, `ThermalElement`, `ThermalBoundary`, `ThermalOptions`, `Thermal`, `SparseThermal`, `ThermalReport`
-- Types: `ThermalIntegrator`
+- Interfaces:
+
+  ```text
+  ThermalNode, ThermalTetraElement, ThermalHexaElement, ThermalTrussElement, ThermalBoundary,
+  ThermalOptions, Thermal, SparseThermal, ThermalReport
+  ```
+
+- Types: `ThermalElement`, `ThermalIntegrator`
 - Functions:
 
   ```text
@@ -9255,19 +9288,22 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/continuum/thermoelastic.ts` - thermoelastic module
+### `functions/src/continuum/thermoelastic.ts` - Gough–Joule nodal thermal power in W: q_GJ = -T0 * L^T * v.
 
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `../collision/vector` | `dot, sub` | Import |
 | `./common` | `fields, finite, scalar` | Import |
-| `./quadratic-tetra` | `barycentric` | Import |
-| `./structure` | `solveStatic, solveSparseStatic, stepSparseStructure, stepStructure, tetraStressAt, Structure, SparseStructure, SparseSolverOptions` | Import |
-| `./thermal` | `stepThermal, stepSparseThermal, Thermal, SparseThermal` | Import |
+| `./hexahedron` | `hexaWeights, natural` | Import |
+| `./quadratic-tetra` | `barycentric, tetraWeights` | Import |
+| `./structure` | `createSparseStructure, createStructure, hexaStressAt, solveSparseStatic, solveStatic, stepSparseStructure, stepStructure, tetraStressAt, SparseSolveReport, SparseSolverOptions, SparseStructure, Structure, StructureIntegrator, StructureOptions` | Import |
+| `./thermal` | `createSparseThermal, createThermal, stepSparseThermal, stepThermal, SparseThermal, Thermal, ThermalIntegrator, ThermalOptions, ThermalReport` | Import |
 
 **Exports:**
-- Interfaces: `ThermalExpansion`
-- Functions: `thermalExpansionLoad`, `thermoelasticStress`, `solveThermoelastic`, `stepThermoelastic`
+- Interfaces: `ThermalExpansion`, `ThermoelasticStepOptions`, `ThermoelasticOptions`, `ThermoelasticStepReport`, `ThermoelasticTrussStress`, `ThermoelasticContinuumStress`, `Thermoelastic`, `SparseThermoelastic`
+- Types: `ThermoelasticElementStress`
+- Functions: `thermalExpansionLoad`, `thermoelasticDissipation`, `thermoelasticElementStress`, `thermoelasticStress`, `solveThermoelastic`, `createThermoelastic`, `createSparseThermoelastic`, `stepThermoelastic`
 
 ---
 
@@ -12354,8 +12390,8 @@ The codebase is organized into the following modules:
 
 | File | Imports From | Exports To |
 |------|--------------|------------|
-| `functions/src/collision/vector` | 0 files | 229 files |
-| `functions/src/continuum/common` | 1 file | 185 files |
+| `functions/src/collision/vector` | 0 files | 231 files |
+| `functions/src/continuum/common` | 1 file | 186 files |
 | `functions/src/collision/pose` | 3 files | 118 files |
 | `functions/src/world/bodies` | 12 files | 107 files |
 | `functions/src/world/validate` | 0 files | 119 files |
@@ -12531,7 +12567,7 @@ graph TD
         N56[ancf-brick]
         N57[ancf-cable-frame]
         N58[ancf-cable-snapshot]
-        N59[...157 more]
+        N59[...158 more]
     end
 
     subgraph Functions/dynamics
@@ -12702,14 +12738,14 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1201 |
+| Total Source Files | 1203 |
 | Subsystems | 13 |
-| Total Lines of Code | 293145 |
-| Total Exports | 4821 |
+| Total Lines of Code | 295402 |
+| Total Exports | 4852 |
 | Total Re-exports | 1249 |
 | Total Classes | 33 |
-| Total Interfaces | 1040 |
-| Total Functions | 2185 |
+| Total Interfaces | 1051 |
+| Total Functions | 2198 |
 | Total Type Guards | 20 |
 | Total Enums | 0 |
 | Type-only Imports | 791 |

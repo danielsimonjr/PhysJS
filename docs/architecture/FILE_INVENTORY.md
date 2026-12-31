@@ -8,22 +8,22 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 1201
+**Total files**: 1203
 
 ## Disposition counts
 
 | Disposition | Count | Meaning |
 | --- | --: | --- |
-| `reachable` | 482 | A `src`-area file that an entry root reaches. |
+| `reachable` | 483 | A `src`-area file that an entry root reaches. |
 | `build-entry` | 2 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
 | `test-only` | 0 | A `src`-area file that only a test reaches. |
 | `orphan` | 6 | A `src`-area file that nothing reaches. Delete it, or wire it to a root. |
-| `test` | 571 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file. |
+| `test` | 572 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file. |
 | `tool` | 8 | A file in a `tools/` or `scripts/` folder outside `src/`. |
 | `config` | 5 | A `*.config.*` file of TypeScript or JavaScript. |
 | `example` | 127 | A file in `examples/` or `docs/`. |
 | `bench` | 0 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file. |
-| **Total** | **1201** | |
+| **Total** | **1203** | |
 
 ## Per-area counts
 
@@ -31,8 +31,8 @@ This report lists each source file that the map census finds, with a disposition
 | --- | --: |
 | `config` | 5 |
 | `examples` | 127 |
-| `src` | 490 |
-| `tests` | 571 |
+| `src` | 491 |
+| `tests` | 572 |
 | `tools` | 8 |
 
 ## Per-package counts
@@ -40,7 +40,7 @@ This report lists each source file that the map census finds, with a disposition
 | Package | Files |
 | --- | --: |
 | `(root)` | 148 |
-| `@danielsimonjr/physjs` | 1026 |
+| `@danielsimonjr/physjs` | 1028 |
 | `@danielsimonjr/physjs-core` | 27 |
 
 ## All files
@@ -367,8 +367,8 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/continuum/frame.ts` | @danielsimonjr/physjs | src | reachable | 327 |
 | `functions/src/continuum/granular.ts` | @danielsimonjr/physjs | src | reachable | 749 |
 | `functions/src/continuum/hexa-enhancement.ts` | @danielsimonjr/physjs | src | reachable | 195 |
-| `functions/src/continuum/hexahedron.ts` | @danielsimonjr/physjs | src | reachable | 428 |
-| `functions/src/continuum/index.ts` | @danielsimonjr/physjs | src | reachable | 467 |
+| `functions/src/continuum/hexahedron.ts` | @danielsimonjr/physjs | src | reachable | 439 |
+| `functions/src/continuum/index.ts` | @danielsimonjr/physjs | src | reachable | 484 |
 | `functions/src/continuum/laminate.ts` | @danielsimonjr/physjs | src | reachable | 215 |
 | `functions/src/continuum/linear-tetra.ts` | @danielsimonjr/physjs | src | reachable | 14 |
 | `functions/src/continuum/linear.ts` | @danielsimonjr/physjs | src | reachable | 122 |
@@ -382,7 +382,8 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/continuum/plastic-quadrature.ts` | @danielsimonjr/physjs | src | reachable | 75 |
 | `functions/src/continuum/plastic.ts` | @danielsimonjr/physjs | src | reachable | 602 |
 | `functions/src/continuum/probe-coupling.ts` | @danielsimonjr/physjs | src | reachable | 146 |
-| `functions/src/continuum/quadratic-tetra.ts` | @danielsimonjr/physjs | src | reachable | 389 |
+| `functions/src/continuum/quadratic-tetra.ts` | @danielsimonjr/physjs | src | reachable | 392 |
+| `functions/src/continuum/scalar-elements.ts` | @danielsimonjr/physjs | src | reachable | 617 |
 | `functions/src/continuum/scalar-tetra.ts` | @danielsimonjr/physjs | src | reachable | 125 |
 | `functions/src/continuum/section-differential.ts` | @danielsimonjr/physjs | src | reachable | 49 |
 | `functions/src/continuum/shell-capsule.ts` | @danielsimonjr/physjs | src | reachable | 185 |
@@ -464,8 +465,8 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/continuum/spline-rotation.ts` | @danielsimonjr/physjs | src | reachable | 141 |
 | `functions/src/continuum/structure.ts` | @danielsimonjr/physjs | src | reachable | 743 |
 | `functions/src/continuum/tapered-beam.ts` | @danielsimonjr/physjs | src | reachable | 623 |
-| `functions/src/continuum/thermal.ts` | @danielsimonjr/physjs | src | reachable | 455 |
-| `functions/src/continuum/thermoelastic.ts` | @danielsimonjr/physjs | src | reachable | 149 |
+| `functions/src/continuum/thermal.ts` | @danielsimonjr/physjs | src | reachable | 568 |
+| `functions/src/continuum/thermoelastic.ts` | @danielsimonjr/physjs | src | reachable | 727 |
 | `functions/src/continuum/timoshenko.ts` | @danielsimonjr/physjs | src | reachable | 325 |
 | `functions/src/continuum/triangle-boundary.ts` | @danielsimonjr/physjs | src | reachable | 301 |
 | `functions/src/continuum/triangle-curvature.ts` | @danielsimonjr/physjs | src | reachable | 221 |
@@ -1142,6 +1143,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/thermal-chrono.test.ts` | @danielsimonjr/physjs | tests | test | 129 |
 | `functions/tests/thermal-gearbox.test.ts` | @danielsimonjr/physjs | tests | test | 274 |
 | `functions/tests/thermal.test.ts` | @danielsimonjr/physjs | tests | test | 290 |
+| `functions/tests/thermoelastic-general.test.ts` | @danielsimonjr/physjs | tests | test | 918 |
 | `functions/tests/thermoelastic.test.ts` | @danielsimonjr/physjs | tests | test | 139 |
 | `functions/tests/timoshenko-chrono.test.ts` | @danielsimonjr/physjs | tests | test | 150 |
 | `functions/tests/timoshenko-corotation.test.ts` | @danielsimonjr/physjs | tests | test | 246 |

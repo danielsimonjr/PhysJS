@@ -1,19 +1,19 @@
 {
-  "totalFiles": 1201,
+  "totalFiles": 1203,
   "byDisposition": {
-    "reachable": 482,
+    "reachable": 483,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 571,
+    "test": 572,
     "tool": 8,
     "config": 5,
     "bench": 0,
     "example": 127
   },
   "byArea": {
-    "src": 490,
-    "tests": 571,
+    "src": 491,
+    "tests": 572,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1026
+    "@danielsimonjr/physjs": 1028
   },
   "files": [
     {
@@ -2269,14 +2269,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 428
+      "loc": 439
     },
     {
       "file": "functions/src/continuum/index.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 467
+      "loc": 484
     },
     {
       "file": "functions/src/continuum/laminate.ts",
@@ -2374,7 +2374,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 389
+      "loc": 392
+    },
+    {
+      "file": "functions/src/continuum/scalar-elements.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 617
     },
     {
       "file": "functions/src/continuum/scalar-tetra.ts",
@@ -2948,14 +2955,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 455
+      "loc": 568
     },
     {
       "file": "functions/src/continuum/thermoelastic.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 149
+      "loc": 727
     },
     {
       "file": "functions/src/continuum/timoshenko.ts",
@@ -7688,6 +7695,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 290
+    },
+    {
+      "file": "functions/tests/thermoelastic-general.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 918
     },
     {
       "file": "functions/tests/thermoelastic.test.ts",

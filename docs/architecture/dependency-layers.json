@@ -25767,8 +25767,13 @@
         "workspaceDependencies": [],
         "exports": [
           "hexaEdges",
+          "hexaFaces",
+          "hexaWeights",
+          "hexaDerivatives",
           "hexahedron",
           "checkHexaTrial",
+          "gauss3",
+          "gauss5",
           "hexaMass",
           "natural",
           "hexaJacobian",
@@ -25782,6 +25787,8 @@
           "HexaGeometry"
         ],
         "functions": [
+          "hexaWeights",
+          "hexaDerivatives",
           "hexahedron",
           "checkHexaTrial",
           "hexaMass",
@@ -25794,7 +25801,10 @@
           "hexaFaceForces"
         ],
         "constants": [
-          "hexaEdges"
+          "hexaEdges",
+          "hexaFaces",
+          "gauss3",
+          "gauss5"
         ]
       },
       "functions/src/continuum/index.ts": {
@@ -26163,6 +26173,16 @@
               "*"
             ],
             "reExport": true
+          },
+          {
+            "file": "./thermoelastic",
+            "imports": [
+              "createThermoelastic",
+              "createSparseThermoelastic",
+              "Thermoelastic",
+              "SparseThermoelastic",
+              "ThermoelasticOptions"
+            ]
           },
           {
             "file": "./thermoelastic",
@@ -27535,8 +27555,7 @@
           {
             "file": "./structure",
             "imports": [
-              "Structure",
-              "StructuralElement"
+              "Structure"
             ],
             "typeOnly": true
           }
@@ -27544,6 +27563,8 @@
         "workspaceDependencies": [],
         "exports": [
           "edges",
+          "tetraWeights",
+          "tetraDerivatives",
           "quadraticMass",
           "quadraticTetra",
           "checkQuadraticTrial",
@@ -27551,12 +27572,15 @@
           "barycentric",
           "tetraVolume",
           "tetraPoint",
+          "triangleQuadrature",
           "tetraFaceForces"
         ],
         "interfaces": [
           "TetraGeometry"
         ],
         "functions": [
+          "tetraWeights",
+          "tetraDerivatives",
           "quadraticMass",
           "quadraticTetra",
           "checkQuadraticTrial",
@@ -27567,7 +27591,94 @@
           "tetraFaceForces"
         ],
         "constants": [
-          "edges"
+          "edges",
+          "triangleQuadrature"
+        ]
+      },
+      "functions/src/continuum/scalar-elements.ts": {
+        "description": "scalar-elements module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "unit",
+              "Vec"
+            ]
+          },
+          {
+            "file": "./common",
+            "imports": [
+              "scalar"
+            ]
+          },
+          {
+            "file": "./hexahedron",
+            "imports": [
+              "gauss3",
+              "gauss5",
+              "hexaEdges",
+              "hexaFaces",
+              "hexaGradients",
+              "hexahedron",
+              "hexaMass",
+              "hexaWeights",
+              "natural",
+              "HexaGeometry"
+            ]
+          },
+          {
+            "file": "./linear-tetra",
+            "imports": [
+              "linearTetra"
+            ]
+          },
+          {
+            "file": "./quadratic-tetra",
+            "imports": [
+              "barycentric",
+              "edges",
+              "quadraticMass",
+              "quadraticTetra",
+              "tetraGradients",
+              "tetraWeights",
+              "triangleQuadrature",
+              "TetraGeometry"
+            ]
+          },
+          {
+            "file": "./scalar-tetra",
+            "imports": [
+              "addScalarBlock",
+              "scalarIndices",
+              "ScalarMatrix"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "assembleCapacity",
+          "generalizedScalarMesh",
+          "assembleConductance",
+          "evaluateScalarElement",
+          "accumulateElementInternalFlux"
+        ],
+        "interfaces": [
+          "ScalarStation",
+          "ScalarBoundaryData"
+        ],
+        "functions": [
+          "assembleCapacity",
+          "generalizedScalarMesh",
+          "assembleConductance",
+          "evaluateScalarElement",
+          "accumulateElementInternalFlux"
         ]
       },
       "functions/src/continuum/scalar-tetra.ts": {
@@ -34884,12 +34995,22 @@
             ]
           },
           {
+            "file": "./scalar-elements",
+            "imports": [
+              "accumulateElementInternalFlux",
+              "assembleCapacity",
+              "assembleConductance",
+              "evaluateScalarElement",
+              "generalizedScalarMesh",
+              "ScalarBoundaryData",
+              "ScalarElementData"
+            ]
+          },
+          {
             "file": "./scalar-tetra",
             "imports": [
-              "scalarMesh",
               "denseScalarMatrix",
               "scalarTensor",
-              "addScalarBlock",
               "ScalarMatrix"
             ]
           },
@@ -34917,7 +35038,9 @@
         ],
         "interfaces": [
           "ThermalNode",
-          "ThermalElement",
+          "ThermalTetraElement",
+          "ThermalHexaElement",
+          "ThermalTrussElement",
           "ThermalBoundary",
           "ThermalOptions",
           "Thermal",
@@ -34937,10 +35060,17 @@
         ]
       },
       "functions/src/continuum/thermoelastic.ts": {
-        "description": "thermoelastic module",
+        "description": "Gough\u2013Joule nodal thermal power in W: q_GJ = -T0 * L^T * v.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "dot",
+              "sub"
+            ]
+          },
           {
             "file": "./common",
             "imports": [
@@ -34950,48 +35080,82 @@
             ]
           },
           {
+            "file": "./hexahedron",
+            "imports": [
+              "hexaWeights",
+              "natural"
+            ]
+          },
+          {
             "file": "./quadratic-tetra",
             "imports": [
-              "barycentric"
+              "barycentric",
+              "tetraWeights"
             ]
           },
           {
             "file": "./structure",
             "imports": [
-              "solveStatic",
+              "createSparseStructure",
+              "createStructure",
+              "hexaStressAt",
               "solveSparseStatic",
+              "solveStatic",
               "stepSparseStructure",
               "stepStructure",
               "tetraStressAt",
-              "Structure",
+              "SparseSolveReport",
+              "SparseSolverOptions",
               "SparseStructure",
-              "SparseSolverOptions"
+              "Structure",
+              "StructureIntegrator",
+              "StructureOptions"
             ]
           },
           {
             "file": "./thermal",
             "imports": [
-              "stepThermal",
+              "createSparseThermal",
+              "createThermal",
               "stepSparseThermal",
+              "stepThermal",
+              "SparseThermal",
               "Thermal",
-              "SparseThermal"
+              "ThermalIntegrator",
+              "ThermalOptions",
+              "ThermalReport"
             ]
           }
         ],
         "workspaceDependencies": [],
         "exports": [
           "thermalExpansionLoad",
+          "thermoelasticDissipation",
+          "thermoelasticElementStress",
           "thermoelasticStress",
           "solveThermoelastic",
+          "createThermoelastic",
+          "createSparseThermoelastic",
           "stepThermoelastic"
         ],
         "interfaces": [
-          "ThermalExpansion"
+          "ThermalExpansion",
+          "ThermoelasticStepOptions",
+          "ThermoelasticOptions",
+          "ThermoelasticStepReport",
+          "ThermoelasticTrussStress",
+          "ThermoelasticContinuumStress",
+          "Thermoelastic",
+          "SparseThermoelastic"
         ],
         "functions": [
           "thermalExpansionLoad",
+          "thermoelasticDissipation",
+          "thermoelasticElementStress",
           "thermoelasticStress",
           "solveThermoelastic",
+          "createThermoelastic",
+          "createSparseThermoelastic",
           "stepThermoelastic"
         ]
       },
@@ -46706,6 +46870,7 @@
         "functions/src/continuum/plastic.ts",
         "functions/src/continuum/probe-coupling.ts",
         "functions/src/continuum/quadratic-tetra.ts",
+        "functions/src/continuum/scalar-elements.ts",
         "functions/src/continuum/scalar-tetra.ts",
         "functions/src/continuum/section-differential.ts",
         "functions/src/continuum/shell-capsule.ts",

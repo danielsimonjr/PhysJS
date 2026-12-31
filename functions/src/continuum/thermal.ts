@@ -2,12 +2,15 @@ import { choFactor, choSolve, type CsrMatrix } from '@danielsimonjr/mathts-funct
 import { dot, length } from '../collision/vector';
 import { fields, finite, scalar, vector } from './common';
 import {
-  scalarMesh,
-  denseScalarMatrix,
-  scalarTensor,
-  addScalarBlock,
-  type ScalarMatrix as Matrix,
-} from './scalar-tetra';
+  accumulateElementInternalFlux,
+  assembleCapacity,
+  assembleConductance,
+  evaluateScalarElement,
+  generalizedScalarMesh,
+  type ScalarBoundaryData,
+  type ScalarElementData,
+} from './scalar-elements';
+import { denseScalarMatrix, scalarTensor, type ScalarMatrix as Matrix } from './scalar-tetra';
 import {
   solveFree,
   Triplets,
@@ -27,8 +30,10 @@ export interface ThermalNode {
   readonly capacity?: number;
 }
 
-/** Four-node tetrahedron with constant properties in the reference configuration. */
-export interface ThermalElement {
+/** Four- or ten-node tetrahedron with constant material properties in the reference configuration. */
+export interface ThermalTetraElement {
+  readonly type?: 'tetra';
+  readonly order?: 1 | 2;
   readonly nodes: readonly number[];
   /** W/(m K). Scalar or symmetric positive definite 3×3 tensor in world axes. */
   readonly conductivity: number | readonly (readonly number[])[];
@@ -40,9 +45,46 @@ export interface ThermalElement {
   readonly generation?: number;
 }
 
-/** One exterior triangle, with inward-positive heat flux and optional heat transfer to a fluid. */
+/** Eight- or twenty-node brick with constant material properties in the reference configuration. */
+export interface ThermalHexaElement {
+  readonly type: 'hexa';
+  readonly order?: 1 | 2;
+  readonly integration?: 'full' | 'reduced';
+  readonly nodes: readonly number[];
+  /** W/(m K). Scalar or symmetric positive definite 3×3 tensor in world axes. */
+  readonly conductivity: number | readonly (readonly number[])[];
+  /** kg/m³. */
+  readonly density: number;
+  /** J/(kg K). */
+  readonly specificHeat: number;
+  /** Volumetric heat input, W/m³. */
+  readonly generation?: number;
+}
+
+/** Two-node axial conducting bar. */
+export interface ThermalTrussElement {
+  readonly type: 'truss';
+  readonly nodes: readonly number[];
+  /** Cross-sectional area, m². */
+  readonly area: number;
+  /** Axial thermal conductivity, W/(m K). */
+  readonly conductivity: number;
+  /** kg/m³. */
+  readonly density: number;
+  /** J/(kg K). */
+  readonly specificHeat: number;
+  /** Volumetric heat input, W/m³. */
+  readonly generation?: number;
+}
+
+/** Tetrahedral, hexahedral or axial bar thermal element. Omitting `type` selects a 4-node tetrahedron. */
+export type ThermalElement = ThermalTetraElement | ThermalHexaElement | ThermalTrussElement;
+
+/** One exterior face (3/6-node triangle, 4/8-node quad) or 1-node truss end cap. */
 export interface ThermalBoundary {
   readonly nodes: readonly number[];
+  /** Cross-sectional area in m² for 1-node truss end boundaries. */
+  readonly area?: number;
   /** Prescribed heat flux in W/m², independent of convection. */
   readonly flux?: number;
   /** Heat transfer coefficient in W/(m² K). Requires ambient. */
@@ -55,22 +97,12 @@ export interface ThermalOptions {
   readonly nodes: readonly ThermalNode[];
   readonly elements: readonly ThermalElement[];
   readonly boundaries?: readonly ThermalBoundary[];
-  /** Equal shares per element node by default. */
+  /** Positive-definite lumped (equal shares on linear cells, HRZ scaling on quadratic cells) by default. */
   readonly capacityModel?: 'lumped' | 'consistent';
 }
 
-interface ElementData {
-  readonly nodes: readonly number[];
-  readonly volume: number;
-  readonly gradients: Matrix;
-  readonly conductivity: Matrix;
-  readonly capacity: number;
-}
-interface BoundaryData {
-  readonly nodes: readonly number[];
-  readonly area: number;
-  readonly convection: number;
-}
+type ElementData = ScalarElementData;
+type BoundaryData = ScalarBoundaryData;
 
 /** Dense heat-conduction system. Geometry, matrices and topology stay fixed. */
 export interface Thermal {
@@ -161,50 +193,130 @@ function assemble<M extends Matrix | CsrMatrix>(
       C.add(i, i, capacity[i]!);
     }
   }
-  const mesh = scalarMesh(points);
+  const mesh = generalizedScalarMesh(points);
   const assembled: ElementData[] = [];
   for (const [e, element] of elements.entries()) {
+    const kind = element?.type ?? 'tetra';
+    if (kind !== 'tetra' && kind !== 'hexa' && kind !== 'truss')
+      throw new RangeError('Unknown thermal element type');
     fields('thermal element', element, [
+      'type',
       'nodes',
       'conductivity',
       'density',
       'specificHeat',
       'generation',
+      ...(kind === 'truss' ? ['area'] : kind === 'hexa' ? ['order', 'integration'] : ['order']),
     ]);
-    const { nodes: ids, volume, gradients } = mesh.tetra(element.nodes);
-    const D = scalarTensor('conductivity', element.conductivity);
-    addScalarBlock(K, ids, volume, gradients, D);
-    const heat = scalar(
-      'element heat capacity',
-      volume * scalar('density', element.density) * scalar('specificHeat', element.specificHeat)
-    );
+    const density = scalar('density', element.density);
+    const specificHeat = scalar('specificHeat', element.specificHeat);
+    const rhoCp = scalar('volumetric heat capacity', density * specificHeat);
     if (element.generation !== undefined)
       generation[e] = scalar('generation', element.generation, 'finite');
-    for (const i of ids) {
-      capacity[i]! += heat / 4;
-      for (const j of ids) {
-        if (capacityModel === 'consistent') C.add(i, j, (heat * (i === j ? 2 : 1)) / 20);
-        else if (i === j) C.add(i, j, heat / 4);
-      }
+
+    if (kind === 'truss') {
+      const te = element as ThermalTrussElement;
+      const k = scalar('conductivity', te.conductivity);
+      const cell = mesh.truss(te.nodes, te.area);
+      const heat = scalar('element heat capacity', cell.volume * rhoCp);
+      const shapeIntegrals = assembleCapacity(C, capacity, cell.nodes, heat, rhoCp, capacityModel);
+      const data: ElementData = {
+        type: 'truss',
+        nodes: cell.nodes,
+        volume: cell.volume,
+        length: cell.length,
+        area: cell.area,
+        axis: cell.axis,
+        conductivity: k,
+        capacity: heat,
+        shapeIntegrals,
+      };
+      assembleConductance(K, data);
+      assembled.push(data);
+    } else if (kind === 'hexa') {
+      const he = element as ThermalHexaElement;
+      const order = he.order ?? 1;
+      if (order !== 1 && order !== 2) throw new RangeError('Expected thermal element order 1 or 2');
+      if (
+        he.integration !== undefined &&
+        (order !== 2 || (he.integration !== 'full' && he.integration !== 'reduced'))
+      )
+        throw new RangeError('Expected full or reduced integration for twenty-node bricks');
+      const D = scalarTensor('conductivity', he.conductivity);
+      const cell = mesh.hexa(he.nodes, order, he.integration === 'reduced');
+      const heat = scalar('element heat capacity', cell.volume * rhoCp);
+      const shapeIntegrals = assembleCapacity(
+        C,
+        capacity,
+        cell.nodes,
+        heat,
+        rhoCp,
+        capacityModel,
+        cell.lowerMass
+      );
+      const data: ElementData = {
+        type: 'hexa',
+        order,
+        nodes: cell.nodes,
+        volume: cell.volume,
+        gradients: cell.gradients,
+        conductivity: D,
+        capacity: heat,
+        shapeIntegrals,
+        stations: cell.stations,
+        hexa: cell.hexa,
+      };
+      assembleConductance(K, data);
+      assembled.push(data);
+    } else {
+      const te = element as ThermalTetraElement;
+      const order = te.order ?? 1;
+      if (order !== 1 && order !== 2) throw new RangeError('Expected thermal element order 1 or 2');
+      const D = scalarTensor('conductivity', te.conductivity);
+      const cell = mesh.tetra(te.nodes, order);
+      const heat = scalar('element heat capacity', cell.volume * rhoCp);
+      const shapeIntegrals = assembleCapacity(
+        C,
+        capacity,
+        cell.nodes,
+        heat,
+        rhoCp,
+        capacityModel,
+        cell.lowerMass
+      );
+      const data: ElementData = {
+        type: 'tetra',
+        order,
+        nodes: cell.nodes,
+        volume: cell.volume,
+        gradients: cell.gradients,
+        conductivity: D,
+        capacity: heat,
+        shapeIntegrals,
+        ...(cell.stations && { stations: cell.stations }),
+        ...(cell.quadratic && { quadratic: cell.quadratic }),
+      };
+      assembleConductance(K, data);
+      assembled.push(data);
     }
-    assembled.push({ nodes: ids, volume, gradients, conductivity: D, capacity: heat });
   }
   const surfaces: BoundaryData[] = [];
   for (const [f, boundary] of boundaries.entries()) {
-    fields('thermal boundary', boundary, ['nodes', 'flux', 'ambient', 'convection']);
-    const { nodes: ids, area } = mesh.boundary(boundary.nodes);
+    fields('thermal boundary', boundary, ['nodes', 'area', 'flux', 'ambient', 'convection']);
     if (boundary.flux !== undefined) flux[f] = scalar('flux', boundary.flux, 'finite');
     if ((boundary.convection === undefined) !== (boundary.ambient === undefined))
       throw new RangeError('Supply convection and ambient together');
     const convection =
       boundary.convection === undefined ? 0 : scalar('convection', boundary.convection);
+    const surface = mesh.boundary(boundary.nodes, convection, boundary.area);
     if (convection) {
       ambient[f] = scalar('ambient', boundary.ambient, 'finite');
-      anchors.push(ids[0]!);
-      for (const i of ids)
-        for (const j of ids) K.add(i, j, (convection * area * (i === j ? 2 : 1)) / 12);
+      anchors.push(surface.nodes[0]!);
+      const H = surface.convectionMatrix!;
+      for (const [a, i] of surface.nodes.entries())
+        for (const [b, j] of surface.nodes.entries()) K.add(i, j, H[a]![b]!);
     }
-    surfaces.push({ nodes: ids, area, convection });
+    surfaces.push(surface);
   }
   return {
     rest,
@@ -246,25 +358,15 @@ export function thermalEnergy(s: System, reference = 0): number {
   );
 }
 
-/** Constant temperature gradient and Fourier heat flux in the element, in world axes. */
-export function thermalResponse(s: System, index: number) {
+/** Temperature, gradient and Fourier heat flux in the element at parametric coordinates (centroid by default). */
+export function thermalResponse(
+  s: System,
+  index: number,
+  coordinates?: number | readonly number[]
+) {
   const e = s.elements[index];
   if (!Number.isSafeInteger(index) || !e) throw new RangeError('Expected thermal element index');
-  const t0 = s.temperature[e.nodes[0]!]!;
-  const gradient = [0, 1, 2].map((j) =>
-    scalar(
-      'temperature gradient',
-      e.nodes.reduce((sum, i, a) => sum + e.gradients[a]![j]! * (s.temperature[i]! - t0), 0),
-      'finite'
-    )
-  );
-  const flux = e.conductivity.map((row) => scalar('heat flux', -dot(row, gradient), 'finite'));
-  const temperature = scalar(
-    'mean temperature',
-    e.nodes.reduce((sum, i) => sum + s.temperature[i]! / 4, 0),
-    'finite'
-  );
-  return { temperature, gradient, flux };
+  return evaluateScalarElement(e, s.temperature, coordinates);
 }
 
 /** Nodal heat input (W) before storage and temperature constraints. */
@@ -273,18 +375,25 @@ export function thermalPower(s: System) {
     convection = new Float64Array(applied.length),
     internal = new Float64Array(applied.length);
   for (const [a, e] of s.elements.entries()) {
-    // Work with temperature differences to preserve a uniform field exactly.
-    const { flux } = thermalResponse(s, a);
-    for (const [b, i] of e.nodes.entries()) {
-      applied[i]! += (e.volume * s.generation[a]!) / 4;
-      internal[i]! += e.volume * dot(e.gradients[b]!, flux);
+    const gen = s.generation[a]!;
+    if (gen !== 0) {
+      for (const [b, i] of e.nodes.entries()) applied[i]! += e.shapeIntegrals[b]! * gen;
     }
+    accumulateElementInternalFlux(e, s.temperature, internal);
   }
   for (const [a, f] of s.boundaries.entries()) {
-    const sum = f.nodes.reduce((r, i) => r + (s.ambient[a]! - s.temperature[i]!), 0);
-    for (const i of f.nodes) {
-      applied[i]! += (f.area * s.flux[a]!) / 3;
-      convection[i]! += (f.convection * f.area * (sum + (s.ambient[a]! - s.temperature[i]!))) / 12;
+    const q = s.flux[a]!;
+    if (q !== 0) {
+      for (const [b, i] of f.nodes.entries()) applied[i]! += f.fluxWeights[b]! * q;
+    }
+    if (f.convectionMatrix) {
+      const H = f.convectionMatrix;
+      const amb = s.ambient[a]!;
+      for (const [b, i] of f.nodes.entries()) {
+        let sum = 0;
+        for (const [c, j] of f.nodes.entries()) sum += H[b]![c]! * (amb - s.temperature[j]!);
+        convection[i]! += sum;
+      }
     }
   }
   return { applied: finite(applied), convection: finite(convection), internal: finite(internal) };

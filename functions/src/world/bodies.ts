@@ -26,6 +26,7 @@ import { resetBodyShafts } from '../joints/shafts';
 import { removeBodyJoints } from '../joints/joints';
 import { detachVoxelNeighbors } from './voxels';
 import { refreshBodyCollisions, removeBodyColliders } from './colliders';
+import { markQueryBodyDirty } from '../collision/query-bvh';
 import { packHandle, requireSlot, slotOf } from './handles';
 import { FIELD_NAMES, allocateSlot, readColumn, releaseSlot, writeColumn } from './storage';
 import { isPlanar, PLANAR_VIEWS, readWorldValue } from './planar';
@@ -204,6 +205,7 @@ export function changeBodyEnabled(
   refreshBodyCollisions(world, body);
   if (enabled) forgetDisabled(world, body);
   else (world.bodies.disabled ??= new Map()).set(body, true);
+  markQueryBodyDirty(world, body);
   reconnectBoxJoints(world, body, enabled);
   wakeSlot(world, requireSlot(world.bodies, body));
   if (
@@ -299,9 +301,11 @@ function fieldGetter(name: DescriptorFieldName): FieldGetter {
 }
 
 function fieldSetter(name: DescriptorFieldName): FieldSetter {
+  const pose = name === 'position' || name === 'rotation';
   return (world, handle, value) => {
     const slot = requireSlot(world.bodies, handle);
     writeColumn(world.bodies, name, slot, readField(world, name, value, typeRow(world, slot)));
+    if (pose) markQueryBodyDirty(world, handle);
     constrainVelocity(world, handle);
     wakeSlot(world, slot);
   };

@@ -178,7 +178,14 @@ export {
   type FluidOptions,
   type FluidBounds,
 } from './fluid';
-export { coupleFluid } from './coupling';
+export {
+  coupleFluid,
+  coupleGranular,
+  stepCoupledGranular,
+  type GranularCouplingOptions,
+  type GranularCouplingReport,
+  type GranularBoundaryLoad,
+} from './coupling';
 
 /** Supported continuum model instances. */
 export type Continuum =

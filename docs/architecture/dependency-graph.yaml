@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1190
+  totalFiles: 1203
   totalModules: 5
-  totalExports: 4725
+  totalExports: 4828
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -357,10 +357,14 @@ modules:
             - ChainCornerPolicy
             - ChainHandle
             - ChainRecord
+            - HeightfieldHandle
+            - HeightfieldMaterial
+            - HeightfieldRecord
             - VoxelBlock
             - VoxelGridHandle
             - VoxelGridRecord
             - VoxelSettings
+            - GroupMask
             - InteractionGroups
             - MaterialRules
             - ColliderStore
@@ -508,10 +512,14 @@ modules:
         - ChainCornerPolicy
         - ChainHandle
         - ChainRecord
+        - HeightfieldHandle
+        - HeightfieldMaterial
+        - HeightfieldRecord
         - VoxelBlock
         - VoxelGridHandle
         - VoxelGridRecord
         - VoxelSettings
+        - GroupMask
         - InteractionGroups
         - MaterialRules
         - ColliderStore
@@ -612,12 +620,16 @@ modules:
         - ChainHandle
         - ChainCornerPolicy
         - ChainRecord
+        - GroupMask
         - InteractionGroups
         - MaterialRules
         - ContactEventThresholds
         - ColliderMassProperties
         - ColliderDescriptor
         - VoxelGridHandle
+        - HeightfieldHandle
+        - HeightfieldMaterial
+        - HeightfieldRecord
         - VoxelSettings
         - VoxelGridRecord
         - VoxelBlock
@@ -1577,6 +1589,10 @@ modules:
           imports:
             - writeColumn
           typeOnly: false
+        - file: functions/src/collision/query-bvh.ts
+          imports:
+            - markQueryBodyDirty
+          typeOnly: false
         - file: functions/src/collision/contact-simplex.ts
           imports:
             - SweepPass
@@ -1836,6 +1852,10 @@ modules:
           imports:
             - QueryFilter
           typeOnly: true
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - groupsEqual
+          typeOnly: false
         - file: functions/src/world/colliders.ts
           imports:
             - setCollisionGroups
@@ -2254,6 +2274,14 @@ modules:
             - add
             - sub
           typeOnly: false
+        - file: functions/src/collision/query-bvh.ts
+          imports:
+            - markQueryBodyDirty
+          typeOnly: false
+        - file: functions/src/world/handles.ts
+          imports:
+            - packHandle
+          typeOnly: false
         - file: core/src/index.ts
           imports:
             - BODY_FIELDS
@@ -2419,6 +2447,8 @@ modules:
             - ContactManifold
             - ContactPoint
             - ConvexPolyhedronShape
+            - RoundedBoxShape
+            - RoundedConvexPolyhedronShape
             - World
           typeOnly: false
         - file: functions/src/box-recycle.ts
@@ -2508,6 +2538,7 @@ modules:
         - Face
         - meshCallbacks
         - boxPatchMixer
+        - Box3DMixCallback
         - Box3DContactOptions
         - box3DContactHooks
     functions/src/box-proxies.ts:
@@ -3378,6 +3409,10 @@ modules:
           imports:
             - pairKey
           typeOnly: false
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - groupsEqual
+          typeOnly: false
         - file: functions/src/box-chain-slots.ts
           imports:
             - initialShapeSlots
@@ -3871,6 +3906,7 @@ modules:
             - ColliderHandle
             - BodyHandle
             - ColliderRecord
+            - GroupMask
             - InteractionGroups
             - World
           typeOnly: false
@@ -3924,6 +3960,8 @@ modules:
           typeOnly: false
       exports:
         - aabbOverlap
+        - treeMask
+        - groupsEqual
         - groupsMatch
         - poseAabb
         - colliderAabb
@@ -4039,6 +4077,10 @@ modules:
             - ColliderHandle
             - World
           typeOnly: true
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - groupsEqual
+          typeOnly: false
         - file: functions/src/collision/pose.ts
           imports:
             - makePose
@@ -5014,7 +5056,9 @@ modules:
           typeOnly: false
         - file: functions/src/collision/pose.ts
           imports:
+            - bodyPose
             - colliderPose
+            - composeColliderPose
             - directionToLocal
             - directionToWorld
             - makePose
@@ -5038,6 +5082,10 @@ modules:
           imports:
             - contactFaces
             - acceptSurfaceContact
+          typeOnly: false
+        - file: functions/src/collision/voxel-contact.ts
+          imports:
+            - hasVoxelLinks
           typeOnly: false
         - file: functions/src/collision/chain.ts
           imports:
@@ -5073,6 +5121,15 @@ modules:
             - moverSlop
             - CollisionPlane
           typeOnly: false
+        - file: functions/src/collision/query-bvh.ts
+          imports:
+            - isFiniteAabb
+            - mergeSortedHandles
+            - queryTreeMask
+            - syncQueryBvh
+            - useLinearQuery
+            - LiveQueryBvh
+          typeOnly: false
         - file: functions/src/collision/character-box.ts
           imports:
             - boxFacePatch
@@ -5085,6 +5142,8 @@ modules:
         - file: functions/src/collision/query-filter.ts
           imports:
             - candidates
+            - passesFilter
+            - prepareFilter
             - QueryFilter
           typeOnly: false
         - file: functions/src/collision/query-filter.ts
@@ -5116,6 +5175,8 @@ modules:
         - OverlapVisit
         - overlap
         - visitOverlaps
+        - BodyOverlapOptions
+        - overlapBody
         - MoverOptions
         - MoverPlane
         - characterContacts
@@ -5139,6 +5200,51 @@ modules:
         - shapeCast
         - shapeCastAll
         - visitShapeHits
+    functions/src/collision/query-bvh.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BODY_TYPES
+            - Aabb
+            - BodyHandle
+            - ColliderHandle
+            - ColliderRecord
+            - InteractionGroups
+            - World
+          typeOnly: false
+        - file: functions/src/world/handles.ts
+          imports:
+            - activeCollider
+            - slotOf
+          typeOnly: false
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - colliderAabb
+            - treeMask
+          typeOnly: false
+        - file: functions/src/collision/dynamic-tree.ts
+          imports:
+            - createDynamicTree
+            - DynamicTree
+          typeOnly: false
+        - file: functions/src/collision/half-space.ts
+          imports:
+            - isHalfSpace
+          typeOnly: false
+      exports:
+        - LiveQueryBvh
+        - markPreFilteredScene
+        - isPreFilteredScene
+        - useLinearQuery
+        - markQueryBodyDirty
+        - markQueryColliderDirty
+        - resetQueryBvh
+        - isFiniteAabb
+        - queryTreeMask
+        - mergeSortedHandles
+        - syncQueryBvh
     functions/src/collision/query-filter.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -5171,6 +5277,8 @@ modules:
           typeOnly: false
       exports:
         - QueryFilter
+        - prepareFilter
+        - passesFilter
     functions/src/collision/query-index.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -5197,6 +5305,7 @@ modules:
           typeOnly: false
         - file: functions/src/world/planar.ts
           imports:
+            - PLANAR_VIEWS
             - readWorldRotation
             - readWorldVector
           typeOnly: false
@@ -5208,6 +5317,8 @@ modules:
           typeOnly: false
         - file: functions/src/collision/pose.ts
           imports:
+            - bodyPose
+            - composeColliderPose
             - makePose
           typeOnly: false
         - file: functions/src/collision/rigid-sweep.ts
@@ -5238,6 +5349,10 @@ modules:
         - file: functions/src/collision/interaction.ts
           imports:
             - checkedMask
+          typeOnly: false
+        - file: functions/src/collision/query-bvh.ts
+          imports:
+            - markPreFilteredScene
           typeOnly: false
         - file: functions/src/collision/queries.ts
           imports:
@@ -6050,13 +6165,15 @@ modules:
       internalDependencies:
         - file: core/src/index.ts
           imports:
+            - COLLISION_DEFAULTS
             - BodyHandle
             - ChainCornerPolicy
             - ColliderDescriptor
             - ColliderHandle
+            - HeightfieldMaterial
             - NumericInput
             - World
-          typeOnly: true
+          typeOnly: false
         - file: functions/src/world/validate.ts
           imports:
             - readValue
@@ -6066,6 +6183,7 @@ modules:
           imports:
             - addColliders
             - getCollider
+            - readMaterial
             - setColliderShapes
             - ColliderShapeEdit
           typeOnly: false
@@ -6080,9 +6198,12 @@ modules:
       exports:
         - SurfaceOptions
         - ChainOptions
+        - TerrainMaterial
         - HeightfieldOptions
+        - Heightfield2dOptions
         - chain2d
         - triangleMesh
+        - heightfield2d
         - heightfield
         - setTerrainGeometry
         - TriangleMeshBinding
@@ -8830,6 +8951,7 @@ modules:
       internalDependencies:
         - file: core/src/index.ts
           imports:
+            - BodyHandle
             - World
             - InteractionGroups
           typeOnly: true
@@ -8856,6 +8978,7 @@ modules:
           typeOnly: false
         - file: functions/src/dynamics/actions.ts
           imports:
+            - applyAngularImpulse
             - applyImpulse
             - velocityAtPoint
           typeOnly: false
@@ -8872,6 +8995,14 @@ modules:
           imports:
             - getBodyType
           typeOnly: false
+        - file: functions/src/world/storage.ts
+          imports:
+            - readColumn
+          typeOnly: false
+        - file: functions/src/world/step.ts
+          imports:
+            - step
+          typeOnly: false
         - file: functions/src/collision/vector.ts
           imports:
             - cross
@@ -8880,9 +9011,11 @@ modules:
             - scale
             - add
             - neg
+            - length
           typeOnly: false
         - file: functions/src/continuum/common.ts
           imports:
+            - fields
             - scalar
           typeOnly: false
         - file: functions/src/continuum/fluid.ts
@@ -8890,8 +9023,22 @@ modules:
             - sample
             - Fluid
           typeOnly: false
+        - file: functions/src/continuum/granular.ts
+          imports:
+            - grainMaterial
+            - granularNormalForce
+            - granularResistanceTorque
+            - pairGranularMaterial
+            - stepGranular
+            - Granular
+          typeOnly: false
       exports:
         - coupleFluid
+        - GranularCouplingOptions
+        - GranularBoundaryLoad
+        - GranularCouplingReport
+        - coupleGranular
+        - stepCoupledGranular
     functions/src/continuum/drucker-prager.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -9303,9 +9450,20 @@ modules:
             - neg
           typeOnly: false
       exports:
+        - GranularContactModel
+        - GranularCohesionModel
+        - GranularMaterial
+        - ResolvedGranularMaterial
         - GranularOptions
         - Granular
         - createGranular
+        - grainMaterial
+        - EffectiveGranularContact
+        - pairGranularMaterial
+        - granularNormalForce
+        - granularResistanceTorque
+        - granularTimeStep
+        - isUniformHookeGranular
         - stepGranular
     functions/src/continuum/hexa-enhancement.ts:
       externalDependencies:
@@ -9952,9 +10110,20 @@ modules:
           typeOnly: false
         - file: functions/src/continuum/granular.ts
           imports:
+            - EffectiveGranularContact
             - Granular
+            - GranularCohesionModel
+            - GranularContactModel
+            - GranularMaterial
             - GranularOptions
+            - ResolvedGranularMaterial
             - createGranular
+            - grainMaterial
+            - granularNormalForce
+            - granularResistanceTorque
+            - granularTimeStep
+            - isUniformHookeGranular
+            - pairGranularMaterial
             - stepGranular
           typeOnly: false
         - file: functions/src/continuum/peridynamics.ts
@@ -10212,6 +10381,11 @@ modules:
         - file: functions/src/continuum/coupling.ts
           imports:
             - coupleFluid
+            - coupleGranular
+            - stepCoupledGranular
+            - GranularCouplingOptions
+            - GranularCouplingReport
+            - GranularBoundaryLoad
           typeOnly: false
         - file: functions/src/continuum/soft-mesh.ts
           imports:
@@ -10484,6 +10658,11 @@ modules:
         - FluidOptions
         - FluidBounds
         - coupleFluid
+        - coupleGranular
+        - stepCoupledGranular
+        - GranularCouplingOptions
+        - GranularCouplingReport
+        - GranularBoundaryLoad
         - Continuum
         - ContinuumScenario
         - createContinuum
@@ -15967,8 +16146,9 @@ modules:
           typeOnly: true
         - file: functions/src/continuum/granular.ts
           imports:
+            - isUniformHookeGranular
             - Granular
-          typeOnly: true
+          typeOnly: false
         - file: functions/src/continuum/fluid-boundary.ts
           imports:
             - prepareCoupling
@@ -18396,10 +18576,14 @@ modules:
             - ChainCornerPolicy
             - ChainHandle
             - ChainRecord
+            - HeightfieldHandle
+            - HeightfieldMaterial
+            - HeightfieldRecord
             - VoxelBlock
             - VoxelGridHandle
             - VoxelGridRecord
             - VoxelSettings
+            - GroupMask
             - InteractionGroups
             - CollisionCoreName
             - CollisionDefaults
@@ -18458,6 +18642,7 @@ modules:
           typeOnly: false
         - file: functions/src/collision/queries.ts
           imports:
+            - BodyOverlapOptions
             - CastOptions
             - CastVisit
             - FeatureProjection
@@ -18484,6 +18669,7 @@ modules:
             - characterContacts
             - collideMover
             - overlap
+            - overlapBody
             - pointQuery
             - projectPoint
             - projectPointAndGetFeature
@@ -18604,8 +18790,10 @@ modules:
             - setCollisionGroups
             - setSolverGroups
             - addCollider
+            - applyMassFromShapes
             - getCollider
             - removeCollider
+            - MassUpdateOptions
           typeOnly: false
         - file: functions/src/joints/joints.ts
           imports:
@@ -18623,17 +18811,29 @@ modules:
             - getJointCoordinate
             - getJointAxisCoordinate
             - getUniversalJointState
+            - isJointEnabled
+            - setJointEnabled
             - setJointCollideConnected
             - setJointLockedAxes
             - setJointAxisMotor
             - setJointAxisLimits
             - setJointMotor
             - setJointLimits
+            - setCylindricalAngularMotor
+            - setCylindricalAngularLimits
+            - setCylindricalAngularServo
+            - setCylindricalAngularSpring
+            - getCylindricalState
+            - getScrewState
+            - setJointFrames
+            - getJointSeparation
             - getJointReaction
             - getTransmissionState
             - addJoint
             - getJoint
             - removeJoint
+            - JointFrameEdit
+            - JointSeparation
           typeOnly: false
         - file: functions/src/joints/planetary.ts
           imports:
@@ -18704,8 +18904,10 @@ modules:
           imports:
             - ActiveContact
             - BodyMoveEvent
+            - BodySensorOverlap
             - RigidStepReport
             - getBodyContacts
+            - getBodySensorOverlaps
             - getColliderContacts
             - getSensorOverlaps
             - querySensorOverlaps
@@ -18959,6 +19161,7 @@ modules:
             - DistributedInertia
             - DruckerPragerOptions
             - DruckerPragerResponse
+            - EffectiveGranularContact
             - Electrostatic
             - ElectrostaticElectrode
             - ElectrostaticElement
@@ -18996,6 +19199,12 @@ modules:
             - FrameNode
             - FrameOptions
             - Granular
+            - GranularBoundaryLoad
+            - GranularCohesionModel
+            - GranularContactModel
+            - GranularCouplingOptions
+            - GranularCouplingReport
+            - GranularMaterial
             - GranularOptions
             - HexaCurvature
             - HexaElement
@@ -19028,6 +19237,7 @@ modules:
             - QuadraticTetraElement
             - ReissnerReferenceFrame
             - ReissnerResponse
+            - ResolvedGranularMaterial
             - ResolvedPlasticMaterial
             - SectorialTaper
             - Shell
@@ -19292,6 +19502,7 @@ modules:
             - cosseratFiberSectionResponse
             - cosseratSectionResponse
             - coupleFluid
+            - coupleGranular
             - createAncfBeam
             - createAncfBrick
             - createAncfCable
@@ -19357,6 +19568,10 @@ modules:
             - getSoftClusterJointState
             - getSoftClusterProxy
             - getSoftClusterShapeMatching
+            - grainMaterial
+            - granularNormalForce
+            - granularResistanceTorque
+            - granularTimeStep
             - hexaCurvature
             - hexaFaceForces
             - hexaPoint
@@ -19369,8 +19584,10 @@ modules:
             - isSoftParticleDamaged
             - isSoftParticleOnSurface
             - isSoftVolumePreservationEnabled
+            - isUniformHookeGranular
             - loadContinuum
             - mooneyRivlin
+            - pairGranularMaterial
             - peridynamicResponse
             - peridynamicTimeStep
             - planarBeamResponse
@@ -19527,6 +19744,7 @@ modules:
             - stepCoupledAncfCable
             - stepCoupledAncfShell
             - stepCoupledFluid
+            - stepCoupledGranular
             - stepCoupledShell
             - stepFinitePlastic
             - stepFluid
@@ -19687,12 +19905,15 @@ modules:
         - file: functions/src/collision/terrain.ts
           imports:
             - ChainOptions
+            - Heightfield2dOptions
             - HeightfieldOptions
             - SurfaceOptions
+            - TerrainMaterial
             - TriangleMeshBinding
             - addTriangleMesh
             - chain2d
             - heightfield
+            - heightfield2d
             - setTerrainGeometry
             - setTriangleMeshVertices
             - triangleMesh
@@ -19724,6 +19945,19 @@ modules:
             - setChainMaterial
             - setChainVertices
             - spliceChainVertices
+          typeOnly: false
+        - file: functions/src/world/heightfields.ts
+          imports:
+            - addHeightfield
+            - getBodyHeightfields
+            - getHeightfield
+            - getHeightfieldColliders
+            - getParentHeightfield
+            - hasHeightfield
+            - removeHeightfield
+            - setHeightfieldHeights
+            - setHeightfieldHoles
+            - setHeightfieldMaterial
           typeOnly: false
         - file: functions/src/world/voxels.ts
           imports:
@@ -20391,6 +20625,7 @@ modules:
           imports:
             - box3DContactHooks
             - Box3DContactOptions
+            - Box3DMixCallback
           typeOnly: false
         - file: functions/src/dynamics/contact-response.ts
           imports:
@@ -20681,10 +20916,14 @@ modules:
         - ChainCornerPolicy
         - ChainHandle
         - ChainRecord
+        - HeightfieldHandle
+        - HeightfieldMaterial
+        - HeightfieldRecord
         - VoxelBlock
         - VoxelGridHandle
         - VoxelGridRecord
         - VoxelSettings
+        - GroupMask
         - InteractionGroups
         - CollisionCoreName
         - CollisionDefaults
@@ -20772,8 +21011,10 @@ modules:
         - setCollisionGroups
         - setSolverGroups
         - addCollider
+        - applyMassFromShapes
         - getCollider
         - removeCollider
+        - MassUpdateOptions
         - setMoverDrive
         - setPogoSpring
         - getPogoState
@@ -20788,17 +21029,29 @@ modules:
         - getJointCoordinate
         - getJointAxisCoordinate
         - getUniversalJointState
+        - isJointEnabled
+        - setJointEnabled
         - setJointCollideConnected
         - setJointLockedAxes
         - setJointAxisMotor
         - setJointAxisLimits
         - setJointMotor
         - setJointLimits
+        - setCylindricalAngularMotor
+        - setCylindricalAngularLimits
+        - setCylindricalAngularServo
+        - setCylindricalAngularSpring
+        - getCylindricalState
+        - getScrewState
+        - setJointFrames
+        - getJointSeparation
         - getJointReaction
         - getTransmissionState
         - addJoint
         - getJoint
         - removeJoint
+        - JointFrameEdit
+        - JointSeparation
         - addPlanetary
         - removePlanetary
         - getPlanetaryState
@@ -21001,6 +21254,7 @@ modules:
         - Box2DJointThreshold
         - box3DContactHooks
         - Box3DContactOptions
+        - Box3DMixCallback
         - ContactResponse
         - NscContactOptions
         - NscJointOptions
@@ -21319,6 +21573,7 @@ modules:
         - file: core/src/index.ts
           imports:
             - JOINT_TYPES
+            - JointAxesMask
             - BodyHandle
             - JointAxis
             - JointAxisMotor
@@ -21343,6 +21598,7 @@ modules:
             - cross
             - dot
             - length
+            - scale
             - sub
             - unit
           typeOnly: false
@@ -21370,7 +21626,14 @@ modules:
             - moverDrive
             - specialControls
             - vectorDrive
+            - checkedSpringModel
+            - checkedSpringJointSettings
             - checkedSpringSettings
+            - cylindricalAngularStops
+            - cylindricalAngularMotor
+            - cylindricalAngularServo
+            - cylindricalAngularSpring
+            - cylindricalRotaryControls
             - JointSpring
             - MotorDrive
             - SphericalDrive
@@ -21406,6 +21669,7 @@ modules:
             - sphereCoordinates
             - wheelCoordinates
             - hingeAngle
+            - rotationError
           typeOnly: false
         - file: functions/src/joints/axes.ts
           imports:
@@ -21426,6 +21690,7 @@ modules:
           typeOnly: false
         - file: functions/src/world/planar.ts
           imports:
+            - readWorldRotation
             - readWorldVector
           typeOnly: false
         - file: functions/src/world/validate.ts
@@ -21442,6 +21707,8 @@ modules:
         - getJoint
         - updateHingeAngles
         - replaceJoint
+        - isJointEnabled
+        - setJointEnabled
         - setJointCollideConnected
         - setJointLockedAxes
         - setJointAxisMotor
@@ -21454,6 +21721,12 @@ modules:
         - setMotorDrive
         - getTransmissionState
         - getJointCoordinate
+        - setCylindricalAngularMotor
+        - setCylindricalAngularLimits
+        - setCylindricalAngularServo
+        - setCylindricalAngularSpring
+        - getCylindricalState
+        - getScrewState
         - setMoverDrive
         - setPogoSpring
         - getPogoState
@@ -21464,6 +21737,10 @@ modules:
         - setWheelSteering
         - setWheelSteeringLimits
         - getWheelState
+        - JointFrameEdit
+        - JointSeparation
+        - setJointFrames
+        - getJointSeparation
         - setJointLimits
         - getJointReaction
         - removeBodyJoints
@@ -21812,11 +22089,18 @@ modules:
         - sphericalLimits
         - steeringDrive
         - moverDrive
+        - checkedSpringModel
         - JointSpring
         - MotorDrive
         - springSettings
+        - checkedSpringJointSettings
         - checkedSpringSettings
         - specialControls
+        - cylindricalAngularStops
+        - cylindricalAngularMotor
+        - cylindricalAngularServo
+        - cylindricalAngularSpring
+        - cylindricalRotaryControls
     functions/src/joints/shaft-engine.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -28568,6 +28852,10 @@ modules:
             - refreshBodyCollisions
             - removeBodyColliders
           typeOnly: false
+        - file: functions/src/collision/query-bvh.ts
+          imports:
+            - markQueryBodyDirty
+          typeOnly: false
         - file: functions/src/world/handles.ts
           imports:
             - packHandle
@@ -28831,6 +29119,7 @@ modules:
             - MaterialFieldName
             - BodyHandle
             - ChainHandle
+            - HeightfieldHandle
             - ColliderDescriptor
             - ColliderMassProperties
             - ContactEventThresholds
@@ -28843,6 +29132,11 @@ modules:
         - file: functions/src/collision/half-space.ts
           imports:
             - isHalfSpace
+          typeOnly: false
+        - file: functions/src/collision/query-bvh.ts
+          imports:
+            - markQueryBodyDirty
+            - markQueryColliderDirty
           typeOnly: false
         - file: functions/src/collision/pocket.ts
           imports:
@@ -28871,6 +29165,7 @@ modules:
           imports:
             - contactAabb
             - groupsMatch
+            - treeMask
           typeOnly: false
         - file: functions/src/collision/dynamic-tree.ts
           imports:
@@ -28962,6 +29257,7 @@ modules:
         - groups
         - PrincipalCompound
         - principalCompound
+        - MassUpdateOptions
         - addColliders
         - addCollider
         - removeColliders
@@ -28981,6 +29277,7 @@ modules:
         - setAdditionalMass
         - getAdditionalMass
         - recomputeMass
+        - applyMassFromShapes
         - setMaterialRules
         - setSurfaceVelocity
         - setColliderMaterial
@@ -28998,6 +29295,7 @@ modules:
         - setColliderPoses
         - setColliderShape
         - commitChainSegments
+        - commitHeightfieldParts
         - validateVoxelTemplate
         - commitVoxelBoxes
         - reframeBodyForMass
@@ -29034,6 +29332,7 @@ modules:
           imports:
             - groupsMatch
             - aabbOverlap
+            - treeMask
           typeOnly: false
         - file: functions/src/world/targets.ts
           imports:
@@ -29043,12 +29342,17 @@ modules:
           imports:
             - bodyPose
             - colliderPose
+            - makePose
             - pointToWorld
             - Pose
           typeOnly: false
         - file: functions/src/collision/contacts.ts
           imports:
             - colliderProxy
+          typeOnly: false
+        - file: functions/src/collision/proxy.ts
+          imports:
+            - shapeProxy
           typeOnly: false
         - file: functions/src/collision/vector.ts
           imports:
@@ -29079,8 +29383,9 @@ modules:
           typeOnly: false
         - file: functions/src/collision/narrowphase.ts
           imports:
+            - proximity
             - Proximity
-          typeOnly: true
+          typeOnly: false
         - file: functions/src/collision/contact-simplex.ts
           imports:
             - sweepPass
@@ -29101,6 +29406,7 @@ modules:
           typeOnly: false
         - file: functions/src/dynamics/solver.ts
           imports:
+            - pairKey
             - recoveryPeriod
           typeOnly: false
         - file: functions/src/dynamics/sample.ts
@@ -29115,11 +29421,20 @@ modules:
           imports:
             - acceptsBodyTypes
             - filterPair
+            - wantsTransitions
             - PairHooks
           typeOnly: false
         - file: functions/src/joints/joints.ts
           imports:
             - jointExcludes
+          typeOnly: false
+        - file: functions/src/box-continuous.ts
+          imports:
+            - deferredSweeps
+          typeOnly: false
+        - file: functions/src/world/events.ts
+          imports:
+            - emit
           typeOnly: false
         - file: functions/src/world/handles.ts
           imports:
@@ -29225,6 +29540,66 @@ modules:
         - requireSlot
         - disabledSlot
         - activeCollider
+    functions/src/world/heightfields.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - COLLISION_DEFAULTS
+            - MATERIAL_FIELDS
+            - BodyHandle
+            - ColliderDescriptor
+            - ColliderHandle
+            - HeightfieldHandle
+            - HeightfieldMaterial
+            - HeightfieldRecord
+            - NumericInput
+            - World
+          typeOnly: false
+        - file: functions/src/collision/chain.ts
+          imports:
+            - checkCornerPolicy
+          typeOnly: false
+        - file: functions/src/collision/shapes.ts
+          imports:
+            - validateShape
+          typeOnly: false
+        - file: functions/src/collision/terrain.ts
+          imports:
+            - Heightfield2dOptions
+            - HeightfieldOptions
+            - SurfaceOptions
+            - TerrainMaterial
+          typeOnly: true
+        - file: functions/src/world/colliders.ts
+          imports:
+            - commitHeightfieldParts
+            - getCollider
+            - readMaterial
+            - setColliderMaterial
+          typeOnly: false
+        - file: functions/src/world/handles.ts
+          imports:
+            - requireSlot
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+            - rejectUnknownKeys
+            - requireRecord
+          typeOnly: false
+      exports:
+        - addHeightfield
+        - setHeightfieldHeights
+        - setHeightfieldHoles
+        - setHeightfieldMaterial
+        - getHeightfield
+        - hasHeightfield
+        - getHeightfieldColliders
+        - getParentHeightfield
+        - getBodyHeightfields
+        - removeHeightfield
     functions/src/world/inertia.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -29346,6 +29721,10 @@ modules:
           imports:
             - writeColumn
           typeOnly: false
+        - file: functions/src/collision/query-bvh.ts
+          imports:
+            - markQueryBodyDirty
+          typeOnly: false
       exports:
         - getBodyMassFrame
         - originPose
@@ -29421,6 +29800,10 @@ modules:
         - file: functions/src/dynamics/sleep.ts
           imports:
             - wakeSlot
+          typeOnly: false
+        - file: functions/src/collision/query-bvh.ts
+          imports:
+            - markQueryBodyDirty
           typeOnly: false
       exports:
         - AxisLocks
@@ -29502,7 +29885,9 @@ modules:
         - ActiveContact
         - getBodyContacts
         - getColliderContacts
+        - BodySensorOverlap
         - getSensorOverlaps
+        - getBodySensorOverlaps
         - querySensorOverlaps
     functions/src/world/parallel.ts:
       externalDependencies: []
@@ -29607,6 +29992,10 @@ modules:
         - file: functions/src/collision/roller-patch.ts
           imports:
             - validateRollerPatches
+          typeOnly: false
+        - file: functions/src/collision/query-bvh.ts
+          imports:
+            - resetQueryBvh
           typeOnly: false
       exports:
         - SNAPSHOT_FORMAT
@@ -29883,6 +30272,10 @@ modules:
           imports:
             - commitVoxelBoxes
             - validateVoxelTemplate
+          typeOnly: false
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - groupsEqual
           typeOnly: false
         - file: functions/src/world/mass-frame.ts
           imports:
@@ -31674,6 +32067,24 @@ modules:
             - snapshot
             - velocityAtPoint
             - restore
+          typeOnly: false
+      exports: []
+    functions/tests/body-queries.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addColliders
+            - createQueryIndex
+            - createWorld
+            - getBodySensorOverlaps
+            - getPosition
+            - overlapBody
+            - step
           typeOnly: false
       exports: []
     functions/tests/body-solver.test.ts:
@@ -34232,6 +34643,31 @@ modules:
             - makeSpatial
           typeOnly: false
       exports: []
+    functions/tests/box3d-live-material-patches.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - box3DContactHooks
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - getCollider
+            - getLinearVelocity
+            - getPosition
+            - restore
+            - setColliderMaterial
+            - setContactRecycleDistance
+            - snapshot
+            - step
+            - ColliderHandle
+            - SolvedContact
+          typeOnly: false
+      exports: []
     functions/tests/box3d-live.test.ts:
       externalDependencies:
         - bun:test
@@ -34569,7 +35005,9 @@ modules:
             - createWorld
             - checksum
             - createWasmStepper
+            - getLinearVelocity
             - moveCharacter
+            - moveCharacterAndPush
             - step
             - setKinematicOriginTarget
           typeOnly: false
@@ -35191,6 +35629,28 @@ modules:
             - SolverWorker
           typeOnly: false
       exports: []
+    functions/tests/continuous-sensors.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - ActiveEvents
+            - ActiveHooks
+            - addBody
+            - addCollider
+            - checksum
+            - createWorld
+            - drainEvents
+            - getPosition
+            - getSensorOverlaps
+            - setBodySolverOptions
+            - setKinematicTarget
+            - step
+            - stepContinuous
+          typeOnly: false
+      exports: []
     functions/tests/continuum.test.ts:
       externalDependencies:
         - bun:test
@@ -35496,6 +35956,28 @@ modules:
             - validateShape
             - ColliderDescriptor
             - ShapeDescriptor
+          typeOnly: false
+      exports: []
+    functions/tests/deferred-mass.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addColliders
+            - applyAngularImpulse
+            - applyMassFromShapes
+            - createWorld
+            - getAngularVelocity
+            - getBodyOriginPose
+            - getMass
+            - getPosition
+            - removeCollider
+            - removeColliders
+            - setDensity
           typeOnly: false
       exports: []
     functions/tests/diagnostics.test.ts:
@@ -36608,6 +37090,33 @@ modules:
             - Vec
           typeOnly: false
       exports: []
+    functions/tests/granular.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - checksum
+            - coupleGranular
+            - createGranular
+            - createWorld
+            - getAngularVelocity
+            - getLinearVelocity
+            - getPosition
+            - granularTimeStep
+            - loadContinuum
+            - restore
+            - serializeContinuum
+            - setMassProperties
+            - snapshot
+            - stepCoupledGranular
+            - stepGranular
+            - Granular
+          typeOnly: false
+      exports: []
     functions/tests/green-fiber.test.ts:
       externalDependencies:
         - bun:test
@@ -36742,6 +37251,46 @@ modules:
             - runPhysicsJob
             - SolverWorker
             - ShapeDescriptor
+          typeOnly: false
+      exports: []
+    functions/tests/heightfield.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addColliders
+            - addHeightfield
+            - box3DContactHooks
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - getBodyHeightfields
+            - getCollider
+            - getHeightfield
+            - getHeightfieldColliders
+            - getLinearVelocity
+            - getParentHeightfield
+            - getPosition
+            - hasHeightfield
+            - heightfield
+            - heightfield2d
+            - isSleeping
+            - raycast
+            - removeBody
+            - removeCollider
+            - removeHeightfield
+            - restore
+            - setColliderShape
+            - setHeightfieldHeights
+            - setHeightfieldHoles
+            - setHeightfieldMaterial
+            - sleepBody
+            - snapshot
+            - step
           typeOnly: false
       exports: []
     functions/tests/hexa-curvature.test.ts:
@@ -37177,6 +37726,40 @@ modules:
             - scanRadar
           typeOnly: false
       exports: []
+    functions/tests/interaction-groups.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - boxQueryFilter
+            - addCollider
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - drainEvents
+            - getLinearVelocity
+            - getPosition
+            - isSleeping
+            - overlap
+            - pointQuery
+            - queryAabb
+            - raycast
+            - restore
+            - setCollisionGroups
+            - setSolverGroups
+            - shapeCast
+            - snapshot
+            - step
+            - stepContinuous
+          typeOnly: false
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - '*'
+          typeOnly: false
+      exports: []
     functions/tests/interactions.test.ts:
       externalDependencies:
         - bun:test
@@ -37323,6 +37906,71 @@ modules:
             - setSphericalLimits
             - setWheelSteeringLimits
             - setWheelSuspension
+          typeOnly: false
+      exports: []
+    functions/tests/joint-enable-and-spring.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addJoint
+            - applyTorque
+            - checksum
+            - createScenario
+            - createWasmStepper
+            - createWorld
+            - getJoint
+            - getJointCoordinate
+            - getJointReaction
+            - getLinearVelocity
+            - getPosition
+            - isJointEnabled
+            - isSleeping
+            - restore
+            - setJointEnabled
+            - setJointSpring
+            - sleepBody
+            - snapshot
+            - step
+            - JointHandle
+          typeOnly: false
+      exports: []
+    functions/tests/joint-frames.test.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addJoint
+            - box2DContactHooks
+            - box3DContactHooks
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - getJoint
+            - getJointCoordinate
+            - getJointSeparation
+            - getPosition
+            - getRotation
+            - isSleeping
+            - JointAxesMask
+            - restore
+            - setAngularVelocity
+            - setJointFrames
+            - setPosition
+            - setRotation
+            - sleepBody
+            - snapshot
+            - step
+            - JointHandle
           typeOnly: false
       exports: []
     functions/tests/joint-springs.test.ts:
@@ -37490,6 +38138,39 @@ modules:
             - snapshot
             - restore
             - CombineRule
+          typeOnly: false
+      exports: []
+    functions/tests/mechanical-joints.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addJoint
+            - applyForce
+            - applyImpulse
+            - applyTorque
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - getAngularVelocity
+            - getCylindricalState
+            - getJointCoordinate
+            - getJointReaction
+            - getLinearVelocity
+            - getPosition
+            - getRotation
+            - getScrewState
+            - getTransmissionState
+            - restore
+            - setCylindricalAngularLimits
+            - setCylindricalAngularMotor
+            - setCylindricalAngularServo
+            - setCylindricalAngularSpring
+            - snapshot
+            - step
           typeOnly: false
       exports: []
     functions/tests/mobility.test.ts:
@@ -38976,6 +39657,64 @@ modules:
             - SolidOptions
             - Structure
             - SparseStructure
+          typeOnly: false
+      exports: []
+    functions/tests/query-bvh.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addChain
+            - addCollider
+            - addColliders
+            - addTriangleMesh
+            - addVoxelGrid
+            - checksum
+            - collideMover
+            - createDynamicTree
+            - createQueryIndex
+            - createWasmStepper
+            - createWorld
+            - heightfield
+            - moveCharacter
+            - overlap
+            - pointQuery
+            - projectPoint
+            - projectPointAndGetFeature
+            - queryAabb
+            - QueryFilterFlags
+            - raycast
+            - raycastAll
+            - removeBody
+            - removeCollider
+            - restore
+            - setBodyEnabled
+            - setBodyOriginPose
+            - setBodyType
+            - setChainVertices
+            - setColliderEnabled
+            - setColliderShape
+            - setCollisionGroups
+            - setPosition
+            - setRotation
+            - setSensor
+            - setTriangleMeshVertices
+            - shapeCast
+            - shapeCastAll
+            - snapshot
+            - step
+            - stepContinuous
+            - visitAabb
+            - visitOverlaps
+            - visitPointHits
+            - visitRayHits
+            - visitShapeHits
+            - BodyHandle
+            - ColliderHandle
+            - QueryFilter
           typeOnly: false
       exports: []
     functions/tests/query-index.test.ts:
@@ -47951,38 +48690,38 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1190
-  totalSourceFiles: 1190
+  totalTypeScriptFiles: 1203
+  totalSourceFiles: 1203
   totalModules: 5
-  totalLinesOfCode: 284943
-  totalExports: 4725
+  totalLinesOfCode: 293815
+  totalExports: 4828
   entryRoots: 2
-  reachableFiles: 483
+  reachableFiles: 485
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
-  runtimeCircularDeps: 1950
-  typeOnlyCircularDeps: 1024
-  totalTypeOnlyImports: 794
+  runtimeCircularDeps: 4090
+  typeOnlyCircularDeps: 904
+  totalTypeOnlyImports: 792
   noImporterFileCount: 6
-  unusedExportsCount: 16
+  unusedExportsCount: 17
   circularDepsTruncated: true
-  runtimeCyclicComponents: 4
+  runtimeCyclicComponents: 5
   typeOnlyCyclicComponents: 21
-  runtimeFilesInCycles: 45
-  typeOnlyFilesInCycles: 281
+  runtimeFilesInCycles: 49
+  typeOnlyFilesInCycles: 283
   totalClasses: 33
-  totalInterfaces: 1028
-  totalFunctions: 2134
-  totalTypeGuards: 16
+  totalInterfaces: 1042
+  totalFunctions: 2188
+  totalTypeGuards: 20
   totalEnums: 0
   totalConstants: 160
-  totalReExports: 1221
+  totalReExports: 1250
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 483
+  reachableCount: 485
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs
@@ -47994,7 +48733,7 @@ reachability:
   testOnly: []
 warnings:
   - >-
-    find_cycles: simple-cycle enumeration hit its safety cap (found 1024 cycles / 2000001 backtracking steps) and
-    stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total.
-    This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
+    find_cycles: simple-cycle enumeration hit its safety cap (found 904 cycles / 2000001 backtracking steps) and stopped
+    early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This
+    repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
     enumeration became impractical.

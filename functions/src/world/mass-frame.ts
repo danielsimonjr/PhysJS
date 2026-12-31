@@ -21,6 +21,7 @@ import { wakeSlot } from '../dynamics/sleep';
 import { requireSlot } from './handles';
 import { PLANAR_VIEWS, readWorldRotation, readWorldVector } from './planar';
 import { writeColumn } from './storage';
+import { markQueryBodyDirty } from '../collision/query-bvh';
 
 type Placement = NonNullable<ColliderRecord['authoredPose']>;
 const identity = { position: [0, 0, 0], rotation: [1, 0, 0, 0] };
@@ -111,6 +112,7 @@ export function setBodyOriginPose(
   const pose = solverPose(world, body, position, rotation);
   writeColumn(world.bodies, 'position', slot, pose.position);
   writeColumn(world.bodies, 'rotation', slot, pose.rotation);
+  markQueryBodyDirty(world, body);
   wakeSlot(world, slot);
 }
 
@@ -225,6 +227,7 @@ export function stageMassFrame(
     writeColumn(world.bodies, 'position', slot, next.position);
     writeColumn(world.bodies, 'rotation', slot, next.rotation);
     writeColumn(world.bodies, 'torque', slot, torque);
+    markQueryBodyDirty(world, body);
     for (const commit of joints) commit();
     wakeSlot(world, slot);
   };

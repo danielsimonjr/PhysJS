@@ -25,6 +25,7 @@ import { continuousImpact, type ContinuousOptions } from './world/continuous';
 import { activeCollider, requireSlot } from './world/handles';
 import { getAngularVelocity, getBodyType, getLinearVelocity } from './world/bodies';
 import { writeColumn } from './world/storage';
+import { markQueryBodyDirty } from './collision/query-bvh';
 import type { SweepPass } from './collision/contact-simplex';
 import type { SimplexWork } from './collision/simplex-cache';
 import { createDynamicTree } from './collision/dynamic-tree';
@@ -173,7 +174,8 @@ export function deferredSweeps(
   hints?: SweepPass,
   sweepTree?: SpatialDiscovery,
   refine = false,
-  callbacks?: SweepCallbacks
+  callbacks?: SweepCallbacks,
+  onlyEnabled = false
 ) {
   const parts = new Map<ColliderHandle, BoxExtent>();
   const extents = boxExtents(world, parts);
@@ -203,6 +205,7 @@ export function deferredSweeps(
       }
     >();
     for (const [body, start] of initial) {
+      if (onlyEnabled && !bullet(body)) continue;
       const end = bodyPose(world, body);
       const move = sub(end.position, start.position);
       const q = quaternionMultiply([...end.rotation], [...start.inverse]);
@@ -325,7 +328,7 @@ export function deferredSweeps(
               (cb.sensor && !sensors?.wantsSensor(a, b)) ||
               (!bullets && getBodyType(world, cb.body) !== 'static') ||
               !eligiblePair(world, ca, cb) ||
-              !groupsMatch(ca.solverGroups, cb.solverGroups)
+              (!cb.sensor && !groupsMatch(ca.solverGroups, cb.solverGroups))
             )
               continue;
             const parent = callbacks ? (sweepTree?.sweepOwner(b) ?? b) : b;
@@ -457,6 +460,7 @@ export function deferredSweeps(
             ? quaternionNormalize(quaternionMultiply(rotation.turn(fraction), [...start.rotation]))
             : quaternionSlerp([...start.rotation], [...end.rotation], fraction)
         );
+        markQueryBodyDirty(world, body);
       }
       if (!bullets)
         for (const h of movingTargets) {

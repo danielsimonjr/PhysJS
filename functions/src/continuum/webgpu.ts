@@ -1,5 +1,5 @@
 import type { Fluid } from './fluid';
-import type { Granular } from './granular';
+import { isUniformHookeGranular, type Granular } from './granular';
 import { prepareCoupling, type FluidCoupling, type MarkerState } from './fluid-boundary';
 import { step } from '../world/step';
 import { boundaryShader, particleShader } from './particle-shader';
@@ -245,6 +245,10 @@ async function compile(device: ParticleDevice, coupled: boolean) {
     if (busy.has(state)) throw new Error('particle step already pending');
     if (state.type !== 'fluid' && state.type !== 'granular')
       throw new TypeError('expected fluid or granular particles');
+    if (state.type === 'granular' && !isUniformHookeGranular(state))
+      throw new RangeError(
+        'WebGPU granular stepper supports uniform Hooke grains without cohesion or rolling friction'
+      );
     scalar('dt', dt);
     const time = state.time,
       kind = state.type;

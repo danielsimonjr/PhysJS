@@ -21,6 +21,18 @@ export function rollingLength(a: ShapeDescriptor, b: ShapeDescriptor, coefficien
 
 interface Impulse {
   impulse: number;
+  /** Adhesion pull included in a normal impulse, N s. Zero or absent without adhesion. */
+  readonly adhesionImpulse?: number;
+}
+
+/** Compressive load that bounds friction and resistance. The net normal impulse
+ * of an adhesive contact can be tensile while its surfaces remain pressed. */
+export function contactLoad(normal: Impulse) {
+  return Math.max(0, normal.impulse + (normal.adhesionImpulse ?? 0));
+}
+
+function totalLoad(normals: Impulse[]) {
+  return normals.reduce((sum, r) => sum + contactLoad(r), 0);
 }
 
 type Angular = NonNullable<CachedImpulse['angular']>;
@@ -162,9 +174,11 @@ export function seedResistance<R extends Impulse>(
   dt: number,
   apply: (row: R, delta: number) => void
 ) {
-  if (!prior?.angular || !(p.normal.impulse > 0)) return;
-  for (const b of p.resistance) seed(b, p.normal.impulse, prior.angular, dt, apply);
-  if (p.rolling) seed(p.rolling, p.normal.impulse, prior.angular, dt, apply);
+  if (!prior?.angular) return;
+  const load = contactLoad(p.normal);
+  if (!(load > 0)) return;
+  for (const b of p.resistance) seed(b, load, prior.angular, dt, apply);
+  if (p.rolling) seed(p.rolling, load, prior.angular, dt, apply);
 }
 
 /** Apply the projected change. The caller updates each row's accumulated impulse. */
@@ -180,10 +194,9 @@ function sweep<R extends Impulse>(
     if (speed) apply(row, -b.chronoSpinOmega * b.mass[0]![0]! * speed(row));
     return;
   }
-  const load = b.normals.reduce((sum, r) => sum + r.impulse, 0);
   const correction = speed && multiply(b.mass, b.rows.map(speed));
   const requested = b.rows.map((r, i) => r.impulse - (correction?.[i] ?? 0));
-  const next = bound(requested, b.length * load);
+  const next = bound(requested, b.length * totalLoad(b.normals));
   b.rows.forEach((r, i) => apply(r, next[i]! - r.impulse));
 }
 
@@ -202,7 +215,8 @@ export function sweepResistance<R extends Impulse>(
 export function cacheResistance<R extends Impulse>(p: Point<R>, dt: number): Angular | undefined {
   if (!(p.rolling || p.resistance.length)) return;
   // An unloaded diagnostic spin row is reportable but never warm-started.
-  if (!p.normal.impulse && !p.resistance.some((b) => b.chronoSpinOmega !== undefined)) return;
+  const share = contactLoad(p.normal);
+  if (!share && !p.resistance.some((b) => b.chronoSpinOmega !== undefined)) return;
   const result: Partial<Record<Kind, number[]>> = {};
   const collect = (b: RollingBlock<R>, fraction: number) => {
     const value = b.rows.reduce(
@@ -213,8 +227,8 @@ export function cacheResistance<R extends Impulse>(p: Point<R>, dt: number): Ang
   };
   for (const b of p.resistance) collect(b, 1);
   if (p.rolling) {
-    const load = p.rolling.normals.reduce((sum, r) => sum + r.impulse, 0);
-    if (load) collect(p.rolling, p.normal.impulse / load);
+    const load = totalLoad(p.rolling.normals);
+    if (load) collect(p.rolling, share / load);
   }
   if (result.radius || result.rolling || result.spinning) return { dt, ...result };
   return undefined;

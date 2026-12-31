@@ -1,0 +1,318 @@
+import { describe, expect, it } from 'bun:test';
+import {
+  addBody,
+  addCollider,
+  createSensorManager,
+  createWalkerConstellation,
+  createWorld,
+  drainSensorPackets,
+  geodeticToEnu,
+  propagateSatelliteEcef,
+  readGnss,
+  readGnssSignal,
+  restore,
+  restoreSensors,
+  snapshot,
+  snapshotSensors,
+  step,
+  updateSensors,
+  type GnssSignalSample,
+  type SatelliteEphemeris,
+} from '../src/index';
+
+const MADISON = { latitude: 43.0731, longitude: -89.4012, altitude: 264 };
+const EARTH_MU = 3.986005e14;
+const EARTH_RADIUS = 6_371_000;
+
+describe('GNSS satellite signals and WLS navigation fix', () => {
+  it('propagates circular and elliptical Keplerian orbits accurately in ECEF', () => {
+    const a = 26_560_000;
+    const inc = (55 * Math.PI) / 180;
+    const period = 2 * Math.PI * Math.sqrt((a * a * a) / EARTH_MU);
+    const circular: SatelliteEphemeris = {
+      prn: 1,
+      semiMajorAxis: a,
+      eccentricity: 0,
+      inclinationRad: inc,
+      raanRad: 0,
+      meanAnomaly0Rad: 0,
+    };
+    const s0 = propagateSatelliteEcef(circular, 0);
+    expect(s0.positionEcef[0]).toBeCloseTo(a, 4);
+    expect(s0.positionEcef[1]).toBeCloseTo(0, 4);
+    expect(s0.positionEcef[2]).toBeCloseTo(0, 4);
+
+    const sQuarter = propagateSatelliteEcef(circular, period / 4);
+    expect(Math.hypot(...sQuarter.positionEcef)).toBeCloseTo(a, 3);
+    expect(sQuarter.positionEcef[2]).toBeCloseTo(a * Math.sin(inc), 3);
+
+    const elliptical: SatelliteEphemeris = {
+      prn: 2,
+      semiMajorAxis: a,
+      eccentricity: 0.2,
+      inclinationRad: inc,
+      raanRad: 0.3,
+      meanAnomaly0Rad: 0,
+      clockBiasM: 12,
+      clockDriftMps: -0.05,
+    };
+    const perigee = propagateSatelliteEcef(elliptical, 0);
+    const apogee = propagateSatelliteEcef(elliptical, period / 2);
+    expect(Math.hypot(...perigee.positionEcef)).toBeCloseTo(a * 0.8, 3);
+    expect(Math.hypot(...apogee.positionEcef)).toBeCloseTo(a * 1.2, 3);
+    expect(apogee.clockBiasM).toBeCloseTo(12 - 0.05 * (period / 2), 9);
+  });
+
+  it('recovers exact WGS84 position, velocity, clock bias and DOP invariants with zero errors', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, {
+      type: 'dynamic',
+      position: [125, 18.5, -80],
+      linearVelocity: [4, 0.5, -3],
+    });
+    const ideal = readGnss(world, { body }, MADISON);
+    const sample = readGnssSignal(world, { body }, MADISON, {
+      receiverClockBiasM: 150.25,
+    });
+
+    expect(sample.fixValid).toBe(true);
+    expect(sample.satellitesInView).toBeGreaterThanOrEqual(6);
+    expect(sample.satellitesUsed).toBe(sample.satellitesInView);
+    expect(sample.clockBiasM).toBeCloseTo(150.25, 4);
+
+    const idealEnu = geodeticToEnu(MADISON, ideal);
+    const sampleEnu = geodeticToEnu(MADISON, sample);
+    expect(
+      Math.hypot(
+        sampleEnu[0]! - idealEnu[0]!,
+        sampleEnu[1]! - idealEnu[1]!,
+        sampleEnu[2]! - idealEnu[2]!
+      )
+    ).toBeLessThan(1e-4);
+    for (let i = 0; i < 3; i++) {
+      expect(sample.velocityEnu[i]).toBeCloseTo(ideal.velocityEnu[i]!, 6);
+    }
+
+    // Orthogonal rotation invariance: PDOP^2 = HDOP^2 + VDOP^2 and GDOP^2 = PDOP^2 + TDOP^2.
+    expect(sample.hdop).toBeGreaterThan(0);
+    expect(sample.vdop).toBeGreaterThan(0);
+    expect(sample.tdop).toBeGreaterThan(0);
+    expect(sample.hdop * sample.hdop + sample.vdop * sample.vdop).toBeCloseTo(
+      sample.pdop * sample.pdop,
+      9
+    );
+    expect(sample.pdop * sample.pdop + sample.tdop * sample.tdop).toBeCloseTo(
+      sample.gdop * sample.gdop,
+      9
+    );
+  });
+
+  it('degrades DOP with narrower sky geometry and returns invalid fix below 4 usable satellites', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, { type: 'static', position: [0, 0, 0] });
+    const fullConstellation = createWalkerConstellation();
+    const full = readGnssSignal(world, { body }, MADISON, {
+      constellation: fullConstellation,
+      elevationMaskDeg: 5,
+    });
+    expect(full.fixValid).toBe(true);
+
+    // Pick only the 4 highest-elevation visible satellites: strictly worse PDOP than full sky.
+    const top4Prns = new Set(
+      full.observations
+        .filter((o) => o.used)
+        .sort((a, b) => b.elevationDeg - a.elevationDeg)
+        .slice(0, 4)
+        .map((o) => o.prn)
+    );
+    const narrow = readGnssSignal(world, { body }, MADISON, {
+      constellation: fullConstellation.filter((sv) => top4Prns.has(sv.prn)),
+      elevationMaskDeg: 5,
+    });
+    expect(narrow.fixValid).toBe(true);
+    expect(narrow.satellitesUsed).toBe(4);
+    expect(narrow.pdop).toBeGreaterThan(full.pdop);
+
+    // Only 3 satellites cannot solve a 4-state fix.
+    const threePrns = new Set(Array.from(top4Prns).slice(0, 3));
+    const underdetermined = readGnssSignal(world, { body }, MADISON, {
+      constellation: fullConstellation.filter((sv) => threePrns.has(sv.prn)),
+      elevationMaskDeg: 5,
+    });
+    expect(underdetermined.fixValid).toBe(false);
+    expect(underdetermined.satellitesUsed).toBe(3);
+    expect(Number.isNaN(underdetermined.latitude)).toBe(true);
+    expect(underdetermined.gdop).toBe(Infinity);
+  });
+
+  it('models elevation-monotonic ionospheric and tropospheric delays and broadcast correction', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, { type: 'static', position: [0, 0, 0] });
+    const ideal = readGnss(world, { body }, MADISON);
+
+    const uncorrected = readGnssSignal(world, { body }, MADISON, {
+      ionosphere: { zenithDelayM: 4.0, shellHeightM: 350_000 },
+      troposphere: { zenithDelayM: 2.3, scaleHeightM: 8_500 },
+      applyAtmosphericCorrections: false,
+    });
+    expect(uncorrected.fixValid).toBe(true);
+    const usedObs = uncorrected.observations
+      .filter((o) => o.used)
+      .sort((a, b) => a.elevationDeg - b.elevationDeg);
+    expect(usedObs.length).toBeGreaterThanOrEqual(4);
+    // Lowest-elevation satellite has strictly greater slant delay than highest-elevation satellite.
+    expect(usedObs[0]!.ionoDelayM).toBeGreaterThan(usedObs[usedObs.length - 1]!.ionoDelayM);
+    expect(usedObs[0]!.tropoDelayM).toBeGreaterThan(usedObs[usedObs.length - 1]!.tropoDelayM);
+    expect(usedObs[usedObs.length - 1]!.ionoDelayM).toBeGreaterThanOrEqual(4.0);
+    const idealEnu = geodeticToEnu(MADISON, ideal);
+    const uncEnu = geodeticToEnu(MADISON, uncorrected);
+    // Uncompensated atmospheric delays shift the WLS fix.
+    expect(
+      Math.hypot(uncEnu[0]! - idealEnu[0]!, uncEnu[1]! - idealEnu[1]!, uncEnu[2]! - idealEnu[2]!)
+    ).toBeGreaterThan(0.2);
+
+    const corrected = readGnssSignal(world, { body }, MADISON, {
+      ionosphere: { zenithDelayM: 4.0, shellHeightM: 350_000 },
+      troposphere: { zenithDelayM: 2.3, scaleHeightM: 8_500 },
+      applyAtmosphericCorrections: true,
+      atmosphereResidualFraction: 0,
+    });
+    expect(corrected.fixValid).toBe(true);
+    const corrEnu = geodeticToEnu(MADISON, corrected);
+    expect(
+      Math.hypot(corrEnu[0]! - idealEnu[0]!, corrEnu[1]! - idealEnu[1]!, corrEnu[2]! - idealEnu[2]!)
+    ).toBeLessThan(1e-4);
+  });
+
+  it('detects 3D scene occlusion, ignores sensor colliders, and supports NLOS bias mode', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const receiver = addBody(world, { type: 'static', position: [0, 1, 0] });
+
+    // A trigger sensor overhead must NOT occlude satellites.
+    const sensorRoof = addBody(world, { type: 'static', position: [0, 10, 0] });
+    addCollider(world, sensorRoof, {
+      shape: { type: 'box', halfExtents: [500, 0.5, 500] },
+      sensor: true,
+    });
+    const openSky = readGnssSignal(world, { body: receiver }, MADISON, {
+      occlusion: { enabled: true },
+    });
+    expect(openSky.fixValid).toBe(true);
+    expect(openSky.observations.every((o) => !o.occluded)).toBe(true);
+
+    // Place a tall solid wall to the east (+X) blocking eastern-azimuth satellites.
+    const wall = addBody(world, { type: 'static', position: [3, 50, 0] });
+    addCollider(world, wall, {
+      shape: { type: 'box', halfExtents: [0.5, 50, 500] },
+    });
+    const blocked = readGnssSignal(world, { body: receiver }, MADISON, {
+      occlusion: { enabled: true },
+    });
+    const occludedObs = blocked.observations.filter((o) => o.occluded);
+    expect(occludedObs.length).toBeGreaterThan(0);
+    expect(blocked.satellitesUsed).toBe(blocked.satellitesInView - occludedObs.length);
+    for (const o of occludedObs) expect(o.used).toBe(false);
+
+    // NLOS mode keeps occluded satellites with multipath bias and -12 dB-Hz C/N0 attenuation.
+    const nlos = readGnssSignal(world, { body: receiver }, MADISON, {
+      occlusion: { enabled: true, nlosBiasM: 15 },
+    });
+    expect(nlos.satellitesUsed).toBe(nlos.satellitesInView);
+    for (const o of nlos.observations.filter((obs) => obs.occluded)) {
+      expect(o.used).toBe(true);
+      expect(o.multipathM).toBeCloseTo(15, 9);
+      const openMatch = openSky.observations.find((m) => m.prn === o.prn)!;
+      expect(openMatch.cn0DbHz - o.cn0DbHz).toBeCloseTo(12, 9);
+    }
+
+    // Solid roof blocks all satellites.
+    const solidRoof = addBody(world, { type: 'static', position: [0, 12, 0] });
+    addCollider(world, solidRoof, {
+      shape: { type: 'box', halfExtents: [500, 0.5, 500] },
+    });
+    const indoors = readGnssSignal(world, { body: receiver }, MADISON, {
+      occlusion: { enabled: true },
+    });
+    expect(indoors.fixValid).toBe(false);
+    expect(indoors.satellitesUsed).toBe(0);
+  });
+
+  it('integrates with clocked SensorManager and reproduces identically across checkpoints', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, {
+      type: 'dynamic',
+      position: [0, 1, 0],
+      linearVelocity: [3, 0, -2],
+    });
+    const manager = createSensorManager(world, [
+      {
+        type: 'gnss',
+        id: 'gps',
+        mount: { body },
+        rateHz: 5,
+        seed: 42,
+        signals: {
+          ionosphere: { zenithDelayM: 3.5 },
+          troposphere: { zenithDelayM: 2.1 },
+          multipath: { sigmaM: 0.3, biasM: 0.2 },
+          pseudorangeNoiseM: 0.8,
+        },
+      },
+    ]);
+
+    for (let i = 0; i < 4; i++) {
+      step(world, 0.1);
+      updateSensors(manager);
+    }
+    const worldSnap = snapshot(world);
+    const sensorSnap = snapshotSensors(manager);
+
+    const runA: GnssSignalSample[] = [];
+    for (let i = 0; i < 6; i++) {
+      step(world, 0.1);
+      updateSensors(manager);
+      for (const p of drainSensorPackets(manager)) {
+        if (p.type === 'gnss') runA.push(p.sample as GnssSignalSample);
+      }
+    }
+    expect(runA.length).toBeGreaterThanOrEqual(3);
+    expect(runA.every((s) => s.fixValid && s.satellitesUsed >= 4)).toBe(true);
+
+    restore(world, worldSnap);
+    const resumed = restoreSensors(world, sensorSnap);
+    const runB: GnssSignalSample[] = [];
+    for (let i = 0; i < 6; i++) {
+      step(world, 0.1);
+      updateSensors(resumed);
+      for (const p of drainSensorPackets(resumed)) {
+        if (p.type === 'gnss') runB.push(p.sample as GnssSignalSample);
+      }
+    }
+    expect(runB).toEqual(runA);
+  });
+
+  it('rejects invalid ephemeris and signal options', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, { type: 'static' });
+    expect(() => createWalkerConstellation({ planes: 0 })).toThrow(RangeError);
+    expect(() => createWalkerConstellation({ planes: 4, phasing: 4 })).toThrow(RangeError);
+    expect(() =>
+      propagateSatelliteEcef(
+        {
+          prn: 1,
+          semiMajorAxis: EARTH_RADIUS - 100,
+          inclinationRad: 1,
+          raanRad: 0,
+          meanAnomaly0Rad: 0,
+        },
+        0
+      )
+    ).toThrow(RangeError);
+    expect(() => readGnssSignal(world, { body }, MADISON, { elevationMaskDeg: 90 })).toThrow(
+      RangeError
+    );
+    expect(() =>
+      readGnssSignal(world, { body }, MADISON, { atmosphereResidualFraction: 1.5 })
+    ).toThrow(RangeError);
+  });
+});

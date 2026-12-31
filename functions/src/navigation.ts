@@ -5,6 +5,11 @@ import { add, dot, scale, sub } from './collision/vector';
 import { fields, scalar, vector } from './continuum/common';
 import { velocityAtPoint } from './dynamics/actions';
 import { instrumentPose, type InstrumentMount } from './instruments';
+import {
+  applyMagneticInterference,
+  worldMagneticAnomalyField,
+  type MagneticInterference,
+} from './magnetic-interference';
 
 /** WGS84 geodetic latitude and longitude in degrees. Height above the ellipsoid in metres. */
 export interface GnssReference {
@@ -65,7 +70,7 @@ export function frame(point: GnssReference) {
 }
 
 /** Solve for latitude using the ellipsoid normal. Project onto up for a pole-safe altitude. */
-function geodetic(xyz: number[], meridian: number): GnssReference {
+export function ecefToGeodetic(xyz: number[], meridian: number): GnssReference {
   const [x, y, z] = vector('Earth-centred position', xyz) as [number, number, number];
   const r = Math.hypot(x, y);
   if (Math.hypot(r, z) <= a * e2) throw new RangeError('ambiguous fix near Earth centre');
@@ -91,7 +96,10 @@ function geodetic(xyz: number[], meridian: number): GnssReference {
 /** Convert metres along a fixed reference tangent plane to an ellipsoidal fix. */
 export function enuToGeodetic(reference: GnssReference, enu: NumericInput): GnssReference {
   const base = frame(reference);
-  return geodetic(add(base.origin, base.toEcef(vector('ENU offset', enu))), reference.longitude);
+  return ecefToGeodetic(
+    add(base.origin, base.toEcef(vector('ENU offset', enu))),
+    reference.longitude
+  );
 }
 
 /** East, north and up displacements in metres, measured in the reference tangent frame. */
@@ -121,24 +129,33 @@ export function readGnss(
     positionErrorEnu === undefined
       ? offset
       : add(offset, vector('position error', positionErrorEnu));
-  const fix = geodetic(add(base.origin, base.toEcef(measured)), reference.longitude);
+  const fix = ecefToGeodetic(add(base.origin, base.toEcef(measured)), reference.longitude);
   const velocity = base.toEcef(enu(velocityAtPoint(world, mount.body, pose.position)));
   const velocityEnu = vector('ENU velocity', frame(fix).toEnu(velocity));
   return { time: world.time, ...fix, velocityEnu };
 }
 
-/** Resolve an imposed, uniform world magnetic field (tesla) in instrument axes. */
+/** Resolve an imposed world magnetic field (tesla) in instrument axes, with optional local interference. */
 export function readMagnetometer(
   world: World,
   mount: InstrumentMount,
-  fieldWorld: NumericInput
+  fieldWorld: NumericInput,
+  interference?: MagneticInterference
 ): MagnetometerSample {
   const pose = instrumentPose(world, mount);
+  let totalWorld = vector('world field', fieldWorld);
+  if (interference?.worldAnomalies !== undefined) {
+    totalWorld = add(
+      totalWorld,
+      worldMagneticAnomalyField(world, pose.position, interference.worldAnomalies)
+    );
+  }
+  const local = directionToLocal(pose, totalWorld);
   return {
     time: world.time,
-    magneticField: vector(
-      'magnetic field',
-      directionToLocal(pose, vector('world field', fieldWorld))
-    ),
+    magneticField:
+      interference === undefined
+        ? vector('magnetic field', local)
+        : applyMagneticInterference(local, interference),
   };
 }

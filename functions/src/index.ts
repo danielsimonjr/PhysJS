@@ -366,6 +366,30 @@ export {
   type GnssSample,
   type MagnetometerSample,
 } from './navigation';
+export {
+  createWalkerConstellation,
+  propagateSatelliteEcef,
+  readGnssSignal,
+  type SatelliteEphemeris,
+  type SatelliteEcefState,
+  type WalkerConstellationOptions,
+  type IonosphereOptions,
+  type TroposphereOptions,
+  type MultipathOptions,
+  type GnssOcclusionOptions,
+  type GnssSignalOptions,
+  type GnssObservation,
+  type GnssSignalSample,
+} from './gnss-signals';
+export {
+  worldMagneticAnomalyField,
+  applyMagneticInterference,
+  compensateMagnetometer,
+  type WorldMagneticAnomaly,
+  type CurrentMagneticSource,
+  type MagneticCalibration,
+  type MagneticInterference,
+} from './magnetic-interference';
 export * from './geomagnetic';
 export * from './acquisition';
 export * from './urdf';

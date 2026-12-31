@@ -1,19 +1,19 @@
 {
-  "totalFiles": 1185,
+  "totalFiles": 1194,
   "byDisposition": {
-    "reachable": 480,
+    "reachable": 481,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 557,
+    "test": 565,
     "tool": 8,
     "config": 5,
     "bench": 0,
     "example": 127
   },
   "byArea": {
-    "src": 488,
-    "tests": 557,
+    "src": 489,
+    "tests": 565,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1010
+    "@danielsimonjr/physjs": 1019
   },
   "files": [
     {
@@ -183,7 +183,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 462
+      "loc": 470
     },
     {
       "file": "core/src/types/numeric.ts",
@@ -204,7 +204,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 225
+      "loc": 229
     },
     {
       "file": "core/src/types/world.ts",
@@ -1317,7 +1317,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1251
+      "loc": 1259
     },
     {
       "file": "functions/src/box-proxies.ts",
@@ -1506,7 +1506,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 573
+      "loc": 577
     },
     {
       "file": "functions/src/collision/cubic-motion.ts",
@@ -1667,7 +1667,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 826
+      "loc": 936
     },
     {
       "file": "functions/src/collision/query-filter.ts",
@@ -1681,7 +1681,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 328
+      "loc": 371
     },
     {
       "file": "functions/src/collision/recycle.ts",
@@ -1793,7 +1793,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 82
+      "loc": 80
     },
     {
       "file": "functions/src/collision/surface-kernels.ts",
@@ -1828,7 +1828,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 425
+      "loc": 477
     },
     {
       "file": "functions/src/collision/vector.ts",
@@ -3025,14 +3025,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 243
+      "loc": 338
     },
     {
       "file": "functions/src/diagnostics.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 474
+      "loc": 473
     },
     {
       "file": "functions/src/dynamics/actions.ts",
@@ -3046,7 +3046,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 752
+      "loc": 764
     },
     {
       "file": "functions/src/dynamics/box-settings.ts",
@@ -3067,7 +3067,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 210
+      "loc": 216
     },
     {
       "file": "functions/src/dynamics/contact-response.ts",
@@ -3081,7 +3081,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 575
+      "loc": 587
     },
     {
       "file": "functions/src/dynamics/friction-cone.ts",
@@ -3186,7 +3186,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 123
+      "loc": 173
     },
     {
       "file": "functions/src/dynamics/solver.ts",
@@ -3368,7 +3368,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 490
+      "loc": 501
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -3417,7 +3417,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 891
+      "loc": 1299
     },
     {
       "file": "functions/src/joints/mimic.ts",
@@ -3452,14 +3452,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1739
+      "loc": 1777
     },
     {
       "file": "functions/src/joints/settings.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 336
+      "loc": 391
     },
     {
       "file": "functions/src/joints/shaft-engine.ts",
@@ -3480,7 +3480,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 164
+      "loc": 165
     },
     {
       "file": "functions/src/joints/torque-converter.ts",
@@ -4222,7 +4222,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 259
+      "loc": 263
     },
     {
       "file": "functions/src/world/chains.ts",
@@ -4243,7 +4243,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1660
+      "loc": 1720
     },
     {
       "file": "functions/src/world/continuous.ts",
@@ -4257,14 +4257,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 133
+      "loc": 147
     },
     {
       "file": "functions/src/world/events.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 152
+      "loc": 153
     },
     {
       "file": "functions/src/world/handles.ts",
@@ -4292,14 +4292,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 204
+      "loc": 245
     },
     {
       "file": "functions/src/world/observations.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 185
+      "loc": 221
     },
     {
       "file": "functions/src/world/parallel.ts",
@@ -4327,7 +4327,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 553
+      "loc": 558
     },
     {
       "file": "functions/src/world/storage.ts",
@@ -4356,6 +4356,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 691
+    },
+    {
+      "file": "functions/src/world/wake.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 132
     },
     {
       "file": "functions/tests/acquisition.test.ts",
@@ -4762,6 +4769,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 160
+    },
+    {
+      "file": "functions/tests/body-queries.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 120
     },
     {
       "file": "functions/tests/body-solver.test.ts",
@@ -5450,6 +5464,13 @@
       "loc": 231
     },
     {
+      "file": "functions/tests/cast-mover.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 135
+    },
+    {
       "file": "functions/tests/cast-visitors.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -5496,7 +5517,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 158
+      "loc": 320
     },
     {
       "file": "functions/tests/character-push.test.ts",
@@ -5695,6 +5716,13 @@
       "loc": 409
     },
     {
+      "file": "functions/tests/debug-render-modes.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 108
+    },
+    {
       "file": "functions/tests/debug-render.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -5707,6 +5735,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 450
+    },
+    {
+      "file": "functions/tests/deferred-mass.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 150
     },
     {
       "file": "functions/tests/diagnostics.test.ts",
@@ -6171,6 +6206,13 @@
       "loc": 274
     },
     {
+      "file": "functions/tests/island-sleep.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 316
+    },
+    {
       "file": "functions/tests/island-substeps.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -6183,6 +6225,20 @@
       "area": "tests",
       "disposition": "test",
       "loc": 297
+    },
+    {
+      "file": "functions/tests/joint-enable-and-spring.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 319
+    },
+    {
+      "file": "functions/tests/joint-frames.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 489
     },
     {
       "file": "functions/tests/joint-springs.test.ts",
@@ -7554,7 +7610,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 521
+      "loc": 585
     },
     {
       "file": "functions/tests/terrain.test.ts",
@@ -8180,6 +8236,13 @@
       "loc": 139
     },
     {
+      "file": "functions/tests/world-solver-options.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 162
+    },
+    {
       "file": "functions/tests/world.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -8322,6 +8385,6 @@
   ],
   "skippedLinks": [],
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 799 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 1024 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

@@ -23,8 +23,10 @@ import {
   restore,
   runPhysicsJob,
   serializeScenario,
+  setActiveEvents,
   setBodySolverOptions,
   setColliderEnabled,
+  setColliderEventThresholds,
   setCollisionGroups,
   setSensor,
   setTriangleMeshVertices,
@@ -511,5 +513,73 @@ describe('3D triangle internal-edge filtering and oneSided triangles', () => {
     // Removing a mesh triangle updates adjacency without throwing.
     removeCollider(world, mesh.handles[3]!);
     expect(findContacts(world)).toBeDefined();
+  });
+
+  it('preserves real outer corner contacts at all azimuths when fixInternalEdges is true', () => {
+    const placements: [number, number, number][] = [
+      [-0.08, 0.02, -0.18],
+      [-0.18, 0.02, -0.08],
+      [-0.12, -0.05, -0.12],
+      [-0.12, 0.02, -0.12],
+    ];
+    for (const pos of placements) {
+      const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+      const ground = addBody(world, { type: 'static' });
+      addColliders(
+        world,
+        ground,
+        heightfield(flatGrid(3, 3), {
+          origin: [0, 0, 0],
+          spacing: [1, 1],
+          friction: 0,
+          fixInternalEdges: true,
+        })
+      );
+      const ball = addBody(world, { type: 'dynamic', position: pos });
+      addCollider(world, ball, {
+        shape: { type: 'sphere', radius: 0.25 },
+        density: 1,
+        friction: 0,
+      });
+      const contacts = findContacts(world);
+      expect(contacts).toHaveLength(1);
+      const d = Math.hypot(pos[0], pos[1], pos[2]);
+      const n = contacts[0]!.normal;
+      // Normal points between ground and ball along the corner-to-center ray.
+      expect(Math.abs(n[0]!)).toBeCloseTo(Math.abs(pos[0] / d), 4);
+      expect(Math.abs(n[1]!)).toBeCloseTo(Math.abs(pos[1] / d), 4);
+      expect(Math.abs(n[2]!)).toBeCloseTo(Math.abs(pos[2] / d), 4);
+    }
+  });
+
+  it('retains internal-edge filtering after setActiveEvents and setColliderEventThresholds', () => {
+    for (const mode of ['events', 'thresholds'] as const) {
+      const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });
+      const ground = addBody(world, { type: 'static' });
+      const handles = addColliders(
+        world,
+        ground,
+        heightfield(flatGrid(4, 4), {
+          origin: [-2, 0, -2],
+          spacing: [2, 2],
+          fixInternalEdges: true,
+        })
+      );
+      const ball = addBody(world, { type: 'dynamic', position: [0, 0.2, 0.15] });
+      addCollider(world, ball, { shape: { type: 'sphere', radius: 0.25 }, density: 1 });
+      step(world, 1 / 60);
+
+      for (const h of handles) {
+        if (mode === 'events') setActiveEvents(world, h, 1);
+        else setColliderEventThresholds(world, h, { hitSpeedThreshold: 0.5 });
+      }
+      const contacts = findContacts(world);
+      expect(contacts.length).toBeGreaterThan(0);
+      for (const c of contacts) {
+        expect(Math.abs(c.normal[0]!)).toBeLessThan(1e-6);
+        expect(Math.abs(c.normal[2]!)).toBeLessThan(1e-6);
+        expect(Math.abs(c.normal[1]!)).toBeCloseTo(1, 6);
+      }
+    }
   });
 });

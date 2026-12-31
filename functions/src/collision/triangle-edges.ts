@@ -17,11 +17,21 @@ import { directionToLocal, directionToWorld, makePose, pointToLocal, pointToWorl
 import type { Proxy } from './proxy';
 import { cross, dot, length, neg, sub, unit, type Vec } from './vector';
 
+/** Internal edge of a vertex-fan neighbor that blocks outward normals on that neighbor. */
+export interface TriangleBlockedEdge {
+  /** Outward edge normal of the neighbor's incident internal edge, in this triangle's local frame. */
+  readonly edgeNormal: readonly [number, number, number];
+  /** Signed dihedral indicator (`dot(nadj_other, edgeNormal)` aligned with this triangle's front face). */
+  readonly ridgeDot: number;
+}
+
 /** Adjacent face normal expressed in the owning triangle's local coordinates. */
 export interface TriangleEdgeNeighbor {
   readonly normal: readonly [number, number, number];
   /** Deterministic tie-break for exact convex-ridge bisector normals. */
   readonly ownsTie: boolean;
+  /** Neighbor's incident internal edges at a shared vertex (used to skip neighbors that reject `n`). */
+  readonly blockedEdges?: readonly TriangleBlockedEdge[];
 }
 
 /** Derived local-space adjacency for a triangle with `fixInternalEdges: true`. */
@@ -107,6 +117,12 @@ interface IndexedTriangle {
     readonly [number, number, number],
     readonly [number, number, number],
   ];
+  readonly bodyEdgeNormals: readonly [
+    readonly [number, number, number],
+    readonly [number, number, number],
+    readonly [number, number, number],
+  ];
+  readonly edges: [TriangleEdgeNeighbor[], TriangleEdgeNeighbor[], TriangleEdgeNeighbor[]];
   readonly tolerance: number;
 }
 
@@ -156,6 +172,12 @@ function buildBodyCache(
       bodyNormal: toTriple(bodyN),
       localNormal: toTriple(localN),
       edgeNormals: [toTriple(u0), toTriple(u1), toTriple(u2)],
+      bodyEdgeNormals: [
+        toTriple(directionToWorld(pose, u0)),
+        toTriple(directionToWorld(pose, u1)),
+        toTriple(directionToWorld(pose, u2)),
+      ],
+      edges: [[], [], []],
       tolerance: Math.max(COLLISION_DEFAULTS.tolerance, 1e-7 * maxEdge),
     });
   }
@@ -243,17 +265,9 @@ function buildBodyCache(
     }
   }
 
+  // Pass 1: build shared-edge adjacency for every triangle first so vertex-fan ties
+  // know which incident internal edges cause a neighbor to reject a contact normal.
   for (const item of items) {
-    const edges: [TriangleEdgeNeighbor[], TriangleEdgeNeighbor[], TriangleEdgeNeighbor[]] = [
-      [],
-      [],
-      [],
-    ];
-    const vertices: [TriangleEdgeNeighbor[], TriangleEdgeNeighbor[], TriangleEdgeNeighbor[]] = [
-      [],
-      [],
-      [],
-    ];
     const triVerts = item.vertIds;
     for (let k = 0 as 0 | 1 | 2; k < 3; k = (k + 1) as 0 | 1 | 2) {
       const a = triVerts[k]!;
@@ -274,12 +288,24 @@ function buildBodyCache(
         if (item.record.oneSided && !consistentWinding) continue;
         const alignedBody = consistentWinding ? ref.item.bodyNormal : neg(ref.item.bodyNormal);
         const alignedLocal = directionToLocal(item.pose, alignedBody);
-        edges[k].push({
+        item.edges[k].push({
           normal: toTriple(alignedLocal),
           ownsTie: item.handle < ref.item.handle,
         });
       }
+    }
+  }
 
+  // Pass 2: build vertex-fan adjacency, recording each neighbor's incident internal edges.
+  for (const item of items) {
+    const vertices: [TriangleEdgeNeighbor[], TriangleEdgeNeighbor[], TriangleEdgeNeighbor[]] = [
+      [],
+      [],
+      [],
+    ];
+    const triVerts = item.vertIds;
+    for (let k = 0 as 0 | 1 | 2; k < 3; k = (k + 1) as 0 | 1 | 2) {
+      const a = triVerts[k]!;
       const vList = vertMap.get(a)!;
       for (const other of vList) {
         if (other === item) continue;
@@ -289,13 +315,28 @@ function buildBodyCache(
         )
           continue;
         // Align vertex-fan neighbor normal with this triangle's front face when two-sided.
-        let alignedBody: Vec = other.bodyNormal;
-        if (!item.record.oneSided && dot(item.bodyNormal, other.bodyNormal) < 0)
-          alignedBody = neg(other.bodyNormal);
+        const otherFlip =
+          !item.record.oneSided && dot(item.bodyNormal, other.bodyNormal) < 0 ? -1 : 1;
+        const alignedBody: Vec = otherFlip === 1 ? other.bodyNormal : neg(other.bodyNormal);
         const alignedLocal = directionToLocal(item.pose, alignedBody);
+        const j = other.vertIds.indexOf(a);
+        const blockedEdges: TriangleBlockedEdge[] = [];
+        if (j >= 0) {
+          for (const ek of [(j + 2) % 3, j] as const) {
+            const uOtherLocal = toTriple(directionToLocal(item.pose, other.bodyEdgeNormals[ek]!));
+            const uOtherOwn = other.edgeNormals[ek]!;
+            for (const en of other.edges[ek]!) {
+              blockedEdges.push({
+                edgeNormal: uOtherLocal,
+                ridgeDot: otherFlip * dot(en.normal, uOtherOwn),
+              });
+            }
+          }
+        }
         vertices[k].push({
           normal: toTriple(alignedLocal),
           ownsTie: item.handle < other.handle,
+          ...(blockedEdges.length > 0 && { blockedEdges }),
         });
       }
     }
@@ -303,7 +344,7 @@ function buildBodyCache(
     out.set(item.record, {
       faceNormal: item.localNormal,
       edgeNormals: item.edgeNormals,
-      edges,
+      edges: item.edges,
       vertices,
       tolerance: item.tolerance,
     });
@@ -415,6 +456,15 @@ export function resolveTriangleContact(
     const vNeighbors = data.vertices[i]!;
     for (const nb of vNeighbors) {
       const nadj: Vec = flip === 1 ? nb.normal : neg(nb.normal);
+      // Do not lose a vertex tie to a neighbor that itself rejects this normal
+      // (either via one-sided culling or via one of its own flat/concave internal edges).
+      if (c.oneSided && dot(n, nadj) < -normalTol) continue;
+      if (
+        nb.blockedEdges?.some(
+          (b) => dot(n, b.edgeNormal) > normalTol && flip * b.ridgeDot <= normalTol
+        )
+      )
+        continue;
       const diff = dot(n, nf) - dot(n, nadj);
       if (diff < -normalTol || (Math.abs(diff) <= normalTol && !nb.ownsTie))
         return { action: 'reject' };

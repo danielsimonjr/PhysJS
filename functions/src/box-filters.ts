@@ -10,6 +10,7 @@ import type {
   World,
 } from '@danielsimonjr/physjs-core';
 import type { QueryFilter } from './collision/queries';
+import { groupsEqual } from './collision/broadphase';
 import { setCollisionGroups } from './world/colliders';
 import type { Payload } from './box-recording';
 
@@ -142,8 +143,7 @@ export function bindBoxFilters(
   for (const [h, f] of filters) {
     const c = checkedBoxShape(world, h, f);
     const p = projected(f);
-    if (c.collisionGroups?.membership !== p.membership || c.collisionGroups.filter !== p.filter)
-      setCollisionGroups(world, h, p);
+    if (!groupsEqual(c.collisionGroups, p)) setCollisionGroups(world, h, p);
   }
   for (const [shapeId, handles] of parts) {
     if (!check(shapeId) || !shapeId) throw new RangeError('invalid native shape ID');
@@ -196,7 +196,7 @@ export function ordinary(c: ColliderRecord): BoxShapeFilter {
   return {
     categoryBits: groups ? BigInt(groups.membership) : full,
     maskBits: groups ? BigInt(groups.filter) : full,
-    groupIndex: 0,
+    groupIndex: groups?.groupIndex ?? 0,
     enableCustomFiltering: false,
   };
 }
@@ -289,7 +289,6 @@ export function boxQueryFilter(filters: Filters, query: BoxQueryFilter): QueryFi
   if (!check(query.categoryBits) || !check(query.maskBits))
     throw new RangeError('invalid Box query filter');
   return {
-    groups: projected(query),
     predicate: (h, c) => {
       const f = filters.get(h);
       return (

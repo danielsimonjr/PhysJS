@@ -267,6 +267,7 @@ export * from './tensor';
 export { createWasmStepper, type WasmOptions, type WasmStepper } from './wasm';
 export { frustumHull } from './collision/hull';
 export * from './dynamics/actions';
+export { applyExplosion, type ExplosionOptions, type ExplosionHit } from './dynamics/explosion';
 export * from './dynamics/mass-properties';
 export { applyWind, type WindLoad, type WindOptions } from './box-wind';
 export {

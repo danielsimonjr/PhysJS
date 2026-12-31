@@ -7355,6 +7355,15 @@
             "reExport": true
           },
           {
+            "file": "./dynamics/explosion",
+            "imports": [
+              "applyExplosion",
+              "ExplosionOptions",
+              "ExplosionHit"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./dynamics/mass-properties",
             "imports": [
               "*"
@@ -8399,6 +8408,9 @@
           "WasmOptions",
           "WasmStepper",
           "frustumHull",
+          "applyExplosion",
+          "ExplosionOptions",
+          "ExplosionHit",
           "applyWind",
           "WindLoad",
           "WindOptions",
@@ -8815,6 +8827,9 @@
           "WasmStepper",
           "frustumHull",
           "* from ./dynamics/actions",
+          "applyExplosion",
+          "ExplosionOptions",
+          "ExplosionHit",
           "* from ./dynamics/mass-properties",
           "applyWind",
           "WindLoad",
@@ -36023,6 +36038,132 @@
           "applyRayWheel"
         ]
       },
+      "functions/src/dynamics/explosion.ts": {
+        "description": "Shape-surface and projected-area explosions (`applyExplosion`), matching",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "convexHull3D"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/contacts",
+            "imports": [
+              "colliderProxy"
+            ]
+          },
+          {
+            "file": "../collision/half-space",
+            "imports": [
+              "isHalfSpace"
+            ]
+          },
+          {
+            "file": "../collision/narrowphase",
+            "imports": [
+              "proximity"
+            ]
+          },
+          {
+            "file": "../collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToLocal",
+              "directionToWorld"
+            ]
+          },
+          {
+            "file": "../collision/proxy",
+            "imports": [
+              "pointProxy",
+              "Proxy"
+            ]
+          },
+          {
+            "file": "../collision/queries",
+            "imports": [
+              "queryAabb",
+              "raycast",
+              "QueryFilter"
+            ]
+          },
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "cross",
+              "dot",
+              "length",
+              "neg",
+              "scale",
+              "sub"
+            ]
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getBodyType"
+            ]
+          },
+          {
+            "file": "../world/handles",
+            "imports": [
+              "activeCollider"
+            ]
+          },
+          {
+            "file": "../world/planar",
+            "imports": [
+              "readWorldVector"
+            ]
+          },
+          {
+            "file": "../world/validate",
+            "imports": [
+              "rejectUnknownKeys",
+              "requireRecord"
+            ]
+          },
+          {
+            "file": "./actions",
+            "imports": [
+              "applyImpulse"
+            ]
+          },
+          {
+            "file": "./sleep",
+            "imports": [
+              "isSleeping"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "ColliderHandle",
+              "ColliderRecord",
+              "NumericInput",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "applyExplosion"
+        ],
+        "interfaces": [
+          "ExplosionOptions",
+          "ExplosionHit"
+        ],
+        "functions": [
+          "applyExplosion"
+        ]
+      },
       "functions/src/dynamics/friction-cone.ts": {
         "description": "friction-cone module",
         "externalDependencies": [],
@@ -46132,6 +46273,7 @@
         "functions/src/dynamics/box-topology.ts",
         "functions/src/dynamics/contact-response.ts",
         "functions/src/dynamics/controller.ts",
+        "functions/src/dynamics/explosion.ts",
         "functions/src/dynamics/friction-cone.ts",
         "functions/src/dynamics/integrators.ts",
         "functions/src/dynamics/islands.ts",

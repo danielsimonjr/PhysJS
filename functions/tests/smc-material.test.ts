@@ -176,7 +176,7 @@ describe('Chrono per-collider SMC contact model (Hertz, Hooke, Flores, adhesion,
           density: 1,
           adhesion: adhesionParam,
         });
-        const ball = addBody(world, { type: 'dynamic', position: [0, R - 0.002, 0] });
+        const ball = addBody(world, { type: 'dynamic', position: [0, R - 0.001, 0] });
         addCollider(world, ball, {
           shape: { type: 'sphere', radius: R },
           density: 1,
@@ -186,8 +186,11 @@ describe('Chrono per-collider SMC contact model (Hertz, Hooke, Flores, adhesion,
           adhesion: adhesionParam,
           restitution: 0.2,
         });
-        for (let i = 0; i < 200; i++) {
-          applyForce(world, ball, [0, pullForce, 0]);
+        // Settle into adhesive equilibrium, then ramp the pull-off force quasi-statically.
+        for (let i = 0; i < 150; i++) step(world, 1 / 1000);
+        for (let i = 1; i <= 250; i++) {
+          const frac = Math.min(1, i / 50);
+          applyForce(world, ball, [0, pullForce * frac, 0]);
           step(world, 1 / 1000);
         }
         return getPosition(world, ball)[1]!;

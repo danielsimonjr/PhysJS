@@ -962,7 +962,11 @@ export function prepareConstraints(
           const impactSpeed =
             warmSmc && warmSmc.impactSpeed > 0 ? warmSmc.impactSpeed : approachSpeed;
           const ev = evaluateSmc(smcPair, depth, impactSpeed);
-          const gn = ev.cn + dt * ev.sn;
+          // Symplectic in the resolved regime (O(theta^4) energy error) while
+          // smoothly blending to backward-Euler stiffness when sn*dt^2/m >= 1.
+          const u = (ev.sn * dt * dt) / smcPair.mEff;
+          const alpha = Math.max(1e-6, u / (1 + u));
+          const gn = ev.cn + alpha * dt * ev.sn;
           const softN = gn > 0 ? 1 / (dt * gn) : 0;
           const lowerN = -ev.adhesionForce * dt;
           compliant = {

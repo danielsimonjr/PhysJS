@@ -332,7 +332,7 @@ export function compileBridgeJoints(
       for (const k of axisIndices) {
         const axis = AXES[k]!;
         if (spring?.hertz) {
-          const cap = spring.cap !== undefined ? dt * spring.cap : Infinity;
+          const cap = 'cap' in spring && spring.cap !== undefined ? dt * spring.cap : Infinity;
           pushFrequency(
             spring,
             error[k]!,
@@ -410,9 +410,10 @@ export function compileBridgeJoints(
           const wrap = angular && !control.limits && !continuous;
           if (control.motor) pushAxisMotor(control.motor, makeRow(), position, angular, wrap);
           if (control.limits) {
-            const [lo, hi] = control.limits;
-            push(makeRow(), -stopSpeed(position - lo!, dt, recovery), 0, 0, Infinity, angular);
-            push(makeRow(), stopSpeed(hi! - position, dt, recovery), 0, -Infinity, 0, angular);
+            const lo = Number(control.limits[0]!);
+            const hi = Number(control.limits[1]!);
+            push(makeRow(), -stopSpeed(position - lo, dt, recovery), 0, 0, Infinity, angular);
+            push(makeRow(), stopSpeed(hi - position, dt, recovery), 0, -Infinity, 0, angular);
           }
         }
       }
@@ -435,10 +436,9 @@ export function compileBridgeJoints(
         if (modes.linear === 'spring') {
           const row = makeRadial();
           if (row.inverse > 1e-15) {
-            const scaleMass = joint.springModel === 'acceleration' ? 1 / row.inverse : 1;
             pushSuspension(
-              joint.stiffness * scaleMass,
-              joint.damping * scaleMass,
+              joint.stiffness,
+              joint.damping,
               joint.restLength,
               dist,
               row,

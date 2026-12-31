@@ -138,6 +138,8 @@ export interface JointDescriptor {
   readonly breakForce?: number;
   /** Remove this joint after a step exceeding this reaction couple, N m. */
   readonly breakTorque?: number;
+  /** Optional application metadata associated with this joint. */
+  readonly userData?: unknown;
 }
 
 interface JointReaction {
@@ -459,4 +461,6 @@ export interface JointStore {
   next: number;
   /** Live joints. */
   readonly byHandle: Map<JointHandle, JointRecord>;
+  /** Application metadata keyed by joint handle. */
+  userData?: Map<JointHandle, unknown>;
 }

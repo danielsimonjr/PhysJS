@@ -91,6 +91,7 @@ const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
   'activeHooks',
   'collisionGroups',
   'solverGroups',
+  'userData',
   ...MATERIAL_NAMES,
 ]);
 const PARAMS = new Map(SHAPES.map((row) => [row.type as string, row.params]));
@@ -724,11 +725,45 @@ export function addColliders(
     aggregate(world, body, records, new Set())();
   for (const other of wake) wakeBody(world, other);
   if (records.some((c) => c.enabled !== false && !c.sensor)) wakeBody(world, body);
-  return records.map((c) => {
+  return records.map((c, i) => {
     const handle = world.colliders.next++ as ColliderHandle;
     world.colliders.byHandle.set(handle, c);
+    const data = descriptors[i]!.userData;
+    if (data !== undefined) (world.colliders.userData ??= new Map()).set(handle, data);
     return handle;
   });
+}
+
+/** List all live collider handles in the world, in insertion order. */
+export function colliderHandles(world: World): ColliderHandle[] {
+  return [...world.colliders.byHandle.keys()];
+}
+
+/** List all live collider handles attached to `body`, in insertion order. */
+export function getBodyColliders(world: World, body: BodyHandle): ColliderHandle[] {
+  requireSlot(world.bodies, body);
+  const result: ColliderHandle[] = [];
+  for (const [handle, record] of world.colliders.byHandle) {
+    if (record.body === body) result.push(handle);
+  }
+  return result;
+}
+
+/** Read the application metadata associated with a live collider, or `undefined`. */
+export function getColliderUserData(world: World, handle: ColliderHandle): unknown {
+  live(world, handle);
+  return world.colliders.userData?.get(handle);
+}
+
+/** Set or clear (`undefined`) the application metadata associated with a live collider. */
+export function setColliderUserData(world: World, handle: ColliderHandle, value: unknown): void {
+  live(world, handle);
+  if (value === undefined) {
+    const map = world.colliders.userData;
+    if (map?.delete(handle) && !map.size) delete world.colliders.userData;
+    return;
+  }
+  (world.colliders.userData ??= new Map()).set(handle, value);
 }
 
 /** Attach one shape. A mass-bearing collider replaces explicit mass and inertia on a dynamic body. */
@@ -785,6 +820,8 @@ export function removeColliders(world: World, handles: readonly ColliderHandle[]
   for (const h of removed) {
     wakeDependents(world, h, live(world, h));
     world.colliders.byHandle.delete(h);
+    const map = world.colliders.userData;
+    if (map?.delete(h) && !map.size) delete world.colliders.userData;
   }
 }
 
@@ -966,6 +1003,8 @@ export function removeBodyColliders(world: World, body: BodyHandle): void {
     if (collider.body === body) {
       wakeDependents(world, handle, collider);
       world.colliders.byHandle.delete(handle);
+      const map = world.colliders.userData;
+      if (map?.delete(handle) && !map.size) delete world.colliders.userData;
     }
   }
 }

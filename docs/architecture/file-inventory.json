@@ -1,27 +1,27 @@
 {
-  "totalFiles": 1178,
+  "totalFiles": 1184,
   "byDisposition": {
     "reachable": 479,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 555,
-    "tool": 4,
+    "test": 557,
+    "tool": 8,
     "config": 5,
     "bench": 0,
     "example": 127
   },
   "byArea": {
     "src": 487,
-    "tests": 555,
+    "tests": 557,
     "config": 5,
     "examples": 127,
-    "tools": 4
+    "tools": 8
   },
   "byPackage": {
-    "(root)": 144,
+    "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1007
+    "@danielsimonjr/physjs": 1009
   },
   "files": [
     {
@@ -155,14 +155,14 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 44
+      "loc": 46
     },
     {
       "file": "core/src/types/collider.ts",
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 236
+      "loc": 240
     },
     {
       "file": "core/src/types/collision.ts",
@@ -183,7 +183,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 462
+      "loc": 466
     },
     {
       "file": "core/src/types/numeric.ts",
@@ -211,7 +211,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 97
+      "loc": 99
     },
     {
       "file": "core/tests/catalog.test.ts",
@@ -3109,7 +3109,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 37
+      "loc": 64
     },
     {
       "file": "functions/src/dynamics/mass-properties.ts",
@@ -3361,7 +3361,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 490
+      "loc": 510
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -3410,7 +3410,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 891
+      "loc": 930
     },
     {
       "file": "functions/src/joints/mimic.ts",
@@ -4201,7 +4201,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 305
+      "loc": 326
     },
     {
       "file": "functions/src/world/body-solver.ts",
@@ -4236,7 +4236,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1632
+      "loc": 1671
     },
     {
       "file": "functions/src/world/continuous.ts",
@@ -4285,7 +4285,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 204
+      "loc": 224
     },
     {
       "file": "functions/src/world/observations.ts",
@@ -4362,7 +4362,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 596
+      "loc": 590
     },
     {
       "file": "functions/tests/adaptive-panel.test.ts",
@@ -4740,14 +4740,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 214
+      "loc": 208
     },
     {
       "file": "functions/tests/body-enabled.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 309
+      "loc": 303
     },
     {
       "file": "functions/tests/body-inertia.test.ts",
@@ -4761,7 +4761,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 219
+      "loc": 213
     },
     {
       "file": "functions/tests/box-admission.test.ts",
@@ -5454,7 +5454,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 417
+      "loc": 411
     },
     {
       "file": "functions/tests/chain-scenarios.test.ts",
@@ -5622,7 +5622,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 560
+      "loc": 554
     },
     {
       "file": "functions/tests/contact-skin.test.ts",
@@ -5847,6 +5847,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 85
+    },
+    {
+      "file": "functions/tests/fixtures/island-pool.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 36
     },
     {
       "file": "functions/tests/fixtures/island-worker.ts",
@@ -6427,7 +6434,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 89
+      "loc": 83
     },
     {
       "file": "functions/tests/parallel.test.ts",
@@ -6630,7 +6637,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 164
+      "loc": 159
     },
     {
       "file": "functions/tests/reference-fea.test.ts",
@@ -7837,6 +7844,13 @@
       "loc": 702
     },
     {
+      "file": "functions/tests/userdata-and-getters.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 195
+    },
+    {
       "file": "functions/tests/vehicle-antiroll.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -8201,6 +8215,13 @@
       "loc": 30
     },
     {
+      "file": "scripts/test-functions.mjs",
+      "package": "(root)",
+      "area": "tools",
+      "disposition": "tool",
+      "loc": 53
+    },
+    {
       "file": "scripts/verify-published.mjs",
       "package": "(root)",
       "area": "tools",
@@ -8262,6 +8283,27 @@
       "area": "tests",
       "disposition": "test",
       "loc": 38
+    },
+    {
+      "file": "tools/api-docs/render.mjs",
+      "package": "(root)",
+      "area": "tools",
+      "disposition": "tool",
+      "loc": 810
+    },
+    {
+      "file": "tools/api-docs/site-symbol-page.mjs",
+      "package": "(root)",
+      "area": "tools",
+      "disposition": "tool",
+      "loc": 188
+    },
+    {
+      "file": "tools/api-docs/site-theme.mjs",
+      "package": "(root)",
+      "area": "tools",
+      "disposition": "tool",
+      "loc": 29
     },
     {
       "file": "vitest.config.ts",

@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1178,
+    "totalFiles": 1184,
     "totalModules": 5,
-    "totalExports": 4695
+    "totalExports": 4735
   },
   "modules": {
     "src": {
@@ -24163,7 +24163,16 @@
           {
             "file": "functions/src/world/planar.ts",
             "imports": [
+              "isPlanar",
+              "PLANAR_VIEWS",
               "readWorldValue"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/storage.ts",
+            "imports": [
+              "readColumn"
             ],
             "typeOnly": false
           }
@@ -24171,7 +24180,11 @@
         "exports": [
           "LoadAdder",
           "applyForce",
-          "applyTorque"
+          "applyTorque",
+          "getForce",
+          "getTorque",
+          "resetForces",
+          "resetTorques"
         ]
       },
       "functions/src/dynamics/mass-properties.ts": {
@@ -26890,7 +26903,11 @@
             "file": "functions/src/dynamics/loads.ts",
             "imports": [
               "applyForce",
-              "applyTorque"
+              "applyTorque",
+              "getForce",
+              "getTorque",
+              "resetForces",
+              "resetTorques"
             ],
             "typeOnly": false
           },
@@ -26927,6 +26944,7 @@
               "bodyCount",
               "getAngularVelocity",
               "getBodyType",
+              "getBodyUserData",
               "getLinearVelocity",
               "getMass",
               "getPosition",
@@ -26934,6 +26952,7 @@
               "hasBody",
               "isBodyEnabled",
               "setBodyEnabled",
+              "setBodyUserData",
               "removeBody",
               "setAngularVelocity",
               "setLinearVelocity",
@@ -26963,7 +26982,11 @@
               "setCollisionGroups",
               "setSolverGroups",
               "addCollider",
+              "colliderHandles",
+              "getBodyColliders",
               "getCollider",
+              "getColliderUserData",
+              "setColliderUserData",
               "removeCollider"
             ],
             "typeOnly": false
@@ -26994,7 +27017,11 @@
               "getJointReaction",
               "getTransmissionState",
               "addJoint",
+              "getBodyJoints",
               "getJoint",
+              "getJointUserData",
+              "jointHandles",
+              "setJointUserData",
               "removeJoint"
             ],
             "typeOnly": false
@@ -28112,8 +28139,11 @@
               "setMassProperties",
               "setBodyType",
               "sleepBody",
+              "getGravity",
               "setGravity",
+              "getDamping",
               "setDamping",
+              "getGravityScale",
               "setGravityScale",
               "AxisLocks"
             ],
@@ -29390,6 +29420,10 @@
           "validateShape",
           "applyForce",
           "applyTorque",
+          "getForce",
+          "getTorque",
+          "resetForces",
+          "resetTorques",
           "setPersistentLoad",
           "addPersistentLoad",
           "clearPersistentLoad",
@@ -29402,6 +29436,7 @@
           "bodyCount",
           "getAngularVelocity",
           "getBodyType",
+          "getBodyUserData",
           "getLinearVelocity",
           "getMass",
           "getPosition",
@@ -29409,6 +29444,7 @@
           "hasBody",
           "isBodyEnabled",
           "setBodyEnabled",
+          "setBodyUserData",
           "removeBody",
           "setAngularVelocity",
           "setLinearVelocity",
@@ -29426,7 +29462,11 @@
           "setCollisionGroups",
           "setSolverGroups",
           "addCollider",
+          "colliderHandles",
+          "getBodyColliders",
           "getCollider",
+          "getColliderUserData",
+          "setColliderUserData",
           "removeCollider",
           "setMoverDrive",
           "setPogoSpring",
@@ -29451,7 +29491,11 @@
           "getJointReaction",
           "getTransmissionState",
           "addJoint",
+          "getBodyJoints",
           "getJoint",
+          "getJointUserData",
+          "jointHandles",
+          "setJointUserData",
           "removeJoint",
           "addPlanetary",
           "removePlanetary",
@@ -29531,8 +29575,11 @@
           "setMassProperties",
           "setBodyType",
           "sleepBody",
+          "getGravity",
           "setGravity",
+          "getDamping",
           "setDamping",
+          "getGravityScale",
           "setGravityScale",
           "AxisLocks",
           "setColliderShape",
@@ -30262,6 +30309,10 @@
         ],
         "exports": [
           "addJoint",
+          "jointHandles",
+          "getBodyJoints",
+          "getJointUserData",
+          "setJointUserData",
           "buildJointRecord",
           "unlinkJoint",
           "removeJoint",
@@ -40618,6 +40669,8 @@
           "refreshDerived",
           "writeMassProperties",
           "addBody",
+          "getBodyUserData",
+          "setBodyUserData",
           "isBodyEnabled",
           "setBodyEnabled",
           "changeBodyEnabled",
@@ -41154,6 +41207,10 @@
           "PrincipalCompound",
           "principalCompound",
           "addColliders",
+          "colliderHandles",
+          "getBodyColliders",
+          "getColliderUserData",
+          "setColliderUserData",
           "addCollider",
           "removeColliders",
           "removeCollider",
@@ -41790,11 +41847,14 @@
           "getAxisLocks",
           "constrainVelocity",
           "projectLockedVelocity",
+          "getGravity",
           "setGravity",
           "sleepBody",
           "setBodyType",
           "setMassProperties",
+          "getDamping",
           "setDamping",
+          "getGravityScale",
           "setGravityScale",
           "locksAt"
         ]
@@ -42612,10 +42672,15 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -44525,10 +44590,15 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -44560,10 +44630,15 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -44648,10 +44723,16 @@
           "bun:test"
         ],
         "nodeDependencies": [
-          "node:fs",
-          "node:worker_threads"
+          "node:fs"
         ],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -48291,10 +48372,16 @@
           "bun:test"
         ],
         "nodeDependencies": [
-          "node:fs",
-          "node:worker_threads"
+          "node:fs"
         ],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -49162,10 +49249,16 @@
           "bun:test"
         ],
         "nodeDependencies": [
-          "node:fs",
-          "node:worker_threads"
+          "node:fs"
         ],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -50266,6 +50359,16 @@
           "model",
           "damped",
           "read"
+        ]
+      },
+      "functions/tests/fixtures/island-pool.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:worker_threads"
+        ],
+        "internalDependencies": [],
+        "exports": [
+          "withIslandWorkers"
         ]
       },
       "functions/tests/fixtures/island-worker.ts": {
@@ -53218,10 +53321,15 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -54131,9 +54239,7 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
           {
             "file": "functions/src/index.ts",
@@ -54152,6 +54258,13 @@
               "setSensor",
               "snapshot",
               "step"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
             ],
             "typeOnly": false
           }
@@ -60109,6 +60222,58 @@
         ],
         "exports": []
       },
+      "functions/tests/userdata-and-getters.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addJoint",
+              "applyForce",
+              "applyTorque",
+              "colliderHandles",
+              "createWorld",
+              "getAngularVelocity",
+              "getBodyColliders",
+              "getBodyJoints",
+              "getBodyUserData",
+              "getColliderUserData",
+              "getDamping",
+              "getForce",
+              "getGravity",
+              "getGravityScale",
+              "getJointUserData",
+              "getLinearVelocity",
+              "getTorque",
+              "jointHandles",
+              "removeBody",
+              "removeCollider",
+              "removeJoint",
+              "resetForces",
+              "resetTorques",
+              "restore",
+              "setBodyUserData",
+              "setColliderUserData",
+              "setDamping",
+              "setGravity",
+              "setGravityScale",
+              "setJointUserData",
+              "snapshot",
+              "step",
+              "BodyHandle",
+              "ColliderHandle",
+              "JointHandle"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/vehicle-antiroll.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -65221,6 +65386,17 @@
         "internalDependencies": [],
         "exports": []
       },
+      "scripts/test-functions.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:child_process",
+          "node:fs",
+          "node:path",
+          "node:url"
+        ],
+        "internalDependencies": [],
+        "exports": []
+      },
       "scripts/verify-published.mjs": {
         "externalDependencies": [],
         "nodeDependencies": [
@@ -65230,15 +65406,70 @@
         ],
         "internalDependencies": [],
         "exports": []
+      },
+      "tools/api-docs/render.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:fs",
+          "node:path",
+          "node:url"
+        ],
+        "internalDependencies": [
+          {
+            "file": "tools/api-docs/site-symbol-page.mjs",
+            "imports": [
+              "escapeHtml",
+              "renderExample",
+              "renderSymbolPage"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "tools/api-docs/site-theme.mjs",
+            "imports": [
+              "THEME_CSS"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "renderAll"
+        ]
+      },
+      "tools/api-docs/site-symbol-page.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tools/api-docs/site-theme.mjs",
+            "imports": [
+              "THEME_CSS"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "escapeHtml",
+          "renderExample",
+          "renderSymbolPage"
+        ]
+      },
+      "tools/api-docs/site-theme.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": [
+          "THEME_CSS"
+        ]
       }
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1178,
-    "totalSourceFiles": 1178,
+    "totalTypeScriptFiles": 1184,
+    "totalSourceFiles": 1184,
     "totalModules": 5,
-    "totalLinesOfCode": 282047,
-    "totalExports": 4695,
+    "totalLinesOfCode": 283489,
+    "totalExports": 4735,
     "entryRoots": 2,
     "reachableFiles": 481,
     "dormantFiles": 6,
@@ -65256,11 +65487,11 @@
     "typeOnlyFilesInCycles": 281,
     "totalClasses": 33,
     "totalInterfaces": 1022,
-    "totalFunctions": 2121,
+    "totalFunctions": 2139,
     "totalTypeGuards": 16,
     "totalEnums": 0,
-    "totalConstants": 158,
-    "totalReExports": 1213
+    "totalConstants": 163,
+    "totalReExports": 1230
   },
   "reachability": {
     "roots": [

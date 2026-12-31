@@ -136,7 +136,14 @@ export {
   roundedConvexHull,
   validateShape,
 } from './collision/shapes';
-export { applyForce, applyTorque } from './dynamics/loads';
+export {
+  applyForce,
+  applyTorque,
+  getForce,
+  getTorque,
+  resetForces,
+  resetTorques,
+} from './dynamics/loads';
 export {
   setPersistentLoad,
   addPersistentLoad,
@@ -151,6 +158,7 @@ export {
   bodyCount,
   getAngularVelocity,
   getBodyType,
+  getBodyUserData,
   getLinearVelocity,
   getMass,
   getPosition,
@@ -158,6 +166,7 @@ export {
   hasBody,
   isBodyEnabled,
   setBodyEnabled,
+  setBodyUserData,
   removeBody,
   setAngularVelocity,
   setLinearVelocity,
@@ -176,7 +185,11 @@ export {
   setCollisionGroups,
   setSolverGroups,
   addCollider,
+  colliderHandles,
+  getBodyColliders,
   getCollider,
+  getColliderUserData,
+  setColliderUserData,
   removeCollider,
 } from './world/colliders';
 export {
@@ -203,7 +216,11 @@ export {
   getJointReaction,
   getTransmissionState,
   addJoint,
+  getBodyJoints,
   getJoint,
+  getJointUserData,
+  jointHandles,
+  setJointUserData,
   removeJoint,
 } from './joints/joints';
 export {
@@ -301,8 +318,11 @@ export {
   setMassProperties,
   setBodyType,
   sleepBody,
+  getGravity,
   setGravity,
+  getDamping,
   setDamping,
+  getGravityScale,
   setGravityScale,
   type AxisLocks,
 } from './world/mobility';

@@ -37,6 +37,7 @@ const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
   'type',
   'enabled',
   'massFrame',
+  'userData',
   ...DESCRIPTOR_FIELDS,
 ]);
 /** Each derived column with the column it is the reciprocal of. */
@@ -153,7 +154,25 @@ export function addBody(world: World, descriptor: BodyDescriptor): BodyHandle {
   if (descriptor.massFrame === 'automatic')
     (store.massFrames ??= new Map()).set(h, { position: [0, 0, 0], rotation: [1, 0, 0, 0] });
   if (descriptor.enabled === false) (store.disabled ??= new Map()).set(h, true);
+  if (descriptor.userData !== undefined) (store.userData ??= new Map()).set(h, descriptor.userData);
   return h;
+}
+
+/** Read the application metadata associated with a live body, or `undefined`. */
+export function getBodyUserData(world: World, body: BodyHandle): unknown {
+  requireSlot(world.bodies, body);
+  return world.bodies.userData?.get(body);
+}
+
+/** Set or clear (`undefined`) the application metadata associated with a live body. */
+export function setBodyUserData(world: World, body: BodyHandle, value: unknown): void {
+  requireSlot(world.bodies, body);
+  if (value === undefined) {
+    const map = world.bodies.userData;
+    if (map?.delete(body) && !map.size) delete world.bodies.userData;
+    return;
+  }
+  (world.bodies.userData ??= new Map()).set(body, value);
 }
 
 function forgetDisabled(world: World, h: BodyHandle) {
@@ -220,6 +239,8 @@ export function removeBody(world: World, handle: BodyHandle): void {
   if (extra?.delete(handle) && !extra.size) delete world.bodies.additionalMass;
   const loads = world.bodies.persistentLoads;
   if (loads?.delete(handle) && !loads.size) delete world.bodies.persistentLoads;
+  const userData = world.bodies.userData;
+  if (userData?.delete(handle) && !userData.size) delete world.bodies.userData;
   world.solver.freshContacts?.delete(handle);
   world.solver.bodyOptions?.delete(handle);
   removeBodyColliders(world, handle);

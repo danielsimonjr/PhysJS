@@ -41,4 +41,6 @@ export interface BodyDescriptor {
   angularDamping?: number;
   /** Multiplier on world gravity for this body. 0 is weightless; negative inverts. */
   gravityScale?: number;
+  /** Optional application metadata associated with this body. */
+  userData?: unknown;
 }

@@ -118,6 +118,8 @@ export interface ColliderDescriptor extends InteractionSettings {
   readonly friction?: number;
   /** Restitution from 0 to 1. Defaults to `MATERIAL_FIELDS.restitution`. */
   readonly restitution?: number;
+  /** Optional application metadata associated with this collider. */
+  readonly userData?: unknown;
 }
 
 /** Signed integer grid coordinates are relative to a body-local origin. */
@@ -233,4 +235,6 @@ export interface ColliderStore {
   next: number;
   /** Live colliders. */
   readonly byHandle: Map<ColliderHandle, ColliderRecord>;
+  /** Application metadata keyed by collider handle. */
+  userData?: Map<ColliderHandle, unknown>;
 }

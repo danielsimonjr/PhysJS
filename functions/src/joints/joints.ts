@@ -78,6 +78,7 @@ const SHARED_KEYS = [
   'collideConnected',
   'breakForce',
   'breakTorque',
+  'userData',
 ];
 const BY_NAME = new Map<string, { row: JointTypeRecord; keys: ReadonlySet<string> }>(
   JOINT_TYPES.map((row: JointTypeRecord) => [
@@ -123,7 +124,41 @@ export function addJoint(world: World, descriptor: JointDescriptor): JointHandle
   const record = buildJointRecord(world, descriptor);
   const handle = world.joints.next++ as JointHandle;
   replaceJoint(world, handle, record);
+  if (descriptor.userData !== undefined)
+    (world.joints.userData ??= new Map()).set(handle, descriptor.userData);
   return handle;
+}
+
+/** List all live joint handles in the world, in insertion order. */
+export function jointHandles(world: World): JointHandle[] {
+  return [...world.joints.byHandle.keys()];
+}
+
+/** List all live joint handles attached to `body`, in insertion order. */
+export function getBodyJoints(world: World, body: BodyHandle): JointHandle[] {
+  requireSlot(world.bodies, body);
+  const result: JointHandle[] = [];
+  for (const [handle, record] of world.joints.byHandle) {
+    if (record.bodyA === body || record.bodyB === body) result.push(handle);
+  }
+  return result;
+}
+
+/** Read the application metadata associated with a live joint, or `undefined`. */
+export function getJointUserData(world: World, handle: JointHandle): unknown {
+  liveJoint(world, handle);
+  return world.joints.userData?.get(handle);
+}
+
+/** Set or clear (`undefined`) the application metadata associated with a live joint. */
+export function setJointUserData(world: World, handle: JointHandle, value: unknown): void {
+  liveJoint(world, handle);
+  if (value === undefined) {
+    const map = world.joints.userData;
+    if (map?.delete(handle) && !map.size) delete world.joints.userData;
+    return;
+  }
+  (world.joints.userData ??= new Map()).set(handle, value);
 }
 
 /** Validate the descriptor without creating a new handle or waking either body. */
@@ -314,6 +349,8 @@ export function unlinkJoint(world: World, handle: JointHandle) {
     throw new RangeError(`joint handle ${handle} is not live in this world`);
   removeBoxConnection(world, handle, record);
   world.joints.byHandle.delete(handle);
+  const map = world.joints.userData;
+  if (map?.delete(handle) && !map.size) delete world.joints.userData;
   detachCouplings(world);
   return record;
 }
@@ -874,6 +911,8 @@ export function removeBodyJoints(world: World, body: BodyHandle): void {
     if (joint.bodyA === body || joint.bodyB === body) {
       removeBoxConnection(world, handle, joint, true);
       world.joints.byHandle.delete(handle);
+      const map = world.joints.userData;
+      if (map?.delete(handle) && !map.size) delete world.joints.userData;
     }
   }
   detachCouplings(world);

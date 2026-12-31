@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1178
+  totalFiles: 1184
   totalModules: 5
-  totalExports: 4695
+  totalExports: 4735
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -16596,12 +16596,22 @@ modules:
           typeOnly: false
         - file: functions/src/world/planar.ts
           imports:
+            - isPlanar
+            - PLANAR_VIEWS
             - readWorldValue
+          typeOnly: false
+        - file: functions/src/world/storage.ts
+          imports:
+            - readColumn
           typeOnly: false
       exports:
         - LoadAdder
         - applyForce
         - applyTorque
+        - getForce
+        - getTorque
+        - resetForces
+        - resetTorques
     functions/src/dynamics/mass-properties.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -18521,6 +18531,10 @@ modules:
           imports:
             - applyForce
             - applyTorque
+            - getForce
+            - getTorque
+            - resetForces
+            - resetTorques
           typeOnly: false
         - file: functions/src/dynamics/persistent-loads.ts
           imports:
@@ -18545,6 +18559,7 @@ modules:
             - bodyCount
             - getAngularVelocity
             - getBodyType
+            - getBodyUserData
             - getLinearVelocity
             - getMass
             - getPosition
@@ -18552,6 +18567,7 @@ modules:
             - hasBody
             - isBodyEnabled
             - setBodyEnabled
+            - setBodyUserData
             - removeBody
             - setAngularVelocity
             - setLinearVelocity
@@ -18575,7 +18591,11 @@ modules:
             - setCollisionGroups
             - setSolverGroups
             - addCollider
+            - colliderHandles
+            - getBodyColliders
             - getCollider
+            - getColliderUserData
+            - setColliderUserData
             - removeCollider
           typeOnly: false
         - file: functions/src/joints/joints.ts
@@ -18603,7 +18623,11 @@ modules:
             - getJointReaction
             - getTransmissionState
             - addJoint
+            - getBodyJoints
             - getJoint
+            - getJointUserData
+            - jointHandles
+            - setJointUserData
             - removeJoint
           typeOnly: false
         - file: functions/src/joints/planetary.ts
@@ -19628,8 +19652,11 @@ modules:
             - setMassProperties
             - setBodyType
             - sleepBody
+            - getGravity
             - setGravity
+            - getDamping
             - setDamping
+            - getGravityScale
             - setGravityScale
             - AxisLocks
           typeOnly: false
@@ -20699,6 +20726,10 @@ modules:
         - validateShape
         - applyForce
         - applyTorque
+        - getForce
+        - getTorque
+        - resetForces
+        - resetTorques
         - setPersistentLoad
         - addPersistentLoad
         - clearPersistentLoad
@@ -20711,6 +20742,7 @@ modules:
         - bodyCount
         - getAngularVelocity
         - getBodyType
+        - getBodyUserData
         - getLinearVelocity
         - getMass
         - getPosition
@@ -20718,6 +20750,7 @@ modules:
         - hasBody
         - isBodyEnabled
         - setBodyEnabled
+        - setBodyUserData
         - removeBody
         - setAngularVelocity
         - setLinearVelocity
@@ -20735,7 +20768,11 @@ modules:
         - setCollisionGroups
         - setSolverGroups
         - addCollider
+        - colliderHandles
+        - getBodyColliders
         - getCollider
+        - getColliderUserData
+        - setColliderUserData
         - removeCollider
         - setMoverDrive
         - setPogoSpring
@@ -20760,7 +20797,11 @@ modules:
         - getJointReaction
         - getTransmissionState
         - addJoint
+        - getBodyJoints
         - getJoint
+        - getJointUserData
+        - jointHandles
+        - setJointUserData
         - removeJoint
         - addPlanetary
         - removePlanetary
@@ -20840,8 +20881,11 @@ modules:
         - setMassProperties
         - setBodyType
         - sleepBody
+        - getGravity
         - setGravity
+        - getDamping
         - setDamping
+        - getGravityScale
         - setGravityScale
         - AxisLocks
         - setColliderShape
@@ -21396,6 +21440,10 @@ modules:
           typeOnly: false
       exports:
         - addJoint
+        - jointHandles
+        - getBodyJoints
+        - getJointUserData
+        - setJointUserData
         - buildJointRecord
         - unlinkJoint
         - removeJoint
@@ -28553,6 +28601,8 @@ modules:
         - refreshDerived
         - writeMassProperties
         - addBody
+        - getBodyUserData
+        - setBodyUserData
         - isBodyEnabled
         - setBodyEnabled
         - changeBodyEnabled
@@ -28915,6 +28965,10 @@ modules:
         - PrincipalCompound
         - principalCompound
         - addColliders
+        - colliderHandles
+        - getBodyColliders
+        - getColliderUserData
+        - setColliderUserData
         - addCollider
         - removeColliders
         - removeCollider
@@ -29347,11 +29401,14 @@ modules:
         - getAxisLocks
         - constrainVelocity
         - projectLockedVelocity
+        - getGravity
         - setGravity
         - sleepBody
         - setBodyType
         - setMassProperties
+        - getDamping
         - setDamping
+        - getGravityScale
         - setGravityScale
         - locksAt
     functions/src/world/observations.ts:
@@ -29917,9 +29974,12 @@ modules:
     functions/tests/active-collision.test.ts:
       externalDependencies:
         - bun:test
-      nodeDependencies:
-        - node:worker_threads
+      nodeDependencies: []
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - ActiveCollisionTypes
@@ -31445,9 +31505,12 @@ modules:
     functions/tests/body-ccd.test.ts:
       externalDependencies:
         - bun:test
-      nodeDependencies:
-        - node:worker_threads
+      nodeDependencies: []
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - addBody
@@ -31473,9 +31536,12 @@ modules:
     functions/tests/body-enabled.test.ts:
       externalDependencies:
         - bun:test
-      nodeDependencies:
-        - node:worker_threads
+      nodeDependencies: []
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - addBody
@@ -31548,8 +31614,11 @@ modules:
         - bun:test
       nodeDependencies:
         - node:fs
-        - node:worker_threads
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - addBody
@@ -34245,8 +34314,11 @@ modules:
         - bun:test
       nodeDependencies:
         - node:fs
-        - node:worker_threads
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - addBody
@@ -34940,8 +35012,11 @@ modules:
         - bun:test
       nodeDependencies:
         - node:fs
-        - node:worker_threads
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - createWorld
@@ -35799,6 +35874,13 @@ modules:
         - model
         - damped
         - read
+    functions/tests/fixtures/island-pool.ts:
+      externalDependencies: []
+      nodeDependencies:
+        - node:worker_threads
+      internalDependencies: []
+      exports:
+        - withIslandWorkers
     functions/tests/fixtures/island-worker.ts:
       externalDependencies: []
       nodeDependencies:
@@ -38168,9 +38250,12 @@ modules:
     functions/tests/pair-workers.test.ts:
       externalDependencies:
         - bun:test
-      nodeDependencies:
-        - node:worker_threads
+      nodeDependencies: []
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - ActiveHooks
@@ -38887,8 +38972,7 @@ modules:
     functions/tests/reference-events.test.ts:
       externalDependencies:
         - bun:test
-      nodeDependencies:
-        - node:worker_threads
+      nodeDependencies: []
       internalDependencies:
         - file: functions/src/index.ts
           imports:
@@ -38906,6 +38990,10 @@ modules:
             - setSensor
             - snapshot
             - step
+          typeOnly: false
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
           typeOnly: false
       exports: []
     functions/tests/reference-fea.test.ts:
@@ -43628,6 +43716,52 @@ modules:
             - UrdfNode
           typeOnly: false
       exports: []
+    functions/tests/userdata-and-getters.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addJoint
+            - applyForce
+            - applyTorque
+            - colliderHandles
+            - createWorld
+            - getAngularVelocity
+            - getBodyColliders
+            - getBodyJoints
+            - getBodyUserData
+            - getColliderUserData
+            - getDamping
+            - getForce
+            - getGravity
+            - getGravityScale
+            - getJointUserData
+            - getLinearVelocity
+            - getTorque
+            - jointHandles
+            - removeBody
+            - removeCollider
+            - removeJoint
+            - resetForces
+            - resetTorques
+            - restore
+            - setBodyUserData
+            - setColliderUserData
+            - setDamping
+            - setGravity
+            - setGravityScale
+            - setJointUserData
+            - snapshot
+            - step
+            - BodyHandle
+            - ColliderHandle
+            - JointHandle
+          typeOnly: false
+      exports: []
     functions/tests/vehicle-antiroll.test.ts:
       externalDependencies:
         - bun:test
@@ -47617,6 +47751,15 @@ modules:
         - node:util
       internalDependencies: []
       exports: []
+    scripts/test-functions.mjs:
+      externalDependencies: []
+      nodeDependencies:
+        - node:child_process
+        - node:fs
+        - node:path
+        - node:url
+      internalDependencies: []
+      exports: []
     scripts/verify-published.mjs:
       externalDependencies: []
       nodeDependencies:
@@ -47625,12 +47768,49 @@ modules:
         - node:path
       internalDependencies: []
       exports: []
+    tools/api-docs/render.mjs:
+      externalDependencies: []
+      nodeDependencies:
+        - node:fs
+        - node:path
+        - node:url
+      internalDependencies:
+        - file: tools/api-docs/site-symbol-page.mjs
+          imports:
+            - escapeHtml
+            - renderExample
+            - renderSymbolPage
+          typeOnly: false
+        - file: tools/api-docs/site-theme.mjs
+          imports:
+            - THEME_CSS
+          typeOnly: false
+      exports:
+        - renderAll
+    tools/api-docs/site-symbol-page.mjs:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: tools/api-docs/site-theme.mjs
+          imports:
+            - THEME_CSS
+          typeOnly: false
+      exports:
+        - escapeHtml
+        - renderExample
+        - renderSymbolPage
+    tools/api-docs/site-theme.mjs:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1178
-  totalSourceFiles: 1178
+  totalTypeScriptFiles: 1184
+  totalSourceFiles: 1184
   totalModules: 5
-  totalLinesOfCode: 282047
-  totalExports: 4695
+  totalLinesOfCode: 283489
+  totalExports: 4735
   entryRoots: 2
   reachableFiles: 481
   dormantFiles: 6
@@ -47648,11 +47828,11 @@ statistics:
   typeOnlyFilesInCycles: 281
   totalClasses: 33
   totalInterfaces: 1022
-  totalFunctions: 2121
+  totalFunctions: 2139
   totalTypeGuards: 16
   totalEnums: 0
-  totalConstants: 158
-  totalReExports: 1213
+  totalConstants: 163
+  totalReExports: 1230
 reachability:
   roots:
     - core/src/index.ts

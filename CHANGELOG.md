@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The multi-axle vehicle tests are formatted per the repository style.
 - The multi-axle tread-load and engine-speed tests assert the envelope depth and a drive split that rounds.
 - The multi-axle vehicle tests type-check again (no unused callback parameter).
 - Vehicle per-axle radius, rest length, stiffness and damping now apply on the tread-strip path, and a rocker-bogie hub adds no massless spring in series with the tire.

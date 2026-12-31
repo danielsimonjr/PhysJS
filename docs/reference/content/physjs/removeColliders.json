@@ -1,0 +1,80 @@
+{
+  "usage": "removeColliders(world, handles)",
+  "definition": "`removeColliders(world, handles)` detaches every named collider in one atomic pass: it validates all handles, re-aggregates the mass of each affected body against the remainder, and only then deletes the records and retires the stale contact caches.",
+  "details": [
+    "`handles` is an array of `ColliderHandle`s; duplicates collapse into one removal, an empty array does nothing, and handles may belong to different bodies - each affected body is checked and then updated within the single call.",
+    "Validation runs for the whole batch before anything changes. Each handle must be live: a stale, already-removed, or foreign-world handle throws `RangeError: collider handle <N> is not live in this world`. A collider packed by a voxel grid throws `RangeError: edit the parent voxel grid instead of its packed collider`, and a chain segment throws `RangeError: remove the parent chain instead of its segment`; both must be removed through their owners.",
+    "For each body that loses a mass-bearing part (`contributesMass` not `false`), the remaining parts plus any `additionalMass` are re-summed. The remainder must keep the compound centre of mass on the body origin (relative tolerance 1e-12) and, in a 3-D world, the principal inertia axes; otherwise the call throws `RangeError: compound centre of mass must be the body origin; use addColliders or contributesMass: false` (masses in kg; densities in kg/m^2 in a 2-D world, kg/m^3 in a 3-D world).",
+    "Removal of the last mass-bearing part restores the body's initial mass and inertia (`Infinity`), exactly as a fresh dynamic body reports until its explicit mass is set.",
+    "Removing a `contributesMass: false` part runs no aggregation, so an unbalanced solid remainder is never re-checked on its account; explicit `addBody` mass and inertia survive a removal of only massless parts. Static and kinematic bodies skip the mass step entirely.",
+    "The commit clears contact impulses for every pair involving a removed collider, drops its box-topology proxies and manifolds, and wakes each removed collider's owning body plus every body of a still-touching pair - a sleeping body resting on the removed support is awake as soon as the call returns.",
+    "Removed handles are retired: `world.colliders.next` never moves back, so `addColliders` mints fresh values and never re-issues a removed handle.",
+    "`removeCollider(world, handle)` is exactly this call with a one-element array; `removeBody` detaches a body's parts through its own internal path; to change geometry while keeping the handle, use `setColliderShapes` instead of remove-then-add."
+  ],
+  "exampleImports": "import { addBody, addCollider, addColliders, createWorld, getCollider, getLinearVelocity, getMass, isSleeping, removeColliders, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Remove a two-part compound at once: the aggregate is recomputed, the body returns to infinite mass when nothing mass-bearing remains, and the records disappear.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst parts = addColliders(world, body, [\n  { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1, offset: [-1, 0] },\n  { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1, offset: [1, 0] },\n]);\nconsole.log(String(getMass(world, body)));\nremoveColliders(world, parts);\nconsole.log(String(getMass(world, body)));\nconsole.log(String(getCollider(world, parts[0])));",
+      "output": "8\nInfinity\nundefined",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "A partial removal re-aggregates the body mass over the surviving parts; the kept record keeps its own mass.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst [a, b] = addColliders(world, body, [\n  { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1 },\n  { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 2 },\n]);\nconsole.log(String(getMass(world, body)));\nremoveColliders(world, [a]);\nconsole.log(String(getMass(world, body)));\nconsole.log(String(getCollider(world, b).mass));",
+      "output": "12\n8\n8",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "An empty array is a no-op and duplicate handles collapse into one removal; each removal still re-aggregates the remainder.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst [a, b] = addColliders(world, body, [\n  { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1 },\n  { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 2 },\n]);\nremoveColliders(world, []);\nconsole.log(String(getMass(world, body)));\nremoveColliders(world, [a, a]);\nconsole.log(String(getMass(world, body)));",
+      "output": "12\n8",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "One call can span bodies: a massless part on a dynamic body and a solid part on a static body both go, and the dynamic body's explicit mass is untouched.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst left = addBody(world, { type: 'dynamic', mass: 3, inertia: [1] });\nconst right = addBody(world, { type: 'static' });\nconst ha = addCollider(world, left, { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1, contributesMass: false });\nconst hb = addCollider(world, right, { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1 });\nremoveColliders(world, [ha, hb]);\nconsole.log([String(getMass(world, left)), String(getCollider(world, ha) ?? 'gone'), String(getCollider(world, hb) ?? 'gone')].join(' '));",
+      "output": "3 gone gone",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`removeCollider` is the one-part form; a removed handle value is never re-issued because the world's collider counter only advances.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst a = addCollider(world, ground, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst b = addCollider(world, ground, { shape: { type: 'circle', radius: 1 }, density: 1 });\nremoveColliders(world, [a]);\nconst c = addCollider(world, ground, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconsole.log(JSON.stringify([a, b, c]));",
+      "output": "[1,2,3]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Removing the support wakes the sleeper resting on it: the touching-pair dependents are woken during the commit, so the ball reads awake immediately after the call and the next step shows it falling.",
+      "input": "const world = createWorld({ dims: 3 });\nconst ground = addCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst ball = addBody(world, { type: 'dynamic', position: [0, 2, 0] });\naddCollider(world, ball, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nfor (let i = 0; i < 180; i++) step(world, 1 / 60);\nconsole.log(String(isSleeping(world, ball)));\nremoveColliders(world, [ground]);\nstep(world, 1 / 60);\nconsole.log([String(isSleeping(world, ball)), String(getLinearVelocity(world, ball)[1] < 0)].join(' '));",
+      "output": "true\nfalse true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A remainder that unbalances the body is rejected before any mutation - the mass and the records are unchanged, and the balanced full removal then succeeds.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst [a, b] = addColliders(world, body, [\n  { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1, offset: [-2, 0] },\n  { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1, offset: [2, 0] },\n]);\nconsole.log(String(getMass(world, body)));\ntry {\n  removeColliders(world, [a]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nconsole.log(String(getMass(world, body)) + ' ' + String(getCollider(world, a) !== undefined));\nremoveColliders(world, [a, b]);\nconsole.log(String(getMass(world, body)));",
+      "output": "8\nRangeError: compound centre of mass must be the body origin; use addColliders or contributesMass: false\n8 true\nInfinity",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Removal is not idempotent: a second call with the same handle, and a call with a never-minted value, both reject as not live.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst h = addCollider(world, ground, { shape: { type: 'circle', radius: 1 }, density: 1 });\nremoveColliders(world, [h]);\nfor (const attempt of [h, 5]) {\n  try {\n    removeColliders(world, [attempt]);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n}",
+      "output": "RangeError: collider handle 1 is not live in this world\nRangeError: collider handle 5 is not live in this world",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`removeCollider`](removeCollider.md) for the one-part form, [`addColliders`](addColliders.md) for the matching atomic attach, [`getCollider`](getCollider.md) for reading a record back, and [`getMass`](getMass.md) for the aggregated body mass.",
+  "seeAlso": [
+    { "name": "removeCollider" },
+    { "name": "addColliders" },
+    { "name": "getCollider" },
+    { "name": "getMass" }
+  ]
+}

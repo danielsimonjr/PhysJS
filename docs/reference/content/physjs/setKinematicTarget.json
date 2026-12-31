@@ -1,0 +1,89 @@
+{
+  "usage": "setKinematicTarget(world, body, position, rotation?)",
+  "definition": "`setKinematicTarget(world, body, position, rotation?)` queues the pose a `kinematic-position` body must reach during the next step: during that step the body moves at the velocity that reaches the target exactly at the end, transferring contact momentum to touching bodies, then the pose snaps to the target and the velocity is zeroed.",
+  "details": [
+    "`position` is the world-frame position of the body's solver frame (centre of mass), in metres: `[x, y, z]` in a 3-D world and `[x, y]` in a 2-D world. `rotation` is the world-frame orientation: a quaternion `[w, x, y, z]` in 3-D (normalized before storage) and an angle `[rad]` about +z in 2-D.",
+    "Omitting `rotation` retains the body's current orientation: the target rotation is read from the live pose at call time. The target stays pending until the next `step` applies it; the last call for a body wins.",
+    "During the next step the body is temporarily promoted to the `kinematic-velocity` type with linear velocity `(target - pose) / dt` and spin `2 / dt * quaternionLog(delta)`, where `delta` is the commanded orientation change. The contact solver sees those velocities, so momentum is transferred to touching dynamic bodies. At the end of the step the pose is set to the target exactly, both velocities are zeroed, the body returns to `kinematic-position`, and the pending target is cleared.",
+    "Unlike [`setKinematicOriginTarget`](setKinematicOriginTarget.md), this function takes solver coordinates and carries no `angularStepLimit`: the spin is not capped, and no motion record is written, so [`getKinematicMotion`](getKinematicMotion.md) reads zeros for a body commanded this way. Use `setKinematicTarget` for snap commands, `setKinematicOriginTarget` when the command velocity must be readable.",
+    "The pending target is expressed in solver coordinates, so with an automatic mass frame the authored origin lands offset from `position`. [`getNextBodyOriginPose`](getNextBodyOriginPose.md) converts it back to the authored frame; [`snapshot`](snapshot.md) / [`restore`](restore.md) carry pending targets.",
+    "A disabled body keeps its pending target queued, applies nothing while disabled, and moves on the first step after it is re-enabled.",
+    "Throws before recording anything: `RangeError: expected kinematic-position body` for static, dynamic and `kinematic-velocity` bodies, and `RangeError: body handle N is stale or not from this world` for stale or foreign handles. `TypeError` for a wrong-length `position` or `rotation` and `RangeError` naming `position[k]` / `rotation[k]` for a non-finite number.",
+    "The velocity check happens at step time, not here: a target that makes `(target - pose) / dt` non-finite (for example a position near 1e308 with `dt` 0.1) throws `RangeError: kinematic target velocity overflow` from `step`, before any body moves."
+  ],
+  "exampleImports": "import { addBody, addCollider, createWorld, getNextBodyOriginPose, getLinearVelocity, getPosition, getRotation, restore, setBodyEnabled, setKinematicTarget, snapshot, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Command a 2-D platform to move to [5, 2] and turn 1 rad: at the end of the step the pose is exactly the target and the velocity is zeroed.",
+      "input": "const round = (v) => Math.round(v * 1e9) / 1e9;\nconst world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nsetKinematicTarget(world, body, [5, 2], [1]);\nstep(world, 0.1);\nconsole.log(JSON.stringify({\n  position: getPosition(world, body),\n  rotation: getRotation(world, body).map(round),\n  linearVelocity: getLinearVelocity(world, body)\n}));",
+      "output": "{\"position\":[5,2],\"rotation\":[1],\"linearVelocity\":[0,0]}",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "In a 3-D world the target rotation is a quaternion: move 2 m along y and turn 0.15 rad about x.",
+      "input": "const round = (v) => Math.round(v * 1e9) / 1e9;\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\naddCollider(world, body, { density: 1, shape: { type: 'sphere', radius: 0.5 } });\nsetKinematicTarget(world, body, [0, 2, 0], [Math.cos(0.15), 0, 0, Math.sin(0.15)]);\nstep(world, 0.5);\nconsole.log(JSON.stringify({\n  position: getPosition(world, body),\n  rotation: getRotation(world, body).map(round)\n}));",
+      "output": "{\"position\":[0,2,0],\"rotation\":[0.988771078,0,0,0.149438132]}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The target position refers to the solver's centre of mass, not the authored origin: with an automatic mass frame and a collider offset [1, 0], the target [3, 0] puts the authored origin at [2, 0].",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position', massFrame: 'automatic' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 }, offset: [1, 0] });\nsetKinematicTarget(world, body, [3, 0]);\nconsole.log(JSON.stringify(getNextBodyOriginPose(world, body).position));",
+      "output": "[2,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The command applies to kinematic-position bodies only; every other body type throws.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\ntry {\n  setKinematicTarget(world, body, [2, 0]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: expected kinematic-position body",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The last call for a body wins, and the pending target is readable in authored coordinates through getNextBodyOriginPose before the step runs.",
+      "input": "const round = (v) => Math.round(v * 1e9) / 1e9;\nconst world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nsetKinematicTarget(world, body, [2, 0]);\nsetKinematicTarget(world, body, [4, 0], [0.5]);\nconst pending = getNextBodyOriginPose(world, body);\nstep(world, 0.1);\nconsole.log(JSON.stringify({\n  pending: { position: pending.position, rotation: pending.rotation.map(round) },\n  position: getPosition(world, body),\n  rotation: getRotation(world, body).map(round)\n}));",
+      "output": "{\"pending\":{\"position\":[4,0],\"rotation\":[0.5]},\"position\":[4,0],\"rotation\":[0.5]}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Omitting rotation retains the current orientation; only the position changes.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nsetKinematicTarget(world, body, [2, 0]);\nstep(world, 0.1);\nconsole.log(JSON.stringify({ position: getPosition(world, body), rotation: getRotation(world, body) }));",
+      "output": "{\"position\":[2,0],\"rotation\":[0]}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A pending target is part of the snapshot: restoring a snapshot taken after the command still moves the body; restoring the earlier one cancels it.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nconst before = snapshot(world);\nsetKinematicTarget(world, body, [5, 2], [1]);\nconst after = snapshot(world);\nrestore(world, before);\nstep(world, 0.1);\nconst cancelled = getPosition(world, body);\nrestore(world, after);\nstep(world, 0.1);\nconst replayed = getPosition(world, body);\nconsole.log(JSON.stringify({ cancelled, replayed }));",
+      "output": "{\"cancelled\":[0,0],\"replayed\":[5,2]}",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A disabled body keeps its pending target: it does not move while disabled and moves on the first step after it is re-enabled.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position', enabled: false });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nsetKinematicTarget(world, body, [4, 0]);\nstep(world, 0.1);\nconst paused = getPosition(world, body);\nsetBodyEnabled(world, body, true);\nstep(world, 0.1);\nconst moved = getPosition(world, body);\nconsole.log(JSON.stringify({ paused, moved }));",
+      "output": "{\"paused\":[0,0],\"moved\":[4,0]}",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The velocity check is at step time: a target whose required velocity overflows throws from step, not from this call.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nsetKinematicTarget(world, body, [1e308, 0]);\ntry {\n  step(world, 0.1);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: kinematic target velocity overflow",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "In a 2-D world the rotation is an angle about +z, not a quaternion: passing four components is a TypeError.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-position' });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\ntry {\n  setKinematicTarget(world, body, [2, 0], [1, 0, 0, 0]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "TypeError: rotation must be an array of 1 numbers; got [1,0,0,0]",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`setKinematicOriginTarget`](setKinematicOriginTarget.md) for authored-coordinate commands with a readable motion record and spin limit, [`getNextBodyOriginPose`](getNextBodyOriginPose.md) for the pending target in authored coordinates, [`getKinematicMotion`](getKinematicMotion.md) for the command velocity of the origin command, and [`step`](step.md) for when the target is applied.",
+  "seeAlso": ["setKinematicOriginTarget", "getNextBodyOriginPose", "getKinematicMotion", "step"]
+}

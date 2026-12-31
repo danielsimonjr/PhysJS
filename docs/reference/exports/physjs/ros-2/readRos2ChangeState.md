@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/lifecycle.ts:45`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/ros2/lifecycle.ts#L45)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/lifecycle.ts:45`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/ros2/lifecycle.ts#L45)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function readRos2ChangeState(data: Uint8Array): boolean
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/lifecycle.ts#L45`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/ros2/lifecycle.ts#L45)
+- Source [`functions/src/ros2/lifecycle.ts#L45`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/ros2/lifecycle.ts#L45)
 
 <!-- END GENERATED -->

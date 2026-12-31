@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/joints/planetary.ts:51`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/joints/planetary.ts#L51)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/joints/planetary.ts:51`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/joints/planetary.ts#L51)
 
 **Usage**
 
@@ -62,6 +62,6 @@ interface PlanetaryState
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/planetary.ts#L51`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/joints/planetary.ts#L51)
+- Source [`functions/src/joints/planetary.ts#L51`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/joints/planetary.ts#L51)
 
 <!-- END GENERATED -->

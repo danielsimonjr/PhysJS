@@ -1,0 +1,83 @@
+{
+  "usage": "getBodyType(world, handle)",
+  "definition": "`getBodyType(world, handle)` returns the name of the body's motion-model type: one of `'static'`, `'dynamic'`, `'kinematic-position'` or `'kinematic-velocity'`.",
+  "details": [
+    "The returned name is a `BODY_TYPES` catalog entry name, carried verbatim from the type row the body's slot was created with (`BodyTypeName`). The lookup is an O(1) index read into the body store, not a search.",
+    "The type is fixed by `addBody`'s `descriptor.type` and afterwards lives in the store's `typeIndex` column: `setBodyType` retypes a live body in place, and a `removeBody` followed by a new `addBody` is the other way to change it. `getBodyType` always reflects the type currently held by the slot.",
+    "`'static'` and `'kinematic-position'` bodies do not integrate velocity; their recorded motion must stay zero, so `setLinearVelocity` and `setAngularVelocity` throw `RangeError` on them. `'kinematic-velocity'` integrates velocity but is not dynamic; only `'dynamic'` bodies carry finite mass and inertia and collide as movers.",
+    "The same type row drives the rest of the engine: `getMass` reads `Infinity` on any body that is not dynamic, sleeping (`sleepBody`) applies only to `'dynamic'` bodies, and kinematic-position bodies accept `setKinematicTarget` commands (which temporarily retype them to `'kinematic-velocity'` inside the step, then back to `'kinematic-position'`).",
+    "Soft-body particles created by `addChain` and friends are ordinary `'dynamic'` bodies; multibody scene roots and proxies read back as `'kinematic-position'`, `'static'` or `'dynamic'` according to how the scene authored them.",
+    "`handle` must be live for `world`: a stale, removed, negative or foreign-world handle throws `RangeError: body handle <h> is stale or not from this world`, exactly like every other per-body accessor.",
+    "`JSON.stringify` renders an `Infinity` mass as `null` (JSON has no Infinity literal); print such values with string interpolation instead."
+  ],
+  "exampleImports": "import { addBody, createWorld, getBodyType, getMass, hasBody, isBodyEnabled, removeBody, setBodyEnabled, setBodyType, setLinearVelocity } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the type of each body right after adding it: the name mirrors `descriptor.type` for all four catalog types.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst dyn = addBody(world, { type: 'dynamic', mass: 1 });\nconst st = addBody(world, { type: 'static' });\nconst kp = addBody(world, { type: 'kinematic-position', position: [1, 0, 0] });\nconst kv = addBody(world, { type: 'kinematic-velocity' });\nconsole.log(getBodyType(world, dyn));\nconsole.log(getBodyType(world, st));\nconsole.log(getBodyType(world, kp));\nconsole.log(getBodyType(world, kv));",
+      "output": "dynamic\nstatic\nkinematic-position\nkinematic-velocity",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "The type is dimension-independent: a 2-D world stores and reports body types the same way as a 3-D one.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ball = addBody(world, { type: 'dynamic', mass: 2, position: [1, 2] });\nconst floor = addBody(world, { type: 'static' });\nconsole.log(JSON.stringify([getBodyType(world, ball), getBodyType(world, floor)]));",
+      "output": "[\"dynamic\",\"static\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A disabled body is still live: `getBodyType` reads its type even while the body is paused.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst h = addBody(world, { type: 'kinematic-position', position: [0, 1, 0] });\nsetBodyEnabled(world, h, false);\nconsole.log(JSON.stringify([getBodyType(world, h), isBodyEnabled(world, h), hasBody(world, h)]));",
+      "output": "[\"kinematic-position\",false,true]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A handle names its body inside one world only: feeding it to a second world (where no live slot matches it) throws.",
+      "input": "const w1 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst w2 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst h = addBody(w1, { type: 'dynamic', mass: 1 });\nconsole.log(getBodyType(w1, h));\ntry {\n  getBodyType(w2, h);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "dynamic\nRangeError: body handle 0 is stale or not from this world",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The type row drives the mass columns: only a `'dynamic'` body carries its finite mass, and every other type reads `Infinity` through `getMass`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst st = addBody(world, { type: 'static' });\nconst dyn = addBody(world, { type: 'dynamic', mass: 4 });\nconsole.log(getBodyType(world, st) + ', mass ' + getMass(world, st));\nconsole.log(getBodyType(world, dyn) + ', mass ' + getMass(world, dyn));",
+      "output": "static, mass Infinity\ndynamic, mass 4",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`setBodyType` retypes a live body in place and `getBodyType` follows; moving off `'dynamic'` sets the stored mass to `Infinity`, which string interpolation prints directly.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst h = addBody(world, { type: 'dynamic', mass: 4 });\nsetBodyType(world, h, 'kinematic-position');\nconsole.log(getBodyType(world, h) + ', mass ' + getMass(world, h));",
+      "output": "kinematic-position, mass Infinity",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A removed handle is stale everywhere: `getBodyType` throws on it instead of returning a type.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst h = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, h);\ntry {\n  getBodyType(world, h);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: body handle 0 is stale or not from this world",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-integrating types (`'static'`, `'kinematic-position'`) record zero motion: writing a velocity on them throws, so a body typed `'kinematic-position'` is moved with targets, not `setLinearVelocity`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst kp = addBody(world, { type: 'kinematic-position' });\ntry {\n  setLinearVelocity(world, kp, [1, 0, 0]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: linearVelocity must be zero on a kinematic-position body, which does not integrate velocity",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`addBody`](addBody.md) for where the type is first fixed, [`setBodyType`](setBodyType.md) for retyping a live body, [`getMass`](getMass.md) for the mass column the type drives, [`hasBody`](hasBody.md) and [`isBodyEnabled`](isBodyEnabled.md) for the other per-handle body checks, and [`setKinematicTarget`](setKinematicTarget.md) for moving a `'kinematic-position'` body.",
+  "seeAlso": [
+    { "name": "addBody" },
+    { "name": "setBodyType" },
+    { "name": "getMass" },
+    { "name": "hasBody" },
+    { "name": "isBodyEnabled" },
+    { "name": "setBodyEnabled" },
+    { "name": "setKinematicTarget" },
+    { "name": "sleepBody" }
+  ]
+}

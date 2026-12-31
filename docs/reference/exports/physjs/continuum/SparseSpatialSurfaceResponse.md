@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-surface.ts:99`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/continuum/spatial-surface.ts#L99)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-surface.ts:99`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/continuum/spatial-surface.ts#L99)
 
 **Usage**
 
@@ -50,6 +50,6 @@ interface SparseSpatialSurfaceResponse
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-surface.ts#L99`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/continuum/spatial-surface.ts#L99)
+- Source [`functions/src/continuum/spatial-surface.ts#L99`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/continuum/spatial-surface.ts#L99)
 
 <!-- END GENERATED -->

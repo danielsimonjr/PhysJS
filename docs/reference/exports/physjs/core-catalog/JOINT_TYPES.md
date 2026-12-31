@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/joints.ts:135`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/core/src/catalog/joints.ts#L135)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/joints.ts:135`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/core/src/catalog/joints.ts#L135)
 
 **Usage**
 
@@ -39,6 +39,6 @@ const JOINT_TYPES: readonly [{ readonly name: "fixed"; readonly linear: "locked"
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/joints.ts#L135`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/core/src/catalog/joints.ts#L135)
+- Source [`core/src/catalog/joints.ts#L135`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/core/src/catalog/joints.ts#L135)
 
 <!-- END GENERATED -->

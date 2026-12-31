@@ -1,0 +1,74 @@
+{
+  "usage": "setSurfaceVelocity(world, handle, velocity)",
+  "definition": "`setSurfaceVelocity(world, handle, velocity)` writes a collider's conveyor-belt surface velocity, in metres per second, expressed in the collider's own local coordinate frame, so its contact friction rows prescribe tangential belt motion while the collider's geometry, mass and contacts stay in place; a zero vector stops the belt.",
+  "details": [
+    "The vector is stored on the collider record in the collider's LOCAL frame and rotated to world coordinates at every solved contact (`directionToWorld(colliderPose(world, c), c.surfaceVelocity)`, functions/src/dynamics/solver.ts:629), so a belt collider with rotation `[Math.PI / 2]` that stores `[0, -2]` still drives bodies 2 m/s along world +X (functions/tests/materials.test.ts:41). In a 2-D world the input is `[x, y]` and the stored record is the padded triple `[x, y, 0]`; in 3-D the input has 3 components. [`getCollider`](getCollider.md) reads the stored triple back.",
+    "At each contact of colliders A and B the prescribed belt motion is `surfaceVelocity(A) - surfaceVelocity(B)`, each side rotated to its own world pose, and the contact creates no belt row when neither collider carries a velocity (functions/src/dynamics/solver.ts:623-631). The friction rows drive both bodies toward zero relative slip at the belt speed, so only the components tangent to the contact plane act and both colliders' velocities subtract: a collider carrying its own surface velocity, resting on a moving belt, is dragged at the difference.",
+    "The Coulomb bound still applies: the tangential impulse cannot exceed the pair friction times the normal impulse. At gravity 10 m/s^2 and a 0.1 s step the normal impulse per unit mass is 1, so the pickup cap per step is the pair friction in m/s: belt speed 2 m/s under friction geometricMean(1, 0.25) = 0.5 picks up 0.5 m/s (functions/tests/materials.test.ts:59), strong friction reaches the full belt speed, and a zero vector prescribes zero belt motion, so the belt stops.",
+    "The same record field drives multibody contacts (functions/src/multibody/contact.ts:400), soft-cluster contacts (functions/src/continuum/soft-contact.ts:172), track shoes (functions/src/tracks.ts:364), ray-cast vehicle road contact (functions/src/vehicle.ts:832) and shell tires (functions/src/shell-tire.ts:408).",
+    "[`addCollider`](addCollider.md) takes a creator-side `surfaceVelocity` field routed through the same validation and storage (functions/src/world/colliders.ts:348-350), and a `setColliderShapes` edit whose descriptor omits the field retains the previous velocity. Voxel grids accept a per-grid `surfaceVelocity` at creation (functions/src/world/voxels.ts:94-99), but a packed grid collider cannot be edited by this call: it throws `RangeError: edit the parent voxel grid instead of its packed collider` (functions/src/world/colliders.ts:751).",
+    "The write replaces only the record's `surfaceVelocity` field, wakes the collider's body and the partner bodies of its touching pairs (functions/src/world/colliders.ts:756-769, 797-806, `replace`), and leaves the AABB, mass and contacts untouched. The input is validated and copied into a new array, so mutating the caller's array afterwards changes nothing (functions/src/world/validate.ts:33, functions/tests/materials.test.ts:56).",
+    "Validation runs through `readWorldVector(world, 'surfaceVelocity', velocity)` (functions/src/world/planar.ts:94): 2 components in a 2-D world, 3 in a 3-D world, every entry finite; plain arrays and typed arrays (`Float64Array` and other `ArrayBufferView`s except `DataView`) are accepted. A wrong type or length throws `TypeError: surfaceVelocity must be an array of 2 numbers; got ...` (3 in a 3-D world), and a non-finite entry throws `RangeError: surfaceVelocity[k] must be a finite number; got ...`. The vector is validated before the handle lookup, so with an invalid vector and a removed collider the vector error wins; with a valid vector a removed collider reports `RangeError: collider handle <n> is not live in this world`. A failed call writes nothing (functions/tests/materials.test.ts:69-70)."
+  ],
+  "exampleImports": "import { addBody, addCollider, checksum, colliderAabb, createWorld, getCollider, getLinearVelocity, isSleeping, removeCollider, setAxisLocks, setMaterialRules, setSurfaceVelocity, sleepBody, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A runtime belt: setSurfaceVelocity on the floor collider drives the resting ball, and getCollider reads the stored local vector back.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', position: [0, 0.5] });\nsetAxisLocks(world, body, { rotation: true });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, friction: 1 });\nconst floor = addBody(world, { type: 'static', position: [0, -1] });\nconst belt = addCollider(world, floor, { shape: { type: 'rectangle', halfExtents: [1, 5] }, rotation: [Math.PI / 2], density: 1, friction: 0.25 });\nsetSurfaceVelocity(world, belt, [0, -2]);\nstep(world, 0.1);\nconsole.log(getLinearVelocity(world, body)[0].toFixed(6));\nconsole.log(JSON.stringify(getCollider(world, belt).surfaceVelocity));",
+      "output": "0.500000\n[0,-2,0]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Retargeting a 3-D conveyor at runtime: strong friction carries the ball to the full belt speed each step, in either direction.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst floor = addBody(world, { type: 'static', position: [0, -1, 0] });\nconst belt = addCollider(world, floor, { shape: { type: 'box', halfExtents: [10, 1, 10] }, density: 1, friction: 10 });\nconst body = addBody(world, { type: 'dynamic', position: [0, 0.5, 0] });\naddCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1, friction: 10 });\nsetAxisLocks(world, body, { rotation: true });\nsetSurfaceVelocity(world, belt, [1, 0, 0]);\nstep(world, 0.1);\nconsole.log(getLinearVelocity(world, body)[0].toFixed(6));\nsetSurfaceVelocity(world, belt, [-2, 0, 0]);\nstep(world, 0.1);\nconsole.log(getLinearVelocity(world, body)[0].toFixed(6));",
+      "output": "1.000000\n-2.000000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The numbers are collider-local: the same stored local vector [0, -2] drives world +2 m/s on a belt rotated by PI / 2 and world -2 m/s on one rotated by -PI / 2; the pair friction geometricMean(1, 0.25) = 0.5 caps both pickups.",
+      "input": "const drive = (rotation) => {\n  const world = createWorld({ dims: 2, gravity: [0, -10] });\n  const body = addBody(world, { type: 'dynamic', position: [0, 0.5] });\n  setAxisLocks(world, body, { rotation: true });\n  addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, friction: 1 });\n  const floor = addBody(world, { type: 'static', position: [0, -1] });\n  const belt = addCollider(world, floor, { shape: { type: 'rectangle', halfExtents: [1, 5] }, rotation: [rotation], density: 1, friction: 0.25 });\n  setSurfaceVelocity(world, belt, [0, -2]);\n  step(world, 0.1);\n  return getLinearVelocity(world, body)[0].toFixed(6);\n};\nconsole.log(drive(Math.PI / 2) + ' ' + drive(-Math.PI / 2));",
+      "output": "0.500000 -0.500000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Mutating the caller's array after the call changes nothing, and a zero vector stops the belt: friction 10 carries the ball to the full 2 m/s speed, then brings it back to rest (anything under 1e-9 prints as zero).",
+      "input": "const clean = (v) => (Math.abs(v) < 1e-9 ? 0 : v);\nconst world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', position: [0, 0.5] });\nsetAxisLocks(world, body, { rotation: true });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, friction: 10 });\nconst floor = addBody(world, { type: 'static', position: [0, -1] });\nconst belt = addCollider(world, floor, { shape: { type: 'rectangle', halfExtents: [1, 5] }, rotation: [Math.PI / 2], density: 1, friction: 10 });\nconst input = [0, -2];\nsetSurfaceVelocity(world, belt, input);\ninput[1] = 5;\nstep(world, 0.1);\nconsole.log(clean(getLinearVelocity(world, body)[0]).toFixed(6));\nsetSurfaceVelocity(world, belt, [0, 0]);\nstep(world, 0.1);\nconsole.log(clean(getLinearVelocity(world, body)[0]).toFixed(6));",
+      "output": "2.000000\n0.000000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The friction rule from setMaterialRules gates the same belt speed: the catalog geometricMean(1, 0.25) = 0.5 caps the pickup at 0.5 m/s, the 'min' rule at 0.25 m/s.",
+      "input": "const run = (rule) => {\n  const world = createWorld({ dims: 2, gravity: [0, -10] });\n  const body = addBody(world, { type: 'dynamic', position: [0, 0.5] });\n  setAxisLocks(world, body, { rotation: true });\n  addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, friction: 1 });\n  const floor = addBody(world, { type: 'static', position: [0, -1] });\n  const belt = addCollider(world, floor, { shape: { type: 'rectangle', halfExtents: [1, 5] }, rotation: [Math.PI / 2], density: 1, friction: 0.25 });\n  setSurfaceVelocity(world, belt, [0, -2]);\n  if (rule) setMaterialRules(world, belt, { friction: rule });\n  step(world, 0.1);\n  return getLinearVelocity(world, body)[0].toFixed(6);\n};\nconsole.log(run());\nconsole.log(run('min'));",
+      "output": "0.500000\n0.250000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Two moving colliders subtract: a ball collider with its own surface velocity [0.5, 0, 0] resting on a floor belt [1, 0, 0] is carried at the difference 0.5 m/s.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst floor = addBody(world, { type: 'static', position: [0, -1, 0] });\nconst ground = addCollider(world, floor, { shape: { type: 'box', halfExtents: [10, 1, 10] }, density: 1, friction: 10 });\nconst body = addBody(world, { type: 'dynamic', position: [0, 0.5, 0] });\nconst part = addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1, friction: 10 });\nsetAxisLocks(world, body, { rotation: true });\nsetSurfaceVelocity(world, ground, [1, 0, 0]);\nsetSurfaceVelocity(world, part, [0.5, 0, 0]);\nstep(world, 0.1);\nconsole.log(getLinearVelocity(world, body)[0].toFixed(6));",
+      "output": "0.500000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The write wakes the sleeping contact partner so the next step sees the belt, while the collider's geometry stays in place.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst slab = addCollider(world, addBody(world, { type: 'static', position: [0, -0.25] }), { shape: { type: 'rectangle', halfExtents: [1, 0.25] }, density: 1 });\nconst body = addBody(world, { type: 'dynamic', position: [0, 0.25] });\nconst ball = addCollider(world, body, { shape: { type: 'circle', radius: 0.25 }, density: 1 });\nstep(world, 0.01);\nconst bounds = JSON.stringify(colliderAabb(world, getCollider(world, slab)));\nsleepBody(world, body);\nconsole.log(isSleeping(world, body));\nsetSurfaceVelocity(world, slab, [1, 0]);\nconsole.log(isSleeping(world, body));\nconsole.log(JSON.stringify(colliderAabb(world, getCollider(world, slab))) === bounds);",
+      "output": "true\nfalse\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Every invalid vector or dead handle throws before anything is written, the failed calls leave the checksum intact, and a typed array is accepted.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', position: [0, 0.5] });\nconst ball = addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst fail = (fn) => {\n  try {\n    fn();\n    return 'no throw';\n  } catch (e) {\n    return e.constructor.name + ': ' + e.message;\n  }\n};\nconst before = checksum(world);\nconsole.log(fail(() => setSurfaceVelocity(world, 99, [1, 0])));\nconsole.log(fail(() => setSurfaceVelocity(world, ball, [1, 2, 3])));\nconsole.log(fail(() => setSurfaceVelocity(world, ball, [1, NaN])));\nconsole.log(fail(() => setSurfaceVelocity(world, 99, [1, NaN])));\nconsole.log('checksum intact: ' + (checksum(world) === before));\nsetSurfaceVelocity(world, ball, new Float64Array([1, 0]));\nconsole.log(JSON.stringify(getCollider(world, ball).surfaceVelocity));",
+      "output": "RangeError: collider handle 99 is not live in this world\nTypeError: surfaceVelocity must be an array of 2 numbers; got [1,2,3]\nRangeError: surfaceVelocity[1] must be a finite number; got NaN\nRangeError: surfaceVelocity[1] must be a finite number; got NaN\nchecksum intact: true\n[1,0,0]",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "Set the field at creation with [`addCollider`](addCollider.md), read it back with [`getCollider`](getCollider.md), gate the tangential cap with [`setMaterialRules`](setMaterialRules.md), and simulate with [`step`](step.md).",
+  "seeAlso": ["addCollider", "getCollider", "setMaterialRules", "removeCollider", "step"]
+}

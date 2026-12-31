@@ -1,0 +1,53 @@
+{
+  "usage": "removeChain(world, handle)",
+  "definition": "`removeChain(world, handle)` detaches the chain named by `handle`: every `segment2d` collider the chain owns is removed from the world and the chain record is deleted, while the body's other colliders and chains stay untouched.",
+  "details": [
+    "The detach spans both stores at once: `commitChainSegments` is called with the chain's own collider handles and an empty replacement list, and the record is deleted from the world's chain store, so `hasChain` returns `false`, `getChain` returns `undefined`, and `getChainSegments` throws `RangeError: chain handle ... is not live in this world` afterwards.",
+    "Removal is scoped by ownership: only colliders on the chain's body whose `parentChain` equals `handle` are deleted; other chains attached to the same body and unrelated colliders keep their handles and contacts. The function returns `void`.",
+    "Contacts that involve the removed segments are destroyed and the dependent bodies wake; `contactEnd` events for each destroyed manifold drain on the step after the removal.",
+    "Handles are never reused: neither the chain counter (`chains.next`) nor the collider counter (`colliders.next`) is rewound, so a later `addChain` on the same body returns a higher chain handle than the removed one and its segments receive higher collider handles than the removed segments. A removal and re-add sequence replays deterministically under `snapshot` / `restore`.",
+    "Liveness in the world's chain store is the only check: a stale, foreign or already-removed handle throws `RangeError: chain handle ... is not live in this world`. The handle carries no runtime type information, so a live handle of a different chain removes that chain instead.",
+    "When the chain's body is removed with `removeBody`, its chains are removed with it; calling `removeChain` on one of those handles afterwards throws the same `RangeError`.",
+    "No topology conditions apply before the detach: open chains, closed loops, `box2d` corner policies, endpoint ghosts and per-segment material patches are all removed, and the per-segment settings are discarded with the colliders."
+  ],
+  "exampleImports": "import { addBody, addChain, addCollider, createWorld, drainEvents, getBodyChains, getChain, getChainSegments, getCollider, getParentChain, getPosition, hasChain, removeBody, removeChain, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Removing a chain deletes its record and all of its segment colliders while the other chains on the same body and on a second body stay live, and a second removal throws.",
+      "input": "const world = createWorld({ dims: 2 });\nconst frame = addBody(world, { type: 'static' });\nconst other = addBody(world, { type: 'static' });\nconst chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);\nconst second = addChain(world, frame, [[4, 0], [2, 0]]);\naddChain(world, other, [[2, 0], [-2, 0]]);\nconst segments = getChainSegments(world, chain);\nconsole.log(JSON.stringify(segments), JSON.stringify(getBodyChains(world, frame)));\nremoveChain(world, chain);\nconsole.log(hasChain(world, chain), getChain(world, chain));\nconsole.log(JSON.stringify(getBodyChains(world, frame)), JSON.stringify(segments.map((h) => getCollider(world, h))));\nconsole.log(hasChain(world, second), JSON.stringify(getBodyChains(world, other)));\ntry {\n  removeChain(world, chain);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "[1,2] [1,2]\nfalse undefined\n[2] [null,null]\ntrue [3]\nRangeError: chain handle 1 is not live in this world",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "A ball overlapping one segment builds one contact manifold; after removal the manifold is destroyed and a contactEnd event drains on the next step.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst frame = addBody(world, { type: 'static' });\nconst ball = addBody(world, { type: 'dynamic', position: [0, 0.2] });\naddCollider(world, ball, { shape: { type: 'circle', radius: 0.25 }, density: 1 });\nconst chain = addChain(world, frame, [[2, 0], [-2, 0]]);\nstep(world, 0.001);\nconsole.log(drainEvents(world).filter((e) => e.type === 'contactBegin').length);\nremoveChain(world, chain);\nstep(world, 0.001);\nconsole.log(JSON.stringify(drainEvents(world).map((e) => e.type)));",
+      "output": "1\n[\"contactEnd\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Only the named chain stops colliding: a ball that rested on a surviving chain stays supported while a ball whose support was removed falls through.",
+      "input": "const world = createWorld({ dims: 2 });\nconst frame = addBody(world, { type: 'static' });\nconst kept = addChain(world, frame, [[2, 0], [0, 0]]);\nconst broken = addChain(world, frame, [[4, 0], [2, 0]]);\nconst drops = [1, 3].map((x) => {\n  const b = addBody(world, { type: 'dynamic', position: [x, 1] });\n  addCollider(world, b, { shape: { type: 'circle', radius: 0.25 }, density: 1 });\n  return b;\n});\nfor (let i = 0; i < 60; i++) step(world, 1 / 60);\nconsole.log(getPosition(world, drops[0])[1] > 0.2, getPosition(world, drops[1])[1] > 0.2);\nremoveChain(world, broken);\nfor (let i = 0; i < 120; i++) step(world, 1 / 60);\nconsole.log(getPosition(world, drops[0])[1] > -0.9, getPosition(world, drops[1])[1] < -1);",
+      "output": "true true\ntrue true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Handles are never reused: after removal the next addChain on the same body returns a higher chain handle and its segments receive higher collider handles than the removed ones.",
+      "input": "const world = createWorld({ dims: 2 });\nconst frame = addBody(world, { type: 'static' });\nconst chain = addChain(world, frame, [[2, 0], [-2, 0]]);\nconst segments = getChainSegments(world, chain);\nremoveChain(world, chain);\nconst fresh = addChain(world, frame, [[2, 0], [-2, 0]]);\nconsole.log(chain, fresh, fresh > chain);\nconst freshSegments = getChainSegments(world, fresh);\nconsole.log(JSON.stringify(freshSegments), freshSegments[0] > Math.max(...segments));\nconsole.log(hasChain(world, chain), getParentChain(world, freshSegments[0]));",
+      "output": "1 2 true\n[2] true\nfalse 2",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A removed handle, a stale segment collider handle and the handle of a chain whose body was removed all throw the same RangeError.",
+      "input": "const world = createWorld({ dims: 2 });\nconst frame = addBody(world, { type: 'static' });\nconst chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);\nconst segments = getChainSegments(world, chain);\nremoveChain(world, chain);\nconst attempt = (handle) => {\n  try {\n    removeChain(world, handle);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(chain);\nattempt(segments[1]);\nremoveBody(world, frame);\nattempt(chain);",
+      "output": "RangeError: chain handle 1 is not live in this world\nRangeError: chain handle 2 is not live in this world\nRangeError: chain handle 1 is not live in this world",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`addChain`](addChain.md) to attach a chain, [`hasChain`](hasChain.md) and [`getChain`](getChain.md) to read its liveness and record, [`getBodyChains`](getBodyChains.md) to list the chains of a body, [`removeBody`](removeBody.md) for the body-wide removal that takes the chains with it, and [`drainEvents`](drainEvents.md) for the `contactEnd` events that follow a detachment.",
+  "seeAlso": ["addChain", "hasChain", "getChain", "getChainSegments", "getBodyChains", "removeBody", "drainEvents"]
+}

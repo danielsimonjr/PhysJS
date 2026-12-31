@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:12`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/core/src/types/collider.ts#L12)
+**Kind:** type · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:12`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/core/src/types/collider.ts#L12)
 
 **Usage**
 
@@ -39,6 +39,6 @@ type ChainHandle = number & { readonly __physjsBrand: 'ChainHandle' };
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/collider.ts#L12`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/core/src/types/collider.ts#L12)
+- Source [`core/src/types/collider.ts#L12`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/core/src/types/collider.ts#L12)
 
 <!-- END GENERATED -->

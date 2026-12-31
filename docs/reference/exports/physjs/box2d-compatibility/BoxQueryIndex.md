@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/box-scene.ts:319`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/box-scene.ts#L319)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/box-scene.ts:319`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/box-scene.ts#L319)
 
 **Usage**
 
@@ -39,6 +39,6 @@ type BoxQueryIndex = ReturnType<typeof createBoxQueryIndex>;
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-scene.ts#L319`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/box-scene.ts#L319)
+- Source [`functions/src/box-scene.ts#L319`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/box-scene.ts#L319)
 
 <!-- END GENERATED -->

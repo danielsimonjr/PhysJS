@@ -1,0 +1,77 @@
+{
+  "usage": "applyAngularImpulse(world, body, value)",
+  "definition": "`applyAngularImpulse(world, body, value)` adds an angular impulse to the dynamic body that `body` names and changes its angular velocity immediately at the call, by `v_w = R I^-1 R^T value`, without waiting for `step`.",
+  "details": [
+    "The unit is the angular impulse kg m^2/s (a torque impulse, N m s). In a 3-D world `value` is a world-frame 3-vector `[Lx, Ly, Lz]`; in a 2-D world it is the single z component `[Lz]`, lifted to the stored 3-vector `[0, 0, Lz]`.",
+    "The angular velocity change is `v_w = R I^-1 R^T value`, where `R` is the body's current orientation, `I` holds the principal moments of inertia in the body frame, and both the input and the output are projected onto the free world axes. A tilted asymmetric body therefore does not map `value` to `value / I` componentwise.",
+    "Only the angular velocity changes. No linear velocity is added, no force or torque accumulator is touched, and no load waits for the next `step`; the change is immediate and calls add on top of each other.",
+    "Axis locks interact with the map: a body whose rotation is fully locked gets exactly zero change. With a per-axis mask the locked components are removed from the world-frame input before the transform, and the locked components of the result are zeroed, so a locked-axis load cannot spin an axis another load unlocked elsewhere. Apply the change through `constrainVelocity` after the write.",
+    "Only dynamic bodies respond. Static, kinematic and other non-dynamic bodies accept the call and are untouched, with no error.",
+    "A sleeping body is woken: its sleep timer resets to zero and a `wake` event is emitted.",
+    "The value is validated before the handle. Throws `TypeError` when `value` is not an array of the right length for the world dimension (3 numbers in 3-D, 1 in 2-D), and `RangeError` when a component is not a finite number or when the handle is stale or is not from this world.",
+    "For a dynamic body, throws `RangeError` with the message `impulse overflow` when the resulting angular or linear velocity is not finite, and nothing is written then.",
+    "Compare: `applyTorque` accumulates a moment in N m that `step` applies once and clears, and `applyImpulse` (`applyImpulse(world, body, value, point?)`) also changes the linear velocity and can add a moment `r x J` from an offset point. `applyAngularImpulse` changes only the spin.",
+    "Related: `applyImpulse`, `applyTorque`, `applyForce`, `getAngularVelocity`, `setAxisLocks`, `step`."
+  ],
+  "exampleImports": "import { addBody, applyAngularImpulse, applyTorque, createWorld, getAngularVelocity, getLinearVelocity, isSleeping, removeBody, setAxisLocks, sleepBody, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Spin a 2-D body by an axial impulse: v_w = Lz / Iz. The linear velocity stays zero.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2, inertia: [4] });\napplyAngularImpulse(world, body, [4]);\nconsole.log(JSON.stringify({ omega: getAngularVelocity(world, body), v: getLinearVelocity(world, body) }));",
+      "output": "{\"omega\":[1],\"v\":[0,0]}",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "In a 3-D world the impulse is a 3-vector and typed arrays are accepted.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 2, 4] });\napplyAngularImpulse(world, body, new Float64Array([2, 4, 8]));\nconsole.log(JSON.stringify(getAngularVelocity(world, body)));",
+      "output": "[2,2,2]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Calls add immediately, independent of step: two impulses sum to one velocity change that later steps do not undo.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [2] });\napplyAngularImpulse(world, body, [1]);\napplyAngularImpulse(world, body, [2]);\nconst afterCalls = getAngularVelocity(world, body);\nstep(world, 0.5);\nstep(world, 0.5);\nconsole.log(JSON.stringify({ afterCalls, afterSteps: getAngularVelocity(world, body) }));",
+      "output": "{\"afterCalls\":[1.5],\"afterSteps\":[1.5]}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A sleeping body is woken by the call and receives the spin.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [2] });\nsleepBody(world, body);\nconst asleep = isSleeping(world, body);\napplyAngularImpulse(world, body, [5]);\nconsole.log(JSON.stringify({ asleep, awakeAfter: isSleeping(world, body), omega: getAngularVelocity(world, body) }));",
+      "output": "{\"asleep\":true,\"awakeAfter\":false,\"omega\":[2.5]}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "One second of a constant torque equals the same angular impulse: applyTorque(world, b, L) and step(world, 1) give the change applyAngularImpulse applies at once.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 2, 4] });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 2, 4] });\napplyAngularImpulse(world, a, [2, 4, 8]);\napplyTorque(world, b, [2, 4, 8]);\nstep(world, 1);\nconsole.log(JSON.stringify([getAngularVelocity(world, a), getAngularVelocity(world, b)]));",
+      "output": "[[2,2,2],[2,2,2]]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A rotation lock on one world axis removes that component of the world-frame impulse.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst locked = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 2, 4] });\nsetAxisLocks(world, locked, { rotation: [false, true, false] });\napplyAngularImpulse(world, locked, [10, 20, 30]);\nconst free = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 2, 4] });\napplyAngularImpulse(world, free, [10, 20, 30]);\nconsole.log(JSON.stringify([getAngularVelocity(world, locked), getAngularVelocity(world, free)]));",
+      "output": "[[10,0,7.5],[10,10,7.5]]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Static and kinematic bodies accept the call and do not spin.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst s = addBody(world, { type: 'static' });\nconst k = addBody(world, { type: 'kinematic-velocity', angularVelocity: [1] });\napplyAngularImpulse(world, s, [100]);\napplyAngularImpulse(world, k, [100]);\nconsole.log(JSON.stringify([getAngularVelocity(world, s), getAngularVelocity(world, k)]));",
+      "output": "[[0],[1]]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Wrong length and non-finite components throw before any velocity is written, and a removed body has a stale handle.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [2] });\nconst attempt = (value) => {\n  try {\n    applyAngularImpulse(world, body, value);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt([1, 2]);\nattempt([NaN]);\nremoveBody(world, body);\nattempt([1]);",
+      "output": "TypeError: angularImpulse must be an array of 1 numbers; got [1,2]\nRangeError: angularImpulse[0] must be a finite number; got NaN\nRangeError: body handle 0 is stale or not from this world",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`applyImpulse`](applyImpulse.md) for an impulse that also changes linear velocity and can act at an offset point, [`applyTorque`](applyTorque.md) for a moment that `step` applies once, [`applyForce`](applyForce.md) for a centre-of-mass force, and [`setAxisLocks`](setAxisLocks.md) for the rotation locks the change respects.",
+  "seeAlso": ["applyImpulse", "applyTorque", "applyForce", "setAxisLocks", "step"]
+}

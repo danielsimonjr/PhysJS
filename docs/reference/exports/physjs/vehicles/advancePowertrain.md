@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-powertrain.ts:454`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/vehicle-powertrain.ts#L454)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-powertrain.ts:454`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/vehicle-powertrain.ts#L454)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function advancePowertrain(p: MappedPowertrain, input: PowertrainInput, dt: numb
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-powertrain.ts#L454`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/vehicle-powertrain.ts#L454)
+- Source [`functions/src/vehicle-powertrain.ts#L454`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/vehicle-powertrain.ts#L454)
 
 <!-- END GENERATED -->

@@ -1,0 +1,86 @@
+{
+  "usage": "setVoxels(world, id, edits)",
+  "definition": "`setVoxels(world, id, edits)` applies an atomic batch of occupancy edits to a live voxel grid: each edit sets one grid cell to filled or empty, the last edit for each cell takes precedence, and the grid's collision geometry repacks before the call returns. The call returns `undefined`.",
+  "otherImports": [
+    "The grid handle comes from [addVoxelGrid](addVoxelGrid.md) and the edit list is an array of `VoxelEdit` records `{ cell, filled }`."
+  ],
+  "details": [
+    "The batch is atomic. Every edit is validated and collected into the target cell set first, and the repack and mass update commit only when the whole batch is consistent, so one rejected edit leaves every collider, handle and world checksum unchanged.",
+    "Each edit is an object with exactly the keys `cell` and `filled` (`RangeError`/`TypeError` otherwise). `cell` holds one signed 32-bit integer grid index per world axis in the grid's own lattice; non-integer indices, magnitudes beyond `2**31 - 1`, non-finite components, and wrong component counts throw before any commit. `filled` must be boolean.",
+    "Edits apply in list order and the last edit for each cell takes precedence. Duplicate or redundant cells count once, so re-filling an already filled cell is harmless.",
+    "If the resulting cell set equals the current occupancy (including an empty `edits` array), the call returns early and republishes nothing, so collider handles and checksums stay untouched.",
+    "Otherwise the grid repacks: the sparse occupancy is re-grown into maximal rectangular solid boxes. A surviving box keeps its collider handle when its lower grid corner is unchanged, so editing a distant cell leaves existing colliders and queries undisturbed, and a merge back into one box retires the split handles.",
+    "On a dynamic body the voxel mass properties update with the cells (`density` per unit cell area or volume times the occupied count). Ordinary compound mass constraints apply after every change: an edit whose result would put the compound centre of mass off the body origin throws `RangeError: compound centre of mass must be the body origin; use addColliders or contributesMass: false`; make the batch balanced instead. Grids with `contributesMass: false` skip these constraints.",
+    "Lattice neighbors from [combineVoxelStates](combineVoxelStates.md) update automatically before the call returns and edits propagate in both directions. A batch that would make coupled grids overlap throws `RangeError: coupled voxel grids must not overlap` and changes nothing.",
+    "Validation order: the handle must be live (`RangeError: voxel grid handle is not live in this world`), then `edits` must be an array (`TypeError: expected an array of voxel edits`), then each edit record in order.",
+    "Companions: [setVoxel](setVoxel.md) is the one-edit wrapper, [getVoxel](getVoxel.md) reads one cell, [getVoxelColliders](getVoxelColliders.md) and [getVoxelGrid](getVoxelGrid.md) inspect the result, and [removeVoxelGrid](removeVoxelGrid.md) removes the grid."
+  ],
+  "exampleImports": "import { addBody, addVoxelGrid, checksum, combineVoxelStates, createWorld, getMass, getVoxel, getVoxelColliders, getVoxelGrid, setVoxel, setVoxels } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Fill three cells in one batch: the occupancy list stays sorted and the contiguous run packs into one box collider.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst id = addVoxelGrid(w, body, [[0, 0]], [1, 1]);\nsetVoxels(w, id, [\n  { cell: [-1, 0], filled: true },\n  { cell: [1, 0], filled: true },\n  { cell: [2, 0], filled: true },\n]);\nconst grid = getVoxelGrid(w, id);\nconsole.log(JSON.stringify(grid.cells));\nconsole.log(getVoxelColliders(w, id).length, getVoxel(w, id, [2, 0]), getVoxel(w, id, [3, 0]));",
+      "output": "[[-1,0],[0,0],[1,0],[2,0]]\n1 true false",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Edits apply in order and the last edit for each cell wins: the re-filled corner survives while the neighbor is cleared.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst id = addVoxelGrid(w, body, [[0, 0, 0], [1, 0, 0]], [1, 1, 1]);\nsetVoxels(w, id, [\n  { cell: [0, 0, 0], filled: false },\n  { cell: [0, 0, 0], filled: true },\n  { cell: [1, 0, 0], filled: false },\n]);\nconsole.log(JSON.stringify(getVoxelGrid(w, id).cells));\nconsole.log(getVoxelColliders(w, id).length);",
+      "output": "[[0,0,0]]\n1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The batch is atomic: a valid first edit cannot commit because the second edit holds a malformed cell, and the world is unchanged.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst id = addVoxelGrid(w, body, [[0, 0]], [1, 1]);\nconst before = checksum(w);\ntry {\n  setVoxels(w, id, [\n    { cell: [1, 0], filled: true },\n    { cell: [5], filled: true },\n  ]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nconsole.log(checksum(w) === before, JSON.stringify(getVoxelGrid(w, id).cells));",
+      "output": "TypeError: voxel index must be an array of 2 numbers; got [5]\ntrue [[0,0]]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "On a dynamic body mass tracks the edited cells: a batch that would unbalance the compound centre of mass throws, a balanced batch commits.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = addBody(w, { type: 'dynamic' });\nconst id = addVoxelGrid(w, b, [[-1, 0], [0, 0]], [1, 1], { density: 3, origin: [0, -0.5] });\nconsole.log(getMass(w, b));\ntry {\n  setVoxels(w, id, [{ cell: [1, 0], filled: true }]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nconsole.log(getMass(w, b));\nsetVoxels(w, id, [\n  { cell: [-2, 0], filled: true },\n  { cell: [1, 0], filled: true },\n]);\nconsole.log(getMass(w, b));\nsetVoxels(w, id, [\n  { cell: [-1, 0], filled: false },\n  { cell: [0, 0], filled: false },\n]);\nconsole.log(getMass(w, b), getVoxelColliders(w, id).length);",
+      "output": "6\nRangeError: compound centre of mass must be the body origin; use addColliders or contributesMass: false\n6\n12\n6 2",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A batch whose net effect equals the current occupancy republishes nothing, and `setVoxel` is exactly `setVoxels` with one edit.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst id = addVoxelGrid(w, body, [[0, 0]], [1, 1]);\nconst first = getVoxelColliders(w, id)[0];\nsetVoxels(w, id, []);\nsetVoxels(w, id, [{ cell: [0, 0], filled: true }]);\nconsole.log(getVoxelColliders(w, id)[0] === first);\nsetVoxels(w, id, [{ cell: [0, 0], filled: false }, { cell: [0, 0], filled: true }]);\nconsole.log(getVoxelColliders(w, id)[0] === first);\nsetVoxel(w, id, [1, 0], true);\nconsole.log(JSON.stringify(getVoxelGrid(w, id).cells));",
+      "output": "true\ntrue\n[[0,0],[1,0]]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Repacking is handle-stable: a disconnected outlier allocates a second collider, and merging the two runs back into one box keeps the first handle.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst id = addVoxelGrid(w, body, [[0, 0]], [1, 1]);\nconsole.log(getVoxelColliders(w, id).length);\nsetVoxels(w, id, [{ cell: [5, 0], filled: true }]);\nconsole.log(JSON.stringify(getVoxelColliders(w, id)));\nsetVoxels(w, id, [\n  { cell: [1, 0], filled: true },\n  { cell: [2, 0], filled: true },\n  { cell: [3, 0], filled: true },\n  { cell: [4, 0], filled: true },\n]);\nconsole.log(JSON.stringify(getVoxelColliders(w, id)));",
+      "output": "1\n[1,2]\n[1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A coupled lattice neighbor repacks before the call returns, so edits to one grid keep the partner's cells and colliders current.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst a = addVoxelGrid(w, body, [[0, 0]], [1, 1]);\nconst b = addVoxelGrid(w, body, [[0, 0]], [1, 1], { origin: [1, 0] });\ncombineVoxelStates(w, a, b);\nsetVoxels(w, a, [{ cell: [0, 0], filled: false }]);\nconsole.log(JSON.stringify([getVoxelGrid(w, a).cells, getVoxelGrid(w, b).cells]));\nconsole.log(getVoxelColliders(w, a).length, getVoxelColliders(w, b).length);",
+      "output": "[[],[[0,0]]]\n0 1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Every malformed batch throws a distinct error before any commit: wrong component count, non-array edits, non-integer and out-of-range indices, non-boolean flags, unknown keys, missing flags, non-object edits, and a stale handle.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst id = addVoxelGrid(w, body, [[0, 0]], [1, 1]);\nconst attempt = (fn) => {\n  try {\n    fn();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(() => setVoxels(w, id, [{ cell: [0, 0], filled: true }, { cell: [5], filled: true }]));\nattempt(() => setVoxels(w, id, 7));\nattempt(() => setVoxels(w, id, [{ cell: [0.5, 0], filled: true }]));\nattempt(() => setVoxels(w, id, [{ cell: [2 ** 31, 0], filled: true }]));\nattempt(() => setVoxels(w, id, [{ cell: [2, 0], filled: 1 }]));\nattempt(() => setVoxels(w, id, [{ cell: [2, 0], filled: true, shape: 'box' }]));\nattempt(() => setVoxels(w, id, [{ cell: [2, 0] }]));\nattempt(() => setVoxels(w, id, [1]));\nattempt(() => setVoxels(w, id + 50, [{ cell: [2, 0], filled: true }]));\nconsole.log(JSON.stringify(getVoxelGrid(w, id).cells));",
+      "output": "TypeError: voxel index must be an array of 2 numbers; got [5]\nTypeError: expected an array of voxel edits\nRangeError: voxel indices must be signed 32-bit integers\nRangeError: voxel indices must be signed 32-bit integers\nTypeError: filled must be boolean\nTypeError: voxel edit has no field \"shape\"; known fields: cell, filled\nTypeError: filled must be boolean\nTypeError: voxel edit must be an object; got 1\nRangeError: voxel grid handle is not live in this world\n[[0,0]]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A batch that would overlap a coupled neighbor throws and changes no checksum.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst a = addVoxelGrid(w, body, [[0, 0]], [1, 1]);\nconst b = addVoxelGrid(w, body, [[0, 0]], [1, 1], { origin: [1, 0] });\ncombineVoxelStates(w, a, b);\nconst before = checksum(w);\ntry {\n  setVoxels(w, a, [\n    { cell: [0, 0], filled: false },\n    { cell: [1, 0], filled: true },\n  ]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nconsole.log(checksum(w) === before, JSON.stringify(getVoxelGrid(w, a).cells));",
+      "output": "RangeError: coupled voxel grids must not overlap\ntrue [[0,0]]",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`setVoxel`](setVoxel.md) for the one-edit wrapper, [`addVoxelGrid`](addVoxelGrid.md) for creating the grid, [`getVoxel`](getVoxel.md), [`getVoxelColliders`](getVoxelColliders.md) and [`getVoxelGrid`](getVoxelGrid.md) for reading the result, [`combineVoxelStates`](combineVoxelStates.md) for lattice coupling, and [`removeVoxelGrid`](removeVoxelGrid.md) for removal.",
+  "seeAlso": ["setVoxel", "addVoxelGrid", "getVoxel", "getVoxelColliders", "getVoxelGrid", "combineVoxelStates", "setVoxelGridSettings", "removeVoxelGrid"]
+}

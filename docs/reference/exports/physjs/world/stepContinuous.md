@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/continuous.ts:386`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/world/continuous.ts#L386)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/continuous.ts:386`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/continuous.ts#L386)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function stepContinuous(world: World, dt: number, options?: ContinuousOptions): 
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/continuous.ts#L386`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/world/continuous.ts#L386)
+- Source [`functions/src/world/continuous.ts#L386`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/world/continuous.ts#L386)
 
 <!-- END GENERATED -->

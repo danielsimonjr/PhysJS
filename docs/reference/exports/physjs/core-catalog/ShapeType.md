@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`core/src/catalog/shapes.ts:191`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/core/src/catalog/shapes.ts#L191)
+**Kind:** type · **Entry:** `.` · **Source:** [`core/src/catalog/shapes.ts:191`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/core/src/catalog/shapes.ts#L191)
 
 **Usage**
 
@@ -39,6 +39,6 @@ type ShapeType = (typeof SHAPES)[number]['type'];
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/shapes.ts#L191`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/core/src/catalog/shapes.ts#L191)
+- Source [`core/src/catalog/shapes.ts#L191`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/core/src/catalog/shapes.ts#L191)
 
 <!-- END GENERATED -->

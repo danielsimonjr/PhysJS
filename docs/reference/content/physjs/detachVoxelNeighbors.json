@@ -1,0 +1,74 @@
+{
+  "usage": "detachVoxelNeighbors(world, body)",
+  "definition": "`detachVoxelNeighbors(world, body)` drops every voxel link that points from a grid on another body to a grid on `body`: the handle leaves the survivor's `neighbors`, `neighborShifts` and `surfaceNeighbors`, and the survivor repacks its collision geometry in the same publish. The call returns `undefined`; links between two grids of `body` itself are left as they are.",
+  "details": [
+    "For each live grid `g` with `g.body === body` and each handle `other` in `g.neighbors`, when the grid of `other` lives on a different body, the survivor is republished with `other`'s link removed. Two grids of `body` linked to the same survivor accumulate into one republish, and the repair covers both link kinds: lattice links from [`combineVoxelStates`](combineVoxelStates.md) and face-seam links from [`linkVoxelSurfaces`](linkVoxelSurfaces.md).",
+    "The republish repairs the survivor's collision geometry: a box keeps its collider handle when its extents are unchanged, the body-local `adjacent` seam patches held for the removed cross-body link are dropped, and when the removed link was the grid's last, its `neighborShifts` and `surfaceNeighbors` keys drop out of the record (`neighbors` stays, possibly empty).",
+    "Links between two grids on the same `body` are left intact: those grids, their colliders and their links disappear together when [`removeBody`](removeBody.md) deletes the body.",
+    "The call validates nothing and never throws: a world without a voxel store, a stale body handle, or a body with no external neighbors returns `undefined` without republishing anything.",
+    "The repair is one-sided. The call removes neither the grids nor the colliders of `body`, and its grids keep their outgoing links; only the inbound links of survivors are cleared. [`removeBody`](removeBody.md) then deletes the departing grids themselves.",
+    "[`removeBody`](removeBody.md) calls this before deleting the body's colliders and grid records, so survivors hold no handles to geometry about to disappear. [`removeVoxelGrid`](removeVoxelGrid.md) performs the same neighbor repair for one removed grid automatically.",
+    "Works in 2-D and 3-D worlds alike; any world that accepts voxel grids accepts the detach."
+  ],
+  "exampleImports": "import { addBody, addVoxelGrid, combineVoxelStates, createWorld, getBodyVoxelGrids, getCollider, getVoxelColliders, getVoxelGrid, linkVoxelSurfaces, removeBody, removeVoxelGrid } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Detach the neighbors of a body and inspect the survivor's record: `neighbors` empties, `neighborShifts` drops out, and the departing grid's record is untouched.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst left = addBody(w, { type: 'static', position: [-1, 0, 0] });\nconst right = addBody(w, { type: 'static', position: [1, 0, 0] });\nconst a = addVoxelGrid(w, left, [[0, 0, 0]], [1, 1, 1]);\nconst b = addVoxelGrid(w, right, [[0, 0, 0]], [1, 1, 1]);\ncombineVoxelStates(w, a, b);\ndetachVoxelNeighbors(w, right);\nconst A = getVoxelGrid(w, a);\nconsole.log(JSON.stringify([A.neighbors, A.neighborShifts === undefined, getVoxelGrid(w, b).neighbors]));",
+      "output": "[[],true,[1]]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "The survivor's colliders repack: the `adjacent` seam patches held for the cross-body link vanish, and the box keeps its collider handle.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst left = addBody(w, { type: 'static', position: [-1, 0, 0] });\nconst right = addBody(w, { type: 'static', position: [0, 0, 0] });\nconst a = addVoxelGrid(w, left, [[0, 0, 0]], [1, 1, 1]);\nconst b = addVoxelGrid(w, right, [[0, 0, 0]], [1, 1, 1]);\nconst block = () => getCollider(w, getVoxelColliders(w, a)[0]).voxel;\ncombineVoxelStates(w, a, b);\nconst hadSeam = Array.isArray(block().adjacent);\ndetachVoxelNeighbors(w, right);\nconsole.log(JSON.stringify([getVoxelColliders(w, a).length, hadSeam, block().adjacent === undefined]));",
+      "output": "[1,true,true]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A surface link from `linkVoxelSurfaces` is repaired the same way: `surfaceNeighbors` drops out with the `neighbors` entry.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst left = addBody(w, { type: 'static', position: [-1, 0, 0] });\nconst right = addBody(w, { type: 'static', position: [0, 0, 0] });\nconst a = addVoxelGrid(w, left, [[0, 0, 0]], [1, 1, 1]);\nconst c = addVoxelGrid(w, right, [[0, 0, 0]], [1, 1, 1]);\nlinkVoxelSurfaces(w, a, c);\nconsole.log(JSON.stringify(getVoxelGrid(w, a).surfaceNeighbors));\ndetachVoxelNeighbors(w, right);\nconst A = getVoxelGrid(w, a);\nconsole.log(JSON.stringify([A.neighbors, A.surfaceNeighbors === undefined]));",
+      "output": "[2]\n[[],true]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Links between two grids of the same body are not touched; detaching that body leaves the survivor's `neighbors` entry and drops no keys.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst a = addVoxelGrid(w, body, [[0, 0, 0]], [1, 1, 1]);\nconst c = addVoxelGrid(w, body, [[0, 0, 0]], [1, 1, 1], { origin: [1, 0, 0] });\ncombineVoxelStates(w, a, c);\ndetachVoxelNeighbors(w, body);\nconst A = getVoxelGrid(w, a);\nconsole.log(JSON.stringify([A.neighbors, A.neighborShifts === undefined]));",
+      "output": "[[2],true]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`removeBody` runs the repair automatically: after the body is gone the survivor is clean and the departing grid and its colliders are deleted.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst left = addBody(w, { type: 'static', position: [-1, 0, 0] });\nconst right = addBody(w, { type: 'static', position: [0, 0, 0] });\nconst a = addVoxelGrid(w, left, [[0, 0, 0]], [1, 1, 1]);\nconst b = addVoxelGrid(w, right, [[0, 0, 0]], [1, 1, 1]);\ncombineVoxelStates(w, a, b);\nremoveBody(w, right);\nconsole.log(JSON.stringify([getVoxelGrid(w, a).neighbors, getVoxelGrid(w, b), getVoxelColliders(w, a).length]));",
+      "output": "[[],null,1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "An external grid linked to two grids of the departing body is repaired once: both handles leave its record.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(w, { type: 'static', position: [-1, 0, 0] });\nconst right = addBody(w, { type: 'static', position: [1, 0, 0] });\nconst a = addVoxelGrid(w, body, [[0, 0, 0]], [1, 1, 1]);\nconst c = addVoxelGrid(w, body, [[0, 0, 0]], [1, 1, 1], { origin: [1, 0, 0] });\nconst b = addVoxelGrid(w, right, [[0, 0, 0]], [1, 1, 1]);\ncombineVoxelStates(w, a, b);\ncombineVoxelStates(w, c, b);\nconsole.log(JSON.stringify(getVoxelGrid(w, b).neighbors));\ndetachVoxelNeighbors(w, body);\nconst B = getVoxelGrid(w, b);\nconsole.log(JSON.stringify([B.neighbors, B.neighborShifts === undefined]));",
+      "output": "[1,2]\n[[],true]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The call validates nothing: a body without external neighbors, and even a stale body handle, detach silently and keep the world's grids.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst lone = addBody(w, { type: 'static' });\nconst a = addVoxelGrid(w, lone, [[0, 0]], [1, 1]);\nconst gone = addBody(w, { type: 'static' });\nremoveBody(w, gone);\ndetachVoxelNeighbors(w, lone);\ndetachVoxelNeighbors(w, gone);\nconsole.log(JSON.stringify(getVoxelGrid(w, a).neighbors));",
+      "output": "[]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A direct call is one-sided: the departing body's grids, colliders and outgoing links all survive the detach, and only a teardown removes them.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst left = addBody(w, { type: 'static', position: [-1, 0, 0] });\nconst right = addBody(w, { type: 'static', position: [0, 0, 0] });\nconst a = addVoxelGrid(w, left, [[0, 0, 0]], [1, 1, 1]);\nconst b = addVoxelGrid(w, right, [[0, 0, 0]], [1, 1, 1]);\ncombineVoxelStates(w, a, b);\ndetachVoxelNeighbors(w, right);\nconsole.log(JSON.stringify([getVoxelGrid(w, b) !== undefined, getVoxelColliders(w, b).length, getBodyVoxelGrids(w, right).length]));\nremoveBody(w, right);\nconsole.log(JSON.stringify(getVoxelGrid(w, b) !== undefined));",
+      "output": "[true,1,1]\nfalse",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`combineVoxelStates`](combineVoxelStates.md) and [`linkVoxelSurfaces`](linkVoxelSurfaces.md) for the link kinds it repairs, [`separateVoxelStates`](separateVoxelStates.md) for separating one pair in both directions, [`removeVoxelGrid`](removeVoxelGrid.md) and [`removeBody`](removeBody.md) for the teardowns that rely on the repair, and [`getVoxelGrid`](getVoxelGrid.md) with [`getBodyVoxelGrids`](getBodyVoxelGrids.md) for inspecting the records.",
+  "seeAlso": ["combineVoxelStates", "linkVoxelSurfaces", "separateVoxelStates", "removeVoxelGrid", "removeBody", "getVoxelGrid", "getBodyVoxelGrids"]
+}

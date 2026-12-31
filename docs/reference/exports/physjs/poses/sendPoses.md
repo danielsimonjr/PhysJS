@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/poses.ts:83`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/poses.ts#L83)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/poses.ts:83`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/poses.ts#L83)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function sendPoses(channel: PoseChannel, sequence: number, poses: PoseBuffer, bu
 - [Public API index](../../../API.md)
 - [Poses category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/poses.ts#L83`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/poses.ts#L83)
+- Source [`functions/src/poses.ts#L83`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/poses.ts#L83)
 
 <!-- END GENERATED -->

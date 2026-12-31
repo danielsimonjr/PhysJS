@@ -1,0 +1,105 @@
+{
+  "usage": "box3DJointEvents(world, thresholds?, options?)",
+  "definition": "`box3DJointEvents(world, thresholds?, options?)` reads, without consuming them, the per-joint compression loads sampled before relaxation in the most recent ordered Box3D step, one event per joint that crosses its inclusive force or torque threshold.",
+  "details": [
+    "The return is an array with one event per reported joint, sorted ascending by joint handle. Each event carries `step` (the step index that produced it), `joint` (the handle), and the magnitudes `force` and `torque`.",
+    "Units: `force` is in newtons (N), the norm of the linear impulse components accumulated along the joint rows over `dt` (a 3-D norm); `torque` is in newton metres (N m), the norm of the angular impulse over `dt` (also a 3-D norm, not the z component alone).",
+    "The magnitudes are the compression loads sampled before the positional correction is removed (the biased impulses of the ordered pass), so an event can exceed the relaxed reaction that `getJointReaction` reads back.",
+    "The function requires a 3-D world running the ordered Box3D graph of `step` with `box3DContactHooks(world, { orderedJoints: true })`. Without that graph (never ordered yet, or the last step ran unordered hooks) `world.solver.box3D` holds no report and the read returns `[]`; a plain step after an ordered one clears the report. With `substeps` greater than one the frame records one load per pass and the event names the first qualifying pass, one-based, as `substep`.",
+    "`thresholds` is a `Map` from joint handle to `{ forceThreshold?, torqueThreshold? }`, inclusive comparisons in N and N m. An event qualifies when `force >= forceThreshold` or `torque >= torqueThreshold`. A joint absent from the map is never reported, so an empty `Map` reports nothing: pass `undefined` to see every solved joint.",
+    "`options.nativeTorque` (default `false`) substitutes, when the step recorded them, the native Box3D magnitudes for the physical ones: the bearing magnitudes of hinge-style rows and the spherical stop magnitudes. When no native magnitude was recorded the physical torque is used. The option has no effect on applied impulses, warm starts or physical readback; it only changes the reported `torque` and therefore which thresholds qualify.",
+    "Events are read-only and non-consuming: repeated calls return the same list, and the report survives `snapshot` / `restore`. The native convention raises at most one event per joint per recorded step, even when several substeps cross the thresholds.",
+    "Removing a joint or disabling either of its bodies drops it out of the next ordered report.",
+    "Checks run before the read, in order: throws `RangeError` `'Box3D joint events require a 3D world'` when `world.dims !== 3`; `RangeError` `'invalid Box3D joint event threshold'` when a threshold entry defines neither threshold, or defines a threshold that is not finite or is negative; and `TypeError` `'expected a boolean native torque setting'` when `nativeTorque` is set to a non-boolean value.",
+    "Related: `box2DJointEvents` (the 2-D sibling over `world.solver.box2D`), `Box2DJointThreshold` (the threshold shape), `Box3DJointEvent` (the event shape), `getJointReaction` (the relaxed reaction vector readback), and `step` with `box3DContactHooks` (the producer of the report)."
+  ],
+  "exampleImports": "import { addBody, addJoint, box3DContactHooks, box3DJointEvents, createWorld, removeJoint, restore, snapshot, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A 1 kg body welded to static ground under gravity 10 m/s^2, and the ordered step samples a nonzero joint load at step 1.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst base = addBody(world, { type: 'static' });\nconst ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1, 0] });\nconst j = addJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1, 0] });\nstep(world, 0.01, box3DContactHooks(world, { orderedJoints: true }));\nconst e0 = box3DJointEvents(world)[0];\nconsole.log(Object.keys(e0).join(','));\nconsole.log(e0.joint === j, e0.step === 1, e0.force > 0);",
+      "output": "step,joint,force,torque\ntrue true true",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Thresholds gate the read inclusively in newtons: a 1 N threshold passes the load, a 100 N threshold does not.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst base = addBody(world, { type: 'static' });\nconst ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1, 0] });\nconst j = addJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1, 0] });\nstep(world, 0.01, box3DContactHooks(world, { orderedJoints: true }));\nconsole.log(box3DJointEvents(world, new Map([[j, { forceThreshold: 1 }]])).length);\nconsole.log(box3DJointEvents(world, new Map([[j, { forceThreshold: 100 }]])).length);",
+      "output": "1\n0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The read does not consume the reports; two calls return the same list.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst base = addBody(world, { type: 'static' });\nconst ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1, 0] });\naddJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1, 0] });\nstep(world, 0.01, box3DContactHooks(world, { orderedJoints: true }));\nconst first = JSON.stringify(box3DJointEvents(world));\nconst second = JSON.stringify(box3DJointEvents(world));\nconsole.log(first.length > 0, first === second);",
+      "output": "true true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The report survives snapshot and restore without stepping again.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst base = addBody(world, { type: 'static' });\nconst ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1, 0] });\naddJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1, 0] });\nstep(world, 0.01, box3DContactHooks(world, { orderedJoints: true }));\nconst before = JSON.stringify(box3DJointEvents(world));\nrestore(world, snapshot(world));\nconst after = JSON.stringify(box3DJointEvents(world));\nconsole.log(before.length > 0, after === before);",
+      "output": "true true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "With substeps the step records one load per pass, and the event names the first qualifying pass, one-based.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst base = addBody(world, { type: 'static' });\nconst ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1, 0] });\nconst j = addJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1, 0] });\nstep(world, 0.01, box3DContactHooks(world, { orderedJoints: true, substeps: 4 }));\nconst events = box3DJointEvents(world, new Map([[j, { forceThreshold: 0 }]]));\nconsole.log(events.length, events[0].substep);",
+      "output": "1 1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Removing the joint drops it out of the next ordered report.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst base = addBody(world, { type: 'static' });\nconst ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1, 0] });\nconst j = addJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1, 0] });\nconst hooks = box3DContactHooks(world, { orderedJoints: true });\nstep(world, 0.01, hooks);\nconsole.log(box3DJointEvents(world, new Map([[j, { forceThreshold: 0 }]])).length);\nremoveJoint(world, j);\nstep(world, 0.01, hooks);\nconsole.log(box3DJointEvents(world).length);",
+      "output": "1\n0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The report lists every solved joint of the step, sorted ascending by joint handle.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst base = addBody(world, { type: 'static' });\nconst a = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1, 0] });\nconst j1 = addJoint(world, { type: 'fixed', bodyA: base, bodyB: a, anchorA: [0, -1, 0] });\nconst b = addBody(world, { type: 'dynamic', mass: 1, position: [0, -2, 0] });\nconst j2 = addJoint(world, { type: 'fixed', bodyA: a, bodyB: b, anchorA: [0, -2, 0] });\nstep(world, 0.01, box3DContactHooks(world, { orderedJoints: true }));\nconst events = box3DJointEvents(world);\nconsole.log(events.length, events[0].joint === j1, events[1].joint === j2);",
+      "output": "2 true true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The two thresholds match as an inclusive OR: a torque threshold of 0 accepts a joint whose torque magnitude is exactly zero.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst base = addBody(world, { type: 'static' });\nconst ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1, 0] });\nconst j = addJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1, 0] });\nstep(world, 0.01, box3DContactHooks(world, { orderedJoints: true }));\nconsole.log(box3DJointEvents(world, new Map([[j, { forceThreshold: 100 }]])).length);\nconsole.log(box3DJointEvents(world, new Map([[j, { forceThreshold: 100, torqueThreshold: 0 }]])).length);",
+      "output": "0\n1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Without `nativeTorque`, a welded pair whose step recorded no native magnitude reports the same list with and without the option.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst base = addBody(world, { type: 'static' });\nconst ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1, 0] });\naddJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1, 0] });\nstep(world, 0.01, box3DContactHooks(world, { orderedJoints: true }));\nconst physical = JSON.stringify(box3DJointEvents(world));\nconst native = JSON.stringify(box3DJointEvents(world, undefined, { nativeTorque: true }));\nconsole.log(physical.length > 0, native === physical);",
+      "output": "true true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The report lives in the ordered solver graph; any step without ordered hooks clears it.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst base = addBody(world, { type: 'static' });\nconst ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1, 0] });\naddJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1, 0] });\nstep(world, 0.01, box3DContactHooks(world, { orderedJoints: true }));\nconsole.log(box3DJointEvents(world).length);\nstep(world, 0.01);\nconsole.log(box3DJointEvents(world).length);",
+      "output": "1\n0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A 2-D world, an entry with no threshold, a non-finite threshold, and a non-boolean native torque setting all throw before the read.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst base = addBody(world, { type: 'static' });\nconst ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1, 0] });\nconst j = addJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1, 0] });\nconst probe = (call) => {\n  try {\n    call();\n    console.log('no throw');\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nprobe(() => box3DJointEvents(createWorld({ dims: 2 })));\nprobe(() => box3DJointEvents(world, new Map([[j, {}]])));\nprobe(() => box3DJointEvents(world, new Map([[j, { forceThreshold: NaN }]])));\nprobe(() => box3DJointEvents(world, undefined, { nativeTorque: 0 }));",
+      "output": "RangeError: Box3D joint events require a 3D world\nRangeError: invalid Box3D joint event threshold\nRangeError: invalid Box3D joint event threshold\nTypeError: expected a boolean native torque setting",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A thresholds map reports only its own keys: an empty map reports nothing, and a key the world does not hold filters the joint out.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst base = addBody(world, { type: 'static' });\nconst ball = addBody(world, { type: 'dynamic', mass: 1, position: [0, -1, 0] });\nconst j = addJoint(world, { type: 'fixed', bodyA: base, bodyB: ball, anchorA: [0, -1, 0] });\nstep(world, 0.01, box3DContactHooks(world, { orderedJoints: true }));\nconsole.log(box3DJointEvents(world).length);\nconsole.log(box3DJointEvents(world, new Map()).length);\nconsole.log(box3DJointEvents(world, new Map([[99999, { forceThreshold: 0 }]])).length);",
+      "output": "1\n0\n0",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`box2DJointEvents`](box2DJointEvents.md) for the 2-D sibling over `world.solver.box2D`, [`step`](step.md) with [`box3DContactHooks`](box3DContactHooks.md) using `orderedJoints: true` as the producer of the report, [`getJointReaction`](getJointReaction.md) for the relaxed per-component reaction readback, and [`snapshot`](snapshot.md) / [`restore`](restore.md) for carrying the report across a save.",
+  "seeAlso": ["step", "createWorld", "box3DContactHooks", "box2DJointEvents", "getJointReaction", "Box3DJointEvent", "Box2DJointThreshold", "snapshot", "restore"]
+}

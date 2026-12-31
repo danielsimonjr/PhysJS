@@ -1,0 +1,77 @@
+{
+  "usage": "visitOverlaps(world, shape, position, visitor, rotation?, filter?)",
+  "definition": "`visitOverlaps(world, shape, position, visitor, rotation?, filter?)` feeds every collider that intersects or touches `shape` placed at `position` to a boolean visitor in collider order and ends the search the first time the visitor returns `false`.",
+  "details": [
+    "The query places an invisible proxy of `shape` (a validated `ShapeDescriptor`) at `position` with `rotation` and calls `visitor(colliderHandle, bodyHandle)` for every collider whose narrowphase separation against the proxy is `<= 0`, in metres: negative means penetration, zero means exact touching on a boundary. Colliders come in ascending handle order, the insertion order of `world.colliders`. The query shape is never added to the world and does not disturb broadphase caches or sleeping bodies.",
+    "The visitor takes `visitor` as the fourth argument, before the optional `rotation` and `filter`, so a call that needs `filter` only must pass `undefined` for `rotation`. Returning `true` continues the traversal; returning `false` stops it and skips every remaining collider. A non-function `visitor` throws `TypeError: visitor must be a function`, and a callback return other than `true` or `false` throws `TypeError: overlap visitor must return a boolean` at the first offending call.",
+    "The result is an `OverlapVisit` object with `visited` (the number of callbacks, including the one that stopped the query) and `stopped` (`true` exactly when the visitor returned `false` before the collider list ran out). A query with no matches returns `{ visited: 0, stopped: false }`.",
+    "The traversal is lazy: candidates stream from the world one at a time, so a stop skips the remaining collision-group checks, bounding-box tests and narrowphase work. A `filter.predicate` therefore runs only for candidates reached before the stop, while `overlap` with the same predicate runs it for every candidate.",
+    "`rotation` is a `[w, x, y, z]` quaternion in 3-D and a single-component `[angle]` in radians about +z in 2-D; positions are `[x, y, z]` in 3-D and `[x, y]` in 2-D. The quaternion is normalized on entry, and omitting `rotation` gives the identity orientation.",
+    "The shape type must match the world: `validateShape` accepts only known types with well-formed parameters, then dimensionality is enforced (`requireWorldShape`), so a `'sphere'` in a 2-D world throws `RangeError`. Unknown types and unknown shape keys throw before any scene access.",
+    "Candidates pass a bounding-box test first, then the exact test runs the same analytic, GJK and EPA kernels as `findContacts` (`proximity` against `colliderProxy`). One-sided chain segments can withhold a hit when the query shape approaches from the segment's back face (`acceptChainContact`).",
+    "Sensor colliders are included unless the filter excludes them. The `filter` accepts `flags`, `excludeBody`, `excludeCollider`, `excludeSensors`, `groups`, `types` and `predicate`; disabled colliders and colliders of disabled bodies are invisible to every call, while sleeping colliders remain visible.",
+    "A `'halfSpace'` (or 2-D `'halfSpace2d'`) query shape is the solid `n · (p - position) <= 0` with its plane through `position`, as in `overlap`.",
+    "Companions: `overlap` returns the same match set as an array, `createQueryIndex` returns a captured-index object whose `index.visitOverlaps` runs the same visitor contract against frozen poses until `index.refresh()`, and `visitPointHits` and `visitAabb` share the `OverlapVisit` result type."
+  ],
+  "exampleImports": "import { addBody, addCollider, createWorld, overlap, visitOverlaps } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A visitor receives each collider handle with its body handle: one sphere overlaps here, a probe clear of every collider visits nothing.",
+      "input": "const world = createWorld({ dims: 3 });\nconst add = (position) =>\n  addCollider(world, addBody(world, { type: 'static', position }), { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\nadd([0, 0, 0]);\nadd([3, 0, 0]);\nconst query = { type: 'sphere', radius: 0.8 };\nconst pairs = [];\nconst stats = visitOverlaps(world, query, [0.3, 0, 0], (collider, body) => {\n  pairs.push([collider, body]);\n  return true;\n});\nconsole.log(JSON.stringify(stats));\nconsole.log(JSON.stringify(pairs));\nconsole.log(JSON.stringify(visitOverlaps(world, query, [5, 0, 0], () => true)));",
+      "output": "{\"visited\":1,\"stopped\":false}\n[[1,0]]\n{\"visited\":0,\"stopped\":false}",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Returning `false` ends the query after the current call: a stopping visitor counts one visit, a visitor that keeps going for one hit and then stops counts two.",
+      "input": "const world = createWorld({ dims: 3 });\nconst add = (position) =>\n  addCollider(world, addBody(world, { type: 'static', position }), { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\nadd([0, 0, 0]);\nadd([1, 0, 0]);\nadd([2, 0, 0]);\nconst query = { type: 'sphere', radius: 0.6 };\nconsole.log(JSON.stringify(visitOverlaps(world, query, [0, 0, 0], () => false)));\nlet calls = 0;\nconsole.log(JSON.stringify(visitOverlaps(world, query, [0, 0, 0], () => ++calls < 2)));",
+      "output": "{\"visited\":1,\"stopped\":true}\n{\"visited\":2,\"stopped\":true}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A planar scene: `rotation` is an angle in radians and `position` has two components, and the 90-degree turn brings the rectangle under the circle.",
+      "input": "const world = createWorld({ dims: 2 });\naddCollider(world, addBody(world, { type: 'static', position: [0, 2.2] }), { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst query = { type: 'rectangle', halfExtents: [2, 0.5] };\nconst rotated = visitOverlaps(world, query, [0, 0], (collider, body) => {\n  return true;\n}, [Math.PI / 2]);\nconsole.log(JSON.stringify(rotated));\nconsole.log(JSON.stringify(visitOverlaps(world, query, [0, 0], () => true)));",
+      "output": "{\"visited\":1,\"stopped\":false}\n{\"visited\":0,\"stopped\":false}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The filter controls the candidate set: sensors are visited by default and dropped by `excludeSensors`.",
+      "input": "const world = createWorld({ dims: 3 });\naddCollider(world, addBody(world, { type: 'static', position: [0, 0, 0] }), { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\naddCollider(world, addBody(world, { type: 'static', position: [3, 0, 0] }), { shape: { type: 'sphere', radius: 0.5 }, density: 1, sensor: true });\nconst query = { type: 'sphere', radius: 1.2 };\nconst tally = (n) => (collider, body) => (n.count++, true);\nconst all = { count: 0 };\nconst solids = { count: 0 };\nconsole.log(JSON.stringify(visitOverlaps(world, query, [1.5, 0, 0], tally(all))));\nconsole.log(JSON.stringify(visitOverlaps(world, query, [1.5, 0, 0], tally(solids), undefined, { excludeSensors: true })));\nconsole.log(all.count, solids.count);",
+      "output": "{\"visited\":2,\"stopped\":false}\n{\"visited\":1,\"stopped\":false}\n2 1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A visitor that keeps the handles of every hit reproduces `overlap` exactly: both run the same placement, bounding-box and narrowphase tests in the same order.",
+      "input": "const world = createWorld({ dims: 3 });\naddCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\naddCollider(world, addBody(world, { type: 'static', position: [2, 0, 0] }), { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\nconst query = { type: 'sphere', radius: 1.2 };\nconst gathered = [];\nvisitOverlaps(world, query, [1, 0, 0], (collider, body) => {\n  gathered.push(collider);\n  return true;\n});\nconsole.log(JSON.stringify(gathered));\nconsole.log(JSON.stringify(overlap(world, query, [1, 0, 0])));",
+      "output": "[1,2]\n[1,2]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The traversal is lazy: a `predicate` in the filter runs for every candidate under `overlap` but stops as soon as a visitor returns `false`.",
+      "input": "const world = createWorld({ dims: 3 });\naddCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\naddCollider(world, addBody(world, { type: 'static', position: [3, 0, 0] }), { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\nconst query = { type: 'sphere', radius: 0.8 };\nlet overlapCalls = 0;\noverlap(world, query, [0.3, 0, 0], undefined, { predicate: () => (overlapCalls++, true) });\nlet visitCalls = 0;\nconst result = visitOverlaps(world, query, [0.3, 0, 0], () => false, undefined, { predicate: () => (visitCalls++, true) });\nconsole.log(overlapCalls);\nconsole.log(visitCalls);\nconsole.log(JSON.stringify(result));",
+      "output": "2\n1\n{\"visited\":1,\"stopped\":true}",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Contract violations throw instead of skipping: a non-function visitor, a non-boolean return, and query shapes of the wrong dimension all raise before use.",
+      "input": "const world = createWorld({ dims: 3 });\naddCollider(world, addBody(world, { type: 'static' }), { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\nconst query = { type: 'sphere', radius: 1 };\nconst attempt = (run) => {\n  try {\n    run();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(() => visitOverlaps(world, query, [0, 0, 0], null));\nattempt(() => visitOverlaps(world, query, [0, 0, 0], () => 1));\nattempt(() => visitOverlaps(createWorld({ dims: 2 }), { type: 'sphere', radius: 1 }, [0, 0], () => true));\nattempt(() => visitOverlaps(world, { type: 'rectangle', halfExtents: [1, 1] }, [0, 0, 0], () => true));",
+      "output": "TypeError: visitor must be a function\nTypeError: overlap visitor must return a boolean\nRangeError: sphere is a 3-D shape; this world is 2-D\nRangeError: rectangle is a 2-D shape; this world is 3-D",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`overlap`](overlap.md) for the array-returning form of the same query, [`pointQuery`](pointQuery.md) and its visitor [`visitPointHits`](visitPointHits.md) for the point-probe containment test, [`queryAabb`](queryAabb.md) and its visitor [`visitAabb`](visitAabb.md) for the broadphase-only variant, and [`collideMover`](collideMover.md) for the contact-plane query built on the same placement rule.",
+  "seeAlso": [
+    "overlap",
+    "pointQuery",
+    "visitPointHits",
+    "queryAabb",
+    "visitAabb",
+    "collideMover"
+  ]
+}

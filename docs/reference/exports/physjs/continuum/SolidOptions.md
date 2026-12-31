@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:57`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/continuum/solid.ts#L57)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:57`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/continuum/solid.ts#L57)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface SolidOptions
 ## Public Members
 
 <a id="member-elements"></a>
-- `readonly elements: readonly ((TetraElement | QuadraticTetraElement | HexaElement | impo...` — For Mooney–Rivlin, specify C01/(C10+C01) on each volume element. Use mooneyRivlin(c10,c01,bulkModulus?) to derive the input fields.
+- `readonly elements: readonly ((TetraElement | QuadraticTetraElement | HexaElement | ...` — For Mooney–Rivlin, specify C01/(C10+C01) on each volume element. Use mooneyRivlin(c10,c01,bulkModulus?) to derive the input fields.
 <a id="member-material"></a>
 - `readonly material?: SolidMaterial` — Compressible neo-Hookean (default), Saint Venant–Kirchhoff, Mooney–Rivlin or corotational solids.
 <a id="member-corotation"></a>
@@ -56,6 +56,6 @@ interface SolidOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/solid.ts#L57`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/continuum/solid.ts#L57)
+- Source [`functions/src/continuum/solid.ts#L57`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/continuum/solid.ts#L57)
 
 <!-- END GENERATED -->

@@ -1,0 +1,92 @@
+{
+  "usage": "removeBody(world, handle)",
+  "definition": "`removeBody(world, handle)` deletes a live body and every registry entry stored under its handle, then releases the body's slot and bumps its generation so the handle — and every copy of it — stops resolving at once.",
+  "details": [
+    "`requireSlot` runs first: a handle that is not a live body of this world (never issued, negative, fractional, already removed, or issued by another world) throws `RangeError: body handle <handle> is stale or not from this world` before anything is touched.",
+    "After the checks, `releaseSlot` clears the slot's `alive` mark, drops `bodyCount` by one and bumps the slot's generation, so `hasBody` returns `false` and every accessor, setter, second `removeBody` and solver lookup through the stale handle throws the same `RangeError`.",
+    "Everything registered under the body handle is deleted: the paused entry written by `setBodyEnabled(world, handle, false)`, the automatic mass frame of `massFrame: 'automatic'`, kinematic targets and their motion history, axis locks, `setAdditionalMass` additions, `setPersistentLoad` entries, per-body solver options (CCD flags and soft-CCD prediction) and fresh-contact marks.",
+    "`removeBodyColliders` detaches every collider of the body, including the colliders a voxel grid owns and the segments of a collider chain; the old collider handles go stale and `getCollider` returns `undefined` for them.",
+    "`removeBodyJoints` deletes every joint with the body as `bodyA` or `bodyB`; the old joint handles go stale and `getJoint` returns `undefined` for them.",
+    "Voxel topology is repaired on the way out: voxel grids owned by other bodies drop the removed body's grids from their `neighbors` lists, so the surviving grids stay consistent.",
+    "The freed slot goes on the store's free list and is handed out first by the next `addBody` (last freed, first reused). `addBody` rewrites every field of a reused slot from its descriptor, so the replacement body carries no leftover velocity or mass state. Its handle is `generation * 2^24 + slot` with the bumped generation, so it never equals an earlier handle of the same slot.",
+    "Reusing a slot never restores the removed registries: colliders, joints, targets and loads match bodies by generation-tagged handle, not by slot number. A replacement body starts from empty registries (zero additional mass, zero persistent load)."
+  ],
+  "exampleImports": "import { addBody, addCollider, addJoint, bodyCount, createWorld, getAdditionalMass, getBodyType, getCollider, getJoint, getLinearVelocity, getMass, getPersistentLoad, getPosition, hasBody, isBodyEnabled, removeBody, setAdditionalMass, setBodyEnabled, setLinearVelocity, setPersistentLoad } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Remove one of two bodies: the count drops by one and only the removed handle stops resolving.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static', position: [1, 0, 0] });\nconst b = addBody(world, { type: 'dynamic', mass: 1, position: [2, 0, 0] });\nconsole.log(JSON.stringify([bodyCount(world), hasBody(world, a), hasBody(world, b)]));\nremoveBody(world, b);\nconsole.log(JSON.stringify([bodyCount(world), hasBody(world, a), hasBody(world, b)]));",
+      "output": "[2,true,true]\n[1,true,false]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "The body's colliders and joints are deleted with it; their handles stop resolving too.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'dynamic', position: [0, 0, 0] });\nconst collider = addCollider(world, a, { shape: { type: 'sphere', radius: 0.2 }, density: 1000 });\nconst b = addBody(world, { type: 'dynamic', position: [1, 0, 0] });\naddCollider(world, b, { shape: { type: 'sphere', radius: 0.2 }, density: 1000 });\nconst j = addJoint(world, { type: 'fixed', bodyA: a, bodyB: b, anchorA: [0.5, 0, 0] });\nconsole.log(JSON.stringify([getCollider(world, collider) !== undefined, getJoint(world, j) !== undefined]));\nremoveBody(world, a);\nconsole.log(JSON.stringify([getCollider(world, collider) !== undefined, getJoint(world, j) !== undefined, bodyCount(world)]));",
+      "output": "[true,true]\n[false,false,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "In a 2-D world removal works identically: the body is gone and reads through its handle throw.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst h = addBody(world, { type: 'dynamic', mass: 1, position: [3, 1] });\nremoveBody(world, h);\nconsole.log(JSON.stringify([bodyCount(world), hasBody(world, h)]));\ntry {\n  getPosition(world, h);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "[0,false]\nRangeError: body handle 0 is stale or not from this world",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A freed slot is reused by the next `addBody` with a new generation: its handle is `generation * 2^24 + slot`, never an earlier handle of that slot.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'static' });\nconst c = addBody(world, { type: 'static' });\nremoveBody(world, b);\nconst d = addBody(world, { type: 'static' });\nconsole.log(JSON.stringify([a, b, c, d]));",
+      "output": "[0,1,2,16777217]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`addBody` rewrites every field of a recycled slot, so the replacement carries no leftover state.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [1, 2, 3] });\nremoveBody(world, a);\nconst b = addBody(world, { type: 'dynamic', mass: 1 });\nconsole.log(JSON.stringify([b === a, getLinearVelocity(world, b), bodyCount(world)]));",
+      "output": "[false,[0,0,0],1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Handle-keyed registries are deleted with the body; a replacement body starts with zero additional mass and a zero persistent load.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 2 });\naddCollider(world, a, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nsetAdditionalMass(world, a, 5);\nsetPersistentLoad(world, a, { force: [0, 1, 0] });\nremoveBody(world, a);\nconst b = addBody(world, { type: 'dynamic', mass: 2 });\nconsole.log(JSON.stringify([getAdditionalMass(world, b), getPersistentLoad(world, b).force]));",
+      "output": "[0,[0,0,0]]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Pausing with `setBodyEnabled` keeps the body, its handles and its registries; `removeBody` is the destructive counterpart.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nsetBodyEnabled(world, a, false);\nconsole.log(JSON.stringify([bodyCount(world), hasBody(world, a), isBodyEnabled(world, a)]));\nsetBodyEnabled(world, a, true);\nconsole.log(JSON.stringify([bodyCount(world), hasBody(world, a), getMass(world, a)]));",
+      "output": "[1,true,false]\n[1,true,1]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Every access through a stale handle throws — including a second `removeBody`. Only `hasBody` returns `false` instead of throwing.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst h = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, h);\nconst attempt = (action) => {\n  try {\n    action();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(() => removeBody(world, h));\nattempt(() => getPosition(world, h));\nattempt(() => getBodyType(world, h));\nattempt(() => setLinearVelocity(world, h, [1, 0, 0]));",
+      "output": "RangeError: body handle 0 is stale or not from this world\nRangeError: body handle 0 is stale or not from this world\nRangeError: body handle 0 is stale or not from this world\nRangeError: body handle 0 is stale or not from this world",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Slot recycling never restores the removed registries: a replacement body with the recycled slot does not bring back the deleted joint.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'dynamic', position: [0, 0, 0] });\naddCollider(world, a, { shape: { type: 'sphere', radius: 0.2 }, density: 1000 });\nconst b = addBody(world, { type: 'dynamic', position: [1, 0, 0] });\naddCollider(world, b, { shape: { type: 'sphere', radius: 0.2 }, density: 1000 });\nconst j = addJoint(world, { type: 'fixed', bodyA: a, bodyB: b, anchorA: [0.5, 0, 0] });\nremoveBody(world, b);\nconst replacement = addBody(world, { type: 'dynamic', mass: 1 });\nconsole.log(JSON.stringify([replacement === b, hasBody(world, b), getJoint(world, j) !== undefined]));",
+      "output": "[false,false,false]",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`addBody`](addBody.md) for the slot allocation and handle packing `removeBody` undoes, [`setBodyEnabled`](setBodyEnabled.md) for pausing a body without destroying its colliders, joints or motion, [`getJoint`](getJoint.md) for the joint registry a removal clears, and [`hasBody`](hasBody.md) and [`bodyCount`](bodyCount.md) for checking what is live.",
+  "seeAlso": [
+    { "name": "addBody" },
+    { "name": "setBodyEnabled" },
+    { "name": "addCollider" },
+    { "name": "addJoint" },
+    { "name": "getJoint" },
+    { "name": "getAdditionalMass" },
+    { "name": "getPersistentLoad" },
+    { "name": "hasBody" },
+    { "name": "bodyCount" }
+  ]
+}

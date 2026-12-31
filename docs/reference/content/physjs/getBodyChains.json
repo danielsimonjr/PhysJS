@@ -1,0 +1,74 @@
+{
+  "usage": "getBodyChains(world, body)",
+  "definition": "`getBodyChains(world, body)` lists the handles of the one-sided chains attached to a body, in the order they were attached.",
+  "details": [
+    "`body` is a `BodyHandle`; the call verifies liveness first and throws `RangeError` (`body handle ... is stale or not from this world`) for a removed body or any non-live number.",
+    "The scan reads the 2D chain store keys whose record satisfies `record.body === body`, so the result covers every chain created with `addChain` and nothing else.",
+    "`ChainHandle` values start at 1 and increase with each `addChain` in a world; the returned array follows the store's insertion order, so entries are the attach order in ascending handle order.",
+    "Returns `[]` for a live body with no chains. A `dims: 3` world never creates the `dims: 2` chain store, so the result there is always `[]`.",
+    "`removeChain` drops an entry, and `removeBody` retires the body's handle, so the next read throws instead of listing stale chains.",
+    "Internally `box-mass` walks this list to re-render a body's chain vertices and endpoint ghosts when a box re-frames its colliders, keeping chains welded to geometry.",
+    "Read each entry with `getChain` / `getChainSegments`, resolve a segment's owner with `getParentChain`, and test a handle with `hasChain`."
+  ],
+  "exampleImports": "import { addBody, addChain, createWorld, getBodyChains, getChain, getChainSegments, getParentChain, hasChain, removeBody, removeChain } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Two chains on one body list in attach order with ascending handles; the entries are the handles addChain returned.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst floor = addChain(world, body, [[4, 0], [0, 0], [-4, 0]]);\nconst block = addChain(world, body, [[3, 0], [2, 0]]);\nconst list = getBodyChains(world, body);\nconsole.log(JSON.stringify(list), list.length, list[0] === floor, list[1] === block);",
+      "output": "[1,2] 2 true true",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Each body lists only its own chains: a live body with no chains gives an empty list.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst lone = addBody(world, { type: 'static' });\naddChain(world, body, [[2, 0], [0, 0]]);\nconsole.log(JSON.stringify(getBodyChains(world, body)), JSON.stringify(getBodyChains(world, lone)));",
+      "output": "[1] []",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "removeChain detaches one chain, and the queried list immediately reflects the removal while untouched chains keep their handles.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst first = addChain(world, body, [[2, 0], [0, 0]]);\nconst second = addChain(world, body, [[3, 0], [2, 0]]);\nremoveChain(world, first);\nconsole.log(JSON.stringify(getBodyChains(world, body)), hasChain(world, first), hasChain(world, second));",
+      "output": "[2] false true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Ownership is per body: a chain attached to another body never appears in the queried list.",
+      "input": "const world = createWorld({ dims: 2 });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'static' });\nconst floor = addChain(world, a, [[4, 0], [0, 0], [-4, 0]]);\nconst wall = addChain(world, b, [[0, 0], [0, 2]]);\nconsole.log(JSON.stringify(getBodyChains(world, a)), JSON.stringify(getBodyChains(world, b)));",
+      "output": "[1] [2]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Each entry resolves through getChain to a record whose body matches the query, and getParentChain on the record's segments answers the same owner.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst chain = addChain(world, body, [[2, 0], [0, 0], [-2, 0]]);\nconst [handle] = getBodyChains(world, body);\nconst record = getChain(world, handle);\nconsole.log(handle === chain, record.body === body, JSON.stringify(record.handles), getParentChain(world, record.handles[0]) === chain);",
+      "output": "true true [1,2] true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The list complements hasChain: every returned handle is live, and the count matches the number of addChain calls on that body.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\naddChain(world, body, [[2, 0], [0, 0]]);\naddChain(world, body, [[3, 0], [2, 0]]);\nconst list = getBodyChains(world, body);\nconsole.log(list.every((h) => hasChain(world, h)), list.length);\nconsole.log(list.map((h) => getChain(world, h).body === body).join(' '));",
+      "output": "true 2\ntrue true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A non-live body number throws before the scan; nothing partial is written.",
+      "input": "const world = createWorld({ dims: 2 });\nconst owner = addBody(world, { type: 'static' });\naddChain(world, owner, [[2, 0], [0, 0]]);\ntry {\n  getBodyChains(world, 42);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: body handle 42 is stale or not from this world",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "removeBody retires the body's handle, so a later read on the same number throws; a dims: 3 world has no chain store and always reports an empty list.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\naddChain(world, body, [[2, 0], [0, 0]]);\nremoveBody(world, body);\ntry {\n  getBodyChains(world, body);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nconst flat = createWorld({ dims: 3 });\nconst inert = addBody(flat, { type: 'static' });\nconsole.log(getBodyChains(flat, inert).length);",
+      "output": "RangeError: body handle 0 is stale or not from this world\n0",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`addChain`](addChain.md) to attach a chain, [`getChain`](getChain.md) and [`getChainSegments`](getChainSegments.md) to read one, [`hasChain`](hasChain.md) to test a handle, [`getParentChain`](getParentChain.md) to resolve a segment's owner, and [`removeChain`](removeChain.md) to detach it.",
+  "seeAlso": ["addChain", "getChain", "getChainSegments", "hasChain", "getParentChain", "removeChain"]
+}

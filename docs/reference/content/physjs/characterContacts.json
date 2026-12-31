@@ -1,0 +1,69 @@
+{
+  "usage": "characterContacts(world, shape, position, options, margin)",
+  "definition": "`characterContacts(world, shape, position, options, margin)` collects one support entry per nearby collider whose surface gap to the finite `shape` placed at `position` is at most `margin` (metres), sorted by collider handle; each entry carries the unit support normal pointing away from the obstacle, the signed gap and the world-frame obstacle witness point.",
+  "details": [
+    "Each entry holds `{ collider, body, normal, gap, point }` and results sort by ascending collider handle. `normal` is a unit vector pointing away from the obstacle, toward the character (the negation of the mover-to-obstacle `Proximity` normal). It always has 3 components, even in a 2-D world where the z component is forced to 0. `point` is sliced to the world's dimension (2 entries in a 2-D world).",
+    "`gap` is the signed surface separation in metres from `Proximity.separation`: negative when the shapes overlap, 0 at touching, positive when clear. A collider yields an entry only when `gap <= margin`, so `margin` sets a metres-wide inclusion band beyond touching.",
+    "`margin` never widens the shapes or the gap: it is only a cutoff, plus the inflator of the broadphase AABB used to reject distant colliders. The measured gap is pure geometry, identical to the same pair's `Proximity.separation`.",
+    "`point` is the obstacle's surface witness in absolute world coordinates: `Proximity.pointB`, the obstacle's surface point nearest the character's core (the deepest point of the obstacle in the character on overlap). For a half-space obstacle it is the projection of the character's nearest core point onto the boundary plane. Unlike `MoverPlane.point` in `collideMover`, it is not relative to the query position.",
+    "A collider also drops out when its separating direction falls under the tolerance (1e-9 m, `COLLISION_DEFAULTS.tolerance`) and `unit` yields no axis, so a pair with no stable normal inside the margin band contributes no entry.",
+    "Sensor colliders count unless `excludeSensors` is set, exactly as in `overlap()`. The remaining `QueryFilter` settings (`excludeBody`, `excludeCollider`, `flags`, `groups`, `types`, `predicate`) restrict the search the same way, and disabled colliders or disabled bodies never count.",
+    "`rotation` in `options` tilts the query shape about `position`: an angle in 2-D or a normalized `[w, x, y, z]` quaternion in 3-D. The normals and points stay in world axes.",
+    "The shape's and the position's dimensionality are validated first; a half-space mover throws `RangeError: expected a finite character shape` before the search. Like `overlap()`, `characterContacts` does not validate `margin` — a negative margin silently excludes every collider, while `characterContactPatches` throws `RangeError` in the same case.",
+    "Related: `moveCharacter` calls this query for its recovery projections and zero-gap support checks (`supports(gap)` in `moveCharacter`), `characterContactPatches` returns the same proximity as full manifolds with normals pointing toward the obstacle, and `collideMover` derives translation-constraint planes from the same proximity data."
+  ],
+  "exampleImports": "import { addBody, addCollider, characterContacts, characterContactPatches, collideMover, createWorld } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A circle sunk 0.25 m into a floor plane reports one upward support with a negative gap and the floor-surface witness on the circle's centre line.",
+      "input": "const world = createWorld({ dims: 2 });\nconst floor = addBody(world, { type: 'static' });\naddCollider(world, floor, { shape: { type: 'halfSpace2d', normal: [0, 1] }, density: 1 });\nconst ball = { type: 'circle', radius: 0.5 };\nconst [support] = characterContacts(world, ball, [3, 0.25], {}, 0.02);\nconst q = (x) => Math.round(x * 1e6) / 1e6;\nconsole.log(JSON.stringify({ body: support.body === floor, normal: support.normal.map(q), gap: q(support.gap), point: support.point.map(q) }));",
+      "output": "{\"body\":true,\"normal\":[0,1,0],\"gap\":-0.25,\"point\":[3,0]}",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "A circle wedged between a neighbour on the right and one below gets one entry per collider, sorted by collider handle; the overlap gap is negative and the clear neighbour sits within the margin.",
+      "input": "const world = createWorld({ dims: 2 });\nconst obstacles = addBody(world, { type: 'static' });\nconst rightC = addCollider(world, obstacles, { shape: { type: 'circle', radius: 0.4 }, density: 1, offset: [0.7, 0] });\nconst belowC = addCollider(world, obstacles, { shape: { type: 'circle', radius: 0.4 }, density: 1, offset: [0, -0.9] });\nconst mover = { type: 'circle', radius: 0.4 };\nconst supports = characterContacts(world, mover, [0, 0], {}, 0.2);\nconst q = (x) => Math.round(x * 1e6) / 1e6;\nconsole.log(JSON.stringify(supports.map((s) => ({ right: s.collider === rightC, below: s.collider === belowC, gap: q(s.gap), normal: s.normal.map(q), point: s.point.map(q) }))));",
+      "output": "[{\"right\":true,\"below\":false,\"gap\":-0.1,\"normal\":[-1,0,0],\"point\":[0.3,0]},{\"right\":false,\"below\":true,\"gap\":0.1,\"normal\":[0,1,0],\"point\":[0,-0.5]}]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The rotation option tilts the shape about the position: a square that clears the floor flat by 0.05 m picks up 0.157 m of penetration at 45 degrees.",
+      "input": "const world = createWorld({ dims: 2 });\nconst floor = addBody(world, { type: 'static' });\naddCollider(world, floor, { shape: { type: 'halfSpace2d', normal: [0, 1] }, density: 1 });\nconst square = { type: 'rectangle', halfExtents: [0.5, 0.5] };\nconst flat = characterContacts(world, square, [0, 0.55], {}, 0.02);\nconst tilted = characterContacts(world, square, [0, 0.55], { rotation: [Math.PI / 4] }, 0.02);\nconst q = (x) => Math.round(x * 1e6) / 1e6;\nconsole.log(JSON.stringify({ flat: flat.length, normal: tilted[0].normal.map(q), gap: q(tilted[0].gap), point: tilted[0].point.map(q) }));",
+      "output": "{\"flat\":0,\"normal\":[0,1,0],\"gap\":-0.157107,\"point\":[0,0]}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A sensor collider yields a support like any other; `excludeSensors` removes it from the search.",
+      "input": "const world = createWorld({ dims: 2 });\nconst zone = addBody(world, { type: 'static' });\nconst ball = { type: 'circle', radius: 0.4 };\naddCollider(world, zone, { shape: ball, density: 1, offset: [0.75, 0] });\naddCollider(world, zone, { shape: ball, density: 1, offset: [0, -0.75], sensor: true });\nconst q = (x) => Math.round(x * 1e6) / 1e6;\nconst all = characterContacts(world, ball, [0, 0], {}, 0.2);\nconst solidOnly = characterContacts(world, ball, [0, 0], { excludeSensors: true }, 0.2);\nconsole.log(JSON.stringify([all.map((s) => ({ gap: q(s.gap), normal: s.normal.map(q), point: s.point.map(q) })), solidOnly.length]));",
+      "output": "[[{\"gap\":-0.05,\"normal\":[-1,0,0],\"point\":[0.35,0]},{\"gap\":-0.05,\"normal\":[0,1,0],\"point\":[0,-0.35]}],1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The same proximity feeds `collideMover`: there `offset = max(0, -gap)` and the plane is dropped once the gap exceeds the 1e-9 tolerance, so a support hovering 0.25 m clear shows up only through this query's wider margin.",
+      "input": "const world = createWorld({ dims: 2 });\nconst floor = addBody(world, { type: 'static' });\naddCollider(world, floor, { shape: { type: 'halfSpace2d', normal: [0, 1] }, density: 1 });\nconst ball = { type: 'circle', radius: 0.5 };\nconst contact = characterContacts(world, ball, [3, 0.25], {}, 0.02)[0];\nconst plane = collideMover(world, ball, [3, 0.25])[0];\nconst hover = characterContacts(world, ball, [3, 0.75], {}, 0.3)[0];\nconst q = (x) => Math.round(x * 1e6) / 1e6;\nconsole.log(JSON.stringify({ gap: q(contact.gap), offset: q(plane.offset), hoverGap: q(hover.gap), hoverPlanes: collideMover(world, ball, [3, 0.75]).length }));",
+      "output": "{\"gap\":-0.25,\"offset\":0.25,\"hoverGap\":0.25,\"hoverPlanes\":0}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`characterContactPatches` reports the same collider with the opposite normal (toward the obstacle) and full contact manifolds at the same handles.",
+      "input": "const world = createWorld({ dims: 2 });\nconst floor = addBody(world, { type: 'static' });\naddCollider(world, floor, { shape: { type: 'halfSpace2d', normal: [0, 1] }, density: 1 });\nconst ball = { type: 'circle', radius: 0.5 };\nconst support = characterContacts(world, ball, [3, 0.25], {}, 0.02)[0];\nconst patch = characterContactPatches(world, ball, [3, 0.25], {}, 0.02)[0];\nconst q = (x) => Math.round(x * 1e6) / 1e6;\nconsole.log(JSON.stringify({ support: support.normal.map(q), patch: patch.normal.map(q), sameCollider: support.collider === patch.collider, sameBody: support.body === patch.body }));",
+      "output": "{\"support\":[0,1,0],\"patch\":[0,-1,0],\"sameCollider\":true,\"sameBody\":true}",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A negative margin silently empties the result, a clear gap beyond the margin reports nothing, and a half-space mover is rejected before the search.",
+      "input": "const world = createWorld({ dims: 2 });\nconst floor = addBody(world, { type: 'static' });\naddCollider(world, floor, { shape: { type: 'halfSpace2d', normal: [0, 1] }, density: 1 });\nconst ball = { type: 'circle', radius: 0.5 };\nconsole.log(JSON.stringify(characterContacts(world, ball, [3, 0.25], {}, -1)));\nconsole.log(JSON.stringify(characterContacts(world, ball, [3, 0.75], {}, 0.2)));\ntry {\n  characterContacts(world, { type: 'halfSpace2d', normal: [0, 1] }, [0, 0], {}, 0.02);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "[]\n[]\nRangeError: expected a finite character shape",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`collideMover`](collideMover.md) for the same proximity data as constraint planes, [`characterContactPatches`](characterContactPatches.md) for full contact manifolds with the opposite normal convention, [`overlap`](overlap.md) for the touching collider set, [`moveCharacter`](../dynamics/moveCharacter.md) whose support and recovery queries call this function, and [`MoverOptions`](MoverOptions.md) for the rotation and filter keys.",
+  "seeAlso": ["collideMover", "characterContactPatches", "overlap", "moveCharacter", "MoverOptions"]
+}

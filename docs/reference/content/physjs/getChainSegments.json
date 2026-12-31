@@ -1,0 +1,60 @@
+{
+  "usage": "getChainSegments(world, handle)",
+  "definition": "`getChainSegments(world, handle)` lists the collider handles of a live chain in segment order.",
+  "details": [
+    "The list follows body-local vertex order: `handles[i]` is the edge leaving vertex i. An open chain of n vertices lists n − 1 handles; a `closed: true` loop lists n, one per vertex.",
+    "The list is a fresh array copy on every call, so an in-place edit of the result does not touch the chain record; the record copy still lives inside `getChain`.",
+    "Segment colliders are ordinary `segment2d` colliders: read one with `getCollider` for its full record, and `parentChain` on every listed handle resolves to the owning chain handle.",
+    "The list stays current across edits. `setChainVertices` maps handles and collider settings to segment indices, so extra segments inherit the final segment's settings; `spliceChainVertices` keeps the surviving start vertex's outgoing segment handle, reuses deleted slots and gives inserted segments fresh handles in insertion order.",
+    "After `removeChain`, or after removal of the owner body, every listed collider handle is gone and `getCollider` answers `undefined`; the chain handle itself then goes stale.",
+    "A stale, removed, unknown or foreign-world chain handle throws `RangeError` (`chain handle N is not live in this world`). Chains exist only in a `dims: 2` world.",
+    "Read the record with `getChain` (topology, body, vertices and the same handles), list chains with `getBodyChains` / `hasChain`, resolve the owner of any one segment with `getParentChain`, and patch segment coefficients through the handles with `setChainMaterial` / `getChainMaterial`."
+  ],
+  "exampleImports": "import { addBody, addChain, createWorld, getChain, getChainMaterial, getChainSegments, getCollider, getParentChain, removeChain, spliceChainVertices } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A three-vertex open chain lists two segment handles in vertex order, each still owned by the chain, and each call returns an independent copy.",
+      "input": "const world = createWorld({ dims: 2 });\nconst frame = addBody(world, { type: 'static' });\nconst chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);\nconst segments = getChainSegments(world, chain);\nconsole.log(JSON.stringify(segments), segments.length, getParentChain(world, segments[0]) === chain);\nconst copy = getChainSegments(world, chain);\ncopy.length = 0;\nconsole.log(JSON.stringify(getChainSegments(world, chain)), JSON.stringify(getChain(world, chain).handles));",
+      "output": "[1,2] 2 true\n[1,2] [1,2]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "The count follows the topology: an open chain of 3 vertices has 2 segments, a closed loop of 4 vertices has 4, one per vertex.",
+      "input": "const world = createWorld({ dims: 2 });\nconst frame = addBody(world, { type: 'static' });\nconst open = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);\nconst loop = addChain(world, frame, [[0, 0], [2, 0], [2, 2], [0, 2]], { closed: true });\nconsole.log(getChainSegments(world, open).length, getChainSegments(world, loop).length);\nconsole.log(JSON.stringify(getChainSegments(world, loop)));",
+      "output": "2 4\n[3,4,5,6]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The list reflects the live chain: a splice keeps the surviving start vertex's outgoing segment handle, gives inserted segments fresh handles in insertion order and keeps the final edge's handle.",
+      "input": "const world = createWorld({ dims: 2 });\nconst frame = addBody(world, { type: 'static' });\nconst chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);\nconst [first, last] = getChainSegments(world, chain);\nspliceChainVertices(world, chain, 1, 0, [[1, -1], [-1, -2]]);\nconst segments = getChainSegments(world, chain);\nconsole.log(JSON.stringify(segments), segments[0] === first, segments[3] === last);",
+      "output": "[1,3,4,2] true true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The handles match `getChain().handles`, which also carries the topology and vertices, and every listed handle answers `getChainMaterial` at its own segment index.",
+      "input": "const world = createWorld({ dims: 2 });\nconst frame = addBody(world, { type: 'static' });\nconst chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]], { materials: [{ friction: 0.2 }, { friction: 0.7 }] });\nconst segments = getChainSegments(world, chain);\nconsole.log(JSON.stringify(segments), getChainSegments(world, chain) === getChain(world, chain).handles);\nfor (const [i, s] of segments.entries()) console.log(s, getChainMaterial(world, chain, i).friction);",
+      "output": "[1,2] false\n1 0.2\n2 0.7",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "After removeChain every listed collider handle is removed from the world and the chain handle itself goes stale.",
+      "input": "const world = createWorld({ dims: 2 });\nconst frame = addBody(world, { type: 'static' });\nconst chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);\nconst segments = getChainSegments(world, chain);\nremoveChain(world, chain);\nconsole.log(getCollider(world, segments[0]), getCollider(world, segments[1]));\ntry {\n  getChainSegments(world, chain);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "undefined undefined\nRangeError: chain handle 1 is not live in this world",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Only handles live in the given world answer: a chain handle from another world, and any unknown handle number, throw the same way.",
+      "input": "const world = createWorld({ dims: 2 });\nconst frame = addBody(world, { type: 'static' });\nconst chain = addChain(world, frame, [[2, 0], [0, 0], [-2, 0]]);\nconst other = createWorld({ dims: 3 });\ntry {\n  getChainSegments(other, chain);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\ntry {\n  getChainSegments(world, 42);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: chain handle 1 is not live in this world\nRangeError: chain handle 42 is not live in this world",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`getChain`](getChain.md) for the full record copy with topology and vertices, [`getBodyChains`](getBodyChains.md) and [`getParentChain`](getParentChain.md) for ownership lookups, [`setChainVertices`](setChainVertices.md) and [`spliceChainVertices`](spliceChainVertices.md) for the edits that renumber the list, and [`removeChain`](removeChain.md) for the removal that makes these handles stale.",
+  "seeAlso": ["addChain", "getChain", "getBodyChains", "getParentChain", "setChainVertices", "spliceChainVertices", "getChainMaterial", "removeChain"]
+}

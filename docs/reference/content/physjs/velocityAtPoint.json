@@ -1,0 +1,73 @@
+{
+  "usage": "velocityAtPoint(world, body, point)",
+  "definition": "`velocityAtPoint(world, body, point)` returns the world-space velocity in m/s of a material point rigidly attached to the body at the world point `point`, computed as `v + omega x r` from the stored linear and angular velocity, with `r = point - body position`.",
+  "details": [
+    "The exact form is `v_p = v + omega x r` with `r = point - bodyPose(world, body).position`, all in world space. The unit of every returned component is m/s and the angular velocity unit is rad/s. The value is read straight from the stored velocity fields: no `step`, no damping and no write to the world is involved.",
+    "In a 3-D world `point` is `[x, y, z]` and the result is the 3-component `v + omega x r`. In a 2-D world `point` is `[x, y]`, lifted to the plane `z = 0`; the stored angular velocity is the scalar about `+z` lifted to `omega = [0, 0, omega]`, so the tangential term is `omega z-hat x r` and the result is the 2-component `[x, y]`.",
+    "The point is an arbitrary world point and is not restricted to the body's colliders: the read extrapolates the rigid motion beyond the shape. At the body's own position `r` is zero and the result equals `getLinearVelocity(world, body)`.",
+    "Every body type can be read. A static body stores zero velocity and reads back zeros; a kinematic body reads back its driven linear and angular motion. The read is pure: it writes no field and does not wake a sleeping body. Note that entering sleep itself zeroes the body's stored velocities, so a sleeping body reads back zeros.",
+    "Checks run before the read. Throws `TypeError` when `point` is not an array of exactly `world.dims` numbers (for example `point must be an array of 2 numbers; got [1,0,0]` in a 2-D world), `RangeError` when a component is not a finite number, and `RangeError: body handle <handle> is stale or not from this world` for the handle of a removed body or a handle belonging to a different world.",
+    "Related: `applyImpulse` and `applyForceAtPoint` are the write side of the same `r x` moment algebra, `effectiveMassAtPoint` builds the point-impulse effective mass on the same body quantities, `worldPoint` / `localPoint` convert points between world and body frames, and `getLinearVelocity` is the `r = 0` case."
+  ],
+  "exampleImports": "import { addBody, applyImpulse, createWorld, getAngularVelocity, getLinearVelocity, isSleeping, removeBody, sleepBody, velocityAtPoint, worldPoint } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "In 3-D the reading is the linear velocity plus the spin term `omega x r`: a body translating along x and spinning about +z reads at `[1, 0, 0]` as `[2, 3, 0]`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, {\n  type: 'dynamic',\n  position: [0, 0, 0],\n  linearVelocity: [1, 2, 0],\n  angularVelocity: [0, 0, 3],\n});\nconsole.log(JSON.stringify(velocityAtPoint(world, body, [1, 0, 0])));",
+      "output": "[1,5,0]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "In a 2-D world the same algebra runs on the plane: the tangential term is `omega z-hat x r` and the result has two components.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, {\n  type: 'dynamic',\n  position: [0, 0],\n  linearVelocity: [2, 0],\n  angularVelocity: [3],\n});\nconsole.log(JSON.stringify(velocityAtPoint(world, body, [1, 0])));",
+      "output": "[2,3]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The read works on every body type: a kinematic body reads back its driven motion, a static body reads back zeros, and neither call changes state.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst kinematic = addBody(world, { type: 'kinematic-velocity', linearVelocity: [1, 0] });\nconst pinned = addBody(world, { type: 'static' });\nconsole.log(JSON.stringify([velocityAtPoint(world, kinematic, [0, 1]), velocityAtPoint(world, pinned, [5, 5])]));",
+      "output": "[[1,0],[0,0]]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Entering sleep zeroes the stored velocities by design, so a sleeping body reads back zeros; the read itself does not wake it.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [2, 0] });\nsleepBody(world, body);\nconsole.log(JSON.stringify({\n  at: velocityAtPoint(world, body, [1, 0]),\n  sleeping: isSleeping(world, body),\n  stored: getLinearVelocity(world, body),\n}));",
+      "output": "{\"at\":[0,0],\"sleeping\":true,\"stored\":[0,0]}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "At the body's own position `r` is zero and the reading equals the stored linear velocity; away from it the spin term adds `omega x r`, which for a fixed `omega` rotates with `r`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, {\n  type: 'dynamic',\n  position: [3, 4],\n  linearVelocity: [2, 0],\n  angularVelocity: [3],\n});\nconsole.log(JSON.stringify([velocityAtPoint(world, body, [3, 4]), getLinearVelocity(world, body), velocityAtPoint(world, body, [4, 4]), velocityAtPoint(world, body, [4, 5])]));",
+      "output": "[[2,0],[2,0],[2,3],[-1,3]]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The write and read sides share the same `r x` algebra: an impulse `J` at a point gives `dv = J / m`, spin `inverse inertia applied to r x J`, and the point reading jumps by `dv + dw x r`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, {\n  type: 'dynamic',\n  mass: 2,\n  inertia: [4],\n  position: [2, 0],\n  rotation: [Math.PI / 2],\n});\nconst point = worldPoint(world, body, [1, 0]);\napplyImpulse(world, body, [4, 0], point);\nconsole.log(JSON.stringify([getLinearVelocity(world, body), getAngularVelocity(world, body), velocityAtPoint(world, body, point)]));",
+      "output": "[[2,0],[-1],[3,0]]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The point must hold exactly `world.dims` finite numbers: shorter, longer and non-finite inputs throw before the read.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst attempt = (point) => {\n  try {\n    velocityAtPoint(world, body, point);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt([1]);\nattempt([1, 0, 0]);\nattempt([1, NaN]);\nconsole.log(JSON.stringify(velocityAtPoint(world, body, [0, 0])));",
+      "output": "TypeError: point must be an array of 2 numbers; got [1]\nTypeError: point must be an array of 2 numbers; got [1,0,0]\nRangeError: point[1] must be a finite number; got NaN\n[0,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The handle must still be alive in this world: a removed body has a stale handle and a handle from another world reads nothing.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, body);\ntry {\n  velocityAtPoint(world, body, [0, 0]);\n} catch (e) {\n  console.log(e.name);\n}",
+      "output": "RangeError",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`applyImpulse`](applyImpulse.md) and [`applyForceAtPoint`](applyForceAtPoint.md) for the write side of the same moment algebra, [`effectiveMassAtPoint`](effectiveMassAtPoint.md) for the point-impulse effective mass, [`worldPoint`](worldPoint.md) and [`localPoint`](localPoint.md) for frame conversion, and [`getLinearVelocity`](getLinearVelocity.md) for the centre-of-mass case.",
+  "seeAlso": ["applyImpulse", "applyForceAtPoint", "effectiveMassAtPoint", "worldPoint", "localPoint", "getLinearVelocity"]
+}

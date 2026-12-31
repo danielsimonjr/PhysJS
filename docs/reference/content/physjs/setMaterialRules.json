@@ -1,0 +1,75 @@
+{
+  "usage": "setMaterialRules(world, handle, rules)",
+  "definition": "`setMaterialRules(world, handle, rules)` installs per-coefficient combination rules on one collider, replacing every rule it carried, so contacts mixing this collider's material coefficients with another collider's resolve under the higher-precedence rule of the two; an empty object restores the catalog defaults.",
+  "details": [
+    "`rules` keys are the five material fields (`friction`, `rollingResistance`, `rollingFriction`, `spinningFriction`, `restitution`); values come from `COMBINE_RULES` in ascending precedence: `geometricMean`, `average`, `min`, `multiply`, `max`.",
+    "At each solved contact the pair rule is the higher-precedence explicit entry of either collider (`COMBINE_RULES[Math.max(rank(a), rank(b))] ?? MATERIAL_FIELDS[name].combine`, functions/src/dynamics/solver.ts:617), so the resolution is symmetric and collider creation order is irrelevant. With no explicit entry on either side, the catalog defaults from `MATERIAL_FIELDS` apply: `geometricMean` for `friction`, `max` for `restitution` and the rolling and spinning fields.",
+    "The combine functions are `geometricMean = sqrt(a*b)` (falling back to `sqrt(a)*sqrt(b)` when `a*b` overflows), `average` = `a/2 + b/2`, `min`, `multiply = min(Number.MAX_VALUE, a*b)` and `max` (functions/src/dynamics/solver.ts:79). The resolution takes the colliders' stored coefficients; a coefficient never authored falls back to the catalog initial value (0.5 for `friction`, 0 for the other fields).",
+    "The write changes rules only, never coefficient values: `friction` and the rest stay as authored (`setColliderMaterial` writes those), and a per-step `preSolve` `ContactMaterial` override wins over any installed rule (functions/src/dynamics/solver.ts:620).",
+    "The object replaces the collider's rule set wholesale, not per-coefficient: a later call drops earlier custom entries, and an empty `{}` records an empty set so every coefficient resolves under the catalog default rule.",
+    "The new rules apply from the next solved contact with no geometry, mass or broadphase change, and the call wakes the edited collider's body plus the partner bodies of its touching pairs, so the change reaches sleeping contacts on the next step. Behavior is identical on the WASM stepper (checksum parity, functions/tests/materials.test.ts:41).",
+    "For the rolling and spinning fields the coefficients combine before radius scaling (functions/tests/rolling-resistance.test.ts:103). The same rank resolution reads `combine.friction` for track and ray-cast-vehicle friction, where the vehicle's `frictionRule` step option and the road collider's entry resolve by precedence, and a raw vehicle friction is used when neither side carries a rule (functions/src/vehicle.ts:822, functions/src/tracks.ts:368). Multibody scenes resolve by the same rank (functions/src/multibody/contact.ts:78). A plain collider creation `combine` field routes through the same validation, and [`getCollider`](getCollider.md) reads the installed rules back from the record's `combine` property.",
+    "Validation runs before the handle check and writes nothing on failure: a non-object throws `TypeError: combine must be an object; got ...`, an unknown key throws `TypeError` naming the first unknown key (e.g. `combine has no field \"grip\"; known fields: friction, rollingResistance, rollingFriction, spinningFriction, restitution`), and any value outside `COMBINE_RULES` throws `RangeError: invalid material combination rule`. A removed handle throws `RangeError: collider handle <n> is not live in this world`; a collider packed in a voxel grid throws `RangeError: edit the parent voxel grid instead of its packed collider`."
+  ],
+  "exampleImports": "import { addBody, addCollider, checksum, colliderAabb, createWorld, getCollider, getLinearVelocity, getMass, isSleeping, removeCollider, setAxisLocks, setColliderMaterial, setMaterialRules, sleepBody, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "An explicit restitution rule on one collider decides the pair: the bounce follows the installed rule, and getCollider reads the rules back.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static' });\nconst wallCollider = addCollider(world, wall, { shape: { type: 'circle', radius: 0.5 }, density: 1, restitution: 0.75 });\nconst body = addBody(world, { type: 'dynamic', position: [0, 1], linearVelocity: [0, -4] });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, restitution: 0.25 });\nsetMaterialRules(world, wallCollider, { restitution: 'average' });\nstep(world, 0.01);\nconsole.log(getLinearVelocity(world, body)[1].toFixed(6));\nconsole.log(JSON.stringify(getCollider(world, wallCollider).combine));",
+      "output": "2.000000\n{\"restitution\":\"average\"}",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Coulomb friction on a belt: the pair friction resolves to min(1, 0.25) = 0.25, so the ball picks up 0.25 m/s along the belt instead of the catalog geometricMean's 0.5 m/s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', position: [0, 0.5] });\nsetAxisLocks(world, body, { rotation: true });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, friction: 1 });\nconst floor = addBody(world, { type: 'static', position: [0, -1] });\nconst belt = addCollider(world, floor, { shape: { type: 'rectangle', halfExtents: [1, 5] }, rotation: [Math.PI / 2], surfaceVelocity: [0, -2], density: 1, friction: 0.25 });\nsetMaterialRules(world, belt, { friction: 'min' });\nstep(world, 0.1);\nconsole.log([getLinearVelocity(world, body)[0].toFixed(6), JSON.stringify(getCollider(world, belt).combine)].join(' '));",
+      "output": "0.250000 {\"friction\":\"min\"}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Precedence is decided per pair in either collider order: min outranks average, max outranks multiply, and reversing the creation order changes nothing.",
+      "input": "const bounce = (a, b, reverse) => {\n  const world = createWorld({ dims: 2, gravity: [0, 0] });\n  const shape = { type: 'circle', radius: 0.5 };\n  const wall = () => addCollider(world, addBody(world, { type: 'static' }), { shape, density: 1, restitution: 0.75, combine: { restitution: b } });\n  const ball = () => {\n    const moving = addBody(world, { type: 'dynamic', position: [0, 1], linearVelocity: [0, -4] });\n    addCollider(world, moving, { shape, density: 1, restitution: 0.25, combine: { restitution: a } });\n    return moving;\n  };\n  if (reverse) wall();\n  const moving = ball();\n  if (!reverse) wall();\n  step(world, 0.01);\n  return getLinearVelocity(world, moving)[1].toFixed(6);\n};\nconsole.log([bounce('average', 'min', false), bounce('average', 'min', true), bounce('max', 'multiply', false)].join(' '));",
+      "output": "1.000000 1.000000 3.000000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "An empty rules object clears every explicit entry, and the contact falls back to the catalog default rule for restitution (max).",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static' });\nconst wallCollider = addCollider(world, wall, { shape: { type: 'circle', radius: 0.5 }, density: 1, restitution: 0.75, combine: { restitution: 'average' } });\nconst body = addBody(world, { type: 'dynamic', position: [0, 1], linearVelocity: [0, -4] });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, restitution: 0.25 });\nsetMaterialRules(world, wallCollider, {});\nconsole.log(JSON.stringify(getCollider(world, wallCollider).combine));\nstep(world, 0.01);\nconsole.log(getLinearVelocity(world, body)[1].toFixed(6));",
+      "output": "{}\n3.000000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Rules and values are independent edits: setColliderMaterial writes the coefficient, setMaterialRules writes how it mixes, and the belt contact uses min(1, 0.4).",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', position: [0, 0.5] });\nsetAxisLocks(world, body, { rotation: true });\naddCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1, friction: 1 });\nconst floor = addBody(world, { type: 'static', position: [0, -1] });\nconst belt = addCollider(world, floor, { shape: { type: 'rectangle', halfExtents: [1, 5] }, rotation: [Math.PI / 2], surfaceVelocity: [0, -2], density: 1, friction: 0.25 });\nsetColliderMaterial(world, belt, { friction: 0.4 });\nsetMaterialRules(world, belt, { friction: 'min' });\nconst record = getCollider(world, belt);\nconsole.log([String(record.friction), JSON.stringify(record.combine)].join(' '));\nstep(world, 0.1);\nconsole.log(getLinearVelocity(world, body)[0].toFixed(6));",
+      "output": "0.4 {\"friction\":\"min\"}\n0.400000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The write wakes a sleeping contact partner so the next step sees the rule, while mass and geometric bounds stay untouched.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst slab = addCollider(world, addBody(world, { type: 'static', position: [0, -0.25] }), { shape: { type: 'rectangle', halfExtents: [1, 0.25] }, density: 1 });\nconst body = addBody(world, { type: 'dynamic', position: [0, 0.25] });\nconst ball = addCollider(world, body, { shape: { type: 'circle', radius: 0.25 }, density: 1 });\nstep(world, 0.01);\nconst mass = getMass(world, body);\nconst bounds = JSON.stringify(colliderAabb(world, getCollider(world, ball)));\nsleepBody(world, body);\nconsole.log(isSleeping(world, body));\nsetMaterialRules(world, slab, { friction: 'min' });\nconsole.log(isSleeping(world, body));\nconsole.log([mass === getMass(world, body), JSON.stringify(colliderAabb(world, getCollider(world, ball))) === bounds].join(' '));",
+      "output": "true\nfalse\ntrue true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Every invalid rules object throws before anything is written, and the checksum is unchanged by the failed calls.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst handle = addCollider(world, body, { shape: { type: 'circle', radius: 0.25 }, density: 1 });\nconst saved = checksum(world);\nconst attempt = (rules) => {\n  try {\n    setMaterialRules(world, handle, rules);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt('min');\nattempt(null);\nattempt(['min']);\nattempt({ grip: 'min' });\nattempt({ friction: 'sum' });\nattempt({ friction: 3 });\nconsole.log(checksum(world) === saved);",
+      "output": "TypeError: combine must be an object; got string\nTypeError: combine must be an object; got null\nTypeError: combine must be an object; got [min]\nTypeError: combine has no field \"grip\"; known fields: friction, rollingResistance, rollingFriction, spinningFriction, restitution\nRangeError: invalid material combination rule\nRangeError: invalid material combination rule\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Rules are validated before the handle: with an invalid object and a removed collider the rule error wins, and with a valid object the stale handle is reported.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst handle = addCollider(world, body, { shape: { type: 'circle', radius: 0.25 }, density: 1 });\nremoveCollider(world, handle);\ntry {\n  setMaterialRules(world, handle, { friction: 'sum' });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\ntry {\n  setMaterialRules(world, handle, { friction: 'min' });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: invalid material combination rule\nRangeError: collider handle 1 is not live in this world",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`setColliderMaterial`](setColliderMaterial.md) to write the coefficients themselves, [`addCollider`](addCollider.md) for the creator-side `combine` descriptor field, [`getCollider`](getCollider.md) to read the installed rules back, [`setSurfaceVelocity`](setSurfaceVelocity.md) for the belt motion the friction rule gates, and [`removeCollider`](removeCollider.md) for the stale-handle wall.",
+  "seeAlso": ["setColliderMaterial", "addCollider", "getCollider", "setSurfaceVelocity", "removeCollider"]
+}

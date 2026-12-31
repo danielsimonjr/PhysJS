@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/box-material.ts:36`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/box-material.ts#L36)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/box-material.ts:36`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/box-material.ts#L36)
 
 **Usage**
 
@@ -39,6 +39,6 @@ type BoxMixCallback = (valueA: number, idA: bigint, valueB: number, idB: bigint)
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-material.ts#L36`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/box-material.ts#L36)
+- Source [`functions/src/box-material.ts#L36`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/box-material.ts#L36)
 
 <!-- END GENERATED -->

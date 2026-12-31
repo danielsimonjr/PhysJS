@@ -1,0 +1,74 @@
+{
+  "usage": "setRayVehicleWheel(car, index, changes)",
+  "definition": "`setRayVehicleWheel(car, index, changes)` validates `changes` merged over the current options of wheel `index` and replaces the wheel's settings in place, preserving its rolling angle.",
+  "details": [
+    "Works on a controller built by `createRayVehicle` (or loaded from a scenario): it edits `car.wheels[index].options` only, touches no world and no body, so a change acts when the next `updateRayVehicle` runs. Only `wheel.options` is replaced; the accumulated `rotation` (radians) and the airborne carry-over `deltaRotation` stay as they are.",
+    "`index` must be an integer that names an existing wheel: a fractional, non-finite, negative or out-of-range index, or an empty controller, throws `RangeError: unknown vehicle wheel` and leaves every wheel unchanged.",
+    "`changes` is a partial `RayVehicleWheelOptions` merged over the wheel's current, already validated options, so omitted keys keep their current values, including geometry normalized when the wheel was appended. The merged record is fully revalidated the same way `addRayVehicleWheel` validates a new wheel; because validation happens before assignment, any failed edit leaves the wheel exactly as before.",
+    "`anchor` stays in metres in the authored chassis frame without normalization; `direction` and `axle` are re-normalized to unit length, and an already normalized axis keeps its components bit for bit. A zero, non-finite direction or axle, or one parallel to the other (cross-product length at most 1e-9), throws `RangeError: invalid wheel axes` before the merge is stored.",
+    "Coefficient rules match `addRayVehicleWheel`: omitted keys may be supplied at any time and must stay finite and non-negative, except `steering` (radians about the negative suspension direction) and `engineForce` (N), which accept any finite number. Units: `maxForce` N, `brake` N s impulse limit per update; `stiffness`, `compression` and `relaxation` are per unit chassis mass. Rejected values throw `RangeError` repeating the field label and rule; unknown field names and wrong-length vectors throw `TypeError`.",
+    "A typical use is retuning drive between updates, for example setting `engineForce`, `brake` and `steering` per frame before each `updateRayVehicle` call. Under the `rapier` convention a wheel whose `engineForce` is positive also wakes a sleeping chassis on the next update.",
+    "Companions: `addRayVehicleWheel` appends a fresh wheel at rotation 0, `getRayVehicleState` copies settings and rolling history with this function's edits included, and `setRayVehicleState` restores them on a controller with the same chassis."
+  ],
+  "exampleImports": "import { addBody, addCollider, addRayVehicleWheel, createRayVehicle, createWorld, getRayVehicleState, setRayVehicleState, setRayVehicleWheel, updateRayVehicle } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Retune the front wheel of a two-wheel controller and read back the edited settings.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 800 });\nconst geo = { anchor: [0.55, 0, 0.9], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 };\nconst car = createRayVehicle(world, chassis, { wheels: [geo, { ...geo, anchor: [-0.55, 0, 0.9] }] });\nsetRayVehicleWheel(car, 0, { radius: 0.35, engineForce: 500, steering: 0.2 });\nconst s = getRayVehicleState(car);\nconsole.log(JSON.stringify({ front: { radius: s.wheels[0].options.radius, restLength: s.wheels[0].options.restLength, engineForce: s.wheels[0].options.engineForce, steering: s.wheels[0].options.steering }, rearRadius: s.wheels[1].options.radius }));",
+      "output": "{\"front\":{\"radius\":0.35,\"restLength\":0.5,\"engineForce\":500,\"steering\":0.2},\"rearRadius\":0.3}",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Replace wheel geometry with a non-unit suspension direction, which is normalized on store like at append time.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 800 });\nconst car = createRayVehicle(world, chassis);\naddRayVehicleWheel(car, { anchor: [0, 0, 0.9], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 });\nsetRayVehicleWheel(car, 0, { radius: 0.32, anchor: [0.7, 0.08, 0.84], direction: new Float64Array([0, -3, 0]) });\nconst o = getRayVehicleState(car).wheels[0].options;\nconsole.log(JSON.stringify([o.radius, o.anchor, Array.from(o.direction), Array.from(o.axle)]));",
+      "output": "[0.32,[0.7,0.08,0.84],[0,-1,0],[-1,0,0]]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A partial change merges over the current options, so unsupplied keys keep their validated values.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 800 });\nconst car = createRayVehicle(world, chassis);\naddRayVehicleWheel(car, { anchor: [0, 0, 0.9], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 });\nconst before = getRayVehicleState(car).wheels[0].options;\nsetRayVehicleWheel(car, 0, { maxForce: 9000, brake: 0.5 });\nconst after = getRayVehicleState(car).wheels[0].options;\nconsole.log(JSON.stringify({ kept: { direction: Array.from(after.direction), axle: Array.from(after.axle), restLength: after.restLength, radius: after.radius }, changed: { maxForce: after.maxForce, brake: after.brake }, sameGeometry: JSON.stringify([after.anchor, after.direction, after.axle, after.restLength, after.radius]) === JSON.stringify([before.anchor, before.direction, before.axle, before.restLength, before.radius]) }));",
+      "output": "{\"kept\":{\"direction\":[0,-1,0],\"axle\":[-1,0,0],\"restLength\":0.5,\"radius\":0.3},\"changed\":{\"maxForce\":9000,\"brake\":0.5},\"sameGeometry\":true}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "An edit takes effect on the next update: adding engine force produces a forward impulse where there was none.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.25, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [40, 0.25, 40] }, density: 1, contributesMass: false });\nconst chassis = addBody(world, {\n  type: 'dynamic',\n  mass: 100,\n  inertia: [30, 30, 30],\n  position: [0, 0.7, 0],\n  linearVelocity: [0, 0, 1],\n});\naddCollider(world, chassis, { shape: { type: 'sphere', radius: 0.4 }, density: 1, contributesMass: false });\nconst car = createRayVehicle(world, chassis, { forwardAxis: 2 });\naddRayVehicleWheel(car, { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 });\nconst before = updateRayVehicle(world, car, 0.02)[0].forwardImpulse;\nsetRayVehicleWheel(car, 0, { engineForce: 40 });\nconst after = updateRayVehicle(world, car, 0.02)[0].forwardImpulse;\nconsole.log(JSON.stringify({ before, after }));",
+      "output": "{\"before\":0,\"after\":0.8}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Editing settings preserves the rolling angle accumulated by past updates, while an appended wheel starts at rotation 0.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.25, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [40, 0.25, 40] }, density: 1, contributesMass: false });\nconst chassis = addBody(world, {\n  type: 'dynamic',\n  mass: 100,\n  inertia: [30, 30, 30],\n  position: [0, 0.7, 0],\n  linearVelocity: [0, 0, 1],\n});\naddCollider(world, chassis, { shape: { type: 'sphere', radius: 0.4 }, density: 1, contributesMass: false });\nconst car = createRayVehicle(world, chassis, { forwardAxis: 2 });\naddRayVehicleWheel(car, { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 });\nupdateRayVehicle(world, car, 0.02);\nconst rotBefore = car.wheels[0].rotation;\nsetRayVehicleWheel(car, 0, { radius: 0.31, engineForce: 10 });\nconsole.log(JSON.stringify({ rotationPreserved: car.wheels[0].rotation === rotBefore, editedRadius: car.wheels[0].options.radius, appendedIndex: addRayVehicleWheel(car, { anchor: [0, 0, 0], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 }), appendedRotation: car.wheels[1].rotation }));",
+      "output": "{\"rotationPreserved\":true,\"editedRadius\":0.31,\"appendedIndex\":1,\"appendedRotation\":0}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Edits travel with the controller state: getRayVehicleState copies them and setRayVehicleState carries them to a new controller.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 800 });\nconst car = createRayVehicle(world, chassis);\naddRayVehicleWheel(car, { anchor: [0, 0, 0.9], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 });\nsetRayVehicleWheel(car, 0, { stiffness: 30, brake: 1.5 });\nconst saved = getRayVehicleState(car);\nconst car2 = createRayVehicle(world, chassis);\nsetRayVehicleState(car2, saved);\nconst restored = getRayVehicleState(car2).wheels[0].options;\nconsole.log(JSON.stringify({ carried: restored.stiffness === 30 && restored.brake === 1.5, sameState: JSON.stringify(getRayVehicleState(car2)) === JSON.stringify(saved) }));",
+      "output": "{\"carried\":true,\"sameState\":true}",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A fractional, negative or out-of-range index throws and leaves every wheel unchanged.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 800 });\nconst car = createRayVehicle(world, chassis);\naddRayVehicleWheel(car, { anchor: [0, 0, 0.9], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 });\nconst before = getRayVehicleState(car);\nconst attempt = (fn) => {\n  try {\n    fn();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(() => setRayVehicleWheel(car, 1, { radius: 1 }));\nattempt(() => setRayVehicleWheel(car, -1, { radius: 1 }));\nattempt(() => setRayVehicleWheel(car, 0.5, { radius: 1 }));\nconsole.log('unchanged: ' + (JSON.stringify(getRayVehicleState(car)) === JSON.stringify(before)));",
+      "output": "RangeError: unknown vehicle wheel\nRangeError: unknown vehicle wheel\nRangeError: unknown vehicle wheel\nunchanged: true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The merged record is fully revalidated, so an invalid change throws without storing anything.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 800 });\nconst car = createRayVehicle(world, chassis);\naddRayVehicleWheel(car, { anchor: [0, 0, 0.9], direction: [0, -1, 0], axle: [-1, 0, 0], restLength: 0.5, radius: 0.3 });\nconst attempt = (fn) => {\n  try {\n    fn();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(() => setRayVehicleWheel(car, 0, { axle: [0, -1, 0] }));\nattempt(() => setRayVehicleWheel(car, 0, { radius: -0.3 }));\nattempt(() => setRayVehicleWheel(car, 0, { engineForce: NaN }));\nattempt(() => setRayVehicleWheel(car, 0, { spring: 10 }));\nattempt(() => setRayVehicleWheel(car, 0, { anchor: [1, 0] }));",
+      "output": "RangeError: invalid wheel axes\nRangeError: radius must be a finite number > 0; got -0.3\nRangeError: wheel engineForce must be a finite number; got NaN\nTypeError: ray wheel has no field \"spring\"; known fields: anchor, direction, axle, restLength, radius, maxTravel, stiffness, compression, relaxation, maxForce, frictionSlip, sideStiffness, steering, engineForce, brake\nTypeError: wheel anchor must be an array of 3 numbers; got [1,0]",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`addRayVehicleWheel`](addRayVehicleWheel.md) for appending a fresh wheel, [`createRayVehicle`](createRayVehicle.md) for the controller that owns the wheels, [`getRayVehicleState`](getRayVehicleState.md) and [`setRayVehicleState`](setRayVehicleState.md) for copying controller state with these edits included, and [`updateRayVehicle`](updateRayVehicle.md) for the per-wheel ray cast and impulses an edit feeds.",
+  "seeAlso": ["addRayVehicleWheel", "createRayVehicle", "getRayVehicleState", "setRayVehicleState", "updateRayVehicle"]
+}

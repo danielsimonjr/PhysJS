@@ -1,0 +1,75 @@
+{
+  "usage": "setPosition(world, handle, value)",
+  "definition": "`setPosition(world, handle, value)` teleports the body that `handle` names to the world position `value` in metres, waking it if it sleeps and leaving its velocity untouched.",
+  "details": [
+    "The unit is the metre (m). In a 3-D world `value` is `[x, y, z]`; in a 2-D world it is `[x, y]`, lifted to the stored 3-vector `[x, y, 0]`.",
+    "Every body type accepts the call: static, dynamic, kinematic-position and kinematic-velocity. Position is a pose field, so only velocity setters are restricted to integrating types (see `setLinearVelocity`).",
+    "The handle is checked first through `requireSlot`: a stale handle or one from another world throws `RangeError: body handle N is stale or not from this world`. Then the whole value is checked before anything is written: a wrong shape throws `TypeError: position must be an array of 2 numbers; got ...` (3 in a 3-D world), and a non-finite component throws `RangeError: position[k] must be a finite number; got ...`. A rejected value leaves the stored column unchanged.",
+    "`value` may be a plain array or any array-like of numbers such as a `Float64Array`.",
+    "The call wakes a sleeping body: `isSleeping` flips to false, the sleep timer resets to zero, and a `wake` event is queued.",
+    "One side effect touches velocity: `constrainVelocity` re-applies the axis locks, so components of the linear velocity along locked translation axes are re-zeroed.",
+    "The write is a teleport, not a target: velocity is not cleared or redirected, and the body keeps integrating from the new position. For pose changes the integrator interpolates over steps, use `setKinematicOriginTarget`; to place colliders without touching the body, use `setColliderPoses`.",
+    "Related: `getPosition` (read back), `setRotation` (the other pose setter), `addBody` (`position` descriptor fields), `step`."
+  ],
+  "exampleImports": "import { addBody, createWorld, drainEvents, getLinearVelocity, getPosition, isSleeping, removeBody, setAxisLocks, setLinearVelocity, setPosition, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Teleport a 2-D body and read the position back.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetPosition(world, body, [2.5, -3]);\nconsole.log(JSON.stringify(getPosition(world, body)));",
+      "output": "[2.5,-3]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "In a 3-D world the value is a 3-vector and typed arrays are accepted.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetPosition(world, body, new Float64Array([4, -1, 0.5]));\nconsole.log(JSON.stringify(getPosition(world, body)));",
+      "output": "[4,-1,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Static and kinematic-position bodies move too; only velocity setters are type-restricted.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst s = addBody(world, { type: 'static' });\nconst d = addBody(world, { type: 'dynamic', mass: 1 });\nconst k = addBody(world, { type: 'kinematic-position' });\nsetPosition(world, s, [5, 1]);\nsetPosition(world, d, [6, 2]);\nsetPosition(world, k, [7, 3]);\nstep(world, 0.2);\nconsole.log(JSON.stringify([getPosition(world, s), getPosition(world, d), getPosition(world, k)]));",
+      "output": "[[5,1],[6,2],[7,3]]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A 2-D call takes two numbers and stores the lifted 3-vector with a zero z component.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetPosition(world, body, [2, -3]);\nconst { position } = world.bodies.fields;\nconsole.log(JSON.stringify(Array.from(position.slice(0, 3))));",
+      "output": "[2,-3,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A teleport changes the pose only: the velocity survives, and the body then integrates from the new spot.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetLinearVelocity(world, body, [3, -1]);\nsetPosition(world, body, [2, 2]);\nconst read = () => getPosition(world, body);\nconsole.log(JSON.stringify([read(), getLinearVelocity(world, body)]));\nstep(world, 0.5);\nconsole.log(JSON.stringify(read()));",
+      "output": "[[2,2],[3,-1]]\n[3.5,1.5]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Setting the position wakes a sleeping body and queues a `wake` event.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nlet steps = 0;\nwhile (!isSleeping(world, body) && steps < 100) { step(world, 0.2); steps++; }\nconsole.log(JSON.stringify(isSleeping(world, body)));\nsetPosition(world, body, [1, 2]);\nconsole.log(JSON.stringify([isSleeping(world, body), drainEvents(world).filter((e) => e.type === 'wake').length]));",
+      "output": "true\n[false,1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Axis locks: the re-applied constraint zeroes locked velocity components.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetAxisLocks(world, body, { translation: [true, false] });\nsetLinearVelocity(world, body, [2, 4]);\nsetPosition(world, body, [0, 5]);\nconsole.log(JSON.stringify(getLinearVelocity(world, body)));",
+      "output": "[0,4]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A rejected value writes nothing, and a removed body has a stale handle, checked before the value.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst attempt = (value) => {\n  try {\n    setPosition(world, body, value);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt([1, 2, 3]);\nattempt([1, Infinity]);\nconsole.log(JSON.stringify(Array.from(world.bodies.fields.position.slice(0, 3))));\nremoveBody(world, body);\ntry {\n  setPosition(world, body, [1, 2]);\n} catch (e) {\n  console.log(e.name);\n}",
+      "output": "TypeError: position must be an array of 2 numbers; got [1,2,3]\nRangeError: position[1] must be a finite number; got Infinity\n[0,0,0]\nRangeError",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`getPosition`](getPosition.md) to read the position back, [`setRotation`](setRotation.md) for the other pose setter, [`setLinearVelocity`](setLinearVelocity.md) for the type-restricted velocity setter, [`setKinematicOriginTarget`](setKinematicOriginTarget.md) for pose targets the integrator interpolates, and [`setColliderPoses`](setColliderPoses.md) to place colliders without the body.",
+  "seeAlso": ["getPosition", "setRotation", "setLinearVelocity", "setKinematicOriginTarget", "setColliderPoses"]
+}

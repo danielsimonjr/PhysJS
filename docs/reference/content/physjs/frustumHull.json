@@ -1,0 +1,88 @@
+{
+  "usage": "frustumHull(bottomRadius, topRadius, height, sides?)",
+  "definition": "`frustumHull(bottomRadius, topRadius, height, sides?)` returns a solid convex-polyhedron shape approximating a right circular frustum with the base ring at radius `bottomRadius`, the top ring at radius `topRadius` `height` m above it, and `sides` straight sides, centred so the world origin sits at the volume centroid.",
+  "details": [
+    "The geometry is a `sides`-gonal frustum: parallel regular polygon rings of circumradius `bottomRadius` and `topRadius` on a shared y axis, `height` m apart in SI units, y up. A zero `topRadius` produces a cone with a single apex vertex; equal radii produce a regular `sides`-gonal prism, the polygonal approximation of a cylinder.",
+    "The result is `{ type: 'convexPolyhedron', vertices }` with no `indices`. Consumers derive the convex hull and its triangulated faces from the vertex list, so mass properties, raycasts and support queries come from the polygonal solid, not an ideal circle.",
+    "The origin is the volume centroid: the base ring sits at `-y` below it and the top ring at `height - y` above it, where `y = height * (a^2 + 2ab + 3b^2) / (4 * (a^2 + ab + b^2))` measured from the base toward the top (a = `bottomRadius`, b = `topRadius`). The formula gives `height/4` for a cone and `height/2` for equal radii.",
+    "Vertex order: `sides` base-ring vertices `[a*cos(2*pi*i/sides), -y, a*sin(2*pi*i/sides)]`, then the top ring with the same angles at radius `b`, or one apex vertex `[0, height - y, 0]` when `b` is zero. Total: `2*sides` vertices for a frustum, `sides + 1` for a cone.",
+    "`sides` defaults to 24 and must be a safe integer in `3..4096`. Throws `RangeError` when `bottomRadius <= 0`, `topRadius < 0`, `height <= 0`, any of the three is not finite, or `sides` fails that range check. `topRadius` of exactly 0 is the only zero radius accepted.",
+    "Place the shape with `addCollider` in a 3-D world. Mass properties come from the polygonal cross-sections, so with small `sides` the solid is noticeably faceted: `sides = 4` gives square cross-sections of half-diagonal 1, and a prism of base polygon area times `height`; the cone mass is exactly one third of that.",
+    "Related shapes can be built independently: `convexDecomposition` produces compound hulls from arbitrary meshes, while `frustumHull` builds one analytic solid directly."
+  ],
+  "exampleImports": "import { createWorld, addBody, addCollider, frustumHull, getMass, pointQuery, raycastAll } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A 6-sided frustum returns a convex-polyhedron shape with 12 vertices and no index array; omitting the top radius yields a 25-vertex cone at the default 24 sides.",
+      "input": "const frustum = frustumHull(2, 1, 3, 6);\nconsole.log(frustum.type, frustum.vertices.length, frustum.indices === undefined);\nconsole.log(frustumHull(1, 0, 4).vertices.length);",
+      "output": "convexPolyhedron 12 true\n25",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Equal radii centre the solid at the half-height, so the ring planes sit at y = -2 and y = +2.",
+      "input": "const cylinder = frustumHull(2, 2, 4, 6);\nconst ys = cylinder.vertices.map((v) => v[1]);\nconsole.log(Math.min(...ys), Math.max(...ys), Math.max(...ys) - Math.min(...ys));",
+      "output": "-2 2 4",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "A zero top radius gives eight base-ring vertices plus one apex vertex on the y axis.",
+      "input": "const cone = frustumHull(1, 0, 4, 8);\nconsole.log(JSON.stringify(cone.vertices[0]), JSON.stringify(cone.vertices[8]));",
+      "output": "[1,-1,0] [0,3,0]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Mass comes from the polygonal solid: a 4-sided prism of circumradius 1 and height 2 has square cross-sections of area 2, volume 4, and mass 8 at density 2.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic' });\naddCollider(world, body, { shape: frustumHull(1, 1, 2, 4), density: 2 });\nconsole.log(getMass(world, body).toFixed(6));",
+      "output": "8.000000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "`sides` defaults to 24 and spans 3 to 4096: three rings of vertices for a frustum, sides plus one apex for a cone.",
+      "input": "console.log(frustumHull(2, 1, 3).vertices.length, frustumHull(1, 0.5, 2, 3).vertices.length, frustumHull(1, 0.5, 1, 4096).vertices.length);",
+      "output": "48 6 8192",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Inside a 3-D world the flat top face of the prism sits at y = 1, so a downward ray from y = 4 lands after 3 m, and point queries reach the solid only inside its hull.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\naddCollider(world, body, { shape: frustumHull(1, 1, 2, 4), density: 1 });\nconst hit = raycastAll(world, [0, 4, 0], [0, -1, 0])[0];\nconsole.log(hit.distance.toFixed(6));\nconsole.log(pointQuery(world, [0, 0, 0]).length, pointQuery(world, [2, 0, 0]).length);",
+      "output": "3.000000\n1 0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The centroid offset follows the standard solid-frustum formula: for radii 2 to 1 over height 3 the base ring sits 33/28 below the origin and the top ring 3 - 33/28 above it, so the y span is the full height.",
+      "input": "const y = (3 * (2*2 + 2*2*1 + 3*1*1)) / (4 * (2*2 + 2*1 + 1*1));\nconst frustum = frustumHull(2, 1, 3, 6);\nconst ys = frustum.vertices.map((v) => v[1]);\nconsole.log(Math.min(...ys).toFixed(12), Math.max(...ys).toFixed(12), (Math.max(...ys) - Math.min(...ys)).toFixed(12));",
+      "output": "-1.178571428571 1.821428571429 3.000000000000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A cone is the topRadius-0 special case and carries exactly one third of the prism mass over the same base polygon and height.",
+      "input": "const measure = (shape) => {\n  const world = createWorld({ dims: 3 });\n  const body = addBody(world, { type: 'dynamic' });\n  addCollider(world, body, { shape, density: 1 });\n  return getMass(world, body);\n};\nconst prism = measure(frustumHull(1, 1, 3, 4));\nconst cone = measure(frustumHull(1, 0, 3, 4));\nconsole.log(prism.toFixed(6), cone.toFixed(6), (prism / cone).toFixed(6));",
+      "output": "6.000000 2.000000 3.000000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The end faces are regular polygons, not discs: a straight ray entering inside the ring circle but outside the diamond cross-section of a 4-sided frustum misses it, while a ray inside the hull hits the flat top.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\naddCollider(world, body, { shape: frustumHull(1, 1, 2, 4), density: 1 });\nconsole.log(raycastAll(world, [0.8, 4, 0.1], [0, -1, 0])[0].distance.toFixed(6));\nconsole.log(raycastAll(world, [0.95, 4, 0.2], [0, -1, 0]).length);",
+      "output": "3.000000\n0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Validation rejects a zero base radius, a negative top radius, a zero or non-finite height, and a side count outside 3 to 4096, all with RangeError before any vertex is generated.",
+      "input": "const attempt = (run) => {\n  try {\n    run();\n  } catch (e) {\n    console.log(e.name);\n  }\n};\nattempt(() => frustumHull(0, 1, 2));\nattempt(() => frustumHull(1, -0.5, 2));\nattempt(() => frustumHull(1, 1, 0));\nattempt(() => frustumHull(1, 1, NaN));\nattempt(() => frustumHull(1, 1, 2, 2));\nattempt(() => frustumHull(1, 1, 2, 3.5));\nattempt(() => frustumHull(1, 1, 2, 4097));",
+      "output": "RangeError\nRangeError\nRangeError\nRangeError\nRangeError\nRangeError\nRangeError",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`createWorld`](createWorld.md) for the world that hosts the shape, [`pointQuery`](pointQuery.md) for point-containment queries against it, [`castRayOnShape`](castRayOnShape.md) for a standalone ray against one shape, and [`convexDecomposition`](convexDecomposition.md) for hulls built from arbitrary meshes.",
+  "seeAlso": ["createWorld", "pointQuery", "castRayOnShape", "convexDecomposition"]
+}

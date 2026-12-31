@@ -1,0 +1,74 @@
+{
+  "usage": "getColliderPlacement(world, handle)",
+  "definition": "`getColliderPlacement(world, handle)` returns `{ offset, rotation }`: the collider's placement in the body's original (authored) frame, with `offset` in m and `rotation` as `[angle]` in 2D or `[w, x, y, z]` in 3D, in the form a subsequent `setColliderPoses` edit accepts. Throws `RangeError` when the handle is not a live collider.",
+  "details": [
+    "The call reads back the authored coordinates that `addCollider` stored, not the solver frame: `offset` is in the frame `getBodyOriginPose` reports, so off-centre compounds keep their authored numbers even though the solver origin sits on the centre of mass that `getPosition` reports.",
+    "Units and projection: `offset` is in m, `[x, y]` in a 2D world and `[x, y, z]` in 3D. `rotation` is one angle in radians about +z, wrapped to (-pi, pi], in 2D, or a `[w, x, y, z]` unit quaternion in 3D.",
+    "Only a body created with `massFrame: 'automatic'` keeps a stored authored pose per collider. On such a body every mass edit, shape replacement or body-type change rederives the record and the solver frame from that pose through a recentre, so the placement stays the authored coordinates; `snapshot` and `restore` replay it identically.",
+    "Any other body carries no authored pose, so the call reports the collider record's local `offset` and `rotation` directly, which equal the descriptor values. A collider authored without `offset` defaults to `[0, 0]` or `[0, 0, 0]`, and without `rotation` defaults to `[0]` or `[1, 0, 0, 0]`.",
+    "The call is pure inspection: it writes no field and wakes no body, and both returned arrays are detached copies, so writing into them changes nothing.",
+    "A removed or foreign handle is not in the world's collider table and throws `RangeError: expected live collider`.",
+    "`getColliderPlacement` pairs with `getColliderPose`, which reports the world pose of the collider in the solver frame: for an off-centre compound the two differ, while for a centred collider on a body without a frame they agree."
+  ],
+  "exampleImports": "import { addBody, addCollider, createWorld, getColliderPlacement, getColliderPose, removeCollider, setColliderPoses } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "An automatic body's centre of mass sits at [11, 0], so the collider's solver-frame pose is [12, 0], while its placement stays the authored offset [2, 0]. Arrays round to 1e-6.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic', position: [10, 0] });\nconst part = { shape: { type: 'circle', radius: 0.5 }, density: 1 };\naddCollider(world, body, { ...part, offset: [-2, 0], massOverride: 1 });\nconst right = addCollider(world, body, { ...part, offset: [2, 0], massOverride: 3 });\nconst r = (a) => a.map((x) => Number(x.toFixed(6)));\nconst placement = getColliderPlacement(world, right);\nconst pose = getColliderPose(world, right);\nconsole.log(JSON.stringify({ placement: { offset: r(placement.offset), rotation: r(placement.rotation) }, solverPose: r(pose.position) }));",
+      "output": "{\"placement\":{\"offset\":[2,0],\"rotation\":[0]},\"solverPose\":[12,0]}",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "In a 3D world the placement returns the authored offset and the full `[w, x, y, z]` quaternion regardless of the body's own pose. Arrays round to 1e-6.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, {\n  type: 'dynamic',\n  massFrame: 'automatic',\n  position: [2, 1, -1],\n  rotation: [Math.cos(0.4), 0, 0, Math.sin(0.4)],\n});\nconst arm = addCollider(world, body, {\n  density: 1,\n  shape: { type: 'box', halfExtents: [0.2, 0.3, 0.1] },\n  massOverride: 2,\n  offset: [1, 0, 0],\n  rotation: [0, 0, 0, 1],\n});\nconst r = (a) => a.map((x) => Number(x.toFixed(6)));\nconst placement = getColliderPlacement(world, arm);\nconsole.log(JSON.stringify({ offset: r(placement.offset), rotation: r(placement.rotation) }));",
+      "output": "{\"offset\":[1,0,0],\"rotation\":[0,0,0,1]}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A collider on a body without `massFrame: 'automatic'` has no stored authored pose: the call reports the record's local offset and rotation, and a collider authored without either reports the identity defaults. Arrays round to 1e-6.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nconst ball = addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\nconst shifted = addCollider(world, body, {\n  shape: { type: 'sphere', radius: 0.5 },\n  density: 1,\n  offset: [0.5, -0.25, 2],\n  rotation: [0, 1, 0, 0],\n});\nconst r = (a) => a.map((x) => Number(x.toFixed(6)));\nconst plain = getColliderPlacement(world, ball);\nconst authored = getColliderPlacement(world, shifted);\nconsole.log(\n  JSON.stringify({\n    defaults: [r(plain.offset), r(plain.rotation)],\n    authored: [r(authored.offset), r(authored.rotation)],\n  })\n);",
+      "output": "{\"defaults\":[[0,0,0],[1,0,0,0]],\"authored\":[[0.5,-0.25,2],[0,1,0,0]]}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "In a 2D world the placement keeps the planar shape: `[x, y]` plus one angle, and an authored angle larger than pi wraps into (-pi, pi]. Arrays round to 1e-6.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst spoke = addCollider(world, body, {\n  shape: { type: 'circle', radius: 0.25 },\n  density: 1,\n  offset: [3, 1],\n  rotation: [1.2],\n});\nconst r = (a) => a.map((x) => Number(x.toFixed(6)));\nconst placement = getColliderPlacement(world, spoke);\nconsole.log(JSON.stringify({ offset: r(placement.offset), rotation: r(placement.rotation) }));",
+      "output": "{\"offset\":[3,1],\"rotation\":[1.2]}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A `setColliderPoses` edit writes the placement: after the collider's world position moves to [6, 2] on a body resting at [4, 0], the placement reports the new local offset [2, 2]. Arrays round to 1e-6.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static', position: [4, 0] });\nconst spoke = addCollider(world, body, { shape: { type: 'circle', radius: 0.25 }, density: 1 });\nconst r = (a) => a.map((x) => Number(x.toFixed(6)));\nconst before = r(getColliderPlacement(world, spoke).offset);\nsetColliderPoses(world, [{ handle: spoke, position: [6, 2] }]);\nconst after = r(getColliderPlacement(world, spoke).offset);\nconsole.log(JSON.stringify({ before, after }));",
+      "output": "{\"before\":[0,0],\"after\":[2,2]}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "On an automatic body the placement resolves through the original frame, not the solver frame: an edit to the world pose [2, 3, 0] turns into the authored offset [1, -3, 1] under the 120-degree body rotation, and the captured pre-edit copy keeps [1, 0, 0]. Arrays round to 1e-6.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, {\n  type: 'dynamic',\n  massFrame: 'automatic',\n  position: [1, 2, 3],\n  rotation: [0.5, 0.5, 0.5, 0.5],\n});\nconst box = { density: 1, shape: { type: 'box', halfExtents: [0.4, 0.3, 0.5] }, massOverride: 2 };\nconst arm = addCollider(world, body, { ...box, offset: [1, 0, 0] });\nconst tag = addCollider(world, body, { ...box, offset: [0, -0.5, 0] });\nconst r = (a) => a.map((x) => Number(x.toFixed(6)));\nconst captured = r(getColliderPlacement(world, arm).offset);\nsetColliderPoses(world, [\n  { handle: arm, position: [2, 3, 0] },\n  { handle: tag, rotation: [0, 0, 1, 0], position: [-1, 0, 1] },\n]);\nconst edited = r(getColliderPlacement(world, arm).offset);\nconsole.log(JSON.stringify({ captured, edited }));",
+      "output": "{\"captured\":[1,0,0],\"edited\":[1,-3,1]}",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A removed or foreign handle is not a live collider and throws instead of returning a placement.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst spoke = addCollider(world, body, { shape: { type: 'circle', radius: 0.25 }, density: 1 });\nremoveCollider(world, spoke);\ntry {\n  getColliderPlacement(world, spoke);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: expected live collider",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The returned arrays are detached copies: writing into them is silently discarded and the next call still reads the stored placement. Arrays round to 1e-6.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic' });\nconst arm = addCollider(world, body, {\n  density: 1,\n  shape: { type: 'sphere', radius: 0.5 },\n  massOverride: 2,\n  offset: [1, 0, 0],\n});\nconst r = (a) => a.map((x) => Number(x.toFixed(6)));\nconst captured = getColliderPlacement(world, arm);\ncaptured.offset[0] = 99;\nconst fresh = getColliderPlacement(world, arm);\nconsole.log(JSON.stringify({ fresh: r(fresh.offset), mutated: captured.offset[0] }));",
+      "output": "{\"fresh\":[1,0,0],\"mutated\":99}",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`getColliderPose`](getColliderPose.md) for the collider's solver-frame pose, [`setColliderPoses`](setColliderPoses.md) for the edit that writes a new placement, [`getBodyOriginPose`](getBodyOriginPose.md) for the frame the placement resolves in, and [`getCollider`](getCollider.md) and [`addCollider`](addCollider.md) for the record and its authored fields.",
+  "seeAlso": ["getColliderPose", "setColliderPoses", "getBodyOriginPose", "getBodyMassFrame", "getCollider", "addCollider"]
+}

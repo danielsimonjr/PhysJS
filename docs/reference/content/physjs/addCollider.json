@@ -1,0 +1,139 @@
+{
+  "usage": "addCollider(world, body, descriptor)",
+  "definition": "`addCollider(world, body, descriptor)` validates one `ColliderDescriptor` in full, attaches the shape to the body, updates its mass picture, and returns the new collider handle; a rejected descriptor or an unbalanced compound leaves the world unchanged.",
+  "details": [
+    "`shape` is required and must name a type in the `SHAPES` catalog, with every parameter checked by its rule: a 3-D shape in a 2-D world throws `RangeError: sphere is a 3-D shape; this world is 2-D`, and the reverse names the 2-D shape; `radius: 0` throws `RangeError: sphere.radius must be a finite number > 0; got 0`.",
+    "`density` is required: a finite number > 0, in kg/m^3. Omitting it throws `TypeError: density must be a number; got undefined`, and 0 throws `RangeError: density must be a finite number > 0; got 0`.",
+    "Mass comes from MathTS `massProperties` for the shape and density. Rounded shapes (those with `borderRadius`) include the border by default; `massModel: 'full' | 'core'` selects between them, and `massModel: 'core'` on a rounded triangle stores a massless surface with `contributesMass: false`. `massModel: 'firstVertex'` needs a planar triangle and throws `RangeError: massModel firstVertex needs a planar triangle` otherwise. Any other `massModel` value on a shape without `borderRadius` throws `RangeError: massModel must be full or core on a rounded shape`.",
+    "`triangle`, `segment2d`, `halfSpace` and `halfSpace2d` are surfaces: each stores `contributesMass: false` and contributes mass 0, rejects an explicit `contributesMass: true` with `RangeError: a surface collider cannot contribute mass`, and rejects `massOverride` with `RangeError: massOverride requires a solid collider`. A `halfSpace` on a dynamic body is only legal as a carrier with `massOverride` as a full `ColliderMassProperties` object; otherwise `addCollider` throws `RangeError: a dynamic half-space requires explicit mass and inertia`.",
+    "On a dynamic body a mass-bearing collider replaces explicit `mass` and `inertia`: the body mass becomes the summed collider mass and the inertia the summed moments about the body origin. For a default (principal) body the compound must keep the body origin as centre of mass (`RangeError: compound centre of mass must be the body origin; use addColliders or contributesMass: false`) and the body axes as principal axes (`RangeError: compound axes must be principal inertia axes; use contributesMass: false for explicit inertia`).",
+    "On a `massFrame: 'automatic'` body `offset` recenters the body onto the compound's centre of mass instead of throwing; on a static or `kinematic-velocity` body the collider mass is recorded but the body mass stays untouched, and there is no balance check.",
+    "`offset` is a body-local displacement in metres: `[x, y, z]` in a 3-D world, `[x, y]` in a 2-D world. It shifts the collider's inertia to the body origin with the parallel-axis theorem. `rotation` is the local orientation: a unit quaternion `[w, x, y, z]` in 3-D (normalized on input), `[angle]` about +z in 2-D. A rotated collider's inertia tensor is re-expressed along body axes; on a dynamic body its principal axes must then line up with the body's.",
+    "`contributesMass: false` keeps the explicit `mass` of a dynamic body (no mass is added and no balance check runs). `sensor: true` stores an event-only collider: it produces `sensorBegin`/`sensorEnd` transitions instead of force-producing contacts and does not wake the body.",
+    "`enabled` defaults to true; a disabled collider stays in the store with its mass and is skipped by contacts and queries until `setColliderEnabled` restores it. `collisionGroups` and `solverGroups` default to all-accept masks. `activeCollisionTypes`, `activeEvents` and `activeHooks` are bitwise OR masks. `contactSkin` is an outward stand-off in metres (>= 0); `contactForceThreshold` (N) and `hitSpeedThreshold` (m/s) gate contact events.",
+    "Material fields default from `MATERIAL_FIELDS`: `friction` 0.5, `restitution` 0, `rollingResistance` 0, `rollingFriction` 0, `spinningFriction` 0. Each rule per field is `geometricMean` (friction) or `max` (the rest), and `combine` replaces per-field rules for this collider.",
+    "`fixInternalEdges: true` suppresses internal contact normals between opted-in faceted parts of one body (box, rectangle, polygon, convex polyhedron) and throws `RangeError: fixInternalEdges needs a box, rectangle, polygon or convex polyhedron` on any other shape.",
+    "Validation is atomic and ordered: object check, unknown keys (`TypeError: collider descriptor has no field \"<key>\"; known fields: shape, density, surfaceVelocity, combine, sensor, contactSkin, contactForceThreshold, hitSpeedThreshold, enabled, offset, rotation, massModel, massOverride, fixInternalEdges, contributesMass, oneSided, cornerPolicy, ghostBefore, ghostAfter, activeCollisionTypes, activeEvents, activeHooks, collisionGroups, solverGroups, friction, rollingResistance, rollingFriction, spinningFriction, restitution`), `shape` validation, then `density`, `massModel`, fixInternalEdges, surface rules, `massOverride`, mass ranges, the non-centred-shape check, `offset`/`rotation`, materials and interaction settings, then the compound mass balance. The collider handle is minted only after every check passes, so `getCollider(world, 1)` stays `undefined` after a rejected call.",
+    "Every vector field takes an `ArrayLike<number>` (array or typed array). The handle is a sequential integer minted from 1 (`create-world` initializes `colliders.next` to 1), unique and not reused after `removeCollider`.",
+    "A physical new collider (enabled, not a sensor) wakes its body. A sleeping body also wakes at once when the new collider's `contactSkin` or a half-space would reach its skin; bare unpadded solids defer wake propagation to the velocity phase."
+  ],
+  "exampleImports": "import { addBody, addCollider, addColliders, createWorld, getBodyMassFrame, getCollider, getColliderPose, getPosition, getMass, removeBody, removeCollider, setDensity } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Attach a sphere with a material to a dynamic body and read the stored record back.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst handle = addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 2, friction: 0.8, restitution: 0.3 });\nconst record = getCollider(world, handle);\nconsole.log(JSON.stringify([handle, record.shape, record.density, record.friction, record.restitution, record.mass > 0]));\nconsole.log(getMass(world, body).toPrecision(6));",
+      "output": "[1,{\"type\":\"sphere\",\"radius\":0.5},2,0.8,0.3,true]\n1.04720",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "A mass-bearing collider on a static body records its mass on the collider only; the body's mass column stays at the infinity placeholder.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst handle = addCollider(world, ground, { shape: { type: 'box', halfExtents: [10, 0.5, 10] }, density: 1000 });\nconsole.log([getCollider(world, handle).mass.toPrecision(6), String(getMass(world, ground))].join(' '));",
+      "output": "400000 Infinity",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "In a 2-D world `offset` takes `[x, y]` and the collider mass is recorded but ignored on a kinematic body.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst mover = addBody(world, { type: 'kinematic-velocity' });\nconst handle = addCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1, offset: [2, 3] });\nconst pose = getColliderPose(world, handle);\nconsole.log([String(getMass(world, mover)), pose.position.join(','), getCollider(world, handle).offset.join(',')].join(' '));",
+      "output": "Infinity 2,3 2,3,0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A shape's dimension must match the world's.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\ntry {\n  addCollider(world, body, { shape: { type: 'sphere', radius: 1 }, density: 1 });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: sphere is a 3-D shape; this world is 2-D",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "On a `massFrame: 'automatic'` body an offset collider recenters the body onto the compound centre of mass and the collider stores a zero local offset.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst car = addBody(world, { type: 'dynamic', massFrame: 'automatic' });\naddCollider(world, car, { shape: { type: 'circle', radius: 0.5 }, density: 2, offset: [-2, 3] });\nconst frame = getBodyMassFrame(world, car);\nconsole.log([frame.position.join(','), getPosition(world, car).join(','), getCollider(world, 1).offset.join(',')].join(' '));",
+      "output": "-2,3 -2,3 0,0,0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Surface shapes contribute no mass: the segment stores `contributesMass: false` and the dynamic body keeps its explicit mass.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 3 });\naddCollider(world, body, { shape: { type: 'segment2d', vertices: [[-5, 0], [5, 0]] }, density: 1 });\nconst record = getCollider(world, 1);\nconsole.log([record.contributesMass === false, String(getMass(world, body))].join(' '));",
+      "output": "true 3",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A mass-bearing collider replaces the explicit mass of a dynamic body with the geometry-derived value.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 5 });\nconst before = String(getMass(world, body));\naddCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 2 });\nconsole.log([before, getMass(world, body).toPrecision(6)].join(' '));",
+      "output": "5 1.04720",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Handles are minted in order, so `addCollider` is exactly `addColliders(world, body, [descriptor])` on a one-element array.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst a = addColliders(world, body, [{ shape: { type: 'sphere', radius: 1 }, density: 1 }])[0];\nconst b = addCollider(world, body, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconsole.log([a, b].join(' '));",
+      "output": "1 2",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Removing the only mass-bearing collider recomputes the compound, and the body returns to its infinity placeholder mass.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst handle = addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 2 });\nremoveCollider(world, handle);\nconsole.log(String(getMass(world, body)));",
+      "output": "Infinity",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A `sensor: true` collider with `contributesMass: false` adds an event-only probe and leaves the explicit mass in place.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 5 });\nconst handle = addCollider(world, body, { shape: { type: 'sphere', radius: 1 }, density: 1, sensor: true, contributesMass: false });\nconsole.log([String(getMass(world, body)), getCollider(world, handle).sensor].join(' '));",
+      "output": "5 true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`setDensity` re-derives the collider mass and the body total in place, without replacing the handle.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst handle = addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 2 });\nconst before = getMass(world, body).toPrecision(6);\nsetDensity(world, handle, 4);\nconsole.log([before, getMass(world, body).toPrecision(6)].join(' '));",
+      "output": "1.04720 2.09440",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Every rule violation throws before the handle is minted, so `getCollider` stays `undefined` with the world unchanged.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst attempt = (descriptor) => {\n  try {\n    addCollider(world, body, descriptor);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt({ shape: { type: 'sphere', radius: 0.5 }, density: 2, bounce: 1 });\nattempt({ shape: { type: 'sphere', radius: 0.5 } });\nattempt({ shape: { type: 'sphere', radius: 0 }, density: 1 });\nattempt({ shape: { type: 'sphere', radius: 0.5 }, density: 0 });\nattempt({ shape: { type: 'sphere', radius: 0.5 }, density: 1, massModel: 'core' });\nattempt({ shape: { type: 'sphere', radius: 0.5 }, density: 1, massModel: 'firstVertex' });\nconsole.log(getCollider(world, 1) ?? 'none');",
+      "output": "TypeError: collider descriptor has no field \"bounce\"; known fields: shape, density, surfaceVelocity, combine, sensor, contactSkin, contactForceThreshold, hitSpeedThreshold, enabled, offset, rotation, massModel, massOverride, fixInternalEdges, contributesMass, oneSided, cornerPolicy, ghostBefore, ghostAfter, activeCollisionTypes, activeEvents, activeHooks, collisionGroups, solverGroups, friction, rollingResistance, rollingFriction, spinningFriction, restitution\nTypeError: density must be a number; got undefined\nRangeError: sphere.radius must be a finite number > 0; got 0\nRangeError: density must be a finite number > 0; got 0\nRangeError: massModel must be full or core on a rounded shape\nRangeError: massModel firstVertex needs a planar triangle\nnone",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "On a default (principal) body `addCollider` with one offset part, or a part rotated away from the body axes, breaks the compound balance and throws.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\ntry {\n  addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1, offset: [1, 0, 0] });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\ntry {\n  addCollider(world, body, { shape: { type: 'box', halfExtents: [0.5, 0.25, 0.1] }, density: 1, rotation: [Math.cos(Math.PI / 8), 0, 0, Math.sin(Math.PI / 8)] });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: compound centre of mass must be the body origin; use addColliders or contributesMass: false\nRangeError: compound axes must be principal inertia axes; use contributesMass: false for explicit inertia",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Surface shapes accept no mass contribution: `contributesMass: true` and `massOverride` throw, and a half-space on a dynamic body needs full explicit properties.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 3 });\nconst attempt = (descriptor) => {\n  try {\n    addCollider(world, body, descriptor);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt({ shape: { type: 'segment2d', vertices: [[-5, 0], [5, 0]] }, density: 1, contributesMass: true });\nattempt({ shape: { type: 'segment2d', vertices: [[-5, 0], [5, 0]] }, density: 1, massOverride: 2 });\nattempt({ shape: { type: 'halfSpace2d', normal: [0, 1] }, density: 1 });\nconsole.log(String(getMass(world, body)));",
+      "output": "RangeError: a surface collider cannot contribute mass\nRangeError: massOverride requires a solid collider\nRangeError: a dynamic half-space requires explicit mass and inertia\n3",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A stale body handle is rejected before the descriptor is read.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, body);\ntry {\n  addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: body handle 0 is stale or not from this world",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`addColliders`](addColliders.md) for attaching several parts balanced at once, [`removeCollider`](removeCollider.md) and [`setColliderShapes`](setColliderShapes.md) for later edits, [`setDensity`](setDensity.md) and [`setColliderMass`](setColliderMass.md) for mass changes, [`getCollider`](getCollider.md), [`getColliderPose`](getColliderPose.md) and [`getColliderPlacement`](getColliderPlacement.md) for reading a collider back, and [`setAdditionalMass`](setAdditionalMass.md) for extra mass without collision geometry.",
+  "seeAlso": [
+    { "name": "addColliders" },
+    { "name": "removeCollider" },
+    { "name": "setDensity" },
+    { "name": "setColliderMass" },
+    { "name": "getCollider" },
+    { "name": "getColliderPose" },
+    { "name": "getColliderPlacement" },
+    { "name": "setAdditionalMass" }
+  ]
+}

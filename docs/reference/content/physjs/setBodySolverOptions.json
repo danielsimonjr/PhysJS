@@ -1,0 +1,89 @@
+{
+  "usage": "setBodySolverOptions(world, body, options)",
+  "definition": "`setBodySolverOptions(world, body, options)` merges per-body solver overrides for a dynamic body on top of the world solver settings: omitted fields keep their current values, read-back is `getBodySolverOptions`, and a call whose merged values change nothing is a complete no-op.",
+  "details": [
+    "The overrides live on `world.solver.bodyOptions`, keyed by body handle, and cover contact response, dominance, solver work, selective CCD and sleep: `dominanceGroup` (integer in [-127, 127]; higher groups impose one-way contact on lower groups), `dominanceMotion` (`'moving'` or `'stationary'`; a stationary dominant body is seen as immovable by lower groups even while it moves), `additionalPgsIterations` (extra projected Gauss-Seidel sweeps; the highest request in a connected island wins, so one body raises the whole island), `additionalSolverIterations` (the island integrates in `1 + max` substeps; each connected island keeps its own rate), `ccdEnabled` (include the body in the selective time-of-impact sweeps of `stepContinuous`, selected whenever either partner enables it), `softCcdPrediction` (speculative contact range in metres added to the contact skin), `canSleep`, and per-body sleep thresholds `sleepLinearSpeed` (m/s), `sleepAngularSpeed` (rad/s) and `sleepTime` (s) that replace the world values.",
+    "Validation runs on the merged record with the provided fields on top of the previous values. A non-object `options` throws `TypeError`; an unknown field throws `TypeError` naming the field and all ten known fields; `canSleep` and `ccdEnabled` must be booleans (`TypeError`); `dominanceGroup` must be an integer in [-127, 127], `dominanceMotion` must be `'moving'` or `'stationary'`, `softCcdPrediction` and the three sleep thresholds must be finite and nonnegative, and the two iteration counts must be nonnegative safe integers whose sums with the world settings stay safe (`RangeError`). All checks run before any mutation, so a rejected call leaves the world untouched: no impulse loss, no wake, no override change.",
+    "Only dynamic bodies accept options. Any other body type throws `RangeError: expected dynamic body`; a stale or foreign handle throws `RangeError: body handle N is stale or not from this world` before the type check.",
+    "A call whose merged values all equal the previous values returns without waking the body or touching the store. A call whose merged values all equal the world baseline deletes the stored override, so the body follows pure world settings again.",
+    "An accepted (non-no-op) call always wakes the body: the sleep timer restarts and an asleep body wakes (a `wake` event is emitted). If `dominanceGroup`, `dominanceMotion`, `additionalSolverIterations` or `softCcdPrediction` changed, the body's cached contact impulses are also discarded (`world.solver.cache`) so constraints retune; changing `additionalPgsIterations` or a sleep threshold alone does not clear them.",
+    "`canSleep: false` blocks automatic sleep for the body even when the world permits it: its sleep timer stays at zero. Lowered `sleepTime` makes it fall asleep sooner; raised thresholds keep it awake longer.",
+    "The call returns `void`. Read back the full effective record with `getBodySolverOptions`, which fills every field with world defaults where no override is stored.",
+    "Per-body settings survive snapshot, restore and checkpoint (scenario solver overrides merge through the same path). `removeBody` discards them with the handle; moving the body to a non-dynamic type and back resets every field to the defaults."
+  ],
+  "exampleImports": "import { addBody, addCollider, createWorld, getBodySolverOptions, isSleeping, sleepBody, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Set two options on a body and read back the full merged record.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetBodySolverOptions(world, body, { dominanceGroup: 3, canSleep: false });\nconsole.log(JSON.stringify(getBodySolverOptions(world, body)));",
+      "output": "{\"dominanceGroup\":3,\"dominanceMotion\":\"moving\",\"additionalPgsIterations\":0,\"additionalSolverIterations\":0,\"ccdEnabled\":false,\"softCcdPrediction\":0,\"canSleep\":false,\"sleepLinearSpeed\":0.05,\"sleepAngularSpeed\":0.05,\"sleepTime\":0.5}",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Per-body sleep thresholds: a resting body with the default sleepTime 0.5 s sleeps in one 0.5 s step, a body raised to sleepTime 2 s stays awake.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst slow = addBody(world, { type: 'dynamic', mass: 1, position: [0, 0] });\nconst patient = addBody(world, { type: 'dynamic', mass: 1, position: [10, 0] });\naddCollider(world, slow, { density: 1, shape: { type: 'circle', radius: 0.5 } });\naddCollider(world, patient, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nsetBodySolverOptions(world, patient, { sleepTime: 2 });\nstep(world, 0.5);\nconsole.log(JSON.stringify([isSleeping(world, slow), isSleeping(world, patient)]));",
+      "output": "[true,false]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Overrides are per body: one accepted call stores exactly one entry and leaves the other body at the defaults.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nconst b = addBody(world, { type: 'dynamic', mass: 1 });\nsetBodySolverOptions(world, a, { additionalPgsIterations: 4 });\nconsole.log(JSON.stringify([getBodySolverOptions(world, b).additionalPgsIterations, getBodySolverOptions(world, a).additionalPgsIterations]));\nconsole.log(world.solver.bodyOptions && world.solver.bodyOptions.size);",
+      "output": "[0,4]\n1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Dynamic bodies only; a static body is rejected by type.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static' });\ntry {\n  setBodySolverOptions(world, wall, { dominanceGroup: 1 });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: expected dynamic body",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Omitted fields keep their current values: the second call leaves ccdEnabled and dominanceMotion intact.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetBodySolverOptions(world, body, { dominanceGroup: 7, ccdEnabled: true });\nsetBodySolverOptions(world, body, { dominanceGroup: 11 });\nconst options = getBodySolverOptions(world, body);\nconsole.log(JSON.stringify([options.dominanceGroup, options.ccdEnabled, options.dominanceMotion]));",
+      "output": "[11,true,\"moving\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "An identical call is a no-op and leaves a sleeping body asleep; a changed call wakes it.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nsetBodySolverOptions(world, body, { dominanceGroup: 5 });\nsleepBody(world, body);\nsetBodySolverOptions(world, body, { dominanceGroup: 5 });\nconsole.log(isSleeping(world, body));\nsetBodySolverOptions(world, body, { dominanceMotion: 'stationary' });\nconsole.log(isSleeping(world, body));",
+      "output": "true\nfalse",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A call that changes dominance, substeps or prediction discards the body's cached contact impulses so constraints retune from scratch.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1, position: [-0.5, 0], linearVelocity: [3, 0] });\naddCollider(world, a, { density: 1, contributesMass: false, shape: { type: 'circle', radius: 0.5 } });\nconst b = addBody(world, { type: 'dynamic', mass: 1, position: [0.5, 0], linearVelocity: [-1, 0] });\naddCollider(world, b, { density: 1, contributesMass: false, shape: { type: 'circle', radius: 0.5 } });\nstep(world, 1 / 60);\nconsole.log(world.solver.cache.size);\nsetBodySolverOptions(world, a, { dominanceGroup: 7 });\nconsole.log(world.solver.cache.size);",
+      "output": "1\n0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Returning every field to the world baseline deletes the stored override instead of keeping an identity entry.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetBodySolverOptions(world, body, { additionalSolverIterations: 2 });\nconsole.log(world.solver.bodyOptions.size);\nsetBodySolverOptions(world, body, { additionalSolverIterations: 0 });\nconsole.log(world.solver.bodyOptions.size);",
+      "output": "1\n0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Range and shape errors name the offending field; unknown fields list all ten known names.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\ntry {\n  setBodySolverOptions(world, body, { dominanceGroup: 128 });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\ntry {\n  setBodySolverOptions(world, body, { sleepTime: -1 });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\ntry {\n  setBodySolverOptions(world, body, { notAField: 1 });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: dominanceGroup must be an integer in [-127, 127]\nRangeError: expected nonnegative sleepTime\nTypeError: body solver options has no field \"notAField\"; known fields: dominanceGroup, dominanceMotion, additionalPgsIterations, additionalSolverIterations, ccdEnabled, softCcdPrediction, canSleep, sleepLinearSpeed, sleepAngularSpeed, sleepTime",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A rejected call is a complete no-op: the body stays asleep and its earlier settings survive.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\naddCollider(world, body, { density: 1, shape: { type: 'circle', radius: 0.5 } });\nsetBodySolverOptions(world, body, { softCcdPrediction: 0.75 });\nsleepBody(world, body);\ntry {\n  setBodySolverOptions(world, body, { ccdEnabled: 1 });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nconsole.log(isSleeping(world, body));\nconst options = getBodySolverOptions(world, body);\nconsole.log(JSON.stringify([options.ccdEnabled, options.softCcdPrediction]));",
+      "output": "TypeError: expected a boolean ccdEnabled\ntrue\n[false,0.75]",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`getBodySolverOptions`](getBodySolverOptions.md) for the read, [`wakeBody`](wakeBody.md) and [`isSleeping`](isSleeping.md) for the wake side effect, and [`addBody`](addBody.md) and [`addCollider`](addCollider.md) for the bodies and colliders the settings apply to.",
+  "seeAlso": ["getBodySolverOptions", "wakeBody", "isSleeping", "addBody", "addCollider"]
+}

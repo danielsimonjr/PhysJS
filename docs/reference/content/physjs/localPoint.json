@@ -1,0 +1,66 @@
+{
+  "usage": "localPoint(world, body, point)",
+  "definition": "`localPoint(world, body, point)` maps one world point, in metres, into the frame of the body that the handle names, returning `local = R^-1 * (point - position)` where `R` is the body rotation.",
+  "details": [
+    "The body frame is carried by the body pose: `position` is the origin of the frame in world coordinates and `rotation` is the orientation. The result is the world offset of `point` from that origin, rotated by the inverse of the body rotation, so a point sitting on the body origin always maps to the local origin for any rotation. The unit throughout is the metre.",
+    "In a 3-D world `R` is the unit quaternion `[w, x, y, z]` of the body, given as an array of 4 numbers, and `point` is `[x, y, z]`. In a 2-D world the rotation is the angle about +z, given as an array of 1 number, `point` is `[x, y]` on the plane z = 0, and the returned array has two components. `point` may be an array or a typed array such as `Float64Array`.",
+    "`localPoint` and [`worldPoint`](worldPoint.md) are an inverse pair: `world = R * local + position` and `local = R^-1 * (world - position)`. Round trips are exact in the identity case and within floating-point rounding otherwise.",
+    "The call is a read: it computes against the current live pose, touches no velocity, runs no step and consults no collider, so a point far outside the body's shapes still transforms. It works on dynamic, static and kinematic bodies alike.",
+    "Checks run before any arithmetic. The handle is checked first: throws `RangeError` naming a stale handle before the point is read. Throws `TypeError` when `point` is not an array of the right length for the world dimension and `RangeError` when a component is not a finite number.",
+    "Related: [`applyForceAtPoint`](applyForceAtPoint.md) and [`applyImpulse`](applyImpulse.md) take their point in world coordinates, so an anchor stored in body-local coordinates is placed with [`worldPoint`](worldPoint.md) first, and a world contact point is read back into the frame with this call. [`velocityAtPoint`](velocityAtPoint.md) measures the speed of such a material point in world space."
+  ],
+  "exampleImports": "import { addBody, createWorld, localPoint, removeBody, setPosition, worldPoint } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A quarter turn about +z points the body x axis along world +y, so the world point [3, 1] has local coordinates [1, -1].",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic', rotation: [Math.PI / 2], position: [2, 0] });\nconst local = localPoint(world, body, [3, 1]).map(x => Math.round(x * 1e12) / 1e12);\nconsole.log(JSON.stringify(local));",
+      "output": "[1,-1]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "In 3-D with an unrotated body the transform is a plain translation of the offset.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', position: [1, 2, 3] });\nconsole.log(JSON.stringify(localPoint(world, body, [4, 5, 3])));",
+      "output": "[3,3,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "In a 2-D world the point is [x, y] and the result has two components; typed arrays are accepted and static bodies transform just the same.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static', position: [4, 0] });\nconsole.log(JSON.stringify(localPoint(world, body, new Float64Array([6, 0]))));",
+      "output": "[2,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The transform follows the live pose: the same world point maps elsewhere after the body moves.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic', position: [2, 0] });\nconst before = localPoint(world, body, [5, 3]);\nsetPosition(world, body, [-2, 0]);\nconst after = localPoint(world, body, [5, 3]);\nconsole.log(JSON.stringify([before, after]));",
+      "output": "[[3,3],[7,3]]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "[`worldPoint`](worldPoint.md) composed with `localPoint` is the identity up to floating-point rounding.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic', rotation: [Math.PI / 2], position: [2, 0] });\nconst worldAt = worldPoint(world, body, [1, 0]);\nconst back = localPoint(world, body, worldAt);\nconst round12 = (v) => Array.from(v, (x) => Math.round(x * 1e12) / 1e12);\nconsole.log(JSON.stringify([round12(worldAt), round12(back)]));",
+      "output": "[[2,1],[1,0]]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The body origin maps to the local origin for any rotation, here a 60 degree turn about +z given as the quaternion [cos(30 deg), 0, 0, sin(30 deg)], because the offset inside the transform is the zero vector.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', position: [2, -3, 5], rotation: [Math.cos(Math.PI / 6), 0, 0, Math.sin(Math.PI / 6)] });\nconsole.log(JSON.stringify(localPoint(world, body, [2, -3, 5])));",
+      "output": "[0,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Wrong type or length, non-finite components and a stale handle all throw; the handle is checked before the point is read.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic' });\nconst attempt = (point) => {\n  try {\n    localPoint(world, body, point);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt([1, 2, 3]);\nattempt([1, NaN]);\nattempt([Infinity, 0]);\nattempt(1);\nremoveBody(world, body);\ntry {\n  localPoint(world, body, [0, 0]);\n} catch (e) {\n  console.log(e.name);\n}",
+      "output": "TypeError: point must be an array of 2 numbers; got [1,2,3]\nRangeError: point[1] must be a finite number; got NaN\nRangeError: point[0] must be a finite number; got Infinity\nTypeError: point must be an array of 2 numbers; got 1\nRangeError",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`worldPoint`](worldPoint.md) for the inverse transform from a body-local point into world coordinates, [`velocityAtPoint`](velocityAtPoint.md) for the speed of a material point, and [`applyForceAtPoint`](applyForceAtPoint.md) and [`applyImpulse`](applyImpulse.md) for the loads that take their application point in world coordinates.",
+  "seeAlso": ["worldPoint", "velocityAtPoint", "applyForceAtPoint", "applyImpulse"]
+}

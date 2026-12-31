@@ -1,0 +1,74 @@
+{
+  "usage": "isBodyContactRecyclingEnabled(world, body)",
+  "definition": "`isBodyContactRecyclingEnabled(world, body)` reports whether `body` may still reuse cached contact manifolds between steps: `true` by default, `false` once `setBodyContactRecycling` excluded that body.",
+  "details": [
+    "The answer is the complement of one membership test: `!world.solver.freshContacts?.has(body)`. The per-body exclusion map is the only state read, so a fresh world with no exclusions answers `true` for every live body.",
+    "The only writer of a `false` answer is `setBodyContactRecycling(world, body, false)`, which stores the body in `solver.freshContacts` and additionally deletes every cached manifold that touches it. The recorded variant `changeBodyRecycling` shares that logic and is not exported from the top-level index.",
+    "The exclusion is durable across steps: contact detection only reads `freshContacts` to rule pairs out of manifold reuse, it never removes an entry. The flag clears only through an explicit `setBodyContactRecycling(world, body, true)` or through `removeBody`, which drops the body's entry.",
+    "The per-body permission is independent of the global recycling threshold from `setContactRecycleDistance` and `getContactRecycleDistance`: a body can be excluded while the world-wide threshold stays positive, and re-enabled while the world-wide recycling is off.",
+    "`removeBody` invalidates the handle before any value is read: `requireSlot` raises `RangeError: body handle <h> is stale or not from this world` for a removed or foreign handle, so the report is never given for a body that is not alive in this world.",
+    "The companion setter rejects a non-boolean flag with `TypeError: expected a boolean recycling flag` before any state changes.",
+    "At detection time the exclusion suppresses manifold reuse only when neither member of a colliding pair is excluded; a pair is tested fresh whenever either body carries the exclusion."
+  ],
+  "exampleImports": "import { createWorld, addBody, removeBody, step, setBodyContactRecycling, isBodyContactRecyclingEnabled, setContactRecycleDistance, getContactRecycleDistance } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Every live body of a fresh world may recycle its contacts.",
+      "input": "const w = createWorld({ dims: 2 });\nconst body = addBody(w, { type: 'dynamic' });\nconsole.log(isBodyContactRecyclingEnabled(w, body));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "The report follows the per-body switch.",
+      "input": "const w = createWorld({ dims: 2 });\nconst body = addBody(w, { type: 'dynamic' });\nsetBodyContactRecycling(w, body, false);\nconsole.log(isBodyContactRecyclingEnabled(w, body));\nsetBodyContactRecycling(w, body, true);\nconsole.log(isBodyContactRecyclingEnabled(w, body));",
+      "output": "false\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The permission is per body: excluding one body leaves every other body enabled.",
+      "input": "const w = createWorld({ dims: 2 });\nconst a = addBody(w, { type: 'dynamic' });\nconst b = addBody(w, { type: 'dynamic' });\nsetBodyContactRecycling(w, b, false);\nconsole.log(isBodyContactRecyclingEnabled(w, a), isBodyContactRecyclingEnabled(w, b));",
+      "output": "true false",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The exclusion survives steps: detection reads the map but no step clears an entry, so the report stays `false` until the flag is explicitly restored or the body is removed.",
+      "input": "const w = createWorld({ dims: 2 });\nconst body = addBody(w, { type: 'dynamic' });\nsetBodyContactRecycling(w, body, false);\nstep(w, 0.01);\nconsole.log(isBodyContactRecyclingEnabled(w, body));\nstep(w, 0.01);\nconsole.log(isBodyContactRecyclingEnabled(w, body));",
+      "output": "false\nfalse",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The report is the complement of membership in the solver's per-body exclusion map `world.solver.freshContacts`, which is created lazily by the first exclusion.",
+      "input": "const w = createWorld({ dims: 2 });\nconst body = addBody(w, { type: 'dynamic' });\nconsole.log(isBodyContactRecyclingEnabled(w, body), w.solver.freshContacts === undefined);\nsetBodyContactRecycling(w, body, false);\nconsole.log(isBodyContactRecyclingEnabled(w, body), w.solver.freshContacts.get(body));",
+      "output": "true true\nfalse true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The per-body flag is an independent permission layer next to the global threshold: turning the world-wide recycling off leaves the per-body answer untouched.",
+      "input": "const w = createWorld({ dims: 2, solver: { contactRecycleDistance: 0.0035 } });\nconst body = addBody(w, { type: 'dynamic' });\nsetContactRecycleDistance(w, 0);\nconsole.log(getContactRecycleDistance(w), isBodyContactRecyclingEnabled(w, body));\nsetBodyContactRecycling(w, body, false);\nconsole.log(getContactRecycleDistance(w), isBodyContactRecyclingEnabled(w, body));",
+      "output": "0 true\n0 false",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The companion setter validates its flag: anything other than `true` or `false` raises a `TypeError` and changes nothing.",
+      "input": "const w = createWorld({ dims: 2 });\nconst body = addBody(w, { type: 'dynamic' });\ntry {\n  setBodyContactRecycling(w, body, 1);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nconsole.log(isBodyContactRecyclingEnabled(w, body));",
+      "output": "TypeError: expected a boolean recycling flag\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Handle liveness is checked first: a removed body's handle is stale in every sense, so the question itself is rejected with a `RangeError`. A body re-added to the freed slot gets a fresh generation-tagged handle and recycles again.",
+      "input": "const w = createWorld({ dims: 3 });\nconst body = addBody(w, { type: 'dynamic' });\nsetBodyContactRecycling(w, body, false);\nremoveBody(w, body);\ntry {\n  isBodyContactRecyclingEnabled(w, body);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nconst replacement = addBody(w, { type: 'dynamic' });\nconsole.log(isBodyContactRecyclingEnabled(w, replacement));",
+      "output": "RangeError: body handle 0 is stale or not from this world\ntrue",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`setBodyContactRecycling`](setBodyContactRecycling.md), the only writer of the exclusion this function reads, [`getContactRecycleDistance`](getContactRecycleDistance.md) and [`setContactRecycleDistance`](setContactRecycleDistance.md) for the independent world-wide threshold, and [`getContactRecycleDistance`](getContactRecycleDistance.md) for how the two layers combine at detection time.",
+  "seeAlso": ["setBodyContactRecycling", "getContactRecycleDistance", "setContactRecycleDistance"]
+}

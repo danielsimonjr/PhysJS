@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/shell-tire.ts:294`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/shell-tire.ts#L294)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/shell-tire.ts:294`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/shell-tire.ts#L294)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function getShellTireState(tire: ShellTire): ShellTireState
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/shell-tire.ts#L294`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/shell-tire.ts#L294)
+- Source [`functions/src/shell-tire.ts#L294`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/shell-tire.ts#L294)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/lifecycle.ts:5`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/ros2/lifecycle.ts#L5)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/lifecycle.ts:5`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/ros2/lifecycle.ts#L5)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function ros2GetState(): Uint8Array<ArrayBuffer>
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/lifecycle.ts#L5`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/ros2/lifecycle.ts#L5)
+- Source [`functions/src/ros2/lifecycle.ts#L5`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/ros2/lifecycle.ts#L5)
 
 <!-- END GENERATED -->

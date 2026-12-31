@@ -1,0 +1,60 @@
+{
+  "usage": "realignVoxelStates(world, a, b)",
+  "definition": "`realignVoxelStates(world, a, b)` adopts the current relative origin offset of two lattice-linked voxel grids on distinct bodies as their stored offset in `neighborShifts`, republishing the coupling so later occupancy edits and seam records follow the moved offset. The call returns `undefined`; it returns silently without republishing when the current offset already matches the stored one.",
+  "details": [
+    "Both handles must be live in `world` (`RangeError: voxel grid handle is not live in this world`) and the pair must currently be lattice-linked: each record must hold a stored offset for the other in `neighborShifts`, which only [`combineVoxelStates`](combineVoxelStates.md) creates for grids on distinct bodies. Same-body joins, surface links from [`linkVoxelSurfaces`](linkVoxelSurfaces.md), unlinked pairs, and pairs after [`separateVoxelStates`](separateVoxelStates.md) hold no stored offsets, so the call throws `RangeError: expected linked grids on distinct bodies`.",
+    "The new offset is recomputed from the current origin poses through the same validation as combining: both grids must share one exact `voxelSize` per axis (`RangeError: neighboring voxel grids must share a voxel size`), one interaction set (`RangeError: neighboring voxels require matching interaction settings`), parallel origin frames (`RangeError: voxel body axes must be aligned`), and a whole-cell current offset (`RangeError: voxel origins must differ by whole cells`). There is no `shift` argument to override the computed offset.",
+    "When the current offset equals the stored one, the call returns before any publish: no repack, no collider churn, no [`checksum`](checksum.md) change.",
+    "Otherwise both records are republished with the reciprocal offsets kept anti-symmetric: `a` maps `b` to the current shift and `b` maps `a` to the componentwise negation. The repack revalidates the coupling at the adopted offset, and a surviving packed box keeps its collider handle, so an offset change with unchanged occupancy leaves [`getVoxelColliders`](getVoxelColliders.md) identical while future edits align to the new offset.",
+    "The repack recomputes the per-box seam records at the adopted offset. A face shared with a neighbor on the SAME body is stored as a `hidden` patch on the collider; a face shared with the distinct-body counterpart is stored instead as a cross-body entry in the collider's `adjacent` list (the counterpart body, its world offset, its collider handle and the patch rectangle). `voxel.hidden` therefore stays empty for a cross-body coupling.",
+    "Validation and the repack run before any commit, so a rejected call leaves both grids, their colliders and all world checksums untouched: if the current offset makes the coupled cells overlap, the repack throws `RangeError: coupled voxel grids must not overlap`. Because occupancy edits validate against the stored offset, a grid edited while its body was away from the rest offset can be rejected here.",
+    "Companions: [`combineVoxelStates`](combineVoxelStates.md) establishes the link and the stored offset, [`separateVoxelStates`](separateVoxelStates.md) removes it, [`setVoxel`](setVoxel.md) and [`setVoxels`](setVoxels.md) edit occupancy through the coupling, and [`getVoxelGrid`](getVoxelGrid.md) reads `neighbors` and `neighborShifts`."
+  ],
+  "exampleImports": "import { addBody, addVoxelGrid, checksum, combineVoxelStates, createWorld, getCollider, getVoxelColliders, getVoxelGrid, linkVoxelSurfaces, realignVoxelStates, removeVoxelGrid, separateVoxelStates, setPosition, setVoxel } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Move one body and adopt the new offset: the stored shifts update reciprocally and anti-symmetrically while the collider handles survive unchanged.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst left = addBody(w, { type: 'static', position: [-1, 0, 0] });\nconst right = addBody(w, { type: 'static', position: [1, 0, 0] });\nconst a = addVoxelGrid(w, left, [[0, 0, 0]], [1, 1, 1]);\nconst b = addVoxelGrid(w, right, [[0, 0, 0]], [1, 1, 1]);\ncombineVoxelStates(w, a, b);\nconsole.log(JSON.stringify(getVoxelGrid(w, a).neighborShifts.get(b)));\nsetPosition(w, left, [-4, 0, 0]);\nconst handles = getVoxelColliders(w, a).join(',');\nrealignVoxelStates(w, a, b);\nconst A = getVoxelGrid(w, a), B = getVoxelGrid(w, b);\nconsole.log(JSON.stringify([A.neighborShifts.get(b), B.neighborShifts.get(a)]));\nconsole.log(getVoxelColliders(w, a).join(',') === handles);",
+      "output": "[2,0,0]\n[[5,0,0],[-5,0,0]]\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Every world axis adopts the moved offset componentwise; here both x and y of a 2-D pair change.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst left = addBody(w, { type: 'static', position: [-1, -2] });\nconst right = addBody(w, { type: 'static' });\nconst a = addVoxelGrid(w, left, [[0, 0]], [1, 1]);\nconst b = addVoxelGrid(w, right, [[0, 0]], [1, 1]);\ncombineVoxelStates(w, a, b);\nsetPosition(w, left, [-2, -5]);\nrealignVoxelStates(w, a, b);\nconsole.log(JSON.stringify(getVoxelGrid(w, a).neighborShifts.get(b)));",
+      "output": "[2,5]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Only lattice links on distinct bodies qualify: an unlinked pair, a same-body join and a surface link hold no stored offsets, while a stale handle fails liveness first.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst attempt = (fn) => {\n  try {\n    fn();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nconst a = addVoxelGrid(w, body, [[0, 0, 0]], [1, 1, 1]);\nconst b = addVoxelGrid(w, body, [[0, 0, 0]], [1, 1, 1], { origin: [1, 0, 0] });\nattempt(() => realignVoxelStates(w, a, b));\ncombineVoxelStates(w, a, b);\nattempt(() => realignVoxelStates(w, a, b));\nconst c = addVoxelGrid(w, body, [[0, 0, 0]], [1, 1, 1], { origin: [5, 0, 0] });\nlinkVoxelSurfaces(w, b, c);\nattempt(() => realignVoxelStates(w, b, c));\nremoveVoxelGrid(w, c);\nattempt(() => realignVoxelStates(w, b, c));",
+      "output": "RangeError: expected linked grids on distinct bodies\nRangeError: expected linked grids on distinct bodies\nRangeError: expected linked grids on distinct bodies\nRangeError: voxel grid handle is not live in this world",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "After adoption, occupancy edits validate against the new offset: the occupied cell adjacent to the neighbor's cell is accepted, and the same edit one cell further overlaps and throws. The `hidden` probe stays 0 both times because the coupled grid is on another body; a cross-body seam face is recorded in the collider's `adjacent` list, not in `hidden`.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst left = addBody(w, { type: 'static', position: [-3, 0, 0] });\nconst right = addBody(w, { type: 'static', position: [1, 0, 0] });\nconst a = addVoxelGrid(w, left, [[0, 0, 0]], [1, 1, 1]);\nconst b = addVoxelGrid(w, right, [[0, 0, 0]], [1, 1, 1]);\ncombineVoxelStates(w, a, b);\nconst attempt = (fn) => {\n  try {\n    fn();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nconst patches = () => getCollider(w, getVoxelColliders(w, a)[0]).voxel.hidden.length;\nconsole.log(patches());\nsetPosition(w, left, [-1, 0, 0]);\nrealignVoxelStates(w, a, b);\nsetVoxel(w, a, [1, 0, 0], true);\nconsole.log(patches());\nattempt(() => setVoxel(w, a, [2, 0, 0], true));",
+      "output": "0\n0\nRangeError: coupled voxel grids must not overlap",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "With the bodies at the rest offset the current offset already matches, so the call is a silent no-op with no checksum change; separating the pair removes the stored offsets on both sides.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst left = addBody(w, { type: 'static', position: [-1, 0, 0] });\nconst right = addBody(w, { type: 'static', position: [1, 0, 0] });\nconst a = addVoxelGrid(w, left, [[0, 0, 0]], [1, 1, 1]);\nconst b = addVoxelGrid(w, right, [[0, 0, 0]], [1, 1, 1]);\ncombineVoxelStates(w, a, b);\nconst before = checksum(w);\nrealignVoxelStates(w, a, b);\nconsole.log(checksum(w) === before);\nseparateVoxelStates(w, a, b);\nconst attempt = (fn) => {\n  try {\n    fn();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(() => realignVoxelStates(w, a, b));\nconst A = getVoxelGrid(w, a);\nconsole.log(JSON.stringify([A.neighborShifts === undefined]));",
+      "output": "true\nRangeError: expected linked grids on distinct bodies\n[true]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A current offset that is not whole cells, or one that makes the coupled cells overlap, throws before any commit and leaves both records untouched.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst left = addBody(w, { type: 'static', position: [-2, 0, 0] });\nconst right = addBody(w, { type: 'static' });\nconst a = addVoxelGrid(w, left, [[0, 0, 0]], [1, 1, 1]);\nconst b = addVoxelGrid(w, right, [[0, 0, 0]], [1, 1, 1]);\ncombineVoxelStates(w, a, b);\nconst attempt = (fn) => {\n  try {\n    fn();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nsetPosition(w, left, [-1.00001, 0, 0]);\nattempt(() => realignVoxelStates(w, a, b));\nconsole.log(JSON.stringify(getVoxelGrid(w, a).neighborShifts.get(b)));\nsetPosition(w, left, [0, 0, 0]);\nconst mark = checksum(w);\nattempt(() => realignVoxelStates(w, a, b));\nconsole.log(checksum(w) === mark, JSON.stringify(getVoxelGrid(w, a).neighborShifts.get(b)));",
+      "output": "RangeError: voxel origins must differ by whole cells\n[2,0,0]\nRangeError: coupled voxel grids must not overlap\ntrue [2,0,0]",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`combineVoxelStates`](combineVoxelStates.md) for establishing the link and stored offset, [`separateVoxelStates`](separateVoxelStates.md) for removing it, [`linkVoxelSurfaces`](linkVoxelSurfaces.md) for face-seam coupling, [`setVoxel`](setVoxel.md) and [`setVoxels`](setVoxels.md) for occupancy edits through the coupling, and [`getVoxelGrid`](getVoxelGrid.md) for the neighbor records.",
+  "seeAlso": ["combineVoxelStates", "separateVoxelStates", "linkVoxelSurfaces", "setVoxel", "setVoxels", "getVoxelGrid", "getVoxelColliders"]
+}

@@ -1,0 +1,83 @@
+{
+  "usage": "setCollisionGroups(world, handle, value)",
+  "definition": "`setCollisionGroups(world, handle, value)` replaces the `collisionGroups` masks of one live collider with the validated `{ membership, filter }` record in `value`, choosing which other colliders it can form contacts with; a rejected record leaves the collider and the world unchanged.",
+  "details": [
+    "`value` is an `InteractionGroups` record with two unsigned 32-bit integer masks, `membership` and `filter`. The call validates the record and stores a fresh `{ membership, filter }` object on the collider record.",
+    "Two colliders A and B form contacts only when `(A.membership & B.filter) !== 0` and `(B.membership & A.filter) !== 0` -- both directions must pass (`groupsMatch`). A one-directional match blocks the pair. Mask bits are dimensionless; the high bit `0x80000000` is legal.",
+    "A collider with no recorded `collisionGroups` reads back as `undefined` and evaluates as membership `0xffffffff` and filter `0xffffffff`, so it collides with everything. `{ membership: 0, filter: 0 }` excludes the collider from every pair, as does any filter of 0.",
+    "The new masks gate broad-phase pair generation at once: `findContacts` reflects them before the next `step`. The collider's warm-start contact impulses are cleared on the edit, touching-pair transitions emit on the next step, and Box interop proxies are dropped so they rebuild from the new record when queries run.",
+    "Every call builds a fresh record, so even an identical-value edit clears the collider's warm-start impulses. The pair-mask fields behind `setActiveCollisionTypes` and `setActiveHooks` compare before writing and skip such no-op edits; `setCollisionGroups` does not.",
+    "Bodies resting on or touching the edited collider wake so their support re-solves. Sleeping pairs beyond direct contact are masked too: the broad-phase tree indexes sleeping candidates by `membership` and queries them with the collider's `filter`.",
+    "Validation is ordered and atomic: object check (`TypeError: collisionGroups must be an object; got <value>`), unknown keys (`TypeError: collisionGroups has no field \"<key>\"; known fields: membership, filter`), then both masks as integers in [0, 4294967295] (`RangeError: collisionGroups masks must be unsigned 32-bit integers`), with `membership` checked before `filter`.",
+    "The handle must name a live collider: a stale, removed, foreign or body handle throws `RangeError: collider handle <n> is not live in this world`, and a collider packed inside a voxel grid throws `RangeError: edit the parent voxel grid instead of its packed collider`.",
+    "`collisionGroups` gate contact detection. `setSolverGroups` stores the same record shape on the separate impulse gate: contacts still form, but solver groups that do not match keep the pair impulse-free. `setActiveCollisionTypes` is an independent gate by body-type pair; the three masks combine.",
+    "Masks also apply inside scene queries: a query filter carries `groups` in the same `InteractionGroups` shape and is tested with the same two-way rule against `collisionGroups`."
+  ],
+  "exampleImports": "import { addBody, addCollider, createWorld, findContacts, getCollider, removeCollider, setCollisionGroups, setSolverGroups, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Give two overlapping circles complementary masks, then admit the pair by matching the wall's filter to the ball's membership.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst support = addBody(world, { type: 'static' });\nconst body = addBody(world, { type: 'dynamic', position: [1.5, 0] });\nconst wall = addCollider(world, support, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst ball = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetCollisionGroups(world, wall, { membership: 1, filter: 2 });\nsetCollisionGroups(world, ball, { membership: 2, filter: 2 });\nconsole.log(JSON.stringify([wall, ball, findContacts(world).length]));\nsetCollisionGroups(world, ball, { membership: 2, filter: 1 });\nconsole.log(JSON.stringify([wall, ball, findContacts(world).length]));",
+      "output": "[1,2,0]\n[1,2,1]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Exclude one collider from every pair with zero masks and release it again.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -1, 0] });\nconst body = addBody(world, { type: 'dynamic', position: [0, 0.4, 0] });\naddCollider(world, ground, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst ball = addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\nconsole.log(JSON.stringify(findContacts(world).length));\nsetCollisionGroups(world, ball, { membership: 0, filter: 0 });\nconsole.log(JSON.stringify(findContacts(world).length));\nsetCollisionGroups(world, ball, { membership: 1, filter: 1 });\nconsole.log(JSON.stringify(findContacts(world).length));",
+      "output": "1\n0\n1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A one-directional match is not enough: the ball accepts the wall in one direction only, and the pair stays blocked until both directions pass.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst support = addBody(world, { type: 'static' });\nconst body = addBody(world, { type: 'dynamic', position: [1.5, 0] });\nconst wall = addCollider(world, support, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst ball = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetCollisionGroups(world, wall, { membership: 4, filter: 1 });\nsetCollisionGroups(world, ball, { membership: 1, filter: 2 });\nconsole.log(JSON.stringify(findContacts(world).length));\nsetCollisionGroups(world, ball, { membership: 1, filter: 5 });\nconsole.log(JSON.stringify(findContacts(world).length));",
+      "output": "0\n1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A collider edited for the first time switches from the default all-accept masks to the stored record readable through `getCollider`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst wall = addCollider(world, ground, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconsole.log(String(getCollider(world, wall).collisionGroups));\nsetCollisionGroups(world, wall, { membership: 1, filter: 2 });\nconsole.log(JSON.stringify(getCollider(world, wall).collisionGroups));",
+      "output": "undefined\n{\"membership\":1,\"filter\":2}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Collision groups gate detection; `setSolverGroups` gates impulses on an already-detected pair while contacts keep forming.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst support = addBody(world, { type: 'static' });\nconst body = addBody(world, { type: 'dynamic', position: [1.5, 0] });\nconst wall = addCollider(world, support, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst ball = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });\nsetCollisionGroups(world, wall, { membership: 0x80000000, filter: 2 });\nsetCollisionGroups(world, ball, { membership: 2, filter: 0x80000000 });\nstep(world, 0.01);\nconst before = [findContacts(world).length, world.solver.cache.size];\nsetSolverGroups(world, wall, { membership: 1, filter: 0 });\nstep(world, 0.01);\nconst after = [findContacts(world).length, world.solver.cache.size];\nconsole.log(JSON.stringify([before, after]));",
+      "output": "[[1,1],[1,0]]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The broad phase consumes the masks before narrowphase: a blocked collider contributes no candidate pairs to the step profile.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst support = addBody(world, { type: 'static' });\nconst body = addBody(world, { type: 'dynamic', position: [1.5, 0] });\nconst wall = addCollider(world, support, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst ball = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst counts = [];\nstep(world, 0.01, { profile: (p) => counts.push(p.candidatePairs) });\nsetCollisionGroups(world, ball, { membership: 1, filter: 0 });\nstep(world, 0.01, { profile: (p) => counts.push(p.candidatePairs) });\nconsole.log(JSON.stringify(counts));",
+      "output": "[1,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Masks must be unsigned 32-bit integers, checked in membership-then-filter order; unknown keys and non-objects throw before anything is stored.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', position: [1.5, 0] });\nconst ball = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst attempt = (groups) => {\n  try {\n    setCollisionGroups(world, ball, groups);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt({ membership: -1, filter: 1 });\nattempt({ membership: 4294967296, filter: 1 });\nattempt({ membership: 1, filter: 1.5 });\nattempt({ membership: 1, filter: NaN });\nattempt({ membership: 1, group: 3 });\nattempt(undefined);\nconsole.log(String(getCollider(world, ball).collisionGroups));",
+      "output": "RangeError: collisionGroups masks must be unsigned 32-bit integers\nRangeError: collisionGroups masks must be unsigned 32-bit integers\nRangeError: collisionGroups masks must be unsigned 32-bit integers\nRangeError: collisionGroups masks must be unsigned 32-bit integers\nTypeError: collisionGroups has no field \"group\"; known fields: membership, filter\nTypeError: collisionGroups must be an object; got undefined\nundefined",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Only live collider handles are accepted: a removed collider and a body handle both throw the not-live error.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', position: [1.5, 0] });\nconst ball = addCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 });\nremoveCollider(world, ball);\ntry {\n  setCollisionGroups(world, ball, { membership: 1, filter: 1 });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\ntry {\n  setCollisionGroups(world, body, { membership: 1, filter: 1 });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: collider handle 1 is not live in this world\nRangeError: collider handle 0 is not live in this world",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`setSolverGroups`](setSolverGroups.md) for the impulse-only masks that leave contact detection on, [`setActiveCollisionTypes`](setActiveCollisionTypes.md) for the independent body-type gate, [`addCollider`](addCollider.md) to author masks at creation, [`getCollider`](getCollider.md) to read the stored record back, and [`findContacts`](findContacts.md) to test the resulting pair set.",
+  "seeAlso": [
+    { "name": "setSolverGroups" },
+    { "name": "setActiveCollisionTypes" },
+    { "name": "addCollider" },
+    { "name": "getCollider" },
+    { "name": "findContacts" }
+  ]
+}

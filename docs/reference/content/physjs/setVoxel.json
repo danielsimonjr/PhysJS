@@ -1,0 +1,75 @@
+{
+  "usage": "setVoxel(world, id, cell, filled)",
+  "definition": "`setVoxel(world, id, cell, filled)` sets one cell of a live voxel grid and rebuilds the grid's collision representation before the call returns: `filled: true` fills the cell, `filled: false` clears it. The call returns `undefined`; it forwards to [`setVoxels`](setVoxels.md) with a single edit.",
+  "details": [
+    "`cell` is one index tuple per world axis (2 components in 2-D worlds, 3 in 3-D), in grid-index coordinates. Each component must be a finite signed 32-bit integer (`-2147483648` to `2147483647`); a non-integer or out-of-range component throws `RangeError: voxel indices must be signed 32-bit integers`, and a non-boolean `filled` throws `TypeError: filled must be boolean`.",
+    "The edit is atomic: validation and the collision repack run before any commit, so a rejected call leaves the grids, their colliders and the world checksum exactly as before. An `id` that is not live in `world` (after [`removeVoxelGrid`](removeVoxelGrid.md) or [`removeBody`](removeBody.md)) throws `RangeError: voxel grid handle is not live in this world`.",
+    "Writing the current state is a no-op: filling an already-filled cell or clearing an empty cell skips the republish entirely, so neither the colliders nor the checksum change and no bodies wake.",
+    "Occupancy is repacked into maximal solid boxes, and a surviving box keeps its collider handle when its lower corner is unchanged, so clearing one cell of a row splits the box in place instead of rebuilding every collider. Because indices are sparse, a far cell such as `[1000000000, -1000000000]` occupies no gap colliders.",
+    "On a dynamic body with automatic mass, every accepted edit must keep the compound centre of mass on the body origin, else `RangeError: compound centre of mass must be the body origin; use addColliders or contributesMass: false`. Balance each single edit, or use [`setVoxels`](setVoxels.md) to apply several edits in one balanced batch; with `contributesMass: false` or an explicit mass the body mass does not change.",
+    "For coupled neighbors ([`combineVoxelStates`](combineVoxelStates.md) lattice links and [`linkVoxelSurfaces`](linkVoxelSurfaces.md) surface links) the repack propagates to the other grid before the call returns. A cell that would overlap the other grid throws `RangeError: coupled voxel grids must not overlap` for lattice links and `RangeError: linked voxel surfaces must not overlap` for surface links.",
+    "Editing occupancy wakes dynamic bodies near the changed cells and retires their cached contact impulses and manifolds: the next step fires `contactBegin` after a fill and `contactEnd` after a clear. Filled cells contribute `density * voxelSize.x * voxelSize.y * (voxelSize.z)` kg of mass each in automatic-mass bodies.",
+    "Companions: [`addVoxelGrid`](addVoxelGrid.md) creates the grid, [`getVoxel`](getVoxel.md) reads one cell by binary search, [`getVoxelGrid`](getVoxelGrid.md) returns the sparse occupancy copy, [`getVoxelColliders`](getVoxelColliders.md) lists the packed colliders, and [`setVoxelGridSettings`](setVoxelGridSettings.md) changes shared material and filtering settings."
+  ],
+  "exampleImports": "import { addBody, addCollider, addVoxelGrid, checksum, combineVoxelStates, createWorld, drainEvents, getCollider, getMass, getVoxel, getVoxelColliders, getVoxelGrid, isSleeping, linkVoxelSurfaces, removeVoxelGrid, setVoxel, setVoxels, sleepBody, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Clear one cell of a row: the packed solid splits into two boxes and the left box keeps its collider handle because its lower corner unchanged.",
+      "input": "const w = createWorld({ dims: 2 });\nconst body = addBody(w, { type: 'static' });\nconst id = addVoxelGrid(w, body, [[0, 0], [1, 0], [2, 0]], [1, 1]);\nconst before = getVoxelColliders(w, id);\nconsole.log(before.length);\nsetVoxel(w, id, [1, 0], false);\nconst after = getVoxelColliders(w, id);\nconsole.log(after.length, after.includes(before[0]), getVoxel(w, id, [0, 0]), getVoxel(w, id, [1, 0]), getVoxel(w, id, [2, 0]));",
+      "output": "1\n2 true true false true",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Fill an isolated far cell: indices are sparse, so no gap colliders are allocated, and repeating the identical call is a no-op.",
+      "input": "const w = createWorld({ dims: 2 });\nconst id = addVoxelGrid(w, addBody(w, { type: 'static' }), [[0, 0]], [1, 1]);\nsetVoxel(w, id, [1000000000, -1000000000], true);\nconst grid = getVoxelGrid(w, id);\nconsole.log(grid.cells.length, getVoxel(w, id, [1000000000, -1000000000]), getVoxel(w, id, [999999999, -1000000000]));\nsetVoxel(w, id, [1000000000, -1000000000], true);\nconsole.log(getVoxelGrid(w, id).cells.length);",
+      "output": "2 true false\n2",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "On a coupled lattice pair the repack propagates to the neighbor grid before the call returns: clearing the boundary cell drops both cross-body adjacency patches, refilling restores them.",
+      "input": "const w = createWorld({ dims: 2 });\nconst left = addBody(w, { type: 'static', position: [0, 0] });\nconst right = addBody(w, { type: 'static', position: [1, 0] });\nconst a = addVoxelGrid(w, left, [[0, 0]], [1, 1]);\nconst b = addVoxelGrid(w, right, [[0, 0]], [1, 1]);\ncombineVoxelStates(w, a, b);\nconst read = (id) => (getCollider(w, getVoxelColliders(w, id)[0]).voxel.adjacent ?? []).length;\nconsole.log(read(a), read(b));\nsetVoxel(w, a, [0, 0], false);\nconsole.log(getVoxelColliders(w, a).length, read(b));\nsetVoxel(w, a, [0, 0], true);\nconsole.log(getVoxelColliders(w, a).length, read(b));",
+      "output": "1 1\n0 0\n1 1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "One index component per world axis: 2-D worlds take 2-component cells, 3-D worlds take 3-component cells.",
+      "input": "const filled = (dims) => {\n  const w = createWorld({ dims });\n  const id = addVoxelGrid(w, addBody(w, { type: 'static' }), [], dims === 2 ? [1, 1] : [1, 1, 1]);\n  setVoxel(w, id, [0, 0, 1].slice(0, dims), true);\n  return JSON.stringify(getVoxelGrid(w, id).cells);\n};\nconsole.log(filled(2), filled(3));",
+      "output": "[[0,0]] [[0,0,1]]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "On an automatic-mass dynamic body each single edit must keep the compound centre of mass on the body origin; `setVoxel` throws the imbalance error while `setVoxels` applies a balanced pair.",
+      "input": "const w = createWorld({ dims: 2 });\nconst b = addBody(w, { type: 'dynamic' });\nconst id = addVoxelGrid(w, b, [[0, 0]], [1, 1], { origin: [-0.5, -0.5], density: 2 });\nconsole.log(getMass(w, b));\nconst attempt = (fn) => {\n  try {\n    fn();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(() => setVoxel(w, id, [-1, 0], true));\nsetVoxels(w, id, [{ cell: [-1, 0], filled: true }, { cell: [1, 0], filled: true }]);\nconsole.log(getMass(w, b));\nsetVoxels(w, id, [{ cell: [-1, 0], filled: false }, { cell: [1, 0], filled: false }]);\nconsole.log(getMass(w, b));",
+      "output": "2\nRangeError: compound centre of mass must be the body origin; use addColliders or contributesMass: false\n6\n2",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Editing occupancy wakes contact bodies and retires cached contact state: the fill wakes the sleeper and the next step opens the contact, the clear closes it.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, -10], solver: { recycleContacts: true } });\nconst plane = addVoxelGrid(w, addBody(w, { type: 'static' }), [], [1, 1], { contactSkin: 0.05 });\nconst body = addBody(w, { type: 'dynamic', position: [0.5, 0.3] });\naddCollider(w, body, { shape: { type: 'circle', radius: 0.25 }, density: 1 });\nsleepBody(w, body);\nsetVoxel(w, plane, [0, -1], true);\nconsole.log(isSleeping(w, body));\nstep(w, 0.01);\nconst begin = drainEvents(w).map((e) => e.type);\nconsole.log(w.solver.cache.size, w.solver.manifolds?.size ?? 0, begin.includes('contactBegin'));\nsleepBody(w, body);\nsetVoxel(w, plane, [0, -1], false);\nconsole.log(isSleeping(w, body));\nstep(w, 0.01);\nconst end = drainEvents(w).map((e) => e.type);\nconsole.log(w.solver.cache.size, w.solver.manifolds?.size ?? 0, end.includes('contactEnd'));",
+      "output": "false\n1 1 true\nfalse\n0 0 true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Cell indices must be signed 32-bit integers, `filled` must be boolean, the handle must be live, and every rejection leaves the checksum unchanged.",
+      "input": "const w = createWorld({ dims: 2 });\nconst body = addBody(w, { type: 'static' });\nconst id = addVoxelGrid(w, body, [[0, 0]], [1, 1]);\nconst gone = addVoxelGrid(w, addBody(w, { type: 'static' }), [[5, 5]], [1, 1]);\nremoveVoxelGrid(w, gone);\nconst saved = checksum(w);\nconst attempt = (fn) => {\n  try {\n    fn();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(() => setVoxel(w, id, [1.2, 0], true));\nattempt(() => setVoxel(w, id, [2 ** 31, 0], true));\nattempt(() => setVoxel(w, id, [3, 0], 1));\nattempt(() => setVoxel(w, gone, [5, 5], true));\nconsole.log(checksum(w) === saved);",
+      "output": "RangeError: voxel indices must be signed 32-bit integers\nRangeError: voxel indices must be signed 32-bit integers\nTypeError: filled must be boolean\nRangeError: voxel grid handle is not live in this world\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A cell that would overlap a coupled grid is rejected atomically: `coupled voxel grids must not overlap` for lattice links, `linked voxel surfaces must not overlap` for surface links.",
+      "input": "const w = createWorld({ dims: 2 });\nconst left = addBody(w, { type: 'static', position: [0, 0] });\nconst right = addBody(w, { type: 'static', position: [1, 0] });\nconst a = addVoxelGrid(w, left, [[0, 0]], [1, 1]);\nconst b = addVoxelGrid(w, right, [[0, 0]], [1, 1]);\ncombineVoxelStates(w, a, b);\nconst c = addVoxelGrid(w, left, [[0, 0]], [1, 1], { origin: [0, 2] });\nconst d = addVoxelGrid(w, right, [[0, 0]], [1, 1], { origin: [0, 2] });\nlinkVoxelSurfaces(w, c, d);\nconst saved = checksum(w);\nconst attempt = (fn) => {\n  try {\n    fn();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(() => setVoxel(w, a, [1, 0], true));\nattempt(() => setVoxel(w, c, [1, 0], true));\nconsole.log(checksum(w) === saved);\nconsole.log(JSON.stringify([getVoxelColliders(w, a).length, getVoxelColliders(w, c).length, getVoxelColliders(w, d).length]));",
+      "output": "RangeError: coupled voxel grids must not overlap\nRangeError: linked voxel surfaces must not overlap\ntrue\n[1,1,1]",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`setVoxels`](setVoxels.md) for atomic multi-cell batches, [`addVoxelGrid`](addVoxelGrid.md) for creating grids, [`getVoxel`](getVoxel.md) and [`getVoxelGrid`](getVoxelGrid.md) for reading occupancy, [`getVoxelColliders`](getVoxelColliders.md) for the packed colliders, [`combineVoxelStates`](combineVoxelStates.md) and [`linkVoxelSurfaces`](linkVoxelSurfaces.md) for neighbor coupling, and [`setVoxelGridSettings`](setVoxelGridSettings.md) for shared settings.",
+  "seeAlso": ["setVoxels", "addVoxelGrid", "getVoxel", "getVoxelGrid", "getVoxelColliders", "combineVoxelStates", "linkVoxelSurfaces", "setVoxelGridSettings", "removeVoxelGrid"]
+}

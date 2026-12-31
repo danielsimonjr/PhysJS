@@ -1,0 +1,88 @@
+{
+  "usage": "sampleShapeMotion(m, fraction)",
+  "definition": "`sampleShapeMotion(m, fraction)` evaluates the world position in metres and orientation of a `ShapeMotion` at a normalized fraction of the full supplied motion, along the same rigid or curved path that [`timeOfImpact`](timeOfImpact.md) sweeps.",
+  "details": [
+    "`fraction` is a normalized sweep parameter in [0, 1]: 0 is the supplied pose and 1 is the final pose, matching the `fraction` reported by [`timeOfImpact`](timeOfImpact.md). A non-finite, negative or out-of-range fraction is rejected with `RangeError` before any other validation, so a shared simple cache is never read or written by a bad call.",
+    "Returns `{ position, rotation }`: `position` is the world position of the shape origin in metres and keeps 2 components for a 2-D shape and 3 for a 3-D shape; `rotation` is `[angle]` in radians about +z in 2-D, wrapped to (-π, π], or a normalized `[w, x, y, z]` quaternion in 3-D.",
+    "The constant-rate channel follows `displacement` (pivot travel in metres) and `angularDisplacement` (total world rotation over the interval: `[angle]` in 2-D, axis-times-angle in 3 components and radians in 3-D), integrated at constant spin rate about `pivot`, which defaults to the shape origin. Rotations use quaternion exponentials, so a ball orbiting an offset `pivot` follows the exact arc.",
+    "`endRotation` replaces `angularDisplacement` with an absolute final orientation blended by normalized linear interpolation, so intermediate orientations follow the shortest turn on the interpolation arc. `endRotation` and `angularDisplacement` are mutually exclusive and throw `RangeError`, even when `angularDisplacement` is `[0]`.",
+    "`tangents` bends the linear or angular channel with cubic Hermite endpoint derivatives per unit fraction; `trajectory` adds prescribed offsets from a [`MotionProfile`](MotionProfile.md) or abrupt changes through `linearWaypoints`/`angularWaypoints`. `trajectory` or `tangents` combined with `endRotation` throws `RangeError`.",
+    "A centred `circle` or `sphere` does not rotate geometrically, but its frame does: the returned `rotation` still reflects the full spin, while `position` stays at the centre.",
+    "The result is shaped like the pose fields of a `ShapePose`, so `{ shape, ...sampleShapeMotion(m, fraction) }` feeds directly into [`shapeDistance`](shapeDistance.md), [`shapeContact`](shapeContact.md) or another sweep, which is how an impact fraction is converted back into a placed pair."
+  ],
+  "exampleImports": "import { sampleShapeMotion, shapeDistance, timeOfImpact } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A half and the full travel of a constant linear displacement.",
+      "input": "const m = { shape: { type: 'circle', radius: 0.5 }, position: [0, 0], displacement: [2, 0] };\nconsole.log(JSON.stringify(sampleShapeMotion(m, 0.5)));\nconsole.log(JSON.stringify(sampleShapeMotion(m, 1)));",
+      "output": "{\"position\":[1,0],\"rotation\":[0]}\n{\"position\":[2,0],\"rotation\":[0]}",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "A quarter-turn distributed over the interval, sampled a quarter of the way in, gives an eighth-turn frame.",
+      "input": "const m = { shape: { type: 'circle', radius: 0.5 }, angularDisplacement: [Math.PI / 2] };\nconst s = sampleShapeMotion(m, 0.25);\nconsole.log(JSON.stringify(s.position));\nconsole.log(Number(s.rotation[0].toFixed(6)));",
+      "output": "[0,0]\n0.392699",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "With pivot [0, 0] the shape at [1, 0] orbits the origin and ends a quarter-turn later at [0, 1].",
+      "input": "const m = { shape: { type: 'circle', radius: 0.25 }, position: [1, 0], pivot: [0, 0], angularDisplacement: [Math.PI / 2] };\nconst r = (x) => Number(x.toFixed(6));\nconst s = sampleShapeMotion(m, 1);\nconsole.log(JSON.stringify(s.position.map(r)));",
+      "output": "[0,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "In 3-D the rotation comes back as a wxyz quaternion: a sphere spun 0.82 rad about +z, half way through.",
+      "input": "const m = { shape: { type: 'sphere', radius: 0.25 }, angularDisplacement: [0, 0, 0.82] };\nconst s = sampleShapeMotion(m, 0.5);\nconsole.log(JSON.stringify(s.position));\nconsole.log(JSON.stringify(s.rotation.map((x) => Number(x.toFixed(6)))));",
+      "output": "[0,0,0]\n[0.979061,0,0,0.203567]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A cubic Hermite translation path formed by displacement plus tangents, sampled at the peak of the arch.",
+      "input": "const m = { shape: { type: 'circle', radius: 0.25 }, displacement: [4, 0], tangents: { linear: [[4, 4], [4, -4]] } };\nconsole.log(JSON.stringify(sampleShapeMotion(m, 0.5).position));",
+      "output": "[2,1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "LinearWaypoints move the pivot on connected segments: positions stay continuous across the velocity jump at fraction 0.85.",
+      "input": "const m = {\n  shape: { type: 'circle', radius: 0.1 },\n  trajectory: {\n    linearWaypoints: [\n      { fraction: 0.2, offset: [-2, 0] },\n      { fraction: 0.7, offset: [-2, 0] },\n      { fraction: 0.85, offset: [1, 0] },\n      { fraction: 1, offset: [-2, 0] }\n    ]\n  }\n};\nconsole.log(JSON.stringify(sampleShapeMotion(m, 0.85).position));\nconsole.log(JSON.stringify(sampleShapeMotion(m, 1).position));",
+      "output": "[1,0]\n[-2,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The sampled pose at a timeOfImpact fraction is exactly the touching pair, verified by shapeDistance.",
+      "input": "const ball = { type: 'circle', radius: 0.5 };\nconst a = { shape: ball, position: [0, 0], displacement: [2, 0] };\nconst b = { shape: ball, position: [2.5, 0] };\nconst hit = timeOfImpact(a, b);\nconsole.log(Number(hit.fraction.toFixed(6)));\nconst pose = sampleShapeMotion(a, hit.fraction);\nconsole.log(JSON.stringify(pose.position.map((x) => Number(x.toFixed(6)))));\nconsole.log(Number(shapeDistance({ shape: ball, ...pose }, b).distance.toFixed(6)));",
+      "output": "0.75\n[1.5,0]\n0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "endRotation supplies an absolute final orientation and the midpoint follows the interpolated arc.",
+      "input": "const rotor = { shape: { type: 'rectangle', halfExtents: [1, 0.2] }, endRotation: [Math.PI / 2] };\nconsole.log(Number(sampleShapeMotion(rotor, 0.5).rotation[0].toFixed(6)));\nconsole.log(Number(sampleShapeMotion(rotor, 1).rotation[0].toFixed(6)));",
+      "output": "0.785398\n1.570796",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A 2-D rotation wraps into (-π, π]: a three-quarter-turn lands at -π/2.",
+      "input": "const m = { shape: { type: 'circle', radius: 0.25 }, angularDisplacement: [(3 * Math.PI) / 2] };\nconst end = sampleShapeMotion(m, 1);\nconsole.log(Number(end.rotation[0].toFixed(6)));",
+      "output": "-1.570796",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Exclusive motion channels and out-of-range fractions all throw RangeError before any solve runs.",
+      "input": "const circle = { type: 'circle', radius: 0.5 };\nconst attempt = (m, f) => {\n  try {\n    sampleShapeMotion(m, f);\n  } catch (e) {\n    console.log(e.name);\n  }\n};\nattempt({ shape: circle, endRotation: [Math.PI], angularDisplacement: [Math.PI / 2] }, 0.5);\nattempt({ shape: circle, endRotation: [-Math.PI], angularDisplacement: [0] }, 0);\nattempt({ shape: circle, displacement: [2, 0], tangents: { linear: [[4, 0], [4, 0]] }, endRotation: [0] }, 0.5);\nattempt({ shape: circle }, 1.01);\nattempt({ shape: circle }, NaN);",
+      "output": "RangeError\nRangeError\nRangeError\nRangeError\nRangeError",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`timeOfImpact`](timeOfImpact.md) for the sweep that defines the same fraction parametrization, [`castShapePair`](castShapePair.md) for a fixed-orientation velocity sweep in seconds, [`shapeDistance`](shapeDistance.md) for the distance query to feed a sampled pose into, and [`MotionTrajectory`](MotionTrajectory.md) and [`MotionTangents`](MotionTangents.md) for the curved-path channels.",
+  "seeAlso": ["timeOfImpact", "castShapePair", "shapeDistance", "MotionTrajectory", "MotionTangents"]
+}

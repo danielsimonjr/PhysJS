@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/world.ts:18`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/core/src/types/world.ts#L18)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/world.ts:18`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/core/src/types/world.ts#L18)
 
 **Usage**
 
@@ -39,7 +39,7 @@ interface WorldOptions
 <a id="member-integrator"></a>
 - `integrator?: "semi-implicit-euler" | "angular-momentum" | "gyroscopic-euler"` — Integrator name. Defaults to `WORLD_DEFAULTS.integrator`.
 <a id="member-solver"></a>
-- `solver?: Partial<NonNullable<SolverDefaults & { readonly contactStiffness?: number; readonly contactDamping?: number; ... 6 more ...; readonly sleeping: boolean; }>>` — Overrides for this world's contact solver, joints and sleeping.
+- `solver?: Partial<NonNullable<SolverDefaults & { readonly contactStiffness?: number; readonly contactDamping?: number; readonly recycleContacts?: boolean; ... 5 more ...; readonly sleeping: boolean; }>>` — Overrides for this world's contact solver, joints and sleeping.
 <a id="member-initialbodycapacity"></a>
 - `initialBodyCapacity?: number` — Bodies the store holds before it first grows. A positive integer.
 
@@ -52,6 +52,6 @@ interface WorldOptions
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/world.ts#L18`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/core/src/types/world.ts#L18)
+- Source [`core/src/types/world.ts#L18`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/core/src/types/world.ts#L18)
 
 <!-- END GENERATED -->

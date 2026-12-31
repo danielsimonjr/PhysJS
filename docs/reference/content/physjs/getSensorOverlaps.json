@@ -1,0 +1,74 @@
+{
+  "usage": "getSensorOverlaps(world, sensor)",
+  "definition": "`getSensorOverlaps(world, sensor)` lists the visitors (live colliders) a sensor collider was overlapping in the last detection pass, as collider handles.",
+  "details": [
+    "The listing reads the `sensor:`-keyed pairs written into `world.solver.touching` by the last detection pass and returns the other endpoint of each pair as a `ColliderHandle`. No detection re-runs: a `setPosition` teleport since the pass changes nothing until the next `step`, so results can be stale between steps.",
+    "The pair map only records manifolds that survived the step's application filters. A pair rejected by the step's `filter` hook or by a `filterIntersectionPair` hook is never recorded, so it never appears; the listing respects the filter used at the last `step` without re-running it.",
+    "Sensor pairs are flagged when either endpoint is a sensor. A pair where both colliders are sensors is one `sensor:` pair, and each endpoint lists the other as a visitor.",
+    "Both endpoints are retested for liveness on every read: a visitor or the sensor that was disabled (`setColliderEnabled`, or `setBodyEnabled` on its body) or removed (`removeCollider`, `removeBody`) drops from the listing at once, while the underlying pair map is only rewritten at the next `step`. Sleeping visitors stay listed. The listing is empty before the first `step` and after a `step` that separates the pair.",
+    "The handle is validated before any listing: an unknown or removed handle raises `RangeError: unknown collider <handle>`, and a live collider that is not flagged as a sensor raises `RangeError: expected a sensor collider` (also after converting it back with `setSensor(world, sensor, false)`). Converting a collider from solid to sensor re-classifies its old pairs only at the next `step`.",
+    "The result is a fresh array on every call: mutating it or reordering it leaves the world state untouched.",
+    "Use [`querySensorOverlaps`](querySensorOverlaps.md) to re-test the sensor at the current poses after a teleport or integration (supply the same step `filter` to reproduce application exclusions), and [`drainEvents`](drainEvents.md) for the `sensorBegin`/`sensorEnd` transitions. [`getColliderContacts`](getColliderContacts.md) and [`getBodyContacts`](getBodyContacts.md) omit sensor pairs by design."
+  ],
+  "exampleImports": "import { addBody, addCollider, createWorld, drainEvents, getSensorOverlaps, querySensorOverlaps, removeBody, setBodyEnabled, setColliderEnabled, setSensor, setPosition, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "List a static sensor's visitors: empty before the step, one visitor after it.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst probe = addCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1, sensor: true });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [0.9, 0] });\nconst part = addCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconsole.log(getSensorOverlaps(world, probe).length);\nstep(world, 0.01);\nconst visitors = getSensorOverlaps(world, probe);\nconsole.log(visitors.length);\nconsole.log(visitors[0] === part);",
+      "output": "0\n1\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "One step records every overlapping visitor, however many.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst probe = addCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1, sensor: true });\nconst left = addBody(world, { type: 'dynamic', mass: 1, position: [0.9, 0] });\nconst shoe = addCollider(world, left, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst right = addBody(world, { type: 'dynamic', mass: 1, position: [-0.9, 0] });\nconst sole = addCollider(world, right, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nconst visitors = getSensorOverlaps(world, probe);\nconsole.log(visitors.length);\nconsole.log(visitors.includes(shoe), visitors.includes(sole));",
+      "output": "2\ntrue true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A visitor rejected by the step filter is never recorded, so the listing of one sensor keeps it while the filtered sensor reports nothing.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst probe = addCollider(world, ground, { shape: { type: 'circle', radius: 0.1 }, density: 1, sensor: true });\nconst wall = addBody(world, { type: 'static' });\nconst same = addCollider(world, wall, { shape: { type: 'circle', radius: 0.1 }, density: 1, sensor: true, offset: [0.5, 0] });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [0, 0] });\nconst part = addCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst filter = (m) => m.colliderA !== same && m.colliderB !== same;\nstep(world, 0.01, { filter });\nconsole.log(getSensorOverlaps(world, probe).length);\nconsole.log(getSensorOverlaps(world, same).length);\nfor (const e of drainEvents(world)) console.log(e.type);",
+      "output": "1\n0\nsensorBegin",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Liveness is retested per read: disabling and removing the visitor, or disabling its body, drops it without a step.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst probe = addCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1, sensor: true });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [0.9, 0] });\nconst part = addCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nconsole.log(getSensorOverlaps(world, probe).length);\nsetColliderEnabled(world, part, false);\nconsole.log(getSensorOverlaps(world, probe).length);\nsetColliderEnabled(world, part, true);\nconsole.log(getSensorOverlaps(world, probe).length);\nsetBodyEnabled(world, mover, false);\nconsole.log(getSensorOverlaps(world, probe).length);\nremoveBody(world, mover);\nconsole.log(getSensorOverlaps(world, probe).length);",
+      "output": "1\n0\n1\n0\n0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The listing is a view of the last pass: querySensorOverlaps re-tests the teleport at once, and the next step retires the stale pair.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst probe = addCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1, sensor: true });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [0.9, 0] });\nconst part = addCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nconsole.log(getSensorOverlaps(world, probe).length);\nsetPosition(world, mover, [4, 0]);\nconsole.log(getSensorOverlaps(world, probe).length);\nconsole.log(querySensorOverlaps(world, probe).length);\nstep(world, 0.01);\nconsole.log(getSensorOverlaps(world, probe).length);",
+      "output": "1\n1\n0\n0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The pair transitions drainEvents queues are the begin and end of the same listing.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst probe = addCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1, sensor: true });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [0.9, 0] });\nconst part = addCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nfor (const e of drainEvents(world)) console.log(e.type);\nsetPosition(world, mover, [4, 0]);\nstep(world, 0.01);\nfor (const e of drainEvents(world)) console.log(e.type);",
+      "output": "sensorBegin\nsensorEnd",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An unknown handle and a non-sensor collider are both rejected before any listing.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\ntry {\n  getSensorOverlaps(world, 1);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nconst ground = addBody(world, { type: 'static' });\nconst solid = addCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\ntry {\n  getSensorOverlaps(world, solid);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: unknown collider 1\nRangeError: expected a sensor collider",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A disabled sensor's listing is empty (no error), and converting the sensor back to solid makes every later call raise.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst probe = addCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1, sensor: true });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [0.9, 0] });\nconst part = addCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nconsole.log(getSensorOverlaps(world, probe).length);\nsetBodyEnabled(world, ground, false);\nconsole.log(getSensorOverlaps(world, probe).length);\nsetBodyEnabled(world, ground, true);\nsetSensor(world, probe, false);\ntry {\n  getSensorOverlaps(world, probe);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "1\n0\nRangeError: expected a sensor collider",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`querySensorOverlaps`](querySensorOverlaps.md) for re-testing the sensor at current poses, [`drainEvents`](drainEvents.md) for `sensorBegin`/`sensorEnd` transitions, and [`getColliderContacts`](getColliderContacts.md) and [`getBodyContacts`](getBodyContacts.md) for the non-sensor pairs this listing never includes.",
+  "seeAlso": ["querySensorOverlaps", "drainEvents", "getColliderContacts", "getBodyContacts", "setSensor"]
+}

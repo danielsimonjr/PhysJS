@@ -1,0 +1,73 @@
+{
+  "usage": "heightfield(heights, options?)",
+  "definition": "`heightfield(heights, options?)` triangulates a rectangular row-major height grid into zero-thickness `triangle` collider descriptors: two per grid cell, ready for `addColliders` or a scenario asset.",
+  "details": [
+    "`heights` lists rows from z = 0 upward: `heights[z][x]` is the height in metres above `origin` at column `x`, row `z`. The vertex at `(x, z)` is `[origin[0] + x * spacing[0], origin[1] + heights[z][x], origin[2] + z * spacing[1]]` in body coordinates, so columns run along +x, rows along +z and heights displace along +y. Rows and individual heights are accepted as plain arrays or typed arrays; every number must be finite.",
+    "The grid needs at least 2 rows of at least 2 heights, and every row is read against the length of `heights[0]` (a longer trailing row throws). An `r`-row by `c`-column grid produces `2 * (r - 1) * (c - 1)` descriptors (minimum 2), wound `(i - c - 1, i - 1, i)` then `(i - c - 1, i, i - c)` per cell, so on a flat plane both windings give a +y normal.",
+    "Each descriptor stores its triangle centred on the face centroid: `shape.vertices` are relative to `offset` (the vertex mean in body coordinates), with `density: 1` and `contributesMass: false`, so a heightfield never changes its body's mass or inertia.",
+    "`options` besides `origin` and `spacing` form a `SurfaceOptions` object copied onto every face: Coulomb friction, restitution, contact combine rules, rolling/spinning resistance, `contactSkin`, `sensor` and `enabled` flags, contact-event thresholds, collision groups and hooks, and collider-local `surfaceVelocity` (m/s). `origin` defaults to `[0, 0, 0]` and `spacing` to `[1, 1]`.",
+    "Errors, in check order: a wrong-length or non-finite `origin` throws naming `origin` (a `TypeError` for shape, a `RangeError` for a value), a non-finite or non-positive `spacing` component throws `spacing[k] must be ...` with `RangeError`, and then the grid check throws `RangeError: expected a rectangular grid at least 2 by 2` for a non-array, too-small or point-valued `heights`. A ragged or wrong-length row throws naming the row (`heights[z]`), and a non-finite height throws `heights[z][x] must be a finite number; got ...`.",
+    "Internally the call is a plain `triangleMesh` build over the generated vertices and indices, so every face behaves exactly like one attached through an indexed triangle mesh: two-sided, and with no vertex welding across faces. Companion pieces: `chain2d` (the 2-D builder of the same module) and `setTerrainGeometry` (regenerate live terrain faces in place after attach)."
+  ],
+  "exampleImports": "import { heightfield, triangleMesh, addColliders, addBody, createWorld, raycast } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A 2x2 grid of heights yields two triangle descriptors, each stored centred on its face centroid.",
+      "input": "const parts = heightfield([[0, 3], [3, 0]], { spacing: [3, 3] });\nconsole.log(parts.length);\nconsole.log(JSON.stringify(parts[0]));\nconsole.log(JSON.stringify(parts[1]));",
+      "output": "2\n{\"shape\":{\"type\":\"triangle\",\"vertices\":[[-1,-1,-2],[-1,2,1],[2,-1,1]]},\"offset\":[1,1,2],\"density\":1,\"contributesMass\":false}\n{\"shape\":{\"type\":\"triangle\",\"vertices\":[[-2,-1,-1],[1,-1,2],[1,2,-1]]},\"offset\":[2,1,1],\"density\":1,\"contributesMass\":false}",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "`origin` and `spacing` place the vertices, and a surface option such as `friction` is copied onto every face; mass contribution stays off.",
+      "input": "const parts = heightfield([[0, 3], [0, 3]], { origin: [1, 7, -2], spacing: [3, 3], friction: 0.3 });\nconsole.log(parts.length);\nconsole.log(JSON.stringify([parts[0].friction, parts[0].density, parts[0].contributesMass === false]));\nconsole.log(JSON.stringify(parts.map((p) => p.offset)));",
+      "output": "2\n[0.3,1,true]\n[[2,8,0],[3,9,-1]]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The face count follows the cell count: `2 * (r - 1) * (c - 1)` descriptors for an r-by-c grid.",
+      "input": "const twoByThree = heightfield([[0, 0, 0], [0, 0, 0]]);\nconst fourByFour = heightfield([[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);\nconsole.log(JSON.stringify([twoByThree.length, fourByFour.length]));",
+      "output": "[4,18]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "`heightfield` is a `triangleMesh` build over the generated vertices and index triples: the two calls produce identical descriptors.",
+      "input": "const vertices = [[0, 0, 0], [1, 1, 0], [0, 1, 1], [1, 0, 1]];\nconst grid = heightfield([[0, 1], [1, 0]]);\nconst soup = triangleMesh(vertices, [0, 2, 3, 0, 3, 1]);\nconsole.log(JSON.stringify(grid) === JSON.stringify(soup));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "On a flat 2-by-3 grid, all four triangles (two per cell) are wound so their normals point along +y.",
+      "input": "const faces = heightfield([[0, 0, 0], [0, 0, 0]]);\nconst normals = faces.map(({ shape }) => {\n  const [a, b, c] = shape.vertices;\n  const [ux, uy, uz] = b.map((x, k) => x - a[k]);\n  const [vx, vy, vz] = c.map((x, k) => x - a[k]);\n  const m = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];\n  return m.map((x) => Math.round(x * 1e9) / 1e9);\n});\nconsole.log(JSON.stringify(normals));",
+      "output": "[[0,1,0],[0,1,0],[0,1,0],[0,1,0]]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Attached as a static body's colliders, the surface raycasts like the mesh it came from: a slope of 2 up over 1 reflects with the 2/sqrt(5) normal.",
+      "input": "const world = createWorld({ dims: 3 });\nconst faces = heightfield([[0, 1, 2], [0, 1, 2]], { origin: [-2, 1, -1], spacing: [2, 2], friction: 0.4 });\nconst handles = addColliders(world, addBody(world, { type: 'static' }), faces);\nconst hit = raycast(world, [1, 4, 0.25], [0, -1, 0]);\nconst n = hit.normal.map((x) => Math.round(x * Math.sqrt(5) * 1e9) / 1e9);\nconsole.log(JSON.stringify([hit.collider === handles[2], hit.distance, n]));",
+      "output": "[true,1.5,[-1,2,0]]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`origin` and `spacing` are checked first: wrong values reject with messages naming the option field and index.",
+      "input": "const attempt = (heights, options) => {\n  try {\n    heightfield(heights, options);\n    console.log('accepted');\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt([[0, 0], [0, 0]], { spacing: [1, -1] });\nattempt([[0, 0], [0, 0]], { origin: [0, Infinity, 0] });",
+      "output": "RangeError: spacing[1] must be a finite number > 0; got -1\nRangeError: origin[1] must be a finite number; got Infinity",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The grid itself must be rectangular and at least 2 by 2, with finite heights: every shape problem rejects before any face is built.",
+      "input": "const attempt = (heights) => {\n  try {\n    heightfield(heights);\n    console.log('accepted');\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt([[0, 0], [0]]);\nattempt([0, 0]);\nattempt([[0, 0]]);\nattempt([[0, NaN], [0, 0]]);",
+      "output": "TypeError: heights[1] must be an array of 2 numbers; got [0]\nRangeError: expected a rectangular grid at least 2 by 2\nRangeError: expected a rectangular grid at least 2 by 2\nRangeError: heights[0][1] must be a finite number; got NaN",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`chain2d`](chain2d.md) for the 2-D polyline builder of the same module and [`addTriangleMesh`](addTriangleMesh.md) to attach an indexed triangle soup and keep its connectivity for vertex edits.",
+  "seeAlso": ["chain2d", "addTriangleMesh"]
+}

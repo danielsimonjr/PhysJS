@@ -1,0 +1,65 @@
+{
+  "usage": "getBodySolverOptions(world, body)",
+  "definition": "`getBodySolverOptions(world, body)` returns the fully resolved per-body solver options for the body that `body` names as a fresh `Required<BodySolverOptions>` copy; a body without stored overrides reports group zero, `moving` motion, no extra sweeps, no CCD and the world's sleep thresholds.",
+  "details": [
+    "All ten options come back with defaults filled in: `dominanceGroup: 0`, `dominanceMotion: 'moving'`, `additionalPgsIterations: 0`, `additionalSolverIterations: 0`, `ccdEnabled: false`, `softCcdPrediction: 0` (m), `canSleep: true`, plus the per-body rest thresholds `sleepLinearSpeed` (m/s), `sleepAngularSpeed` (rad/s) and `sleepTime` (s).",
+    "The sleep thresholds are read from the world's solver settings, so a world created with `solver: { sleepLinearSpeed: 0.2 }` reports `0.2` for its bodies (0.05 / 0.05 / 0.5 m/s, rad/s, s otherwise). Per-body overrides from `setBodySolverOptions`, stored in `world.solver.bodyOptions`, merge on top of that baseline.",
+    "The return value is a new plain-object copy on every call. Mutating it changes nothing in the world: the write path is `setBodySolverOptions`, which also deletes the stored override again when every value is set back to the resolved baseline.",
+    "Reading needs only a live handle and has no body-type restriction, so static and kinematic bodies can be read while `setBodySolverOptions` rejects them. The handle is checked first: a stale handle from a removed body, or a handle from a different world, throws `RangeError` before any other work.",
+    "Related: `setBodySolverOptions` (write path), `isSleeping` (governed by the sleep thresholds), `step` (applies `additionalPgsIterations` and the island-wide iteration requests)."
+  ],
+  "exampleImports": "import { addBody, createWorld, getBodySolverOptions, removeBody, setBodySolverOptions } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A body without overrides reports the resolved defaults.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconsole.log(JSON.stringify(getBodySolverOptions(world, body)));",
+      "output": "{\"dominanceGroup\":0,\"dominanceMotion\":\"moving\",\"additionalPgsIterations\":0,\"additionalSolverIterations\":0,\"ccdEnabled\":false,\"softCcdPrediction\":0,\"canSleep\":true,\"sleepLinearSpeed\":0.05,\"sleepAngularSpeed\":0.05,\"sleepTime\":0.5}",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Read back a body that has overrides: set values merge, unspecified fields keep their defaults.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetBodySolverOptions(world, body, { dominanceGroup: 3, additionalPgsIterations: 2 });\nconst options = getBodySolverOptions(world, body);\nconsole.log(JSON.stringify({ group: options.dominanceGroup, extra: options.additionalPgsIterations, ccd: options.ccdEnabled, sleep: options.sleepTime }));",
+      "output": "{\"group\":3,\"extra\":2,\"ccd\":false,\"sleep\":0.5}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The sleep thresholds come from the world's solver settings, in m/s, rad/s and seconds.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0], solver: { sleepLinearSpeed: 0.2 } });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst options = getBodySolverOptions(world, body);\nconsole.log(JSON.stringify({ sleepLinearSpeed: options.sleepLinearSpeed, sleepAngularSpeed: options.sleepAngularSpeed, canSleep: options.canSleep }));",
+      "output": "{\"sleepLinearSpeed\":0.2,\"sleepAngularSpeed\":0.05,\"canSleep\":true}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Reading a body has no type restriction, so static and kinematic bodies report their own resolved options too.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'kinematic-velocity', linearVelocity: [1, 0] });\nconst d = addBody(world, { type: 'dynamic', mass: 1 });\nconsole.log(JSON.stringify([\n  getBodySolverOptions(world, a).dominanceGroup,\n  getBodySolverOptions(world, b).canSleep,\n  getBodySolverOptions(world, d).dominanceMotion,\n]));",
+      "output": "[0,true,\"moving\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Every call returns a fresh copy: mutating the copy or re-reading never leaks into the world, and `setBodySolverOptions` is the write path.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst a = getBodySolverOptions(world, body);\nconst b = getBodySolverOptions(world, body);\nconsole.log(a !== b, JSON.stringify(a) === JSON.stringify(b));\nsetBodySolverOptions(world, body, { dominanceGroup: 9 });\nconsole.log(getBodySolverOptions(world, body).dominanceGroup);\nconsole.log(a.dominanceGroup);",
+      "output": "true true\n9\n0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Setting every value back to the resolved baseline drops the stored override, and reads keep reporting resolved defaults.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nsetBodySolverOptions(world, body, { dominanceGroup: 9 });\nconsole.log(world.solver.bodyOptions.size);\nsetBodySolverOptions(world, body, { dominanceGroup: 0 });\nconsole.log(world.solver.bodyOptions.size);\nconsole.log(getBodySolverOptions(world, body).dominanceGroup);",
+      "output": "1\n0\n0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle from a different world and a stale handle from a removed body both throw before any other work.",
+      "input": "const first = createWorld({ dims: 2, gravity: [0, 0] });\nconst second = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(first, { type: 'dynamic', mass: 1 });\nconst attempt = (world, handle) => {\n  try {\n    getBodySolverOptions(world, handle);\n    return 'ok';\n  } catch (e) {\n    return e.name;\n  }\n};\nconsole.log(attempt(second, body));\nremoveBody(first, body);\nconsole.log(attempt(first, body));",
+      "output": "RangeError\nRangeError",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`setBodySolverOptions`](setBodySolverOptions.md) for the write path and its validation rules, [`isSleeping`](isSleeping.md) for the sleep thresholds in action, and [`step`](step.md) for when the resolved sweeps and iteration requests run.",
+  "seeAlso": ["setBodySolverOptions", "isSleeping", "step"]
+}

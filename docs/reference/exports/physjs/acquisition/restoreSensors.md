@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/acquisition.ts:522`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/acquisition.ts#L522)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/acquisition.ts:522`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/acquisition.ts#L522)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function restoreSensors(world: World, data: ArrayBuffer | Uint8Array): SensorMan
 - [Public API index](../../../API.md)
 - [Acquisition category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/acquisition.ts#L522`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/functions/src/acquisition.ts#L522)
+- Source [`functions/src/acquisition.ts#L522`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/functions/src/acquisition.ts#L522)
 
 <!-- END GENERATED -->

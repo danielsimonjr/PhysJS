@@ -1,0 +1,66 @@
+{
+  "usage": "getVoxelColliders(world, id)",
+  "definition": "`getVoxelColliders(world, id)` lists the packed collider handles of the live voxel grid `id` in packing order as an independent array copy; any id that is not a live grid in this world throws.",
+  "details": [
+    "The return value is a fresh array copied from the grid record, so mutating the result never changes the grid. Each element is a `ColliderHandle` for one packed rectangle (2-D) or box (3-D) solid whose material and interaction settings are the grid's shared `VoxelSettings`.",
+    "The list follows the packing order: packed boxes are discovered from the lowest remaining occupied cell in sorted canonical cell order (x, then y, then z), so the handles ascend together with their boxes' lower corners regardless of the order the occupancy rows were given in.",
+    "The list is live state, not history. `setVoxel` and `setVoxels` repack the occupancy: a surviving box keeps its collider handle when its lower corner stays on the same cell, and every box lost or moved is removed while each new box mints a fresh handle from the collider counter. Removed handles are not reused, so an occupancy edit can change both the length and the element identities of the list.",
+    "An empty grid registers no colliders, and a grid emptied by edits lists none, so the empty array is a legal answer.",
+    "`RangeError: voxel grid handle is not live in this world` is thrown for any id the grid store does not hold: a handle from a different world, a grid removed with `removeVoxelGrid`, or a grid whose body was removed. Handle numbers live in per-kind stores, so a body handle is also rejected.",
+    "Companions: `addVoxelGrid` attaches grids and `setVoxel` / `setVoxels` edit them, `getParentVoxelGrid` maps a listed handle back to its grid, `getVoxelGrid` and `getBodyVoxelGrids` give the surrounding queries, and `removeVoxelGrid` removes the whole grid with its colliders."
+  ],
+  "exampleImports": "import { addBody, addVoxelGrid, createWorld, getCollider, getParentVoxelGrid, getVoxelColliders, removeVoxelGrid, setVoxels } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "List the colliders of a 3-D grid: duplicate cells collapse and adjacent cells pack into one box, and each listed handle maps back to its grid.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst g = addVoxelGrid(w, body, [[0, 0, 0], [1, 0, 0], [1, 0, 0]], [1, 1, 1]);\nconst cs = getVoxelColliders(w, g);\nconsole.log(JSON.stringify([g, cs, getParentVoxelGrid(w, cs[0])]));",
+      "output": "[1,[1],1]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Two rectangles pack in cell order: the isolated cell packs alone while the adjacent pair merges; each listed handle fetches the packed geometry.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst g = addVoxelGrid(w, body, [[0, 0], [2, 0], [3, 0]], [1, 1]);\nconst cs = getVoxelColliders(w, g);\nconst box = getCollider(w, cs[1]);\nconsole.log(JSON.stringify([cs, box.shape.type, [...box.shape.halfExtents], [...box.offset.slice(0, 2)]]));",
+      "output": "[[1,2],\"rectangle\",[1,0.5],[3,0.5]]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "An empty template grid lists no colliders, and the returned array is an independent copy: truncating it leaves the grid's list intact.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst empty = addVoxelGrid(w, body, [], [1, 1, 1]);\nconst g = addVoxelGrid(w, body, [[0, 0, 0]], [1, 1, 1]);\nconst cs = getVoxelColliders(w, g);\ncs.length = 0;\nconsole.log(JSON.stringify([getVoxelColliders(w, empty), getVoxelColliders(w, g), cs.length]));",
+      "output": "[[],[1],0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The list stays a query of live packed state: it grows and keeps identities while a box survives an edit that only extends it.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst g = addVoxelGrid(w, body, [[0, 0], [1, 0]], [1, 1]);\nsetVoxels(w, g, [{ cell: [2, 0], filled: true }]);\nconsole.log(JSON.stringify(getVoxelColliders(w, g)));",
+      "output": "[1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Survivor identity across repacks: a box keeps its handle when its lower corner is unchanged, and a moved box mints the next fresh handle.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst g = addVoxelGrid(w, body, [[0, 0], [1, 0], [3, 0]], [1, 1]);\nconst before = getVoxelColliders(w, g);\nsetVoxels(w, g, [{ cell: [2, 0], filled: true }]);\nconst afterMerge = getVoxelColliders(w, g);\nsetVoxels(w, g, [{ cell: [0, 0], filled: false }]);\nconst afterMove = getVoxelColliders(w, g);\nconsole.log(JSON.stringify([before, afterMerge, afterMove]));",
+      "output": "[[1,2],[1],[3]]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Rows are sorted before packing, so the handle order follows the boxes' lower corners even for unordered input.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst g = addVoxelGrid(w, body, [[3, 0], [1, 0]], [1, 1]);\nconst cs = getVoxelColliders(w, g);\nconsole.log(JSON.stringify([...cs, ...cs.map((h) => getCollider(w, h).offset[0])]));",
+      "output": "[1,2,1.5,3.5]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The id must name a live grid in the queried world: a foreign world's handle, a removed grid and a body handle all throw; the throw leaves the world unchanged.",
+      "input": "const w = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(w, { type: 'static' });\nconst g = addVoxelGrid(w, body, [[0, 0]], [1, 1]);\nconst other = createWorld({ dims: 2, gravity: [0, 0] });\nconst attempt = (fn) => {\n  try {\n    fn();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(() => getVoxelColliders(other, g));\nattempt(() => getVoxelColliders(w, body));\nremoveVoxelGrid(w, g);\nattempt(() => getVoxelColliders(w, g));",
+      "output": "RangeError: voxel grid handle is not live in this world\nRangeError: voxel grid handle is not live in this world\nRangeError: voxel grid handle is not live in this world",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`addVoxelGrid`](addVoxelGrid.md) for attaching grids, [`setVoxels`](setVoxels.md) for the occupancy edits that repack this list, [`getParentVoxelGrid`](getParentVoxelGrid.md) for the handle-to-grid round trip, [`getVoxelGrid`](getVoxelGrid.md) and [`getVoxel`](getVoxel.md) for occupancy queries, [`getBodyVoxelGrids`](getBodyVoxelGrids.md) for a body's grids, and [`removeVoxelGrid`](removeVoxelGrid.md) for removal.",
+  "seeAlso": ["addVoxelGrid", "setVoxels", "setVoxel", "getParentVoxelGrid", "getVoxelGrid", "getVoxel", "getBodyVoxelGrids", "removeVoxelGrid"]
+}

@@ -1,0 +1,73 @@
+{
+  "usage": "bodyHandles(world)",
+  "definition": "`bodyHandles(world)` returns one handle for every live body in the world, in slot order, as a fresh array. Paused bodies stay listed; removed bodies drop out and their handles can never come back.",
+  "details": [
+    "A handle packs one body slot index and the slot's generation counter into the safe integer `generation * 2^24 + slot`. A fresh world has generation 0 for every slot, so the first bodies list as 0, 1, 2, ... and one world holds at most 2^24 bodies.",
+    "The list covers every live allocation of any type: static, kinematic and dynamic. A paused body (created with `enabled: false` or paused with `setBodyEnabled`) keeps its slot and stays listed even though `step` skips it.",
+    "Released slots are skipped. `removeBody` clears the slot's alive flag and bumps its generation, so the removed handle vanishes from the list and stops resolving in every function that takes a handle (`RangeError: body handle N is stale or not from this world`).",
+    "Freed slots are reused last-in first-out. A body added into a reused slot keeps the slot's position in the list but carries a new generation-tagged handle, so the list order is ascending slot index, not strict creation order after removals.",
+    "Each call scans slots 0 up to the high-water mark `world.bodies.size` and allocates a new array, so the result is a snapshot, never a live view, and comparing two calls with `===` gives false.",
+    "Related: `bodyCount` returns `bodyHandles(world).length` without allocating the list; `hasBody` tests one handle; `explode` and the per-step move-event report scan this list internally."
+  ],
+  "exampleImports": "import { addBody, bodyCount, bodyHandles, createWorld, getLinearVelocity, hasBody, isBodyEnabled, removeBody, setBodyEnabled, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "List the handles of three bodies of different types in a new world.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddBody(world, { type: 'static' });\naddBody(world, { type: 'dynamic', mass: 1 });\naddBody(world, { type: 'kinematic-velocity', linearVelocity: [1, 0] });\nconsole.log(JSON.stringify(bodyHandles(world)));",
+      "output": "[0,1,2]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "The list length matches bodyCount and the store's live count.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nfor (let i = 0; i < 4; i++) addBody(world, { type: 'dynamic', mass: 1 });\nconsole.log(JSON.stringify([bodyHandles(world).length, bodyCount(world), world.bodies.live]));",
+      "output": "[4,4,4]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Handles stay valid across steps, and each call returns a fresh snapshot array.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nconst b = addBody(world, { type: 'static' });\nstep(world, 0.1);\nconsole.log(JSON.stringify([a, b, bodyHandles(world), bodyHandles(world) === bodyHandles(world)]));",
+      "output": "[0,1,[0,1],false]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A paused body keeps its slot and stays listed even though step skips it.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst paused = addBody(world, { type: 'dynamic', mass: 1 });\nsetBodyEnabled(world, paused, false);\nconsole.log(JSON.stringify([bodyHandles(world).length, isBodyEnabled(world, paused)]));",
+      "output": "[1,false]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A handle is generation * 2^24 + slot: a body added into a freed slot keeps the slot's position but gets a new generation-tagged handle.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\naddBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, a);\nconst b = addBody(world, { type: 'static' });\nconsole.log(JSON.stringify(bodyHandles(world)));\nconsole.log(b === 2 ** 24 + 0);",
+      "output": "[16777216,1]\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Every handle the list holds resolves in hasBody; a removed handle holds in neither.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\naddBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, a);\nconsole.log(JSON.stringify(bodyHandles(world).every((h) => hasBody(world, h))));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A removed body drops out of the list and its handle goes stale.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, a);\nconsole.log(JSON.stringify(bodyHandles(world)));\ntry {\n  getLinearVelocity(world, a);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "[]\nRangeError: body handle 0 is stale or not from this world",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The list order is slot order, so a mid-slot removal leaves a gap rather than renumbering the later bodies.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddBody(world, { type: 'dynamic', mass: 1 });\nconst b = addBody(world, { type: 'dynamic', mass: 1 });\naddBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, b);\nconsole.log(JSON.stringify(bodyHandles(world)));",
+      "output": "[0,2]",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`bodyCount`](bodyCount.md) for the count without allocating a list, [`removeBody`](removeBody.md) for how handles go stale, [`hasBody`](hasBody.md) to test one handle, and [`addBody`](addBody.md) for which handles are minted.",
+  "seeAlso": ["bodyCount", "removeBody", "hasBody", "addBody"]
+}

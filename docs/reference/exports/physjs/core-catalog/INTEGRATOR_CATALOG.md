@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/integrators.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/core/src/catalog/integrators.ts#L25)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/integrators.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/core/src/catalog/integrators.ts#L25)
 
 **Usage**
 
@@ -39,6 +39,6 @@ const INTEGRATOR_CATALOG: readonly [{ readonly name: "semi-implicit-euler"; read
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/integrators.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/6777a9947d5e43c0ac5a3472b6969d5ecdbd027a/core/src/catalog/integrators.ts#L25)
+- Source [`core/src/catalog/integrators.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/567d7ae82127c2af9a483d49f5a3f315cb87b323/core/src/catalog/integrators.ts#L25)
 
 <!-- END GENERATED -->

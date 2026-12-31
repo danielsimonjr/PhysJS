@@ -1,0 +1,81 @@
+{
+  "usage": "decomposePolygon(vertices, options?)",
+  "definition": "`decomposePolygon(vertices, options?)` splits one simple polygon, given as consecutive coordinate rows, into convex `ColliderDescriptor` pieces in the source frame, optionally cutting around disjoint holes, with each piece centred on its own mass and ready for `addColliders`, `principalCompound` or a scenario asset.",
+  "details": [
+    "`vertices` takes `[x, y]` rows, a flat `number[]` of packed coordinates, or a packed typed array such as `Float64Array`. Consecutive vertices form the edges and the closing edge is implied; the closing vertex may be omitted or repeated. Fewer than three distinct vertices throws `RangeError('expected at least three polygon vertices')`; an odd-length flat list throws `RangeError('incomplete vertex coordinates')`; a non-finite coordinate throws `RangeError` naming the coordinate (for example `vertices[5] must be a finite number; got NaN`).",
+    "Winding does not matter: clockwise and counterclockwise loops produce the same convex pieces. Zero-length edges, overlapping collinear edges and self-intersections all throw `RangeError` (for example `polygon loops must not intersect or touch`, `overlapping polygon edges`, `degenerate polygon edge`).",
+    "`options.holes` is an array of additional vertex rings, each in either winding. Every hole must lie strictly inside the outer boundary and strictly outside every other hole, or the call throws `RangeError('holes must lie inside the outer loop and outside one another')`. Holes that intersect or touch another loop throw like bad boundaries. An option object must be a plain object; an array is a `TypeError`.",
+    "Options are the shared decomposition controls: `density` (positive number, default 1, spread into every part), `contributesMass`, `fixInternalEdges` (boolean; any other type is a `TypeError('fixInternalEdges must be boolean')`), `maxConvexHulls` (positive safe integer, default 4096; a partition that needs more pieces throws `RangeError('maxConvexHulls exceeded')` instead of overfilling a gap), the material fields `friction`, `rollingResistance`, `rollingFriction`, `spinningFriction`, `restitution`, and other collider keys such as `enabled`, `sensor`, `collisionGroups` or `solverGroups`. Any other key is a `TypeError` naming the field (`decomposition options has no field \"...\"`).",
+    "Each returned `ColliderDescriptor` carries the requested material fields plus a `shape` and a world-frame `offset` in the input coordinates. Aligned rectangular cells come back as `type: 'rectangle'` with `halfExtents`; every other piece comes back as `type: 'polygon'` with explicit `vertices` stored about that piece's own centroid, so `offset` carries the translation back into the source frame. The summed piece area must preserve the source area within a relative `1e-7`, or the call throws `RangeError('convex parts do not preserve source measure')`.",
+    "Work happens in a frame translated to the loop's bounding-box origin and scaled by its longest side, so large translated coordinates (around 1e7 and beyond) split without numerical loss, and the pieces pass `validateShape`.",
+    "`convexDecomposition` with `dims: 2` runs the same partition path when no nested shells are involved, and produces descriptors identical to `decomposePolygon` on the same geometry and options. Consume the returned parts through `principalCompound` (which recentres and reports the compound frame) plus `addColliders`, or `addColliders` directly on a body."
+  ],
+  "exampleImports": "import { addBody, addColliders, convexDecomposition, createWorld, decomposePolygon, getMass, pointQuery, principalCompound } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Split an L-shaped frame into its two convex rectangles.",
+      "input": "const L = [[0, 0], [3, 0], [3, 1], [1, 1], [1, 3], [0, 3]];\nconst parts = decomposePolygon(L);\nconsole.log(parts.length);\nconsole.log(JSON.stringify(parts.map((p) => p.shape.type)));",
+      "output": "2\n[\"rectangle\",\"rectangle\"]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Cut a panel with two holes: the parts rebuild one compound body whose total mass is the source area times the density.",
+      "input": "const outer = [[0, 0], [6, 0], [6, 4], [0, 4], [0, 0]];\nconst holes = [[[1, 1], [2, 1], [2, 3], [1, 3]], [[4, 1], [4, 3], [5, 3], [5, 1]]];\nconst parts = decomposePolygon(outer, { holes, density: 2, friction: 0.35 });\nconst w = createWorld({ dims: 2 });\nconst frame = principalCompound(w, parts);\nconst body = addBody(w, { type: 'dynamic', position: frame.position, rotation: frame.rotation });\naddColliders(w, body, frame.colliders);\nconsole.log(Math.abs(getMass(w, body) - 40) < 1e-9);\nconsole.log(Math.abs(frame.position[0] - 3) < 1e-9 && Math.abs(frame.position[1] - 2) < 1e-9);",
+      "output": "true\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Packed typed-array input with a repeated closing vertex and the opposite winding gives the same two rectangles.",
+      "input": "const parts = decomposePolygon(new Float64Array([0, 3, 1, 3, 1, 1, 3, 1, 3, 0, 0, 0]));\nconsole.log(parts.length + ' ' + parts.every((p) => p.shape.type === 'rectangle'));",
+      "output": "2 true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A convex input needs no cut and comes back as a single rectangle centred in the source frame.",
+      "input": "const parts = decomposePolygon([[0, 0], [2, 0], [2, 2], [0, 2]]);\nconsole.log(parts[0].shape.type, JSON.stringify(parts[0].shape.halfExtents), JSON.stringify(parts[0].offset));",
+      "output": "rectangle [1,1] [1,1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The routine runs the same 2-D partition path as convexDecomposition with dims: 2, so the descriptor lists agree exactly.",
+      "input": "const L = [[0, 0], [3, 0], [3, 1], [1, 1], [1, 3], [0, 3]];\nconst edges = L.flatMap((_, i) => [i, (i + 1) % L.length]);\nconst a = convexDecomposition(L, edges, { dims: 2, density: 2, friction: 0.35 });\nconst b = decomposePolygon(L, { density: 2, friction: 0.35 });\nconsole.log(JSON.stringify(a) === JSON.stringify(b));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The parts attach to a static body with addColliders; point queries read the holes as empty space and the web between them as solid.",
+      "input": "const outer = [[0, 0], [6, 0], [6, 4], [0, 4]];\nconst holes = [[[1, 1], [2, 1], [2, 3], [1, 3]], [[4, 1], [4, 3], [5, 3], [5, 1]]];\nconst parts = decomposePolygon(outer, { holes });\nconst w = createWorld({ dims: 2 });\naddColliders(w, addBody(w, { type: 'static' }), parts);\nconsole.log(pointQuery(w, [1.5, 2]).length + ' ' + pointQuery(w, [3, 2]).length + ' ' + pointQuery(w, [6.5, 2]).length);",
+      "output": "0 1 0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Input shapes are checked before any partitioning: incomplete packed lists, non-finite coordinates and rings shorter than three vertices all throw.",
+      "input": "try {\n  decomposePolygon([1, 2, 3]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\ntry {\n  decomposePolygon([0, 0, 1, 0, 0, NaN]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\ntry {\n  decomposePolygon([[0, 0], [1, 0]]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: incomplete vertex coordinates\nRangeError: vertices[5] must be a finite number; got NaN\nRangeError: expected at least three polygon vertices",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Boundary integrity is enforced: loops must not intersect, and holes must sit strictly inside the outer loop and outside one another.",
+      "input": "const L = [[0, 0], [3, 0], [3, 1], [1, 1], [1, 3], [0, 3]];\ntry {\n  decomposePolygon([[0, 0], [2, 2], [0, 2], [2, 0]]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\ntry {\n  decomposePolygon(L, { holes: [[[1.5, 1.5], [2, 1.5], [1.5, 2]]] });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: polygon loops must not intersect or touch\nRangeError: holes must lie inside the outer loop and outside one another",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The piece budget and every option type are enforced.",
+      "input": "const L = [[0, 0], [3, 0], [3, 1], [1, 1], [1, 3], [0, 3]];\ntry {\n  decomposePolygon(L, { maxConvexHulls: 1 });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\ntry {\n  decomposePolygon(L, { maxConvexHulls: 1.5 });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\ntry {\n  decomposePolygon(L, { density: 0 });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\ntry {\n  decomposePolygon(L, { fixInternalEdges: 'yes' });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\ntry {\n  decomposePolygon(L, { bogus: 1 });\n} catch (e) {\n  console.log(e.message.startsWith('decomposition options has no field \"bogus\"'));\n}",
+      "output": "RangeError: maxConvexHulls exceeded\nRangeError: maxConvexHulls must be a positive integer\nRangeError: density must be a finite number > 0; got 0\nTypeError: fixInternalEdges must be boolean\ntrue",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`convexDecomposition`](convexDecomposition.md) for the indexed-segment variant that also accepts nested shells, [`principalCompound`](principalCompound.md) and [`addColliders`](addColliders.md) for consuming the returned parts, and [`decomposeMesh`](decomposeMesh.md) for the 3-D triangle-mesh entry point.",
+  "seeAlso": ["convexDecomposition", "principalCompound", "addColliders", "decomposeMesh"]
+}

@@ -1,0 +1,73 @@
+{
+  "usage": "querySensorOverlaps(world, sensor, filter?, options?)",
+  "definition": "`querySensorOverlaps(world, sensor, filter?, options?)` re-tests a sensor collider against the live colliders at their current poses and returns the handles of the colliders it overlaps, as a fresh `ColliderHandle[]`.",
+  "details": [
+    "The query rebuilds the sensor's visitor list from the colliders' current poses. A candidate collider must be active (`enabled !== false` colliders on enabled bodies), must not rest on the sensor's own body, must pass pair eligibility, and must have a world contact AABB that overlaps the sensor's. The narrow phase then re-plans manifolds with a zero contact margin; a candidate counts as a visitor only if its manifold held at least one contact point with depth >= 0 (AABB proximity or contact padding alone is not an overlap). No step is needed: the call works before the first step and immediately after a `setPosition` teleport, unlike [`getSensorOverlaps`](getSensorOverlaps.md), which reads only the pairs recorded by the last detection pass.",
+    "Without options, eligibility is [`eligiblePair`](broadphase): the two-way collision-groups test (`groupsMatch` — membership against filter in both directions), the joint rule (a pair on bodies linked by a joint without `collideConnected` is excluded), and, when `activeCollisionTypes` is set on either collider, the body-type mask test (`acceptsBodyTypes`; note `ActiveCollisionTypes.ALL` still excludes fixed-fixed pairs). With `{ includeJointExcluded: true }` the joint rule is lifted while the same-body, group and body-type checks remain, which reproduces Box frame-end sensor sampling where a sensor on a joined body reports the welded visitor.",
+    "Pass the step's `filter` hook as the third argument to reproduce the application exclusions of a step: the hook runs fresh at query time on each re-tested manifold (which exposes `colliderA`, `colliderB` and contact `points`) and pairs it rejects are dropped from the result. Omitting the argument reports every geometric overlap regardless of any filter used by earlier steps. Passing the same filter as the step reproduces what the application saw at that step.",
+    "Validation order: an unknown or removed handle raises `RangeError: unknown collider <handle>` first, then a live collider without the sensor flag raises `RangeError: expected a sensor collider`, then a non-boolean `includeJointExcluded` raises `TypeError: invalid sensor joint policy`, and a `filter` that is neither `undefined` nor a function raises `TypeError: expected a sensor filter`. A disabled sensor — `setColliderEnabled` on it or `setBodyEnabled` on its body — raises nothing and returns `[]`.",
+    "The query is side-effect free: it runs no step, queues no events, records no pairs into `world.solver.touching`, and leaves the world checksum unchanged. The result is a fresh array in the world's collider iteration order (creation order); mutating it leaves the world untouched.",
+    "Use [`getSensorOverlaps`](getSensorOverlaps.md) when the last detection pass holds the answer (cheap, filtered, but stale after teleports and blind to pairs the pass rejected); use [`querySensorOverlaps`](querySensorOverlaps.md) to re-test after integration or a teleport, to see pairs the pass's filter rejected, or to include joint-excluded visitors at current poses."
+  ],
+  "exampleImports": "import { addBody, addCollider, addJoint, createWorld, drainEvents, getSensorOverlaps, querySensorOverlaps, setBodyEnabled, setPosition, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "The sensor overlaps a visitor whose centres are 0.9 apart inside the sum of radii, with no step run yet.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst probe = addCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1, sensor: true });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [0.9, 0] });\nconst part = addCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst visitors = querySensorOverlaps(world, probe);\nconsole.log(visitors.length);\nconsole.log(visitors[0] === part);",
+      "output": "1\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "The re-test follows a teleport immediately: moved past the sensor the query is empty, moved back it reports again.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst probe = addCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1, sensor: true });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [0.9, 0] });\naddCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconsole.log(querySensorOverlaps(world, probe).length);\nsetPosition(world, mover, [4, 0]);\nconsole.log(querySensorOverlaps(world, probe).length);\nsetPosition(world, mover, [0.9, 0]);\nconsole.log(querySensorOverlaps(world, probe).length);",
+      "output": "1\n0\n1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The supplied filter runs fresh on the re-tested manifolds: the step's exclusions reproduce with the same filter and a rejecting filter hides every visitor.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst probe = addCollider(world, ground, { shape: { type: 'circle', radius: 0.1 }, density: 1, sensor: true });\nconst wall = addBody(world, { type: 'static' });\naddCollider(world, wall, { shape: { type: 'circle', radius: 0.1 }, density: 1, sensor: true, offset: [0.5, 0] });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [0, 0] });\nconst part = addCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconst filter = (m) => m.colliderA !== part && m.colliderB !== part;\nstep(world, 0.01, { filter });\nconsole.log(querySensorOverlaps(world, probe, filter).length);\nconsole.log(querySensorOverlaps(world, probe, () => false).length);\nconsole.log(querySensorOverlaps(world, probe).length);",
+      "output": "0\n0\n1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "includeJointExcluded lifts the joint rule: a fixed joint with collideConnected: false hides the welded visitor by default and reports it with the option.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst bodyA = addBody(world, { type: 'static' });\nconst bodyB = addBody(world, { type: 'dynamic', mass: 1 });\nconst shape = { type: 'circle', radius: 0.5 };\nconst a = addCollider(world, bodyA, { shape, density: 1, sensor: true });\nconst b = addCollider(world, bodyB, { shape, density: 1 });\naddJoint(world, { type: 'fixed', bodyA, bodyB, anchorA: [0, 0], collideConnected: false });\nconsole.log(querySensorOverlaps(world, a).length);\nconst visitors = querySensorOverlaps(world, a, undefined, { includeJointExcluded: true });\nconsole.log(visitors.length);\nconsole.log(visitors[0] === b);",
+      "output": "0\n1\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "getSensorOverlaps keeps the stale last-pass view while querySensorOverlaps answers from the current poses at once.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst probe = addCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1, sensor: true });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [0.9, 0] });\naddCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nconsole.log(getSensorOverlaps(world, probe).length);\nsetPosition(world, mover, [4, 0]);\nconsole.log(getSensorOverlaps(world, probe).length);\nconsole.log(querySensorOverlaps(world, probe).length);\nstep(world, 0.01);\nconsole.log(getSensorOverlaps(world, probe).length);",
+      "output": "1\n1\n0\n0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The query runs no step: it queues no events and records no pairs, so the detection pass stays unchanged until the next step.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst probe = addCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1, sensor: true });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [4, 0] });\naddCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 0.01);\nconsole.log(drainEvents(world).filter((e) => e.type === 'sensorBegin').length);\nsetPosition(world, mover, [0.9, 0]);\nconsole.log(querySensorOverlaps(world, probe).length);\nconsole.log(drainEvents(world).length);\nconsole.log(getSensorOverlaps(world, probe).length);",
+      "output": "0\n1\n0\n0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Handle, sensor, filter and joint-policy arguments are each validated before any query runs.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\ntry {\n  querySensorOverlaps(world, 1);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nconst ground = addBody(world, { type: 'static' });\nconst probe = addCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1, sensor: true });\nconst solid = addCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\ntry {\n  querySensorOverlaps(world, solid);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\ntry {\n  querySensorOverlaps(world, probe, null);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\ntry {\n  querySensorOverlaps(world, probe, undefined, { includeJointExcluded: 1 });\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: unknown collider 1\nRangeError: expected a sensor collider\nTypeError: expected a sensor filter\nTypeError: invalid sensor joint policy",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A collider that is merely near is not an overlap (AABBs must touch), and a disabled sensor answers an empty list instead of raising.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst probe = addCollider(world, ground, { shape: { type: 'circle', radius: 0.5 }, density: 1, sensor: true });\nconst mover = addBody(world, { type: 'dynamic', mass: 1, position: [1.05, 0] });\naddCollider(world, mover, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nconsole.log(querySensorOverlaps(world, probe).length);\nsetPosition(world, mover, [0.9, 0]);\nconsole.log(querySensorOverlaps(world, probe).length);\nsetBodyEnabled(world, ground, false);\nconsole.log(querySensorOverlaps(world, probe).length);\nsetBodyEnabled(world, ground, true);\nconsole.log(querySensorOverlaps(world, probe).length);",
+      "output": "0\n1\n0\n1",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`getSensorOverlaps`](getSensorOverlaps.md) for the stale last-pass listing this query re-tests, [`drainEvents`](drainEvents.md) for the `sensorBegin`/`sensorEnd` transitions, and [`setPosition`](setPosition.md) with [`step`](step.md) for the poses the query reads.",
+  "seeAlso": ["getSensorOverlaps", "drainEvents", "setPosition", "step", "setColliderEnabled"]
+}

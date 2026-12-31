@@ -1,0 +1,82 @@
+{
+  "usage": "isBodyEnabled(world, body)",
+  "definition": "`isBodyEnabled(world, body)` returns whether the body participates in simulation: it tests only the world's disabled set, holding the handles paused with `setBodyEnabled(world, body, false)` or created with `addBody(world, { ..., enabled: false })`.",
+  "details": [
+    "The result is a membership test on `world.bodies.disabled`, an O(1) map lookup: it is `true` unless `body` is in that set, so the call never touches colliders, joints or the step state.",
+    "A disabled body is distinct from a sleeping body. A sleeping body participates in collision detection and wakes when disturbed; a disabled body is excluded from collision detection, from `explode`, and from continuous collision detection, but keeps its position and velocity exactly while paused.",
+    "Every body starts enabled: bodies added without `enabled: false` report `true`, and a fresh world's disabled set is empty (an internal map allocated only when something is first paused, and deleted again when the last entry is retired).",
+    "`setBodyEnabled` is the setter for this state and works by body, not per collider: it also reconnects box joints, wakes the body's joint partners and clears stored joint reactions unless a reaction is retained. For pausing one collider instead of its whole body, use [`setColliderEnabled`](setColliderEnabled.md).",
+    "Setting an already-current state is a no-op: `changeBodyEnabled` (the implementation behind `setBodyEnabled`) returns immediately when `isBodyEnabled` already reports the requested value.",
+    "`removeBody` discards the paused flag with the body: the handle becomes stale and every later query on it, including `isBodyEnabled`, throws.",
+    "The state survives `step` and snapshot/restore cycles, so a paused body stays paused through scalar, WASM/SIMD and parallel stepping."
+  ],
+  "exampleImports": "import { addBody, addCollider, bodyCount, createWorld, hasBody, isBodyEnabled, isSleeping, removeBody, setBodyEnabled, setColliderEnabled, sleepBody, getLinearVelocity, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Bodies are enabled by default; a body created with `enabled: false` reports `false`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nconst b = addBody(world, { type: 'static', enabled: false });\nconsole.log(String(isBodyEnabled(world, a)));\nconsole.log(String(isBodyEnabled(world, b)));",
+      "output": "true\nfalse",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "`setBodyEnabled` flips the state in both directions.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst h = addBody(world, { type: 'dynamic', mass: 1 });\nconsole.log(String(isBodyEnabled(world, h)));\nsetBodyEnabled(world, h, false);\nconsole.log(String(isBodyEnabled(world, h)));\nsetBodyEnabled(world, h, true);\nconsole.log(String(isBodyEnabled(world, h)));",
+      "output": "true\nfalse\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A paused body keeps its motion exactly: while disabled, its position and velocity stay frozen regardless of applied forces or gravity.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst h = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [3, 0, 0] });\nsetBodyEnabled(world, h, false);\nstep(world, 0.1);\nconsole.log(JSON.stringify([isBodyEnabled(world, h), getLinearVelocity(world, h)]));",
+      "output": "[false,[3,0,0]]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Sleeping does not disable: a sleeping body still participates in collision detection and reports `true`, because sleep and pause are separate states.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst h = addBody(world, { type: 'dynamic', mass: 1, position: [0, 1] });\naddCollider(world, h, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nstep(world, 1 / 120);\nsleepBody(world, h);\nconsole.log(JSON.stringify([isSleeping(world, h), isBodyEnabled(world, h)]));",
+      "output": "[true,true]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Enabled is not liveness: a paused body is still live and counted, and re-pausing an already-paused body is a valid no-op.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst h = addBody(world, { type: 'static', enabled: false });\nsetBodyEnabled(world, h, false);\nconsole.log(JSON.stringify([hasBody(world, h), bodyCount(world), isBodyEnabled(world, h)]));",
+      "output": "[true,1,false]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Body-level pause is separate from collider-level pause: disabling the body's collider with `setColliderEnabled` does not change the body's enabled state.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst h = addBody(world, { type: 'static' });\nconst c = addCollider(world, h, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nsetColliderEnabled(world, c, false);\nconsole.log(String(isBodyEnabled(world, h)));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A stale handle throws: after `removeBody`, the paused flag is gone with the body and the query is an error, not `true` or `false`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst h = addBody(world, { type: 'dynamic', mass: 1 });\nremoveBody(world, h);\ntry {\n  isBodyEnabled(world, h);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "RangeError: body handle 0 is stale or not from this world",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reporting `true` does not guarantee the body's colliders take part in the next step: a body whose only collider is disabled still reports enabled, so check both states when contact visibility matters.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst h = addBody(world, { type: 'static' });\nconst c = addCollider(world, h, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\nsetColliderEnabled(world, c, false);\nconsole.log(JSON.stringify([isBodyEnabled(world, h)]));",
+      "output": "[true]",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`setBodyEnabled`](setBodyEnabled.md) for the setter this reads, [`addBody`](addBody.md) for the `enabled` descriptor flag, [`isSleeping`](isSleeping.md) for the separate sleep state, [`setColliderEnabled`](setColliderEnabled.md) for pausing one collider, [`hasBody`](hasBody.md) and [`bodyCount`](bodyCount.md) for liveness, and [`removeBody`](removeBody.md) for retiring a body.",
+  "seeAlso": [
+    { "name": "setBodyEnabled" },
+    { "name": "addBody" },
+    { "name": "isSleeping" },
+    { "name": "setColliderEnabled" },
+    { "name": "hasBody" },
+    { "name": "bodyCount" },
+    { "name": "removeBody" }
+  ]
+}

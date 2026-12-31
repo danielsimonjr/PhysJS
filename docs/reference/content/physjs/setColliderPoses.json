@@ -1,0 +1,89 @@
+{
+  "usage": "setColliderPoses(world, edits)",
+  "definition": "`setColliderPoses(world, edits)` moves several live colliders in one atomic batch while retaining every shape: each edit is a `{ handle, space?, position?, rotation? }` object, positions are metre vectors and rotations are radians in 2-D or unit quaternion-like vectors in 3-D, and the call returns `undefined` after recomputing the affected bodies' mass frames.",
+  "details": [
+    "Call form. `edits` is an array of `ColliderPoseEdit` objects with exactly the fields `handle`, `space`, `position` and `rotation`; `space` is `'world'` by default or `'body'`, and at least one of `position` and `rotation` is required. The function returns `undefined`. A `position` on a body-space edit is a body-origin offset in metres; a world-space `position` is the new world-frame position in metres.",
+    "Rotation form. In a `dims: 2` world the rotation is a one-element angle array in radians and is stored wrapped to `(-pi, pi]`. In a `dims: 3` world it is a `[w, x, y, z]` vector: the entry is scaled by its largest absolute component and normalized, so any nonzero magnitude gives the same rotation. All-zero magnitudes and `NaN` throw `RangeError: rotation must be nonzero`.",
+    "Frames. World-space edits compose through the body frame before the batch: each transform refers to the world before any mass frame changes, so two colliders of one body both name their targets in the original frame, never chained. A `space: 'body'` edit takes authored body-origin coordinates as-is; the parent frame conversion and rotation re-composition happen only for world-space edits.",
+    "Mass frame and placement. On dynamic bodies with an automatic mass frame the centre of mass moves to the colliders' new configuration while the authored body-origin pose stays fixed (`getBodyOriginPose` is unchanged); `getColliderPlacement` reads the updated local offsets afterwards.",
+    "Geometry and contacts. The call retains the current geometry: shapes are untouched, and only placement changes. Contact solver caches, cached manifolds and proxies for edited colliders are invalidated while pair event history survives until the next step, and sleeping bodies touched by the moved colliders wake so the next `step` evaluates the new contacts.",
+    "Atomicity. Every edit is validated (`requireRecord`, unknown keys, liveness, space, presence, rotation magnitude) before any change lands; a failure anywhere retains the whole prior state unchanged, verifiable by an unchanged `checksum`.",
+    "Errors. `edits` not an array throws `TypeError: collider poses must be an array`. Per edit: a non-object throws `TypeError: collider pose must be an object; got ...`; an unknown field throws `TypeError: collider pose has no field \"k\"; known fields: handle, space, position, rotation`; a handle not live in this world throws `RangeError: collider handle <n> is not live in this world`; a packed voxel collider throws `RangeError: edit the parent voxel grid instead of its packed collider`; other invalid values throw `RangeError: invalid collider pose space`, `RangeError: expected position or rotation` or `RangeError: rotation must be nonzero`.",
+    "Relations. `setColliderShape` and `setColliderShapes` edit shapes instead of poses, `getColliderPose` and `getColliderPlacement` read back the composed and local results, and `snapshot` plus `restore` reproduce a batch deterministically bit for bit."
+  ],
+  "exampleImports": "import { addBody, addCollider, checksum, createWorld, drainEvents, getBodyOriginPose, getColliderPlacement, getColliderPose, getPosition, isSleeping, restore, setColliderPoses, sleepBody, snapshot, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Move and rotate one collider in world coordinates and read the composed pose back.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst handle = addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\nsetColliderPoses(world, [{ handle, position: [4, -1, 2], rotation: [0, 1, 0, 0] }]);\nconst pose = getColliderPose(world, handle);\nconsole.log(pose.position.join(',') + ' ' + pose.rotation.join(','));",
+      "output": "4,-1,2 0,1,0,0",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "In a 2-D world the rotation passes as a one-element angle array in radians.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst handle = addCollider(world, body, { shape: { type: 'rectangle', halfExtents: [0.5, 0.4] }, density: 1 });\nsetColliderPoses(world, [{ handle, position: [3, 0], rotation: [1.5] }]);\nconst pose = getColliderPose(world, handle);\nconsole.log(pose.position.join(',') + ' ' + pose.rotation[0].toFixed(9));",
+      "output": "3,0 1.500000000",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "A space: 'body' edit takes authored body-origin coordinates: the world pose composes the body frame around them.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static', position: [10, 0, 0], rotation: [0, 0, 1, 0] });\nconst handle = addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1, offset: [1, 0, 0] });\nsetColliderPoses(world, [{ handle, space: 'body', position: [2, 0, 0] }]);\nconst local = getColliderPlacement(world, handle).offset.map((x) => +x.toFixed(9));\nconst worldPose = getColliderPose(world, handle).position.map((x) => +x.toFixed(9));\nconsole.log(local.join(',') + ' | ' + worldPose.join(','));",
+      "output": "2,0,0 | 8,0,0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Omitted fields are preserved: a rotation-only edit keeps the position, and a position-only edit keeps the rotation.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst handle = addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1, offset: [1, 2, 3] });\nsetColliderPoses(world, [{ handle, rotation: [0, 0, 1, 0] }]);\nconst afterRotation = getColliderPose(world, handle);\nsetColliderPoses(world, [{ handle, position: [0, 0, 5] }]);\nconst afterPosition = getColliderPose(world, handle);\nconsole.log(afterRotation.position.join(',') + ' ' + afterRotation.rotation.join(','));\nconsole.log(afterPosition.position.join(',') + ' ' + afterPosition.rotation.join(','));",
+      "output": "1,2,3 0,0,1,0\n0,0,5 0,0,1,0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Moving a collider of one body wakes bodies sleeping against it, so the next step reports the new contacts.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst mover = addBody(world, { type: 'dynamic' });\nconst support = addBody(world, { type: 'static' });\nconst disk = { shape: { type: 'circle', radius: 0.5 }, density: 1 };\naddCollider(world, mover, disk);\nconst pad = addCollider(world, support, { ...disk, offset: [-3, 0] });\nsleepBody(world, mover);\nsetColliderPoses(world, [{ handle: pad, position: [-0.9, 0] }]);\nconst awake = !isSleeping(world, mover);\nstep(world, 0.01);\nconst began = drainEvents(world).some((e) => e.type === 'contactBegin');\nconsole.log(String(awake) + ' ' + String(began));",
+      "output": "true true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Both edits of one batch refer to the frame before the call: the mass centre follows the colliders while the authored origin and the local representation stay consistent.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic', position: [1, 2, 3], rotation: [0.5, 0.5, 0.5, 0.5] });\nconst box = { shape: { type: 'box', halfExtents: [0.4, 0.3, 0.5] }, density: 1, massOverride: 2 };\nconst a = addCollider(world, body, { ...box, offset: [1, 0, 0] });\nconst c = addCollider(world, body, { ...box, offset: [0, -0.5, 0] });\nsetColliderPoses(world, [\n  { handle: a, position: [2, 3, 0] },\n  { handle: c, position: [-1, 0, 1], rotation: [0, 0, 1, 0] },\n]);\nconst centre = getPosition(world, body).map((x) => +x.toFixed(9));\nconst origin = getBodyOriginPose(world, body).position.map((x) => +x.toFixed(9));\nconst local = getColliderPlacement(world, a).offset.map((x) => +x.toFixed(9));\nconsole.log(centre.join(',') + ' | ' + origin.join(',') + ' | ' + local.join(','));",
+      "output": "0.5,1.5,0.5 | 1,2,3 | 1,-3,1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Geometry is retained: the shape type survives the pose edit, and snapshot plus restore reproduce the batch bit for bit.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst handle = addCollider(world, body, { shape: { type: 'box', halfExtents: [0.4, 0.3, 0.5] }, density: 1, offset: [1, 0, 0] });\nconst shapeType = getColliderPose(world, handle).shape.type;\nconst saved = snapshot(world);\nsetColliderPoses(world, [{ handle, position: [2, 3, 0], rotation: [0, 1, 0, 0] }]);\nconst after = checksum(world);\nconst typeAfter = getColliderPose(world, handle).shape.type;\nrestore(world, saved);\nsetColliderPoses(world, [{ handle, position: [2, 3, 0], rotation: [0, 1, 0, 0] }]);\nconsole.log([String(shapeType === typeAfter), String(checksum(world) === after)].join(' '));",
+      "output": "true true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Malformed edits fail with typed errors: wrong container type, unknown field, no editable field, an invalid space and a dead handle.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst handle = addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\nconst checks = [\n  [() => setColliderPoses(world, { handle }), 'not-array'],\n  [() => setColliderPoses(world, [{ handle, scale: 2 }]), 'unknown-key'],\n  [() => setColliderPoses(world, [{ handle }]), 'no-edit'],\n  [() => setColliderPoses(world, [{ handle, space: 'local', position: [1, 0, 0] }]), 'bad-space'],\n  [() => setColliderPoses(world, [{ handle: 42, position: [1, 0, 0] }]), 'dead-handle'],\n];\nfor (const [run, label] of checks) {\n  try {\n    run();\n    console.log(label + ': ok');\n  } catch (e) {\n    console.log(label + ': ' + e.name + ': ' + e.message);\n  }\n}",
+      "output": "not-array: TypeError: collider poses must be an array\nunknown-key: TypeError: collider pose has no field \"scale\"; known fields: handle, space, position, rotation\nno-edit: RangeError: expected position or rotation\nbad-space: RangeError: invalid collider pose space\ndead-handle: RangeError: collider handle 42 is not live in this world",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The batch is atomic: a valid edit beside a failing one lands nowhere and the whole prior state is retained.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst handle = addCollider(world, body, { shape: { type: 'sphere', radius: 0.5 }, density: 1, offset: [1, 0, 0] });\nconst before = checksum(world);\ntry {\n  setColliderPoses(world, [\n    { handle, position: [5, 0, 0] },\n    { handle, rotation: [0, 0, 0, 0] },\n  ]);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nconsole.log(String(checksum(world) === before) + ' ' + getColliderPose(world, handle).position.join(','));",
+      "output": "RangeError: rotation must be nonzero\ntrue 1,0,0",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`addCollider`](addCollider.md) for how a collider's initial pose is authored, [`getColliderPose`](getColliderPose.md) and [`getColliderPlacement`](getColliderPlacement.md) for the world and body frame reads this edit changes, [`setColliderShape`](setColliderShape.md) and [`setColliderShapes`](setColliderShapes.md) for shape-only edits, and [`getBodyOriginPose`](getBodyOriginPose.md) for the authored frame the batch leaves fixed.",
+  "seeAlso": [
+    { "name": "addCollider" },
+    { "name": "getColliderPose" },
+    { "name": "getColliderPlacement" },
+    { "name": "setColliderShape" },
+    { "name": "setColliderShapes" },
+    { "name": "getBodyOriginPose" }
+  ]
+}

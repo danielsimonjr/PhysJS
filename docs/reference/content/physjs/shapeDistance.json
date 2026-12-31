@@ -1,0 +1,82 @@
+{
+  "usage": "shapeDistance(a, b, options?)",
+  "definition": "`shapeDistance(a, b, options?)` measures two freely placed convex shapes without constructing a world and returns the unsigned distance, the signed separation, the unit normal from A toward B and one witness point on each shape.",
+  "details": [
+    "Every field is in metres and world coordinates. `distance` is `Math.max(0, separation)`: exactly zero when the pair penetrates; `separation` is the signed gap, so the penetration depth is `-separation`.",
+    "`pointB - pointA` equals `normal * separation`, and `normal` is a unit vector from A toward B. Swapping the arguments negates `normal` and swaps the witnesses; the distance does not change.",
+    "Each argument is a `ShapePose`: a shape descriptor, an optional world `position` (metres, defaults to the origin) and an optional `rotation` (`[angle]` in 2-D or a `wxyz` quaternion in 3-D, defaults to identity). Both shapes must share the dimension: two 2-D shapes or two 3-D shapes.",
+    "Two half-spaces throw `RangeError`, because the pair has no finite witnesses. One half-space against a closed shape is valid.",
+    "`useRadii` defaults to `true` and includes both sweep radii. Set it to `false` to measure the cores, for example a capsule's centre segment and a sphere's centre point.",
+    "`cache` accepts a `SimplexCache` from `createSimplexCache()` and reuses the separating simplex across successive queries of the same pair. The call validates shapes and options before the solve, so invalid input never publishes to the cache.",
+    "Throws `TypeError` for a non-boolean `useRadii` or a vector whose length does not match the dimension; throws `RangeError` for mismatched dimensions, two half-spaces, a zero quaternion, or any non-finite coordinate.",
+    "Companions: [`shapeContact`](shapeContact.md) adds local witnesses in both shape frames and a prediction gate; [`timeOfImpact`](timeOfImpact.md) sweeps independently rotating shapes; [`castShapePair`](castShapePair.md) sweeps fixed-orientation shapes with velocities in seconds."
+  ],
+  "exampleImports": "import { createSimplexCache, shapeContact, shapeDistance } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Two circles of radius 0.5 m with centres 3 m apart are 2 m apart, with witnesses on the boundary of each circle.",
+      "input": "const a = { shape: { type: 'circle', radius: 0.5 } };\nconst b = { shape: { type: 'circle', radius: 0.5 }, position: [3, 0] };\nconst hit = shapeDistance(a, b);\nconsole.log(JSON.stringify(hit));",
+      "output": "{\"distance\":2,\"separation\":2,\"normal\":[1,0],\"pointA\":[0.5,0],\"pointB\":[2.5,0]}",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "With `useRadii: false` the same call measures the cores: the point centre of the circle against the capsule centre segment.",
+      "input": "const cap = { type: 'capsule2d', radius: 0.4, halfHeight: 0.5 };\nconst ball = { type: 'circle', radius: 0.2 };\nconst a = { shape: cap };\nconst b = { shape: ball, position: [0, 2] };\nconst cores = shapeDistance(a, b, { useRadii: false });\nconst surfaces = shapeDistance(a, b, { useRadii: true });\nconsole.log(cores.distance.toFixed(6), surfaces.distance.toFixed(6));",
+      "output": "1.500000 0.900000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The same query in 3-D needs no world and reports full 3-component witnesses.",
+      "input": "const a = { shape: { type: 'sphere', radius: 0.5 } };\nconst b = { shape: { type: 'sphere', radius: 0.5 }, position: [8, 0, 0] };\nconst hit = shapeDistance(a, b);\nconsole.log(JSON.stringify(hit));",
+      "output": "{\"distance\":7,\"separation\":7,\"normal\":[1,0,0],\"pointA\":[0.5,0,0],\"pointB\":[7.5,0,0]}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A `SimplexCache` from `createSimplexCache()` is shared between successive queries of the same pair without changing the results.",
+      "input": "const a = { shape: { type: 'circle', radius: 0.5 } };\nconst b = { shape: { type: 'circle', radius: 0.5 }, position: [3, 0] };\nconst cache = createSimplexCache();\nconst first = shapeDistance(a, b, { cache });\nconst second = shapeDistance(a, b, { cache });\nconsole.log(first.distance, second.distance);",
+      "output": "2 2",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The reversed call solves the same contact with the normal negated and the witnesses swapped.",
+      "input": "const a = { shape: { type: 'circle', radius: 0.5 } };\nconst b = { shape: { type: 'circle', radius: 0.5 }, position: [3, 0] };\nconst hit = shapeDistance(a, b);\nconst reverse = shapeDistance(b, a);\nconsole.log(reverse.distance);\nconsole.log(JSON.stringify({ normal: reverse.normal, pointA: reverse.pointA, pointB: reverse.pointB }));",
+      "output": "2\n{\"normal\":[-1,0],\"pointA\":[2.5,0],\"pointB\":[0.5,0]}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "On a penetrating pair `distance` floors at exactly zero while `separation` stays signed; `pointB - pointA` still equals `normal` times `separation`.",
+      "input": "const a = { shape: { type: 'circle', radius: 0.7 } };\nconst b = { shape: { type: 'circle', radius: 0.3 }, position: [0.85, 0] };\nconst hit = shapeDistance(a, b);\nconsole.log(hit.distance, hit.separation.toFixed(6));\nconsole.log(JSON.stringify({\n  gap: hit.pointB.map((x, i) => +(x - hit.pointA[i]).toFixed(6)),\n  reach: hit.normal.map((n) => +(n * hit.separation).toFixed(6))\n}));",
+      "output": "0 -0.150000\n{\"gap\":[-0.15,0],\"reach\":[-0.15,0]}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`shapeDistance` always returns data; `shapeContact` returns a contact only inside the prediction metres and adds the local witnesses.",
+      "input": "const a = { shape: { type: 'circle', radius: 0.5 } };\nconst b = { shape: { type: 'circle', radius: 0.5 }, position: [3, 0] };\nconsole.log(shapeContact(a, b, 1));\nconst near = shapeContact(a, b, 2.5);\nconsole.log(typeof near, near.separation.toFixed(6));",
+      "output": "undefined\nobject 2.000000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Invalid pairs and options throw before any result is produced.",
+      "input": "const circle = { type: 'circle', radius: 1 };\nconst half = { type: 'halfSpace2d', normal: [0, 1] };\nconst sphere = { type: 'sphere', radius: 0.5 };\nconst attempt = (run) => {\n  try {\n    run();\n  } catch (e) {\n    console.log(e.name);\n  }\n};\nattempt(() => shapeDistance({ shape: half }, { shape: half }));\nattempt(() => shapeDistance({ shape: circle }, { shape: sphere }));\nattempt(() => shapeDistance({ shape: circle }, { shape: circle, position: [3, 0] }, { useRadii: null }));\nattempt(() => shapeDistance({ shape: sphere }, { shape: sphere, rotation: [0, 0, 0, 0] }));\nattempt(() => shapeDistance({ shape: circle }, { shape: circle, position: [Infinity, 0] }));",
+      "output": "RangeError\nRangeError\nTypeError\nRangeError\nRangeError",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A just-touching pair can report a tiny positive round-off distance instead of exact zero, so test near-zero with a tolerance; on a penetrating pair `distance` is exactly zero and the depth is `-separation`.",
+      "input": "const a = { shape: { type: 'circle', radius: 0.7 } };\nconst b = { shape: { type: 'circle', radius: 0.3 }, position: [0.85, 0] };\nconst hit = shapeDistance(a, b);\nconsole.log(hit.distance, hit.separation < 0);\nconst pulled = { ...b, position: [b.position[0] - hit.normal[0] * hit.separation, 0] };\nconst touch = shapeDistance(a, pulled);\nconsole.log(touch.distance, Math.abs(touch.separation) < 1e-6);",
+      "output": "0 true\n5.551115123125783e-17 true",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`shapeContact`](shapeContact.md) for the same pair query with local witnesses and a prediction gate, [`castShapePair`](castShapePair.md) for a velocity sweep in seconds, [`timeOfImpact`](timeOfImpact.md) for independently rotating shapes, [`createSimplexCache`](createSimplexCache.md) for the reusable warm start, [`castRayOnShape`](castRayOnShape.md) for a ray against one placed shape, and [`projectPointOnShape`](projectPointOnShape.md) for a boundary projection.",
+  "seeAlso": ["shapeContact", "castShapePair", "timeOfImpact", "createSimplexCache", "castRayOnShape", "projectPointOnShape"]
+}

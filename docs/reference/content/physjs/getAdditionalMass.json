@@ -1,0 +1,74 @@
+{
+  "usage": "getAdditionalMass(world, body)",
+  "definition": "`getAdditionalMass(world, body)` reads the mass added on top of the collider-derived mass of the body that `handle` names: a number in kilograms when a scalar addition is stored, `0` when none is stored, and a detached copy of the stored collider mass properties otherwise.",
+  "details": [
+    "The mass is in kilograms (kg). In the full-properties form, `inertia` is in kg m^2 about the authored `centroid`, the `centroid` is in metres in the authored body frame, and `rotation` is a normalized quaternion `[w, x, y, z]`; `rotation` applies only in a 3-D world.",
+    "The return type mirrors what `setAdditionalMass` stored: a `number` -- `0` when no addition is present, otherwise the scalar addition -- or a full `ColliderMassProperties` record. `inertia` holds one principal value in a 2-D world and three in a 3-D world.",
+    "The stored record is a normalized copy of the authored input: keys appear in the order `mass`, `inertia`, then optional `centroid` and `rotation`, and an unnormalized `rotation` quaternion is normalized at set time. Reading after `JSON.stringify` therefore shows that key order.",
+    "The returned properties object is a detached `structuredClone`: editing its `centroid`, `inertia` or `rotation` never changes the world. To change the addition, call `setAdditionalMass` again.",
+    "The handle is checked before any read. Throws `RangeError` when the handle is stale -- for example after `removeBody` -- or was not created by this world.",
+    "Any live body of any type can be read, but only dynamic bodies can hold an addition (`setAdditionalMass` throws `RangeError: expected dynamic body` otherwise), so a static or kinematic body always reads `0`.",
+    "Related: `setAdditionalMass` (writes, and `0` clears), `getMass` / `getBodyMassProperties` / `getBodyMassFrame` (aggregate mass, which includes the addition), `snapshot` / `restore` (checkpoints carry the addition)."
+  ],
+  "exampleImports": "import { addBody, addCollider, createWorld, getAdditionalMass, getBodyMassFrame, getBodyMassProperties, getMass, removeBody, restore, setAdditionalMass, snapshot } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A body with no addition reads 0; after a scalar addition the same number in kg comes back.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2 });\nconsole.log(getAdditionalMass(world, body));\nsetAdditionalMass(world, body, 1.5);\nconsole.log(getAdditionalMass(world, body));",
+      "output": "0\n1.5",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Full collider mass properties come back as one normalized record with keys mass, inertia, centroid.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic' });\nsetAdditionalMass(world, body, { mass: 2, inertia: [1.5, 2.5, 3.5], centroid: [0, 1, 0] });\nconsole.log(JSON.stringify(getAdditionalMass(world, body)));",
+      "output": "{\"mass\":2,\"inertia\":[1.5,2.5,3.5],\"centroid\":[0,1,0]}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The returned record is a detached copy; editing it leaves the stored addition untouched.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic' });\nsetAdditionalMass(world, body, { mass: 1, centroid: [1, 0], inertia: [2] });\nconst copy = getAdditionalMass(world, body);\ncopy.centroid[0] = 4;\nconsole.log(JSON.stringify([copy.centroid, getAdditionalMass(world, body).centroid]));",
+      "output": "[[4,0],[1,0]]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A scalar addition reads back as a number and a full record reads back as an object.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2 });\nsetAdditionalMass(world, body, 2);\nconst scalar = getAdditionalMass(world, body);\nsetAdditionalMass(world, body, { mass: 1, inertia: [0.5] });\nconst props = getAdditionalMass(world, body);\nconsole.log(JSON.stringify([typeof scalar, typeof props]));",
+      "output": "[\"number\",\"object\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The addition joins the collider mass: a 1 kg disc at x = -1 plus 1 kg at centroid (1, 0) with inertia 2 kg m^2 gives mass 2 kg, mass frame at x = 0 and principal inertia 4.5 kg m^2.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic' });\naddCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 1 / Math.PI, offset: [-1, 0] });\nsetAdditionalMass(world, body, { mass: 1, centroid: [1, 0], inertia: [2] });\nconsole.log(getMass(world, body).toFixed(6));\nconsole.log(getBodyMassFrame(world, body).position[0].toFixed(6));\nconsole.log(getBodyMassProperties(world, body).principalInertia[0].toFixed(6));\nsetAdditionalMass(world, body, 0);\nconsole.log(getAdditionalMass(world, body));",
+      "output": "2.000000\n0.000000\n4.500000\n0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A snapshot carries the addition: clearing it and then restoring the checkpoint puts the record back.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic', massFrame: 'automatic' });\nsetAdditionalMass(world, body, { mass: 1, centroid: [1, 0], inertia: [2] });\nconst st = snapshot(world);\nsetAdditionalMass(world, body, 0);\nrestore(world, st);\nconsole.log(JSON.stringify(getAdditionalMass(world, body)));",
+      "output": "{\"mass\":1,\"inertia\":[2],\"centroid\":[1,0]}",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reading a static body always gives 0, and writing an addition to it throws; only dynamic bodies can hold an addition.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nconsole.log(getAdditionalMass(world, body));\ntry {\n  setAdditionalMass(world, body, 1);\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}",
+      "output": "0\nRangeError: expected dynamic body",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "After removeBody the handle is stale and the read throws a RangeError.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2 });\nsetAdditionalMass(world, body, 0.5);\nremoveBody(world, body);\ntry {\n  getAdditionalMass(world, body);\n} catch (e) {\n  console.log(e.name);\n}",
+      "output": "RangeError",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`setAdditionalMass`](setAdditionalMass.md) for writing and clearing the addition, [`getMass`](getMass.md), [`getBodyMassProperties`](getBodyMassProperties.md) and [`getBodyMassFrame`](getBodyMassFrame.md) for the aggregate mass that includes it, and [`snapshot`](snapshot.md) for checkpoints that carry it.",
+  "seeAlso": ["setAdditionalMass", "getMass", "getBodyMassProperties", "getBodyMassFrame", "snapshot"]
+}

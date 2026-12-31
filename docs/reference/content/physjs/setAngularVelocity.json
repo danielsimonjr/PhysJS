@@ -1,0 +1,82 @@
+{
+  "usage": "setAngularVelocity(world, handle, value)",
+  "definition": "`setAngularVelocity(world, handle, value)` sets the world-frame angular velocity of the body that `handle` names, in radians per second (rad/s); the write is immediate, and `step` advances the body's orientation from this value.",
+  "details": [
+    "The unit is rad/s, taken by the right-hand rule about the world axes. In a 3-D world `value` is `[wx, wy, wz]`; in a 2-D world it is the scalar `[wz]` about +z, stored as the lifted 3-vector `[0, 0, wz]`.",
+    "The write is immediate and stays exact: `getAngularVelocity` reads back the same numbers the call stored, independent of the body's orientation, because the field is in world coordinates and receives no normalization or frame transform. `Float64Array` inputs are copied into the store.",
+    "On a dynamic body the value is the initial condition for the next step: `step` then applies implicit angular damping by the factor `1 / (1 + dt * angularDamping)` and contact or joint impulses, so a spin set before a step is what reacts while the solver runs. A kinematic-velocity body gets neither loads nor damping, so its value persists exactly and `step` turns its orientation by `q <- exp(w dt / 2) q`.",
+    "Only integrating body types accept a non-zero value: `dynamic` and `kinematic-velocity`. On a `static` or `kinematic-position` body a value with any non-zero component throws a `RangeError` and nothing is written; the zero vector is always accepted.",
+    "A rotation axis lock applies at the write itself: after storing the value, `constrainVelocity` zeroes every locked component immediately, so `getAngularVelocity` never reports a locked axis as spinning.",
+    "The call wakes a sleeping body and resets its sleep timer to zero, queueing a `wake` event.",
+    "The handle is checked before the value. `RangeError` when the handle is stale or is not from this world, `TypeError` when `value` is not an array of the right length for the world dimension, `RangeError` when a component is not a finite number, and `RangeError` when a non-zero value is given to a body type that does not integrate. Nothing is written when a check fails.",
+    "Related: `getAngularVelocity` (the matching reader), `setLinearVelocity` (the same field-setter pattern for linear velocity, m/s), `applyAngularImpulse` (adds `I^-1 L` to the current spin instead of replacing it), `setBodyType` (which types integrate), `step`."
+  ],
+  "exampleImports": "import { addBody, createWorld, getAngularVelocity, getRotation, isSleeping, removeBody, setAngularVelocity, setAxisLocks, sleepBody, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Set and read back; the stored numbers are the numbers given.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 2, 3] });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 2, 3] });\nsetAngularVelocity(world, a, [1, 2, 3]);\nsetAngularVelocity(world, b, new Float64Array([4, 0, 0]));\nconsole.log(JSON.stringify([getAngularVelocity(world, a), getAngularVelocity(world, b)]));",
+      "output": "[[1,2,3],[4,0,0]]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "A 2-D call takes the scalar spin about +z; the body keeps the set spin and turns by w * dt over a step.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [2] });\nsetAngularVelocity(world, body, [4]);\nstep(world, 0.25);\nconst round = (x) => +x.toFixed(6);\nconsole.log(JSON.stringify({ omega: getAngularVelocity(world, body), angle: getRotation(world, body).map(round) }));",
+      "output": "{\"omega\":[4],\"angle\":[1]}",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "The call wakes a body put to sleep with sleepBody.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [2] });\nsleepBody(world, body);\nsetAngularVelocity(world, body, [3]);\nconsole.log(JSON.stringify({ sleeping: isSleeping(world, body), omega: getAngularVelocity(world, body) }));",
+      "output": "{\"sleeping\":false,\"omega\":[3]}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The velocity is world-frame: a tilted body and an unrotated body store the same components unchanged.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst flat = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst tilted = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], rotation: [Math.cos(Math.PI / 4), 0, 0, Math.sin(Math.PI / 4)] });\nsetAngularVelocity(world, flat, [0, 1, 0]);\nsetAngularVelocity(world, tilted, [0, 1, 0]);\nconsole.log(JSON.stringify([getAngularVelocity(world, flat), getAngularVelocity(world, tilted)]));",
+      "executed": true,
+      "output": "[[0,1,0],[0,1,0]]"
+    },
+    {
+      "section": "Scope",
+      "description": "On a kinematic-velocity body the set spin persists exactly and step turns the body by w * dt.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'kinematic-velocity' });\nsetAngularVelocity(world, body, [2]);\nstep(world, 0.5);\nconst round = (x) => +x.toFixed(6);\nconsole.log(JSON.stringify({ omega: getAngularVelocity(world, body), angle: getRotation(world, body).map(round) }));",
+      "output": "{\"omega\":[2],\"angle\":[1]}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A spin set before a step decays by the implicit damping factor 1 / (1 + dt * angularDamping): 4 * 0.5 = 2.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [2], angularDamping: 2 });\nsetAngularVelocity(world, body, [4]);\nstep(world, 0.5);\nconsole.log(JSON.stringify(getAngularVelocity(world, body)));",
+      "output": "[2]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "With rotation locks installed, the write projects onto the free axes at the call and stores [0, 5, 0].",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2, inertia: [1, 2, 4] });\nsetAxisLocks(world, body, { translation: [false, true, false], rotation: [true, false, true] });\nsetAngularVelocity(world, body, [4, 5, 6]);\nconsole.log(JSON.stringify(getAngularVelocity(world, body)));",
+      "output": "[0,5,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Static and kinematic-position bodies do not integrate velocity: only the zero vector is accepted there, while kinematic-velocity takes any finite spin.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst s = addBody(world, { type: 'static' });\nconst k = addBody(world, { type: 'kinematic-position' });\nconst m = addBody(world, { type: 'kinematic-velocity' });\nconst attempt = (body, value) => {\n  try {\n    setAngularVelocity(world, body, value);\n    console.log('ok: ' + JSON.stringify(getAngularVelocity(world, body)));\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(s, [1, 0, 0]);\nattempt(k, [0, 0, 1]);\nattempt(s, [0, 0, 0]);\nattempt(m, [0, 2, 0]);",
+      "output": "RangeError: angularVelocity must be zero on a static body, which does not integrate velocity\nRangeError: angularVelocity must be zero on a kinematic-position body, which does not integrate velocity\nok: [0,0,0]\nok: [0,2,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Wrong length and non-finite components throw before anything is written, and a removed body has a stale handle.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 2, 3] });\nconst flat = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = addBody(flat, { type: 'dynamic', mass: 1, inertia: [1] });\nconst attempt = (w, body, value) => {\n  try {\n    setAngularVelocity(w, body, value);\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(world, a, [1, 0]);\nattempt(flat, b, [NaN]);\nconsole.log(JSON.stringify(getAngularVelocity(world, a)));\nremoveBody(world, a);\ntry {\n  setAngularVelocity(world, a, [1, 0, 0]);\n} catch (e) {\n  console.log(e.name);\n}",
+      "output": "TypeError: angularVelocity must be an array of 3 numbers; got [1,0]\nRangeError: angularVelocity[0] must be a finite number; got NaN\n[0,0,0]\nRangeError",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`getAngularVelocity`](getAngularVelocity.md) for the matching reader, [`applyAngularImpulse`](applyAngularImpulse.md) for an added spin change instead of a replacement, [`setAxisLocks`](setAxisLocks.md) for the locks the write projects onto, [`isSleeping`](isSleeping.md) for the sleep the call clears, and [`addBody`](addBody.md) for setting an initial `angularVelocity` in the descriptor.",
+  "seeAlso": ["getAngularVelocity", "applyAngularImpulse", "setAxisLocks", "isSleeping", "addBody"]
+}

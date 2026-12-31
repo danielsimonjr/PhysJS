@@ -1,0 +1,75 @@
+{
+  "usage": "addPersistentLoad(world, body, load, wake?)",
+  "definition": "`addPersistentLoad(world, body, load, wake?)` sums a world-frame load — a force in newtons (N) and/or a torque in newton metres (N m) — into the load the body already holds, so it keeps acting on every `step` until cleared or overwritten.",
+  "details": [
+    "The force is in N and the torque in N m, both in the world frame. In a 3-D world each is a 3-vector; in a 2-D world `force` is `[fx, fy]` and `torque` is the scalar `[tz]` about +z.",
+    "With no load yet held this behaves like `setPersistentLoad`. With one held, each component sums into the stored value, so repeated calls accumulate: two calls of `force: [1, 0]` hold a net 2 N.",
+    "Persistent loads are independent of gravity and of the one-step accumulators that `applyForce` and `applyTorque` fill: they are not consumed by `step` and stay until `setPersistentLoad` replaces them or `clearPersistentLoad` removes them.",
+    "`load.point` is an optional application point in world coordinates. It adds the moment `r x F` about the current centre of mass, with `r = point - centre` and the cross product following the right-hand rule, evaluated once when the call is made — not re-evaluated as the body moves. `point` without `force` throws `TypeError`.",
+    "`wake` defaults to `true`, which wakes a sleeping body and restarts its sleep timer. `wake: false` stores the load and leaves the body asleep; the load applies once the body is awake again.",
+    "The body must be dynamic: a static or kinematic body throws `RangeError` ('expected dynamic body'). The whole load is validated before anything is stored or the body woken, so a failed call leaves the held load and sleep state untouched. A vector of the wrong length for the world's dimensionality throws `TypeError`, values must be finite, and the summed result must stay finite: summing past `Number.MAX_VALUE` throws `RangeError` ('persistent load overflow').",
+    "A call whose net force and torque are both zero removes the stored entry, so cancelling a held load with an equal and opposite `addPersistentLoad` clears it.",
+    "Read the held load with `getPersistentLoad`, replace both components with `setPersistentLoad`, and clear with `clearPersistentLoad`."
+  ],
+  "exampleImports": "import { addBody, addPersistentLoad, createWorld, getLinearVelocity, getPersistentLoad, isSleeping, setPersistentLoad, sleepBody, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Hold a constant force: a 3 N x 4 N load on a 2 kg body for 0.5 s gives dv = F / m * dt.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2 });\naddPersistentLoad(world, body, { force: [3, 4] });\nstep(world, 0.5);\nconsole.log(JSON.stringify(getLinearVelocity(world, body)));",
+      "output": "[0.75,1]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "A `point` offset from the centre of mass adds the moment r x F: r = (0, 1) m and F = (2, 0) N give a -2 N m moment about +z.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, position: [1, 0], inertia: [2] });\naddPersistentLoad(world, body, { force: [2, 0], point: [1, 1] });\nconsole.log(JSON.stringify(getPersistentLoad(world, body)));",
+      "output": "{\"force\":[2,0],\"torque\":[-2]}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Calls accumulate: (1, 3) N plus (2, -1) N holds (3, 2) N, which accelerates the 2 kg body by (0.75, 0.5) m/s over 0.5 s.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2 });\naddPersistentLoad(world, body, { force: [1, 3] });\naddPersistentLoad(world, body, { force: [2, -1] });\nconsole.log(JSON.stringify(getPersistentLoad(world, body).force));\nstep(world, 0.25);\nstep(world, 0.25);\nconsole.log(JSON.stringify(getLinearVelocity(world, body)));",
+      "output": "[3,2]\n[0.75,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "In a 3-D world torque is a 3-vector and calls sum componentwise: (1, 0.5, -2) N m plus (0.5, 0.5, 0) N m holds (1.5, 1, -2) N m.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2, inertia: [4, 4, 4] });\naddPersistentLoad(world, body, { torque: [1, 0.5, -2] });\naddPersistentLoad(world, body, { torque: [0.5, 0.5, 0] });\nconsole.log(JSON.stringify(getPersistentLoad(world, body)));",
+      "output": "{\"force\":[0,0,0],\"torque\":[1.5,1,-2]}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "addPersistentLoad sums into the held load, while setPersistentLoad replaces both components.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nconst b = addBody(world, { type: 'dynamic', mass: 1 });\nsetPersistentLoad(world, a, { force: [1, 0] });\naddPersistentLoad(world, a, { force: [1, 0] });\nsetPersistentLoad(world, b, { force: [1, 0] });\nsetPersistentLoad(world, b, { force: [1, 0] });\nconsole.log(JSON.stringify([getPersistentLoad(world, a).force, getPersistentLoad(world, b).force]));",
+      "output": "[[2,0],[1,0]]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The wake flag controls sleep: the default wakes a sleeping body, while `wake: false` stores the load and leaves it asleep.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1 });\nconst b = addBody(world, { type: 'dynamic', mass: 1 });\nsleepBody(world, a);\nsleepBody(world, b);\naddPersistentLoad(world, a, { force: [1, 0, 0] }, false);\naddPersistentLoad(world, b, { force: [1, 0, 0] });\nconsole.log(JSON.stringify([isSleeping(world, a), isSleeping(world, b)]));",
+      "output": "[true,false]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Only dynamic bodies accept a load, `point` requires a force, and summing past finite range overflows.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst wall = addBody(world, { type: 'static' });\nconst attempt = (run) => {\n  try {\n    run();\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n};\nattempt(() => addPersistentLoad(world, wall, { force: [1, 0] }));\nattempt(() => addPersistentLoad(world, body, { point: [1, 1] }));\nsetPersistentLoad(world, body, { force: [Number.MAX_VALUE, 0] });\nattempt(() => addPersistentLoad(world, body, { force: [Number.MAX_VALUE, 0] }));",
+      "output": "RangeError: expected dynamic body\nTypeError: point requires a force\nRangeError: persistent load overflow",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The whole load is validated before anything is written: a failing call stores nothing and does not wake a sleeping body.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });\nsetPersistentLoad(world, body, { force: [1, 0] });\nsleepBody(world, body);\ntry {\n  addPersistentLoad(world, body, { force: [1, 2, 3] });\n} catch (e) {\n  console.log(e.name);\n}\nconsole.log(JSON.stringify([isSleeping(world, body), getPersistentLoad(world, body).force]));",
+      "output": "TypeError\n[true,[1,0]]",
+      "executed": true
+    }
+  ],
+  "seeAlsoText": "See [`setPersistentLoad`](setPersistentLoad.md) to replace both components, [`getPersistentLoad`](getPersistentLoad.md) to read them, [`clearPersistentLoad`](clearPersistentLoad.md) to remove them, and [`applyForce`](applyForce.md) for a one-step force that `step` consumes.",
+  "seeAlso": ["setPersistentLoad", "getPersistentLoad", "clearPersistentLoad", "applyForce"]
+}

@@ -85,7 +85,11 @@ describe('InteractionGroups 64-bit bigint masks and signed groupIndex', () => {
     it(`enforces positive and negative signed groupIndex overrides (${broadphase})`, () => {
       const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { broadphase } });
       // Positive groupIndex (+7) forces collision even with zero masks.
-      const p1 = addBody(world, { type: 'dynamic', position: [0, 0, 0], linearVelocity: [6, 0, 0] });
+      const p1 = addBody(world, {
+        type: 'dynamic',
+        position: [0, 0, 0],
+        linearVelocity: [6, 0, 0],
+      });
       addCollider(world, p1, {
         shape: { type: 'sphere', radius: 0.5 },
         density: 1,
@@ -207,14 +211,22 @@ describe('InteractionGroups 64-bit bigint masks and signed groupIndex', () => {
       shape: { type: 'sphere', radius: 0.5 },
       density: 1,
       collisionGroups: { membership: 1n << 60n, filter: 1n << 60n },
-      solverGroups: { membership: 0xffffffffffffffffn, filter: 0xffffffffffffffffn, groupIndex: -9 },
+      solverGroups: {
+        membership: 0xffffffffffffffffn,
+        filter: 0xffffffffffffffffn,
+        groupIndex: -9,
+      },
     });
     const b = addBody(world, { type: 'static', position: [0.8, 0, 0] });
     const cb = addCollider(world, b, {
       shape: { type: 'sphere', radius: 0.5 },
       density: 1,
       collisionGroups: { membership: 1n << 60n, filter: 1n << 60n },
-      solverGroups: { membership: 0xffffffffffffffffn, filter: 0xffffffffffffffffn, groupIndex: -9 },
+      solverGroups: {
+        membership: 0xffffffffffffffffn,
+        filter: 0xffffffffffffffffn,
+        groupIndex: -9,
+      },
     });
 
     // Collision event fires (bit 60 matches), but solver impulse is suppressed by groupIndex -9.

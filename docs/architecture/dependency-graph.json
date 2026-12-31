@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1185,
+    "totalFiles": 1186,
     "totalModules": 5,
-    "totalExports": 4705
+    "totalExports": 4710
   },
   "modules": {
     "src": {
@@ -526,6 +526,7 @@
               "VoxelGridHandle",
               "VoxelGridRecord",
               "VoxelSettings",
+              "GroupMask",
               "InteractionGroups",
               "MaterialRules",
               "ColliderStore"
@@ -701,6 +702,7 @@
           "VoxelGridHandle",
           "VoxelGridRecord",
           "VoxelSettings",
+          "GroupMask",
           "InteractionGroups",
           "MaterialRules",
           "ColliderStore",
@@ -825,6 +827,7 @@
           "ChainHandle",
           "ChainCornerPolicy",
           "ChainRecord",
+          "GroupMask",
           "InteractionGroups",
           "MaterialRules",
           "ContactEventThresholds",
@@ -2641,6 +2644,13 @@
               "QueryFilter"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/broadphase.ts",
+            "imports": [
+              "groupsEqual"
+            ],
+            "typeOnly": false
           },
           {
             "file": "functions/src/world/colliders.ts",
@@ -4974,6 +4984,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/broadphase.ts",
+            "imports": [
+              "groupsEqual"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/box-chain-slots.ts",
             "imports": [
               "initialShapeSlots"
@@ -5733,6 +5750,7 @@
               "ColliderHandle",
               "BodyHandle",
               "ColliderRecord",
+              "GroupMask",
               "InteractionGroups",
               "World"
             ],
@@ -5819,6 +5837,8 @@
         ],
         "exports": [
           "aabbOverlap",
+          "treeMask",
+          "groupsEqual",
           "groupsMatch",
           "poseAabb",
           "colliderAabb",
@@ -5984,6 +6004,13 @@
               "World"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "functions/src/collision/broadphase.ts",
+            "imports": [
+              "groupsEqual"
+            ],
+            "typeOnly": false
           },
           {
             "file": "functions/src/collision/pose.ts",
@@ -26721,6 +26748,7 @@
               "VoxelGridHandle",
               "VoxelGridRecord",
               "VoxelSettings",
+              "GroupMask",
               "InteractionGroups",
               "CollisionCoreName",
               "CollisionDefaults",
@@ -29351,6 +29379,7 @@
           "VoxelGridHandle",
           "VoxelGridRecord",
           "VoxelSettings",
+          "GroupMask",
           "InteractionGroups",
           "CollisionCoreName",
           "CollisionDefaults",
@@ -41025,7 +41054,8 @@
             "file": "functions/src/collision/broadphase.ts",
             "imports": [
               "contactAabb",
-              "groupsMatch"
+              "groupsMatch",
+              "treeMask"
             ],
             "typeOnly": false
           },
@@ -41257,7 +41287,8 @@
             "file": "functions/src/collision/broadphase.ts",
             "imports": [
               "groupsMatch",
-              "aabbOverlap"
+              "aabbOverlap",
+              "treeMask"
             ],
             "typeOnly": false
           },
@@ -42468,6 +42499,13 @@
             "imports": [
               "commitVoxelBoxes",
               "validateVoxelTemplate"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/broadphase.ts",
+            "imports": [
+              "groupsEqual"
             ],
             "typeOnly": false
           },
@@ -51900,6 +51938,41 @@
               "readImu",
               "scanLidar",
               "scanRadar"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/interaction-groups.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "checksum",
+              "createWasmStepper",
+              "createWorld",
+              "drainEvents",
+              "getLinearVelocity",
+              "getPosition",
+              "isSleeping",
+              "overlap",
+              "pointQuery",
+              "queryAabb",
+              "raycast",
+              "restore",
+              "setCollisionGroups",
+              "setSolverGroups",
+              "shapeCast",
+              "snapshot",
+              "step",
+              "stepContinuous"
             ],
             "typeOnly": false
           }
@@ -65467,33 +65540,33 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1185,
-    "totalSourceFiles": 1185,
+    "totalTypeScriptFiles": 1186,
+    "totalSourceFiles": 1186,
     "totalModules": 5,
-    "totalLinesOfCode": 283624,
-    "totalExports": 4705,
+    "totalLinesOfCode": 284045,
+    "totalExports": 4710,
     "entryRoots": 2,
     "reachableFiles": 482,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
-    "runtimeCircularDeps": 1767,
-    "typeOnlyCircularDeps": 1027,
+    "runtimeCircularDeps": 2346,
+    "typeOnlyCircularDeps": 1024,
     "totalTypeOnlyImports": 795,
     "noImporterFileCount": 6,
     "unusedExportsCount": 15,
     "circularDepsTruncated": true,
     "runtimeCyclicComponents": 4,
     "typeOnlyCyclicComponents": 21,
-    "runtimeFilesInCycles": 45,
-    "typeOnlyFilesInCycles": 281,
+    "runtimeFilesInCycles": 46,
+    "typeOnlyFilesInCycles": 282,
     "totalClasses": 33,
     "totalInterfaces": 1023,
-    "totalFunctions": 2127,
+    "totalFunctions": 2129,
     "totalTypeGuards": 16,
     "totalEnums": 0,
     "totalConstants": 159,
-    "totalReExports": 1215
+    "totalReExports": 1217
   },
   "reachability": {
     "roots": [
@@ -65513,6 +65586,6 @@
     "testOnly": []
   },
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 1027 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 1024 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

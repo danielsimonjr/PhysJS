@@ -50,9 +50,7 @@ export function treeMask(
 const sameMask = (x: GroupMask | undefined, y: GroupMask | undefined) => {
   if (x === y) return true;
   if (typeof x === 'bigint' || typeof y === 'bigint') {
-    return (
-      (x === undefined ? FULL_MASK : BigInt(x)) === (y === undefined ? FULL_MASK : BigInt(y))
-    );
+    return (x === undefined ? FULL_MASK : BigInt(x)) === (y === undefined ? FULL_MASK : BigInt(y));
   }
   return (x ?? 0xffffffff) === (y ?? 0xffffffff);
 };
@@ -318,7 +316,11 @@ export function treePairs(
       continue;
     }
     const box = contactAabb(world, c, margin, predict);
-    tree.upsert(h, box, held?.unmasked?.(h) ? undefined : treeMask(c.collisionGroups, 'membership'));
+    tree.upsert(
+      h,
+      box,
+      held?.unmasked?.(h) ? undefined : treeMask(c.collisionGroups, 'membership')
+    );
     ids.add(h);
     // A fixed or kinematic collider may request a pair with another
     // prescribed body. Its partner need not request the same pair.

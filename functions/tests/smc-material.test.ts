@@ -216,7 +216,7 @@ describe('Chrono per-collider SMC contact model (Hertz, Hooke, Flores, adhesion,
       const ball = addBody(world, {
         type: 'dynamic',
         position: [0, 0.195, 0],
-        lockRotations: true,
+        fixedRotation: true,
       });
       addCollider(world, ball, {
         shape: { type: 'sphere', radius: 0.2 },

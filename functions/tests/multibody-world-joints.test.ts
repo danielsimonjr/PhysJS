@@ -574,8 +574,14 @@ describe('multibody-to-rigid-body world joints', () => {
         { type: 'generic' as const },
         { type: 'universal' as const, axis: [1, 0, 0], secondaryAxis: [0, 1, 0] },
         { type: 'motor' as const, linearVelocity: [1, 0, 0], maxMotorForce: 10 },
-        { type: 'gear' as const, axis: [0, 0, 1], ratio: 2 },
-        { type: 'pulley' as const, axis: [0, 0, 1], radiusA: 0.5, radiusB: 0.5 },
+        { type: 'gear' as const, axis: [0, 0, 1], ratio: 2, anchorB: [2, 0, 0] },
+        {
+          type: 'pulley' as const,
+          axis: [0, 0, 1],
+          radiusA: 0.5,
+          radiusB: 0.5,
+          anchorB: [2, 0, 0],
+        },
       ];
       for (const spec of unsupported) {
         const w = createWorld({ dims: 3, gravity: zero });
@@ -584,14 +590,15 @@ describe('multibody-to-rigid-body world joints', () => {
           links: [{ id: 'arm', type: 'revolute', mass: 1, inertia: [1, 1, 1] }],
         });
         const scene = createMultibodyScene(w, mb, new Map([['arm', [ball]]]));
-        const dyn = addBody(w, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], position: zero });
+        const dynPos = 'anchorB' in spec && spec.anchorB ? spec.anchorB : zero;
+        const dyn = addBody(w, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], position: dynPos });
         addJoint(w, {
           ...spec,
           bodyA: scene.bodies.get('arm')!,
           bodyB: dyn,
           anchorA: zero,
         });
-        expect(() => stepMultibodyScene(scene, 0.01)).toThrow(RangeError);
+        expect(() => stepMultibodyScene(scene, 0.01)).toThrow(/cannot attach to a mapped link/);
       }
       // 2D revolute is also gated out.
       const w2 = createWorld({ dims: 2, gravity: [0, 0] });

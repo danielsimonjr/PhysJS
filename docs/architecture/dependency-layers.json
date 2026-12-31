@@ -7249,6 +7249,12 @@
               "setJointAxisLimits",
               "setJointMotor",
               "setJointLimits",
+              "setCylindricalAngularMotor",
+              "setCylindricalAngularLimits",
+              "setCylindricalAngularServo",
+              "setCylindricalAngularSpring",
+              "getCylindricalState",
+              "getScrewState",
               "setJointFrames",
               "getJointSeparation",
               "getJointReaction",
@@ -8447,6 +8453,12 @@
           "setJointAxisLimits",
           "setJointMotor",
           "setJointLimits",
+          "setCylindricalAngularMotor",
+          "setCylindricalAngularLimits",
+          "setCylindricalAngularServo",
+          "setCylindricalAngularSpring",
+          "getCylindricalState",
+          "getScrewState",
           "setJointFrames",
           "getJointSeparation",
           "getJointReaction",
@@ -8875,6 +8887,12 @@
           "setJointAxisLimits",
           "setJointMotor",
           "setJointLimits",
+          "setCylindricalAngularMotor",
+          "setCylindricalAngularLimits",
+          "setCylindricalAngularServo",
+          "setCylindricalAngularSpring",
+          "getCylindricalState",
+          "getScrewState",
           "setJointFrames",
           "getJointSeparation",
           "getJointReaction",
@@ -24865,6 +24883,7 @@
           {
             "file": "../dynamics/actions",
             "imports": [
+              "applyAngularImpulse",
               "applyImpulse",
               "velocityAtPoint"
             ]
@@ -24889,6 +24908,18 @@
             ]
           },
           {
+            "file": "../world/storage",
+            "imports": [
+              "readColumn"
+            ]
+          },
+          {
+            "file": "../world/step",
+            "imports": [
+              "step"
+            ]
+          },
+          {
             "file": "../collision/vector",
             "imports": [
               "cross",
@@ -24896,12 +24927,14 @@
               "dot",
               "scale",
               "add",
-              "neg"
+              "neg",
+              "length"
             ]
           },
           {
             "file": "./common",
             "imports": [
+              "fields",
               "scalar"
             ]
           },
@@ -24911,6 +24944,17 @@
               "sample",
               "Fluid"
             ]
+          },
+          {
+            "file": "./granular",
+            "imports": [
+              "grainMaterial",
+              "granularNormalForce",
+              "granularResistanceTorque",
+              "pairGranularMaterial",
+              "stepGranular",
+              "Granular"
+            ]
           }
         ],
         "workspaceDependencies": [
@@ -24918,16 +24962,26 @@
             "package": "@danielsimonjr/physjs-core",
             "directory": "core",
             "imports": [
+              "BodyHandle",
               "World",
               "InteractionGroups"
             ]
           }
         ],
         "exports": [
-          "coupleFluid"
+          "coupleFluid",
+          "coupleGranular",
+          "stepCoupledGranular"
+        ],
+        "interfaces": [
+          "GranularCouplingOptions",
+          "GranularBoundaryLoad",
+          "GranularCouplingReport"
         ],
         "functions": [
-          "coupleFluid"
+          "coupleFluid",
+          "coupleGranular",
+          "stepCoupledGranular"
         ]
       },
       "functions/src/continuum/drucker-prager.ts": {
@@ -25546,7 +25600,7 @@
         ]
       },
       "functions/src/continuum/granular.ts": {
-        "description": "granular module",
+        "description": "Evaluate normal repulsive + adhesive forces (N) for a granular contact.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -25583,14 +25637,29 @@
         "workspaceDependencies": [],
         "exports": [
           "createGranular",
+          "grainMaterial",
+          "pairGranularMaterial",
+          "granularNormalForce",
+          "granularResistanceTorque",
+          "granularTimeStep",
+          "isUniformHookeGranular",
           "stepGranular"
         ],
         "interfaces": [
+          "GranularMaterial",
+          "ResolvedGranularMaterial",
           "GranularOptions",
-          "Granular"
+          "Granular",
+          "EffectiveGranularContact"
         ],
         "functions": [
           "createGranular",
+          "grainMaterial",
+          "pairGranularMaterial",
+          "granularNormalForce",
+          "granularResistanceTorque",
+          "granularTimeStep",
+          "isUniformHookeGranular",
           "stepGranular"
         ]
       },
@@ -25729,7 +25798,7 @@
         ]
       },
       "functions/src/continuum/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 154 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 159 symbols)",
         "externalDependencies": [
           {
             "package": "yaml",
@@ -26161,7 +26230,12 @@
           {
             "file": "./coupling",
             "imports": [
-              "coupleFluid"
+              "coupleFluid",
+              "coupleGranular",
+              "stepCoupledGranular",
+              "GranularCouplingOptions",
+              "GranularCouplingReport",
+              "GranularBoundaryLoad"
             ],
             "reExport": true
           },
@@ -26458,6 +26532,11 @@
           "FluidOptions",
           "FluidBounds",
           "coupleFluid",
+          "coupleGranular",
+          "stepCoupledGranular",
+          "GranularCouplingOptions",
+          "GranularCouplingReport",
+          "GranularBoundaryLoad",
           "createContinuum",
           "loadContinuum",
           "serializeContinuum",
@@ -26612,6 +26691,11 @@
           "FluidOptions",
           "FluidBounds",
           "coupleFluid",
+          "coupleGranular",
+          "stepCoupledGranular",
+          "GranularCouplingOptions",
+          "GranularCouplingReport",
+          "GranularBoundaryLoad",
           "* from ./soft-mesh",
           "* from ./soft-body",
           "* from ./soft-particle-loads",
@@ -35668,9 +35752,9 @@
           {
             "file": "./granular",
             "imports": [
+              "isUniformHookeGranular",
               "Granular"
-            ],
-            "typeOnly": true
+            ]
           },
           {
             "file": "./fluid-boundary",
@@ -39235,6 +39319,11 @@
               "checkedSpringModel",
               "checkedSpringJointSettings",
               "checkedSpringSettings",
+              "cylindricalAngularStops",
+              "cylindricalAngularMotor",
+              "cylindricalAngularServo",
+              "cylindricalAngularSpring",
+              "cylindricalRotaryControls",
               "JointSpring",
               "MotorDrive",
               "SphericalDrive",
@@ -39367,6 +39456,12 @@
           "setMotorDrive",
           "getTransmissionState",
           "getJointCoordinate",
+          "setCylindricalAngularMotor",
+          "setCylindricalAngularLimits",
+          "setCylindricalAngularServo",
+          "setCylindricalAngularSpring",
+          "getCylindricalState",
+          "getScrewState",
           "setMoverDrive",
           "setPogoSpring",
           "getPogoState",
@@ -39410,6 +39505,12 @@
           "setMotorDrive",
           "getTransmissionState",
           "getJointCoordinate",
+          "setCylindricalAngularMotor",
+          "setCylindricalAngularLimits",
+          "setCylindricalAngularServo",
+          "setCylindricalAngularSpring",
+          "getCylindricalState",
+          "getScrewState",
           "setMoverDrive",
           "setPogoSpring",
           "getPogoState",
@@ -39954,7 +40055,12 @@
           "springSettings",
           "checkedSpringJointSettings",
           "checkedSpringSettings",
-          "specialControls"
+          "specialControls",
+          "cylindricalAngularStops",
+          "cylindricalAngularMotor",
+          "cylindricalAngularServo",
+          "cylindricalAngularSpring",
+          "cylindricalRotaryControls"
         ],
         "functions": [
           "param",
@@ -39973,7 +40079,12 @@
           "springSettings",
           "checkedSpringJointSettings",
           "checkedSpringSettings",
-          "specialControls"
+          "specialControls",
+          "cylindricalAngularStops",
+          "cylindricalAngularMotor",
+          "cylindricalAngularServo",
+          "cylindricalAngularSpring",
+          "cylindricalRotaryControls"
         ]
       },
       "functions/src/joints/shaft-engine.ts": {
@@ -44236,7 +44347,7 @@
         ]
       },
       "functions/src/world/continuous.ts": {
-        "description": "A triangular surface has no thickness. For a contact already carrying a",
+        "description": "CCD strategy:",
         "externalDependencies": [
           {
             "package": "@danielsimonjr/mathts-functions",
@@ -44286,6 +44397,7 @@
             "imports": [
               "bodyPose",
               "colliderPose",
+              "makePose",
               "pointToWorld",
               "Pose"
             ]
@@ -44294,6 +44406,12 @@
             "file": "../collision/contacts",
             "imports": [
               "colliderProxy"
+            ]
+          },
+          {
+            "file": "../collision/proxy",
+            "imports": [
+              "shapeProxy"
             ]
           },
           {
@@ -44336,9 +44454,9 @@
           {
             "file": "../collision/narrowphase",
             "imports": [
+              "proximity",
               "Proximity"
-            ],
-            "typeOnly": true
+            ]
           },
           {
             "file": "../collision/contact-simplex",
@@ -44367,6 +44485,7 @@
           {
             "file": "../dynamics/solver",
             "imports": [
+              "pairKey",
               "recoveryPeriod"
             ]
           },
@@ -44387,6 +44506,7 @@
             "imports": [
               "acceptsBodyTypes",
               "filterPair",
+              "wantsTransitions",
               "PairHooks"
             ]
           },
@@ -44394,6 +44514,18 @@
             "file": "../joints/joints",
             "imports": [
               "jointExcludes"
+            ]
+          },
+          {
+            "file": "../box-continuous",
+            "imports": [
+              "deferredSweeps"
+            ]
+          },
+          {
+            "file": "./events",
+            "imports": [
+              "emit"
             ]
           },
           {
@@ -45939,6 +46071,17 @@
           "functions/src/dynamics/solver.ts",
           "functions/src/dynamics/box-planar.ts",
           "functions/src/box-axis-impulse.ts"
+        ]
+      },
+      {
+        "members": [
+          "functions/src/box-continuous.ts",
+          "functions/src/world/continuous.ts"
+        ],
+        "cycle": [
+          "functions/src/box-continuous.ts",
+          "functions/src/world/continuous.ts",
+          "functions/src/box-continuous.ts"
         ]
       },
       {

@@ -378,6 +378,15 @@ export {
   type TMsimpleModel,
 } from './tmeasy';
 export { loadFialaTireJson, chronoFialaNormalForce, type ChronoFialaModel } from './chrono-fiala';
+export {
+  importChronoVehicleJson,
+  type ChronoAxlePair,
+  type ChronoJsonSource,
+  type ChronoVehicleImportOptions,
+  type ChronoVehicleJsonInput,
+  type ImportedChronoChassis,
+  type ImportedChronoVehicle,
+} from './chrono-vehicle';
 export { loadPac02Tir, type Pac02TirOptions } from './pac02-tir';
 export { pac02RelaxationLengths, type Pac02Model, type Pac02Coefficient } from './pac02';
 export type { Pac89Model } from './pac89';

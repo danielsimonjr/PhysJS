@@ -1,11 +1,11 @@
 {
-  "totalFiles": 1194,
+  "totalFiles": 1195,
   "byDisposition": {
     "reachable": 481,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 565,
+    "test": 566,
     "tool": 8,
     "config": 5,
     "bench": 0,
@@ -13,7 +13,7 @@
   },
   "byArea": {
     "src": 489,
-    "tests": 565,
+    "tests": 566,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1019
+    "@danielsimonjr/physjs": 1020
   },
   "files": [
     {
@@ -162,7 +162,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 236
+      "loc": 238
     },
     {
       "file": "core/src/types/collision.ts",
@@ -1317,7 +1317,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1259
+      "loc": 1379
     },
     {
       "file": "functions/src/box-proxies.ts",
@@ -4243,7 +4243,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1703
+      "loc": 1729
     },
     {
       "file": "functions/src/world/continuous.ts",
@@ -5441,6 +5441,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 246
+    },
+    {
+      "file": "functions/tests/box3d-live-material-patches.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 274
     },
     {
       "file": "functions/tests/box3d-live.test.ts",

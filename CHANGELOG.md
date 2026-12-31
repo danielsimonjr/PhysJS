@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The `body-casts` test matches the reworded stale-handle error (`not a live body in this world`); it still expected `stale` and failed on `main`.
+
 ### Removed
 
 - The Lean proofs, the Lake package, `manifest/`, the proof scripts, tests and CI, the private bridge packages (`bridges`, `core`, `em`, `fluids`, `gr`, `mechanics`, `optics`, `plasma`, `proofs`, `thermo`) and the Modelica plan. The proofs are maintained in Universal-Physics-Tensor `lean/`; the tag `lean-archive` marks the last PhysJS commit that changed them. Entries below describe the removed proof repository.

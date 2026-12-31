@@ -239,10 +239,14 @@ describe('live body-level queries on World and QueryIndex', () => {
     setPosition(w, target, [0, 100, 0]);
     expect(idx.raycastBody(target, [1e12, 3, 0], [0, -1, 0])?.collider).toBe(c1);
     removeBody(w, target);
-    expect(() => raycastBody(w, target, [0, 0, 0], [0, -1, 0])).toThrow(/stale/);
+    expect(() => raycastBody(w, target, [0, 0, 0], [0, -1, 0])).toThrow(
+      /not a live body in this world/
+    );
     expect(idx.raycastBody(target, [1e12, 3, 0], [0, -1, 0])?.collider).toBe(c1);
     idx.refresh();
-    expect(() => idx.raycastBody(target, [1e12, 3, 0], [0, -1, 0])).toThrow(/stale/);
+    expect(() => idx.raycastBody(target, [1e12, 3, 0], [0, -1, 0])).toThrow(
+      /not a live body in this world/
+    );
   });
 
   it('matches Box3D 0.1.0 body-transform.b3rec ray, sphere cast and capsule mover queries with bodyFrame origin', () => {

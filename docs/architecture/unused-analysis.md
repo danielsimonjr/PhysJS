@@ -10,9 +10,9 @@
 - **Dormant files**: 6
   - **Orphaned (reachable from nothing)**: 6
   - **Test-only (only a test reaches them)**: 0
-- **Potentially unused exports**: 18
+- **Potentially unused exports**: 23
   - **Unreferenced anywhere**: 5
-  - **Referenced in their own module**: 13
+  - **Referenced in their own module**: 18
   - **Not classified**: 0
 
 ## Caveats
@@ -76,6 +76,7 @@ No other file imports these names, but their own module uses them.
 - `functions/src/continuum/soft-surface.ts`: `SurfacePoint`
 - `functions/src/continuum/soft-volume.ts`: `Volume`
 - `functions/src/dynamics/integrators.ts`: `IntegratorFns`
+- `functions/src/dynamics/smc.ts`: `SmcAdhesionModel`, `SmcForceModel`, `SmcPairParams`, `SmcPointEvaluation`, `shapeCurvatureRadius`
 - `functions/src/joints/settings.ts`: `springSettings`
 - `functions/src/multibody/cable-pulley.ts`: `Wheel`
 - `functions/src/multibody/contact.ts`: `boxedChange`

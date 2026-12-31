@@ -65,6 +65,12 @@ interface InteractionSettings extends ContactEventThresholds {
   readonly rollingFriction?: number;
   /** Maximum twisting angular impulse per unit normal impulse, metres. */
   readonly spinningFriction?: number;
+  /** Young's modulus (Pa) for per-collider Chrono Smooth Contact (SMC). Infinity or omitted is rigid. */
+  readonly youngModulus?: number;
+  /** Poisson's ratio in [0, 0.5) for SMC contact compliance. Defaults to 0.3 when SMC is active. */
+  readonly poissonRatio?: number;
+  /** Adhesive load (N for 'constant' model) or work of adhesion (J/m^2 for 'dmt' model), >= 0. */
+  readonly adhesion?: number;
   /** Optional application-defined non-negative integer material ID for custom contact mixing callbacks. Defaults to 0. */
   readonly userMaterialId?: number;
   /** Outward distance in metres added to physical contacts only. Defaults to zero. */

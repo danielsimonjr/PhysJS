@@ -19,7 +19,7 @@ import {
 import { add, dot, sub, scale, unit, length, cross } from '../collision/vector';
 import { applyImpulse, velocityAtPoint } from './actions';
 import { PendingLoads, requireEnabledChassis } from './pending-loads';
-import { bodyPose, directionToWorld, pointToWorld } from '../collision/pose';
+import { bodyPose, directionToLocal, directionToWorld, pointToWorld } from '../collision/pose';
 import { getKinematicMotion } from '../world/targets';
 import { getBodyType, getMass } from '../world/bodies';
 import { requireSlot, activeCollider } from '../world/handles';
@@ -39,7 +39,7 @@ export interface CharacterOptions extends Omit<CastOptions, 'pivot' | 'angularDi
   readonly autostep?: CharacterAutostep;
   /** Seconds of kinematic point velocity to transfer after a blocking hit. Default zero. */
   readonly platformDt?: number;
-  /** Carry a standing or horizontally moving character on a supporting kinematic platform when `platformDt > 0`. Default false (preserves Rapier 0.21 blocking-hit-only behavior). */
+  /** Carry a standing or horizontally moving character on a supporting kinematic platform when `platformDt > 0`, and suppress inward pull on descending platforms. Default false (preserves Rapier 0.21 blocking-hit-only behavior). */
   readonly carryStanding?: boolean;
   /** Extra distance beyond skin used for support, without snapping the character. Default zero. */
   readonly groundPrediction?: number;
@@ -80,6 +80,96 @@ export interface CharacterProposal extends CharacterMove {
   /** An upward-facing surface supports the character, even if too steep to climb. */
   readonly supported: boolean;
   readonly hits: CharacterHit[];
+}
+
+const SLIDE_PLANE_TOL = 1e-7;
+const FLAT_NORMAL_EPS = 1e-5;
+const SLOPE_COS_TOL = 1e-6;
+
+interface SlidePlane {
+  readonly normal: number[];
+  readonly anchor: number[];
+  readonly collider: ShapeHit['collider'];
+}
+
+/** Exact Euclidean projection of `rest` onto the convex cone { v : v . n_k >= 0 }. */
+function projectOntoPlanes(rest: number[], planes: readonly SlidePlane[], dims: number): number[] {
+  const feasible = (v: number[]) => {
+    const tol = SLIDE_PLANE_TOL * Math.max(1, length(v));
+    for (const pl of planes) {
+      if (dot(v, pl.normal) < -tol) return false;
+    }
+    return true;
+  };
+  if (feasible(rest)) return rest;
+  let best = [0, 0, 0];
+  let bestSq = 0;
+  const consider = (v: number[]) => {
+    if (!feasible(v)) return;
+    const sq = dot(v, v);
+    if (sq > bestSq) {
+      best = v;
+      bestSq = sq;
+    }
+  };
+  for (let i = 0; i < planes.length; i++) {
+    const ni = planes[i]!.normal;
+    consider(sub(rest, scale(ni, dot(rest, ni))));
+  }
+  if (dims === 3) {
+    for (let i = 0; i < planes.length; i++) {
+      const ni = planes[i]!.normal;
+      for (let j = i + 1; j < planes.length; j++) {
+        const dir = unit(cross(ni, planes[j]!.normal), 1e-6);
+        if (dir) consider(scale(dir, dot(rest, dir)));
+      }
+    }
+  }
+  return best;
+}
+
+/** Outward bisector nudge strictly clearing every active plane, or undefined on opposing walls. */
+function creaseNudge(planes: readonly SlidePlane[], nudge: number): number[] | undefined {
+  let sum = [0, 0, 0];
+  for (const pl of planes) sum = add(sum, pl.normal);
+  const dir = unit(sum, 1e-6);
+  if (!dir) return undefined;
+  for (const pl of planes) {
+    if (dot(dir, pl.normal) <= 1e-3) return undefined;
+  }
+  return scale(dir, nudge);
+}
+
+/** Sort non-box oblique contacts closest-first with a rotation-invariant local tangent tie-breaker. */
+function orderObliqueContacts(
+  world: World,
+  body: BodyHandle,
+  normal: readonly number[],
+  contacts: readonly { point: number[]; gap: number }[]
+): { point: number[]; gap: number }[] {
+  if (contacts.length <= 1) return contacts.slice();
+  const pose = bodyPose(world, body);
+  const localNormal = directionToLocal(pose, normal);
+  let t1: number[];
+  let t2: number[];
+  if (world.dims === 2) {
+    t1 = [-localNormal[1]!, localNormal[0]!, 0];
+    t2 = [0, 0, 1];
+  } else {
+    const ref = Math.abs(localNormal[0]!) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+    t1 = unit(cross(localNormal, ref)) ?? [1, 0, 0];
+    t2 = cross(localNormal, t1);
+  }
+  const rank = (point: number[]) => {
+    const d = directionToLocal(pose, sub(world.dims === 2 ? [...point, 0] : point, pose.position));
+    if (world.dims === 2) return dot(d, t1);
+    const a = Math.atan2(dot(d, t2), dot(d, t1));
+    return a < 0 ? a + 2 * Math.PI : a;
+  };
+  return contacts.slice().sort((u, v) => {
+    if (Math.abs(u.gap - v.gap) > 1e-7) return u.gap - v.gap;
+    return rank(u.point) - rank(v.point);
+  });
 }
 
 /** Sweep and slide a convex character. Returns a proposal without mutating the world. */
@@ -168,7 +258,7 @@ function proposeCharacter(
     }
   }
   const carried = [0, 0, 0];
-  function carry(standingOnly = false) {
+  function carry(standingOnly = false, preventInward = false) {
     const margin = cast.skin + prediction + COLLISION_DEFAULTS.tolerance;
     const requested = delta;
     const patches = characterContactPatches(world, shape, trim(p), cast, margin);
@@ -194,7 +284,8 @@ function proposeCharacter(
       // witness's normal motion. Tangential motion uses the patch centroid.
       const last = travel(active[active.length - 1]!.point);
       const normalDelta = dot(sub(last, delta), normal);
-      if (!standingOnly || normalDelta < 0) delta = add(delta, scale(normal, normalDelta));
+      if ((!standingOnly && !preventInward) || normalDelta < 0)
+        delta = add(delta, scale(normal, normalDelta));
       const center =
         active.length === 1
           ? last
@@ -270,7 +361,10 @@ function proposeCharacter(
     if (obstruction && obstruction.distance < landing.distance - 1e-8) return;
     return { position: add(lifted, forward), remaining: sub(rest, forward) };
   }
-  if (platformDt && options.carryStanding && !jumping) carry(true);
+  const initialDelta = delta;
+  const activePlanes: SlidePlane[] = [];
+  const planeKeepDist = Math.max(cast.skin, nudge) + 1e-5;
+  if (platformDt && options.carryStanding && !jumping) carry(true, true);
   for (let i = 0; i < limit; i++) {
     const hit = probe(p, delta);
     if (!hit) {
@@ -280,8 +374,8 @@ function proposeCharacter(
     const { applied, remaining: rest } = record(hit, delta);
     p = add(p, applied);
     onHit?.(trim(p), hit.normal, rest);
-    const alignment = dot(up, hit.normal);
-    if (alignment >= walkable) grounded = true;
+    const alignment = Math.min(1, Math.max(-1, dot(up, hit.normal)));
+    if (alignment >= walkable - SLOPE_COS_TOL) grounded = true;
     if (alignment > COLLISION_DEFAULTS.tolerance) supported = true;
     if (options.slide === false) break;
     if (stairs && alignment >= -1e-6 && alignment < 1 - COLLISION_DEFAULTS.tolerance) {
@@ -289,31 +383,101 @@ function proposeCharacter(
       if (stepUp) {
         p = stepUp.position;
         delta = stepUp.remaining;
+        activePlanes.length = 0;
         continue;
       }
     }
-    delta = sub(rest, scale(hit.normal, Math.min(0, dot(rest, hit.normal))));
+    const single = sub(rest, scale(hit.normal, Math.min(0, dot(rest, hit.normal))));
+    let planeNormal: number[] = hit.normal.slice();
+    let steepHorizontal: number[] | undefined;
     // Steep faces must not turn a horizontal push into uphill motion.
-    if (alignment > 0 && alignment < walkable && !jumping && dot(delta, up) > 0) {
-      const horizontal = unit(sub(hit.normal, scale(up, alignment)));
-      if (horizontal) delta = sub(rest, scale(horizontal, Math.min(0, dot(rest, horizontal))));
+    if (
+      alignment > 0 &&
+      alignment < walkable - SLOPE_COS_TOL &&
+      !jumping &&
+      dot(single, up) > COLLISION_DEFAULTS.tolerance
+    ) {
+      const horizontal = unit(sub(hit.normal, scale(up, alignment)), FLAT_NORMAL_EPS);
+      if (horizontal) {
+        steepHorizontal = horizontal;
+        planeNormal = horizontal;
+      }
     }
-    // Suppress only downhill drift caused by pushing into a gentle slope.
-    // A requested downhill step and the independent cross-slope component survive.
-    if (slideSlope > 0 && alignment > Math.cos(slideSlope) && dot(delta, up) < 0) {
-      const downhill = unit(sub(scale(hit.normal, alignment), up), 1e-9);
-      const horizontal = sub(hit.normal, scale(up, alignment));
-      if (downhill && dot(rest, horizontal) <= 0)
-        delta = sub(delta, scale(downhill, dot(delta, downhill)));
+    const appliedLen = length(applied);
+    if (appliedLen > planeKeepDist) {
+      activePlanes.length = 0;
+    } else {
+      for (let k = activePlanes.length - 1; k >= 0; k--) {
+        const pl = activePlanes[k]!;
+        if (dot(sub(p, pl.anchor), pl.normal) > planeKeepDist) activePlanes.splice(k, 1);
+      }
     }
-    // Sweep the nudge with the next segment to respect nearby obstacles.
-    if (nudge) {
-      delta = add(delta, scale(hit.normal, nudge));
-      if (alignment > COLLISION_DEFAULTS.tolerance)
-        supportProbe = Math.max(supportProbe, nudge / alignment + COLLISION_DEFAULTS.tolerance);
+    const existing = activePlanes.findIndex(
+      (pl) =>
+        (pl.collider === hit.collider && dot(pl.normal, planeNormal) > 1 - 1e-6) ||
+        dot(pl.normal, planeNormal) > 1 - 1e-10
+    );
+    const repeatedZeroHit = existing >= 0 && appliedLen <= 1e-12;
+    if (existing >= 0) {
+      activePlanes[existing] = { normal: planeNormal, anchor: p, collider: hit.collider };
+    } else {
+      activePlanes.push({ normal: planeNormal, anchor: p, collider: hit.collider });
     }
-    if (platformDt) carry();
+    if (activePlanes.length === 1) {
+      delta = steepHorizontal
+        ? sub(rest, scale(steepHorizontal, Math.min(0, dot(rest, steepHorizontal))))
+        : single;
+      // Suppress only downhill drift caused by pushing into a gentle slope.
+      // A requested downhill step and the independent cross-slope component survive.
+      if (slideSlope > 0 && alignment > Math.cos(slideSlope) && dot(delta, up) < -1e-7) {
+        const horizontal = sub(hit.normal, scale(up, alignment));
+        if (length(horizontal) > FLAT_NORMAL_EPS) {
+          const downhill = unit(sub(scale(hit.normal, alignment), up), FLAT_NORMAL_EPS);
+          if (downhill && dot(rest, horizontal) <= 0)
+            delta = sub(delta, scale(downhill, dot(delta, downhill)));
+        }
+      }
+      // Sweep the nudge with the next segment to respect nearby obstacles.
+      if (nudge) {
+        delta = add(delta, scale(hit.normal, nudge));
+        if (alignment > COLLISION_DEFAULTS.tolerance)
+          supportProbe = Math.max(supportProbe, nudge / alignment + COLLISION_DEFAULTS.tolerance);
+      }
+    } else {
+      delta = projectOntoPlanes(rest, activePlanes, world.dims);
+      if (slideSlope > 0 && alignment > Math.cos(slideSlope) && dot(delta, up) < -1e-7) {
+        const horizontal = sub(hit.normal, scale(up, alignment));
+        if (length(horizontal) > FLAT_NORMAL_EPS) {
+          const downhill = unit(sub(scale(hit.normal, alignment), up), FLAT_NORMAL_EPS);
+          if (downhill && dot(rest, horizontal) <= 0) {
+            delta = projectOntoPlanes(
+              sub(delta, scale(downhill, dot(delta, downhill))),
+              activePlanes,
+              world.dims
+            );
+          }
+        }
+      }
+      if (!platformDt && dot(delta, initialDelta) < -1e-9 * Math.max(1, length(initialDelta))) {
+        delta = [0, 0, 0];
+      }
+      if (nudge && length(delta) >= 1e-9) {
+        const outNudge = creaseNudge(activePlanes, nudge);
+        if (outNudge) {
+          delta = add(delta, outNudge);
+          const upNudge = dot(outNudge, up);
+          if (upNudge > COLLISION_DEFAULTS.tolerance) {
+            supportProbe = Math.max(supportProbe, upNudge + COLLISION_DEFAULTS.tolerance);
+          }
+        }
+      }
+    }
+    const beforeCarry = delta;
+    if (platformDt) carry(false, Boolean(options.carryStanding));
+    const carryChanged =
+      platformDt > 0 && length(sub(delta, beforeCarry)) > COLLISION_DEFAULTS.tolerance;
     if (length(delta) < 1e-9) break;
+    if (repeatedZeroHit && !carryChanged && length(sub(delta, rest)) <= 1e-9) break;
   }
   if (!jumping) {
     // Account for an outward nudge without increasing the requested snap.
@@ -328,7 +492,7 @@ function proposeCharacter(
         ? support
         : undefined;
     supported = !!hit && dot(up, hit.normal) > COLLISION_DEFAULTS.tolerance;
-    grounded = !!hit && dot(up, hit.normal) >= walkable;
+    grounded = !!hit && dot(up, hit.normal) >= walkable - SLOPE_COS_TOL;
     if (hit && grounded && snap > 0 && hit.distance <= snap) {
       p = add(p, scale(down, hit.fraction));
       record(hit, down);
@@ -415,12 +579,16 @@ export function moveCharacterAndPush(
       asleep: fields.asleep.slice(),
     };
     const trial: World = { ...world, events: [], bodies: { ...world.bodies, fields: staged } };
+    const nonBoxShape = shape.type !== 'rectangle' && shape.type !== 'box';
     for (const { transfer, patches } of batches)
       for (const { body, collider, normal, contacts } of patches) {
         const bodyMass = getMass(trial, body);
         if (!(bodyMass > 0)) continue;
         const reduced = 1 / (1 / mass + 1 / bodyMass);
-        for (const { point } of contacts) {
+        const ordered = nonBoxShape
+          ? orderObliqueContacts(trial, body, normal, contacts)
+          : contacts;
+        for (const { point } of ordered) {
           const v = readWorldVector(trial, 'point velocity', velocityAtPoint(trial, body, point));
           const speed = dot(sub(transfer, v), normal);
           if (speed <= 0) continue;

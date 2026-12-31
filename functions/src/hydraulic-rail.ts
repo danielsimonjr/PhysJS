@@ -13,6 +13,18 @@ import {
   type HydraulicHoseReport,
 } from './hydraulic-hose';
 import { fields, scalar } from './continuum/common';
+import {
+  checkCavitation,
+  checkThermalOptions,
+  checkThermalState,
+  effectiveBulkModulus,
+  effectiveViscosity,
+  stepHydraulicThermal,
+  type HydraulicCavitationOptions,
+  type HydraulicThermalOptions,
+  type HydraulicThermalReport,
+  type HydraulicThermalState,
+} from './hydraulic-fluid';
 import { flow, type Edge, type ChamberEquation, type HydraulicLinkReport } from './hydraulic-links';
 import type { HydraulicOptions, HydraulicReliefValve } from './hydraulics';
 
@@ -39,6 +51,10 @@ export interface HydraulicRailOptions extends Omit<ValveOptions, 'spoolIntegrati
   readonly hose?: HydraulicHoseOptions;
   /** Optional one-way pressure relief from rail to tank. */
   readonly relief?: HydraulicReliefValve;
+  /** Optional cavitation and entrained-air bulk-modulus model. */
+  readonly cavitation?: HydraulicCavitationOptions;
+  /** Optional lumped fluid thermal balance and viscosity-temperature feedback. */
+  readonly thermal?: HydraulicThermalOptions;
 }
 
 export interface HydraulicRailState {
@@ -48,6 +64,8 @@ export interface HydraulicRailState {
   readonly pressure: number;
   /** Initial default is uniform rail pressure and zero hose flow. */
   readonly hose?: HydraulicHoseState;
+  /** Restartable lumped fluid thermal state (present when thermal options are configured). */
+  readonly thermal?: HydraulicThermalState;
 }
 
 /** Configuration and initial state of a common supply line. */
@@ -92,6 +110,10 @@ export interface HydraulicRailReport {
   /** End spool derivative and effective pressure rate in 1/s and Pa/s. */
   spoolRate: number;
   pressureRate: number;
+  /** Present when rail cavitation is configured: whether final rail pressure is below vaporPressure. */
+  cavitating?: boolean;
+  /** Present when rail thermal options are configured: fluid temperature and heat balance. */
+  thermal?: HydraulicThermalReport;
 }
 
 export function valveSettings(o: ValveOptions) {
@@ -164,6 +186,8 @@ export function checkRail(
     'hose',
     'bulk',
     'relief',
+    'cavitation',
+    'thermal',
     'frequency',
     'deadZone',
     'transition',
@@ -180,15 +204,25 @@ export function checkRail(
     throw new RangeError('expected rail supply above tank');
   if (cylinders.some((c) => c.options.supply !== supply || c.options.tank !== tank))
     throw new RangeError('all hydraulic rail cylinders must share supply and tank pressures');
-  fields('hydraulic rail state', state, ['pressure', 'spool', 'hose']);
+  fields('hydraulic rail state', state, ['pressure', 'spool', 'hose', 'thermal']);
   if (Math.abs(scalar('rail spool', state.spool, 'finite')) > 1)
     throw new RangeError('rail spool out of range');
   scalar('rail pressure', state.pressure, 'finite');
   const { bulk = 1.5e9 } = options;
+  const cavitation =
+    options.cavitation !== undefined ? checkCavitation(options.cavitation, bulk, tank) : undefined;
+  const thermal = options.thermal !== undefined ? checkThermalOptions(options.thermal) : undefined;
+  const thermalState = checkThermalState(state.thermal, thermal);
+  const effBulk = cavitation ? effectiveBulkModulus(state.pressure, bulk, cavitation) : bulk;
   const compliance = scalar(
     'rail compliance',
-    scalar('rail volume', options.volume) / scalar('rail bulk modulus', bulk)
+    scalar('rail volume', options.volume) / scalar('rail bulk modulus', effBulk)
   );
+  const cavCompliance = cavitation ? options.volume / cavitation.minBulk : undefined;
+  const viscosityUsed =
+    options.hose !== undefined && thermal !== undefined && thermalState !== undefined
+      ? effectiveViscosity(options.hose.viscosity ?? 0, thermalState.temperature, thermal)
+      : undefined;
   const { spoolIntegration = 'implicit', ...controls } = options;
   const average = spoolIntegration === 'average';
   const endpoint: ValveOptions = {
@@ -197,12 +231,17 @@ export function checkRail(
   };
   return {
     ...valveSettings(endpoint),
-    hose: prepareHose(options.hose, state.hose, state.pressure),
+    hose: prepareHose(options.hose, state.hose, state.pressure, viscosityUsed, cavitation, tank),
     endpoint,
     average,
     supply,
     tank,
     compliance,
+    cavitation,
+    cavCompliance,
+    thermal,
+    thermalState,
+    viscosityUsed,
     relief: reliefValve(tank, options.relief),
   };
 }
@@ -266,7 +305,7 @@ export function connectRail(
   // compliance. The two retained rows still exchange pressure increments.
   if (line) {
     const local = machineInlet(motions.filter(inletDevice), line.inletPressure - c.tank);
-    const factor = dt / (line.inletCompliance + dt * (local.conductance + line.diagonal));
+    const factor = dt / (line.inletCompliance + dt * (local.conductance + line.inletDiagonal));
     const base = line.inletPressure + factor * (local.inflow - line.inletFlow);
     nodes.push({
       isolated: base,
@@ -276,7 +315,11 @@ export function connectRail(
       valve,
       relief: undefined,
       ...(drain && { drain }),
-      peer: { node: nodes.length + 1, reference: rail.state.pressure, conductance: line.cross },
+      peer: {
+        node: nodes.length + 1,
+        reference: rail.state.pressure,
+        conductance: line.inletCross,
+      },
     });
   }
   const local = machineInlet(
@@ -286,8 +329,16 @@ export function connectRail(
   const index = nodes.length;
   const factor =
     dt /
-    ((line?.outletCompliance ?? c.compliance) + dt * (local.conductance + (line?.diagonal ?? 0)));
+    ((line?.outletCompliance ?? c.compliance) +
+      dt * (local.conductance + (line?.outletDiagonal ?? 0)));
   const base = rail.state.pressure + factor * (local.inflow + (line?.outletFlow ?? 0));
+  const railCav =
+    c.cavitation && c.cavCompliance !== undefined && c.cavCompliance > c.compliance
+      ? {
+          vaporPressure: c.cavitation.vaporPressure,
+          conductance: (c.cavCompliance - c.compliance) / dt,
+        }
+      : undefined;
   nodes.push({
     isolated: base,
     base,
@@ -295,6 +346,7 @@ export function connectRail(
     head: c.supply,
     valve: line ? { ...valve, coefficient: 0 } : valve,
     relief: c.relief,
+    ...(railCav && { cavitation: railCav }),
     ...(line
       ? { peer: { node: index - 1, reference: line.inletPressure, conductance: line.cross } }
       : drain
@@ -309,7 +361,8 @@ export function connectRail(
   return (
     pressure: number,
     deliveries: HydraulicLinkReport[],
-    upstream?: number
+    upstream?: number,
+    extraHeatPower = 0
   ): HydraulicRailReport => {
     const inlet = line ? upstream! : pressure;
     const pumpFlow = flow(c.supply - inlet, valve);
@@ -352,11 +405,28 @@ export function connectRail(
     };
     if (![pressure, spool, ...Object.values(rates)].every(Number.isFinite))
       throw new RangeError('nonfinite hydraulic rail response');
+    const thermalStep =
+      c.thermal && c.thermalState
+        ? stepHydraulicThermal(
+            c.thermalState,
+            c.thermal,
+            rates.valvePower + rates.reliefPower + (hose?.report.lossPower ?? 0) + extraHeatPower,
+            dt,
+            c.viscosityUsed
+          )
+        : undefined;
     return {
-      next: { pressure, spool, ...(hose && { hose: hose.next }) },
+      next: {
+        pressure,
+        spool,
+        ...(hose && { hose: hose.next }),
+        ...(thermalStep && { thermal: thermalStep.next }),
+      },
       ...(hose && { hose: hose.report }),
       demandFlows,
       ...rates,
+      ...(c.cavitation && { cavitating: pressure < c.cavitation.vaporPressure }),
+      ...(thermalStep && { thermal: thermalStep.report }),
       ...(machines.length > 0 && { machines, machineFlow }),
     };
   };

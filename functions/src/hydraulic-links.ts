@@ -134,6 +134,8 @@ export interface ChamberEquation {
   /** Off-diagonal term retained after eliminating a delivery hose. */
   peer?: { node: number; reference: number; conductance: number };
   relief: { threshold: number; conductance: number } | undefined;
+  /** Optional soft vapor-cavity branch below vaporPressure (exact mirror of relief). */
+  cavitation?: { vaporPressure: number; conductance: number };
 }
 
 export function solveLinks(
@@ -155,21 +157,25 @@ export function solveLinks(
   function evaluate(p: number[]) {
     const jacobian = nodes.map(() => new Array<number>(nodes.length).fill(0));
     const inflows = p.map(() => 0);
-    const terms = nodes.map(({ base, factor, head, valve, drain, relief, peer }, i) => {
+    const terms = nodes.map(({ base, factor, head, valve, drain, relief, cavitation, peer }, i) => {
       const pressure = p[i]!,
         dp = pressure - head;
       const open = relief && pressure > relief.threshold;
       const vent = open ? relief.conductance : 0;
+      const cavOpen = cavitation && pressure < cavitation.vaporPressure;
+      const cavGain = cavOpen ? cavitation.conductance : 0;
       const derivative = slope(dp, valve);
-      jacobian[i]![i] = 1 / factor + derivative + vent;
+      jacobian[i]![i] = 1 / factor + derivative + vent + cavGain;
       const directional = flow(dp, valve);
       const discharge = open ? vent * (pressure - relief.threshold) : 0;
-      let residual = (pressure - base) / factor + directional + discharge;
+      const cavity = cavOpen ? cavGain * (pressure - cavitation.vaporPressure) : 0;
+      let residual = (pressure - base) / factor + directional + discharge + cavity;
       // Quantities close to equal pressure can lose digits in the subtraction.
       let scale =
         (Math.abs(pressure) + Math.abs(base)) / factor +
         derivative * (Math.abs(pressure) + Math.abs(head)) +
-        vent * Math.abs(pressure);
+        vent * Math.abs(pressure) +
+        cavGain * (Math.abs(pressure) + Math.abs(cavitation?.vaporPressure ?? 0));
       if (peer) {
         const other = p[peer.node]!;
         jacobian[i]![peer.node]! -= peer.conductance;

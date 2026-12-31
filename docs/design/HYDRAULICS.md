@@ -350,3 +350,11 @@ At 256 kHz the piston and rod valves discharged 0.55396 and 0.44977 mL respectiv
 | 4 kHz | 0.44654 mm | −0.069335 m/s | 4.93364 J |
 | 8 kHz | 0.44721 mm | −0.071176 m/s | 5.20084 J |
 | RK4 at 256 kHz | 0.44789 mm | −0.073113 m/s | 5.48485 J |
+
+## Cavitation, turbulent pipe friction and circuit heating
+
+Optional fluid models extend cylinders, rails and delivery hoses without changing the default isothermal laminar behavior when omitted:
+
+- **Cavitation and entrained air (`cavitation`):** `effectiveBulkModulus(pressure, liquidBulk, cavitation)` evaluates the Cho–Merritt entrained-air mixture modulus above `vaporPressure` (or a C¹ Hermite ramp for pure vapor when `airFraction: 0`) and floors at `minBulk` below `vaporPressure`. In implicit chamber and rail solves, a piecewise-linear vapor-cavity compliance below `vaporPressure` prevents large negative tension spikes during rapid extension while conserving mass when pressure recovers.
+- **Turbulent hose friction (`turbulent: true`, `roughness`):** `darcyFrictionFactor(reynolds, relativeRoughness)` combines Hagen–Poiseuille ($64/\mathrm{Re}$) for $\mathrm{Re} \le 2300$, the explicit Haaland Colebrook–White law for $\mathrm{Re} \ge 4000$, and a C¹ Hermite transition in between. Delivery hose sections linearize the turbulent Darcy–Weisbach head drop using its exact analytical derivative $d\Delta p/dQ$ in the tridiagonal Schur reduction.
+- **Lumped circuit heating (`thermal` on `HydraulicRailOptions`):** Advances bulk oil temperature with backward Euler using total valve, relief, cross-link, and hose viscous dissipation minus ambient cooling (`coolingConductance`), preserving exact discrete first-law balance $C_{\mathrm{th}}(T - T_0) = Q_{\mathrm{gen}} - Q_{\mathrm{rej}}$ and optionally coupling exponential viscosity–temperature feedback $\mu(T) = \max(\mu_{\min}, \mu_0 \exp(-\beta(T - T_{\mathrm{ref}})))$ into hose losses. See the [cavitation, turbulence and thermal tests](../../functions/tests/hydraulic-cavitation-thermal.test.ts).

@@ -750,6 +750,7 @@ Use `bun install --frozen-lockfile`, `bun run build`, `bun run typecheck`, `bun 
 | Chrono::Vehicle 10 JSON template importer | [Vehicle models](VEHICLE.md) | [Chrono vehicle JSON templates](../../functions/tests/chrono-vehicle.test.ts) |
 | ROS 2 service hosting and std_srvs codecs | [Hosting services](ROS2.md#hosting-services) | [Service host loopback and Jazzy CDR codecs](../../functions/tests/ros2-service-host.test.ts) |
 | Drucker–Prager cap hardening and tension cutoff | [Continuum plasticity](CONTINUUM.md) | [Flat/elliptical cap, corners and zero-dilation apex](../../functions/tests/drucker-prager-cap.test.ts) |
+| Hydraulic cavitation, turbulent flow and valve/circuit heating | [Hydraulic cylinders](HYDRAULICS.md#cavitation-turbulent-pipe-friction-and-circuit-heating) | [Cho-Merritt cavitation, Haaland turbulence and first-law thermal balance](../../functions/tests/hydraulic-cavitation-thermal.test.ts) |
 | Diagnostics and deterministic restart | [Replay](DIAGNOSTICS.md) | [Playback](../../functions/tests/diagnostics.test.ts), [backend checks](../../functions/tests/wasm.test.ts) |
 
 ## Further validation

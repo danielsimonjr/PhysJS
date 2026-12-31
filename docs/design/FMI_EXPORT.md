@@ -151,9 +151,17 @@ Each enabled dynamic or velocity-driven body contributes a continuous block in s
 
 The marker output uses the authored body axes, even if the mass centre or principal axes differ. Trial quaternion components stay in the host state. PhysJS normalizes the orientation for marker and load calculations. The quaternion derivative is one half of the product of the world spin quaternion and the trial orientation.
 
-Gravity scale, persistent loads, damping, applied couples and the moment of an offset point load enter the acceleration. Velocity-driven bodies have zero acceleration. In space the `angular-momentum` and `gyroscopic-euler` settings include the gyroscopic torque. `semi-implicit-euler` omits it as in the rigid solver. A host may evaluate the same stage repeatedly or replace it with a prior trial state. A checkpoint preserves the lifecycle phase, time, inputs and continuous vector. The smooth unit has no discrete events or zero crossings.
+Gravity scale, persistent loads, damping, applied couples and the moment of an offset point load enter the acceleration. Velocity-driven bodies have zero acceleration. In space the `angular-momentum` and `gyroscopic-euler` settings include the gyroscopic torque. `semi-implicit-euler` omits it as in the rigid solver. A host may evaluate the same stage repeatedly or replace it with a prior trial state. A checkpoint preserves the lifecycle phase, time, inputs, continuous vector and any active discrete contact/stop modes.
 
-For contact, rigid joint constraints, locks or prescribed position targets use co-simulation. The continuous export rejects disabled moving bodies and colliders on more than one body. The model assumes positive moments and has no sleep, speed clamps or discontinuous force policies.
+### Events, contacts, locks and joints
+
+`exportFmi3ModelExchange` supports hybrid event-bearing rigid systems and reduced link stops with FMI 3.0 `<EventIndicator>` variables, `getEventIndicators`, `updateDiscreteStates`, and (for polyhedral multi-point contact pairs) `completedIntegratorStep` (`needsCompletedIntegratorStep="true"`):
+
+- **Axis locks:** 2D and 3D translation and rotation locks project free accelerations, gyroscopic torques, constraint Jacobians, and discrete impulse responses onto free axes.
+- **Contacts and Coulomb friction:** Eligible non-sensor collider pairs emit normal gap/reaction event indicators and (when combined friction > 0) sticking/sliding friction indicators. Impacts above `restitutionThreshold` bounce cleanly with minimal position clearance; arrested contacts transition into resting mode (`active = true`) with Coulomb sticking, breakaway, sliding-to-sticking arrest, and exact rolling-without-slipping centripetal bias.
+- **Bilateral joints, stops and ropes:** Supports `fixed`, `revolute`, `hinge`, `prismatic`, `cylindrical`, `spherical`, `distance`, `rope` (both inelastic taut/slack and elastic `stiffness > 0`), `spring`, `planar`, `pointOnLine`, `pointOnPlane`, `universal`, `screw`, and `filter`, plus scalar `limits` on rigid joints and reduced `revolute`/`hinge`/`prismatic` links. Simultaneous PGS velocity impulses couple bilateral joints, contacts, and stops, followed by SVD acceleration-level constraint projection.
+
+Use co-simulation for compliant SMC `contactForceModel`, breakable joints, mimic/gear backlash, spherical cone/twist limits, clutches, engines, gearboxes, converters, kinematic-position bodies, inter-mechanism joints and shared shaft networks. The model assumes positive moments and has no sleep or speed clamps.
 
 ### Articulated continuous states
 
@@ -168,7 +176,7 @@ Use the same `mechanism` and `link` ports as for co-simulation. The continuous v
 
 At each trial the exporter combines all marker wrenches through their joint Jacobians and applies the drive's position and speed feedback with its effort bounds. It solves for accelerations including gravity, inertial coupling, ideal mimic and planetary relations, point closures and distance constraints. Initialization requires closure and velocity residuals within 10⁻⁹ in SI units for loops and ideal planetary rows. The host owns integration. No projection corrects drift or inconsistent trial states. Monitor long runs and refine the integration tolerances.
 
-Use co-simulation for joint stops, cone or twist limits, backlash, compliant meshes, bearing damping, clutches, engines, gearboxes, converters, inter-mechanism joints and shared shaft networks. Continuous derivatives run in TypeScript. The synchronous WebAssembly stepper is available for rigid phases of co-simulation.
+Use co-simulation for spherical cone or twist limits, backlash, compliant meshes, bearing damping, clutches, engines, gearboxes, converters, inter-mechanism joints and shared shaft networks. Continuous derivatives run in TypeScript. The synchronous WebAssembly stepper is available for rigid phases of co-simulation.
 
 ### Independent validation
 

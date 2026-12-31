@@ -1,0 +1,651 @@
+import { describe, expect, it } from 'bun:test';
+import {
+  exportFmi3ModelExchange,
+  parseFmi3ModelExchangeDescription,
+  startFmi3ModelExchange,
+  type FmiXmlNode,
+  type Scenario,
+} from '../src/index';
+
+/** Minimal XML parser for self-contained FMI 3.0 modelDescription.xml round-trip checks. */
+function parseXml(xml: string): FmiXmlNode {
+  const cleaned = xml.replace(/<\?[\s\S]*?\?>/g, '').trim();
+  const stack: { name: string; attributes: Record<string, string>; children: FmiXmlNode[] }[] = [];
+  let root: FmiXmlNode | undefined;
+  const tagRe = /<\/?([A-Za-z_][\w:.-]*)([^>]*?)(\/?)>/g;
+  let m: RegExpExecArray | null;
+  while ((m = tagRe.exec(cleaned)) !== null) {
+    const raw = m[0]!;
+    const name = m[1]!;
+    const attrStr = m[2]!;
+    const selfClosing = m[3] === '/';
+    if (raw.startsWith('</')) {
+      const done = stack.pop()!;
+      if (stack.length === 0) root = done;
+      continue;
+    }
+    const attributes: Record<string, string> = {};
+    const attrRe = /([A-Za-z_][\w:.-]*)="([^"]*)"/g;
+    let am: RegExpExecArray | null;
+    while ((am = attrRe.exec(attrStr)) !== null) {
+      attributes[am[1]!] = am[2]!;
+    }
+    const node = { name, attributes, children: [] as FmiXmlNode[] };
+    if (stack.length > 0) stack[stack.length - 1]!.children.push(node);
+    if (!selfClosing) stack.push(node);
+    else if (stack.length === 0) root = node;
+  }
+  if (!root) throw new Error('Failed to parse XML');
+  return root;
+}
+
+describe('event-bearing FMI 3.0 Model Exchange export', () => {
+  it('emits valid FMI 3.0 EventIndicator XML, strict ModelStructure order, and 6-field updateDiscreteStates', () => {
+    const scenario: Scenario = {
+      version: 1,
+      world: { dims: 2, gravity: [0, -10] },
+      assets: [
+        {
+          id: 'floor',
+          body: { type: 'static' },
+          colliders: [
+            { shape: { type: 'halfSpace2d', normal: [0, 1] }, friction: 0.3, restitution: 0.5 },
+          ],
+        },
+        {
+          id: 'box',
+          body: { type: 'dynamic', mass: 1, inertia: [1] },
+          colliders: [
+            { shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, friction: 0.3, restitution: 0.5 },
+          ],
+        },
+      ],
+      instances: [
+        { id: 'ground', asset: 'floor', position: [0, 0] },
+        { id: 'crate', asset: 'box', position: [0, 2] },
+      ],
+    };
+    const model = exportFmi3ModelExchange(scenario, {
+      modelIdentifier: 'DropBox',
+      ports: [{ name: 'crate', body: 'crate', loads: true }],
+    });
+    expect(model.description.eventIndicators).toBe(2); // normal + friction
+    expect(model.description.needsCompletedStep).toBe(true);
+
+    // Round-trip through PhysJS's own FMI 3.0 Model Exchange XML parser
+    const parsed = parseFmi3ModelExchangeDescription(parseXml(model.modelDescriptionXml));
+    expect(parsed.eventIndicators).toBe(model.description.eventIndicators);
+    expect(parsed.indicatorVariables).toEqual(model.description.indicatorVariables);
+    expect(parsed.continuousStates).toEqual(model.description.continuousStates);
+    expect(parsed.continuousStateCount).toBe(model.description.continuousStateCount);
+    expect(parsed.needsCompletedStep).toBe(true);
+
+    // Strict FMI 3.0 ModelStructure ordering: Output -> ContinuousStateDerivative -> InitialUnknown -> EventIndicator
+    const structureXml = model.modelDescriptionXml.split('<ModelStructure>')[1]!.split('</ModelStructure>')[0]!;
+    const lastUnknown = structureXml.lastIndexOf('<InitialUnknown ');
+    const firstIndicator = structureXml.indexOf('<EventIndicator ');
+    expect(firstIndicator).toBeGreaterThan(lastUnknown);
+    // Indicators must not leak into InitialUnknown or carry derivative attributes
+    for (const ref of model.description.variables.slice(-2).map((v) => v.reference)) {
+      expect(structureXml).not.toContain(`<InitialUnknown valueReference="${ref}"`);
+      expect(structureXml).toContain(`<EventIndicator valueReference="${ref}"`);
+      expect(model.modelDescriptionXml).not.toContain(`valueReference="${ref}" causality="local" variability="continuous" initial="calculated" derivative=`);
+    }
+
+    // Check 6-field updateDiscreteStates return shape
+    const inst = model.instantiate();
+    inst.enterInitializationMode(undefined, 0, undefined);
+    inst.exitInitializationMode();
+    const upd = inst.updateDiscreteStates();
+    expect(upd.newDiscreteStatesNeeded).toBe(false);
+    expect(upd.terminateSimulation).toBe(false);
+    expect(upd.nominalsOfContinuousStatesChanged).toBe(false);
+    expect(upd.valuesOfContinuousStatesChanged).toBe(false);
+    expect(upd.nextEventTimeDefined).toBe(false);
+  });
+
+  it('matches analytical bouncing ball, elastic energy conservation, Zeno arrest, resting contact, and liftoff in 2D and 3D', () => {
+    for (const dims of [2, 3] as const) {
+      const g = 9.81;
+      const R = 0.1;
+      const y0 = 1.0;
+      const h0 = y0 - R;
+      const e = 0.7;
+      const makeBall = (restitution: number, restitutionThreshold = 0): Scenario => ({
+        version: 1,
+        world: {
+          dims,
+          gravity: dims === 2 ? [0, -g] : [0, -g, 0],
+          solver: { restitutionThreshold },
+        },
+        assets: [
+          {
+            id: 'floor',
+            body: { type: 'static' },
+            colliders: [
+              {
+                shape:
+                  dims === 2
+                    ? { type: 'halfSpace2d', normal: [0, 1] }
+                    : { type: 'halfSpace', normal: [0, 1, 0] },
+                friction: 0,
+                restitution,
+                combine: { restitution: 'max' },
+              },
+            ],
+          },
+          {
+            id: 'ball',
+            body: { type: 'dynamic', mass: 2, inertia: dims === 2 ? [0.01] : [0.01, 0.01, 0.01] },
+            colliders: [
+              {
+                shape: dims === 2 ? { type: 'circle', radius: R } : { type: 'sphere', radius: R },
+                friction: 0,
+                restitution,
+                combine: { restitution: 'max' },
+              },
+            ],
+          },
+        ],
+        instances: [
+          { id: 'ground', asset: 'floor', position: dims === 2 ? [0, 0] : [0, 0, 0] },
+          { id: 'b', asset: 'ball', position: dims === 2 ? [0, y0] : [0, y0, 0] },
+        ],
+      });
+
+      // 1. Damped bounce (e = 0.7): exact first impact time and peak height
+      const m = exportFmi3ModelExchange(makeBall(e), {
+        modelIdentifier: `Bounce${dims}D`,
+        ports: [{ name: 'b', body: 'b', loads: true }],
+      });
+      const host = startFmi3ModelExchange(m.description, m.instantiate(), { maxStep: 0.005 });
+      const t1 = Math.sqrt((2 * h0) / g);
+      const v1 = g * t1;
+      const tPeak1 = t1 + (e * v1) / g;
+      host.advance(tPeak1);
+      expect(host.real('b.pos.y')).toBeCloseTo(R + e * e * h0, 7);
+      expect(host.real('b.pos_dt.y')).toBeCloseTo(0, 6);
+      // Advance far past Zeno accumulation time (t_inf = t1 * (1 + e)/(1 - e) ≈ 2.43 s) -> arrests cleanly into rest!
+      const tRest = t1 * ((1 + e) / (1 - e)) + 0.5;
+      host.advance(tRest - tPeak1);
+      expect(host.real('b.pos.y')).toBeCloseTo(R, 7);
+      expect(host.real('b.pos_dt.y')).toBeCloseTo(0, 7);
+      // Apply upward FMI force > m*g (2*9.81 = 19.62 N -> apply 29.62 N -> a_y = +5 m/s^2) -> immediate liftoff!
+      host.advance(0.1, { 'b.force.y': 2 * g + 10 });
+      expect(host.real('b.pos.y')).toBeCloseTo(R + 0.5 * 5 * 0.01, 6);
+      expect(host.real('b.pos_dt.y')).toBeCloseTo(5 * 0.1, 6);
+      host.terminate();
+
+      // 2. Elastic bounce (e = 1.0): conserves total mechanical energy across 4 bounces
+      const mEl = exportFmi3ModelExchange(makeBall(1.0), {
+        modelIdentifier: `Elastic${dims}D`,
+        ports: [{ name: 'b', body: 'b' }],
+      });
+      const hEl = startFmi3ModelExchange(mEl.description, mEl.instantiate(), { maxStep: 0.005 });
+      const E0 = 2 * g * y0;
+      for (let k = 0; k < 20; k++) {
+        hEl.advance(0.15);
+        const y = hEl.real('b.pos.y');
+        const vy = hEl.real('b.pos_dt.y');
+        expect(0.5 * 2 * vy * vy + 2 * g * y).toBeCloseTo(E0, 6);
+      }
+      hEl.terminate();
+    }
+  });
+
+  it('handles grazing contact without sticking and exact 2-body sphere collisions', () => {
+    // 1. Grazing ceiling at apex y = 1.0 (ball starts at y=0.5, vy=sqrt(2*10*0.4)=sqrt(8), R=0.1 -> apex center y=0.9 -> surface y=1.0)
+    const grazing: Scenario = {
+      version: 1,
+      world: { dims: 2, gravity: [0, -10] },
+      assets: [
+        {
+          id: 'ceil',
+          body: { type: 'static' },
+          colliders: [{ shape: { type: 'halfSpace2d', normal: [0, -1] }, restitution: 0, friction: 0 }],
+        },
+        {
+          id: 'ball',
+          body: { type: 'dynamic', mass: 1, inertia: [0.01] },
+          colliders: [{ shape: { type: 'circle', radius: 0.1 }, restitution: 0, friction: 0 }],
+        },
+      ],
+      instances: [
+        { id: 'ceiling', asset: 'ceil', position: [0, 1.0] },
+        { id: 'b', asset: 'ball', position: [0, 0.5], linearVelocity: [0, Math.sqrt(8)] },
+      ],
+    };
+    const mg = exportFmi3ModelExchange(grazing, {
+      modelIdentifier: 'Graze',
+      ports: [{ name: 'b', body: 'b' }],
+    });
+    const hg = startFmi3ModelExchange(mg.description, mg.instantiate(), { maxStep: 0.005 });
+    const tReturn = (2 * Math.sqrt(8)) / 10;
+    hg.advance(tReturn);
+    expect(hg.real('b.pos.y')).toBeCloseTo(0.5, 6);
+    expect(hg.real('b.pos_dt.y')).toBeCloseTo(-Math.sqrt(8), 6);
+    hg.terminate();
+
+    // 2. Elastic 3D head-on sphere-sphere collision (m1 = 1, v1 = 4; m2 = 3, v2 = 0 -> v1' = -2, v2' = +2)
+    const impact: Scenario = {
+      version: 1,
+      world: { dims: 3, gravity: [0, 0, 0], solver: { restitutionThreshold: 0 } },
+      assets: [
+        {
+          id: 's1',
+          body: { type: 'dynamic', mass: 1, inertia: [0.1, 0.1, 0.1] },
+          colliders: [
+            { shape: { type: 'sphere', radius: 0.25 }, restitution: 1, friction: 0, combine: { restitution: 'max' } },
+          ],
+        },
+        {
+          id: 's2',
+          body: { type: 'dynamic', mass: 3, inertia: [0.3, 0.3, 0.3] },
+          colliders: [
+            { shape: { type: 'sphere', radius: 0.25 }, restitution: 1, friction: 0, combine: { restitution: 'max' } },
+          ],
+        },
+      ],
+      instances: [
+        { id: 'a', asset: 's1', position: [-1, 0, 0], linearVelocity: [4, 0, 0] },
+        { id: 'b', asset: 's2', position: [0, 0, 0], linearVelocity: [0, 0, 0] },
+      ],
+    };
+    const mi = exportFmi3ModelExchange(impact, {
+      modelIdentifier: 'Spheres',
+      ports: [
+        { name: 'a', body: 'a' },
+        { name: 'b', body: 'b' },
+      ],
+    });
+    const hi = startFmi3ModelExchange(mi.description, mi.instantiate(), { maxStep: 0.005 });
+    hi.advance(0.25); // impact occurs at t = (1 - 0.5)/4 = 0.125 s
+    expect(hi.real('a.pos_dt.x')).toBeCloseTo(-2, 8);
+    expect(hi.real('b.pos_dt.x')).toBeCloseTo(2, 8);
+    expect(hi.real('a.pos.x')).toBeCloseTo(-0.5 - 2 * 0.125, 7);
+    expect(hi.real('b.pos.x')).toBeCloseTo(0 + 2 * 0.125, 7);
+    hi.terminate();
+  });
+
+  it('resolves Coulomb sliding-to-sticking, breakaway, and rolling without slipping on an incline', () => {
+    // 1. Sliding block on 2D floor (mu = 0.2, v0 = 2 m/s, g = 10 -> stops at t = 1.0 s, x = 1.0 m)
+    const mu = 0.2;
+    const slide: Scenario = {
+      version: 1,
+      world: { dims: 2, gravity: [0, -10] },
+      assets: [
+        {
+          id: 'floor',
+          body: { type: 'static' },
+          colliders: [
+            { shape: { type: 'halfSpace2d', normal: [0, 1] }, friction: mu, restitution: 0, combine: { friction: 'average' } },
+          ],
+        },
+        {
+          id: 'block',
+          body: { type: 'dynamic', mass: 1, inertia: [1] },
+          axisLocks: { rotation: true },
+          colliders: [
+            { shape: { type: 'circle', radius: 0.5 }, friction: mu, restitution: 0, combine: { friction: 'average' } },
+          ],
+        },
+      ],
+      instances: [
+        { id: 'ground', asset: 'floor', position: [0, 0] },
+        { id: 'b', asset: 'block', position: [0, 0.5], linearVelocity: [2, 0] },
+      ],
+    };
+    const ms = exportFmi3ModelExchange(slide, {
+      modelIdentifier: 'Slide',
+      ports: [{ name: 'b', body: 'b', loads: true }],
+    });
+    const hs = startFmi3ModelExchange(ms.description, ms.instantiate(), { maxStep: 0.01 });
+    hs.advance(1.2);
+    expect(hs.real('b.pos.x')).toBeCloseTo(1.0, 6);
+    expect(hs.real('b.pos_dt.x')).toBeCloseTo(0, 7);
+    // Push below static friction limit (F = 1.5 < mu*m*g = 2.0 N) -> stays stuck
+    hs.advance(0.2, { 'b.force.x': 1.5 });
+    expect(hs.real('b.pos.x')).toBeCloseTo(1.0, 6);
+    expect(hs.real('b.pos_dt.x')).toBeCloseTo(0, 7);
+    // Push above static friction limit (F = 5.0 > 2.0 N -> a = 3.0 m/s^2) -> breaks away!
+    hs.advance(0.2, { 'b.force.x': 5.0 });
+    expect(hs.real('b.pos_dt.x')).toBeCloseTo(3.0 * 0.2, 6);
+    expect(hs.real('b.pos.x')).toBeCloseTo(1.0 + 0.5 * 3.0 * 0.04, 6);
+    hs.terminate();
+
+    // 2. 3D solid sphere rolling without slipping down a 15 deg incline (I = 2/5 m R^2 -> a = 5/7 g sin(alpha))
+    const alpha = (15 * Math.PI) / 180;
+    const R = 0.2;
+    const mass = 2;
+    const I = 0.4 * mass * R * R;
+    const nIncline = [Math.sin(alpha), Math.cos(alpha), 0];
+    const tDown = [Math.cos(alpha), -Math.sin(alpha), 0];
+    const roll: Scenario = {
+      version: 1,
+      world: { dims: 3, gravity: [0, -10, 0] },
+      assets: [
+        {
+          id: 'ramp',
+          body: { type: 'static' },
+          colliders: [
+            { shape: { type: 'halfSpace', normal: nIncline }, friction: 0.5, restitution: 0, combine: { friction: 'average' } },
+          ],
+        },
+        {
+          id: 'ball',
+          body: { type: 'dynamic', mass, inertia: [I, I, I] },
+          colliders: [
+            { shape: { type: 'sphere', radius: R }, friction: 0.5, restitution: 0, combine: { friction: 'average' } },
+          ],
+        },
+      ],
+      instances: [
+        { id: 'ramp', asset: 'ramp', position: [0, 0, 0] },
+        { id: 'ball', asset: 'ball', position: [R * nIncline[0]!, R * nIncline[1]!, 0] },
+      ],
+    };
+    const mr = exportFmi3ModelExchange(roll, {
+      modelIdentifier: 'Roll3D',
+      ports: [{ name: 'ball', body: 'ball' }],
+    });
+    const hr = startFmi3ModelExchange(mr.description, mr.instantiate(), { maxStep: 0.005 });
+    const dt = 0.4;
+    hr.advance(dt);
+    const aRoll = (5 / 7) * 10 * Math.sin(alpha);
+    const vx = hr.real('ball.pos_dt.x');
+    const vy = hr.real('ball.pos_dt.y');
+    const vAlong = vx * tDown[0]! + vy * tDown[1]!;
+    const vNormal = vx * nIncline[0]! + vy * nIncline[1]!;
+    expect(vAlong).toBeCloseTo(aRoll * dt, 6);
+    expect(vNormal).toBeCloseTo(0, 7);
+    hr.terminate();
+  });
+
+  it('handles polyhedral multi-point landing, axis locks, bilateral joints, stops, inelastic ropes, and coupled hammer impact', () => {
+    // 1. Flat 2D box landing on floor and resting stably (needsCompletedStep = true)
+    const boxDrop: Scenario = {
+      version: 1,
+      world: { dims: 2, gravity: [0, -10] },
+      assets: [
+        {
+          id: 'floor',
+          body: { type: 'static' },
+          colliders: [{ shape: { type: 'halfSpace2d', normal: [0, 1] }, friction: 0.4, restitution: 0 }],
+        },
+        {
+          id: 'box',
+          body: { type: 'dynamic', mass: 2, inertia: [1 / 3] },
+          colliders: [{ shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, friction: 0.4, restitution: 0 }],
+        },
+      ],
+      instances: [
+        { id: 'ground', asset: 'floor', position: [0, 0] },
+        { id: 'crate', asset: 'box', position: [0, 1.0] },
+      ],
+    };
+    const mb = exportFmi3ModelExchange(boxDrop, {
+      modelIdentifier: 'FlatBox',
+      ports: [{ name: 'crate', body: 'crate' }],
+    });
+    const hb = startFmi3ModelExchange(mb.description, mb.instantiate(), { maxStep: 0.005 });
+    hb.advance(0.6);
+    expect(hb.real('crate.pos.y')).toBeCloseTo(0.5, 6);
+    expect(hb.real('crate.pos_dt.y')).toBeCloseTo(0, 6);
+    hb.terminate();
+
+    // 2. 3D partial rotation lock under 3D torque
+    const locked3D: Scenario = {
+      version: 1,
+      world: { dims: 3, gravity: [0, 0, 0] },
+      assets: [
+        {
+          id: 'b',
+          body: { type: 'dynamic', mass: 2, inertia: [2, 3, 4] },
+          axisLocks: { translation: [true, false, true], rotation: [true, true, false] },
+        },
+      ],
+      instances: [{ id: 'p', asset: 'b' }],
+    };
+    const ml = exportFmi3ModelExchange(locked3D, {
+      modelIdentifier: 'Lock3D',
+      ports: [{ name: 'p', body: 'p', loads: true }],
+    });
+    const hl = startFmi3ModelExchange(ml.description, ml.instantiate(), { maxStep: 0.01 });
+    hl.advance(0.1, {
+      'p.force.x': 10,
+      'p.force.y': 6,
+      'p.force.z': -8,
+      'p.torque.x': 12,
+      'p.torque.y': -9,
+      'p.torque.z': 8,
+    });
+    expect(hl.real('p.pos_dt.x')).toBeCloseTo(0, 12);
+    expect(hl.real('p.pos_dt.y')).toBeCloseTo(0.3, 12);
+    expect(hl.real('p.pos_dt.z')).toBeCloseTo(0, 12);
+    expect(hl.real('p.rot_dt.e1')).toBeCloseTo(0, 12);
+    expect(hl.real('p.rot_dt.e2')).toBeCloseTo(0, 12);
+    expect(hl.real('p.rot_dt.e3')).toBeGreaterThan(0);
+    hl.terminate();
+
+    // 3. Prismatic slider with limits [-0.2, 0.2] under alternating FMI input force
+    const slider: Scenario = {
+      version: 1,
+      world: { dims: 2, gravity: [0, 0] },
+      assets: [
+        { id: 'base', body: { type: 'static' } },
+        { id: 'cart', body: { type: 'dynamic', mass: 1, inertia: [1] } },
+      ],
+      instances: [
+        { id: 'ground', asset: 'base', position: [0, 0] },
+        { id: 'cart', asset: 'cart', position: [0, 0] },
+      ],
+      joints: [
+        {
+          id: 'rail',
+          type: 'prismatic',
+          bodyA: 'ground',
+          bodyB: 'cart',
+          anchorA: [0, 0],
+          anchorB: [0, 0],
+          axis: [1, 0],
+          limits: [-0.2, 0.2],
+        },
+      ],
+    };
+    const mp = exportFmi3ModelExchange(slider, {
+      modelIdentifier: 'SliderStop',
+      ports: [{ name: 'cart', body: 'cart', loads: true }],
+    });
+    expect(mp.description.eventIndicators).toBe(2);
+    const hp = startFmi3ModelExchange(mp.description, mp.instantiate(), { maxStep: 0.005 });
+    hp.advance(0.5, { 'cart.force.x': 4 }); // hits x = 0.2 at t = sqrt(2*0.2/4) = 0.316 s, holds at 0.2
+    expect(hp.real('cart.pos.x')).toBeCloseTo(0.2, 6);
+    expect(hp.real('cart.pos_dt.x')).toBeCloseTo(0, 6);
+    // Reverse force -> immediately releases from upper stop!
+    hp.advance(0.1, { 'cart.force.x': -4 });
+    expect(hp.real('cart.pos.x')).toBeCloseTo(0.2 - 0.5 * 4 * 0.01, 6);
+    expect(hp.real('cart.pos_dt.x')).toBeCloseTo(-0.4, 6);
+    hp.terminate();
+
+    // 4. Inelastic rope: free fall -> taut jerk at t = sqrt(2*L/g) -> held at y = -L
+    const ropeScene: Scenario = {
+      version: 1,
+      world: { dims: 2, gravity: [0, -10] },
+      assets: [
+        { id: 'anchor', body: { type: 'static' } },
+        { id: 'bob', body: { type: 'dynamic', mass: 1, inertia: [1] } },
+      ],
+      instances: [
+        { id: 'top', asset: 'anchor', position: [0, 0] },
+        { id: 'bob', asset: 'bob', position: [0, 0] },
+      ],
+      joints: [
+        {
+          id: 'tether',
+          type: 'rope',
+          bodyA: 'top',
+          bodyB: 'bob',
+          anchorA: [0, 0],
+          anchorB: [0, 0],
+          maxLength: 0.5,
+        },
+      ],
+    };
+    const mRope = exportFmi3ModelExchange(ropeScene, {
+      modelIdentifier: 'RopeDrop',
+      ports: [{ name: 'bob', body: 'bob', loads: true }],
+    });
+    const hRope = startFmi3ModelExchange(mRope.description, mRope.instantiate(), { maxStep: 0.005 });
+    hRope.advance(0.5); // hits y = -0.5 at t = sqrt(0.1) ≈ 0.316 s, arrested & held taut
+    expect(hRope.real('bob.pos.y')).toBeCloseTo(-0.5, 6);
+    expect(hRope.real('bob.pos_dt.y')).toBeCloseTo(0, 6);
+    // Pull upward -> goes slack cleanly
+    hRope.advance(0.1, { 'bob.force.y': 20 });
+    expect(hRope.real('bob.pos.y')).toBeCloseTo(-0.5 + 0.5 * 10 * 0.01, 6);
+    hRope.terminate();
+
+    // 5. Simultaneous bilateral hinge + floor elastic bounce (reduced pivot inertia)
+    const hammer: Scenario = {
+      version: 1,
+      world: { dims: 2, gravity: [0, -10], solver: { restitutionThreshold: 0 } },
+      assets: [
+        {
+          id: 'floor',
+          body: { type: 'static' },
+          colliders: [{ shape: { type: 'halfSpace2d', normal: [0, 1] }, restitution: 1, friction: 0, combine: { restitution: 'max' } }],
+        },
+        {
+          id: 'arm',
+          body: { type: 'dynamic', mass: 1, inertia: [1] },
+          colliders: [{ shape: { type: 'circle', radius: 0.1 }, restitution: 1, friction: 0, combine: { restitution: 'max' } }],
+        },
+      ],
+      instances: [
+        { id: 'ground', asset: 'floor', position: [0, 0] },
+        { id: 'head', asset: 'arm', position: [1, 0.5] },
+      ],
+      joints: [
+        {
+          id: 'pivot',
+          type: 'revolute',
+          bodyA: 'ground',
+          bodyB: 'head',
+          anchorA: [0, 0.5],
+          anchorB: [0, 0.5],
+        },
+      ],
+    };
+    const mh = exportFmi3ModelExchange(hammer, {
+      modelIdentifier: 'Hammer',
+      ports: [{ name: 'head', body: 'head' }],
+    });
+    const hh = startFmi3ModelExchange(mh.description, mh.instantiate(), { maxStep: 0.002 });
+    hh.advance(0.6); // swings down, hits floor at y = 0.1, bounces back while pivot radius stays 1.0 m
+    const hx = hh.real('head.pos.x');
+    const hy = hh.real('head.pos.y');
+    expect(Math.hypot(hx, hy - 0.5)).toBeCloseTo(1.0, 5);
+    expect(hy).toBeGreaterThan(0.15); // bounced up cleanly!
+    hh.terminate();
+  });
+
+  it('supports reduced multibody scalar link limits and atomic checkpoint rollback across events', () => {
+    // 1. Reduced pendulum with limits [-0.2, 0.2]
+    const reducedStop: Scenario = {
+      version: 1,
+      world: { dims: 3, gravity: [0, -10, 0] },
+      assets: [],
+      instances: [],
+      reduced: {
+        mechanisms: [
+          {
+            id: 'arm',
+            model: {
+              links: [
+                {
+                  id: 'pend',
+                  type: 'revolute',
+                  mass: 1,
+                  inertia: [1, 1, 1],
+                  center: [0, -1, 0],
+                  coordinate: 0.1,
+                  speed: 0,
+                  limits: [-0.2, 0.2],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    };
+    const mr = exportFmi3ModelExchange(reducedStop, {
+      modelIdentifier: 'RedStop',
+      ports: [{ name: 'pend', mechanism: 'arm', link: 'pend', loads: true }],
+    });
+    expect(mr.description.eventIndicators).toBe(2);
+    const ur = mr.instantiate();
+    const hr = startFmi3ModelExchange(mr.description, ur, { maxStep: 0.005 });
+    // Apply positive torque to push into upper stop +0.2 rad
+    hr.advance(0.5, { 'pend.torque.z': 5 });
+    expect(ur.getContinuousStates()[0]).toBeCloseTo(0.2, 6);
+    expect(ur.getContinuousStates()[1]).toBeCloseTo(0, 6);
+    // Reverse torque -> releases cleanly from upper stop
+    hr.advance(0.1, { 'pend.torque.z': -5 });
+    expect(ur.getContinuousStates()[0]).toBeLessThan(0.19);
+    hr.terminate();
+
+    // 2. Checkpoint rollback across bounce + reset + corrupted state rejection
+    const bounce: Scenario = {
+      version: 1,
+      world: { dims: 2, gravity: [0, -10] },
+      assets: [
+        {
+          id: 'floor',
+          body: { type: 'static' },
+          colliders: [{ shape: { type: 'halfSpace2d', normal: [0, 1] }, friction: 0.2, restitution: 0.5 }],
+        },
+        {
+          id: 'ball',
+          body: { type: 'dynamic', mass: 1, inertia: [0.05] },
+          colliders: [{ shape: { type: 'circle', radius: 0.1 }, friction: 0.2, restitution: 0.5 }],
+        },
+      ],
+      instances: [
+        { id: 'ground', asset: 'floor', position: [0, 0] },
+        { id: 'b', asset: 'ball', position: [0, 0.6], linearVelocity: [1, 0] },
+      ],
+    };
+    const mb = exportFmi3ModelExchange(bounce, {
+      modelIdentifier: 'SnapEvent',
+      ports: [{ name: 'b', body: 'b' }],
+    });
+    const inst = mb.instantiate();
+    const s = startFmi3ModelExchange(mb.description, inst, { maxStep: 0.005 });
+    s.advance(0.2);
+    const snap = s.snapshot();
+    s.advance(0.8); // crosses multiple impacts and sliding friction
+    const endState = inst.getFmuState!();
+    const endX = s.real('b.pos.x');
+    const endY = s.real('b.pos.y');
+
+    // Corrupted discrete mode byte must fail atomically without mutating live state
+    const bad = endState.slice();
+    bad[bad.length - 1] = 250;
+    expect(() => inst.setFmuState!(bad)).toThrow();
+    expect(inst.getFmuState!()).toEqual(endState);
+
+    // Restoring pre-impact snapshot replays bit-identically
+    s.restore(snap);
+    s.advance(0.8);
+    expect(inst.getFmuState!()).toEqual(endState);
+    expect(s.real('b.pos.x')).toBe(endX);
+    expect(s.real('b.pos.y')).toBe(endY);
+
+    // Reset replays identically from t = 0
+    s.terminate();
+    inst.reset();
+    const s2 = startFmi3ModelExchange(mb.description, inst, { maxStep: 0.005 });
+    s2.advance(1.0);
+    expect(inst.getFmuState!()).toEqual(endState);
+    s2.terminate();
+  });
+});

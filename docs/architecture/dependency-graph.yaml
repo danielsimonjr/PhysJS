@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1187
+  totalFiles: 1188
   totalModules: 5
-  totalExports: 4714
+  totalExports: 4720
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -18611,6 +18611,8 @@ modules:
             - getJointCoordinate
             - getJointAxisCoordinate
             - getUniversalJointState
+            - isJointEnabled
+            - setJointEnabled
             - setJointCollideConnected
             - setJointLockedAxes
             - setJointAxisMotor
@@ -20773,6 +20775,8 @@ modules:
         - getJointCoordinate
         - getJointAxisCoordinate
         - getUniversalJointState
+        - isJointEnabled
+        - setJointEnabled
         - setJointCollideConnected
         - setJointLockedAxes
         - setJointAxisMotor
@@ -21354,6 +21358,8 @@ modules:
             - moverDrive
             - specialControls
             - vectorDrive
+            - checkedSpringModel
+            - checkedSpringJointSettings
             - checkedSpringSettings
             - JointSpring
             - MotorDrive
@@ -21426,6 +21432,8 @@ modules:
         - getJoint
         - updateHingeAngles
         - replaceJoint
+        - isJointEnabled
+        - setJointEnabled
         - setJointCollideConnected
         - setJointLockedAxes
         - setJointAxisMotor
@@ -21796,9 +21804,11 @@ modules:
         - sphericalLimits
         - steeringDrive
         - moverDrive
+        - checkedSpringModel
         - JointSpring
         - MotorDrive
         - springSettings
+        - checkedSpringJointSettings
         - checkedSpringSettings
         - specialControls
     functions/src/joints/shaft-engine.ts:
@@ -37267,6 +37277,37 @@ modules:
             - setWheelSuspension
           typeOnly: false
       exports: []
+    functions/tests/joint-enable-and-spring.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addJoint
+            - applyTorque
+            - checksum
+            - createScenario
+            - createWasmStepper
+            - createWorld
+            - getJoint
+            - getJointCoordinate
+            - getJointReaction
+            - getLinearVelocity
+            - getPosition
+            - isJointEnabled
+            - isSleeping
+            - restore
+            - setJointEnabled
+            - setJointSpring
+            - sleepBody
+            - snapshot
+            - step
+            - JointHandle
+          typeOnly: false
+      exports: []
     functions/tests/joint-springs.test.ts:
       externalDependencies:
         - bun:test
@@ -47860,11 +47901,11 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1187
-  totalSourceFiles: 1187
+  totalTypeScriptFiles: 1188
+  totalSourceFiles: 1188
   totalModules: 5
-  totalLinesOfCode: 284065
-  totalExports: 4714
+  totalLinesOfCode: 284533
+  totalExports: 4720
   entryRoots: 2
   reachableFiles: 482
   dormantFiles: 6
@@ -47882,11 +47923,11 @@ statistics:
   typeOnlyFilesInCycles: 281
   totalClasses: 33
   totalInterfaces: 1025
-  totalFunctions: 2131
-  totalTypeGuards: 16
+  totalFunctions: 2135
+  totalTypeGuards: 17
   totalEnums: 0
   totalConstants: 159
-  totalReExports: 1218
+  totalReExports: 1220
 reachability:
   roots:
     - core/src/index.ts

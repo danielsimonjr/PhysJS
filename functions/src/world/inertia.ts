@@ -4,7 +4,12 @@
  */
 import { eigSym3, mat3ToQuat, quaternionNormalize } from '@danielsimonjr/mathts-functions';
 import type { NumericInput, World } from '@danielsimonjr/physjs-core';
-import { readSequence } from './validate';
+
+function readNumberList(label: string, value: unknown): ArrayLike<unknown> {
+  if (Array.isArray(value) || (ArrayBuffer.isView(value) && !(value instanceof DataView)))
+    return value as ArrayLike<unknown>;
+  throw new TypeError(`${label} must be an array or typed array of numbers`);
+}
 
 /** How singular or rank-deficient inertia tensors are inverted. */
 export type SingularInertiaPolicy = 'pseudoinverse' | 'zero';
@@ -60,14 +65,14 @@ export function resolveInertia(
 ): ResolvedInertia {
   const policy = readSingularPolicy(singular);
   const label = requireMatrix ? 'inertiaTensor' : 'inertia';
-  const raw = readSequence(label, input);
+  const raw = readNumberList(label, input);
 
   if (world.dims === 2) {
     if (requireMatrix)
       throw new RangeError('inertiaTensor requires a 3D world');
     if (raw.length !== 1)
       throw new TypeError(`inertia expects 1 value in 2D; got ${raw.length}`);
-    const iz = diagonalEntry('inertia', raw[0]!);
+    const iz = diagonalEntry('inertia', raw[0] as number);
     return {
       inertia: [Infinity, Infinity, iz],
       rotation: [...IDENTITY_ROTATION],
@@ -76,9 +81,9 @@ export function resolveInertia(
   }
 
   if (raw.length === 3 && !requireMatrix) {
-    const m0 = diagonalEntry('inertia', raw[0]!);
-    const m1 = diagonalEntry('inertia', raw[1]!);
-    const m2 = diagonalEntry('inertia', raw[2]!);
+    const m0 = diagonalEntry('inertia', raw[0] as number);
+    const m1 = diagonalEntry('inertia', raw[1] as number);
+    const m2 = diagonalEntry('inertia', raw[2] as number);
     if (policy === 'zero' && (!Number.isFinite(m0) || !Number.isFinite(m1) || !Number.isFinite(m2)))
       return {
         inertia: [...IMMOBILE_INERTIA],

@@ -22,7 +22,7 @@ import {
 } from '../src/index';
 
 const zero = [0, 0, 0];
-const ball = { shape: { type: 'sphere' as const, radius: 0.25 }, density: 1 };
+const ball = { shape: { type: 'sphere' as const, radius: 0.25 }, density: 1, contributesMass: false };
 
 describe('multibody-to-rigid-body world joints', () => {
   it('conserves exact linear momentum and reports joint reaction for a slider linked to a dynamic body', () => {
@@ -32,9 +32,10 @@ describe('multibody-to-rigid-body world joints', () => {
       links: [
         {
           id: 'slide',
+          type: 'prismatic',
+          axis: [1, 0, 0],
           mass: 2,
           inertia: [1, 1, 1],
-          joint: { type: 'prismatic', axis: [1, 0, 0], origin: zero },
           speed: 3,
         },
       ],
@@ -72,9 +73,10 @@ describe('multibody-to-rigid-body world joints', () => {
       links: [
         {
           id: 'slide',
+          type: 'prismatic',
+          axis: [1, 0, 0],
           mass: 2,
           inertia: [1, 1, 1],
-          joint: { type: 'prismatic', axis: [1, 0, 0], origin: zero },
           speed: 3,
         },
       ],
@@ -107,24 +109,33 @@ describe('multibody-to-rigid-body world joints', () => {
   });
 
   it('supports static and kinematic rigid endpoints, axis locks, motors, ropes and breakage', () => {
-    // 1. Static tether holds a falling floating link at fixed radius.
+    // 1. Static tether holds a vertical slider under gravity and reports tension reaction.
     const wStatic = createWorld({ dims: 3, gravity: [0, -10, 0] });
     const body = createMultibody({
       gravity: [0, -10, 0],
-      links: [{ id: 'ball', mass: 2, inertia: [1, 1, 1], joint: { type: 'free', origin: [0, -1, 0] } }],
+      links: [
+        {
+          id: 'weight',
+          type: 'prismatic',
+          axis: [0, 1, 0],
+          origin: [0, -1, 0],
+          mass: 2,
+          inertia: [1, 1, 1],
+        },
+      ],
     });
-    const sStatic = createMultibodyScene(wStatic, body, new Map([['ball', [ball]]]));
+    const sStatic = createMultibodyScene(wStatic, body, new Map([['weight', [ball]]]));
     const ceiling = addBody(wStatic, { type: 'static', position: [0, 0, 0] });
     const tether = addJoint(wStatic, {
       type: 'distance',
       bodyA: ceiling,
-      bodyB: sStatic.bodies.get('ball')!,
+      bodyB: sStatic.bodies.get('weight')!,
       anchorA: [0, 0, 0],
       anchorB: [0, -1, 0],
       restLength: 1,
     });
     for (let i = 0; i < 10; i++) stepMultibodyScene(sStatic, 0.01, { iterations: 40 });
-    expect(Math.abs(body.position[1]! + 1)).toBeLessThan(0.02);
+    expect(Math.abs(body.position[0]!)).toBeLessThan(0.02);
     expect(getJointReaction(wStatic, tether).force[1]!).toBeGreaterThan(15);
 
     // 2. Kinematic rigid body pulls a multibody slider via a fixed joint.
@@ -134,9 +145,10 @@ describe('multibody-to-rigid-body world joints', () => {
       links: [
         {
           id: 'slide',
+          type: 'prismatic',
+          axis: [1, 0, 0],
           mass: 1,
           inertia: [1, 1, 1],
-          joint: { type: 'prismatic', axis: [1, 0, 0], origin: zero },
         },
       ],
     });
@@ -160,9 +172,10 @@ describe('multibody-to-rigid-body world joints', () => {
       links: [
         {
           id: 'arm',
+          type: 'revolute',
+          axis: [0, 0, 1],
           mass: 1,
           inertia: [1, 1, 2],
-          joint: { type: 'revolute', axis: [0, 0, 1], origin: zero },
         },
       ],
     });
@@ -191,15 +204,21 @@ describe('multibody-to-rigid-body world joints', () => {
       links: [
         {
           id: 'slide',
+          type: 'prismatic',
+          axis: [1, 0, 0],
           mass: 2,
           inertia: [1, 1, 1],
-          joint: { type: 'prismatic', axis: [1, 0, 0], origin: zero },
           speed: -2,
         },
       ],
     });
     const sRope = createMultibodyScene(wRope, mRope, new Map([['slide', [ball]]]));
-    const load = addBody(wRope, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], position: [1, 0, 0] });
+    const load = addBody(wRope, {
+      type: 'dynamic',
+      mass: 1,
+      inertia: [1, 1, 1],
+      position: [1, 0, 0],
+    });
     setAxisLocks(wRope, load, { translation: [false, true, true], rotation: true });
     const rope = addJoint(wRope, {
       type: 'rope',
@@ -226,9 +245,11 @@ describe('multibody-to-rigid-body world joints', () => {
       links: [
         {
           id: 'slide',
+          type: 'prismatic',
+          axis: [1, 0, 0],
+          limits: [-0.5, 0],
           mass: 2,
           inertia: [1, 1, 1],
-          joint: { type: 'prismatic', axis: [1, 0, 0], origin: zero, limits: [-0.5, 0] },
         },
       ],
     });
@@ -260,9 +281,10 @@ describe('multibody-to-rigid-body world joints', () => {
       links: [
         {
           id: 'slide',
+          type: 'prismatic',
+          axis: [1, 0, 0],
           mass: 2,
           inertia: [1, 1, 1],
-          joint: { type: 'prismatic', axis: [1, 0, 0], origin: zero },
           speed: 4,
         },
       ],

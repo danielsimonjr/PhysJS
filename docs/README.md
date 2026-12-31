@@ -5,7 +5,7 @@
 - [Scenario files](design/SCENARIOS.md)
 - [WebAssembly integration](design/WASM.md)
 - [Design guides](design/)
-- [Architecture overview](architecture/OVERVIEW.md), [data flow](architecture/DATAFLOW.md) and [reports](architecture/)
+- [Architecture overview](architecture/OVERVIEW.md), [data flow](architecture/DATAFLOW.md) and [reports](architecture/). Git does not store the reports: `bun run docs:map` writes them, and CI regenerates and checks them with `bun run docs:check`.
 
 ## Website
 

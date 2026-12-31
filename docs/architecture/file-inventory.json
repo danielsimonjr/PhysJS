@@ -1,11 +1,11 @@
 {
-  "totalFiles": 1200,
+  "totalFiles": 1201,
   "byDisposition": {
     "reachable": 482,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 570,
+    "test": 571,
     "tool": 8,
     "config": 5,
     "bench": 0,
@@ -13,7 +13,7 @@
   },
   "byArea": {
     "src": 490,
-    "tests": 570,
+    "tests": 571,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1025
+    "@danielsimonjr/physjs": 1026
   },
   "files": [
     {
@@ -1205,7 +1205,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 484
+      "loc": 486
     },
     {
       "file": "functions/src/box-discovery.ts",
@@ -4250,7 +4250,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 530
+      "loc": 1024
     },
     {
       "file": "functions/src/world/create-world.ts",
@@ -5672,6 +5672,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 415
+    },
+    {
+      "file": "functions/tests/continuous-sensors.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 299
     },
     {
       "file": "functions/tests/continuum.test.ts",
@@ -8427,6 +8434,6 @@
   ],
   "skippedLinks": [],
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 1000 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 904 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

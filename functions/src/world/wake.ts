@@ -46,8 +46,9 @@ export function wakeTouching(
 ): BodyHandle[] {
   requireSlot(world.bodies, body);
   if (options !== undefined) {
-    requireRecord('wakeTouching options', options);
-    rejectUnknownKeys('wakeTouching options', options, WAKE_KEYS);
+    const raw: unknown = options;
+    requireRecord('wakeTouching options', raw);
+    rejectUnknownKeys('wakeTouching options', raw, WAKE_KEYS);
     if (options.propagate !== undefined && typeof options.propagate !== 'boolean') {
       throw new TypeError('wakeTouching.propagate must be a boolean');
     }

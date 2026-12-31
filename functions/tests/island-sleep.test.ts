@@ -123,9 +123,9 @@ describe('live island-based sleeping', () => {
       drainEvents(worldCopy);
       for (let i = 0; i < 5; i++) {
         step(worldCopy, 1 / 60);
-        const slept = drainEvents(worldCopy).filter((e) => e.type === 'sleep');
+        const slept = drainEvents(worldCopy).flatMap((e) => (e.type === 'sleep' ? [e.body] : []));
         if (slept.length > 0) {
-          expect(slept.map((e) => e.body)).toEqual([c1, c2]);
+          expect(slept).toEqual([c1, c2]);
           expect(isSleeping(worldCopy, c1)).toBe(true);
           expect(isSleeping(worldCopy, c2)).toBe(true);
           break;
@@ -278,11 +278,11 @@ describe('wakeTouching', () => {
       expect(isSleeping(world, side)).toBe(false);
       expect(isSleeping(world, sensorBody)).toBe(true);
       expect(isSleeping(world, distant)).toBe(true);
-      expect(
-        drainEvents(world)
-          .filter((e) => e.type === 'wake')
-          .map((e) => e.body)
-      ).toEqual([bottom, top, side]);
+      expect(drainEvents(world).flatMap((e) => (e.type === 'wake' ? [e.body] : []))).toEqual([
+        bottom,
+        top,
+        side,
+      ]);
 
       // Moving the floor away still wakes sleepers remembered in `touching`.
       restore(world, saved);

@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1189,
+    "totalFiles": 1190,
     "totalModules": 5,
-    "totalExports": 4722
+    "totalExports": 4726
   },
   "modules": {
     "src": {
@@ -7408,7 +7408,9 @@
           {
             "file": "functions/src/collision/pose.ts",
             "imports": [
+              "bodyPose",
               "colliderPose",
+              "composeColliderPose",
               "directionToLocal",
               "directionToWorld",
               "makePose"
@@ -7561,6 +7563,8 @@
           "OverlapVisit",
           "overlap",
           "visitOverlaps",
+          "BodyOverlapOptions",
+          "overlapBody",
           "MoverOptions",
           "MoverPlane",
           "characterContacts",
@@ -7672,6 +7676,7 @@
           {
             "file": "functions/src/world/planar.ts",
             "imports": [
+              "PLANAR_VIEWS",
               "readWorldRotation",
               "readWorldVector"
             ],
@@ -7689,6 +7694,8 @@
           {
             "file": "functions/src/collision/pose.ts",
             "imports": [
+              "bodyPose",
+              "composeColliderPose",
               "makePose"
             ],
             "typeOnly": false
@@ -26822,6 +26829,7 @@
           {
             "file": "functions/src/collision/queries.ts",
             "imports": [
+              "BodyOverlapOptions",
               "CastOptions",
               "CastVisit",
               "FeatureProjection",
@@ -26848,6 +26856,7 @@
               "characterContacts",
               "collideMover",
               "overlap",
+              "overlapBody",
               "pointQuery",
               "projectPoint",
               "projectPointAndGetFeature",
@@ -27133,8 +27142,10 @@
             "imports": [
               "ActiveContact",
               "BodyMoveEvent",
+              "BodySensorOverlap",
               "RigidStepReport",
               "getBodyContacts",
+              "getBodySensorOverlaps",
               "getColliderContacts",
               "getSensorOverlaps",
               "querySensorOverlaps",
@@ -41973,7 +41984,9 @@
           "ActiveContact",
           "getBodyContacts",
           "getColliderContacts",
+          "BodySensorOverlap",
           "getSensorOverlaps",
+          "getBodySensorOverlaps",
           "querySensorOverlaps"
         ]
       },
@@ -44792,6 +44805,30 @@
               "snapshot",
               "velocityAtPoint",
               "restore"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/body-queries.test.ts": {
+        "externalDependencies": [
+          "vitest"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addColliders",
+              "createQueryIndex",
+              "createWorld",
+              "getBodySensorOverlaps",
+              "getPosition",
+              "overlapBody",
+              "step"
             ],
             "typeOnly": false
           }
@@ -65636,11 +65673,11 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1189,
-    "totalSourceFiles": 1189,
+    "totalTypeScriptFiles": 1190,
+    "totalSourceFiles": 1190,
     "totalModules": 5,
-    "totalLinesOfCode": 284471,
-    "totalExports": 4722,
+    "totalLinesOfCode": 284717,
+    "totalExports": 4726,
     "entryRoots": 2,
     "reachableFiles": 482,
     "dormantFiles": 6,
@@ -65657,8 +65694,8 @@
     "runtimeFilesInCycles": 45,
     "typeOnlyFilesInCycles": 281,
     "totalClasses": 33,
-    "totalInterfaces": 1027,
-    "totalFunctions": 2132,
+    "totalInterfaces": 1029,
+    "totalFunctions": 2134,
     "totalTypeGuards": 16,
     "totalEnums": 0,
     "totalConstants": 160,

@@ -18320,7 +18320,9 @@
           {
             "file": "./pose",
             "imports": [
+              "bodyPose",
               "colliderPose",
+              "composeColliderPose",
               "directionToLocal",
               "directionToWorld",
               "makePose"
@@ -18479,6 +18481,7 @@
           "visitRayHits",
           "overlap",
           "visitOverlaps",
+          "overlapBody",
           "characterContacts",
           "characterContactPatches",
           "collideMover",
@@ -18506,6 +18509,7 @@
           "RayCastHit",
           "CastVisit",
           "OverlapVisit",
+          "BodyOverlapOptions",
           "MoverOptions",
           "MoverPlane",
           "PointProjection",
@@ -18523,6 +18527,7 @@
           "visitRayHits",
           "overlap",
           "visitOverlaps",
+          "overlapBody",
           "characterContacts",
           "characterContactPatches",
           "collideMover",
@@ -18609,6 +18614,7 @@
           {
             "file": "../world/planar",
             "imports": [
+              "PLANAR_VIEWS",
               "readWorldRotation",
               "readWorldVector"
             ]
@@ -18624,6 +18630,8 @@
           {
             "file": "./pose",
             "imports": [
+              "bodyPose",
+              "composeColliderPose",
               "makePose"
             ]
           },
@@ -44519,18 +44527,21 @@
           "getBodyContacts",
           "getColliderContacts",
           "getSensorOverlaps",
+          "getBodySensorOverlaps",
           "querySensorOverlaps"
         ],
         "interfaces": [
           "BodyMoveEvent",
           "RigidStepReport",
-          "ActiveContact"
+          "ActiveContact",
+          "BodySensorOverlap"
         ],
         "functions": [
           "stepWithReports",
           "getBodyContacts",
           "getColliderContacts",
           "getSensorOverlaps",
+          "getBodySensorOverlaps",
           "querySensorOverlaps"
         ]
       },

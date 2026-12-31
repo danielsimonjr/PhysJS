@@ -3,7 +3,7 @@
  * Box2D (`b2World_Explode`) and Box3D (`b3World_Explode`) impulse physics.
  */
 
-import { convexHull3D } from '@danielsimonjr/mathts-functions';
+import { convexHull2D, ellipticE, ellipticEIncomplete } from '@danielsimonjr/mathts-functions';
 import type {
   BodyHandle,
   ColliderHandle,
@@ -17,7 +17,7 @@ import { proximity } from '../collision/narrowphase';
 import { bodyPose, directionToLocal, directionToWorld } from '../collision/pose';
 import { pointProxy, type Proxy } from '../collision/proxy';
 import { queryAabb, raycast, type QueryFilter } from '../collision/queries';
-import { cross, dot, length, neg, scale, sub } from '../collision/vector';
+import { cross, dot, length, neg, scale, sub, unit } from '../collision/vector';
 import { getBodyType } from '../world/bodies';
 import { activeCollider } from '../world/handles';
 import { readWorldVector } from '../world/planar';
@@ -72,7 +72,27 @@ const EXPLOSION_KEYS: ReadonlySet<string> = new Set([
 
 const DIRECTION_EPS = 10 * 2 ** -23;
 
-/** Projected cross-sectional width (2D, m) or area (3D, m²) normal to unit direction `n`. */
+/** Complete elliptic integral of the second kind E(m) for parameter m in [0, 1]. */
+function completeEllipticE(m: number): number {
+  if (m <= 0) return Math.PI / 2;
+  if (m >= 1) return 1;
+  return Number(ellipticE(m));
+}
+
+/** Incomplete elliptic integral of the second kind E(phi | m) for phi in [0, pi/2], m in [0, 1]. */
+function incompleteEllipticE(phi: number, m: number): number {
+  if (phi <= 0) return 0;
+  if (m <= 0) return phi;
+  if (m >= 1) return Math.sin(phi);
+  if (phi >= Math.PI / 2) return completeEllipticE(m);
+  return Number(ellipticEIncomplete(phi, m));
+}
+
+/**
+ * Projected cross-sectional width (2D, m) or area (3D, m²) normal to unit direction `n`.
+ * Rounded 3D shapes are Minkowski sums `S ⊕ B_r`, so their 2D orthographic projections
+ * obey Steiner's formula: `Area(S_2D ⊕ D_r) = Area(S_2D) + r * Perimeter(S_2D) + pi * r^2`.
+ */
 function projectedCrossSection(world: World, c: ColliderRecord, p: Proxy, n: number[]): number {
   if (world.dims === 2) {
     const transverse = [-n[1]!, n[0]!, 0];
@@ -103,38 +123,91 @@ function projectedCrossSection(world: World, c: ColliderRecord, p: Proxy, n: num
     return area;
   }
   if (shape.type === 'cylinder' || shape.type === 'roundedCylinder') {
-    const r = shape.radius + (shape.type === 'roundedCylinder' ? shape.borderRadius : 0);
-    const h = shape.halfHeight + (shape.type === 'roundedCylinder' ? shape.borderRadius : 0);
+    const R = shape.radius;
+    const H = shape.halfHeight;
     const cos = Math.abs(d[1]!);
-    const sin = Math.hypot(d[0]!, d[2]!);
-    return Math.PI * r * r * cos + 4 * r * h * sin;
+    const sinSq = Math.min(1, d[0]! * d[0]! + d[2]! * d[2]!);
+    const sin = Math.sqrt(sinSq);
+    let area = Math.PI * R * R * cos + 4 * R * H * sin;
+    if (shape.type === 'roundedCylinder') {
+      const r = shape.borderRadius;
+      const perim = 4 * H * sin + 4 * R * completeEllipticE(sinSq);
+      area += r * perim + Math.PI * r * r;
+    }
+    return area;
   }
   if (shape.type === 'cone' || shape.type === 'roundedCone') {
-    const r = shape.radius + (shape.type === 'roundedCone' ? shape.borderRadius : 0);
-    const h = shape.halfHeight + (shape.type === 'roundedCone' ? shape.borderRadius : 0);
+    const R = shape.radius;
+    const H = shape.halfHeight;
     const cos = Math.abs(d[1]!);
-    const sin = Math.hypot(d[0]!, d[2]!);
-    return Math.PI * r * r * cos + 2 * r * h * sin;
+    const sinSq = Math.min(1, d[0]! * d[0]! + d[2]! * d[2]!);
+    const sin = Math.sqrt(sinSq);
+    const b = R * cos;
+    const yA = 2 * H * sin;
+    let area: number;
+    let perim = 0;
+    if (yA <= b) {
+      area = Math.PI * R * b;
+      if (shape.type === 'roundedCone') perim = 4 * R * completeEllipticE(sinSq);
+    } else {
+      const sinAlpha = b / yA;
+      const alpha = Math.asin(sinAlpha);
+      const cosAlpha = Math.sqrt(Math.max(0, 1 - sinAlpha * sinAlpha));
+      area = R * b * (Math.PI / 2 + alpha) + 2 * R * H * sin * cosAlpha;
+      if (shape.type === 'roundedCone') {
+        const tangentLen = Math.hypot(R * cosAlpha, yA - b * sinAlpha);
+        const outerArc =
+          4 * R * completeEllipticE(sinSq) -
+          2 * R * incompleteEllipticE(Math.PI / 2 - alpha, sinSq);
+        perim = 2 * tangentLen + outerArc;
+      }
+    }
+    if (shape.type === 'roundedCone') {
+      const r = shape.borderRadius;
+      area += r * perim + Math.PI * r * r;
+    }
+    return area;
   }
   if (shape.type === 'convexPolyhedron' || shape.type === 'roundedConvexPolyhedron') {
-    const points = shape.vertices.map((v) => Array.from(v));
-    const faces = shape.indices ? shape.indices.map((f) => Array.from(f)) : convexHull3D(points);
-    let area = 0;
-    for (const face of faces) {
-      const i = face[0]!,
-        j = face[1]!,
-        k = face[2]!;
-      area += Math.abs(dot(d, cross(sub(points[j]!, points[i]!), sub(points[k]!, points[i]!)))) / 4;
+    const ref = Math.abs(d[0]!) < 0.8 ? [1, 0, 0] : [0, 1, 0];
+    const u = unit(cross(ref, d))!;
+    const v = cross(d, u);
+    const projected = shape.vertices.map((pt) => {
+      const p3 = Array.from(pt);
+      return [dot(p3, u), dot(p3, v)];
+    });
+    const hull = convexHull2D(projected);
+    let twiceArea = 0;
+    let perim = 0;
+    const m = hull.length;
+    if (m >= 2) {
+      for (let i = 0; i < m; i++) {
+        const a = hull[i]!;
+        const b = hull[(i + 1) % m]!;
+        twiceArea += a[0]! * b[1]! - b[0]! * a[1]!;
+        perim += Math.hypot(b[0]! - a[0]!, b[1]! - a[1]!);
+      }
     }
-    if (shape.type === 'roundedConvexPolyhedron') area += Math.PI * shape.borderRadius ** 2;
+    let area = Math.abs(twiceArea) / 2;
+    if (shape.type === 'roundedConvexPolyhedron') {
+      const r = shape.borderRadius;
+      area += r * perim + Math.PI * r * r;
+    }
     return area;
   }
   if (shape.type === 'triangle' || shape.type === 'roundedTriangle') {
     const v0 = Array.from(shape.vertices[0]!);
     const v1 = Array.from(shape.vertices[1]!);
     const v2 = Array.from(shape.vertices[2]!);
-    let area = Math.abs(dot(d, cross(sub(v1, v0), sub(v2, v0)))) / 2;
-    if (shape.type === 'roundedTriangle') area += Math.PI * shape.borderRadius ** 2;
+    const e01 = sub(v1, v0);
+    const e12 = sub(v2, v1);
+    const e20 = sub(v0, v2);
+    let area = Math.abs(dot(d, cross(e01, sub(v2, v0)))) / 2;
+    if (shape.type === 'roundedTriangle') {
+      const perim = length(cross(e01, d)) + length(cross(e12, d)) + length(cross(e20, d));
+      const r = shape.borderRadius;
+      area += r * perim + Math.PI * r * r;
+    }
     return area;
   }
   return 0;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import type { ShapeDescriptor } from '@danielsimonjr/physjs-core';
 import {
   addBody,
   addCollider,
@@ -10,6 +11,57 @@ import {
   isSleeping,
   sleepBody,
 } from '../src/index';
+import { colliderProxy } from '../src/collision/contacts';
+import { cross, dot, scale, unit } from '../src/collision/vector';
+
+/** Geometric projected area of any convex 3D collider proxy normal to unit direction `n`. */
+function sampleProjectedArea(shape: ShapeDescriptor, n: number[], samples = 4096): number {
+  const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+  const body = addBody(world, { type: 'dynamic', mass: 1, position: [0, 0, 0] });
+  const ch = addCollider(world, body, { shape, density: 1 });
+  const p = colliderProxy(world, world.colliders.byHandle.get(ch)!);
+  const d = unit(n)!;
+  const ref = Math.abs(d[0]!) < 0.8 ? [1, 0, 0] : [0, 1, 0];
+  const u = unit(cross(ref, d))!;
+  const v = cross(d, u);
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (let i = 0; i < samples; i++) {
+    const theta = (2 * Math.PI * i) / samples;
+    const dir = [
+      u[0]! * Math.cos(theta) + v[0]! * Math.sin(theta),
+      u[1]! * Math.cos(theta) + v[1]! * Math.sin(theta),
+      u[2]! * Math.cos(theta) + v[2]! * Math.sin(theta),
+    ];
+    const s = p.support(dir);
+    const pt = [s[0]! + p.radius * dir[0]!, s[1]! + p.radius * dir[1]!, s[2]! + p.radius * dir[2]!];
+    xs.push(dot(pt, u));
+    ys.push(dot(pt, v));
+  }
+  let twice = 0;
+  for (let i = 0; i < samples; i++) {
+    const j = (i + 1) % samples;
+    twice += xs[i]! * ys[j]! - xs[j]! * ys[i]!;
+  }
+  return Math.abs(twice) / 2;
+}
+
+function measureCrossSection(shape: ShapeDescriptor, position: [number, number, number]) {
+  const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+  const body = addBody(world, { type: 'dynamic', mass: 1, position: [0, 0, 0] });
+  addCollider(world, body, { shape, density: 1 });
+  const hits = applyExplosion(world, {
+    position,
+    radius: 20,
+    falloff: 0,
+    impulsePerLength: 1,
+  });
+  expect(hits).toHaveLength(1);
+  const hit = hits[0]!;
+  const mag = Math.hypot(...hit.impulse);
+  const dir = scale(hit.impulse, 1 / mag);
+  return { crossSection: hit.crossSection, dir };
+}
 
 describe('applyExplosion', () => {
   it('applies off-center surface impulses that induce spin and scale by projected width in 2D', () => {
@@ -150,5 +202,95 @@ describe('applyExplosion', () => {
       applyExplosion(world, { position: [0, 0], radius: 1, impulsePerLength: 5, bad: 1 } as never)
     ).toThrow();
     expect(checksum(world)).toBe(before);
+  });
+
+  it('matches exact geometric projected area for rounded hulls, rounded triangles, cones and rounded cylinders', () => {
+    const cubeVertices = [
+      [-0.5, -0.5, -0.5],
+      [0.5, -0.5, -0.5],
+      [-0.5, 0.5, -0.5],
+      [0.5, 0.5, -0.5],
+      [-0.5, -0.5, 0.5],
+      [0.5, -0.5, 0.5],
+      [-0.5, 0.5, 0.5],
+      [0.5, 0.5, 0.5],
+    ];
+    const rBox: ShapeDescriptor = {
+      type: 'roundedBox',
+      halfExtents: [0.5, 0.5, 0.5],
+      borderRadius: 0.1,
+    };
+    const rHull: ShapeDescriptor = {
+      type: 'roundedConvexPolyhedron',
+      vertices: cubeVertices,
+      borderRadius: 0.1,
+    };
+
+    // Rounded convex hull of a cube must match the equivalent roundedBox face-on and obliquely.
+    for (const pos of [
+      [3, 0, 0],
+      [3, 2, 1],
+    ] as [number, number, number][]) {
+      const boxRes = measureCrossSection(rBox, pos);
+      const hullRes = measureCrossSection(rHull, pos);
+      expect(hullRes.crossSection).toBeCloseTo(boxRes.crossSection, 10);
+      expect(hullRes.crossSection).toBeCloseTo(sampleProjectedArea(rHull, hullRes.dir), 4);
+    }
+
+    // Equilateral triangle of side 1 in XZ plane, centred at origin, borderRadius 0.05.
+    const h = Math.sqrt(3) / 2;
+    const rTri: ShapeDescriptor = {
+      type: 'roundedTriangle',
+      vertices: [
+        [-0.5, 0, -h / 3],
+        [0.5, 0, -h / 3],
+        [0, 0, (2 * h) / 3],
+      ],
+      borderRadius: 0.05,
+    };
+    const faceOn = measureCrossSection(rTri, [0, 3, 0]);
+    expect(faceOn.crossSection).toBeCloseTo(Math.sqrt(3) / 4 + 3 * 0.05 + Math.PI * 0.05 ** 2, 10);
+    expect(faceOn.crossSection).toBeCloseTo(sampleProjectedArea(rTri, faceOn.dir), 4);
+
+    const edgeOn = measureCrossSection(rTri, [0, 0, -3]);
+    expect(edgeOn.crossSection).toBeCloseTo(2 * 1 * 0.05 + Math.PI * 0.05 ** 2, 10);
+    expect(edgeOn.crossSection).toBeCloseTo(sampleProjectedArea(rTri, edgeOn.dir), 4);
+
+    // Sharp cone: end-on, side-on, and oblique angles must match exact geometric projection.
+    const cone: ShapeDescriptor = { type: 'cone', radius: 1, halfHeight: 1 };
+    for (const pos of [
+      [0, -4, 0],
+      [4, 0, 0],
+      [3, 3, 0],
+      [3, -2, 1],
+    ] as [number, number, number][]) {
+      const res = measureCrossSection(cone, pos);
+      expect(res.crossSection).toBeCloseTo(sampleProjectedArea(cone, res.dir), 4);
+    }
+
+    // Rounded cone and rounded cylinder: end-on, side-on, and oblique Steiner projections.
+    const rCone: ShapeDescriptor = {
+      type: 'roundedCone',
+      radius: 1,
+      halfHeight: 1,
+      borderRadius: 0.15,
+    };
+    const rCyl: ShapeDescriptor = {
+      type: 'roundedCylinder',
+      radius: 0.8,
+      halfHeight: 1.2,
+      borderRadius: 0.15,
+    };
+    for (const shape of [rCone, rCyl]) {
+      for (const pos of [
+        [0, 5, 0],
+        [5, 0, 0],
+        [3, 3, 0],
+        [3, -2, 1],
+      ] as [number, number, number][]) {
+        const res = measureCrossSection(shape, pos);
+        expect(res.crossSection).toBeCloseTo(sampleProjectedArea(shape, res.dir), 4);
+      }
+    }
   });
 });

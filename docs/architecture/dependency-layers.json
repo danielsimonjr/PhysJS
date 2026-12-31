@@ -20135,6 +20135,7 @@
           {
             "file": "./triangle-edges",
             "imports": [
+              "acceptTriangleSensor",
               "resolveTriangleContact",
               "triangleFaces",
               "TriangleContactDecision",
@@ -20487,6 +20488,7 @@
           "invalidateTriangleEdges",
           "triangleFaces",
           "acceptTriangleRay",
+          "acceptTriangleSensor",
           "resolveTriangleContact"
         ],
         "interfaces": [
@@ -20498,6 +20500,7 @@
           "invalidateTriangleEdges",
           "triangleFaces",
           "acceptTriangleRay",
+          "acceptTriangleSensor",
           "resolveTriangleContact"
         ]
       },

@@ -215,7 +215,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/box-chain-slots.ts` | @danielsimonjr/physjs | src | reachable | 114 |
 | `functions/src/box-contact-events.ts` | @danielsimonjr/physjs | src | reachable | 680 |
 | `functions/src/box-contacts.ts` | @danielsimonjr/physjs | src | reachable | 434 |
-| `functions/src/box-continuous.ts` | @danielsimonjr/physjs | src | reachable | 498 |
+| `functions/src/box-continuous.ts` | @danielsimonjr/physjs | src | reachable | 504 |
 | `functions/src/box-discovery.ts` | @danielsimonjr/physjs | src | reachable | 601 |
 | `functions/src/box-drive-impulse.ts` | @danielsimonjr/physjs | src | reachable | 274 |
 | `functions/src/box-events.ts` | @danielsimonjr/physjs | src | reachable | 340 |
@@ -258,7 +258,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/collision/character-box.ts` | @danielsimonjr/physjs | src | reachable | 98 |
 | `functions/src/collision/compound-faces.ts` | @danielsimonjr/physjs | src | reachable | 191 |
 | `functions/src/collision/contact-simplex.ts` | @danielsimonjr/physjs | src | reachable | 318 |
-| `functions/src/collision/contacts.ts` | @danielsimonjr/physjs | src | reachable | 581 |
+| `functions/src/collision/contacts.ts` | @danielsimonjr/physjs | src | reachable | 604 |
 | `functions/src/collision/cubic-motion.ts` | @danielsimonjr/physjs | src | reachable | 196 |
 | `functions/src/collision/decompose-planar.ts` | @danielsimonjr/physjs | src | reachable | 172 |
 | `functions/src/collision/decompose-volume.ts` | @danielsimonjr/physjs | src | reachable | 394 |
@@ -301,12 +301,12 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/collision/shapes.ts` | @danielsimonjr/physjs | src | reachable | 85 |
 | `functions/src/collision/simplex-cache.ts` | @danielsimonjr/physjs | src | reachable | 117 |
 | `functions/src/collision/skin.ts` | @danielsimonjr/physjs | src | reachable | 17 |
-| `functions/src/collision/surface-contact.ts` | @danielsimonjr/physjs | src | reachable | 83 |
+| `functions/src/collision/surface-contact.ts` | @danielsimonjr/physjs | src | reachable | 89 |
 | `functions/src/collision/surface-kernels.ts` | @danielsimonjr/physjs | src | reachable | 81 |
 | `functions/src/collision/sweep-target.ts` | @danielsimonjr/physjs | src | reachable | 20 |
 | `functions/src/collision/sweep.ts` | @danielsimonjr/physjs | src | reachable | 69 |
 | `functions/src/collision/terrain.ts` | @danielsimonjr/physjs | src | reachable | 486 |
-| `functions/src/collision/triangle-edges.ts` | @danielsimonjr/physjs | src | reachable | 526 |
+| `functions/src/collision/triangle-edges.ts` | @danielsimonjr/physjs | src | reachable | 554 |
 | `functions/src/collision/vector.ts` | @danielsimonjr/physjs | src | reachable | 61 |
 | `functions/src/collision/voxel-contact.ts` | @danielsimonjr/physjs | src | reachable | 158 |
 | `functions/src/collision/voxel-patch.ts` | @danielsimonjr/physjs | src | reachable | 95 |
@@ -652,7 +652,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/world/chains.ts` | @danielsimonjr/physjs | src | reachable | 305 |
 | `functions/src/world/collider-mass.ts` | @danielsimonjr/physjs | src | reachable | 89 |
 | `functions/src/world/colliders.ts` | @danielsimonjr/physjs | src | reachable | 1894 |
-| `functions/src/world/continuous.ts` | @danielsimonjr/physjs | src | reachable | 1031 |
+| `functions/src/world/continuous.ts` | @danielsimonjr/physjs | src | reachable | 1032 |
 | `functions/src/world/create-world.ts` | @danielsimonjr/physjs | src | reachable | 147 |
 | `functions/src/world/events.ts` | @danielsimonjr/physjs | src | reachable | 153 |
 | `functions/src/world/handles.ts` | @danielsimonjr/physjs | src | reachable | 46 |

@@ -5292,7 +5292,7 @@ The codebase is organized into the following modules:
 | `./compound-faces` | `compoundFaces, coversWitness, SurfaceRecord` | Import |
 | `./voxel-patch` | `coversVoxelPatch` | Import |
 | `./voxel-contact` | `voxelFaces, VoxelPoseAtImpact, VoxelSurfaces` | Import |
-| `./triangle-edges` | `resolveTriangleContact, triangleFaces, TriangleContactDecision, TriangleEdgePass, TriangleSurfaceRecord` | Import |
+| `./triangle-edges` | `acceptTriangleSensor, resolveTriangleContact, triangleFaces, TriangleContactDecision, TriangleEdgePass, TriangleSurfaceRecord` | Import |
 | `./chain` | `acceptChainContact` | Import |
 | `./narrowphase` | `Proximity` | Import (type-only) |
 | `./pose` | `directionToLocal, pointToLocal` | Import |
@@ -5408,7 +5408,7 @@ The codebase is organized into the following modules:
 **Exports:**
 - Interfaces: `TriangleBlockedEdge`, `TriangleEdgeNeighbor`, `TriangleEdgeData`
 - Types: `TriangleSurfaceRecord`, `TriangleContactDecision`, `TriangleEdgePass`
-- Functions: `invalidateTriangleEdges`, `triangleFaces`, `acceptTriangleRay`, `resolveTriangleContact`
+- Functions: `invalidateTriangleEdges`, `triangleFaces`, `acceptTriangleRay`, `acceptTriangleSensor`, `resolveTriangleContact`
 
 ---
 
@@ -12749,12 +12749,12 @@ graph TD
 |----------|-------|
 | Total Source Files | 1205 |
 | Subsystems | 13 |
-| Total Lines of Code | 294818 |
-| Total Exports | 4837 |
+| Total Lines of Code | 294882 |
+| Total Exports | 4838 |
 | Total Re-exports | 1249 |
 | Total Classes | 33 |
 | Total Interfaces | 1044 |
-| Total Functions | 2191 |
+| Total Functions | 2192 |
 | Total Type Guards | 20 |
 | Total Enums | 0 |
 | Type-only Imports | 798 |

@@ -171,27 +171,45 @@ describe('inter-layer soil mixing and conservative composition transport', () =>
       cellSize: 0.2,
     });
 
-    // Pass 1: shallow pass with shear drags stiffBottom up into the surface mixed layer.
+    // Pass 1: shallow pass centered over cell (0.1, 0.1) with wheel slip drags stiffBottom into the mixed layer.
     const wheelPass = {
-      center: [0, 0.18, 0],
+      center: [0.1, 0.18, 0.1],
       radius: 0.2,
       width: 0.25,
       axis: [0, 0, 1] as const,
       velocity: [0.5, 0, 0] as const,
-      angularVelocity: [0, 0, -4] as const,
+      angularVelocity: [0, 0, -8] as const,
     };
     stepSoilWheels(softOverStiff, [wheelPass], 0.05);
-    expect(soilComposition(softOverStiff, 0, 0)![1]!).toBeGreaterThan(0.2);
+    expect(soilComposition(softOverStiff, 0.1, 0.1)![1]!).toBeGreaterThan(0.2);
 
     // Unload, then probe the same mixed cell with a fresh deeper pass (depth 0.035) and compare
     // against pure soft vs pure stiff soils.
     stepSoil(softOverStiff, [], 0.01);
-    const probe = { center: [0, -0.035, 0], width: 0.2, length: 0.2, velocity: [0.2, 0, 0] };
+    const probe = { center: [0.1, -0.035, 0.1], width: 0.2, length: 0.2, velocity: [0.2, 0, 0] };
     const fMix = stepSoil(softOverStiff, [probe], 0.02)[0]!.normalForce;
     const fSoft = stepSoil(pureSoft, [probe], 0.02)[0]!.normalForce;
     const fStiff = stepSoil(pureStiff, [probe], 0.02)[0]!.normalForce;
     expect(fMix).toBeGreaterThan(fSoft);
     expect(fMix).toBeLessThan(fStiff);
+
+    // Stiff-over-soft bed softens after mixing brings soft substrate into the surface layer.
+    const stiffOverSoft = createSoil({
+      ...stiffBottom,
+      origin: [-1, 0, -1],
+      columns: 10,
+      rows: 10,
+      cellSize: 0.2,
+      materials: [softTop],
+      layers: [{ depth: 0.02, materialIndex: 1 }],
+      layerMixing: { shearMixingFactor: 0.6, initialDepth: 0.01 },
+    });
+    stepSoilWheels(stiffOverSoft, [wheelPass], 0.05);
+    expect(soilComposition(stiffOverSoft, 0.1, 0.1)![1]!).toBeGreaterThan(0.2);
+    stepSoil(stiffOverSoft, [], 0.01);
+    const fSoftened = stepSoil(stiffOverSoft, [probe], 0.02)[0]!.normalForce;
+    expect(fSoftened).toBeLessThan(fStiff);
+    expect(fSoftened).toBeGreaterThan(fSoft);
 
     // Uniform single-material mixed soil matches unmixed soil exactly.
     const uniformMixed = createSoil({

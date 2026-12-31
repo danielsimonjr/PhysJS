@@ -8,7 +8,7 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 1197
+**Total files**: 1198
 
 ## Disposition counts
 
@@ -18,12 +18,12 @@ This report lists each source file that the map census finds, with a disposition
 | `build-entry` | 2 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
 | `test-only` | 0 | A `src`-area file that only a test reaches. |
 | `orphan` | 6 | A `src`-area file that nothing reaches. Delete it, or wire it to a root. |
-| `test` | 567 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file. |
+| `test` | 568 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file. |
 | `tool` | 8 | A file in a `tools/` or `scripts/` folder outside `src/`. |
 | `config` | 5 | A `*.config.*` file of TypeScript or JavaScript. |
 | `example` | 127 | A file in `examples/` or `docs/`. |
 | `bench` | 0 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file. |
-| **Total** | **1197** | |
+| **Total** | **1198** | |
 
 ## Per-area counts
 
@@ -32,7 +32,7 @@ This report lists each source file that the map census finds, with a disposition
 | `config` | 5 |
 | `examples` | 127 |
 | `src` | 490 |
-| `tests` | 567 |
+| `tests` | 568 |
 | `tools` | 8 |
 
 ## Per-package counts
@@ -40,7 +40,7 @@ This report lists each source file that the map census finds, with a disposition
 | Package | Files |
 | --- | --: |
 | `(root)` | 148 |
-| `@danielsimonjr/physjs` | 1022 |
+| `@danielsimonjr/physjs` | 1023 |
 | `@danielsimonjr/physjs-core` | 27 |
 
 ## All files
@@ -66,7 +66,7 @@ This report lists each source file that the map census finds, with a disposition
 | `core/src/config.ts` | @danielsimonjr/physjs-core | src | reachable | 94 |
 | `core/src/index.ts` | @danielsimonjr/physjs-core | src | build-entry | 145 |
 | `core/src/types/body.ts` | @danielsimonjr/physjs-core | src | reachable | 44 |
-| `core/src/types/collider.ts` | @danielsimonjr/physjs-core | src | reachable | 287 |
+| `core/src/types/collider.ts` | @danielsimonjr/physjs-core | src | reachable | 289 |
 | `core/src/types/collision.ts` | @danielsimonjr/physjs-core | src | reachable | 73 |
 | `core/src/types/events.ts` | @danielsimonjr/physjs-core | src | reachable | 54 |
 | `core/src/types/joint.ts` | @danielsimonjr/physjs-core | src | reachable | 470 |
@@ -231,7 +231,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/box-mass.ts` | @danielsimonjr/physjs | src | reachable | 537 |
 | `functions/src/box-material.ts` | @danielsimonjr/physjs | src | reachable | 310 |
 | `functions/src/box-mesh-edges.ts` | @danielsimonjr/physjs | src | reachable | 148 |
-| `functions/src/box-patch.ts` | @danielsimonjr/physjs | src | reachable | 1259 |
+| `functions/src/box-patch.ts` | @danielsimonjr/physjs | src | reachable | 1379 |
 | `functions/src/box-proxies.ts` | @danielsimonjr/physjs | src | reachable | 233 |
 | `functions/src/box-proxy-tree.ts` | @danielsimonjr/physjs | src | reachable | 319 |
 | `functions/src/box-proxy.ts` | @danielsimonjr/physjs | src | reachable | 23 |
@@ -649,7 +649,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/world/box-frame.ts` | @danielsimonjr/physjs | src | reachable | 263 |
 | `functions/src/world/chains.ts` | @danielsimonjr/physjs | src | reachable | 305 |
 | `functions/src/world/collider-mass.ts` | @danielsimonjr/physjs | src | reachable | 89 |
-| `functions/src/world/colliders.ts` | @danielsimonjr/physjs | src | reachable | 1823 |
+| `functions/src/world/colliders.ts` | @danielsimonjr/physjs | src | reachable | 1849 |
 | `functions/src/world/continuous.ts` | @danielsimonjr/physjs | src | reachable | 530 |
 | `functions/src/world/create-world.ts` | @danielsimonjr/physjs | src | reachable | 147 |
 | `functions/src/world/events.ts` | @danielsimonjr/physjs | src | reachable | 153 |
@@ -822,6 +822,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/box3d-axles.test.ts` | @danielsimonjr/physjs | tests | test | 234 |
 | `functions/tests/box3d-edges.test.ts` | @danielsimonjr/physjs | tests | test | 271 |
 | `functions/tests/box3d-graph.test.ts` | @danielsimonjr/physjs | tests | test | 246 |
+| `functions/tests/box3d-live-material-patches.test.ts` | @danielsimonjr/physjs | tests | test | 274 |
 | `functions/tests/box3d-live.test.ts` | @danielsimonjr/physjs | tests | test | 249 |
 | `functions/tests/box3d-solids.test.ts` | @danielsimonjr/physjs | tests | test | 258 |
 | `functions/tests/box3d-substeps.test.ts` | @danielsimonjr/physjs | tests | test | 231 |

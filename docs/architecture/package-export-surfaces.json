@@ -215,6 +215,7 @@
       "Box3DContactOptions",
       "Box3DJointEvent",
       "Box3DJointThreshold",
+      "Box3DMixCallback",
       "BoxBodyCastOptions",
       "BoxBodyEvent",
       "BoxBodyFrame",

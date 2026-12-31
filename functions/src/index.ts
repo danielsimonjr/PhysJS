@@ -460,7 +460,7 @@ export {
   type Box2DJointEvent,
   type Box2DJointThreshold,
 } from './dynamics/box-planar';
-export { box3DContactHooks, type Box3DContactOptions } from './box-patch';
+export { box3DContactHooks, type Box3DContactOptions, type Box3DMixCallback } from './box-patch';
 export type { ContactResponse } from './dynamics/contact-response';
 export type { NscContactOptions, NscJointOptions } from './dynamics/nsc';
 export type { BoxQuery } from './box-queries';

@@ -4160,6 +4160,8 @@
               "ContactManifold",
               "ContactPoint",
               "ConvexPolyhedronShape",
+              "RoundedBoxShape",
+              "RoundedConvexPolyhedronShape",
               "World"
             ]
           }
@@ -7986,7 +7988,8 @@
             "file": "./box-patch",
             "imports": [
               "box3DContactHooks",
-              "Box3DContactOptions"
+              "Box3DContactOptions",
+              "Box3DMixCallback"
             ],
             "reExport": true
           },
@@ -8654,6 +8657,7 @@
           "Box2DJointThreshold",
           "box3DContactHooks",
           "Box3DContactOptions",
+          "Box3DMixCallback",
           "ContactResponse",
           "NscContactOptions",
           "NscJointOptions",
@@ -9111,6 +9115,7 @@
           "Box2DJointThreshold",
           "box3DContactHooks",
           "Box3DContactOptions",
+          "Box3DMixCallback",
           "ContactResponse",
           "NscContactOptions",
           "NscJointOptions",

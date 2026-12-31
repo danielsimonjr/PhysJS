@@ -1246,7 +1246,7 @@ The codebase is organized into the following modules:
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `SOLVER_DEFAULTS, VALUE_RULES, BodyHandle, BoxShape, CachedImpulse, ColliderRecord, ColliderHandle, ContactManifold, ContactPoint, ConvexPolyhedronShape, World` |
+| `@danielsimonjr/physjs-core` | `SOLVER_DEFAULTS, VALUE_RULES, BodyHandle, BoxShape, CachedImpulse, ColliderRecord, ColliderHandle, ContactManifold, ContactPoint, ConvexPolyhedronShape, RoundedBoxShape, RoundedConvexPolyhedronShape, World` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -1268,6 +1268,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Interfaces: `Face`, `Box3DContactOptions`
+- Types: `Box3DMixCallback`
 - Functions: `meshCallbacks`, `boxPatchMixer`, `box3DContactHooks`
 - Constants: `meshRestOffset`
 
@@ -2150,7 +2151,7 @@ The codebase is organized into the following modules:
 | `./box-sensors` | `BoxSensorEvent, BoxSensorState, BoxSweepState` | Re-export (type-only) |
 | `./box-world` | `BoxWorldSettings` | Re-export (type-only) |
 | `./dynamics/box-planar` | `box2DContactHooks, box2DJointEvents, box3DJointEvents, Box3DJointEvent, Box3DJointThreshold, Box2DContactOptions, Box2DJointEvent, Box2DJointThreshold` | Re-export |
-| `./box-patch` | `box3DContactHooks, Box3DContactOptions` | Re-export |
+| `./box-patch` | `box3DContactHooks, Box3DContactOptions, Box3DMixCallback` | Re-export |
 | `./dynamics/contact-response` | `ContactResponse` | Re-export (type-only) |
 | `./dynamics/nsc` | `NscContactOptions, NscJointOptions` | Re-export (type-only) |
 | `./box-queries` | `BoxQuery` | Re-export (type-only) |
@@ -2255,15 +2256,15 @@ The codebase is organized into the following modules:
   BoxSubscriptions, BoxIslandState, BoxBodyEvent, BoxSleepEvent, BoxShapeSlots, BoxSensorEvent,
   BoxSensorState, BoxSweepState, BoxWorldSettings, box2DContactHooks, box2DJointEvents,
   box3DJointEvents, Box3DJointEvent, Box3DJointThreshold, Box2DContactOptions, Box2DJointEvent,
-  Box2DJointThreshold, box3DContactHooks, Box3DContactOptions, ContactResponse, NscContactOptions,
-  NscJointOptions, BoxQuery, boxSceneQueries, createBoxQueryIndex, firstBoxHits, BoxSceneQueries,
-  BoxQueryIndex, BoxQueryBindings, BoxHitIdentity, BoxOverlapHit, BoxRayHit, BoxShapeHit,
-  BoxSceneOptions, BoxRayOptions, BoxCastOptions, BoxBodyQueries, BoxBodyHit, BoxBodyPlane,
-  BoxBodyTransform, BoxBodyOptions, BoxBodyCastOptions, BoxBodyMoverOptions, BoxShapeProxy,
-  BoxQueryShape, BoxQueryTag, getBoxBodyPose, BoxBodyFrame, BoxJointState, BoxJointSettings,
-  decodeBoxSnapshot, replayBoxRecording, * from ./ros2/messages, * from ./ros2/chrono,
-  * from ./ros2/rover, * from ./ros2/rover-drive, * from ./ros2/mcap, * from ./ros2/bridge,
-  * from ./ros2/lifecycle, * from ./ros2/velocity, * from ./pid, * from ./fmi
+  Box2DJointThreshold, box3DContactHooks, Box3DContactOptions, Box3DMixCallback, ContactResponse,
+  NscContactOptions, NscJointOptions, BoxQuery, boxSceneQueries, createBoxQueryIndex, firstBoxHits,
+  BoxSceneQueries, BoxQueryIndex, BoxQueryBindings, BoxHitIdentity, BoxOverlapHit, BoxRayHit,
+  BoxShapeHit, BoxSceneOptions, BoxRayOptions, BoxCastOptions, BoxBodyQueries, BoxBodyHit,
+  BoxBodyPlane, BoxBodyTransform, BoxBodyOptions, BoxBodyCastOptions, BoxBodyMoverOptions,
+  BoxShapeProxy, BoxQueryShape, BoxQueryTag, getBoxBodyPose, BoxBodyFrame, BoxJointState,
+  BoxJointSettings, decodeBoxSnapshot, replayBoxRecording, * from ./ros2/messages,
+  * from ./ros2/chrono, * from ./ros2/rover, * from ./ros2/rover-drive, * from ./ros2/mcap,
+  * from ./ros2/bridge, * from ./ros2/lifecycle, * from ./ros2/velocity, * from ./pid, * from ./fmi
   ```
 
 
@@ -12684,11 +12685,11 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1197 |
+| Total Source Files | 1198 |
 | Subsystems | 13 |
-| Total Lines of Code | 289339 |
-| Total Exports | 4781 |
-| Total Re-exports | 1237 |
+| Total Lines of Code | 289761 |
+| Total Exports | 4783 |
+| Total Re-exports | 1238 |
 | Total Classes | 33 |
 | Total Interfaces | 1034 |
 | Total Functions | 2166 |

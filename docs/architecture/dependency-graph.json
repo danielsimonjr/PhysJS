@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1199,
+    "totalFiles": 1200,
     "totalModules": 5,
-    "totalExports": 4804
+    "totalExports": 4826
   },
   "modules": {
     "src": {
@@ -133,7 +133,8 @@
           "EVENT_TYPES",
           "EventTypeName",
           "PairEventName",
-          "BodyEventName"
+          "BodyEventName",
+          "JointEventName"
         ]
       },
       "core/src/catalog/freeze.ts": {
@@ -396,6 +397,7 @@
               "BodyEventName",
               "EventTypeName",
               "EventTypeRecord",
+              "JointEventName",
               "PairEventName"
             ],
             "typeOnly": true
@@ -554,6 +556,7 @@
               "PairEvent",
               "ContactForceEvent",
               "HitEvent",
+              "JointThresholdEvent",
               "PhysicsEvent"
             ],
             "typeOnly": true
@@ -577,7 +580,9 @@
               "JointAxisControl",
               "JointAxisControls",
               "JointAxisMotor",
+              "JointConstraintTuning",
               "JointDescriptor",
+              "JointEventThresholds",
               "JointHandle",
               "JointRecord",
               "PlanetaryRecord",
@@ -659,6 +664,7 @@
           "BodyEventName",
           "EventTypeName",
           "EventTypeRecord",
+          "JointEventName",
           "PairEventName",
           "INTEGRATOR_CATALOG",
           "IntegratorName",
@@ -721,6 +727,7 @@
           "PairEvent",
           "ContactForceEvent",
           "HitEvent",
+          "JointThresholdEvent",
           "PhysicsEvent",
           "BodySolverOptions",
           "CachedImpulse",
@@ -732,7 +739,9 @@
           "JointAxisControl",
           "JointAxisControls",
           "JointAxisMotor",
+          "JointConstraintTuning",
           "JointDescriptor",
+          "JointEventThresholds",
           "JointHandle",
           "JointRecord",
           "PlanetaryRecord",
@@ -902,6 +911,13 @@
               "ColliderHandle"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "core/src/types/joint.ts",
+            "imports": [
+              "JointHandle"
+            ],
+            "typeOnly": true
           }
         ],
         "exports": [
@@ -909,6 +925,7 @@
           "ContactForceEvent",
           "PairEvent",
           "BodyEvent",
+          "JointThresholdEvent",
           "PhysicsEvent"
         ]
       },
@@ -944,6 +961,8 @@
           "JointAxisMotor",
           "JointAxisControl",
           "JointAxisControls",
+          "JointEventThresholds",
+          "JointConstraintTuning",
           "JointDescriptor",
           "JointRecord",
           "PlanetaryRecord",
@@ -25106,6 +25125,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/world/events.ts",
+            "imports": [
+              "JointThresholdSample"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "functions/src/dynamics/partition.ts",
             "imports": [
               "partition",
@@ -26994,9 +27020,13 @@
               "JointAxisControl",
               "JointAxisControls",
               "JointAxisMotor",
+              "JointConstraintTuning",
               "JointDescriptor",
+              "JointEventName",
+              "JointEventThresholds",
               "JointHandle",
               "JointRecord",
+              "JointThresholdEvent",
               "JointTypeName",
               "NumericInput",
               "NumericOutput",
@@ -27267,6 +27297,10 @@
               "getUniversalJointState",
               "isJointEnabled",
               "setJointEnabled",
+              "setJointEventThresholds",
+              "setJointForceThreshold",
+              "setJointTorqueThreshold",
+              "setJointConstraintTuning",
               "setJointCollideConnected",
               "setJointLockedAxes",
               "setJointAxisMotor",
@@ -29684,9 +29718,13 @@
           "JointAxisControl",
           "JointAxisControls",
           "JointAxisMotor",
+          "JointConstraintTuning",
           "JointDescriptor",
+          "JointEventName",
+          "JointEventThresholds",
           "JointHandle",
           "JointRecord",
+          "JointThresholdEvent",
           "JointTypeName",
           "NumericInput",
           "NumericOutput",
@@ -29781,6 +29819,10 @@
           "getUniversalJointState",
           "isJointEnabled",
           "setJointEnabled",
+          "setJointEventThresholds",
+          "setJointForceThreshold",
+          "setJointTorqueThreshold",
+          "setJointConstraintTuning",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -30441,7 +30483,9 @@
               "BodyHandle",
               "JointAxis",
               "JointAxisMotor",
+              "JointConstraintTuning",
               "JointDescriptor",
+              "JointEventThresholds",
               "JointHandle",
               "JointRecord",
               "JointTypeRecord",
@@ -30622,6 +30666,10 @@
           "replaceJoint",
           "isJointEnabled",
           "setJointEnabled",
+          "setJointEventThresholds",
+          "setJointForceThreshold",
+          "setJointTorqueThreshold",
+          "setJointConstraintTuning",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -31059,6 +31107,13 @@
               "requireSlot"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/events.ts",
+            "imports": [
+              "JointThresholdSample"
+            ],
+            "typeOnly": true
           },
           {
             "file": "functions/src/joints/joints.ts",
@@ -41174,7 +41229,9 @@
           {
             "file": "functions/src/world/events.ts",
             "imports": [
-              "queueContactReports"
+              "queueContactReports",
+              "queueJointThresholdEvents",
+              "JointThresholdSample"
             ],
             "typeOnly": false
           }
@@ -41863,7 +41920,9 @@
           {
             "file": "core/src/index.ts",
             "imports": [
+              "BodyHandle",
               "ContactManifold",
+              "JointHandle",
               "PhysicsEvent",
               "World"
             ],
@@ -41896,6 +41955,8 @@
           "emit",
           "drainEvents",
           "updateTouching",
+          "JointThresholdSample",
+          "queueJointThresholdEvents",
           "queueContactReports"
         ]
       },
@@ -42607,6 +42668,7 @@
               "VALUE_RULES",
               "BodyTypeRecord",
               "BodyHandle",
+              "JointHandle",
               "World"
             ],
             "typeOnly": false
@@ -42754,7 +42816,9 @@
             "file": "functions/src/world/events.ts",
             "imports": [
               "updateTouching",
-              "queueContactReports"
+              "queueContactReports",
+              "queueJointThresholdEvents",
+              "JointThresholdSample"
             ],
             "typeOnly": false
           },
@@ -52943,6 +53007,83 @@
               "setPosition",
               "step",
               "World"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/joint-thresholds-and-tuning.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "JointHandle",
+              "JointThresholdEvent",
+              "PhysicsEvent",
+              "Scenario"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addJoint",
+              "box2DContactHooks",
+              "box2DJointEvents",
+              "box3DContactHooks",
+              "box3DJointEvents",
+              "checksum",
+              "createParallelStepper",
+              "createWasmStepper",
+              "createWorld",
+              "drainEvents",
+              "getAngularVelocity",
+              "getJoint",
+              "getJointReaction",
+              "getLinearVelocity",
+              "getPosition",
+              "getRotation",
+              "isSleeping",
+              "loadScenario",
+              "removeJoint",
+              "restore",
+              "runPhysicsJob",
+              "serializeScenario",
+              "setBodyEnabled",
+              "setBodySolverOptions",
+              "setJointConstraintTuning",
+              "setJointEnabled",
+              "setJointEventThresholds",
+              "setJointForceThreshold",
+              "setJointTorqueThreshold",
+              "sleepBody",
+              "snapshot",
+              "step",
+              "stepWithReports",
+              "SolverWorker"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/fixtures/box2d-drives.ts",
+            "imports": [
+              "makeDrive"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/fixtures/box3d-graph.ts",
+            "imports": [
+              "make"
             ],
             "typeOnly": false
           }
@@ -66398,11 +66539,11 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1199,
-    "totalSourceFiles": 1199,
+    "totalTypeScriptFiles": 1200,
+    "totalSourceFiles": 1200,
     "totalModules": 5,
-    "totalLinesOfCode": 291443,
-    "totalExports": 4804,
+    "totalLinesOfCode": 292463,
+    "totalExports": 4826,
     "entryRoots": 2,
     "reachableFiles": 484,
     "dormantFiles": 6,
@@ -66410,7 +66551,7 @@
     "testOnlyFiles": 0,
     "runtimeCircularDeps": 4089,
     "typeOnlyCircularDeps": 1000,
-    "totalTypeOnlyImports": 792,
+    "totalTypeOnlyImports": 796,
     "noImporterFileCount": 6,
     "unusedExportsCount": 16,
     "circularDepsTruncated": true,
@@ -66419,12 +66560,12 @@
     "runtimeFilesInCycles": 47,
     "typeOnlyFilesInCycles": 283,
     "totalClasses": 33,
-    "totalInterfaces": 1040,
-    "totalFunctions": 2174,
+    "totalInterfaces": 1044,
+    "totalFunctions": 2179,
     "totalTypeGuards": 20,
     "totalEnums": 0,
     "totalConstants": 160,
-    "totalReExports": 1243
+    "totalReExports": 1255
   },
   "reachability": {
     "roots": [

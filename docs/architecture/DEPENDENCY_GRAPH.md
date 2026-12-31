@@ -133,7 +133,7 @@ The codebase is organized into the following modules:
 | `./catalog/collision-cores` | `CollisionCoreName, CollisionCoreRecord` | Re-export (type-only) |
 | `./catalog/interaction` | `ActiveCollisionTypes, ActiveEvents, ActiveHooks, SolverFlags, QueryFilterFlags` | Re-export |
 | `./catalog/events` | `EVENT_TYPES` | Re-export |
-| `./catalog/events` | `BodyEventName, EventTypeName, EventTypeRecord, PairEventName` | Re-export (type-only) |
+| `./catalog/events` | `BodyEventName, EventTypeName, EventTypeRecord, JointEventName, PairEventName` | Re-export (type-only) |
 | `./catalog/integrators` | `INTEGRATOR_CATALOG` | Re-export |
 | `./catalog/integrators` | `IntegratorName, IntegratorRecord` | Re-export (type-only) |
 | `./catalog/joints` | `JOINT_TYPES, JointAxesMask` | Re-export |
@@ -149,9 +149,9 @@ The codebase is organized into the following modules:
 | `./types/body` | `BodyDescriptor, BodyHandle` | Re-export (type-only) |
 | `./types/collider` | `ColliderDescriptor, ColliderMassProperties, ContactEventThresholds, ColliderHandle, ColliderRecord, ChainCornerPolicy, ChainHandle, ChainRecord, HeightfieldHandle, HeightfieldMaterial, HeightfieldRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings, GroupMask, InteractionGroups, MaterialRules, ColliderStore` | Re-export (type-only) |
 | `./types/collision` | `Aabb, BroadphaseState, ContactManifold, ContactPoint, RayHit` | Re-export (type-only) |
-| `./types/events` | `BodyEvent, PairEvent, ContactForceEvent, HitEvent, PhysicsEvent` | Re-export (type-only) |
+| `./types/events` | `BodyEvent, PairEvent, ContactForceEvent, HitEvent, JointThresholdEvent, PhysicsEvent` | Re-export (type-only) |
 | `./types/solver` | `BodySolverOptions, CachedImpulse, CachedManifold, ContactSimplex, ContactSimplexState, SolverState, TouchingPair` | Re-export (type-only) |
-| `./types/joint` | `JointAxisControl, JointAxisControls, JointAxisMotor, JointDescriptor, JointHandle, JointRecord, PlanetaryRecord, ClutchRecord, TorqueConverterRecord, ShaftEngineRecord, ShaftGearboxRecord, JointStore` | Re-export (type-only) |
+| `./types/joint` | `JointAxisControl, JointAxisControls, JointAxisMotor, JointConstraintTuning, JointDescriptor, JointEventThresholds, JointHandle, JointRecord, PlanetaryRecord, ClutchRecord, TorqueConverterRecord, ShaftEngineRecord, ShaftGearboxRecord, JointStore` | Re-export (type-only) |
 | `./types/numeric` | `NumericInput, NumericOutput` | Re-export (type-only) |
 | `./types/shape` | `BoxShape, RoundedBoxShape, RoundedRectangleShape, RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape, RoundedTriangleShape, RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape, Segment2dShape, HalfSpaceShape, HalfSpace2dShape, TriangleShape, Capsule2dShape, CapsuleShape, CircleShape, PolygonShape, RectangleShape, ShapeDescriptor, SphereShape` | Re-export (type-only) |
 | `./types/world` | `BodyStore, World, WorldOptions` | Re-export (type-only) |
@@ -164,26 +164,26 @@ The codebase is organized into the following modules:
   BODY_FIELDS, BodyFieldName, BodyFieldRecord, BodyFieldRole, PlanarView, DescriptorFieldName,
   BODY_TYPES, BodyTypeName, BodyTypeRecord, COLLISION_CORES, CollisionCoreName, CollisionCoreRecord,
   ActiveCollisionTypes, ActiveEvents, ActiveHooks, SolverFlags, QueryFilterFlags, EVENT_TYPES,
-  BodyEventName, EventTypeName, EventTypeRecord, PairEventName, INTEGRATOR_CATALOG, IntegratorName,
-  IntegratorRecord, JOINT_TYPES, JointAxesMask, AngularMode, JointAxis, JointParamRecord,
-  JointTypeName, JointTypeRecord, LinearMode, COMBINE_RULES, MATERIAL_FIELDS, CombineRule,
-  MaterialFieldName, MaterialFieldRecord, SHAPES, ShapeParamRecord, ShapeRecord, ShapeType,
-  VALUE_RULES, ValueRule, ValueRuleRecord, COLLISION_DEFAULTS, SOLVER_DEFAULTS, SUPPORTED_DIMS,
-  WORLD_DEFAULTS, CollisionDefaults, SolverDefaults, SupportedDims, WorldDefaults, BodyDescriptor,
-  BodyHandle, ColliderDescriptor, ColliderMassProperties, ContactEventThresholds, ColliderHandle,
-  ColliderRecord, ChainCornerPolicy, ChainHandle, ChainRecord, HeightfieldHandle, HeightfieldMaterial,
-  HeightfieldRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings, GroupMask,
-  InteractionGroups, MaterialRules, ColliderStore, Aabb, BroadphaseState, ContactManifold,
-  ContactPoint, RayHit, BodyEvent, PairEvent, ContactForceEvent, HitEvent, PhysicsEvent,
-  BodySolverOptions, CachedImpulse, CachedManifold, ContactSimplex, ContactSimplexState, SolverState,
-  TouchingPair, JointAxisControl, JointAxisControls, JointAxisMotor, JointDescriptor, JointHandle,
-  JointRecord, PlanetaryRecord, ClutchRecord, TorqueConverterRecord, ShaftEngineRecord,
-  ShaftGearboxRecord, JointStore, NumericInput, NumericOutput, BoxShape, RoundedBoxShape,
-  RoundedRectangleShape, RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape,
-  RoundedTriangleShape, RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape,
-  Segment2dShape, HalfSpaceShape, HalfSpace2dShape, TriangleShape, Capsule2dShape, CapsuleShape,
-  CircleShape, PolygonShape, RectangleShape, ShapeDescriptor, SphereShape, BodyStore, World,
-  WorldOptions
+  BodyEventName, EventTypeName, EventTypeRecord, JointEventName, PairEventName, INTEGRATOR_CATALOG,
+  IntegratorName, IntegratorRecord, JOINT_TYPES, JointAxesMask, AngularMode, JointAxis,
+  JointParamRecord, JointTypeName, JointTypeRecord, LinearMode, COMBINE_RULES, MATERIAL_FIELDS,
+  CombineRule, MaterialFieldName, MaterialFieldRecord, SHAPES, ShapeParamRecord, ShapeRecord,
+  ShapeType, VALUE_RULES, ValueRule, ValueRuleRecord, COLLISION_DEFAULTS, SOLVER_DEFAULTS,
+  SUPPORTED_DIMS, WORLD_DEFAULTS, CollisionDefaults, SolverDefaults, SupportedDims, WorldDefaults,
+  BodyDescriptor, BodyHandle, ColliderDescriptor, ColliderMassProperties, ContactEventThresholds,
+  ColliderHandle, ColliderRecord, ChainCornerPolicy, ChainHandle, ChainRecord, HeightfieldHandle,
+  HeightfieldMaterial, HeightfieldRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings,
+  GroupMask, InteractionGroups, MaterialRules, ColliderStore, Aabb, BroadphaseState, ContactManifold,
+  ContactPoint, RayHit, BodyEvent, PairEvent, ContactForceEvent, HitEvent, JointThresholdEvent,
+  PhysicsEvent, BodySolverOptions, CachedImpulse, CachedManifold, ContactSimplex, ContactSimplexState,
+  SolverState, TouchingPair, JointAxisControl, JointAxisControls, JointAxisMotor,
+  JointConstraintTuning, JointDescriptor, JointEventThresholds, JointHandle, JointRecord,
+  PlanetaryRecord, ClutchRecord, TorqueConverterRecord, ShaftEngineRecord, ShaftGearboxRecord,
+  JointStore, NumericInput, NumericOutput, BoxShape, RoundedBoxShape, RoundedRectangleShape,
+  RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape, RoundedTriangleShape,
+  RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape, Segment2dShape,
+  HalfSpaceShape, HalfSpace2dShape, TriangleShape, Capsule2dShape, CapsuleShape, CircleShape,
+  PolygonShape, RectangleShape, ShapeDescriptor, SphereShape, BodyStore, World, WorldOptions
   ```
 
 
@@ -245,7 +245,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Interfaces: `EventTypeRecord`
-- Types: `EventTypeName`, `PairEventName`, `BodyEventName`
+- Types: `EventTypeName`, `PairEventName`, `BodyEventName`, `JointEventName`
 - Constants: `EVENT_TYPES`
 
 ---
@@ -402,7 +402,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `core/src/types/events.ts` - Type definitions (3 interfaces, 2 type aliases)
+### `core/src/types/events.ts` - Type definitions (4 interfaces, 2 type aliases)
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -410,14 +410,15 @@ The codebase is organized into the following modules:
 | `../catalog/events` | `BodyEventName, PairEventName` | Import (type-only) |
 | `./body` | `BodyHandle` | Import (type-only) |
 | `./collider` | `ColliderHandle` | Import (type-only) |
+| `./joint` | `JointHandle` | Import (type-only) |
 
 **Exports:**
-- Interfaces: `HitEvent`, `ContactForceEvent`, `BodyEvent`
+- Interfaces: `HitEvent`, `ContactForceEvent`, `BodyEvent`, `JointThresholdEvent`
 - Types: `PairEvent`, `PhysicsEvent`
 
 ---
 
-### `core/src/types/joint.ts` - Type definitions (10 interfaces, 2 type aliases)
+### `core/src/types/joint.ts` - Type definitions (12 interfaces, 2 type aliases)
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -430,8 +431,9 @@ The codebase is organized into the following modules:
 - Interfaces:
 
   ```text
-  JointAxisMotor, JointAxisControl, JointDescriptor, JointRecord, PlanetaryRecord, ClutchRecord,
-  TorqueConverterRecord, ShaftEngineRecord, ShaftGearboxRecord, JointStore
+  JointAxisMotor, JointAxisControl, JointEventThresholds, JointConstraintTuning, JointDescriptor,
+  JointRecord, PlanetaryRecord, ClutchRecord, TorqueConverterRecord, ShaftEngineRecord,
+  ShaftGearboxRecord, JointStore
   ```
 
 - Types: `JointHandle`, `JointAxisControls`
@@ -2048,7 +2050,7 @@ The codebase is organized into the following modules:
 | Package | Import |
 |---------|--------|
 | `@danielsimonjr/physjs-core` | `ActiveCollisionTypes, ActiveEvents, ActiveHooks, SolverFlags, QueryFilterFlags, BODY_FIELDS, BODY_TYPES, COLLISION_CORES, COLLISION_DEFAULTS, EVENT_TYPES, INTEGRATOR_CATALOG, JOINT_TYPES, JointAxesMask, COMBINE_RULES, MATERIAL_FIELDS, PACKAGE_NAME, SHAPES, SOLVER_DEFAULTS, SUPPORTED_DIMS, VALUE_RULES, VERSION, WORLD_DEFAULTS` |
-| `@danielsimonjr/physjs-core` | `Aabb, BodyDescriptor, BodySolverOptions, BodyEvent, BodyHandle, BodyTypeName, BoxShape, RoundedBoxShape, RoundedRectangleShape, RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape, RoundedTriangleShape, RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape, Segment2dShape, HalfSpaceShape, HalfSpace2dShape, TriangleShape, CapsuleShape, Capsule2dShape, CircleShape, RectangleShape, PolygonShape, ShapeType, CombineRule, MaterialRules, MaterialFieldName, ColliderDescriptor, ColliderMassProperties, ContactEventThresholds, ColliderHandle, ColliderRecord, ChainCornerPolicy, ChainHandle, ChainRecord, HeightfieldHandle, HeightfieldMaterial, HeightfieldRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings, GroupMask, InteractionGroups, CollisionCoreName, CollisionDefaults, ContactManifold, ContactPoint, IntegratorName, JointAxis, JointAxisControl, JointAxisControls, JointAxisMotor, JointDescriptor, JointHandle, JointRecord, JointTypeName, NumericInput, NumericOutput, PairEvent, ContactForceEvent, HitEvent, PhysicsEvent, RayHit, ShapeDescriptor, SolverDefaults, SphereShape, World, WorldOptions` |
+| `@danielsimonjr/physjs-core` | `Aabb, BodyDescriptor, BodySolverOptions, BodyEvent, BodyHandle, BodyTypeName, BoxShape, RoundedBoxShape, RoundedRectangleShape, RoundedPolygonShape, RoundedCylinderShape, RoundedConeShape, RoundedTriangleShape, RoundedConvexPolyhedronShape, ConvexPolyhedronShape, CylinderShape, ConeShape, Segment2dShape, HalfSpaceShape, HalfSpace2dShape, TriangleShape, CapsuleShape, Capsule2dShape, CircleShape, RectangleShape, PolygonShape, ShapeType, CombineRule, MaterialRules, MaterialFieldName, ColliderDescriptor, ColliderMassProperties, ContactEventThresholds, ColliderHandle, ColliderRecord, ChainCornerPolicy, ChainHandle, ChainRecord, HeightfieldHandle, HeightfieldMaterial, HeightfieldRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings, GroupMask, InteractionGroups, CollisionCoreName, CollisionDefaults, ContactManifold, ContactPoint, IntegratorName, JointAxis, JointAxisControl, JointAxisControls, JointAxisMotor, JointConstraintTuning, JointDescriptor, JointEventName, JointEventThresholds, JointHandle, JointRecord, JointThresholdEvent, JointTypeName, NumericInput, NumericOutput, PairEvent, ContactForceEvent, HitEvent, PhysicsEvent, RayHit, ShapeDescriptor, SolverDefaults, SphereShape, World, WorldOptions` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -2070,7 +2072,7 @@ The codebase is organized into the following modules:
 | `./world/bodies` | `addBody, bodyCount, getAngularVelocity, getBodyType, getLinearVelocity, getMass, getPosition, getRotation, hasBody, isBodyEnabled, setBodyEnabled, removeBody, setAngularVelocity, setLinearVelocity, setPosition, setRotation` | Re-export |
 | `./world/bodies` | `FieldGetter, FieldSetter` | Re-export (type-only) |
 | `./world/colliders` | `addColliders, removeColliders, setColliderEnabled, setSensor, setActiveCollisionTypes, setActiveEvents, setActiveHooks, setCollisionGroups, setSolverGroups, addCollider, applyMassFromShapes, getCollider, removeCollider, MassUpdateOptions` | Re-export |
-| `./joints/joints` | `setMoverDrive, setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles, setWheelSuspension, setWheelSteeringLimits, getWheelState, setJointSpring, setMotorDrive, getJointCoordinate, getJointAxisCoordinate, getUniversalJointState, isJointEnabled, setJointEnabled, setJointCollideConnected, setJointLockedAxes, setJointAxisMotor, setJointAxisLimits, setJointMotor, setJointLimits, setJointFrames, getJointSeparation, getJointReaction, getTransmissionState, addJoint, getJoint, removeJoint, JointFrameEdit, JointSeparation` | Re-export |
+| `./joints/joints` | `setMoverDrive, setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles, setWheelSuspension, setWheelSteeringLimits, getWheelState, setJointSpring, setMotorDrive, getJointCoordinate, getJointAxisCoordinate, getUniversalJointState, isJointEnabled, setJointEnabled, setJointEventThresholds, setJointForceThreshold, setJointTorqueThreshold, setJointConstraintTuning, setJointCollideConnected, setJointLockedAxes, setJointAxisMotor, setJointAxisLimits, setJointMotor, setJointLimits, setJointFrames, getJointSeparation, getJointReaction, getTransmissionState, addJoint, getJoint, removeJoint, JointFrameEdit, JointSeparation` | Re-export |
 | `./joints/planetary` | `addPlanetary, removePlanetary, getPlanetaryState, PlanetaryDescriptor, PlanetaryMesh, PlanetaryMeshState, PlanetaryState` | Re-export |
 | `./joints/clutch` | `addClutch, removeClutch, setClutch, getClutchState, ClutchDescriptor, ClutchSettings, ClutchState` | Re-export |
 | `./joints/clutch-thermal` | `ClutchThermalOptions, ClutchThermalState` | Re-export (type-only) |
@@ -2190,12 +2192,13 @@ The codebase is organized into the following modules:
   ChainCornerPolicy, ChainHandle, ChainRecord, HeightfieldHandle, HeightfieldMaterial,
   HeightfieldRecord, VoxelBlock, VoxelGridHandle, VoxelGridRecord, VoxelSettings, GroupMask,
   InteractionGroups, CollisionCoreName, CollisionDefaults, ContactManifold, ContactPoint,
-  IntegratorName, JointAxis, JointAxisControl, JointAxisControls, JointAxisMotor, JointDescriptor,
-  JointHandle, JointRecord, JointTypeName, NumericInput, NumericOutput, PairEvent, ContactForceEvent,
-  HitEvent, PhysicsEvent, RayHit, ShapeDescriptor, SolverDefaults, SphereShape, World, WorldOptions,
-  * from ./collision/dynamic-tree, colliderAabb, resetBroadphaseTree, findContacts, ContactOptions,
-  createContactSimplexCache, getContactSimplexStats, setContactSimplexCaching,
-  isContactSimplexCachingEnabled, ContactSimplexStats, ContactSimplexCache,
+  IntegratorName, JointAxis, JointAxisControl, JointAxisControls, JointAxisMotor,
+  JointConstraintTuning, JointDescriptor, JointEventName, JointEventThresholds, JointHandle,
+  JointRecord, JointThresholdEvent, JointTypeName, NumericInput, NumericOutput, PairEvent,
+  ContactForceEvent, HitEvent, PhysicsEvent, RayHit, ShapeDescriptor, SolverDefaults, SphereShape,
+  World, WorldOptions, * from ./collision/dynamic-tree, colliderAabb, resetBroadphaseTree,
+  findContacts, ContactOptions, createContactSimplexCache, getContactSimplexStats,
+  setContactSimplexCaching, isContactSimplexCachingEnabled, ContactSimplexStats, ContactSimplexCache,
   * from ./collision/queries, * from ./collision/shape-pair, solvePlanes, clipVector, CollisionPlane,
   SolvedPlane, PlaneSolverResult, roundedPolygon, roundedTriangle, roundedConvexHull, validateShape,
   applyForce, applyTorque, setPersistentLoad, addPersistentLoad, clearPersistentLoad,
@@ -2209,6 +2212,7 @@ The codebase is organized into the following modules:
   getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles, setWheelSuspension,
   setWheelSteeringLimits, getWheelState, setJointSpring, setMotorDrive, getJointCoordinate,
   getJointAxisCoordinate, getUniversalJointState, isJointEnabled, setJointEnabled,
+  setJointEventThresholds, setJointForceThreshold, setJointTorqueThreshold, setJointConstraintTuning,
   setJointCollideConnected, setJointLockedAxes, setJointAxisMotor, setJointAxisLimits, setJointMotor,
   setJointLimits, setJointFrames, getJointSeparation, getJointReaction, getTransmissionState,
   addJoint, getJoint, removeJoint, JointFrameEdit, JointSeparation, addPlanetary, removePlanetary,
@@ -9983,6 +9987,7 @@ The codebase is organized into the following modules:
 | `../collision/interaction` | `PairHooks` | Import (type-only) |
 | `../collision/pose` | `colliderPose, directionToWorld` | Import |
 | `../world/mobility` | `locksAt, projectLockedVelocity, AxisLocks` | Import |
+| `../world/events` | `JointThresholdSample` | Import (type-only) |
 | `./partition` | `partition, takesImpulse` | Import |
 | `./joint-block` | `idlerBlock, pinBlock` | Import |
 | `./web-block` | `webBlock, WebGeometry` | Import |
@@ -10488,7 +10493,7 @@ The codebase is organized into the following modules:
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `JOINT_TYPES, JointAxesMask, BodyHandle, JointAxis, JointAxisMotor, JointDescriptor, JointHandle, JointRecord, JointTypeRecord, NumericInput, World` |
+| `@danielsimonjr/physjs-core` | `JOINT_TYPES, JointAxesMask, BodyHandle, JointAxis, JointAxisMotor, JointConstraintTuning, JointDescriptor, JointEventThresholds, JointHandle, JointRecord, JointTypeRecord, NumericInput, World` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -10517,12 +10522,14 @@ The codebase is organized into the following modules:
 
   ```text
   addJoint, buildJointRecord, unlinkJoint, removeJoint, getJoint, updateHingeAngles, replaceJoint,
-  isJointEnabled, setJointEnabled, setJointCollideConnected, setJointLockedAxes, setJointAxisMotor,
-  setJointAxisLimits, getUniversalJointState, getJointAxisCoordinate, setJointMotor, setJointServo,
-  setJointSpring, setMotorDrive, getTransmissionState, getJointCoordinate, setMoverDrive,
-  setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles,
-  setWheelSuspension, setWheelSteering, setWheelSteeringLimits, getWheelState, setJointFrames,
-  getJointSeparation, setJointLimits, getJointReaction, removeBodyJoints, jointExcludes
+  isJointEnabled, setJointEnabled, setJointEventThresholds, setJointForceThreshold,
+  setJointTorqueThreshold, setJointConstraintTuning, setJointCollideConnected, setJointLockedAxes,
+  setJointAxisMotor, setJointAxisLimits, getUniversalJointState, getJointAxisCoordinate,
+  setJointMotor, setJointServo, setJointSpring, setMotorDrive, getTransmissionState,
+  getJointCoordinate, setMoverDrive, setPogoSpring, getPogoState, setSphericalDrive,
+  setSphericalLimits, getSphericalAngles, setWheelSuspension, setWheelSteering,
+  setWheelSteeringLimits, getWheelState, setJointFrames, getJointSeparation, setJointLimits,
+  getJointReaction, removeBodyJoints, jointExcludes
   ```
 
 
@@ -10645,6 +10652,7 @@ The codebase is organized into the following modules:
 | `./coordinates` | `rotate, rotationError, hingeAngle, sphereCoordinates, wheelCoordinates` | Import |
 | `../collision/vector` | `add, cross, dot, length, neg, scale, sub, unit, AXES, Vec` | Import |
 | `../world/handles` | `requireSlot` | Import |
+| `../world/events` | `JointThresholdSample` | Import (type-only) |
 | `./joints` | `getJointCoordinate, removeJoint` | Import |
 | `../dynamics/sleep` | `wakeSlot` | Import |
 | `../dynamics/solver` | `makeRow, applyImpulse, coupleAnchorRows, couplePlanarGuide, planarInverse, coupledRow, pointRow, rowSpeed, responds, tangents, JointRowBuilder, Row, SolverBody` | Import |
@@ -11738,7 +11746,7 @@ The codebase is organized into the following modules:
 | `./handles` | `requireSlot` | Import |
 | `./island-step` | `targetsAt` | Import |
 | `./targets` | `startTargets` | Import |
-| `./events` | `queueContactReports` | Import |
+| `./events` | `queueContactReports, queueJointThresholdEvents, JointThresholdSample` | Import |
 
 **Exports:**
 - Classes: `BoxFrame`
@@ -11934,7 +11942,7 @@ The codebase is organized into the following modules:
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `ContactManifold, PhysicsEvent, World` |
+| `@danielsimonjr/physjs-core` | `BodyHandle, ContactManifold, JointHandle, PhysicsEvent, World` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -11944,7 +11952,8 @@ The codebase is organized into the following modules:
 | `./handles` | `activeCollider` | Import |
 
 **Exports:**
-- Functions: `emit`, `drainEvents`, `updateTouching`, `queueContactReports`
+- Interfaces: `JointThresholdSample`
+- Functions: `emit`, `drainEvents`, `updateTouching`, `queueJointThresholdEvents`, `queueContactReports`
 
 ---
 
@@ -12184,7 +12193,7 @@ The codebase is organized into the following modules:
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `BODY_FIELDS, BODY_TYPES, MATERIAL_FIELDS, MaterialFieldName, ContactManifold, SOLVER_DEFAULTS, VALUE_RULES, BodyTypeRecord, BodyHandle, World` |
+| `@danielsimonjr/physjs-core` | `BODY_FIELDS, BODY_TYPES, MATERIAL_FIELDS, MaterialFieldName, ContactManifold, SOLVER_DEFAULTS, VALUE_RULES, BodyTypeRecord, BodyHandle, JointHandle, World` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -12207,7 +12216,7 @@ The codebase is organized into the following modules:
 | `../joints/clutch-thermal` | `coolDetachedClutches` | Import |
 | `../joints/joints` | `updateHingeAngles` | Import |
 | `../joints/rows` | `applySpringLoads, jointLinks, prepareJointRows` | Import |
-| `./events` | `updateTouching, queueContactReports` | Import |
+| `./events` | `updateTouching, queueContactReports, queueJointThresholdEvents, JointThresholdSample` | Import |
 | `./planar` | `flattenBodies, readWorldVector` | Import |
 | `./targets` | `startTargets, finishTargets` | Import |
 | `./mobility` | `constrainVelocity` | Import |
@@ -12352,7 +12361,7 @@ The codebase is organized into the following modules:
 | `functions/src/world/validate` | 0 files | 119 files |
 | `functions/src/index` | 111 files | 0 files |
 | `functions/src/world/handles` | 0 files | 84 files |
-| `functions/src/dynamics/solver` | 17 files | 52 files |
+| `functions/src/dynamics/solver` | 18 files | 52 files |
 | `functions/src/joints/joints` | 17 files | 44 files |
 | `functions/src/continuum/nonlinear` | 4 files | 56 files |
 | `functions/src/continuum/index` | 55 files | 1 file |
@@ -12376,12 +12385,12 @@ The codebase is organized into the following modules:
 | `functions/src/box-snapshot` | 27 files | 3 files |
 | `functions/src/continuum/structure` | 8 files | 22 files |
 | `functions/src/continuum/ancf-cable` | 17 files | 12 files |
+| `functions/src/joints/rows` | 23 files | 5 files |
 | `functions/src/world/continuous` | 24 files | 4 files |
 | `functions/src/world/mobility` | 10 files | 18 files |
 | `functions/src/articulated-track` | 19 files | 8 files |
 | `functions/src/box-contact-events` | 15 files | 12 files |
 | `functions/src/continuum/soft-surface` | 19 files | 8 files |
-| `functions/src/joints/rows` | 22 files | 5 files |
 | `functions/src/multibody/scene` | 20 files | 7 files |
 | `functions/src/box-mass` | 13 files | 13 files |
 | `functions/src/collision/proxy` | 4 files | 22 files |
@@ -12649,6 +12658,7 @@ graph TD
     N21 --> N10
     N21 --> N18
     N21 --> N19
+    N21 --> N22
     N22 --> N14
     N22 --> N18
     N22 --> N23
@@ -12681,7 +12691,6 @@ graph TD
     N32 --> N124
     N33 --> N115
     N35 --> N64
-    N35 --> N40
 ```
 
 ---
@@ -12691,17 +12700,17 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1199 |
+| Total Source Files | 1200 |
 | Subsystems | 13 |
-| Total Lines of Code | 291443 |
-| Total Exports | 4804 |
-| Total Re-exports | 1243 |
+| Total Lines of Code | 292463 |
+| Total Exports | 4826 |
+| Total Re-exports | 1255 |
 | Total Classes | 33 |
-| Total Interfaces | 1040 |
-| Total Functions | 2174 |
+| Total Interfaces | 1044 |
+| Total Functions | 2179 |
 | Total Type Guards | 20 |
 | Total Enums | 0 |
-| Type-only Imports | 792 |
+| Type-only Imports | 796 |
 | Runtime Cyclic Components | 4 |
 | Type-only Cyclic Components | 21 |
 | Files in Runtime Cycles | 47 |

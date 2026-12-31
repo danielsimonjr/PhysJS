@@ -1,11 +1,11 @@
 {
-  "totalFiles": 1199,
+  "totalFiles": 1200,
   "byDisposition": {
     "reachable": 482,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 569,
+    "test": 570,
     "tool": 8,
     "config": 5,
     "bench": 0,
@@ -13,7 +13,7 @@
   },
   "byArea": {
     "src": 490,
-    "tests": 569,
+    "tests": 570,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1024
+    "@danielsimonjr/physjs": 1025
   },
   "files": [
     {
@@ -85,7 +85,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 44
+      "loc": 51
     },
     {
       "file": "core/src/catalog/freeze.ts",
@@ -148,7 +148,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 145
+      "loc": 149
     },
     {
       "file": "core/src/types/body.ts",
@@ -176,14 +176,14 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 54
+      "loc": 69
     },
     {
       "file": "core/src/types/joint.ts",
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 470
+      "loc": 502
     },
     {
       "file": "core/src/types/numeric.ts",
@@ -3046,7 +3046,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 764
+      "loc": 766
     },
     {
       "file": "functions/src/dynamics/box-settings.ts",
@@ -3193,7 +3193,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1712
+      "loc": 1726
     },
     {
       "file": "functions/src/dynamics/web-block.ts",
@@ -3368,7 +3368,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 506
+      "loc": 514
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -3417,7 +3417,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1299
+      "loc": 1415
     },
     {
       "file": "functions/src/joints/mimic.ts",
@@ -3452,7 +3452,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1777
+      "loc": 1832
     },
     {
       "file": "functions/src/joints/settings.ts",
@@ -4222,7 +4222,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 263
+      "loc": 317
     },
     {
       "file": "functions/src/world/chains.ts",
@@ -4264,7 +4264,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 153
+      "loc": 197
     },
     {
       "file": "functions/src/world/handles.ts",
@@ -4285,7 +4285,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 272
+      "loc": 285
     },
     {
       "file": "functions/src/world/mass-frame.ts",
@@ -4334,7 +4334,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 558
+      "loc": 617
     },
     {
       "file": "functions/src/world/storage.ts",
@@ -6281,6 +6281,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 210
+    },
+    {
+      "file": "functions/tests/joint-thresholds-and-tuning.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 597
     },
     {
       "file": "functions/tests/joints.test.ts",

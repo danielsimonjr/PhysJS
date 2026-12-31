@@ -219,6 +219,7 @@
               "BodyEventName",
               "EventTypeName",
               "EventTypeRecord",
+              "JointEventName",
               "PairEventName"
             ],
             "reExport": true,
@@ -387,6 +388,7 @@
               "PairEvent",
               "ContactForceEvent",
               "HitEvent",
+              "JointThresholdEvent",
               "PhysicsEvent"
             ],
             "reExport": true,
@@ -412,7 +414,9 @@
               "JointAxisControl",
               "JointAxisControls",
               "JointAxisMotor",
+              "JointConstraintTuning",
               "JointDescriptor",
+              "JointEventThresholds",
               "JointHandle",
               "JointRecord",
               "PlanetaryRecord",
@@ -499,6 +503,7 @@
           "BodyEventName",
           "EventTypeName",
           "EventTypeRecord",
+          "JointEventName",
           "PairEventName",
           "INTEGRATOR_CATALOG",
           "IntegratorName",
@@ -561,6 +566,7 @@
           "PairEvent",
           "ContactForceEvent",
           "HitEvent",
+          "JointThresholdEvent",
           "PhysicsEvent",
           "BodySolverOptions",
           "CachedImpulse",
@@ -572,7 +578,9 @@
           "JointAxisControl",
           "JointAxisControls",
           "JointAxisMotor",
+          "JointConstraintTuning",
           "JointDescriptor",
+          "JointEventThresholds",
           "JointHandle",
           "JointRecord",
           "PlanetaryRecord",
@@ -631,6 +639,7 @@
           "BodyEventName",
           "EventTypeName",
           "EventTypeRecord",
+          "JointEventName",
           "PairEventName",
           "INTEGRATOR_CATALOG",
           "IntegratorName",
@@ -693,6 +702,7 @@
           "PairEvent",
           "ContactForceEvent",
           "HitEvent",
+          "JointThresholdEvent",
           "PhysicsEvent",
           "BodySolverOptions",
           "CachedImpulse",
@@ -704,7 +714,9 @@
           "JointAxisControl",
           "JointAxisControls",
           "JointAxisMotor",
+          "JointConstraintTuning",
           "JointDescriptor",
+          "JointEventThresholds",
           "JointHandle",
           "JointRecord",
           "PlanetaryRecord",
@@ -1146,7 +1158,7 @@
         ]
       },
       "core/src/types/events.ts": {
-        "description": "Type definitions (3 interfaces, 2 type aliases)",
+        "description": "Type definitions (4 interfaces, 2 type aliases)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -1171,6 +1183,13 @@
               "ColliderHandle"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./joint",
+            "imports": [
+              "JointHandle"
+            ],
+            "typeOnly": true
           }
         ],
         "workspaceDependencies": [],
@@ -1178,11 +1197,12 @@
         "interfaces": [
           "HitEvent",
           "ContactForceEvent",
-          "BodyEvent"
+          "BodyEvent",
+          "JointThresholdEvent"
         ]
       },
       "core/src/types/joint.ts": {
-        "description": "Type definitions (10 interfaces, 2 type aliases)",
+        "description": "Type definitions (12 interfaces, 2 type aliases)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -1214,6 +1234,8 @@
         "interfaces": [
           "JointAxisMotor",
           "JointAxisControl",
+          "JointEventThresholds",
+          "JointConstraintTuning",
           "JointDescriptor",
           "JointRecord",
           "PlanetaryRecord",
@@ -7243,6 +7265,10 @@
               "getUniversalJointState",
               "isJointEnabled",
               "setJointEnabled",
+              "setJointEventThresholds",
+              "setJointForceThreshold",
+              "setJointTorqueThreshold",
+              "setJointConstraintTuning",
               "setJointCollideConnected",
               "setJointLockedAxes",
               "setJointAxisMotor",
@@ -8246,9 +8272,13 @@
               "JointAxisControl",
               "JointAxisControls",
               "JointAxisMotor",
+              "JointConstraintTuning",
               "JointDescriptor",
+              "JointEventName",
+              "JointEventThresholds",
               "JointHandle",
               "JointRecord",
+              "JointThresholdEvent",
               "JointTypeName",
               "NumericInput",
               "NumericOutput",
@@ -8344,9 +8374,13 @@
           "JointAxisControl",
           "JointAxisControls",
           "JointAxisMotor",
+          "JointConstraintTuning",
           "JointDescriptor",
+          "JointEventName",
+          "JointEventThresholds",
           "JointHandle",
           "JointRecord",
+          "JointThresholdEvent",
           "JointTypeName",
           "NumericInput",
           "NumericOutput",
@@ -8441,6 +8475,10 @@
           "getUniversalJointState",
           "isJointEnabled",
           "setJointEnabled",
+          "setJointEventThresholds",
+          "setJointForceThreshold",
+          "setJointTorqueThreshold",
+          "setJointConstraintTuning",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -8771,9 +8809,13 @@
           "JointAxisControl",
           "JointAxisControls",
           "JointAxisMotor",
+          "JointConstraintTuning",
           "JointDescriptor",
+          "JointEventName",
+          "JointEventThresholds",
           "JointHandle",
           "JointRecord",
+          "JointThresholdEvent",
           "JointTypeName",
           "NumericInput",
           "NumericOutput",
@@ -8869,6 +8911,10 @@
           "getUniversalJointState",
           "isJointEnabled",
           "setJointEnabled",
+          "setJointEventThresholds",
+          "setJointForceThreshold",
+          "setJointTorqueThreshold",
+          "setJointConstraintTuning",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -37316,6 +37362,13 @@
             ]
           },
           {
+            "file": "../world/events",
+            "imports": [
+              "JointThresholdSample"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "./partition",
             "imports": [
               "partition",
@@ -39182,7 +39235,9 @@
               "BodyHandle",
               "JointAxis",
               "JointAxisMotor",
+              "JointConstraintTuning",
               "JointDescriptor",
+              "JointEventThresholds",
               "JointHandle",
               "JointRecord",
               "JointTypeRecord",
@@ -39201,6 +39256,10 @@
           "replaceJoint",
           "isJointEnabled",
           "setJointEnabled",
+          "setJointEventThresholds",
+          "setJointForceThreshold",
+          "setJointTorqueThreshold",
+          "setJointConstraintTuning",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -39244,6 +39303,10 @@
           "replaceJoint",
           "isJointEnabled",
           "setJointEnabled",
+          "setJointEventThresholds",
+          "setJointForceThreshold",
+          "setJointTorqueThreshold",
+          "setJointConstraintTuning",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -39672,6 +39735,13 @@
             "imports": [
               "requireSlot"
             ]
+          },
+          {
+            "file": "../world/events",
+            "imports": [
+              "JointThresholdSample"
+            ],
+            "typeOnly": true
           },
           {
             "file": "./joints",
@@ -43595,7 +43665,9 @@
           {
             "file": "./events",
             "imports": [
-              "queueContactReports"
+              "queueContactReports",
+              "queueJointThresholdEvents",
+              "JointThresholdSample"
             ]
           }
         ],
@@ -44391,7 +44463,9 @@
             "package": "@danielsimonjr/physjs-core",
             "directory": "core",
             "imports": [
+              "BodyHandle",
               "ContactManifold",
+              "JointHandle",
               "PhysicsEvent",
               "World"
             ]
@@ -44401,12 +44475,17 @@
           "emit",
           "drainEvents",
           "updateTouching",
+          "queueJointThresholdEvents",
           "queueContactReports"
+        ],
+        "interfaces": [
+          "JointThresholdSample"
         ],
         "functions": [
           "emit",
           "drainEvents",
           "updateTouching",
+          "queueJointThresholdEvents",
           "queueContactReports"
         ]
       },
@@ -45314,7 +45393,9 @@
             "file": "./events",
             "imports": [
               "updateTouching",
-              "queueContactReports"
+              "queueContactReports",
+              "queueJointThresholdEvents",
+              "JointThresholdSample"
             ]
           },
           {
@@ -45358,6 +45439,7 @@
               "VALUE_RULES",
               "BodyTypeRecord",
               "BodyHandle",
+              "JointHandle",
               "World"
             ]
           }

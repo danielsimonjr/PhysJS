@@ -575,17 +575,13 @@ describe('live jointThreshold events across solvers, joint types, lifecycle and 
     ).toThrow(RangeError);
     expect(() => setJointForceThreshold(w, j, Number.NaN)).toThrow(RangeError);
     expect(() => setJointTorqueThreshold(w, j, Number.POSITIVE_INFINITY)).toThrow(RangeError);
-    expect(() =>
-      setJointEventThresholds(w, j, { forceThreshold: 1, bogus: 2 } as never)
-    ).toThrow();
+    expect(() => setJointEventThresholds(w, j, { forceThreshold: 1, bogus: 2 } as never)).toThrow();
     expect(() => setJointConstraintTuning(w, j, { hertz: -1 })).toThrow(RangeError);
     expect(() => setJointConstraintTuning(w, j, { hertz: 5, dampingRatio: -0.1 })).toThrow(
       RangeError
     );
     expect(() => setJointConstraintTuning(w, j, {} as never)).toThrow(TypeError);
-    expect(() =>
-      setJointConstraintTuning(w, j, { hertz: 5, unknown: 1 } as never)
-    ).toThrow();
+    expect(() => setJointConstraintTuning(w, j, { hertz: 5, unknown: 1 } as never)).toThrow();
 
     expect(checksum(w)).toBe(before);
     expect(getJoint(w, j)).toEqual(beforeJoint);

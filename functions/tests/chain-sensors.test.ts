@@ -1,0 +1,305 @@
+import { describe, expect, it } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import {
+  addBody,
+  addChain,
+  addCollider,
+  addHeightfield,
+  box2DContactHooks,
+  checksum,
+  createQueryIndex,
+  createWasmStepper,
+  createWorld,
+  decodeBoxSnapshot,
+  drainEvents,
+  findContacts,
+  getBodySensorOverlaps,
+  getChainSegments,
+  getHeightfieldColliders,
+  getPosition,
+  getSensorOverlaps,
+  overlap,
+  querySensorOverlaps,
+  raycast,
+  restore,
+  setPosition,
+  setSensor,
+  shapeCast,
+  snapshot,
+  step,
+  stepWithReports,
+} from '../src/index';
+
+const wasm = createWasmStepper();
+
+describe('two-sided chain sensor detection on live worlds', () => {
+  it('detects back-side and shared-vertex overlaps on open and closed chains for both corner policies', () => {
+    for (const cornerPolicy of ['unique', 'box2d'] as const) {
+      for (const broadphase of ['sweep', 'tree'] as const) {
+        const w = createWorld({ dims: 2, gravity: [0, 0], solver: { broadphase } });
+        const ground = addBody(w, { type: 'static' });
+        // Front normal points +Y for left-to-right [2,0]->[0,0]->[-2,0].
+        const chain = addChain(
+          w,
+          ground,
+          [
+            [2, 0],
+            [0, 0],
+            [-2, 0],
+          ],
+          { cornerPolicy }
+        );
+        const [seg0, seg1] = getChainSegments(w, chain);
+        const probe = addBody(w, { type: 'kinematic-position', position: [1, -0.15] });
+        const sensor = addCollider(w, probe, {
+          shape: { type: 'circle', radius: 0.25 },
+          sensor: true,
+        });
+
+        // Back side (-Y) of seg0 must trigger sensorBegin and appear in all sensor getters.
+        step(w, 0.01);
+        expect(drainEvents(w)).toEqual([
+          {
+            type: 'sensorBegin',
+            colliderA: seg0!,
+            colliderB: sensor,
+            bodyA: ground,
+            bodyB: probe,
+          },
+        ]);
+        expect(getSensorOverlaps(w, sensor)).toEqual([seg0!]);
+        expect(getBodySensorOverlaps(w, probe)).toEqual([
+          { sensor, sensorBody: probe, visitor: seg0!, visitorBody: ground },
+        ]);
+        expect(querySensorOverlaps(w, sensor)).toEqual([seg0!]);
+
+        // Crossing continuously from back side (-0.15) to front side (+0.15) keeps overlap alive.
+        setPosition(w, probe, [1, 0.15]);
+        step(w, 0.01);
+        expect(drainEvents(w)).toEqual([]);
+        expect(getSensorOverlaps(w, sensor)).toEqual([seg0!]);
+
+        // Centered on the shared vertex [0, 0] from the back side sees BOTH adjacent segments.
+        setPosition(w, probe, [0, -0.15]);
+        step(w, 0.01);
+        expect(drainEvents(w)).toEqual([
+          {
+            type: 'sensorBegin',
+            colliderA: seg1!,
+            colliderB: sensor,
+            bodyA: ground,
+            bodyB: probe,
+          },
+        ]);
+        expect(getSensorOverlaps(w, sensor).sort((a, b) => a - b)).toEqual([seg0!, seg1!]);
+        expect(querySensorOverlaps(w, sensor).sort((a, b) => a - b)).toEqual([seg0!, seg1!]);
+
+        // Moving away ends both overlaps cleanly.
+        setPosition(w, probe, [0, -2]);
+        step(w, 0.01);
+        expect(
+          drainEvents(w)
+            .filter((e) => e.type === 'sensorEnd')
+            .map((e) => e.colliderA)
+            .sort((a, b) => a - b)
+        ).toEqual([seg0!, seg1!]);
+        expect(getSensorOverlaps(w, sensor)).toEqual([]);
+      }
+    }
+  });
+
+  it('detects sensor chains against solid visitors on both sides and at convex/concave corners', () => {
+    const w = createWorld({ dims: 2, gravity: [0, 0], solver: { broadphase: 'tree' } });
+    const frame = addBody(w, { type: 'static' });
+    // Closed CCW square: front normals point inward; exterior is the back side.
+    const loop = addChain(
+      w,
+      frame,
+      [
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+        [-1, -1],
+      ],
+      { loop: true, sensor: true, cornerPolicy: 'box2d' }
+    );
+    const segs = getChainSegments(w, loop);
+    expect(segs).toHaveLength(4);
+    const visitor = addBody(w, { type: 'dynamic', position: [1.1, 1.1] });
+    const ball = addCollider(w, visitor, {
+      shape: { type: 'circle', radius: 0.25 },
+      density: 1,
+    });
+
+    // Exterior corner (back side of two adjacent segments) triggers both segments.
+    const report = stepWithReports(w, 0.01);
+    const begun = report.events
+      .filter((e) => e.type === 'sensorBegin')
+      .map((e) => e.colliderA)
+      .sort((a, b) => a - b);
+    expect(begun).toEqual([segs[0]!, segs[1]!]);
+    expect(getBodySensorOverlaps(w, visitor).map((o) => o.sensor)).toEqual([segs[0]!, segs[1]!]);
+    expect(findContacts(w).filter((m) => m.colliderB === ball)).toHaveLength(2);
+  });
+
+  it('keeps solid-vs-solid contacts and scene queries strictly one-sided on the same chain', () => {
+    const w = createWorld({ dims: 2, gravity: [0, 0], solver: { broadphase: 'tree' } });
+    const ground = addBody(w, { type: 'static' });
+    const chain = addChain(
+      w,
+      ground,
+      [
+        [2, 0],
+        [0, 0],
+        [-2, 0],
+      ],
+      { cornerPolicy: 'box2d' }
+    );
+    const [seg0, seg1] = getChainSegments(w, chain);
+
+    // Solid ball approaching from the back side passes right through without contact.
+    const solid = addBody(w, {
+      type: 'dynamic',
+      position: [1, -0.15],
+      linearVelocity: [0, 2],
+    });
+    const solidCol = addCollider(w, solid, {
+      shape: { type: 'circle', radius: 0.25 },
+      density: 1,
+    });
+
+    // Sensor ball at the exact mirror back-side position detects the chain.
+    const trig = addBody(w, { type: 'kinematic-position', position: [-1, -0.15] });
+    const trigCol = addCollider(w, trig, {
+      shape: { type: 'circle', radius: 0.25 },
+      sensor: true,
+    });
+
+    step(w, 0.01);
+    expect(getPosition(w, solid)[1]).toBeCloseTo(-0.13, 6);
+    expect(
+      findContacts(w).some((m) => m.colliderA === solidCol || m.colliderB === solidCol)
+    ).toBe(false);
+    expect(getSensorOverlaps(w, trigCol)).toEqual([seg1!]);
+
+    // Scene queries remain strictly one-sided on chains (matching Box2D 3.2.0).
+    const circle = { type: 'circle' as const, radius: 0.25 };
+    const idx = createQueryIndex(w);
+    expect(raycast(w, [1, -1], [0, 1])).toBeUndefined();
+    expect(raycast(w, [1, 1], [0, -1])?.collider).toBe(seg0!);
+    expect(shapeCast(w, circle, [1, -1], [0, 2])).toBeUndefined();
+    expect(shapeCast(w, circle, [1, -1], [0, 2], { slide: true })).toBeUndefined();
+    expect(shapeCast(w, circle, [1, 1], [0, -2])?.collider).toBe(seg0!);
+    expect(overlap(w, circle, [1, -0.15])).toEqual([solidCol]);
+    expect(idx.shapeCast(circle, [1, -1], [0, 2])).toBeUndefined();
+    expect(idx.raycast([1, 1], [0, -1])?.collider).toBe(seg0!);
+  });
+
+  it('drops recycled chain manifolds cleanly when toggling setSensor with recycleContacts', () => {
+    const w = createWorld({
+      dims: 2,
+      gravity: [0, 0],
+      solver: { broadphase: 'tree', recycleContacts: true },
+    });
+    const ground = addBody(w, { type: 'static' });
+    const chain = addChain(
+      w,
+      ground,
+      [
+        [2, 0],
+        [-2, 0],
+      ],
+      { cornerPolicy: 'box2d' }
+    );
+    const [seg] = getChainSegments(w, chain);
+    const body = addBody(w, { type: 'dynamic', position: [0, -0.15] });
+    const col = addCollider(w, body, {
+      shape: { type: 'circle', radius: 0.25 },
+      density: 1,
+      sensor: true,
+    });
+
+    // While sensor, back side overlaps and populates the recycled manifold cache.
+    step(w, 0.01);
+    expect(getSensorOverlaps(w, col)).toEqual([seg!]);
+    drainEvents(w);
+
+    // Converting to solid must NOT recycle the back-side sensor manifold as a physical hit.
+    setSensor(w, col, false);
+    step(w, 0.01);
+    const ev = drainEvents(w);
+    expect(ev.map((e) => e.type)).toEqual(['sensorEnd']);
+    expect(getPosition(w, body)[1]).toBeCloseTo(-0.15, 10);
+
+    // Converting back to sensor restores two-sided overlap immediately.
+    setSensor(w, col, true);
+    step(w, 0.01);
+    expect(drainEvents(w).map((e) => e.type)).toEqual(['sensorBegin']);
+    expect(getSensorOverlaps(w, col)).toEqual([seg!]);
+  });
+
+  it('detects heightfield2d back-side and seam sensor overlaps', () => {
+    const w = createWorld({ dims: 2, gravity: [0, 0], solver: { broadphase: 'tree' } });
+    const ground = addBody(w, { type: 'static' });
+    const hf = addHeightfield(w, ground, [0, 0, 0], {
+      origin: [-2, 0],
+      spacing: 2,
+      oneSided: true,
+    });
+    const cells = getHeightfieldColliders(w, hf);
+    expect(cells).toHaveLength(2);
+    const probe = addBody(w, { type: 'kinematic-position', position: [0, -0.15] });
+    const sensor = addCollider(w, probe, {
+      shape: { type: 'circle', radius: 0.25 },
+      sensor: true,
+    });
+
+    step(w, 0.01);
+    expect(getSensorOverlaps(w, sensor).sort((a, b) => a - b)).toEqual(
+      cells.map((c) => c).sort((a, b) => a - b)
+    );
+  });
+
+  it('matches Box2D 3.2.0 chain-visitors-0.b2rec initial shared-vertex overlap live across TS, WASM, box2DContactHooks and snapshots', () => {
+    const bytes = readFileSync(new URL('./fixtures/chain-visitors-0.b2rec', import.meta.url));
+    const rows = readFileSync(new URL('./fixtures/chain-visitors.txt', import.meta.url), 'utf8')
+      .trim()
+      .split('\n')
+      .slice(1)
+      .map((s) => s.split(' '))
+      .filter(([mode, frame]) => mode === '0' && frame === '1');
+    const expectedIds = rows.find(([, , kind]) => kind === 'V')!.slice(4).map(BigInt);
+    expect(expectedIds).toHaveLength(2);
+
+    const run = (advance: typeof step, useHooks: boolean) => {
+      const decoded = decodeBoxSnapshot(bytes);
+      const w = decoded.world;
+      const sensorId = rows.find(([, , kind]) => kind === 'V')![3]!;
+      const sensor = decoded.shapeSlots.live.get(BigInt(sensorId))!;
+      const expected = expectedIds
+        .map((id) => decoded.shapeSlots.live.get(id)!)
+        .sort((a, b) => a - b);
+
+      const saved = snapshot(w);
+      const hooks = useHooks ? box2DContactHooks(w) : undefined;
+      advance(w, 1 / 60, hooks);
+      const overlaps = getSensorOverlaps(w, sensor).sort((a, b) => a - b);
+      const queried = querySensorOverlaps(w, sensor).sort((a, b) => a - b);
+      const hash1 = checksum(w);
+
+      // Snapshot rollback reproduces bit-identical live state and overlaps.
+      restore(w, saved);
+      advance(w, 1 / 60, useHooks ? box2DContactHooks(w) : undefined);
+      expect(checksum(w)).toBe(hash1);
+      return { overlaps, queried, expected };
+    };
+
+    for (const advance of [step, wasm]) {
+      for (const useHooks of [false, true]) {
+        const { overlaps, queried, expected } = run(advance, useHooks);
+        expect(overlaps).toEqual(expected);
+        expect(queried).toEqual(expected);
+      }
+    }
+  });
+});

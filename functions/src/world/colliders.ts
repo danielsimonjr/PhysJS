@@ -858,7 +858,7 @@ function replace(world: World, handle: ColliderHandle, patch: Partial<ColliderRe
     markQueryColliderDirty(world, handle);
     dropBoxProxies(world, (h) => h === handle);
   }
-  // Sensor pairs ignore both skins. Unpadded contacts remain reusable.
+  // Sensor pairs ignore both skins and one-sided chain rules. Unpadded non-chain contacts remain reusable.
   const cache = world.solver.manifolds;
   if (cache && !!next.sensor !== !!record.sensor) {
     for (const [key, { manifold: m }] of cache) {
@@ -866,7 +866,15 @@ function replace(world: World, handle: ColliderHandle, patch: Partial<ColliderRe
       const other = world.colliders.byHandle.get(
         m.colliderA === handle ? m.colliderB : m.colliderA
       );
-      if (other && pairSkin(record, other) !== pairSkin(next, other)) cache.delete(key);
+      if (
+        other &&
+        (pairSkin(record, other) !== pairSkin(next, other) ||
+          record.oneSided ||
+          other.oneSided ||
+          record.cornerPolicy === 'box2d' ||
+          other.cornerPolicy === 'box2d')
+      )
+        cache.delete(key);
     }
   }
 }

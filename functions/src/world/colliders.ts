@@ -31,6 +31,7 @@ import {
   type MaterialFieldName,
   type BodyHandle,
   type ChainHandle,
+  type HeightfieldHandle,
   type ColliderDescriptor,
   type ColliderMassProperties,
   type ContactEventThresholds,
@@ -777,6 +778,8 @@ export function removeColliders(world: World, handles: readonly ColliderHandle[]
     const c = editable(world, h);
     if (c.parentChain !== undefined)
       throw new RangeError('remove the parent chain instead of its segment');
+    if (c.parentHeightfield !== undefined)
+      throw new RangeError('remove the parent heightfield instead of its collider');
     if (c.contributesMass !== false) bodies.add(c.body);
   }
   const updates = Array.from(bodies, (body) => aggregate(world, body, [], removed));
@@ -959,6 +962,16 @@ export function removeBodyColliders(world: World, body: BodyHandle): void {
       if (chain.body !== body) continue;
       for (const segment of chain.handles) removed.add(segment);
       chains.delete(handle);
+    }
+    if (removed.size) invalidateGeometry(world, (h) => removed.has(h));
+  }
+  const heightfields = world.colliders.heightfields?.byHandle;
+  if (heightfields) {
+    const removed = new Set<ColliderHandle>();
+    for (const [handle, hf] of heightfields) {
+      if (hf.body !== body) continue;
+      for (const part of hf.handles) removed.add(part);
+      heightfields.delete(handle);
     }
     if (removed.size) invalidateGeometry(world, (h) => removed.has(h));
   }
@@ -1360,6 +1373,8 @@ function editColliderShapes(
     const previous = editable(world, edit.handle);
     if (previous.parentChain !== undefined)
       throw new RangeError('edit the parent chain instead of its segment');
+    if (previous.parentHeightfield !== undefined)
+      throw new RangeError('edit the parent heightfield instead of its collider');
     if (replacements.has(edit.handle)) throw new RangeError('duplicate collider edit');
     const next = editedRecord(world, edit, previous);
     if (
@@ -1567,6 +1582,94 @@ export function commitChainSegments(
   if (old.length && (removed.size || records.size))
     invalidateGeometry(world, (h) => removed.has(h) || records.has(h));
   return handles;
+}
+
+function sameHeightfieldPart(old: ColliderRecord, next: Omit<ColliderRecord, 'body'>) {
+  const a = old.shape;
+  const b = next.shape;
+  if (a.type !== b.type) return false;
+  if (
+    old.oneSided !== next.oneSided ||
+    old.cornerPolicy !== next.cornerPolicy ||
+    old.previousTurn !== next.previousTurn ||
+    old.nextTurn !== next.nextTurn ||
+    old.friction !== next.friction ||
+    old.restitution !== next.restitution ||
+    (old.rollingResistance ?? 0) !== (next.rollingResistance ?? 0) ||
+    (old.rollingFriction ?? 0) !== (next.rollingFriction ?? 0) ||
+    (old.spinningFriction ?? 0) !== (next.spinningFriction ?? 0)
+  )
+    return false;
+  if (!old.offset?.every((v, k) => v === next.offset?.[k])) return false;
+  if (a.type === 'segment2d' && b.type === 'segment2d') {
+    return a.vertices.every((p, i) => p[0] === b.vertices[i]![0] && p[1] === b.vertices[i]![1]);
+  }
+  if (a.type === 'triangle' && b.type === 'triangle') {
+    return a.vertices.every(
+      (p, i) =>
+        p[0] === b.vertices[i]![0] && p[1] === b.vertices[i]![1] && p[2] === b.vertices[i]![2]
+    );
+  }
+  return false;
+}
+
+/**
+ * Atomically stage an owned 2D or 3D heightfield edit, preserving existing per-cell
+ * collider handles for cells that remain solid and only waking/invalidating changed parts.
+ */
+export function commitHeightfieldParts(
+  world: World,
+  body: BodyHandle,
+  owner: HeightfieldHandle,
+  old: readonly ColliderHandle[],
+  slots: readonly (ColliderDescriptor | undefined)[],
+  keep: Uint32Array
+): { readonly handles: ColliderHandle[]; readonly cellHandles: Uint32Array } {
+  requireSlot(world.bodies, body);
+  const { byHandle } = world.colliders;
+  const removed = new Set(old);
+  for (const h of removed) {
+    const c = live(world, h);
+    if (
+      c.parentHeightfield !== owner ||
+      c.body !== body ||
+      (c.shape.type !== 'segment2d' && c.shape.type !== 'triangle')
+    )
+      throw new RangeError('invalid heightfield collider ownership');
+  }
+  let next = world.colliders.next;
+  const records = new Map<ColliderHandle, ColliderRecord>();
+  const nextCellHandles = new Uint32Array(slots.length);
+  const handles: ColliderHandle[] = [];
+  for (let i = 0; i < slots.length; i++) {
+    const part = slots[i];
+    if (!part) continue;
+    const prior = keep[i] ? (keep[i]! as ColliderHandle) : undefined;
+    let source: ColliderRecord | undefined;
+    if (prior !== undefined && removed.delete(prior)) source = byHandle.get(prior);
+    const h = source ? prior! : (next++ as ColliderHandle);
+    const record = placedRecord(
+      world,
+      body,
+      source ? { ...part, density: source.density } : part,
+      source
+    );
+    if (!source || !sameHeightfieldPart(source, record))
+      records.set(h, { ...record, body, parentHeightfield: owner });
+    nextCellHandles[i] = h;
+    handles.push(h);
+  }
+  const wake = editWakeList(world, records);
+  for (const h of removed) {
+    wakeDependents(world, h, byHandle.get(h)!);
+    byHandle.delete(h);
+  }
+  world.colliders.next = next;
+  for (const [h, record] of records) byHandle.set(h, record);
+  for (const h of wake) wakeBody(world, h);
+  if (old.length && (removed.size || records.size))
+    invalidateGeometry(world, (h) => removed.has(h) || records.has(h));
+  return { handles, cellHandles: nextCellHandles };
 }
 
 /** Check an empty grid's template before it can become live. */

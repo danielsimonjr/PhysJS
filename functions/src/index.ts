@@ -74,6 +74,9 @@ export type {
   ChainCornerPolicy,
   ChainHandle,
   ChainRecord,
+  HeightfieldHandle,
+  HeightfieldMaterial,
+  HeightfieldRecord,
   VoxelBlock,
   VoxelGridHandle,
   VoxelGridRecord,
@@ -327,6 +330,7 @@ export {
 export * from './collision/terrain';
 export * from './collision/decomposition';
 export * from './world/chains';
+export * from './world/heightfields';
 export * from './world/voxels';
 export * from './diagnostics';
 export * from './vehicle';

@@ -318,7 +318,7 @@ describe('Chrono-style Granular DEM', () => {
     const yaml = serializeContinuum(spec);
     const loaded = loadContinuum(yaml);
     expect(loaded.type).toBe('granular');
-    const g = createGranular(loaded.options as Parameters<typeof createGranular>[0]);
+    const g = loaded as Granular;
     expect(g.maxRadius).toBeCloseTo(0.3, 12);
     expect(g.masses[0]!).toBeCloseTo((4 / 3) * Math.PI * 0.1 ** 3 * 2500, 12);
     expect(g.masses[1]!).toBeCloseTo((4 / 3) * Math.PI * 0.3 ** 3 * 5000, 12);

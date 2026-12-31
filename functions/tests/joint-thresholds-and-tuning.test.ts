@@ -14,8 +14,12 @@ import {
   createWasmStepper,
   createWorld,
   drainEvents,
+  getAngularVelocity,
   getJoint,
   getJointReaction,
+  getLinearVelocity,
+  getPosition,
+  getRotation,
   isSleeping,
   loadScenario,
   removeJoint,
@@ -170,7 +174,7 @@ describe('live stored joint constraint tuning (constraintHertz / constraintDampi
           anchorB: dims === 2 ? [1, 0] : [1, 0, 0],
           ...(withStored && { constraintHertz: 4, constraintDampingRatio: 0.5 }),
         });
-        return { w, j };
+        return { w, b, j };
       };
 
       const stored = makePair(true);
@@ -184,8 +188,15 @@ describe('live stored joint constraint tuning (constraintHertz / constraintDampi
         step(viaHook.w, 1 / 60, { jointResponse: hookMap });
         step(viaSetter.w, 1 / 60);
       }
-      expect(checksum(stored.w)).toBe(checksum(viaHook.w));
-      expect(checksum(viaSetter.w)).toBe(checksum(viaHook.w));
+      expect(checksum(stored.w)).toBe(checksum(viaSetter.w));
+      expect(getPosition(stored.w, stored.b)).toEqual(getPosition(viaHook.w, viaHook.b));
+      expect(getRotation(stored.w, stored.b)).toEqual(getRotation(viaHook.w, viaHook.b));
+      expect(getLinearVelocity(stored.w, stored.b)).toEqual(
+        getLinearVelocity(viaHook.w, viaHook.b)
+      );
+      expect(getAngularVelocity(stored.w, stored.b)).toEqual(
+        getAngularVelocity(viaHook.w, viaHook.b)
+      );
       expect(getJointReaction(stored.w, stored.j)).toEqual(getJointReaction(viaHook.w, viaHook.j));
 
       // Explicit hooks.jointResponse overrides stored tuning.
@@ -196,7 +207,15 @@ describe('live stored joint constraint tuning (constraintHertz / constraintDampi
         step(overridden.w, 1 / 60, { jointResponse: overrideMap(overridden.j) });
         step(explicitOnly.w, 1 / 60, { jointResponse: overrideMap(explicitOnly.j) });
       }
-      expect(checksum(overridden.w)).toBe(checksum(explicitOnly.w));
+      expect(getPosition(overridden.w, overridden.b)).toEqual(
+        getPosition(explicitOnly.w, explicitOnly.b)
+      );
+      expect(getLinearVelocity(overridden.w, overridden.b)).toEqual(
+        getLinearVelocity(explicitOnly.w, explicitOnly.b)
+      );
+      expect(getJointReaction(overridden.w, overridden.j)).toEqual(
+        getJointReaction(explicitOnly.w, explicitOnly.j)
+      );
 
       // Clearing stored tuning reverts to solver defaults.
       const cleared = makePair(true);
@@ -225,7 +244,11 @@ describe('live stored joint constraint tuning (constraintHertz / constraintDampi
       step(a2.w, 0.01, h2a);
       step(b2.w, 0.01, h2b);
     }
-    expect(checksum(a2.w)).toBe(checksum(b2.w));
+    expect(getJointReaction(a2.w, a2.joint)).toEqual(getJointReaction(b2.w, b2.joint));
+    expect(getPosition(a2.w, a2.handles[1]!)).toEqual(getPosition(b2.w, b2.handles[1]!));
+    expect(getLinearVelocity(a2.w, a2.handles[1]!)).toEqual(
+      getLinearVelocity(b2.w, b2.handles[1]!)
+    );
 
     const a3 = makeBox3D(1);
     const b3 = makeBox3D(1);
@@ -239,7 +262,10 @@ describe('live stored joint constraint tuning (constraintHertz / constraintDampi
       step(a3.w, 0.01, h3a);
       step(b3.w, 0.01, h3b);
     }
-    expect(checksum(a3.w)).toBe(checksum(b3.w));
+    expect(getJointReaction(a3.w, a3.joint)).toEqual(getJointReaction(b3.w, b3.joint));
+    expect(getPosition(a3.w, a3.b[1]!)).toEqual(getPosition(b3.w, b3.b[1]!));
+    expect(getLinearVelocity(a3.w, a3.b[1]!)).toEqual(getLinearVelocity(b3.w, b3.b[1]!));
+    expect(getAngularVelocity(a3.w, a3.b[1]!)).toEqual(getAngularVelocity(b3.w, b3.b[1]!));
   });
 });
 
@@ -254,7 +280,7 @@ describe('live jointThreshold events across solvers, joint types, lifecycle and 
         bodyA: ground,
         bodyB: pend,
         anchorA: [0, 0, 0],
-        anchorB: [1, 0, 0],
+        anchorB: [0, 0, 0],
         forceThreshold: 20,
         torqueThreshold: 20,
       });

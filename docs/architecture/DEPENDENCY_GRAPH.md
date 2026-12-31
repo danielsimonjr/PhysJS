@@ -48,7 +48,7 @@ The codebase is organized into the following modules:
 - **functions/dynamics**: 24 files
 - **functions/fmi**: 16 files
 - **functions/joints**: 17 files
-- **functions/multibody**: 20 files
+- **functions/multibody**: 21 files
 - **functions/ros2**: 11 files
 - **functions/world**: 23 files
 
@@ -10838,12 +10838,12 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/multibody/contact.ts` - Combine the signed Jacobians on each mechanism before solving. Common
+### `functions/src/multibody/contact.ts` - Combine generalized wrench Jacobians on each mechanism and/or rigid endpoint.
 
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, COMBINE_RULES, MATERIAL_FIELDS, SOLVER_DEFAULTS, BodyHandle, ColliderRecord, ContactManifold, MaterialFieldName, World` |
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, COMBINE_RULES, MATERIAL_FIELDS, SOLVER_DEFAULTS, BodyHandle, ColliderRecord, ContactManifold, JointHandle, JointRecord, MaterialFieldName, World` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -10862,10 +10862,12 @@ The codebase is organized into the following modules:
 | `./model` | `Multibody` | Import (type-only) |
 | `./step` | `prepareMotion, MotionPhase` | Import (type-only) |
 | `./warm-start` | `cacheLinkPoints, contactTangents, linkPatch, linkSeed` | Import |
+| `./scene-world-joints` | `compileBridgeJoints` | Import |
 
 **Exports:**
 - Interfaces: `ContactMechanism`, `ContactLink`, `MultibodyContact`
-- Functions: `wakeLinkContacts`, `solveLinkContacts`
+- Types: `LinkRow`
+- Functions: `wrenchRow`, `boxedChange`, `wakeLinkContacts`, `solveLinkContacts`
 
 ---
 
@@ -11266,6 +11268,35 @@ The codebase is organized into the following modules:
 
 ---
 
+### `functions/src/multibody/scene-world-joints.ts` - Bridge ordinary `world.joints` attached to mapped multibody link proxies into
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_TYPES, JOINT_TYPES, JointAxesMask, SOLVER_DEFAULTS, BodyHandle, JointAxisMotor, JointHandle, JointRecord, JointTypeRecord, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/pose` | `bodyPose` | Import |
+| `../collision/vector` | `add, AXES, cross, dot, length, scale, sub, unit` | Import |
+| `../dynamics/sleep` | `wakeSlot` | Import |
+| `../dynamics/solver` | `tangents, SolverBody` | Import |
+| `../joints/axes` | `angularAxes, axisGeometry, linearAxes` | Import |
+| `../joints/coordinates` | `hingeAngle, rotate, rotationError, sphereCoordinates` | Import |
+| `../joints/joints` | `removeJoint` | Import |
+| `../joints/pin-bushing` | `alignment` | Import |
+| `../joints/transmission` | `transmissionGeometry` | Import |
+| `../world/handles` | `requireSlot` | Import |
+| `./contact` | `wrenchRow, ContactLink, LinkRow` | Import |
+| `./step` | `MotionPhase` | Import (type-only) |
+
+**Exports:**
+- Interfaces: `BridgeJointRow`
+- Functions: `collectBridgeJoints`, `wakeLinkJoints`, `compileBridgeJoints`
+
+---
+
 ### `functions/src/multibody/scene.ts` - scene module
 
 **Workspace Dependencies:**
@@ -11287,7 +11318,9 @@ The codebase is organized into the following modules:
 | `../world/handles` | `requireSlot` | Import |
 | `../dynamics/sleep` | `wakeSlot` | Import |
 | `../joints/rows` | `jointLinks` | Import |
+| `../joints/joints` | `updateHingeAngles` | Import |
 | `./contact` | `solveLinkContacts, wakeLinkContacts, MultibodyContact, ContactLink, ContactMechanism` | Import |
+| `./scene-world-joints` | `collectBridgeJoints, wakeLinkJoints` | Import |
 | `./continuous` | `continuousSceneStep, linkImpact, MultibodyContinuousOptions` | Import |
 | `./dynamics` | `forwardKinematics, jointValues` | Import |
 | `./integration` | `linkPoses, validateMapping` | Import |
@@ -12088,7 +12121,7 @@ The codebase is organized into the following modules:
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `BODY_FIELDS, BODY_TYPES, MATERIAL_FIELDS, MaterialFieldName, ContactManifold, SOLVER_DEFAULTS, VALUE_RULES, BodyTypeRecord, BodyHandle, World` |
+| `@danielsimonjr/physjs-core` | `BODY_FIELDS, BODY_TYPES, MATERIAL_FIELDS, MaterialFieldName, ContactManifold, SOLVER_DEFAULTS, VALUE_RULES, BodyTypeRecord, BodyHandle, JointHandle, World` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -12248,15 +12281,15 @@ The codebase is organized into the following modules:
 
 | File | Imports From | Exports To |
 |------|--------------|------------|
-| `functions/src/collision/vector` | 0 files | 229 files |
+| `functions/src/collision/vector` | 0 files | 230 files |
 | `functions/src/continuum/common` | 1 file | 185 files |
-| `functions/src/collision/pose` | 3 files | 118 files |
+| `functions/src/collision/pose` | 3 files | 119 files |
 | `functions/src/world/bodies` | 11 files | 107 files |
 | `functions/src/world/validate` | 0 files | 118 files |
 | `functions/src/index` | 110 files | 0 files |
-| `functions/src/world/handles` | 0 files | 82 files |
-| `functions/src/dynamics/solver` | 17 files | 52 files |
-| `functions/src/joints/joints` | 17 files | 44 files |
+| `functions/src/world/handles` | 0 files | 83 files |
+| `functions/src/dynamics/solver` | 17 files | 53 files |
+| `functions/src/joints/joints` | 17 files | 46 files |
 | `functions/src/continuum/nonlinear` | 4 files | 56 files |
 | `functions/src/continuum/index` | 55 files | 1 file |
 | `functions/src/vehicle` | 40 files | 15 files |
@@ -12270,21 +12303,21 @@ The codebase is organized into the following modules:
 | `functions/src/world/step` | 23 files | 19 files |
 | `functions/src/collision/queries` | 24 files | 16 files |
 | `functions/src/continuum/spatial-beam` | 28 files | 11 files |
+| `functions/src/dynamics/sleep` | 3 files | 35 files |
 | `functions/src/world/planar` | 2 files | 36 files |
 | `functions/src/collision/broadphase` | 10 files | 27 files |
-| `functions/src/dynamics/sleep` | 3 files | 34 files |
 | `functions/src/continuum/solid` | 14 files | 18 files |
 | `functions/src/multibody/model` | 10 files | 22 files |
 | `functions/src/continuum/soft-step` | 28 files | 3 files |
 | `functions/src/continuum/structure` | 8 files | 22 files |
 | `functions/src/box-snapshot` | 26 files | 3 files |
 | `functions/src/continuum/ancf-cable` | 17 files | 12 files |
+| `functions/src/multibody/scene` | 22 files | 7 files |
 | `functions/src/world/continuous` | 24 files | 4 files |
 | `functions/src/articulated-track` | 19 files | 8 files |
 | `functions/src/box-contact-events` | 15 files | 12 files |
 | `functions/src/continuum/soft-surface` | 19 files | 8 files |
 | `functions/src/joints/rows` | 22 files | 5 files |
-| `functions/src/multibody/scene` | 20 files | 7 files |
 | `functions/src/world/mobility` | 9 files | 18 files |
 | `functions/src/collision/proxy` | 4 files | 22 files |
 | `functions/src/continuum/soft-cluster` | 13 files | 13 files |
@@ -12294,10 +12327,10 @@ The codebase is organized into the following modules:
 <a id="circular-dependency-analysis"></a>
 ## Circular Dependency Analysis
 
-**25 cyclic components detected** (strongly connected components of the import graph):
+**26 cyclic components detected** (strongly connected components of the import graph):
 
-- **Runtime components**: 4 (45 files; require attention)
-- **Type-only components**: 21 (281 files; a type-only import closes each cycle)
+- **Runtime components**: 5 (47 files; require attention)
+- **Type-only components**: 21 (282 files; a type-only import closes each cycle)
 
 ### Runtime Cyclic Components
 
@@ -12309,6 +12342,8 @@ Each component holds a cycle of runtime imports, and the cycle can cause issues.
   - Members (5): `functions/src/continuum/soft-body.ts`, `functions/src/continuum/soft-cluster-frame.ts`, `functions/src/continuum/soft-cluster.ts`, `functions/src/continuum/soft-elastic.ts`, `functions/src/continuum/soft-plastic.ts`
 - functions/src/multibody/checkpoint.ts -> functions/src/multibody/integration.ts -> functions/src/scenario.ts -> functions/src/multibody/scenario.ts -> functions/src/multibody/checkpoint.ts
   - Members (5): `functions/src/multibody/checkpoint.ts`, `functions/src/multibody/integration.ts`, `functions/src/multibody/scenario.ts`, `functions/src/multibody/scene.ts`, `functions/src/scenario.ts`
+- functions/src/multibody/contact.ts -> functions/src/multibody/scene-world-joints.ts -> functions/src/multibody/contact.ts
+  - Members (2): `functions/src/multibody/contact.ts`, `functions/src/multibody/scene-world-joints.ts`
 - functions/src/multibody/dynamics.ts -> functions/src/multibody/loops.ts -> functions/src/multibody/dynamics.ts
   - Members (2): `functions/src/multibody/dynamics.ts`, `functions/src/multibody/loops.ts`
 
@@ -12333,7 +12368,7 @@ Each component needs a type-only import to close its cycle. Type imports are era
 - functions/src/continuum/ancf-cable-snapshot.ts -> functions/src/continuum/ancf-coupling.ts -> functions/src/continuum/ancf-cable-snapshot.ts
   - Members (2): `functions/src/continuum/ancf-cable-snapshot.ts`, `functions/src/continuum/ancf-coupling.ts`
 - functions/src/continuum/beam-bushing.ts -> functions/src/continuum/spatial-beam.ts -> functions/src/continuum/beam-bushing.ts
-  - Members (116): `functions/src/continuum/beam-bushing.ts`, `functions/src/continuum/beam-checkpoint.ts`, `functions/src/continuum/beam-damping.ts`, `functions/src/continuum/beam-fpm-stations.ts`, `functions/src/continuum/beam-fpm.ts`, `functions/src/continuum/beam-geometry.ts`, `functions/src/continuum/beam-rotor.ts`, `functions/src/continuum/beam-slider.ts`, `functions/src/continuum/beam-wrench.ts`, `functions/src/continuum/cosserat-fiber.ts`, `functions/src/continuum/cosserat-matrix.ts`, `functions/src/continuum/cosserat.ts`, `functions/src/continuum/frame.ts`, `functions/src/continuum/section-differential.ts`, `functions/src/continuum/shell-log.ts`, `functions/src/continuum/shell-plastic.ts`, `functions/src/continuum/shell-reissner.ts`, `functions/src/continuum/soft-anchor-transfer.ts`, `functions/src/continuum/soft-axial-overlap.ts`, `functions/src/continuum/soft-ball-overlap.ts`, `functions/src/continuum/soft-binding.ts`, `functions/src/continuum/soft-body.ts`, `functions/src/continuum/soft-cell-split.ts`, `functions/src/continuum/soft-cluster-constraint.ts`, `functions/src/continuum/soft-cluster-drive.ts`, `functions/src/continuum/soft-cluster-frame.ts`, `functions/src/continuum/soft-cluster-joint.ts`, `functions/src/continuum/soft-cluster-load.ts`, `functions/src/continuum/soft-cluster-pieces.ts`, `functions/src/continuum/soft-cluster-proxy.ts`, `functions/src/continuum/soft-cluster.ts`, `functions/src/continuum/soft-contact.ts`, `functions/src/continuum/soft-cut.ts`, `functions/src/continuum/soft-damage.ts`, `functions/src/continuum/soft-damping.ts`, `functions/src/continuum/soft-deformable.ts`, `functions/src/continuum/soft-elastic.ts`, `functions/src/continuum/soft-fracture.ts`, `functions/src/continuum/soft-islands.ts`, `functions/src/continuum/soft-match-set.ts`, `functions/src/continuum/soft-match.ts`, `functions/src/continuum/soft-mesh-transfer.ts`, `functions/src/continuum/soft-overlap-patch.ts`, `functions/src/continuum/soft-overlap.ts`, `functions/src/continuum/soft-particle-copy.ts`, `functions/src/continuum/soft-pending.ts`, `functions/src/continuum/soft-pieces.ts`, `functions/src/continuum/soft-plastic.ts`, `functions/src/continuum/soft-proxy-store.ts`, `functions/src/continuum/soft-recovery.ts`, `functions/src/continuum/soft-rigid-overlap.ts`, `functions/src/continuum/soft-rope-split.ts`, `functions/src/continuum/soft-skin-query.ts`, `functions/src/continuum/soft-skin.ts`, `functions/src/continuum/soft-sleep.ts`, `functions/src/continuum/soft-step.ts`, `functions/src/continuum/soft-surface.ts`, `functions/src/continuum/spatial-beam.ts`, `functions/src/continuum/spatial-element.ts`, `functions/src/continuum/spatial-face-tie.ts`, `functions/src/continuum/spatial-fpm.ts`, `functions/src/continuum/spatial-inertia.ts`, `functions/src/continuum/spatial-shell.ts`, `functions/src/continuum/spatial-surface.ts`, `functions/src/continuum/spatial-system.ts`, `functions/src/continuum/spline-element.ts`, `functions/src/continuum/spline-geometry.ts`, `functions/src/continuum/spline-inertia.ts`, `functions/src/continuum/spline-rotation.ts`, `functions/src/continuum/tapered-beam.ts`, `functions/src/continuum/timoshenko.ts`, `functions/src/joints/mimic.ts`, `functions/src/multibody/acceleration.ts`, `functions/src/multibody/checkpoint.ts`, `functions/src/multibody/contact.ts`, `functions/src/multibody/continuous.ts`, `functions/src/multibody/dynamics.ts`, `functions/src/multibody/integration.ts`, `functions/src/multibody/loops.ts`, `functions/src/multibody/model.ts`, `functions/src/multibody/scenario.ts`, `functions/src/multibody/scene-cable.ts`, `functions/src/multibody/scene-joints.ts`, `functions/src/multibody/scene-rows.ts`, `functions/src/multibody/scene-shafts.ts`, `functions/src/multibody/scene.ts`, `functions/src/multibody/spherical.ts`, `functions/src/multibody/step.ts`, `functions/src/scenario.ts`, `functions/src/shell-tire.ts`, `functions/src/soft-cluster-scenario.ts`, `functions/src/soft-scenario.ts`, `functions/src/soft-skin-scenario.ts`, `functions/src/urdf-coupled.ts`, `functions/src/urdf-motor.ts`, `functions/src/urdf-transmission.ts`, `functions/src/urdf.ts`, `functions/src/vehicle-axle.ts`, `functions/src/vehicle-cardan.ts`, `functions/src/vehicle-column.ts`, `functions/src/vehicle-driveline.ts`, `functions/src/vehicle-halfshaft.ts`, `functions/src/vehicle-housing.ts`, `functions/src/vehicle-leaf.ts`, `functions/src/vehicle-macpherson.ts`, `functions/src/vehicle-oil.ts`, `functions/src/vehicle-pitman.ts`, `functions/src/vehicle-shafts.ts`, `functions/src/vehicle-spin.ts`, `functions/src/vehicle-steering.ts`, `functions/src/vehicle-suspension.ts`, `functions/src/vehicle-telescope.ts`, `functions/src/vehicle-three-link.ts`, `functions/src/vehicle-torsion.ts`, `functions/src/vehicle-tread.ts`, `functions/src/vehicle.ts`
+  - Members (117): `functions/src/continuum/beam-bushing.ts`, `functions/src/continuum/beam-checkpoint.ts`, `functions/src/continuum/beam-damping.ts`, `functions/src/continuum/beam-fpm-stations.ts`, `functions/src/continuum/beam-fpm.ts`, `functions/src/continuum/beam-geometry.ts`, `functions/src/continuum/beam-rotor.ts`, `functions/src/continuum/beam-slider.ts`, `functions/src/continuum/beam-wrench.ts`, `functions/src/continuum/cosserat-fiber.ts`, `functions/src/continuum/cosserat-matrix.ts`, `functions/src/continuum/cosserat.ts`, `functions/src/continuum/frame.ts`, `functions/src/continuum/section-differential.ts`, `functions/src/continuum/shell-log.ts`, `functions/src/continuum/shell-plastic.ts`, `functions/src/continuum/shell-reissner.ts`, `functions/src/continuum/soft-anchor-transfer.ts`, `functions/src/continuum/soft-axial-overlap.ts`, `functions/src/continuum/soft-ball-overlap.ts`, `functions/src/continuum/soft-binding.ts`, `functions/src/continuum/soft-body.ts`, `functions/src/continuum/soft-cell-split.ts`, `functions/src/continuum/soft-cluster-constraint.ts`, `functions/src/continuum/soft-cluster-drive.ts`, `functions/src/continuum/soft-cluster-frame.ts`, `functions/src/continuum/soft-cluster-joint.ts`, `functions/src/continuum/soft-cluster-load.ts`, `functions/src/continuum/soft-cluster-pieces.ts`, `functions/src/continuum/soft-cluster-proxy.ts`, `functions/src/continuum/soft-cluster.ts`, `functions/src/continuum/soft-contact.ts`, `functions/src/continuum/soft-cut.ts`, `functions/src/continuum/soft-damage.ts`, `functions/src/continuum/soft-damping.ts`, `functions/src/continuum/soft-deformable.ts`, `functions/src/continuum/soft-elastic.ts`, `functions/src/continuum/soft-fracture.ts`, `functions/src/continuum/soft-islands.ts`, `functions/src/continuum/soft-match-set.ts`, `functions/src/continuum/soft-match.ts`, `functions/src/continuum/soft-mesh-transfer.ts`, `functions/src/continuum/soft-overlap-patch.ts`, `functions/src/continuum/soft-overlap.ts`, `functions/src/continuum/soft-particle-copy.ts`, `functions/src/continuum/soft-pending.ts`, `functions/src/continuum/soft-pieces.ts`, `functions/src/continuum/soft-plastic.ts`, `functions/src/continuum/soft-proxy-store.ts`, `functions/src/continuum/soft-recovery.ts`, `functions/src/continuum/soft-rigid-overlap.ts`, `functions/src/continuum/soft-rope-split.ts`, `functions/src/continuum/soft-skin-query.ts`, `functions/src/continuum/soft-skin.ts`, `functions/src/continuum/soft-sleep.ts`, `functions/src/continuum/soft-step.ts`, `functions/src/continuum/soft-surface.ts`, `functions/src/continuum/spatial-beam.ts`, `functions/src/continuum/spatial-element.ts`, `functions/src/continuum/spatial-face-tie.ts`, `functions/src/continuum/spatial-fpm.ts`, `functions/src/continuum/spatial-inertia.ts`, `functions/src/continuum/spatial-shell.ts`, `functions/src/continuum/spatial-surface.ts`, `functions/src/continuum/spatial-system.ts`, `functions/src/continuum/spline-element.ts`, `functions/src/continuum/spline-geometry.ts`, `functions/src/continuum/spline-inertia.ts`, `functions/src/continuum/spline-rotation.ts`, `functions/src/continuum/tapered-beam.ts`, `functions/src/continuum/timoshenko.ts`, `functions/src/joints/mimic.ts`, `functions/src/multibody/acceleration.ts`, `functions/src/multibody/checkpoint.ts`, `functions/src/multibody/contact.ts`, `functions/src/multibody/continuous.ts`, `functions/src/multibody/dynamics.ts`, `functions/src/multibody/integration.ts`, `functions/src/multibody/loops.ts`, `functions/src/multibody/model.ts`, `functions/src/multibody/scenario.ts`, `functions/src/multibody/scene-cable.ts`, `functions/src/multibody/scene-joints.ts`, `functions/src/multibody/scene-rows.ts`, `functions/src/multibody/scene-shafts.ts`, `functions/src/multibody/scene-world-joints.ts`, `functions/src/multibody/scene.ts`, `functions/src/multibody/spherical.ts`, `functions/src/multibody/step.ts`, `functions/src/scenario.ts`, `functions/src/shell-tire.ts`, `functions/src/soft-cluster-scenario.ts`, `functions/src/soft-scenario.ts`, `functions/src/soft-skin-scenario.ts`, `functions/src/urdf-coupled.ts`, `functions/src/urdf-motor.ts`, `functions/src/urdf-transmission.ts`, `functions/src/urdf.ts`, `functions/src/vehicle-axle.ts`, `functions/src/vehicle-cardan.ts`, `functions/src/vehicle-column.ts`, `functions/src/vehicle-driveline.ts`, `functions/src/vehicle-halfshaft.ts`, `functions/src/vehicle-housing.ts`, `functions/src/vehicle-leaf.ts`, `functions/src/vehicle-macpherson.ts`, `functions/src/vehicle-oil.ts`, `functions/src/vehicle-pitman.ts`, `functions/src/vehicle-shafts.ts`, `functions/src/vehicle-spin.ts`, `functions/src/vehicle-steering.ts`, `functions/src/vehicle-suspension.ts`, `functions/src/vehicle-telescope.ts`, `functions/src/vehicle-three-link.ts`, `functions/src/vehicle-torsion.ts`, `functions/src/vehicle-tread.ts`, `functions/src/vehicle.ts`
 - functions/src/continuum/cohesive.ts -> functions/src/continuum/shell-sliding.ts -> functions/src/continuum/cohesive.ts
   - Members (2): `functions/src/continuum/cohesive.ts`, `functions/src/continuum/shell-sliding.ts`
 - ... and 11 more
@@ -12479,7 +12514,7 @@ graph TD
         N100[index]
         N101[integration]
         N102[loops]
-        N103[...10 more]
+        N103[...11 more]
     end
 
     subgraph Functions/ros2
@@ -12594,21 +12629,21 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1189 |
+| Total Source Files | 1191 |
 | Subsystems | 13 |
-| Total Lines of Code | 284471 |
-| Total Exports | 4722 |
+| Total Lines of Code | 285594 |
+| Total Exports | 4729 |
 | Total Re-exports | 1222 |
 | Total Classes | 33 |
-| Total Interfaces | 1027 |
-| Total Functions | 2132 |
+| Total Interfaces | 1028 |
+| Total Functions | 2137 |
 | Total Type Guards | 16 |
 | Total Enums | 0 |
-| Type-only Imports | 793 |
-| Runtime Cyclic Components | 4 |
+| Type-only Imports | 794 |
+| Runtime Cyclic Components | 5 |
 | Type-only Cyclic Components | 21 |
-| Files in Runtime Cycles | 45 |
-| Files in Type-only Cycles | 281 |
+| Files in Runtime Cycles | 47 |
+| Files in Type-only Cycles | 282 |
 
 ---
 

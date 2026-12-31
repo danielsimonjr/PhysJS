@@ -359,7 +359,11 @@ export function boxedChange(
     if (Math.abs(res.value) < 1e-11) return change;
     if (res.value < 0) lo = change;
     else hi = change;
-    if (Number.isFinite(lo) && Number.isFinite(hi) && hi - lo <= 1e-13 * Math.max(1, Math.abs(change)))
+    if (
+      Number.isFinite(lo) &&
+      Number.isFinite(hi) &&
+      hi - lo <= 1e-13 * Math.max(1, Math.abs(change))
+    )
       return 0.5 * (lo + hi);
     const slope = (res.value - fa) / (change - a);
     a = change;

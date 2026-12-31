@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1189,
+    "totalFiles": 1191,
     "totalModules": 5,
-    "totalExports": 4722
+    "totalExports": 4729
   },
   "modules": {
     "src": {
@@ -31463,6 +31463,8 @@
               "BodyHandle",
               "ColliderRecord",
               "ContactManifold",
+              "JointHandle",
+              "JointRecord",
               "MaterialFieldName",
               "World"
             ],
@@ -31590,12 +31592,22 @@
               "linkSeed"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/multibody/scene-world-joints.ts",
+            "imports": [
+              "compileBridgeJoints"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
           "ContactMechanism",
           "ContactLink",
           "MultibodyContact",
+          "wrenchRow",
+          "LinkRow",
+          "boxedChange",
           "wakeLinkContacts",
           "solveLinkContacts"
         ]
@@ -32986,6 +32998,133 @@
           "shaftTrial"
         ]
       },
+      "functions/src/multibody/scene-world-joints.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BODY_TYPES",
+              "JOINT_TYPES",
+              "JointAxesMask",
+              "SOLVER_DEFAULTS",
+              "BodyHandle",
+              "JointAxisMotor",
+              "JointHandle",
+              "JointRecord",
+              "JointTypeRecord",
+              "World"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/pose.ts",
+            "imports": [
+              "bodyPose"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/vector.ts",
+            "imports": [
+              "add",
+              "AXES",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "unit"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/sleep.ts",
+            "imports": [
+              "wakeSlot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/dynamics/solver.ts",
+            "imports": [
+              "tangents",
+              "SolverBody"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/axes.ts",
+            "imports": [
+              "angularAxes",
+              "axisGeometry",
+              "linearAxes"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/coordinates.ts",
+            "imports": [
+              "hingeAngle",
+              "rotate",
+              "rotationError",
+              "sphereCoordinates"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/joints.ts",
+            "imports": [
+              "removeJoint"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/pin-bushing.ts",
+            "imports": [
+              "alignment"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/joints/transmission.ts",
+            "imports": [
+              "transmissionGeometry"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/handles.ts",
+            "imports": [
+              "requireSlot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/multibody/contact.ts",
+            "imports": [
+              "wrenchRow",
+              "ContactLink",
+              "LinkRow"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/multibody/step.ts",
+            "imports": [
+              "MotionPhase"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "BridgeJointRow",
+          "collectBridgeJoints",
+          "wakeLinkJoints",
+          "compileBridgeJoints"
+        ]
+      },
       "functions/src/multibody/scene.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -33091,6 +33230,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/joints/joints.ts",
+            "imports": [
+              "updateHingeAngles"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/multibody/contact.ts",
             "imports": [
               "solveLinkContacts",
@@ -33098,6 +33244,14 @@
               "MultibodyContact",
               "ContactLink",
               "ContactMechanism"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/multibody/scene-world-joints.ts",
+            "imports": [
+              "collectBridgeJoints",
+              "wakeLinkJoints"
             ],
             "typeOnly": false
           },
@@ -42172,6 +42326,7 @@
               "VALUE_RULES",
               "BodyTypeRecord",
               "BodyHandle",
+              "JointHandle",
               "World"
             ],
             "typeOnly": false
@@ -53124,6 +53279,40 @@
               "getLinearVelocity",
               "getPosition",
               "loadScenario"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/multibody-world-joints.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addJoint",
+              "checksum",
+              "createMultibody",
+              "createMultibodyScene",
+              "createWorld",
+              "getAngularVelocity",
+              "getJoint",
+              "getJointReaction",
+              "getLinearVelocity",
+              "getPosition",
+              "isSleeping",
+              "restoreMultibodyScenes",
+              "setAxisLocks",
+              "setKinematicOriginTarget",
+              "sleepBody",
+              "snapshotMultibodyScenes",
+              "stepMultibodyScene"
             ],
             "typeOnly": false
           }
@@ -65636,29 +65825,29 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1189,
-    "totalSourceFiles": 1189,
+    "totalTypeScriptFiles": 1191,
+    "totalSourceFiles": 1191,
     "totalModules": 5,
-    "totalLinesOfCode": 284471,
-    "totalExports": 4722,
+    "totalLinesOfCode": 285594,
+    "totalExports": 4729,
     "entryRoots": 2,
-    "reachableFiles": 482,
+    "reachableFiles": 483,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
-    "runtimeCircularDeps": 1950,
+    "runtimeCircularDeps": 1951,
     "typeOnlyCircularDeps": 1024,
-    "totalTypeOnlyImports": 793,
+    "totalTypeOnlyImports": 794,
     "noImporterFileCount": 6,
-    "unusedExportsCount": 15,
+    "unusedExportsCount": 17,
     "circularDepsTruncated": true,
-    "runtimeCyclicComponents": 4,
+    "runtimeCyclicComponents": 5,
     "typeOnlyCyclicComponents": 21,
-    "runtimeFilesInCycles": 45,
-    "typeOnlyFilesInCycles": 281,
+    "runtimeFilesInCycles": 47,
+    "typeOnlyFilesInCycles": 282,
     "totalClasses": 33,
-    "totalInterfaces": 1027,
-    "totalFunctions": 2132,
+    "totalInterfaces": 1028,
+    "totalFunctions": 2137,
     "totalTypeGuards": 16,
     "totalEnums": 0,
     "totalConstants": 160,
@@ -65669,7 +65858,7 @@
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 482,
+    "reachableCount": 483,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",

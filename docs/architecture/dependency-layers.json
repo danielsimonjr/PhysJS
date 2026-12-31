@@ -40173,7 +40173,7 @@
         ]
       },
       "functions/src/multibody/contact.ts": {
-        "description": "Combine the signed Jacobians on each mechanism before solving. Common",
+        "description": "Combine generalized wrench Jacobians on each mechanism and/or rigid endpoint.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -40287,6 +40287,12 @@
               "linkPatch",
               "linkSeed"
             ]
+          },
+          {
+            "file": "./scene-world-joints",
+            "imports": [
+              "compileBridgeJoints"
+            ]
           }
         ],
         "workspaceDependencies": [
@@ -40301,12 +40307,16 @@
               "BodyHandle",
               "ColliderRecord",
               "ContactManifold",
+              "JointHandle",
+              "JointRecord",
               "MaterialFieldName",
               "World"
             ]
           }
         ],
         "exports": [
+          "wrenchRow",
+          "boxedChange",
           "wakeLinkContacts",
           "solveLinkContacts"
         ],
@@ -40316,6 +40326,8 @@
           "MultibodyContact"
         ],
         "functions": [
+          "wrenchRow",
+          "boxedChange",
           "wakeLinkContacts",
           "solveLinkContacts"
         ]
@@ -41900,6 +41912,132 @@
           "shaftTrial"
         ]
       },
+      "functions/src/multibody/scene-world-joints.ts": {
+        "description": "Bridge ordinary `world.joints` attached to mapped multibody link proxies into",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/pose",
+            "imports": [
+              "bodyPose"
+            ]
+          },
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "AXES",
+              "cross",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "unit"
+            ]
+          },
+          {
+            "file": "../dynamics/sleep",
+            "imports": [
+              "wakeSlot"
+            ]
+          },
+          {
+            "file": "../dynamics/solver",
+            "imports": [
+              "tangents",
+              "SolverBody"
+            ]
+          },
+          {
+            "file": "../joints/axes",
+            "imports": [
+              "angularAxes",
+              "axisGeometry",
+              "linearAxes"
+            ]
+          },
+          {
+            "file": "../joints/coordinates",
+            "imports": [
+              "hingeAngle",
+              "rotate",
+              "rotationError",
+              "sphereCoordinates"
+            ]
+          },
+          {
+            "file": "../joints/joints",
+            "imports": [
+              "removeJoint"
+            ]
+          },
+          {
+            "file": "../joints/pin-bushing",
+            "imports": [
+              "alignment"
+            ]
+          },
+          {
+            "file": "../joints/transmission",
+            "imports": [
+              "transmissionGeometry"
+            ]
+          },
+          {
+            "file": "../world/handles",
+            "imports": [
+              "requireSlot"
+            ]
+          },
+          {
+            "file": "./contact",
+            "imports": [
+              "wrenchRow",
+              "ContactLink",
+              "LinkRow"
+            ]
+          },
+          {
+            "file": "./step",
+            "imports": [
+              "MotionPhase"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BODY_TYPES",
+              "JOINT_TYPES",
+              "JointAxesMask",
+              "SOLVER_DEFAULTS",
+              "BodyHandle",
+              "JointAxisMotor",
+              "JointHandle",
+              "JointRecord",
+              "JointTypeRecord",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "collectBridgeJoints",
+          "wakeLinkJoints",
+          "compileBridgeJoints"
+        ],
+        "interfaces": [
+          "BridgeJointRow"
+        ],
+        "functions": [
+          "collectBridgeJoints",
+          "wakeLinkJoints",
+          "compileBridgeJoints"
+        ]
+      },
       "functions/src/multibody/scene.ts": {
         "description": "scene module",
         "externalDependencies": [],
@@ -41982,6 +42120,12 @@
             ]
           },
           {
+            "file": "../joints/joints",
+            "imports": [
+              "updateHingeAngles"
+            ]
+          },
+          {
             "file": "./contact",
             "imports": [
               "solveLinkContacts",
@@ -41989,6 +42133,13 @@
               "MultibodyContact",
               "ContactLink",
               "ContactMechanism"
+            ]
+          },
+          {
+            "file": "./scene-world-joints",
+            "imports": [
+              "collectBridgeJoints",
+              "wakeLinkJoints"
             ]
           },
           {
@@ -44916,6 +45067,7 @@
               "VALUE_RULES",
               "BodyTypeRecord",
               "BodyHandle",
+              "JointHandle",
               "World"
             ]
           }
@@ -45371,6 +45523,17 @@
       },
       {
         "members": [
+          "functions/src/multibody/contact.ts",
+          "functions/src/multibody/scene-world-joints.ts"
+        ],
+        "cycle": [
+          "functions/src/multibody/contact.ts",
+          "functions/src/multibody/scene-world-joints.ts",
+          "functions/src/multibody/contact.ts"
+        ]
+      },
+      {
+        "members": [
           "functions/src/multibody/dynamics.ts",
           "functions/src/multibody/loops.ts"
         ],
@@ -45671,6 +45834,7 @@
           "functions/src/multibody/scene-joints.ts",
           "functions/src/multibody/scene-rows.ts",
           "functions/src/multibody/scene-shafts.ts",
+          "functions/src/multibody/scene-world-joints.ts",
           "functions/src/multibody/scene.ts",
           "functions/src/multibody/spherical.ts",
           "functions/src/multibody/step.ts",
@@ -46361,6 +46525,7 @@
         "functions/src/multibody/scene-joints.ts",
         "functions/src/multibody/scene-rows.ts",
         "functions/src/multibody/scene-shafts.ts",
+        "functions/src/multibody/scene-world-joints.ts",
         "functions/src/multibody/scene.ts",
         "functions/src/multibody/spherical.ts",
         "functions/src/multibody/step.ts",

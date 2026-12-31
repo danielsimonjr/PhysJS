@@ -85,7 +85,9 @@ export function collectBridgeJoints(
     bridge.set(handle, joint);
   }
   if (bridge.size) {
-    const checkPorts = (devices?: ReadonlyMap<string, { readonly ports: readonly (JointHandle | false)[] }>) => {
+    const checkPorts = (
+      devices?: ReadonlyMap<string, { readonly ports: readonly (JointHandle | false)[] }>
+    ) => {
       if (!devices) return;
       for (const dev of devices.values()) {
         for (const port of dev.ports) {
@@ -275,11 +277,7 @@ export function compileBridgeJoints(
       push(row, target, compliance, lower, upper, isAngular, component);
     };
 
-    const pushCoordinate = (
-      coordinate: number,
-      make: () => LinkRow,
-      isAngular: boolean
-    ) => {
+    const pushCoordinate = (coordinate: number, make: () => LinkRow, isAngular: boolean) => {
       const spring = joint.axisSpring;
       if (spring) {
         let error = coordinate - (joint.type === 'distance' ? joint.restLength : spring.target);
@@ -343,7 +341,14 @@ export function compileBridgeJoints(
           );
         } else if (locked) {
           const target = (-correction * error[k]!) / dt;
-          push(angular ? makeAngular(axis) : makeLinear(axis), target, 0, -Infinity, Infinity, angular);
+          push(
+            angular ? makeAngular(axis) : makeLinear(axis),
+            target,
+            0,
+            -Infinity,
+            Infinity,
+            angular
+          );
         }
         if (drive) {
           const cap = dt * drive.cap;
@@ -424,7 +429,11 @@ export function compileBridgeJoints(
       pushFrame(false, true);
     } else if (modes.linear === 'motor') {
       pushFrame(false, false);
-    } else if (modes.linear === 'distance' || modes.linear === 'rope' || modes.linear === 'spring') {
+    } else if (
+      modes.linear === 'distance' ||
+      modes.linear === 'rope' ||
+      modes.linear === 'spring'
+    ) {
       const offset = sub(pB, pA);
       const dist = length(offset);
       const driven = joint.motor || joint.servo || joint.axisSpring || joint.limits;
@@ -436,14 +445,7 @@ export function compileBridgeJoints(
         if (modes.linear === 'spring') {
           const row = makeRadial();
           if (row.inverse > 1e-15) {
-            pushSuspension(
-              joint.stiffness,
-              joint.damping,
-              joint.restLength,
-              dist,
-              row,
-              false
-            );
+            pushSuspension(joint.stiffness, joint.damping, joint.restLength, dist, row, false);
           }
         } else if (modes.linear === 'rope') {
           const gap = joint.restLength - dist;

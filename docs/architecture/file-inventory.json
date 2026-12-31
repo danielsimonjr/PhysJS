@@ -1,19 +1,19 @@
 {
-  "totalFiles": 1189,
+  "totalFiles": 1191,
   "byDisposition": {
-    "reachable": 480,
+    "reachable": 481,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 561,
+    "test": 562,
     "tool": 8,
     "config": 5,
     "bench": 0,
     "example": 127
   },
   "byArea": {
-    "src": 488,
-    "tests": 561,
+    "src": 489,
+    "tests": 562,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1014
+    "@danielsimonjr/physjs": 1016
   },
   "files": [
     {
@@ -3410,7 +3410,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 891
+      "loc": 897
     },
     {
       "file": "functions/src/joints/mimic.ts",
@@ -3445,7 +3445,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1739
+      "loc": 1753
     },
     {
       "file": "functions/src/joints/settings.ts",
@@ -3522,7 +3522,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 587
+      "loc": 733
     },
     {
       "file": "functions/src/multibody/continuous.ts",
@@ -3609,11 +3609,18 @@
       "loc": 187
     },
     {
+      "file": "functions/src/multibody/scene-world-joints.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 610
+    },
+    {
       "file": "functions/src/multibody/scene.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 580
+      "loc": 588
     },
     {
       "file": "functions/src/multibody/spherical.ts",
@@ -4320,7 +4327,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 558
+      "loc": 560
     },
     {
       "file": "functions/src/world/storage.ts",
@@ -6393,6 +6400,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 190
+    },
+    {
+      "file": "functions/tests/multibody-world-joints.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 337
     },
     {
       "file": "functions/tests/multibody.test.ts",

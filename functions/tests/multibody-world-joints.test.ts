@@ -22,7 +22,11 @@ import {
 } from '../src/index';
 
 const zero = [0, 0, 0];
-const ball = { shape: { type: 'sphere' as const, radius: 0.25 }, density: 1, contributesMass: false };
+const ball = {
+  shape: { type: 'sphere' as const, radius: 0.25 },
+  density: 1,
+  contributesMass: false,
+};
 
 describe('multibody-to-rigid-body world joints', () => {
   it('conserves exact linear momentum and reports joint reaction for a slider linked to a dynamic body', () => {
@@ -294,8 +298,18 @@ describe('multibody-to-rigid-body world joints', () => {
       ],
     });
     const sStack = createMultibodyScene(wStack, mStack, new Map([['slide', [ball]]]));
-    const a = addBody(wStack, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], position: [1, 0, 0] });
-    const b = addBody(wStack, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], position: [2, 0, 0] });
+    const a = addBody(wStack, {
+      type: 'dynamic',
+      mass: 1,
+      inertia: [1, 1, 1],
+      position: [1, 0, 0],
+    });
+    const b = addBody(wStack, {
+      type: 'dynamic',
+      mass: 1,
+      inertia: [1, 1, 1],
+      position: [2, 0, 0],
+    });
     addCollider(wStack, a, ball);
     addCollider(wStack, b, ball);
     addJoint(wStack, {

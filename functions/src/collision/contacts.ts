@@ -228,9 +228,8 @@ export function testContact(
       return;
     clipped = patch.points;
   } else if (
-    !sensorPair &&
-    (!acceptSurfaceContact(a.record, A, near, true, b.record) ||
-      !acceptSurfaceContact(b.record, B, near, false, a.record))
+    !acceptSurfaceContact(a.record, A, near, true, b.record) ||
+    !acceptSurfaceContact(b.record, B, near, false, a.record)
   )
     return;
   // Keep the geometric witnesses for clipping, sensor tests and the

@@ -78,15 +78,17 @@ export function acceptChainContact(
   c: ColliderRecord,
   proxy: Proxy,
   near: Proximity,
-  isA: boolean
+  isA: boolean,
+  sensorPair = false
 ): boolean {
   if (!c.oneSided) return true;
+  if (sensorPair && c.cornerPolicy === 'box2d') return true;
   const [a, b] = proxy.ends!;
   const edge = sub(b, a);
   const size = length(edge);
   const normal = isA ? near.normal : neg(near.normal);
   const front = crossZ(normal, edge);
-  if (front < -tolerance * size) return false;
+  if (front < -tolerance * size) return sensorPair;
   const witness = isA ? near.pointA : near.pointB;
   const location = dot(sub(witness, a), edge) / size;
   const along = dot(normal, edge);

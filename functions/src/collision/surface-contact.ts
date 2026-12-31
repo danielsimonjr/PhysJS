@@ -29,9 +29,10 @@ export function acceptSurfaceContact(
   isA: boolean,
   other?: ColliderRecord
 ): boolean {
-  if (other && (c.sensor || other.sensor)) return true;
-  if (c.oneSided) return acceptChainContact(c, proxy, near, isA);
-  if ((!c.voxel?.hidden.length && !c.patches && !c.voxelPatches) || c.sensor) return true;
+  const sensorPair = !!(other && (c.sensor || other.sensor));
+  if (c.oneSided) return acceptChainContact(c, proxy, near, isA, sensorPair);
+  if ((!c.voxel?.hidden.length && !c.patches && !c.voxelPatches) || c.sensor || other?.sensor)
+    return true;
   const pose = proxy.pose!;
   const witness = isA ? near.pointA : near.pointB;
   const p = pointToLocal(pose, witness);

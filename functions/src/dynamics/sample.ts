@@ -85,7 +85,7 @@ export function loadSample(
   if (!row.dynamic) return;
   const { fields } = world.bodies;
   const inverseMass = fields.inverseMass[slot]!;
-  const gravityScale = fields.gravityScale[slot]!;
+  const gravityScale = inverseMass === 0 ? 0 : fields.gravityScale[slot]!;
   const held = loadAtSlot(world, slot);
   for (let k = 0; k < LINEAR; k++) {
     out[SAMPLE_LAYOUT.linear + k] =

@@ -20,6 +20,7 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { createDynamicTree, aabbOverlap, type DynamicTree } from './dynamic-tree';
+import { FULL_MASK, groupsEqual } from './group-masks';
 import { acceptsBodyTypes } from './interaction';
 import { jointExcludes } from '../joints/joints';
 import { requireSlot, activeCollider } from '../world/handles';
@@ -30,14 +31,45 @@ import { kernelOf } from './shape-kernels';
 import { dot, neg } from './vector';
 import { colliderPose, type Pose } from './pose';
 
-export { aabbOverlap };
+export { aabbOverlap, groupsEqual };
 
-/** Two-way mask test used by collision detection, the solver and scene queries. */
+/** Fold a 32-bit or 64-bit mask into a DynamicTree uint32 bitmask, setting bit 31
+ * whenever `groupIndex > 0` so positive-group pairs are never pruned by the BVH. */
+export function treeMask(
+  g: InteractionGroups | undefined,
+  field: 'membership' | 'filter'
+): number | undefined {
+  if (!g) return undefined;
+  const raw = g[field];
+  const folded = typeof raw === 'bigint' ? Number((raw | (raw >> 32n)) & 0xffffffffn) : raw;
+  return ((g.groupIndex ?? 0) > 0 ? folded | 0x80000000 : folded) >>> 0;
+}
+
+/** Two-way mask and signed-group test used by collision detection, the solver and scene queries. */
 export function groupsMatch(a?: InteractionGroups, b?: InteractionGroups): boolean {
-  return (
-    ((a?.membership ?? 0xffffffff) & (b?.filter ?? 0xffffffff)) !== 0 &&
-    ((b?.membership ?? 0xffffffff) & (a?.filter ?? 0xffffffff)) !== 0
-  );
+  const gA = a?.groupIndex ?? 0;
+  const gB = b?.groupIndex ?? 0;
+  if (gA !== 0 && gA === gB) return gA > 0;
+  if (
+    typeof a?.membership !== 'bigint' &&
+    typeof a?.filter !== 'bigint' &&
+    typeof b?.membership !== 'bigint' &&
+    typeof b?.filter !== 'bigint'
+  ) {
+    return (
+      (((a?.membership as number | undefined) ?? 0xffffffff) &
+        ((b?.filter as number | undefined) ?? 0xffffffff)) !==
+        0 &&
+      (((b?.membership as number | undefined) ?? 0xffffffff) &
+        ((a?.filter as number | undefined) ?? 0xffffffff)) !==
+        0
+    );
+  }
+  const mA = a ? BigInt(a.membership) : FULL_MASK;
+  const fA = a ? BigInt(a.filter) : FULL_MASK;
+  const mB = b ? BigInt(b.membership) : FULL_MASK;
+  const fB = b ? BigInt(b.filter) : FULL_MASK;
+  return (mA & fB) !== 0n && (mB & fA) !== 0n;
 }
 
 /** The world bounding box of `shape`'s local box with half sizes `half` at `pose`, grown by `margin`. */
@@ -94,6 +126,45 @@ export function contactAabb(world: World, c: ColliderRecord, margin = 0, predict
   const range =
     predict && !c.sensor ? (world.solver.bodyOptions?.get(c.body)?.softCcdPrediction ?? 0) : 0;
   return colliderAabb(world, c, Math.max(range, margin) + contactPadding(c));
+}
+
+/**
+ * Union world bounding box of all enabled colliders attached to `body`, grown by `margin`.
+ * Returns `undefined` when the body has no enabled colliders. Side-effect free; inspects
+ * disabled bodies while skipping disabled colliders.
+ */
+export function getBodyAabb(world: World, body: BodyHandle, margin = 0): Aabb | undefined {
+  requireSlot(world.bodies, body);
+  if (!Number.isFinite(margin) || margin < 0)
+    throw new RangeError('margin must be a finite non-negative number');
+  let min0 = Infinity,
+    min1 = Infinity,
+    min2 = Infinity;
+  let max0 = -Infinity,
+    max1 = -Infinity,
+    max2 = -Infinity;
+  let found = false;
+  for (const c of world.colliders.byHandle.values()) {
+    if (c.body !== body || c.enabled === false) continue;
+    const box = colliderAabb(world, c, margin);
+    if (!found) {
+      min0 = box.min[0];
+      min1 = box.min[1];
+      min2 = box.min[2];
+      max0 = box.max[0];
+      max1 = box.max[1];
+      max2 = box.max[2];
+      found = true;
+    } else {
+      min0 = Math.min(min0, box.min[0]);
+      min1 = Math.min(min1, box.min[1]);
+      min2 = Math.min(min2, box.min[2]);
+      max0 = Math.max(max0, box.max[0]);
+      max1 = Math.max(max1, box.max[1]);
+      max2 = Math.max(max2, box.max[2]);
+    }
+  }
+  return found ? { min: [min0, min1, min2], max: [max0, max1, max2] } : undefined;
 }
 
 /** The axis along which the box centres spread most. */
@@ -236,6 +307,12 @@ export function resetBroadphaseTree(world: World): void {
   caches.delete(world);
 }
 
+/** Current height of the world's derived dynamic broadphase tree, or 0 if uninitialized or empty. */
+export function broadphaseTreeHeight(world: World): number {
+  const cache = caches.get(world);
+  return cache ? cache.tree.stats().height : 0;
+}
+
 /** Collect potential contact pairs from the broad-phase tree. */
 export function treePairs(
   world: World,
@@ -267,7 +344,11 @@ export function treePairs(
       continue;
     }
     const box = contactAabb(world, c, margin, predict);
-    tree.upsert(h, box, held?.unmasked?.(h) ? undefined : c.collisionGroups?.membership);
+    tree.upsert(
+      h,
+      box,
+      held?.unmasked?.(h) ? undefined : treeMask(c.collisionGroups, 'membership')
+    );
     ids.add(h);
     // A fixed or kinematic collider may request a pair with another
     // prescribed body. Its partner need not request the same pair.
@@ -279,7 +360,7 @@ export function treePairs(
     const a = byHandle.get(h)!;
     for (const other of tree.query(
       box,
-      held?.unmasked?.(h) ? undefined : a.collisionGroups?.filter
+      held?.unmasked?.(h) ? undefined : treeMask(a.collisionGroups, 'filter')
     )) {
       if (other === h || (other < h && active.has(other))) continue;
       if (eligiblePair(world, a, byHandle.get(other)!, extra, held?.policy(h, other)))

@@ -186,8 +186,8 @@ export function prepareChronoFiala(
 
 // Files supplied to Chrono may contain C and C++ comments. Strip comments
 // outside strings only. Never open paths named in visualization metadata.
-function jsonText(source: string) {
-  if (typeof source !== 'string') throw new TypeError('expected Fiala tire JSON text');
+export function stripChronoJsonComments(source: string, label = 'Chrono JSON'): string {
+  if (typeof source !== 'string') throw new TypeError(`expected ${label} text`);
   const out: string[] = [];
   let literal = false,
     start = 0;
@@ -208,7 +208,7 @@ function jsonText(source: string) {
       start = i;
     } else if (source[i + 1] === '*') {
       const end = source.indexOf('*/', i + 2);
-      if (end < 0) throw new SyntaxError('unterminated Fiala JSON comment');
+      if (end < 0) throw new SyntaxError(`unterminated ${label} comment`);
       out.push(source.slice(start, i), ' ');
       i = end + 1;
       start = i + 1;
@@ -217,11 +217,21 @@ function jsonText(source: string) {
   return out.join('') + source.slice(start);
 }
 
+/** Parse a Chrono JSON string (stripping C/C++ comments) or validate an existing record. */
+export function parseChronoJson(
+  label: string,
+  source: string | Readonly<Record<string, unknown>>
+): Readonly<Record<string, unknown>> {
+  const doc: unknown =
+    typeof source === 'string' ? JSON.parse(stripChronoJsonComments(source, label)) : source;
+  requireRecord(label, doc);
+  return doc;
+}
+
 /** Import a Chrono Vehicle FialaTire JSON file in SI units. Mass (kg) and
  * principal inertia (kg m²) are tire-only, excluding the rim and carrier. */
 export function loadFialaTireJson(source: string) {
-  const doc: unknown = JSON.parse(jsonText(source));
-  requireRecord('Fiala tire', doc);
+  const doc = parseChronoJson('Fiala tire', source);
   if (doc.Type !== 'Tire' || doc.Template !== 'FialaTire')
     throw new TypeError('expected a FialaTire document');
   const p = doc['Fiala Parameters'];

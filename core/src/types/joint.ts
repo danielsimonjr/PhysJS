@@ -45,6 +45,10 @@ export interface JointDescriptor {
   readonly anchorB?: NumericInput;
   /** Whether the two bodies still collide with each other. Defaults to false. */
   readonly collideConnected?: boolean;
+  /** Whether the joint participates in stepping and body-pair exclusion. Defaults to true. */
+  readonly enabled?: boolean;
+  /** Spring integration model for spring joints: 'explicit' (default), 'force' or 'acceleration'. */
+  readonly springModel?: 'explicit' | 'force' | 'acceleration';
   /** Generic joint lock mask, the bitwise OR of JointAxesMask entries. Defaults to zero. */
   readonly lockedAxes?: number;
   /** Per-axis controls for generic joints or the angular axes of spherical joints. */
@@ -59,6 +63,20 @@ export interface JointDescriptor {
   /** Pulley pitch radii in metres. */
   readonly radiusA?: number;
   readonly radiusB?: number;
+  /** Rack travel direction in world space for `rackPinion`, perpendicular to the pinion `axis`. */
+  readonly rackAxis?: NumericInput;
+  /** Pinion pitch radius in metres (> 0) for `rackPinion`. */
+  readonly pitchRadius?: number;
+  /** Helical lead in metres per full revolution (signed nonzero) for `screw`. */
+  readonly pitch?: number;
+  /** Rotary limits (rad) for the angular axis of a `cylindrical` joint. */
+  readonly angularLimits?: NumericInput;
+  /** Rotary motor speed (rad/s) for the angular axis of a `cylindrical` joint. */
+  readonly angularMotorSpeed?: number;
+  /** Rotary servo target (rad), stiffness and damping for a `cylindrical` joint. */
+  readonly angularMotorTarget?: number;
+  readonly angularMotorStiffness?: number;
+  readonly angularMotorDamping?: number;
   /** World axis for generic (X), hinge, slider, wheel, pogo (default +y), spherical (default +z) or the first universal joint journal on A. */
   readonly axis?: NumericInput;
   /** Spin axis of a 3D wheel. Perpendicular to the suspension axis. */
@@ -215,10 +233,25 @@ export interface JointRecord {
     /** Optional backlash half-width in follower units. */
     readonly backlash?: number;
   };
-  /** Ideal rolling connection between shafts, with centres at the anchors. */
+  /** Ideal rolling connection between shafts or rack-and-pinion pairs. */
   readonly transmission?:
     | { readonly kind: 'gear'; readonly ratio: number }
-    | { readonly kind: 'pulley'; readonly radiusA: number; readonly radiusB: number };
+    | { readonly kind: 'pulley'; readonly radiusA: number; readonly radiusB: number }
+    | { readonly kind: 'rackPinion'; readonly pitchRadius: number };
+  /** Signed helical lead in metres per revolution for `screw` joints. */
+  readonly pitch?: number;
+  /** Optional rotary axis controls for dual-actuated `cylindrical` joints. */
+  readonly rotary?: {
+    readonly limits?: readonly [number, number];
+    readonly motor?: { readonly speed: number; readonly maxEffort: number };
+    readonly servo?: {
+      readonly target: number;
+      readonly stiffness: number;
+      readonly damping: number;
+      readonly maxEffort: number;
+    };
+    readonly spring?: FrequencySpring & { readonly target: number };
+  };
   /** Generic joint frame Y direction in body A. */
   readonly localSecondaryA?: readonly number[];
   readonly lockedAxes?: number;
@@ -231,6 +264,10 @@ export interface JointRecord {
   readonly unwrappedAngle?: number;
   /** Whether the bodies collide with each other. */
   readonly collideConnected: boolean;
+  /** Omitted when enabled; false while paused via setJointEnabled. */
+  readonly enabled?: boolean;
+  /** Integration model for spring joints. Omitted for explicit force loads. */
+  readonly springModel?: 'force' | 'acceleration';
   /** Spring, elastic rope or wheel stiffness in N/m. */
   readonly stiffness: number;
   /** Spring damping, N s/m. */

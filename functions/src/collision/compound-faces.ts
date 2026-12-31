@@ -3,6 +3,7 @@
  * immutable records so edits and restores invalidate them automatically. */
 import { convexHull3D } from '@danielsimonjr/mathts-functions';
 import type { ColliderRecord, ColliderHandle, World } from '@danielsimonjr/physjs-core';
+import { groupsEqual } from './broadphase';
 import { makePose, pointToLocal, pointToWorld, directionToLocal, directionToWorld } from './pose';
 import { add, cross, dot, length, scale, sub, unit, type Vec } from './vector';
 
@@ -140,11 +141,9 @@ function patchesFor(c: ColliderRecord, other: ColliderRecord) {
 
 function sameMasks(a: ColliderRecord, b: ColliderRecord) {
   if (a.activeCollisionTypes !== b.activeCollisionTypes) return false;
-  for (const key of ['collisionGroups', 'solverGroups'] as const) {
-    for (const field of ['membership', 'filter'] as const)
-      if ((a[key]?.[field] ?? 0xffffffff) !== (b[key]?.[field] ?? 0xffffffff)) return false;
-  }
-  return true;
+  return (
+    groupsEqual(a.collisionGroups, b.collisionGroups) && groupsEqual(a.solverGroups, b.solverGroups)
+  );
 }
 
 /** Collect surface faces from the parts of a compound collider. */

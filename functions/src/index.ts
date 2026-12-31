@@ -74,10 +74,14 @@ export type {
   ChainCornerPolicy,
   ChainHandle,
   ChainRecord,
+  HeightfieldHandle,
+  HeightfieldMaterial,
+  HeightfieldRecord,
   VoxelBlock,
   VoxelGridHandle,
   VoxelGridRecord,
   VoxelSettings,
+  GroupMask,
   InteractionGroups,
   CollisionCoreName,
   CollisionDefaults,
@@ -110,7 +114,7 @@ export const PACKAGE_NAME = '@danielsimonjr/physjs';
 export const VERSION: string = __PKG_VERSION__;
 
 export * from './collision/dynamic-tree';
-export { colliderAabb } from './collision/broadphase';
+export { colliderAabb, getBodyAabb, resetBroadphaseTree } from './collision/broadphase';
 export { findContacts } from './collision/contacts';
 export type { ContactOptions } from './collision/contacts';
 export {
@@ -122,6 +126,7 @@ export {
   type ContactSimplexCache,
 } from './collision/contact-simplex';
 export * from './collision/queries';
+export * from './collision/body-queries';
 export * from './collision/shape-pair';
 export {
   solvePlanes,
@@ -146,6 +151,7 @@ export {
 } from './dynamics/persistent-loads';
 export type { LoadAdder } from './dynamics/loads';
 export { isSleeping, wakeBody } from './dynamics/sleep';
+export { wakeTouching, type WakeTouchingOptions } from './world/wake';
 export {
   addBody,
   bodyCount,
@@ -176,8 +182,10 @@ export {
   setCollisionGroups,
   setSolverGroups,
   addCollider,
+  applyMassFromShapes,
   getCollider,
   removeCollider,
+  type MassUpdateOptions,
 } from './world/colliders';
 export {
   setMoverDrive,
@@ -194,17 +202,29 @@ export {
   getJointCoordinate,
   getJointAxisCoordinate,
   getUniversalJointState,
+  isJointEnabled,
+  setJointEnabled,
   setJointCollideConnected,
   setJointLockedAxes,
   setJointAxisMotor,
   setJointAxisLimits,
   setJointMotor,
   setJointLimits,
+  setCylindricalAngularMotor,
+  setCylindricalAngularLimits,
+  setCylindricalAngularServo,
+  setCylindricalAngularSpring,
+  getCylindricalState,
+  getScrewState,
+  setJointFrames,
+  getJointSeparation,
   getJointReaction,
   getTransmissionState,
   addJoint,
   getJoint,
   removeJoint,
+  type JointFrameEdit,
+  type JointSeparation,
 } from './joints/joints';
 export {
   addPlanetary,
@@ -298,12 +318,17 @@ export { principalCompound, type PrincipalCompound } from './world/colliders';
 export {
   getAxisLocks,
   setAxisLocks,
+  type SetAxisLocksOptions,
   setMassProperties,
+  type MassPropertiesOptions,
   setBodyType,
+  type SetBodyTypeOptions,
   sleepBody,
   setGravity,
   setDamping,
   setGravityScale,
+  getWorldSolverOptions,
+  setWorldSolverOptions,
   type AxisLocks,
 } from './world/mobility';
 export {
@@ -327,6 +352,7 @@ export {
 export * from './collision/terrain';
 export * from './collision/decomposition';
 export * from './world/chains';
+export * from './world/heightfields';
 export * from './world/voxels';
 export * from './diagnostics';
 export * from './vehicle';
@@ -371,6 +397,15 @@ export {
   type TMsimpleModel,
 } from './tmeasy';
 export { loadFialaTireJson, chronoFialaNormalForce, type ChronoFialaModel } from './chrono-fiala';
+export {
+  importChronoVehicleJson,
+  type ChronoAxlePair,
+  type ChronoJsonSource,
+  type ChronoVehicleImportOptions,
+  type ChronoVehicleJsonInput,
+  type ImportedChronoChassis,
+  type ImportedChronoVehicle,
+} from './chrono-vehicle';
 export { loadPac02Tir, type Pac02TirOptions } from './pac02-tir';
 export { pac02RelaxationLengths, type Pac02Model, type Pac02Coefficient } from './pac02';
 export type { Pac89Model } from './pac89';
@@ -444,7 +479,7 @@ export {
   type Box2DJointEvent,
   type Box2DJointThreshold,
 } from './dynamics/box-planar';
-export { box3DContactHooks, type Box3DContactOptions } from './box-patch';
+export { box3DContactHooks, type Box3DContactOptions, type Box3DMixCallback } from './box-patch';
 export type { ContactResponse } from './dynamics/contact-response';
 export type { NscContactOptions, NscJointOptions } from './dynamics/nsc';
 export type { BoxQuery } from './box-queries';
@@ -485,6 +520,8 @@ export * from './ros2/rover-drive';
 export * from './ros2/mcap';
 export * from './ros2/bridge';
 export * from './ros2/lifecycle';
+export * from './ros2/std-srvs';
+export * from './ros2/service-host';
 export * from './ros2/velocity';
 export * from './pid';
 export * from './fmi';

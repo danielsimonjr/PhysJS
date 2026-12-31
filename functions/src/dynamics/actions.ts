@@ -4,7 +4,13 @@ import {
   type NumericInput,
   type World,
 } from '@danielsimonjr/physjs-core';
-import { bodyPose, pointToWorld, pointToLocal } from '../collision/pose';
+import {
+  bodyPose,
+  directionToLocal,
+  directionToWorld,
+  pointToWorld,
+  pointToLocal,
+} from '../collision/pose';
 import { add, sub, scale, cross, length } from '../collision/vector';
 import { readWorldValue, readWorldVector } from '../world/planar';
 import { constrainVelocity } from '../world/mobility';
@@ -29,12 +35,39 @@ export function localPoint(world: World, body: BodyHandle, point: NumericInput):
     world.dims
   );
 }
+/** Transform a direction vector from body coordinates to world coordinates (rotation only). */
+export function worldVector(world: World, body: BodyHandle, local: NumericInput): number[] {
+  return directionToWorld(bodyPose(world, body), readWorldVector(world, 'local', local)).slice(
+    0,
+    world.dims
+  );
+}
+/** Transform a world direction vector into the frame of a body (inverse rotation only). */
+export function localVector(world: World, body: BodyHandle, vector: NumericInput): number[] {
+  return directionToLocal(bodyPose(world, body), readWorldVector(world, 'vector', vector)).slice(
+    0,
+    world.dims
+  );
+}
 
 /** Linear velocity of a material point in world space, v + ω × r. */
 export function velocityAtPoint(world: World, body: BodyHandle, point: NumericInput): number[] {
   const slot = requireSlot(world.bodies, body);
   const { linearVelocity: v, angularVelocity: w } = world.bodies.fields;
   const r = sub(readWorldVector(world, 'point', point), bodyPose(world, body).position);
+  const vec = (a: Float64Array) => Array.from(a.subarray(3 * slot, 3 * slot + 3));
+  return add(vec(v), cross(vec(w), r)).slice(0, world.dims);
+}
+
+/** Linear velocity in world space of a material point given in body-local coordinates, v + ω × (R · local). */
+export function velocityAtLocalPoint(
+  world: World,
+  body: BodyHandle,
+  local: NumericInput
+): number[] {
+  const slot = requireSlot(world.bodies, body);
+  const { linearVelocity: v, angularVelocity: w } = world.bodies.fields;
+  const r = directionToWorld(bodyPose(world, body), readWorldVector(world, 'local', local));
   const vec = (a: Float64Array) => Array.from(a.subarray(3 * slot, 3 * slot + 3));
   return add(vec(v), cross(vec(w), r)).slice(0, world.dims);
 }

@@ -26,10 +26,19 @@ export interface ChainRecord {
   readonly handles: readonly ColliderHandle[];
 }
 
-/** Both unsigned 32-bit masks must accept the other collider's membership. */
+/** Unsigned 32-bit integer or unsigned 64-bit bigint bitmask. */
+export type GroupMask = number | bigint;
+
+/**
+ * Two-way collision or solver filter. Each mask may be an unsigned 32-bit `number`
+ * (`0..0xffffffff`) or an unsigned 64-bit `bigint` (`0n..0xffffffffffffffffn`).
+ * When both colliders share a non-zero signed 32-bit `groupIndex`, positive overrides
+ * the bitmasks to always allow and negative overrides to always exclude.
+ */
 export interface InteractionGroups {
-  readonly membership: number;
-  readonly filter: number;
+  readonly membership: GroupMask;
+  readonly filter: GroupMask;
+  readonly groupIndex?: number;
 }
 
 /** Combination rules for contact materials. */
@@ -46,7 +55,7 @@ export interface ContactEventThresholds {
 interface InteractionSettings extends ContactEventThresholds {
   /** Optional combination rule per coefficient. */
   readonly combine?: MaterialRules;
-  /** For segment2d only. The front faces right when travelling from vertex 0 to vertex 1. */
+  /** For segment2d (front faces right of v0->v1) and triangle (front faces (v1-v0)x(v2-v0)). */
   readonly oneSided?: boolean;
   /** Discrete one-sided chain contacts. 'box2d' allows both segments to report a corner. */
   readonly cornerPolicy?: ChainCornerPolicy;
@@ -56,6 +65,14 @@ interface InteractionSettings extends ContactEventThresholds {
   readonly rollingFriction?: number;
   /** Maximum twisting angular impulse per unit normal impulse, metres. */
   readonly spinningFriction?: number;
+  /** Young's modulus (Pa) for per-collider Chrono Smooth Contact (SMC). Infinity or omitted is rigid. */
+  readonly youngModulus?: number;
+  /** Poisson's ratio in [0, 0.5) for SMC contact compliance. Defaults to 0.3 when SMC is active. */
+  readonly poissonRatio?: number;
+  /** Adhesive load (N for 'constant' model) or work of adhesion (J/m^2 for 'dmt' model), >= 0. */
+  readonly adhesion?: number;
+  /** Optional application-defined non-negative integer material ID for custom contact mixing callbacks. Defaults to 0. */
+  readonly userMaterialId?: number;
   /** Outward distance in metres added to physical contacts only. Defaults to zero. */
   readonly contactSkin?: number;
   /** Request sensor events instead of force-producing contacts. Defaults to false. */
@@ -93,7 +110,7 @@ export interface ColliderMassProperties {
 
 /** What `addCollider` takes. */
 export interface ColliderDescriptor extends InteractionSettings {
-  /** Suppress internal contact normals between opted-in, faceted parts of this body. */
+  /** Suppress internal contact normals between opted-in faceted or triangle parts of this body. */
   readonly fixInternalEdges?: boolean;
   /** Rounded shapes include the border by default. A planar triangle may instead
    * use the polar moment of the core about its first vertex. */
@@ -122,6 +139,44 @@ export interface ColliderDescriptor extends InteractionSettings {
 
 /** Signed integer grid coordinates are relative to a body-local origin. */
 export type VoxelGridHandle = number & { readonly __physjsBrand: 'VoxelGridHandle' };
+
+/** Opaque handle to a live editable 2D or 3D heightfield on a body. */
+export type HeightfieldHandle = number & { readonly __physjsBrand: 'HeightfieldHandle' };
+
+/** Material properties applied to one or more heightfield cells. */
+export type HeightfieldMaterial = Partial<Record<MaterialFieldName, number>>;
+
+/** Stored state of a live 2D or 3D heightfield attached to a body. */
+export interface HeightfieldRecord {
+  readonly body: BodyHandle;
+  readonly dims: 2 | 3;
+  /** Row-major flat vertex heights (`NaN` marks a missing vertex / hole). */
+  readonly heights: Float64Array;
+  /** Grid vertex counts: `[cols]` in 2D, `[cols, rows]` in 3D. */
+  readonly size: readonly number[];
+  readonly origin: readonly number[];
+  readonly spacing: readonly number[];
+  /** Optional cell-level hole mask (`1` = hole, `0` = solid). */
+  readonly holes?: Uint8Array;
+  /** Optional material palette applied over `settings`. */
+  readonly materials?: readonly HeightfieldMaterial[];
+  /** Optional per-cell palette index into `materials`. */
+  readonly materialIds?: Uint32Array;
+  /** 2D one-sided orientation (front faces +Y). */
+  readonly oneSided?: boolean;
+  /** 2D one-sided corner ownership policy. */
+  readonly cornerPolicy?: ChainCornerPolicy;
+  /** 3D alternate cell diagonal split. */
+  readonly clockwise?: boolean;
+  /** Shared surface defaults applied when creating or refilling cells. */
+  readonly settings: Partial<
+    Omit<ColliderDescriptor, 'shape' | 'offset' | 'rotation' | 'density' | 'contributesMass'>
+  >;
+  /** Per-cell handle table (`0` for holes; 1 entry per cell in 2D, 2 entries per cell in 3D). */
+  readonly cellHandles: Uint32Array;
+  /** Active collider handles owned by this heightfield. */
+  readonly handles: readonly ColliderHandle[];
+}
 
 /** Shared material and interaction settings for a sparse grid's packed solids. */
 export type VoxelSettings = Omit<
@@ -197,6 +252,8 @@ export interface ColliderRecord extends InteractionSettings {
   readonly voxel?: VoxelBlock;
   /** Present only on segments whose topology belongs to an attached chain. */
   readonly parentChain?: ChainHandle;
+  /** Present only on colliders owned by a live editable heightfield. */
+  readonly parentHeightfield?: HeightfieldHandle;
   readonly surfaceVelocity?: readonly [number, number, number];
   /** Signed changes in edge direction at the start and end of a one-sided chain segment. */
   readonly previousTurn?: number;
@@ -229,6 +286,8 @@ export interface ColliderStore {
   voxels?: { next: number; byHandle: Map<VoxelGridHandle, VoxelGridRecord> };
   /** Present after the first attached chain. Included in world snapshots. */
   chains?: { next: number; byHandle: Map<ChainHandle, ChainRecord> };
+  /** Present after the first live heightfield. Included in world snapshots. */
+  heightfields?: { next: number; byHandle: Map<HeightfieldHandle, HeightfieldRecord> };
   /** Next handle to hand out. */
   next: number;
   /** Live colliders. */

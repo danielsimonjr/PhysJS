@@ -3,7 +3,7 @@
  * per-field accessors are generated from `BODY_FIELDS` and `BODY_TYPES`.
  */
 
-import { quaternionNormalize } from '@danielsimonjr/mathts-functions';
+import { quaternionMultiply, quaternionNormalize } from '@danielsimonjr/mathts-functions';
 import {
   BODY_FIELDS,
   BODY_TYPES,
@@ -20,11 +20,13 @@ import {
 } from '@danielsimonjr/physjs-core';
 import { reconnectBoxJoints } from '../dynamics/box-topology';
 import { constrainVelocity } from './mobility';
+import { resolveInertia } from './inertia';
 import { wakeSlot } from '../dynamics/sleep';
 import { resetBodyShafts } from '../joints/shafts';
 import { removeBodyJoints } from '../joints/joints';
 import { detachVoxelNeighbors } from './voxels';
 import { refreshBodyCollisions, removeBodyColliders } from './colliders';
+import { markQueryBodyDirty } from '../collision/query-bvh';
 import { packHandle, requireSlot, slotOf } from './handles';
 import { FIELD_NAMES, allocateSlot, readColumn, releaseSlot, writeColumn } from './storage';
 import { isPlanar, PLANAR_VIEWS, readWorldValue } from './planar';
@@ -37,6 +39,7 @@ const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
   'type',
   'enabled',
   'massFrame',
+  'inertiaTensor',
   ...DESCRIPTOR_FIELDS,
 ]);
 /** Each derived column with the column it is the reciprocal of. */
@@ -134,6 +137,12 @@ export function addBody(world: World, descriptor: BodyDescriptor): BodyHandle {
     throw new RangeError(`body type must be one of ${known}; got ${String(descriptor.type)}`);
   }
   const row: BodyTypeRecord = BODY_TYPES[typeIndex]!;
+  if (descriptor.inertiaTensor !== undefined && descriptor.inertia !== undefined)
+    throw new RangeError('specify either inertia or inertiaTensor, not both');
+  const resolvedTensor =
+    descriptor.inertiaTensor !== undefined
+      ? resolveInertia(world, descriptor.inertiaTensor, 'pseudoinverse', true)
+      : undefined;
   const given = new Map<BodyFieldName, readonly number[]>();
   for (const name of DESCRIPTOR_FIELDS) {
     const value = descriptor[name];
@@ -141,6 +150,17 @@ export function addBody(world: World, descriptor: BodyDescriptor): BodyHandle {
     const values = readField(world, name, value, row);
     if (BODY_FIELDS[name].role === 'massProperty' && !row.dynamic) continue;
     given.set(name, values);
+  }
+  let initialFrame: { position: number[]; rotation: number[] } | undefined;
+  if (resolvedTensor && row.dynamic) {
+    given.set('inertia', resolvedTensor.inertia);
+    const q = resolvedTensor.rotation;
+    const isIdentity = q[0] === 1 && q[1] === 0 && q[2] === 0 && q[3] === 0;
+    if (!isIdentity) {
+      initialFrame = { position: [0, 0, 0], rotation: [...q] };
+      const authoredRot = given.get('rotation') ?? BODY_FIELDS.rotation.initial;
+      given.set('rotation', quaternionNormalize(quaternionMultiply([...authoredRot], [...q])));
+    }
   }
   const store = world.bodies;
   const slot = allocateSlot(store);
@@ -150,10 +170,26 @@ export function addBody(world: World, descriptor: BodyDescriptor): BodyHandle {
   }
   refreshDerived(world, slot);
   const h = packHandle(slot, store.generation[slot]!);
-  if (descriptor.massFrame === 'automatic')
+  if (initialFrame) (store.massFrames ??= new Map()).set(h, initialFrame);
+  else if (descriptor.massFrame === 'automatic')
     (store.massFrames ??= new Map()).set(h, { position: [0, 0, 0], rotation: [1, 0, 0, 0] });
+  if (resolvedTensor?.rawTensor && row.dynamic) setRawInertia(world, h, resolvedTensor.rawTensor);
   if (descriptor.enabled === false) (store.disabled ??= new Map()).set(h, true);
   return h;
+}
+
+/** Store or clear the raw symmetrized 3x3 inertia tensor for readback. */
+export function setRawInertia(
+  world: World,
+  body: BodyHandle,
+  tensor: readonly number[] | undefined
+): void {
+  if (tensor !== undefined) {
+    (world.bodies.rawInertia ??= new Map()).set(body, [...tensor]);
+  } else {
+    const map = world.bodies.rawInertia;
+    if (map?.delete(body) && !map.size) delete world.bodies.rawInertia;
+  }
 }
 
 function forgetDisabled(world: World, h: BodyHandle) {
@@ -184,6 +220,7 @@ export function changeBodyEnabled(
   refreshBodyCollisions(world, body);
   if (enabled) forgetDisabled(world, body);
   else (world.bodies.disabled ??= new Map()).set(body, true);
+  markQueryBodyDirty(world, body);
   reconnectBoxJoints(world, body, enabled);
   wakeSlot(world, requireSlot(world.bodies, body));
   if (
@@ -218,6 +255,7 @@ export function removeBody(world: World, handle: BodyHandle): void {
   world.locks?.delete(handle);
   const extra = world.bodies.additionalMass;
   if (extra?.delete(handle) && !extra.size) delete world.bodies.additionalMass;
+  setRawInertia(world, handle, undefined);
   const loads = world.bodies.persistentLoads;
   if (loads?.delete(handle) && !loads.size) delete world.bodies.persistentLoads;
   world.solver.freshContacts?.delete(handle);
@@ -279,9 +317,11 @@ function fieldGetter(name: DescriptorFieldName): FieldGetter {
 }
 
 function fieldSetter(name: DescriptorFieldName): FieldSetter {
+  const pose = name === 'position' || name === 'rotation';
   return (world, handle, value) => {
     const slot = requireSlot(world.bodies, handle);
     writeColumn(world.bodies, name, slot, readField(world, name, value, typeRow(world, slot)));
+    if (pose) markQueryBodyDirty(world, handle);
     constrainVelocity(world, handle);
     wakeSlot(world, slot);
   };

@@ -13,6 +13,7 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { commitVoxelBoxes, validateVoxelTemplate } from './colliders';
+import { groupsEqual } from '../collision/broadphase';
 import { originPose } from './mass-frame';
 import { voxelBox, voxelBoundary } from '../collision/voxel-patch';
 import { latticeShift, parallelFrames } from '../collision/voxel-contact';
@@ -255,17 +256,13 @@ export function getVoxel(world: World, id: VoxelGridHandle, cell: NumericInput):
 function matchInteraction(a: VoxelGridRecord, b: VoxelGridRecord) {
   const u = a.settings,
     v = b.settings;
-  const sameGroups = (name: 'collisionGroups' | 'solverGroups') =>
-    (['membership', 'filter'] as const).every((k) => {
-      return (u[name]?.[k] ?? 0xffffffff) === (v[name]?.[k] ?? 0xffffffff);
-    });
   if (
     (u.enabled === false) !== (v.enabled === false) ||
     !!u.sensor !== !!v.sensor ||
     u.activeCollisionTypes !== v.activeCollisionTypes ||
     (u.contactSkin ?? 0) !== (v.contactSkin ?? 0) ||
-    !sameGroups('collisionGroups') ||
-    !sameGroups('solverGroups')
+    !groupsEqual(u.collisionGroups, v.collisionGroups) ||
+    !groupsEqual(u.solverGroups, v.solverGroups)
   )
     throw new RangeError('neighboring voxels require matching interaction settings');
 }

@@ -35,6 +35,13 @@ export interface BodyDescriptor {
    * in one component locks that axis. Ignored on a body that is not dynamic.
    */
   inertia?: NumericInput;
+  /**
+   * Full symmetric positive-semidefinite 3x3 inertia tensor (9 row-major entries,
+   * kg m^2) about the centre of mass in the authored body frame (3D only, mutually
+   * exclusive with `inertia`). Diagonalized into principal moments and mass frame.
+   * Zero or rank-deficient modes lock rotation along the null eigendirections.
+   */
+  inertiaTensor?: NumericInput;
   /** Linear damping coefficient, 1/s, at least 0. */
   linearDamping?: number;
   /** Angular damping coefficient, 1/s, at least 0. */

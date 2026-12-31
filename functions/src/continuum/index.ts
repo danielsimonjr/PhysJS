@@ -147,6 +147,13 @@ import {
   type ElectrostaticOptions,
 } from './electrostatic';
 export * from './electrostatic';
+import {
+  createThermoelastic,
+  createSparseThermoelastic,
+  type Thermoelastic,
+  type SparseThermoelastic,
+  type ThermoelasticOptions,
+} from './thermoelastic';
 export * from './thermoelastic';
 export {
   sparseStructureModes,
@@ -178,7 +185,14 @@ export {
   type FluidOptions,
   type FluidBounds,
 } from './fluid';
-export { coupleFluid } from './coupling';
+export {
+  coupleFluid,
+  coupleGranular,
+  stepCoupledGranular,
+  type GranularCouplingOptions,
+  type GranularCouplingReport,
+  type GranularBoundaryLoad,
+} from './coupling';
 
 /** Supported continuum model instances. */
 export type Continuum =
@@ -186,6 +200,8 @@ export type Continuum =
   | SparseElectrostatic
   | Thermal
   | SparseThermal
+  | Thermoelastic
+  | SparseThermoelastic
   | TriangleShell
   | SparseTriangleShell
   | AncfShell
@@ -228,6 +244,12 @@ export type ContinuumScenario =
     }
   | { readonly version: 1; readonly type: 'thermal'; readonly options: ThermalOptions }
   | { readonly version: 1; readonly type: 'sparse-thermal'; readonly options: ThermalOptions }
+  | { readonly version: 1; readonly type: 'thermoelastic'; readonly options: ThermoelasticOptions }
+  | {
+      readonly version: 1;
+      readonly type: 'sparse-thermoelastic';
+      readonly options: ThermoelasticOptions;
+    }
   | { readonly version: 1; readonly type: 'triangle-shell'; readonly options: TriangleShellOptions }
   | {
       readonly version: 1;
@@ -322,13 +344,15 @@ export function createContinuum(scenario: ContinuumScenario): Continuum {
   if (scenario.type === 'sparse-electrostatic') return createSparseElectrostatic(scenario.options);
   if (scenario.type === 'thermal') return createThermal(scenario.options);
   if (scenario.type === 'sparse-thermal') return createSparseThermal(scenario.options);
+  if (scenario.type === 'thermoelastic') return createThermoelastic(scenario.options);
+  if (scenario.type === 'sparse-thermoelastic') return createSparseThermoelastic(scenario.options);
   if (scenario.type === 'structure') return createStructure(scenario.options);
   if (scenario.type === 'sparse-solid') return createSparseSolid(scenario.options);
   if (scenario.type === 'solid') return createSolid(scenario.options);
   if (scenario.type === 'fluid') return createFluid(scenario.options);
   if (scenario.type === 'granular') return createGranular(scenario.options);
   throw new RangeError(
-    'Expected structure, sparse-structure, thermal, sparse-thermal, electrostatic, sparse-electrostatic, frame, warping-frame, sparse-warping-frame, wagner-frame, sparse-wagner-frame, ancf-beam, sparse-ancf-beam, ancf-shell, sparse-ancf-shell, ancf-cable, sparse-ancf-cable, planar-beam, sparse-planar-beam, spatial-beam, sparse-spatial-beam, shell, triangle-shell, sparse-triangle-shell, spatial-shell, sparse-spatial-shell, solid, sparse-solid, plastic, sparse-plastic, finite-plastic, sparse-finite-plastic, peridynamics, fluid or granular'
+    'Expected structure, sparse-structure, thermal, sparse-thermal, thermoelastic, sparse-thermoelastic, electrostatic, sparse-electrostatic, frame, warping-frame, sparse-warping-frame, wagner-frame, sparse-wagner-frame, ancf-beam, sparse-ancf-beam, ancf-shell, sparse-ancf-shell, ancf-cable, sparse-ancf-cable, planar-beam, sparse-planar-beam, spatial-beam, sparse-spatial-beam, shell, triangle-shell, sparse-triangle-shell, spatial-shell, sparse-spatial-shell, solid, sparse-solid, plastic, sparse-plastic, finite-plastic, sparse-finite-plastic, peridynamics, fluid or granular'
   );
 }
 

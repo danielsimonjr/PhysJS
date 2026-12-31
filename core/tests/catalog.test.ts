@@ -26,7 +26,7 @@ type Equals<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 // Type indices, disabled handles and mass frames are stored outside the numeric columns.
 const descriptorKeysMatch: Equals<
-  Exclude<keyof BodyDescriptor, 'type' | 'enabled' | 'massFrame'>,
+  Exclude<keyof BodyDescriptor, 'type' | 'enabled' | 'massFrame' | 'inertiaTensor'>,
   DescriptorFieldName
 > = true;
 const shapeTypesMatch: Equals<ShapeDescriptor['type'], ShapeType> = true;
@@ -102,6 +102,7 @@ describe('VALUE_RULES', () => {
   const cases: [keyof typeof VALUE_RULES, number[], number[]][] = [
     ['finite', [0, -1, 2.5], [NaN, Infinity, -Infinity]],
     ['nonNegative', [0, 3], [-1e-300, NaN, Infinity]],
+    ['poisson', [0, 0.3, 0.499], [-0.1, 0.5, 1, NaN, Infinity]],
     ['positive', [1e-300, 7], [0, -1, NaN, Infinity]],
     ['positiveOrInfinite', [1e-300, Infinity], [0, -1, NaN, -Infinity]],
   ];

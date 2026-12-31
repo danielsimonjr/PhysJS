@@ -42,6 +42,13 @@ export interface CachedImpulse {
     readonly spinning?: readonly number[];
     readonly radius?: readonly number[];
   };
+  /** Smooth-contact (SMC) persistent tangential elastic displacement and onset speed. */
+  readonly smc?: {
+    /** Accumulated world-space tangential elastic displacement [dx, dy, dz], metres. */
+    readonly shear: readonly [number, number, number];
+    /** Approach speed at contact onset (m/s), used by Flores hysteresis damping. */
+    readonly impactSpeed: number;
+  };
   /** Accumulated normal impulse, N s. */
   readonly normal: number;
   /** Accumulated impulses along the two tangents, N s. */
@@ -129,6 +136,20 @@ export interface SolverState {
     readonly broadphase?: 'sweep' | 'tree';
     /** Coulomb disk on total impulse, compression-only friction, or associated cone projection. */
     readonly frictionModel?: 'coulomb' | 'compression' | 'cone';
+    /** Per-collider Smooth Contact (SMC) normal force law: 'hertz' (Tsuji), 'hooke', or 'flores'. */
+    readonly contactForceModel?: 'hertz' | 'hooke' | 'flores';
+    /** SMC tangential elastic history model: 'none', 'oneStep', or 'multiStep' (Mindlin). */
+    readonly tangentialDisplacementModel?: 'none' | 'oneStep' | 'multiStep';
+    /** SMC adhesion model: 'constant' (adhesion in N) or 'dmt' (work of adhesion in J/m^2). */
+    readonly adhesionModel?: 'constant' | 'dmt';
+    /** Characteristic impact speed (m/s) used by Hooke SMC stiffness scaling. Defaults to 1. */
+    readonly characteristicImpactVelocity?: number;
+    /** Characteristic curvature radius (m) for flat-on-flat SMC pairs. Defaults to 0.05. */
+    readonly characteristicRadius?: number;
+    /** Optional world-wide linear speed cap applied after constraint solves, m/s. */
+    readonly maxLinearSpeed?: number;
+    /** Optional default hit-event approach speed threshold, m/s. */
+    readonly hitSpeedThreshold?: number;
     readonly warmStart: boolean;
     readonly sleeping: boolean;
   };

@@ -366,8 +366,12 @@ describe('userData on bodies, colliders and joints', () => {
         userData: meta,
       });
       const b = addBody(world, { type: 'dynamic', mass: 1, position: [0.5, 0, 0] });
+      const c = addBody(world, { type: 'dynamic', mass: 1, position: [10, 0, 0] });
+      const d = addBody(world, { type: 'dynamic', mass: 1, position: [10.5, 0, 0] });
       addCollider(world, a, { shape: { type: 'sphere', radius: 0.4 }, density: 1 });
       addCollider(world, b, { shape: { type: 'sphere', radius: 0.4 }, density: 1 });
+      addCollider(world, c, { shape: { type: 'sphere', radius: 0.4 }, density: 1 });
+      addCollider(world, d, { shape: { type: 'sphere', radius: 0.4 }, density: 1 });
       let mutated = false;
       const makeWorker = (): SolverWorker => {
         const listeners = new Set<(event: { data: unknown }) => void>();

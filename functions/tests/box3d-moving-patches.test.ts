@@ -16,9 +16,10 @@ import {
   setKinematicTarget,
   snapshot,
   step,
+  type BodyHandle,
 } from '../src/index';
 
-function addFlatQuadMesh(world: ReturnType<typeof createWorld>, body: number, half = 2) {
+function addFlatQuadMesh(world: ReturnType<typeof createWorld>, body: BodyHandle, half = 2) {
   return addTriangleMesh(
     world,
     body,
@@ -144,6 +145,7 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
             [0, 0, 4],
           ],
         },
+        density: 1,
         friction: leftFriction,
         restitution: 0,
       });
@@ -156,6 +158,7 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
             [0, 0, -4],
           ],
         },
+        density: 1,
         friction: leftFriction,
         restitution: 0,
       });
@@ -168,6 +171,7 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
             [2, 1, 4],
           ],
         },
+        density: 1,
         friction: rightFriction,
         restitution: 0,
       });
@@ -180,6 +184,7 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
             [2, 1, -4],
           ],
         },
+        density: 1,
         friction: rightFriction,
         restitution: 0,
       });
@@ -228,6 +233,7 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
             [0, 0, 2],
           ],
         },
+        density: 1,
         friction: 0.8,
         surfaceVelocity: [0, 0, 4],
         userMaterialId: 1,
@@ -241,6 +247,7 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
             [0, 0, -2],
           ],
         },
+        density: 1,
         friction: 0.8,
         surfaceVelocity: [0, 0, 4],
         userMaterialId: 1,
@@ -254,6 +261,7 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
             [2, 0, 2],
           ],
         },
+        density: 1,
         friction: 0.8,
         surfaceVelocity: [0, 0, -4],
         userMaterialId: 2,
@@ -267,6 +275,7 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
             [2, 0, -2],
           ],
         },
+        density: 1,
         friction: 0.8,
         surfaceVelocity: [0, 0, -4],
         userMaterialId: 2,
@@ -301,6 +310,7 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
           [0, 0, 2],
         ],
       },
+      density: 1,
       friction: 0.8,
       surfaceVelocity: [0, 0, 4],
       userMaterialId: 1,
@@ -314,6 +324,7 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
           [0, 0, -2],
         ],
       },
+      density: 1,
       friction: 0.8,
       surfaceVelocity: [0, 0, 4],
       userMaterialId: 1,
@@ -327,6 +338,7 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
           [2, 0, 2],
         ],
       },
+      density: 1,
       friction: 0.8,
       surfaceVelocity: [0, 0, -4],
       userMaterialId: 2,
@@ -340,6 +352,7 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
           [2, 0, -2],
         ],
       },
+      density: 1,
       friction: 0.8,
       surfaceVelocity: [0, 0, -4],
       userMaterialId: 2,
@@ -389,7 +402,7 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
 
     const ts = setup();
     const wasm = setup();
-    const stepper = createWasmStepper(wasm.world);
+    const stepper = createWasmStepper();
     const dt = 0.01;
     let midSnap: ArrayBuffer | undefined;
 
@@ -399,7 +412,7 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
       setKinematicTarget(ts.world, ts.deck, [0, 0, 0], q);
       setKinematicTarget(wasm.world, wasm.deck, [0, 0, 0], q);
       step(ts.world, dt, ts.hooks);
-      stepper.step(dt, wasm.hooks);
+      stepper(wasm.world, dt, wasm.hooks);
       if (i === 12) midSnap = snapshot(wasm.world);
     }
     expect(checksum(wasm.world)).toBe(checksum(ts.world));
@@ -410,7 +423,7 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
       const theta = 1.0 * i * dt;
       const q = [Math.cos(theta / 2), 0, Math.sin(theta / 2), 0];
       setKinematicTarget(wasm.world, wasm.deck, [0, 0, 0], q);
-      stepper.step(dt, wasm.hooks);
+      stepper(wasm.world, dt, wasm.hooks);
     }
     expect(checksum(wasm.world)).toBe(checksum(ts.world));
 

@@ -3,6 +3,8 @@ import {
   addBody,
   addCollider,
   applyVehicle,
+  checksum,
+  createSoil,
   createVehicle,
   createWorld,
   detachVehicleSuspension,
@@ -15,6 +17,7 @@ import {
   loadScenario,
   restoreScenario,
   serializeScenario,
+  setLinearVelocity,
   setVehicleEnabled,
   setVehicleState,
   snapshotScenario,
@@ -26,6 +29,7 @@ import {
   type VehicleRockerBogieOptions,
   type World,
 } from '../src';
+import { requireSlot } from '../src/world/handles';
 
 const BASE_DRIVELINE = {
   track: 1.6,
@@ -244,7 +248,7 @@ describe('multi-axle wheeled vehicles (6x6, 8x8, 4WS, crab)', () => {
     expect(k4).toBeCloseTo(2 * theory2, 4);
     expect(k4 / k2).toBeCloseTo(2, 2);
 
-    // Explicit 2-axle axles array matches rearSteerRatio shorthand bit-for-bit.
+    // Explicit 2-axle axles array matches the rearSteerRatio shorthand to 12 places.
     const wShort = flatWorld(-10);
     const cShort = addChassis(wShort, 1200, 0.65);
     const vShort = createVehicle(wShort, cShort, {
@@ -700,5 +704,238 @@ describe('physical 6-wheel rocker-bogie wheeled rover', () => {
     expect(() =>
       setVehicleState(v6, { wheelSpeeds: [0, 0, 0, 0], wheelAngles: [0, 0, 0, 0] })
     ).toThrow();
+  });
+});
+
+const REVIEW_AXLES: readonly VehicleAxleOptions[] = [
+  { z: 1.0, steerRatio: 1 },
+  { z: 0.0, steerRatio: 0, radius: 0.27 },
+  { z: -1.0, steerRatio: -1 },
+];
+
+function reviewRover(overrides: Partial<MultiAxleVehicleOptions> = {}): MultiAxleVehicleOptions {
+  return {
+    ...BASE_DRIVELINE,
+    track: 1.4,
+    radius: 0.25,
+    stiffness: 15000,
+    damping: 150,
+    cornering: 4000,
+    axles: REVIEW_AXLES,
+    rockerBogie: {
+      bogieAxles: 'midRear',
+      rocker: { mass: 10, inertia: [0.8, 0.8, 0.8], pivot: [0, 0], damping: 25 },
+      bogie: { mass: 6, inertia: [0.4, 0.4, 0.4], pivot: [-0.15, -0.5], damping: 15 },
+      tireDamping: 500,
+    },
+    wheelInertia: 1.2,
+    tireContact: 'envelope',
+    tireIntegration: 'explicit',
+    tire: {
+      model: 'tmeasy',
+      width: 0.195,
+      nominalLoad: 4000,
+      maxLoad: 10000,
+      referenceFriction: 0.8,
+      radialStiffness: 200000,
+      rollingResistance: 0.015,
+      longitudinal: {
+        stiffness: [80000, 140000],
+        peakSlip: [0.12, 0.14],
+        peakForce: [4000, 7500],
+        slidingSlip: [0.6, 0.65],
+        slidingForce: [3000, 5400],
+      },
+      lateral: {
+        stiffness: [60000, 110000],
+        peakSlip: [0.16, 0.2],
+        peakForce: [3600, 6800],
+        slidingSlip: [0.75, 0.8],
+        slidingForce: [2950, 5100],
+      },
+      trail: { fraction: [0.18, 0.135], zeroSlip: [0.14, 0.19], endSlip: [0.8, 0.9] },
+    },
+    ...overrides,
+  };
+}
+
+const REVIEW_SOIL = {
+  origin: [-1.6, 0, -1.6],
+  columns: 81,
+  rows: 81,
+  cellSize: 0.04,
+  bekkerKphi: 2e6,
+  bekkerKc: 0,
+  exponent: 1.1,
+  cohesion: 350,
+  frictionAngle: Math.PI / 6,
+  shearLength: 0.01,
+  elasticStiffness: 2e8,
+};
+
+const COAST = { throttle: 0, brake: 0, steering: 0, gear: 0 } as const;
+
+describe('rocker-bogie loads on soil and tread strips', () => {
+  it('keeps the lever arm of each soil force about the arm centre', () => {
+    const dt = 0.001;
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const chassis = addChassis(world, 148, 0.62, [30, 50, 40]);
+    const rover = createVehicle(world, chassis, reviewRover());
+    const hubs = rover.rockerBogie!.wheels.map((wheel, i) => {
+      const axle = REVIEW_AXLES[Math.floor(i / 2)]!;
+      return [i % 2 === 0 ? -0.7 : 0.7, 0.62 - BASE_DRIVELINE.restLength, axle.z];
+    });
+    const soil = createSoil(REVIEW_SOIL);
+    const tel = applyVehicle(world, rover, COAST, dt, soil);
+
+    const bodies = new Set(rover.rockerBogie!.wheels.map((w) => w.body));
+    let offCentre = 0;
+    for (const body of bodies) {
+      const com = getPosition(world, body);
+      const force = [0, 0, 0];
+      const torque = [0, 0, 0];
+      rover.rockerBogie!.wheels.forEach((wheel, i) => {
+        if (wheel.body !== body) return;
+        const report = tel.wheels[i]!;
+        const f = report.soil!.force;
+        const r = hubs[i]!.map((v, k) => v - com[k]!);
+        const lever = [
+          r[1]! * f[2]! - r[2]! * f[1]!,
+          r[2]! * f[0]! - r[0]! * f[2]!,
+          r[0]! * f[1]! - r[1]! * f[0]!,
+        ];
+        offCentre = Math.max(offCentre, Math.abs(lever[0]!));
+        const spin = (-1.2 * report.angularSpeed!) / dt;
+        for (let k = 0; k < 3; k++) {
+          force[k]! += f[k]!;
+          torque[k]! += lever[k]! + report.soil!.torque[k]! + (k === 0 ? spin : 0);
+        }
+      });
+      const slot = 3 * requireSlot(world.bodies, body);
+      for (let k = 0; k < 3; k++) {
+        expect(world.bodies.fields.force[slot + k]!).toBeCloseTo(force[k]!, 8);
+        expect(world.bodies.fields.torque[slot + k]!).toBeCloseTo(torque[k]!, 8);
+      }
+    }
+    // The case is vacuous unless a hub load has a real moment about its arm.
+    expect(offCentre).toBeGreaterThan(10);
+  });
+
+  it('loads treadStrips hubs through the tire only, with tire damping and axle radius', () => {
+    const dt = 0.001;
+    const run = (treadStrips: number | undefined, mixed: boolean) => {
+      const world = flatWorld(0);
+      const chassis = addChassis(world, 148, 0.64, [30, 50, 40]);
+      const rover = createVehicle(
+        world,
+        chassis,
+        reviewRover(treadStrips === undefined ? {} : { treadStrips, mixedTerrain: mixed })
+      );
+      for (const body of [chassis, ...rover.rockerBogie!.wheels.map((w) => w.body)])
+        setLinearVelocity(world, body, [0, -0.1, 0]);
+      // The bed lies under the pavement, so every support is the road.
+      const soil = mixed ? createSoil({ ...REVIEW_SOIL, origin: [-1.6, -0.5, -1.6] }) : undefined;
+      return applyVehicle(world, rover, COAST, dt, soil).wheels.map((w) => w.contact!.normalLoad);
+    };
+    const disc = run(undefined, false);
+    const strips = run(3, true);
+    strips.forEach((load, i) => expect(load).toBeCloseTo(disc[i]!, 6));
+    // Depth = axle radius - hub height (0.24 m); load = k d + tire damping * closing speed.
+    expect(strips[0]!).toBeCloseTo(200000 * 0.01 + 500 * 0.1, 6);
+    expect(strips[2]!).toBeCloseTo(200000 * 0.03 + 500 * 0.1, 6);
+  });
+});
+
+describe('two-axle vehicles keep the four-wheel arithmetic', () => {
+  it('steers and reports engine speed exactly as the wheelbase formulas do', () => {
+    const wheelbase = 2.7;
+    const frontDrive = 0.4;
+    const radius = 0.33;
+    const options = { ...BASE_DRIVELINE, radius, wheelbase, frontDrive, frontBrake: 0.5 };
+    const world = flatWorld(-10);
+    const chassis = addChassis(world, 1200, 0.65);
+    const vehicle = createVehicle(world, chassis, options);
+    let differs = 0;
+    for (let i = -100; i <= 100; i++) {
+      const steering = i / 100;
+      setLinearVelocity(world, chassis, [0, 0, 3 + i / 7]);
+      const tel = applyVehicle(world, vehicle, { ...COAST, steering, gear: 1 }, 1 / 120);
+      const curvature = Math.tan(options.maxSteer * steering) / wheelbase;
+      for (const [k, side] of [-1, 1].entries()) {
+        const x = (side * options.track) / 2;
+        expect(tel.wheels[k]!.steering).toBe(Math.atan2(wheelbase * curvature, 1 - x * curvature));
+      }
+      const road = tel.wheels.reduce(
+        (speed, w, k) => speed + w.speed * ((k < 2 ? frontDrive : 1 - frontDrive) / 2),
+        0
+      );
+      const ratio = options.finalDrive * options.gears[0];
+      expect(tel.rpm).toBe(Math.max(0, (Math.abs(road * ratio) * 30) / (Math.PI * radius)));
+      if (wheelbase * curvature !== Math.tan(options.maxSteer * steering)) differs++;
+    }
+    expect(differs).toBeGreaterThan(0);
+    expect(radius * frontDrive + radius * (1 - frontDrive)).not.toBe(radius);
+  });
+
+  it('rejects invalid soilShear before the linkage adds bodies', () => {
+    const world = flatWorld(-10);
+    const chassis = addChassis(world, 148, 0.63, [30, 50, 40]);
+    const before = checksum(world);
+    expect(() =>
+      createVehicle(
+        world,
+        chassis,
+        reviewRover({ soilShear: { areaRatio: -1, cohesion: 1, frictionAngle: 0, shearLength: 1 } })
+      )
+    ).toThrow(RangeError);
+    expect(checksum(world)).toBe(before);
+  });
+
+  it('replays an inertial-tire rover from a snapshot with every arm and the chassis pose', () => {
+    const dt = 1 / 480;
+    const rover = reviewRover();
+    const scenario: Scenario = {
+      version: 1,
+      world: { dims: 3, gravity: [0, -10, 0] },
+      assets: [
+        {
+          id: 'ground',
+          body: { type: 'static' },
+          colliders: [
+            { shape: { type: 'halfSpace', normal: [0, 1, 0] }, density: 1, friction: 1.2 },
+          ],
+        },
+        { id: 'chassis', body: { type: 'dynamic', mass: 148, inertia: [30, 50, 40] } },
+      ],
+      instances: [
+        { id: 'floor', asset: 'ground', position: [0, 0, 0] },
+        { id: 'rover', asset: 'chassis', position: [0, 0.64, 0] },
+      ],
+      controllers: [{ id: 'drive', type: 'wheeled', chassis: 'rover', options: rover }],
+    };
+    const drive = (scene: ReturnType<typeof loadScenario>, steps: number, steering: number) => {
+      const c = scene.controllers.get('drive')!;
+      const v = (c as Extract<typeof c, { type: 'wheeled' }>).vehicle;
+      for (let i = 0; i < steps; i++) {
+        applyVehicle(scene.world, v, { throttle: 0.2, brake: 0, steering, gear: 1 }, dt);
+        step(scene.world, dt);
+      }
+      const arms = getVehicleRockerBogieState(scene.world, v);
+      return {
+        position: getPosition(scene.world, v.chassis),
+        rotation: getRotation(scene.world, v.chassis),
+        angles: [
+          arms.left.rockerAngle,
+          arms.left.bogieAngle,
+          arms.right.rockerAngle,
+          arms.right.bogieAngle,
+        ],
+      };
+    };
+    const loaded = loadScenario(serializeScenario(scenario, 'yaml'), 'yaml');
+    drive(loaded, 20, 0.2);
+    const snap = snapshotScenario(loaded);
+    const expected = drive(loaded, 40, -0.3);
+    expect(drive(restoreScenario(snap), 40, -0.3)).toEqual(expected);
   });
 });

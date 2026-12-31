@@ -44271,7 +44271,7 @@
         ]
       },
       "functions/src/world/continuous.ts": {
-        "description": "A triangular surface has no thickness. For a contact already carrying a",
+        "description": "CCD strategy:",
         "externalDependencies": [
           {
             "package": "@danielsimonjr/mathts-functions",
@@ -44321,6 +44321,7 @@
             "imports": [
               "bodyPose",
               "colliderPose",
+              "makePose",
               "pointToWorld",
               "Pose"
             ]
@@ -44329,6 +44330,12 @@
             "file": "../collision/contacts",
             "imports": [
               "colliderProxy"
+            ]
+          },
+          {
+            "file": "../collision/proxy",
+            "imports": [
+              "shapeProxy"
             ]
           },
           {
@@ -44371,9 +44378,9 @@
           {
             "file": "../collision/narrowphase",
             "imports": [
+              "proximity",
               "Proximity"
-            ],
-            "typeOnly": true
+            ]
           },
           {
             "file": "../collision/contact-simplex",
@@ -44402,6 +44409,7 @@
           {
             "file": "../dynamics/solver",
             "imports": [
+              "pairKey",
               "recoveryPeriod"
             ]
           },
@@ -44422,6 +44430,7 @@
             "imports": [
               "acceptsBodyTypes",
               "filterPair",
+              "wantsTransitions",
               "PairHooks"
             ]
           },
@@ -44429,6 +44438,18 @@
             "file": "../joints/joints",
             "imports": [
               "jointExcludes"
+            ]
+          },
+          {
+            "file": "../box-continuous",
+            "imports": [
+              "deferredSweeps"
+            ]
+          },
+          {
+            "file": "./events",
+            "imports": [
+              "emit"
             ]
           },
           {
@@ -45974,6 +45995,17 @@
           "functions/src/dynamics/solver.ts",
           "functions/src/dynamics/box-planar.ts",
           "functions/src/box-axis-impulse.ts"
+        ]
+      },
+      {
+        "members": [
+          "functions/src/box-continuous.ts",
+          "functions/src/world/continuous.ts"
+        ],
+        "cycle": [
+          "functions/src/box-continuous.ts",
+          "functions/src/world/continuous.ts",
+          "functions/src/box-continuous.ts"
         ]
       },
       {

@@ -9,7 +9,7 @@ Use SI units and right-handed axes. World vectors have two components in a plana
 - `setAxisLocks(w, b, { translation: [false, true], rotation: true })` restricts a planar body to horizontal motion. See [world-axis locks](#world-axis-locks) for individual 3D rotation controls.
 - `setBodyType` derives mass from attached shapes when returning to dynamic motion. Use `setMassProperties` after the switch for a body without mass-bearing shapes. Changes to contributing shapes replace manual mass properties. `setDensity` updates one shape and validates the resulting compound.
 - `setKinematicTarget` moves a position-driven body during the next step. Velocities follow the position difference and shortest rotation, then reset at the destination. Pending targets survive snapshots.
-- `sleepBody`, `wakeBody`, `setGravity`, `setGravityScale` and `setDamping` control rest and response at runtime.
+- `sleepBody`, `wakeBody`, `wakeTouching`, `setGravity`, `setGravityScale` and `setDamping` control rest and response at runtime. Connected dynamic bodies (through active non-sensor contacts or non-filter joints) sleep as an island only once every member is ready, while static bodies, sensors and filter joints never merge islands. `wakeTouching(world, body, options?)` wakes sleeping dynamic bodies touching `body` (and, unless `propagate: false`, their connected sleeping islands) in deterministic slot order.
 
 ### Targets in the authored frame
 
@@ -360,7 +360,7 @@ The last row isolates contact ordering and the sequential impulse calculation. T
 
 ### Mover collision planes
 
-Use `collideMover` to collect contacts at the mover's current pose, `solvePlanes` to correct a proposed translation, and `clipVector` to remove motion into active obstacles. These functions leave the world and input planes unchanged. The example starts a capsule 5 cm inside the floor.
+Use `castMover` to sweep a mover along a translation with mover slop and sliding initial-contact rules (returning `{ fraction, hit? }`, defaulting to `excludeSensors: true`), `collideMover` to collect contacts at the mover's current pose, `solvePlanes` to correct a proposed translation, and `clipVector` to remove motion into active obstacles. These functions leave the world and input planes unchanged. Both `castMover` and `collideMover` are also available on `createQueryIndex(world)`. The example starts a capsule 5 cm inside the floor.
 
 ```ts
 import {

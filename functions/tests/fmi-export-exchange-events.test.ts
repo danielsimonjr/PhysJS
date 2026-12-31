@@ -49,14 +49,14 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
           id: 'floor',
           body: { type: 'static' },
           colliders: [
-            { shape: { type: 'halfSpace2d', normal: [0, 1] }, friction: 0.3, restitution: 0.5 },
+            { shape: { type: 'halfSpace2d', normal: [0, 1] }, density: 1, friction: 0.3, restitution: 0.5 },
           ],
         },
         {
           id: 'box',
           body: { type: 'dynamic', mass: 1, inertia: [1] },
           colliders: [
-            { shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, friction: 0.3, restitution: 0.5 },
+            { shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 1, friction: 0.3, restitution: 0.5 },
           ],
         },
       ],
@@ -128,6 +128,7 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
                   dims === 2
                     ? { type: 'halfSpace2d', normal: [0, 1] }
                     : { type: 'halfSpace', normal: [0, 1, 0] },
+                density: 1,
                 friction: 0,
                 restitution,
                 combine: { restitution: 'max' },
@@ -140,6 +141,7 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
             colliders: [
               {
                 shape: dims === 2 ? { type: 'circle', radius: R } : { type: 'sphere', radius: R },
+                density: 1,
                 friction: 0,
                 restitution,
                 combine: { restitution: 'max' },
@@ -202,12 +204,12 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
         {
           id: 'ceil',
           body: { type: 'static' },
-          colliders: [{ shape: { type: 'halfSpace2d', normal: [0, -1] }, restitution: 0, friction: 0 }],
+          colliders: [{ shape: { type: 'halfSpace2d', normal: [0, -1] }, density: 1, restitution: 0, friction: 0 }],
         },
         {
           id: 'ball',
           body: { type: 'dynamic', mass: 1, inertia: [0.01] },
-          colliders: [{ shape: { type: 'circle', radius: 0.1 }, restitution: 0, friction: 0 }],
+          colliders: [{ shape: { type: 'circle', radius: 0.1 }, density: 1, restitution: 0, friction: 0 }],
         },
       ],
       instances: [
@@ -235,14 +237,14 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
           id: 's1',
           body: { type: 'dynamic', mass: 1, inertia: [0.1, 0.1, 0.1] },
           colliders: [
-            { shape: { type: 'sphere', radius: 0.25 }, restitution: 1, friction: 0, combine: { restitution: 'max' } },
+            { shape: { type: 'sphere', radius: 0.25 }, density: 1, restitution: 1, friction: 0, combine: { restitution: 'max' } },
           ],
         },
         {
           id: 's2',
           body: { type: 'dynamic', mass: 3, inertia: [0.3, 0.3, 0.3] },
           colliders: [
-            { shape: { type: 'sphere', radius: 0.25 }, restitution: 1, friction: 0, combine: { restitution: 'max' } },
+            { shape: { type: 'sphere', radius: 0.25 }, density: 1, restitution: 1, friction: 0, combine: { restitution: 'max' } },
           ],
         },
       ],
@@ -278,7 +280,7 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
           id: 'floor',
           body: { type: 'static' },
           colliders: [
-            { shape: { type: 'halfSpace2d', normal: [0, 1] }, friction: mu, restitution: 0, combine: { friction: 'average' } },
+            { shape: { type: 'halfSpace2d', normal: [0, 1] }, density: 1, friction: mu, restitution: 0, combine: { friction: 'average' } },
           ],
         },
         {
@@ -286,7 +288,7 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
           body: { type: 'dynamic', mass: 1, inertia: [1] },
           axisLocks: { rotation: true },
           colliders: [
-            { shape: { type: 'circle', radius: 0.5 }, friction: mu, restitution: 0, combine: { friction: 'average' } },
+            { shape: { type: 'circle', radius: 0.5 }, density: 1, friction: mu, restitution: 0, combine: { friction: 'average' } },
           ],
         },
       ],
@@ -328,14 +330,14 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
           id: 'ramp',
           body: { type: 'static' },
           colliders: [
-            { shape: { type: 'halfSpace', normal: nIncline }, friction: 0.5, restitution: 0, combine: { friction: 'average' } },
+            { shape: { type: 'halfSpace', normal: nIncline }, density: 1, friction: 0.5, restitution: 0, combine: { friction: 'average' } },
           ],
         },
         {
           id: 'ball',
           body: { type: 'dynamic', mass, inertia: [I, I, I] },
           colliders: [
-            { shape: { type: 'sphere', radius: R }, friction: 0.5, restitution: 0, combine: { friction: 'average' } },
+            { shape: { type: 'sphere', radius: R }, density: 1, friction: 0.5, restitution: 0, combine: { friction: 'average' } },
           ],
         },
       ],
@@ -370,12 +372,12 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
         {
           id: 'floor',
           body: { type: 'static' },
-          colliders: [{ shape: { type: 'halfSpace2d', normal: [0, 1] }, friction: 0.4, restitution: 0 }],
+          colliders: [{ shape: { type: 'halfSpace2d', normal: [0, 1] }, density: 1, friction: 0.4, restitution: 0 }],
         },
         {
           id: 'box',
           body: { type: 'dynamic', mass: 2, inertia: [1 / 3] },
-          colliders: [{ shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, friction: 0.4, restitution: 0 }],
+          colliders: [{ shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 1, friction: 0.4, restitution: 0 }],
         },
       ],
       instances: [
@@ -512,12 +514,12 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
         {
           id: 'floor',
           body: { type: 'static' },
-          colliders: [{ shape: { type: 'halfSpace2d', normal: [0, 1] }, restitution: 1, friction: 0, combine: { restitution: 'max' } }],
+          colliders: [{ shape: { type: 'halfSpace2d', normal: [0, 1] }, density: 1, restitution: 1, friction: 0, combine: { restitution: 'max' } }],
         },
         {
           id: 'arm',
           body: { type: 'dynamic', mass: 1, inertia: [1] },
-          colliders: [{ shape: { type: 'circle', radius: 0.1 }, restitution: 1, friction: 0, combine: { restitution: 'max' } }],
+          colliders: [{ shape: { type: 'circle', radius: 0.1 }, density: 1, restitution: 1, friction: 0, combine: { restitution: 'max' } }],
         },
       ],
       instances: [
@@ -601,12 +603,12 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
         {
           id: 'floor',
           body: { type: 'static' },
-          colliders: [{ shape: { type: 'halfSpace2d', normal: [0, 1] }, friction: 0.2, restitution: 0.5 }],
+          colliders: [{ shape: { type: 'halfSpace2d', normal: [0, 1] }, density: 1, friction: 0.2, restitution: 0.5 }],
         },
         {
           id: 'ball',
           body: { type: 'dynamic', mass: 1, inertia: [0.05] },
-          colliders: [{ shape: { type: 'circle', radius: 0.1 }, friction: 0.2, restitution: 0.5 }],
+          colliders: [{ shape: { type: 'circle', radius: 0.1 }, density: 1, friction: 0.2, restitution: 0.5 }],
         },
       ],
       instances: [

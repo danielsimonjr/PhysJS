@@ -382,7 +382,9 @@ describe('2D/3D heightfields with holes, material palettes and live edits', () =
     setHeightfieldMaterial(world, hfPlain, { restitution: 0.5 }, [0, 0]);
     setHeightfieldMaterial(world, hfPlain, { restitution: 0.5 }, [0, 1]);
     setHeightfieldMaterial(world, hfPlain, { friction: 0.2 }, [0, 1]);
-    expect(getHeightfield(world, hfPlain)!.materials).toEqual([{ friction: 0.2, restitution: 0.5 }]);
+    expect(getHeightfield(world, hfPlain)!.materials).toEqual([
+      { friction: 0.2, restitution: 0.5 },
+    ]);
 
     setHeightfieldMaterial(world, hfPlain, { youngModulus: Infinity }, [0, 0]);
     expect(getHeightfield(world, hfPlain)!.materials!).toHaveLength(2);

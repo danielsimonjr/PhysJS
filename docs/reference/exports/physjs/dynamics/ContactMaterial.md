@@ -1,0 +1,57 @@
+[PhysJS Reference](../../index.md) / [Dynamics](index.md) / ContactMaterial
+
+# ContactMaterial
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/dynamics/solver.ts:489`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/solver.ts#L489)
+
+**Usage**
+
+```ts
+type ContactMaterial
+```
+
+The material value of a contact, combined from its colliders by the field's rule.
+
+## Import
+
+```ts
+import type { ContactMaterial } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
+  [deferRollingResistance]?: true;
+  [sameCircleFeature]?: true;
+  [retainedContactAnchor]?: Arms & {
+    readonly localA: Vec;
+    readonly localB: Vec;
+    readonly meshAnchor: NonNullable<CachedImpulse['meshAnchor']>;
+  };
+  [retainedContactPatch]?:
+    | false
+    | {
+        readonly contact: ContactManifold;
+        readonly graphKey?: string;
+        readonly sources: readonly ContactManifold[];
+        readonly recycled?: readonly CachedImpulse[];
+        readonly features?: readonly (string | undef...
+```
+
+## See Also
+
+[`JointResponse`](JointResponse.md) · [`SolvedContact`](SolvedContact.md) · [`StepHooks`](StepHooks.md) · [`StepProfile`](StepProfile.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Dynamics category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/dynamics/solver.ts#L489`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/solver.ts#L489)
+
+<!-- END GENERATED -->

@@ -1,0 +1,53 @@
+[PhysJS Reference](../../index.md) / [Continuum](index.md) / SpatialBeamMass
+
+# SpatialBeamMass
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spline-inertia.ts:285`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spline-inertia.ts#L285)
+
+**Usage**
+
+```ts
+interface SpatialBeamMass
+```
+
+Instantaneous assembled mass and conjugate momenta in world axes. The gravity vector is the generalized load for the requested acceleration.
+
+## Import
+
+```ts
+import type { SpatialBeamMass } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface SpatialBeamMass<T>
+```
+
+## Public Members
+
+<a id="member-matrix"></a>
+- `matrix: T` — *Unverified: no doc comment*
+<a id="member-momentum"></a>
+- `momentum: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-gravity"></a>
+- `gravity: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-kinetic"></a>
+- `kinetic: number` — *Unverified: no doc comment*
+
+## See Also
+
+[`DistributedInertia`](DistributedInertia.md) · [`LumpedInertia`](LumpedInertia.md) · [`spatialBeamMass`](spatialBeamMass.md) · [`AdaptiveMethod`](AdaptiveMethod.md) · [`AdaptiveModel`](AdaptiveModel.md) · [`AdaptiveStepError`](AdaptiveStepError.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Continuum category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/continuum/spline-inertia.ts#L285`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spline-inertia.ts#L285)
+
+<!-- END GENERATED -->

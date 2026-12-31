@@ -1,0 +1,51 @@
+[PhysJS Reference](../../index.md) / [Continuum](index.md) / FluidBounds
+
+# FluidBounds
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/fluid.ts:5`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/fluid.ts#L5)
+
+**Usage**
+
+```ts
+interface FluidBounds
+```
+
+Spatial limits for fluid particles.
+
+## Import
+
+```ts
+import type { FluidBounds } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface FluidBounds
+```
+
+## Public Members
+
+<a id="member-min"></a>
+- `readonly min: readonly number[]` — Allowed range of particle centres in metres.
+<a id="member-max"></a>
+- `readonly max: readonly number[]` — *Unverified: no doc comment*
+<a id="member-restitution"></a>
+- `readonly restitution?: number` — *Unverified: no doc comment*
+
+## See Also
+
+[`createFluid`](createFluid.md) · [`Fluid`](Fluid.md) · [`FluidOptions`](FluidOptions.md) · [`fluidTimeStep`](fluidTimeStep.md) · [`stepFluid`](stepFluid.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Continuum category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/continuum/fluid.ts#L5`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/fluid.ts#L5)
+
+<!-- END GENERATED -->

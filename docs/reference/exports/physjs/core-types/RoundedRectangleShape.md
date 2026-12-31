@@ -1,0 +1,51 @@
+[PhysJS Reference](../../index.md) / [Core Types](index.md) / RoundedRectangleShape
+
+# RoundedRectangleShape
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/shape.ts:94`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/shape.ts#L94)
+
+**Usage**
+
+```ts
+interface RoundedRectangleShape
+```
+
+A rectangle swept by a disc. Half extents describe the inner rectangle.
+
+## Import
+
+```ts
+import type { RoundedRectangleShape } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface RoundedRectangleShape
+```
+
+## Public Members
+
+<a id="member-type"></a>
+- `readonly type: "roundedRectangle"` — *Unverified: no doc comment*
+<a id="member-borderradius"></a>
+- `readonly borderRadius: number` — Positive radius added outside the rectangle, in metres.
+<a id="member-halfextents"></a>
+- `readonly halfExtents: NumericInput` — Half the size along each body axis, `[x, y]`, metres, each > 0.
+
+## See Also
+
+[`BoxShape`](BoxShape.md) · [`Capsule2dShape`](Capsule2dShape.md) · [`CapsuleShape`](CapsuleShape.md) · [`CircleShape`](CircleShape.md) · [`ConeShape`](ConeShape.md) · [`ConvexPolyhedronShape`](ConvexPolyhedronShape.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Core Types category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`core/src/types/shape.ts#L94`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/shape.ts#L94)
+
+<!-- END GENERATED -->

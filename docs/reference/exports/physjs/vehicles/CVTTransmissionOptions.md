@@ -1,0 +1,61 @@
+[PhysJS Reference](../../index.md) / [Vehicles](index.md) / CVTTransmissionOptions
+
+# CVTTransmissionOptions
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-powertrain.ts:36`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-powertrain.ts#L36)
+
+**Usage**
+
+```ts
+interface CVTTransmissionOptions
+```
+
+Compact CVT input. The created controller always exposes a shiftBands array.
+
+## Import
+
+```ts
+import type { CVTTransmissionOptions } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface CVTTransmissionOptions
+```
+
+## Public Members
+
+<a id="member-cvt"></a>
+- `readonly cvt: CVTRange` — Continuous ratio range instead of shift bands.
+<a id="member-shiftbands"></a>
+- `readonly shiftBands?: never` — *Unverified: no doc comment*
+<a id="member-closedthrottle"></a>
+- `readonly closedThrottle: Curve` — [engine rpm, torque in N m] at zero throttle. Signed engine braking is allowed.
+<a id="member-maxrpm"></a>
+- `readonly maxRpm?: number` — Maximum map sampling speed in rpm. Also the cutoff with maxPower. Defaults to the last full-throttle knot.
+<a id="member-maxpower"></a>
+- `readonly maxPower?: number` — Limit full-throttle power (W) and cut positive torque at maxRpm.
+<a id="member-shifttime"></a>
+- `readonly shiftTime?: number` — Torque interruption per shift between engaged ratios, seconds. Default zero.
+<a id="member-clutchtorque"></a>
+- `readonly clutchTorque?: number` — Select a physical engine rotor and this clutch capacity in N m.
+<a id="member-initialspeed"></a>
+- `readonly initialSpeed?: number` — Initial physical rotor speed, rad/s. Defaults to zero.
+
+## See Also
+
+[`advancePowertrain`](advancePowertrain.md) · [`AutomaticTransmissionOptions`](AutomaticTransmissionOptions.md) · [`createMappedPowertrain`](createMappedPowertrain.md) · [`CVTPowertrainOptions`](CVTPowertrainOptions.md) · [`CVTRange`](CVTRange.md) · [`CVTState`](CVTState.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Vehicles category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/vehicle-powertrain.ts#L36`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-powertrain.ts#L36)
+
+<!-- END GENERATED -->

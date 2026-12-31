@@ -1,0 +1,53 @@
+[PhysJS Reference](../../index.md) / [Hydraulics](index.md) / HydraulicDrive
+
+# HydraulicDrive
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-step.ts:31`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-step.ts#L31)
+
+**Usage**
+
+```ts
+interface HydraulicDrive
+```
+
+Actuator attachment and control inputs for a coupled step.
+
+## Import
+
+```ts
+import type { HydraulicDrive } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface HydraulicDrive
+```
+
+## Public Members
+
+<a id="member-attachment"></a>
+- `readonly attachment: HydraulicAttachment` — *Unverified: no doc comment*
+<a id="member-options"></a>
+- `readonly options: HydraulicOptions` — *Unverified: no doc comment*
+<a id="member-state"></a>
+- `readonly state: HydraulicState` — *Unverified: no doc comment*
+<a id="member-command"></a>
+- `readonly command: number` — *Unverified: no doc comment*
+
+## See Also
+
+[`HydraulicSolveOptions`](HydraulicSolveOptions.md) · [`ScenarioHydraulicSolveOptions`](ScenarioHydraulicSolveOptions.md) · [`stepHydraulicWorld`](stepHydraulicWorld.md) · [`stepScenarioHydraulics`](stepScenarioHydraulics.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Hydraulics category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/hydraulic-step.ts#L31`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-step.ts#L31)
+
+<!-- END GENERATED -->

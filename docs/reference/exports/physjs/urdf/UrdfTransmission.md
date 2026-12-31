@@ -1,0 +1,59 @@
+[PhysJS Reference](../../index.md) / [URDF](index.md) / UrdfTransmission
+
+# UrdfTransmission
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/urdf-transmission.ts:9`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf-transmission.ts#L9)
+
+**Usage**
+
+```ts
+interface UrdfTransmission
+```
+
+Named mapping between an actuator and a robot joint.
+
+## Import
+
+```ts
+import type { UrdfTransmission } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface UrdfTransmission
+```
+
+## Public Members
+
+<a id="member-name"></a>
+- `readonly name: string` — *Unverified: no doc comment*
+<a id="member-joint"></a>
+- `readonly joint: string` — *Unverified: no doc comment*
+<a id="member-actuator"></a>
+- `readonly actuator: string` — *Unverified: no doc comment*
+<a id="member-reduction"></a>
+- `readonly reduction: number` — *Unverified: no doc comment*
+<a id="member-offset"></a>
+- `readonly offset: number` — *Unverified: no doc comment*
+<a id="member-jointinterfaces"></a>
+- `readonly jointInterfaces: readonly string[]` — *Unverified: no doc comment*
+<a id="member-actuatorinterfaces"></a>
+- `readonly actuatorInterfaces: readonly string[]` — *Unverified: no doc comment*
+
+## See Also
+
+[`commandUrdfActuator`](commandUrdfActuator.md) · [`getUrdfActuatorCoordinate`](getUrdfActuatorCoordinate.md) · [`TransmissionState`](TransmissionState.md) · [`transmissionToActuator`](transmissionToActuator.md) · [`transmissionToJoint`](transmissionToJoint.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [URDF category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/urdf-transmission.ts#L9`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf-transmission.ts#L9)
+
+<!-- END GENERATED -->

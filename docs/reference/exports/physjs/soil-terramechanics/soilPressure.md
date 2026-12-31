@@ -1,0 +1,42 @@
+[PhysJS Reference](../../index.md) / [Soil & Terramechanics](index.md) / soilPressure
+
+# soilPressure
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soil.ts:339`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soil.ts#L339)
+
+**Usage**
+
+```ts
+soilPressure(soil, depth, width, rut, verticalVelocity, materialIndex)
+```
+
+Pressure in Pa for one homogeneous material at total depth below the initial surface. Upward velocity unloads the soil.
+
+## Import
+
+```ts
+import { soilPressure } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+function soilPressure(soil: Soil, depth: number, width: number, rut?: number, verticalVelocity?: number, materialIndex?: number): number
+```
+
+## See Also
+
+[`applySoil`](applySoil.md) · [`createSoil`](createSoil.md) · [`PrescribedFootprint`](PrescribedFootprint.md) · [`previewSoil`](previewSoil.md) · [`previewSoilWheels`](previewSoilWheels.md) · [`Soil`](Soil.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Soil & Terramechanics category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/soil.ts#L339`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soil.ts#L339)
+
+<!-- END GENERATED -->

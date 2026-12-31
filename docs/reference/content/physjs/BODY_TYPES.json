@@ -1,0 +1,33 @@
+{
+  "definition": "Deep-frozen catalog of all four PhysJS body types ('static', 'dynamic', 'kinematic-position', 'kinematic-velocity') and their integration and dynamics flags.",
+  "details": [
+    "addBody and step read the integrates and dynamic flags directly from this catalog rather than switching on type strings.",
+    "Type names match fourJS BodyType values so the fourJS adapter passes them through unchanged.",
+    "Only 'dynamic' bodies respond to gravity, forces, torques, and damping; the other types have infinite mass properties."
+  ],
+  "examples": [
+    {
+      "title": "List Body Type Flags",
+      "description": "Inspect which body types integrate velocities and which respond to forces.",
+      "input": "import { BODY_TYPES } from '@danielsimonjr/physjs';\n\nBODY_TYPES.map((b) => ({ name: b.name, integrates: b.integrates, dynamic: b.dynamic }));",
+      "output": "[{\"name\":\"static\",\"integrates\":false,\"dynamic\":false},{\"name\":\"dynamic\",\"integrates\":true,\"dynamic\":true},{\"name\":\"kinematic-position\",\"integrates\":false,\"dynamic\":false},{\"name\":\"kinematic-velocity\",\"integrates\":true,\"dynamic\":false}]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    {
+      "name": "BodyTypeRecord",
+      "member": "integrates"
+    },
+    {
+      "name": "BodyTypeRecord",
+      "member": "dynamic"
+    },
+    {
+      "name": "BodyTypeName"
+    },
+    {
+      "name": "addBody"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+[PhysJS Reference](../../index.md) / [Continuum](index.md) / SolidSolverOptions
+
+# SolidSolverOptions
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:589`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/solid.ts#L589)
+
+**Usage**
+
+```ts
+interface SolidSolverOptions
+```
+
+Controls for the solid equilibrium solver.
+
+## Import
+
+```ts
+import type { SolidSolverOptions } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface SolidSolverOptions
+```
+
+## Public Members
+
+<a id="member-steps"></a>
+- `readonly steps?: number` — Equal load increments in statics, equal time increments in dynamics. Defaults to 1.
+<a id="member-maxiterations"></a>
+- `readonly maxIterations?: number` — Newton corrections per increment. Defaults to 30.
+<a id="member-relativetolerance"></a>
+- `readonly relativeTolerance?: number` — Relative to the initial free residual of each increment. Defaults to 1e-9.
+<a id="member-absolutetolerance"></a>
+- `readonly absoluteTolerance?: number` — Absolute residual tolerance in N. Defaults to 1e-9.
+
+## See Also
+
+[`chronoHexaEASForces`](chronoHexaEASForces.md) · [`createSolid`](createSolid.md) · [`createSparseSolid`](createSparseSolid.md) · [`Solid`](Solid.md) · [`SolidCorotation`](SolidCorotation.md) · [`SolidElementResponse`](SolidElementResponse.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Continuum category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/continuum/solid.ts#L589`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/solid.ts#L589)
+
+<!-- END GENERATED -->

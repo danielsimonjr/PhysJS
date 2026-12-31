@@ -1,0 +1,31 @@
+{
+  "definition": "RangeError subclass thrown when adaptive ANCF shell impact subdivision cannot complete an interval, leaving both coupled systems at their original state.",
+  "details": [
+    "Inspect the readonly reason property ('minimum-step' | 'attempt-limit' | 'no-progress') to diagnose why subdivision stopped.",
+    "Exposes accepted and rejected substep counts plus elapsed time in seconds before the failure.",
+    "Preserves an optional underlying cause via the standard Error cause option."
+  ],
+  "examples": [
+    {
+      "title": "Inspect Error Properties",
+      "description": "Construct an AncfShellImpactError and inspect its diagnostic fields.",
+      "input": "import { AncfShellImpactError } from '@danielsimonjr/physjs';\n\nconst err = new AncfShellImpactError('minimum-step', 4, 2, 0.005);\n({ name: err.name, reason: err.reason, accepted: err.accepted, rejected: err.rejected, elapsed: err.elapsed, message: err.message });",
+      "output": "{\"name\":\"AncfShellImpactError\",\"reason\":\"minimum-step\",\"accepted\":4,\"rejected\":2,\"elapsed\":0.005,\"message\":\"ANCF impact subdivision failed (minimum-step) after 4 accepted and 2 rejected steps\"}",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    {
+      "name": "AdaptiveStepError",
+      "member": "report"
+    },
+    {
+      "name": "AncfShellImpactError",
+      "member": "reason"
+    },
+    {
+      "name": "AncfShellImpactError",
+      "member": "elapsed"
+    }
+  ]
+}

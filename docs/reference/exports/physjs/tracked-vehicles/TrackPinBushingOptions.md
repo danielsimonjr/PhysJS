@@ -1,0 +1,55 @@
+[PhysJS Reference](../../index.md) / [Tracked Vehicles](index.md) / TrackPinBushingOptions
+
+# TrackPinBushingOptions
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:128`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/articulated-track.ts#L128)
+
+**Usage**
+
+```ts
+interface TrackPinBushingOptions
+```
+
+Spring and damper coefficients of each track hinge, excluding free pitch.
+
+## Import
+
+```ts
+import type { TrackPinBushingOptions } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface TrackPinBushingOptions
+```
+
+## Public Members
+
+<a id="member-integration"></a>
+- `readonly integration?: "implicit" | "linearized"` — Default backward Euler. Linearized retains the entering viscous load.
+<a id="member-stiffness"></a>
+- `readonly stiffness: number` — Isotropic translation stiffness (N/m).
+<a id="member-damping"></a>
+- `readonly damping?: number` — Viscous coefficient in each translation direction (N s/m). Default zero.
+<a id="member-tiltstiffness"></a>
+- `readonly tiltStiffness: number` — Resistance to pin axis misalignment (N m/rad).
+<a id="member-tiltdamping"></a>
+- `readonly tiltDamping?: number` — Viscous coefficient about each transverse axis (N m s/rad). Default zero.
+
+## See Also
+
+[`applyArticulatedTrackSoil`](applyArticulatedTrackSoil.md) · [`ArticulatedTrack`](ArticulatedTrack.md) · [`ArticulatedTrackOptions`](ArticulatedTrackOptions.md) · [`ArticulatedTrackSoilReaction`](ArticulatedTrackSoilReaction.md) · [`ArticulatedTrackState`](ArticulatedTrackState.md) · [`createArticulatedTrack`](createArticulatedTrack.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Tracked Vehicles category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/articulated-track.ts#L128`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/articulated-track.ts#L128)
+
+<!-- END GENERATED -->

@@ -1,0 +1,79 @@
+[PhysJS Reference](../../index.md) / [Scenarios](index.md) / LoadedScenario
+
+# LoadedScenario
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:316`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario.ts#L316)
+
+**Usage**
+
+```ts
+interface LoadedScenario
+```
+
+Runtime objects created from a scenario.
+
+## Import
+
+```ts
+import type { LoadedScenario } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface LoadedScenario
+```
+
+## Public Members
+
+<a id="member-reduced"></a>
+- `readonly reduced?: LoadedReduced` — *Unverified: no doc comment*
+<a id="member-world"></a>
+- `readonly world: World` — *Unverified: no doc comment*
+<a id="member-bodies"></a>
+- `readonly bodies: ReadonlyMap<string, BodyHandle>` — *Unverified: no doc comment*
+<a id="member-chains"></a>
+- `readonly chains: ReadonlyMap<string, ReadonlyMap<string, ChainHandle>>` — Instance ID to local chain ID to live handle. Only populated groups appear.
+<a id="member-voxelgrids"></a>
+- `readonly voxelGrids: ReadonlyMap<string, ReadonlyMap<string, VoxelGridHandle>>` — *Unverified: no doc comment*
+<a id="member-joints"></a>
+- `readonly joints: ReadonlyMap<string, JointHandle>` — *Unverified: no doc comment*
+<a id="member-controllers"></a>
+- `readonly controllers: ReadonlyMap<string, LoadedController>` — *Unverified: no doc comment*
+<a id="member-hydraulics"></a>
+- `readonly hydraulics: ReadonlyMap<string, LoadedHydraulic>` — *Unverified: no doc comment*
+<a id="member-hydraulicrail"></a>
+- `readonly hydraulicRail?: { readonly options: HydraulicRail["options"]; state: HydraulicRailState; }` — *Unverified: no doc comment*
+<a id="member-shelltires"></a>
+- `readonly shellTires: ReadonlyMap<string, ShellTire>` — Call applyShellTire for each tire before advancing the world.
+<a id="member-softbodies"></a>
+- `readonly softBodies: ReadonlyMap<string, SoftBody>` — Advance these together with stepSoftBodies on the same world.
+<a id="member-softskins"></a>
+- `readonly softSkins: ReadonlyMap<string, SoftSkin>` — *Unverified: no doc comment*
+<a id="member-softclusters"></a>
+- `readonly softClusters: ReadonlyMap<string, SoftCluster>` — *Unverified: no doc comment*
+<a id="member-softclusterjoints"></a>
+- `readonly softClusterJoints: ReadonlyMap<string, SoftClusterJoint>` — Includes removed joints. Filter by isSoftClusterJointLive before stepping.
+<a id="member-soils"></a>
+- `readonly soils: ReadonlyMap<string, LoadedSoil>` — *Unverified: no doc comment*
+<a id="member-fluid"></a>
+- `readonly fluid?: FluidCoupling` — Use stepCoupledFluid instead of a separate rigid step while coupled.
+<a id="member-scenario"></a>
+- `readonly scenario: Scenario` — *Unverified: no doc comment*
+
+## See Also
+
+[`applyScenarioHydraulic`](applyScenarioHydraulic.md) · [`createScenario`](createScenario.md) · [`getScenarioChain`](getScenarioChain.md) · [`getScenarioVoxelGrid`](getScenarioVoxelGrid.md) · [`LoadedController`](LoadedController.md) · [`LoadedHydraulic`](LoadedHydraulic.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Scenarios category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/scenario.ts#L316`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario.ts#L316)
+
+<!-- END GENERATED -->

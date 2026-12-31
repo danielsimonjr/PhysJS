@@ -1,0 +1,42 @@
+[PhysJS Reference](../../index.md) / [Continuum](index.md) / solveAncfShell
+
+# solveAncfShell
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:694`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-shell.ts#L694)
+
+**Usage**
+
+```ts
+solveAncfShell(s, options)
+```
+
+Incremental static equilibrium.
+
+## Import
+
+```ts
+import { solveAncfShell } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+function solveAncfShell(s: AncfShell, options?: SolidSolverOptions): SolidSolveResult
+```
+
+## See Also
+
+[`ancfBrickPoint`](ancfBrickPoint.md) · [`AncfShell`](AncfShell.md) · [`AncfShell3423Node`](AncfShell3423Node.md) · [`AncfShell3423Options`](AncfShell3423Options.md) · [`AncfShell3833Node`](AncfShell3833Node.md) · [`AncfShell3833Options`](AncfShell3833Options.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Continuum category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/continuum/ancf-shell.ts#L694`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-shell.ts#L694)
+
+<!-- END GENERATED -->

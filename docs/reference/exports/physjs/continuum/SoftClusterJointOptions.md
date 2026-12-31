@@ -1,0 +1,56 @@
+[PhysJS Reference](../../index.md) / [Continuum](index.md) / SoftClusterJointOptions
+
+# SoftClusterJointOptions
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-joint.ts:44`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster-joint.ts#L44)
+
+**Usage**
+
+```ts
+type SoftClusterJointOptions
+```
+
+Anchor, joint type and axis controls for a soft cluster joint.
+
+## Import
+
+```ts
+import type { SoftClusterJointOptions } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+type SoftClusterJointOptions = AnchorOptions &
+  (
+    | { readonly type: 'spherical' }
+    | ({ readonly type: 'revolute' } & HingeControl)
+    | ({ readonly type: 'fixed' } & Frames)
+    | ({
+        readonly type: 'hinge';
+        readonly axis: NumericInput;
+        readonly axisB?: NumericInput;
+      } & HingeControl)
+    | ({ readonly type: 'prismatic'; readonly axis: NumericInput } & Frames & JointAxisControl)
+    | { readonly type: 'distance'; readonly restLength: number }
+    | { readonly type: 'rope'; readonly maxLength: number }
+    | {
+        readonly type: 'spri...
+```
+
+## See Also
+
+[`addSoftClusterJoint`](addSoftClusterJoint.md) · [`getSoftClusterJointControl`](getSoftClusterJointControl.md) · [`getSoftClusterJointState`](getSoftClusterJointState.md) · [`isSoftClusterJointLive`](isSoftClusterJointLive.md) · [`removeSoftClusterJoint`](removeSoftClusterJoint.md) · [`restoreSoftClusterJointState`](restoreSoftClusterJointState.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Continuum category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/continuum/soft-cluster-joint.ts#L44`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-cluster-joint.ts#L44)
+
+<!-- END GENERATED -->

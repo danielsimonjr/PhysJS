@@ -1,0 +1,61 @@
+[PhysJS Reference](../../index.md) / [Vehicles](index.md) / CVTPowertrainOptions
+
+# CVTPowertrainOptions
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-powertrain.ts:65`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-powertrain.ts#L65)
+
+**Usage**
+
+```ts
+interface CVTPowertrainOptions
+```
+
+Compact creation options which omit the empty CVT shift schedule.
+
+## Import
+
+```ts
+import type { CVTPowertrainOptions } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface CVTPowertrainOptions
+```
+
+## Public Members
+
+<a id="member-automatic"></a>
+- `readonly automatic: CVTTransmissionOptions` — *Unverified: no doc comment*
+<a id="member-gears"></a>
+- `readonly gears: readonly number[]` — *Unverified: no doc comment*
+<a id="member-reverseratio"></a>
+- `readonly reverseRatio: number` — *Unverified: no doc comment*
+<a id="member-drivetraininertia"></a>
+- `readonly drivetrainInertia?: number` — Physical rotor inertia and equivalent driven inertia (kg m²), required with a clutch.
+<a id="member-torquecurve"></a>
+- `readonly torqueCurve: Curve` — [engine rpm, torque in N m] at full throttle.
+<a id="member-finaldrive"></a>
+- `readonly finalDrive: number` — *Unverified: no doc comment*
+<a id="member-efficiency"></a>
+- `readonly efficiency: number` — *Unverified: no doc comment*
+<a id="member-outputinertia"></a>
+- `readonly outputInertia?: number` — *Unverified: no doc comment*
+
+## See Also
+
+[`advancePowertrain`](advancePowertrain.md) · [`AutomaticTransmissionOptions`](AutomaticTransmissionOptions.md) · [`createMappedPowertrain`](createMappedPowertrain.md) · [`CVTRange`](CVTRange.md) · [`CVTState`](CVTState.md) · [`CVTTransmissionOptions`](CVTTransmissionOptions.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Vehicles category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/vehicle-powertrain.ts#L65`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-powertrain.ts#L65)
+
+<!-- END GENERATED -->

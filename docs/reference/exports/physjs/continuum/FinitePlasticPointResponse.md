@@ -1,0 +1,75 @@
+[PhysJS Reference](../../index.md) / [Continuum](index.md) / FinitePlasticPointResponse
+
+# FinitePlasticPointResponse
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/finite-plastic.ts:87`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/finite-plastic.ts#L87)
+
+**Usage**
+
+```ts
+interface FinitePlasticPointResponse
+```
+
+Trial response and updated history of one material point.
+
+## Import
+
+```ts
+import type { FinitePlasticPointResponse } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface FinitePlasticPointResponse
+```
+
+## Public Members
+
+<a id="member-type"></a>
+- `readonly type: "tetra" | "hexa"` — *Unverified: no doc comment*
+<a id="member-jacobian"></a>
+- `jacobian: number` — Current/reference volume and deformation gradient.
+<a id="member-deformation"></a>
+- `deformation: number[][]` — *Unverified: no doc comment*
+<a id="member-elasticstrain"></a>
+- `elasticStrain: number[][]` — Spatial elastic logarithmic strain.
+<a id="member-kirchhoff"></a>
+- `kirchhoff: number[][]` — Kirchhoff, first Piola–Kirchhoff and Cauchy stress in Pa.
+<a id="member-piola"></a>
+- `piola: number[][]` — *Unverified: no doc comment*
+<a id="member-stress"></a>
+- `stress: number[][]` — *Unverified: no doc comment*
+<a id="member-yieldstress"></a>
+- `yieldStress: number` — Current calibrated yield stress and equivalent stress in Kirchhoff units.
+<a id="member-vonmises"></a>
+- `vonMises: number` — *Unverified: no doc comment*
+<a id="member-cauchyvonmises"></a>
+- `cauchyVonMises: number` — *Unverified: no doc comment*
+<a id="member-increment"></a>
+- `increment: number` — Equivalent plastic strain added in this trial.
+<a id="member-druckerprager"></a>
+- `druckerPrager?: DruckerPragerResponse` — *Unverified: no doc comment*
+<a id="member-inverseplasticmetric"></a>
+- `readonly inversePlasticMetric: readonly (readonly number[])[]` — Symmetric inverse right plastic metric Fp^-1 Fp^-T in reference axes.
+<a id="member-equivalentplasticstrain"></a>
+- `readonly equivalentPlasticStrain: number` — *Unverified: no doc comment*
+<a id="member-deviatoricplasticwork"></a>
+- `readonly deviatoricPlasticWork?: number` — Non-associated flow stores the accumulated q Δλ per reference volume in Pa.
+
+## See Also
+
+[`createFinitePlastic`](createFinitePlastic.md) · [`createSparseFinitePlastic`](createSparseFinitePlastic.md) · [`FinitePlastic`](FinitePlastic.md) · [`FinitePlasticElementResponse`](FinitePlasticElementResponse.md) · [`FinitePlasticForceVolume`](FinitePlasticForceVolume.md) · [`FinitePlasticHistory`](FinitePlasticHistory.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Continuum category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/continuum/finite-plastic.ts#L87`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/finite-plastic.ts#L87)
+
+<!-- END GENERATED -->

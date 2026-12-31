@@ -1,0 +1,42 @@
+[PhysJS Reference](../../index.md) / [Continuum](index.md) / SpatialShellNode
+
+# SpatialShellNode
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:121`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-shell.ts#L121)
+
+**Usage**
+
+```ts
+type SpatialShellNode
+```
+
+Shell node in three dimensions.
+
+## Import
+
+```ts
+import type { SpatialShellNode } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+type SpatialShellNode = SpatialNode;
+```
+
+## See Also
+
+[`createSparseSpatialShell`](createSparseSpatialShell.md) · [`createSpatialShell`](createSpatialShell.md) · [`ReissnerReferenceFrame`](ReissnerReferenceFrame.md) · [`solveSparseSpatialShell`](solveSparseSpatialShell.md) · [`solveSpatialShell`](solveSpatialShell.md) · [`SparseSpatialShell`](SparseSpatialShell.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Continuum category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/continuum/spatial-shell.ts#L121`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-shell.ts#L121)
+
+<!-- END GENERATED -->

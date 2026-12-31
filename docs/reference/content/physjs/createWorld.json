@@ -1,0 +1,34 @@
+{
+  "definition": "Creates an empty PhysJS simulation world, resolving dimensions, gravity, integrator, and solver settings against package defaults and MathTS standard gravity.",
+  "details": [
+    "Validates option keys strictly and rejects unknown top-level or solver keys.",
+    "Supports 2-D and 3-D worlds (dims: 2 or 3); gravity is stored as a 3-component vector in world coordinates.",
+    "Defaults to the 'semi-implicit-euler' integrator and 'sweep' broadphase unless overridden in options.solver."
+  ],
+  "examples": [
+    {
+      "title": "Create a 2-D World",
+      "description": "Initialize a 2-D world with standard downward gravity and inspect the resolved configuration.",
+      "input": "import { createWorld } from '@danielsimonjr/physjs';\n\nconst w = createWorld({ dims: 2, gravity: [0, -9.81] });\n({ dims: w.dims, gravity: Array.from(w.gravity), integrator: w.integrator });",
+      "output": "{\"dims\":2,\"gravity\":[0,-9.81,0],\"integrator\":\"semi-implicit-euler\"}",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    {
+      "name": "addBody"
+    },
+    {
+      "name": "applyForce"
+    },
+    {
+      "name": "WORLD_DEFAULTS"
+    },
+    {
+      "name": "World"
+    },
+    {
+      "name": "WorldOptions"
+    }
+  ]
+}

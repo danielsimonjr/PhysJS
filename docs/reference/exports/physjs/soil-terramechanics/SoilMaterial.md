@@ -1,0 +1,61 @@
+[PhysJS Reference](../../index.md) / [Soil & Terramechanics](index.md) / SoilMaterial
+
+# SoilMaterial
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soil.ts:28`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soil.ts#L28)
+
+**Usage**
+
+```ts
+interface SoilMaterial
+```
+
+Properties of a vertical soil column.
+
+## Import
+
+```ts
+import type { SoilMaterial } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface SoilMaterial
+```
+
+## Public Members
+
+<a id="member-bekkerkc"></a>
+- `readonly bekkerKc: number` — Bekker moduli. Pressure = (Kc / width + Kphi) * sinkage ** exponent.
+<a id="member-bekkerkphi"></a>
+- `readonly bekkerKphi: number` — *Unverified: no doc comment*
+<a id="member-exponent"></a>
+- `readonly exponent: number` — *Unverified: no doc comment*
+<a id="member-elasticstiffness"></a>
+- `readonly elasticStiffness: number` — Unloading stiffness in Pa/m.
+<a id="member-damping"></a>
+- `readonly damping?: number` — Optional vertical dashpot in Pa s/m.
+<a id="member-cohesion"></a>
+- `readonly cohesion: number` — Mohr–Coulomb cohesion in Pa and friction angle in radians.
+<a id="member-frictionangle"></a>
+- `readonly frictionAngle: number` — *Unverified: no doc comment*
+<a id="member-shearlength"></a>
+- `readonly shearLength: number` — Janosi–Hanamoto shear displacement scale in m.
+
+## See Also
+
+[`applySoil`](applySoil.md) · [`createSoil`](createSoil.md) · [`PrescribedFootprint`](PrescribedFootprint.md) · [`previewSoil`](previewSoil.md) · [`previewSoilWheels`](previewSoilWheels.md) · [`Soil`](Soil.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Soil & Terramechanics category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/soil.ts#L28`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soil.ts#L28)
+
+<!-- END GENERATED -->

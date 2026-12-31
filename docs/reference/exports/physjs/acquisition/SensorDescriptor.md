@@ -1,0 +1,63 @@
+[PhysJS Reference](../../index.md) / [Acquisition](index.md) / SensorDescriptor
+
+# SensorDescriptor
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/acquisition.ts:55`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/acquisition.ts#L55)
+
+**Usage**
+
+```ts
+type SensorDescriptor
+```
+
+Configuration for a sensor in the acquisition schedule.
+
+## Import
+
+```ts
+import type { SensorDescriptor } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+type SensorDescriptor = Timing &
+  (
+    | {
+        readonly type: 'imu';
+        readonly accelerometerNoise?: SensorNoise;
+        readonly gyroscopeNoise?: SensorNoise;
+      }
+    | {
+        readonly type: 'gnss';
+        readonly reference: GnssReference;
+        readonly positionNoise?: SensorNoise;
+      }
+    | {
+        readonly type: 'magnetometer';
+        readonly fieldWorld: NumericInput;
+        readonly geomagnetic?: never;
+        readonly noise?: SensorNoise;
+      }
+    | {
+        readonly type: 'magnetometer';
+        readonly fieldWorld?: never;
+ ...
+```
+
+## See Also
+
+[`createSensorManager`](createSensorManager.md) · [`drainSensorPackets`](drainSensorPackets.md) · [`getSensorStatus`](getSensorStatus.md) · [`restoreSensors`](restoreSensors.md) · [`SensorManager`](SensorManager.md) · [`SensorPacket`](SensorPacket.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Acquisition category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/acquisition.ts#L55`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/acquisition.ts#L55)
+
+<!-- END GENERATED -->

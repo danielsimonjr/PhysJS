@@ -1,0 +1,42 @@
+[PhysJS Reference](../../index.md) / [Collision](index.md) / queryAabb
+
+# queryAabb
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:557`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/queries.ts#L557)
+
+**Usage**
+
+```ts
+queryAabb(world, min, max, filter)
+```
+
+Broadphase query. May include false positives near rotated and curved shapes.
+
+## Import
+
+```ts
+import { queryAabb } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+function queryAabb(world: World, min: NumericInput, max: NumericInput, filter?: QueryFilter): ColliderHandle[]
+```
+
+## See Also
+
+[`CastOptions`](CastOptions.md) · [`CastVisit`](CastVisit.md) · [`characterContactPatches`](characterContactPatches.md) · [`characterContacts`](characterContacts.md) · [`collideMover`](collideMover.md) · [`FeatureProjection`](FeatureProjection.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Collision category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/collision/queries.ts#L557`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/queries.ts#L557)
+
+<!-- END GENERATED -->

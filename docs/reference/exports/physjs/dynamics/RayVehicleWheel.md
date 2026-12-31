@@ -1,0 +1,51 @@
+[PhysJS Reference](../../index.md) / [Dynamics](index.md) / RayVehicleWheel
+
+# RayVehicleWheel
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/ray-vehicle.ts:113`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/ray-vehicle.ts#L113)
+
+**Usage**
+
+```ts
+interface RayVehicleWheel
+```
+
+> **Unverified:** no doc comment in source.
+
+## Import
+
+```ts
+import type { RayVehicleWheel } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface RayVehicleWheel
+```
+
+## Public Members
+
+<a id="member-options"></a>
+- `options: { maxTravel: number; stiffness: number; compression: number; relaxation: number; maxForce: number; frictionSlip: number; sideStiffness: number; steering: number; engineForce: number; brake: number;...` — *Unverified: no doc comment*
+<a id="member-rotation"></a>
+- `rotation: number` — Accumulated rolling angle, radians.
+<a id="member-deltarotation"></a>
+- `deltaRotation: number` — Rotation to carry into the next airborne frame.
+
+## See Also
+
+[`addRayVehicleWheel`](addRayVehicleWheel.md) · [`createRayVehicle`](createRayVehicle.md) · [`getRayVehicleState`](getRayVehicleState.md) · [`RayVehicle`](RayVehicle.md) · [`RayVehicleContact`](RayVehicleContact.md) · [`RayVehicleOptions`](RayVehicleOptions.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Dynamics category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/dynamics/ray-vehicle.ts#L113`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/ray-vehicle.ts#L113)
+
+<!-- END GENERATED -->

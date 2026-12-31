@@ -1,0 +1,42 @@
+[PhysJS Reference](../../index.md) / [Continuum](index.md) / setSoftBodyAdditionalPgsIterations
+
+# setSoftBodyAdditionalPgsIterations
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-body.ts:720`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-body.ts#L720)
+
+**Usage**
+
+```ts
+setSoftBodyAdditionalPgsIterations(s, count, timing)
+```
+
+Update the lattice's extra velocity iterations. Rapier 0.21.0 rebuilds island budgets after the next step. Use immediate to take effect before it.
+
+## Import
+
+```ts
+import { setSoftBodyAdditionalPgsIterations } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+function setSoftBodyAdditionalPgsIterations(s: SoftBody, count: number, timing?: "after-step" | "immediate"): void
+```
+
+## See Also
+
+[`addSoftBody`](addSoftBody.md) · [`attachSoftParticle`](attachSoftParticle.md) · [`detachSoftParticle`](detachSoftParticle.md) · [`isSoftBodyEnabled`](isSoftBodyEnabled.md) · [`isSoftParticleDamaged`](isSoftParticleDamaged.md) · [`isSoftParticleOnSurface`](isSoftParticleOnSurface.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Continuum category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/continuum/soft-body.ts#L720`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-body.ts#L720)
+
+<!-- END GENERATED -->

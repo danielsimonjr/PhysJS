@@ -1,0 +1,43 @@
+[PhysJS Reference](../../index.md) / [World](index.md) / getAngularVelocity
+
+# getAngularVelocity
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:297`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/bodies.ts#L297)
+
+**Usage**
+
+```ts
+getAngularVelocity(world, handle)
+```
+
+World angular velocity, rad/s; `[omega]` about +z in a 2-D world.
+
+## Import
+
+```ts
+import { getAngularVelocity } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+function getAngularVelocity(world: World, handle: BodyHandle): number[]
+function getAngularVelocity<T extends NumericOutput>(world: World, handle: BodyHandle, out: T): T
+```
+
+## See Also
+
+[`addBody`](addBody.md) · [`bodyCount`](bodyCount.md) · [`FieldGetter`](FieldGetter.md) · [`FieldSetter`](FieldSetter.md) · [`getBodyType`](getBodyType.md) · [`getLinearVelocity`](getLinearVelocity.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [World category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/world/bodies.ts#L297`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/bodies.ts#L297)
+
+<!-- END GENERATED -->

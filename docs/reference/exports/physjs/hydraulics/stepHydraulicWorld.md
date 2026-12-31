@@ -1,0 +1,42 @@
+[PhysJS Reference](../../index.md) / [Hydraulics](index.md) / stepHydraulicWorld
+
+# stepHydraulicWorld
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulic-step.ts:61`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-step.ts#L61)
+
+**Usage**
+
+```ts
+stepHydraulicWorld(world, drives, dt, options)
+```
+
+Advance cylinders, rotary machines and the rigid world together once. Neither a trial nor a failed solve consumes a pending load, event, target or fluid state. Retain results[i].next and, if present, rail.next for the next step. Input states are immutable. The optional machines array lists torque and terminal speed in input order. torqueResidual is measured in N m.
+
+## Import
+
+```ts
+import { stepHydraulicWorld } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+function stepHydraulicWorld(world: World, drives: readonly HydraulicDrive[], dt: number, options?: HydraulicSolveOptions): { rail: any; results: { stroke: number; speed: number; terminalSpeed: number; forceOnB: number[]; linkInflows: number[]; next: { spool: number; pressures: number[]; }; force: number; cushion: number; flows: number[]; reliefFlows: number[]; reliefPower: number; pressureRates: number[]; spoolRate: number; }[]; links: HydraulicLinkReport[]; machines: any; torqueResidual: number; iterations: number; evaluations: number; residual: number; }
+```
+
+## See Also
+
+[`HydraulicDrive`](HydraulicDrive.md) · [`HydraulicSolveOptions`](HydraulicSolveOptions.md) · [`ScenarioHydraulicSolveOptions`](ScenarioHydraulicSolveOptions.md) · [`stepScenarioHydraulics`](stepScenarioHydraulics.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Hydraulics category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/hydraulic-step.ts#L61`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-step.ts#L61)
+
+<!-- END GENERATED -->

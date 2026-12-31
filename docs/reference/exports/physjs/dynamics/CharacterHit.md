@@ -1,0 +1,65 @@
+[PhysJS Reference](../../index.md) / [Dynamics](index.md) / CharacterHit
+
+# CharacterHit
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/controller.ts:69`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/controller.ts#L69)
+
+**Usage**
+
+```ts
+interface CharacterHit
+```
+
+Contact detected during character motion.
+
+## Import
+
+```ts
+import type { CharacterHit } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface CharacterHit
+```
+
+## Public Members
+
+<a id="member-applied"></a>
+- `readonly applied: number[]` — Displacement of this segment up to impact.
+<a id="member-remaining"></a>
+- `readonly remaining: number[]` — Displacement left on this segment, before projection.
+<a id="member-distance"></a>
+- `readonly distance: number` — Length travelled by the pivot up to impact, including any reversal.
+<a id="member-shapepoint"></a>
+- `readonly shapePoint: readonly [number, number, number]` — World-space witness on the swept shape. The obstacle witness is point.
+<a id="member-fraction"></a>
+- `readonly fraction: number` — Fraction of the supplied time interval, from 0 to 1.
+<a id="member-initialoverlap"></a>
+- `readonly initialOverlap: boolean` — *Unverified: no doc comment*
+<a id="member-collider"></a>
+- `readonly collider: ColliderHandle` — Collider hit.
+<a id="member-body"></a>
+- `readonly body: BodyHandle` — Body of the collider.
+<a id="member-point"></a>
+- `readonly point: readonly [number, number, number]` — Hit point, metres.
+<a id="member-normal"></a>
+- `readonly normal: readonly [number, number, number]` — Unit surface normal at the hit, facing the ray origin.
+
+## See Also
+
+[`applyRayWheel`](applyRayWheel.md) · [`CharacterAutostep`](CharacterAutostep.md) · [`CharacterMove`](CharacterMove.md) · [`CharacterOptions`](CharacterOptions.md) · [`CharacterProposal`](CharacterProposal.md) · [`CharacterPush`](CharacterPush.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Dynamics category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/dynamics/controller.ts#L69`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/controller.ts#L69)
+
+<!-- END GENERATED -->

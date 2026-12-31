@@ -220,10 +220,10 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
     }
 
     const directRamX = getPosition(direct.world, direct.bodies.get('ram')!)[0]!;
+    expect(directRamX).toBeGreaterThan(1);
     expect(session.real('ram.pos.x')).toBeCloseTo(directRamX, 11);
     expect(session.real('cyl.stroke')).toBeCloseTo(directRamX - 1, 11);
     expect(session.real('cyl.force')).toBeCloseTo(lastDirectForce, 10);
-    expect(session.real('cyl.force')).toBeGreaterThan(0);
     expect(session.real('rail.pressure')).toBeGreaterThan(1e5);
 
     // Cached force survives snapshot rollback bit-identically
@@ -233,10 +233,16 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
     session.restore(snap);
     expect(session.real('cyl.force')).toBe(forceAtSnap);
 
-    // Works inside coupled stepFmiWorld
+    // Works inside coupled stepFmiWorld and matches direct stepScenarioHydraulics
     const host = createWorld({ dims: 3 });
-    stepFmiWorld(host, dt, [{ session, inputs: { 'cyl.command': 0.6, 'rail.command': 0.3 }, bodies: [] }]);
-    expect(session.real('cyl.stroke')).toBeGreaterThan(directRamX - 1);
+    stepFmiWorld(host, dt, [
+      { session, inputs: { 'cyl.command': 0.6, 'rail.command': 0.3 }, bodies: [] },
+    ]);
+    stepScenarioHydraulics(direct, { cyl: 0.6 }, dt, { railCommand: 0.3 });
+    expect(session.real('cyl.stroke')).toBeCloseTo(
+      getPosition(direct.world, direct.bodies.get('ram')!)[0]! - 1,
+      11
+    );
   });
 
   it('exports ray vehicle, SCM soil with probes, SPH fluid coupling and soft bodies', () => {

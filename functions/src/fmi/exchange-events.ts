@@ -1156,7 +1156,7 @@ export function prepareRigidEvents(
     const ropeEvals = ropes.map((r) => evaluateRope(world, r, x));
 
     // Track per-point active mask for multi-point polyhedral contacts
-    const pointMasks = contactPairs.map((p, idx) =>
+    const pointMasks = contactPairs.map((_, idx) =>
       pairEvals[idx]!.points.map(() => modes.contacts[idx]!.active)
     );
 

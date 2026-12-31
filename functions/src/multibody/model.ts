@@ -143,8 +143,8 @@ export interface MultibodyClosure {
   readonly anchorA: number[];
   readonly anchorB: number[];
   readonly length: number;
-  readonly axis?: number[];
-  readonly reference?: number[];
+  readonly axis?: number[] | undefined;
+  readonly reference?: number[] | undefined;
   readonly stabilization: number;
   readonly impulse: Float64Array;
   readonly force: Float64Array;

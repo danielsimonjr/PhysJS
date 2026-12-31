@@ -31,7 +31,7 @@ export function slotOf(store: BodyStore, handle: BodyHandle): number {
 /** The live slot `handle` names in `store`; throws a `RangeError` when it names none. */
 export function requireSlot(store: BodyStore, handle: BodyHandle): number {
   const slot = slotOf(store, handle);
-  if (slot < 0) throw new RangeError(`body handle ${handle} is stale or not from this world`);
+  if (slot < 0) throw new RangeError(`body handle ${handle} is not a live body in this world`);
   return slot;
 }
 

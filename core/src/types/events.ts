@@ -61,7 +61,7 @@ export interface JointThresholdEvent {
   readonly force: number;
   /** Constraint reaction torque magnitude in newton-metres. */
   readonly torque: number;
-  /** One-based first qualifying substep when emitted from a multi-substep step. */
+  /** One-based first qualifying substep when emitted from a multi-substep step (note: `stepContinuous` emits per impact slice, like `contactForce`). */
   readonly substep?: number;
 }
 

@@ -213,8 +213,7 @@ export function integrateIslands(
       for (const event of view.events) {
         events.push({
           offset,
-          event:
-            event.type === 'jointThreshold' && count > 1 ? { ...event, substep: i + 1 } : event,
+          event: event.type === 'jointThreshold' ? { ...event, substep: i + 1 } : event,
         });
       }
       view.events.length = 0;
@@ -249,14 +248,19 @@ export function integrateIslands(
   if (pending) trial.targets = pending;
   else delete trial.targets;
   events.sort((a, b) => a.offset - b.offset);
-  const seenJointThresholds = new Set<number>();
+  const jointThresholdByHandle = new Map<
+    number,
+    Extract<PhysicsEvent, { type: 'jointThreshold' }>
+  >();
   for (const { event } of events) {
     if (event.type === 'jointThreshold') {
-      if (seenJointThresholds.has(event.joint)) continue;
-      seenJointThresholds.add(event.joint);
+      if (!jointThresholdByHandle.has(event.joint)) jointThresholdByHandle.set(event.joint, event);
+      continue;
     }
     trial.events.push(event);
   }
+  const orderedThresholds = [...jointThresholdByHandle.values()].sort((a, b) => a.joint - b.joint);
+  for (const event of orderedThresholds) trial.events.push(event);
   // Timers describe rest at frame boundaries, independent of the rate.
   updateSleep(trial, dt, undefined, [...selected.solving, ...jointLinks(trial)]);
   trial.steps++;

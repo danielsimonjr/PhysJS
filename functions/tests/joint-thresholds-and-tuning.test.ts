@@ -114,6 +114,8 @@ describe('live jointThreshold events against Box2D 3.2.0 and Box3D 0.1.0 referen
     });
   }
 
+  // Scene 9 (`parallel` joint) is omitted here because live `jointThreshold` reports physical
+  // torque rather than Box3D's native torque convention (see `box3d-graph.test.ts`).
   for (const id of [0, 1, 4, 6, 7, 8, 10, 15, 18, 19]) {
     it(`matches Box3D 0.1.0 reference threshold events for graph scene ${id}`, () => {
       const rows = box3DLines.filter((r) => r[0] === id);
@@ -406,24 +408,77 @@ describe('live jointThreshold events across solvers, joint types, lifecycle and 
     expect(getJoint(w, jBreak)).toBeUndefined();
   });
 
-  it('deduplicates island-substep jointThreshold events to the earliest 1-based substep', () => {
+  it('deduplicates island-substep jointThreshold events to the earliest 1-based substep in ascending handle order', () => {
     const w = createWorld({ dims: 2, gravity: [0, -10], solver: { sleeping: false } });
-    const a = addBody(w, { type: 'static', position: [0, 0] });
-    const b = addBody(w, { type: 'dynamic', mass: 2, position: [1, 0] });
-    setBodySolverOptions(w, b, { additionalSolverIterations: 3 });
-    const j = addJoint(w, {
+    const a1 = addBody(w, { type: 'static', position: [0, 0] });
+    const b1 = addBody(w, { type: 'dynamic', mass: 2, position: [1, 0] });
+    setBodySolverOptions(w, b1, { additionalSolverIterations: 3 });
+    const j1 = addJoint(w, {
       type: 'fixed',
-      bodyA: a,
-      bodyB: b,
+      bodyA: a1,
+      bodyB: b1,
       anchorA: [0, 0],
       anchorB: [1, 0],
       forceThreshold: 10,
     });
+    const a2 = addBody(w, { type: 'static', position: [10, 0] });
+    const b2 = addBody(w, { type: 'dynamic', mass: 2, position: [11, 0] });
+    const j2 = addJoint(w, {
+      type: 'fixed',
+      bodyA: a2,
+      bodyB: b2,
+      anchorA: [10, 0],
+      anchorB: [11, 0],
+      forceThreshold: 10,
+    });
     step(w, 1 / 60);
+    const events = jointThresholdsOf(drainEvents(w));
+    expect(events).toHaveLength(2);
+    expect(events.map((e) => e.joint)).toEqual([j1, j2]);
+    expect(events[0]!.substep).toBe(1);
+    expect(events[1]!.substep).toBe(1);
+  });
+
+  it('emits jointThreshold for a spring that breaks in the first substep of a multi-substep Box frame', () => {
+    const w = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { sleeping: false } });
+    const a = addBody(w, { type: 'static', position: [0, 0, 0] });
+    const b = addBody(w, { type: 'dynamic', mass: 1, position: [2, 0, 0] });
+    const j = addJoint(w, {
+      type: 'spring',
+      bodyA: a,
+      bodyB: b,
+      anchorA: [0, 0, 0],
+      anchorB: [2, 0, 0],
+      restLength: 1,
+      stiffness: 50,
+      forceThreshold: 10,
+      breakForce: 20,
+    });
+    step(w, 1 / 60, box3DContactHooks(w, { substeps: 4 }));
+    expect(getJoint(w, j)).toBeUndefined();
     const events = jointThresholdsOf(drainEvents(w));
     expect(events).toHaveLength(1);
     expect(events[0]!.joint).toBe(j);
+    expect(events[0]!.force).toBeCloseTo(50, 9);
     expect(events[0]!.substep).toBe(1);
+  });
+
+  it('rejects stored constraintHertz on joints configured in nscContact.joints', () => {
+    const w = createWorld({ dims: 3, gravity: [0, -10, 0], solver: { sleeping: false } });
+    const a = addBody(w, { type: 'static', position: [0, 0, 0] });
+    const b = addBody(w, { type: 'dynamic', mass: 1, position: [1, 0, 0] });
+    const j = addJoint(w, {
+      type: 'hinge',
+      bodyA: a,
+      bodyB: b,
+      anchorA: [0, 0, 0],
+      axis: [0, 0, 1],
+      constraintHertz: 2,
+      constraintDampingRatio: 1,
+    });
+    expect(() =>
+      step(w, 1 / 60, { nscContact: { joints: new Map([[j, { model: 'lock' }]]) } })
+    ).toThrow(/incompatible nscContact joint/);
   });
 
   it('suppresses events for disabled joints/bodies and sleepers, without waking on threshold edits', () => {

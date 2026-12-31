@@ -390,6 +390,26 @@ export function beginStep(
   startTargets(world, dt);
   const jointRows = prepareJointRows(world, dt, hooks?.nscContact);
   if (!collision.selected) coolDetachedClutches(world, dt);
+  // Capture threshold metadata before applySpringLoads() or solve.finish() can remove broken joints.
+  const thresholdMeta = new Map<
+    JointHandle,
+    {
+      readonly bodyA: BodyHandle;
+      readonly bodyB: BodyHandle;
+      readonly forceThreshold?: number;
+      readonly torqueThreshold?: number;
+    }
+  >();
+  for (const [handle, joint] of world.joints.byHandle) {
+    if (joint.forceThreshold !== undefined || joint.torqueThreshold !== undefined) {
+      thresholdMeta.set(handle, {
+        bodyA: joint.bodyA,
+        bodyB: joint.bodyB,
+        ...(joint.forceThreshold !== undefined && { forceThreshold: joint.forceThreshold }),
+        ...(joint.torqueThreshold !== undefined && { torqueThreshold: joint.torqueThreshold }),
+      });
+    }
+  }
   const springSamples = applySpringLoads(world);
   const nsc = hooks?.nscContact ? prepareNsc(world, solving, hooks.nscContact) : undefined;
   velocity(world, dt);
@@ -507,26 +527,6 @@ export function beginStep(
     if (relax) {
       solve.writeVelocities();
       move();
-    }
-    // Capture threshold metadata before solve.finish() can remove broken joints.
-    const thresholdMeta = new Map<
-      JointHandle,
-      {
-        readonly bodyA: BodyHandle;
-        readonly bodyB: BodyHandle;
-        readonly forceThreshold?: number;
-        readonly torqueThreshold?: number;
-      }
-    >();
-    for (const [handle, joint] of world.joints.byHandle) {
-      if (joint.forceThreshold !== undefined || joint.torqueThreshold !== undefined) {
-        thresholdMeta.set(handle, {
-          bodyA: joint.bodyA,
-          bodyB: joint.bodyB,
-          ...(joint.forceThreshold !== undefined && { forceThreshold: joint.forceThreshold }),
-          ...(joint.torqueThreshold !== undefined && { torqueThreshold: joint.torqueThreshold }),
-        });
-      }
     }
     const impulses = hooks?.[recordBoxImpulses];
     if (impulses && world.dims === 3) impulses(solve.batch.points, true);

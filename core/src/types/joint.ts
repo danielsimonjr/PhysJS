@@ -67,7 +67,8 @@ export interface JointDescriptor {
   readonly forceThreshold?: number;
   /** Inclusive reaction torque threshold in newton-metres (>= 0) for emitting `jointThreshold` events. */
   readonly torqueThreshold?: number;
-  /** Soft constraint spring frequency in Hz (>= 0) used when no per-step `jointResponse` overrides it. */
+  /** Soft constraint spring frequency in Hz (>= 0) used when no per-step `jointResponse` overrides it.
+   * Matches `hooks.jointResponse`: `0` disables stiffness in ordinary unordered steps and acts as rigid in ordered Box2D/Box3D graphs. */
   readonly constraintHertz?: number;
   /** Soft constraint damping ratio (>= 0). Requires `constraintHertz`. */
   readonly constraintDampingRatio?: number;

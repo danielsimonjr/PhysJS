@@ -10,7 +10,6 @@ import {
   createQueryIndex,
   createWasmStepper,
   createWorld,
-  decodeBoxSnapshot,
   drainEvents,
   findContacts,
   getBodySensorOverlaps,
@@ -21,7 +20,9 @@ import {
   overlap,
   querySensorOverlaps,
   raycast,
+  replayBoxRecording,
   restore,
+  seekFrame,
   setPosition,
   setSensor,
   shapeCast,
@@ -183,16 +184,18 @@ describe('two-sided chain sensor detection on live worlds', () => {
     expect(getSensorOverlaps(w, trigCol)).toEqual([seg1!]);
 
     // Scene queries remain strictly one-sided on chains (matching Box2D 3.2.0).
+    // Cast along x = 0.5 (clear of both dynamic/kinematic balls) and exclude them for overlap.
     const circle = { type: 'circle' as const, radius: 0.25 };
     const idx = createQueryIndex(w);
-    expect(raycast(w, [1, -1], [0, 1])).toBeUndefined();
-    expect(raycast(w, [1, 1], [0, -1])?.collider).toBe(seg0!);
-    expect(shapeCast(w, circle, [1, -1], [0, 2])).toBeUndefined();
-    expect(shapeCast(w, circle, [1, -1], [0, 2], { slide: true })).toBeUndefined();
-    expect(shapeCast(w, circle, [1, 1], [0, -2])?.collider).toBe(seg0!);
-    expect(overlap(w, circle, [1, -0.15])).toEqual([solidCol]);
-    expect(idx.shapeCast(circle, [1, -1], [0, 2])).toBeUndefined();
-    expect(idx.raycast([1, 1], [0, -1])?.collider).toBe(seg0!);
+    expect(raycast(w, [0.5, -1], [0, 1])).toBeUndefined();
+    expect(raycast(w, [0.5, 1], [0, -1])?.collider).toBe(seg0!);
+    expect(shapeCast(w, circle, [0.5, -1], [0, 2])).toBeUndefined();
+    expect(shapeCast(w, circle, [0.5, -1], [0, 2], { slide: true })).toBeUndefined();
+    expect(shapeCast(w, circle, [0.5, 1], [0, -2])?.collider).toBe(seg0!);
+    expect(overlap(w, circle, [0.5, -0.15])).toEqual([]);
+    expect(overlap(w, circle, [0.5, 0.15])).toEqual([seg0!]);
+    expect(idx.shapeCast(circle, [0.5, -1], [0, 2])).toBeUndefined();
+    expect(idx.raycast([0.5, 1], [0, -1])?.collider).toBe(seg0!);
   });
 
   it('drops recycled chain manifolds cleanly when toggling setSensor with recycleContacts', () => {
@@ -261,7 +264,7 @@ describe('two-sided chain sensor detection on live worlds', () => {
     );
   });
 
-  it('matches Box2D 3.2.0 chain-visitors-0.b2rec initial shared-vertex overlap live across TS, WASM, box2DContactHooks and snapshots', () => {
+  it('matches Box2D 3.2.0 chain-visitors-0.b2rec shared-vertex overlap live across TS, WASM, box2DContactHooks and snapshots', () => {
     const bytes = readFileSync(new URL('./fixtures/chain-visitors-0.b2rec', import.meta.url));
     const rows = readFileSync(new URL('./fixtures/chain-visitors.txt', import.meta.url), 'utf8')
       .trim()
@@ -269,18 +272,26 @@ describe('two-sided chain sensor detection on live worlds', () => {
       .slice(1)
       .map((s) => s.split(' '))
       .filter(([mode, frame]) => mode === '0' && frame === '1');
-    const expectedIds = rows.find(([, , kind]) => kind === 'V')!.slice(4).map(BigInt);
+    const visitorRow = rows.find(([, , kind]) => kind === 'V')!;
+    const sensorId = BigInt(visitorRow[3]!);
+    const expectedIds = visitorRow.slice(4).map(BigInt);
     expect(expectedIds).toHaveLength(2);
 
-    const run = (advance: typeof step, useHooks: boolean) => {
-      const decoded = decodeBoxSnapshot(bytes);
-      const w = decoded.world;
-      const sensorId = rows.find(([, , kind]) => kind === 'V')![3]!;
-      const slots = decoded.shapeSlots!;
-      const sensor = slots.live.get(BigInt(sensorId))!;
-      const expected = expectedIds.map((id) => slots.live.get(id)!).sort((a, b) => a - b);
+    // Frame 2 in chain-visitors-0.b2rec corresponds to sample frame 1 (offset 1).
+    const recorded = replayBoxRecording(bytes, { sensorTiming: 'box' });
+    const frame = 2;
+    const slots = recorded.shapeSlotHistory.get(frame)!;
+    const sensor = slots.live.get(sensorId)!;
+    const expected = expectedIds.map((id) => slots.live.get(id)!).sort((a, b) => a - b);
+    seekFrame(recorded.world, recorded.history, frame);
+    const base = snapshot(recorded.world);
 
-      const saved = snapshot(w);
+    const run = (advance: typeof step, useHooks: boolean) => {
+      const w = createWorld({ dims: 2 });
+      restore(w, base);
+      // Clear replay touching cache so live detection computes overlaps from scratch.
+      w.solver.touching.clear();
+      const fresh = snapshot(w);
       const hooks = useHooks ? box2DContactHooks(w) : undefined;
       advance(w, 1 / 60, hooks);
       const overlaps = getSensorOverlaps(w, sensor).sort((a, b) => a - b);
@@ -288,15 +299,15 @@ describe('two-sided chain sensor detection on live worlds', () => {
       const hash1 = checksum(w);
 
       // Snapshot rollback reproduces bit-identical live state and overlaps.
-      restore(w, saved);
+      restore(w, fresh);
       advance(w, 1 / 60, useHooks ? box2DContactHooks(w) : undefined);
       expect(checksum(w)).toBe(hash1);
-      return { overlaps, queried, expected };
+      return { overlaps, queried };
     };
 
     for (const advance of [step, wasm]) {
       for (const useHooks of [false, true]) {
-        const { overlaps, queried, expected } = run(advance, useHooks);
+        const { overlaps, queried } = run(advance, useHooks);
         expect(overlaps).toEqual(expected);
         expect(queried).toEqual(expected);
       }

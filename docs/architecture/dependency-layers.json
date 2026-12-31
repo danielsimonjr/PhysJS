@@ -6145,6 +6145,18 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./collision/broadphase",
+            "imports": [
+              "colliderAabb"
+            ]
+          },
+          {
+            "file": "./collision/contacts",
+            "imports": [
+              "findContacts"
+            ]
+          },
+          {
             "file": "./collision/pose",
             "imports": [
               "bodyPose",
@@ -6163,7 +6175,8 @@
           {
             "file": "./collision/vector",
             "imports": [
-              "add"
+              "add",
+              "scale"
             ]
           },
           {
@@ -6205,13 +6218,18 @@
           }
         ],
         "exports": [
+          "DebugRenderMode",
           "renderLines"
         ],
         "interfaces": [
+          "DebugRenderOptions",
           "DebugRenderBuffers"
         ],
         "functions": [
           "renderLines"
+        ],
+        "constants": [
+          "DebugRenderMode"
         ]
       },
       "functions/src/diagnostics.ts": {
@@ -6304,23 +6322,18 @@
             "file": "./debug-render",
             "imports": [
               "renderLines",
-              "DebugRenderBuffers"
+              "DebugRenderBuffers",
+              "DebugRenderOptions"
             ]
-          },
-          {
-            "file": "./collision/query-filter",
-            "imports": [
-              "QueryFilter"
-            ],
-            "typeOnly": true
           },
           {
             "file": "./debug-render",
             "imports": [
-              "DebugRenderBuffers"
+              "DebugRenderMode",
+              "DebugRenderBuffers",
+              "DebugRenderOptions"
             ],
-            "reExport": true,
-            "typeOnly": true
+            "reExport": true
           }
         ],
         "workspaceDependencies": [
@@ -6341,7 +6354,9 @@
           }
         ],
         "exports": [
+          "DebugRenderMode",
           "DebugRenderBuffers",
+          "DebugRenderOptions",
           "createRecording",
           "recordFrame",
           "recordStep",
@@ -6353,7 +6368,9 @@
           "debugRender"
         ],
         "reExported": [
-          "DebugRenderBuffers"
+          "DebugRenderMode",
+          "DebugRenderBuffers",
+          "DebugRenderOptions"
         ],
         "interfaces": [
           "RecordedFrame",
@@ -7155,8 +7172,10 @@
               "setCollisionGroups",
               "setSolverGroups",
               "addCollider",
+              "applyMassFromShapes",
               "getCollider",
-              "removeCollider"
+              "removeCollider",
+              "MassUpdateOptions"
             ],
             "reExport": true
           },
@@ -7177,6 +7196,8 @@
               "getJointCoordinate",
               "getJointAxisCoordinate",
               "getUniversalJointState",
+              "isJointEnabled",
+              "setJointEnabled",
               "setJointCollideConnected",
               "setJointLockedAxes",
               "setJointAxisMotor",
@@ -8339,8 +8360,10 @@
           "setCollisionGroups",
           "setSolverGroups",
           "addCollider",
+          "applyMassFromShapes",
           "getCollider",
           "removeCollider",
+          "MassUpdateOptions",
           "setMoverDrive",
           "setPogoSpring",
           "getPogoState",
@@ -8355,6 +8378,8 @@
           "getJointCoordinate",
           "getJointAxisCoordinate",
           "getUniversalJointState",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -8758,8 +8783,10 @@
           "setCollisionGroups",
           "setSolverGroups",
           "addCollider",
+          "applyMassFromShapes",
           "getCollider",
           "removeCollider",
+          "MassUpdateOptions",
           "setMoverDrive",
           "setPogoSpring",
           "getPogoState",
@@ -8774,6 +8801,8 @@
           "getJointCoordinate",
           "getJointAxisCoordinate",
           "getUniversalJointState",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -18309,7 +18338,9 @@
           {
             "file": "./pose",
             "imports": [
+              "bodyPose",
               "colliderPose",
+              "composeColliderPose",
               "directionToLocal",
               "directionToWorld",
               "makePose"
@@ -18468,6 +18499,7 @@
           "visitRayHits",
           "overlap",
           "visitOverlaps",
+          "overlapBody",
           "characterContacts",
           "characterContactPatches",
           "collideMover",
@@ -18495,6 +18527,7 @@
           "RayCastHit",
           "CastVisit",
           "OverlapVisit",
+          "BodyOverlapOptions",
           "MoverOptions",
           "MoverPlane",
           "PointProjection",
@@ -18512,6 +18545,7 @@
           "visitRayHits",
           "overlap",
           "visitOverlaps",
+          "overlapBody",
           "characterContacts",
           "characterContactPatches",
           "collideMover",
@@ -18598,6 +18632,7 @@
           {
             "file": "../world/planar",
             "imports": [
+              "PLANAR_VIEWS",
               "readWorldRotation",
               "readWorldVector"
             ]
@@ -18613,6 +18648,8 @@
           {
             "file": "./pose",
             "imports": [
+              "bodyPose",
+              "composeColliderPose",
               "makePose"
             ]
           },
@@ -38782,6 +38819,8 @@
               "moverDrive",
               "specialControls",
               "vectorDrive",
+              "checkedSpringModel",
+              "checkedSpringJointSettings",
               "checkedSpringSettings",
               "JointSpring",
               "MotorDrive",
@@ -38901,6 +38940,8 @@
           "getJoint",
           "updateHingeAngles",
           "replaceJoint",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -38942,6 +38983,8 @@
           "getJoint",
           "updateHingeAngles",
           "replaceJoint",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -39494,7 +39537,9 @@
           "sphericalLimits",
           "steeringDrive",
           "moverDrive",
+          "checkedSpringModel",
           "springSettings",
+          "checkedSpringJointSettings",
           "checkedSpringSettings",
           "specialControls"
         ],
@@ -39511,7 +39556,9 @@
           "sphericalLimits",
           "steeringDrive",
           "moverDrive",
+          "checkedSpringModel",
           "springSettings",
+          "checkedSpringJointSettings",
           "checkedSpringSettings",
           "specialControls"
         ]
@@ -43690,6 +43737,7 @@
           "setAdditionalMass",
           "getAdditionalMass",
           "recomputeMass",
+          "applyMassFromShapes",
           "setMaterialRules",
           "setSurfaceVelocity",
           "setColliderMaterial",
@@ -43710,6 +43758,7 @@
         ],
         "interfaces": [
           "PrincipalCompound",
+          "MassUpdateOptions",
           "ColliderPoseEdit"
         ],
         "functions": [
@@ -43736,6 +43785,7 @@
           "setAdditionalMass",
           "getAdditionalMass",
           "recomputeMass",
+          "applyMassFromShapes",
           "setMaterialRules",
           "setSurfaceVelocity",
           "setColliderMaterial",
@@ -44519,18 +44569,21 @@
           "getBodyContacts",
           "getColliderContacts",
           "getSensorOverlaps",
+          "getBodySensorOverlaps",
           "querySensorOverlaps"
         ],
         "interfaces": [
           "BodyMoveEvent",
           "RigidStepReport",
-          "ActiveContact"
+          "ActiveContact",
+          "BodySensorOverlap"
         ],
         "functions": [
           "stepWithReports",
           "getBodyContacts",
           "getColliderContacts",
           "getSensorOverlaps",
+          "getBodySensorOverlaps",
           "querySensorOverlaps"
         ]
       },

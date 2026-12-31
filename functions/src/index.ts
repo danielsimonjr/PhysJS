@@ -177,8 +177,10 @@ export {
   setCollisionGroups,
   setSolverGroups,
   addCollider,
+  applyMassFromShapes,
   getCollider,
   removeCollider,
+  type MassUpdateOptions,
 } from './world/colliders';
 export {
   setMoverDrive,
@@ -195,6 +197,8 @@ export {
   getJointCoordinate,
   getJointAxisCoordinate,
   getUniversalJointState,
+  isJointEnabled,
+  setJointEnabled,
   setJointCollideConnected,
   setJointLockedAxes,
   setJointAxisMotor,

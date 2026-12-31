@@ -483,7 +483,7 @@ describe('eccentric and asymmetric nonlinear Wagner warping', () => {
     const ipS = 0.004 + 0.006 + 0.5 * (sy * sy + sz * sz);
     const Ry = 0.0002 - 2 * sy * 0.006;
     const Rz = -0.0001 - 2 * sz * 0.004;
-    const minI4 = (ipS * ipS) / 0.5 + (Ry * Ry) / 0.006 + (Rz * Rz) / 0.004 + (0.00005 ** 2) / 0.0005;
+    const minI4 = (ipS * ipS) / 0.5 + (Ry * Ry) / 0.006 + (Rz * Rz) / 0.004 + 0.00005 ** 2 / 0.0005;
 
     // Below eccentric bound must throw, even though it is well above centered (iy+iz)^2 / area = 0.0002
     expect(() =>

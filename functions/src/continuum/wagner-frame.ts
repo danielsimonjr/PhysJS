@@ -195,14 +195,18 @@ function initialize(options: WagnerFrameOptions) {
     Sz: number;
   }[] = [];
   const elements = options.elements.map(
-    ({ polarFourthMoment, polarThirdMoment, wagnerSectorialMoment, ...beam }: WagnerBeamElement) => {
+    ({
+      polarFourthMoment,
+      polarThirdMoment,
+      wagnerSectorialMoment,
+      ...beam
+    }: WagnerBeamElement) => {
       const I4 = scalar('polarFourthMoment', polarFourthMoment);
       const area = scalar('area', beam.area);
       const young = scalar('young', beam.young);
       const iy = scalar('iy', beam.iy);
       const iz = scalar('iz', beam.iz);
-      const iyz =
-        beam.iyz === undefined ? 0 : scalar('iyz', beam.iyz, 'finite');
+      const iyz = beam.iyz === undefined ? 0 : scalar('iyz', beam.iyz, 'finite');
       const alpha =
         beam.elasticAngle === undefined ? 0 : scalar('elasticAngle', beam.elasticAngle, 'finite');
       const Cw = scalar('warpingConstant', beam.warpingConstant);
@@ -327,10 +331,7 @@ function correction(c: Coefficients, e: number, ky: number, kz: number, kw: numb
   const q = ERz * ky - ERy * kz - ERw * kw;
   return {
     a,
-    energy:
-      0.5 * EA * e ** 3 * (1 + 0.25 * e) +
-      0.5 * (EI * a + q) * k2 +
-      0.125 * EI4 * k2 * k2,
+    energy: 0.5 * EA * e ** 3 * (1 + 0.25 * e) + 0.5 * (EI * a + q) * k2 + 0.125 * EI4 * k2 * k2,
     axial: 0.5 * EA * e * e * (3 + e) + 0.5 * EI * stretch * k2,
     momentY: 0.5 * ERz * k2,
     momentZ: -0.5 * ERy * k2,
@@ -368,7 +369,9 @@ function integrateElement(e: Element, c: Coefficients, u: Float64Array, add?: Sp
   integrate(L, (t, w) => {
     const sAt = shapes(t, L);
     const D = sAt.rate;
-    const B = e.sectorial ? sectorialShapes(e.sectorial, t, D, sAt.curvature).gradient : sAt.curvature;
+    const B = e.sectorial
+      ? sectorialShapes(e.sectorial, t, D, sAt.curvature).gradient
+      : sAt.curvature;
     const k = torsionField(D, u);
     const kw = hasWarpCoupling ? torsionField(B, u) : 0;
     const t0 = 1 - t;
@@ -428,12 +431,7 @@ function integrateElement(e: Element, c: Coefficients, u: Float64Array, add?: Sp
       const gic = gCross![i]!;
       if (!gi0 && !gik && !gic) continue;
       for (let j = 0; j <= i; j++) {
-        const h =
-          w *
-          (ee * gi0 * g0[j]! +
-            kk * gik * gk![j]! +
-            gic * gk![j]! +
-            gik * gCross![j]!);
+        const h = w * (ee * gi0 * g0[j]! + kk * gik * gk![j]! + gic * gk![j]! + gik * gCross![j]!);
         if (h === 0) continue;
         const b = e.dofs[j]!;
         add(a, b, h);

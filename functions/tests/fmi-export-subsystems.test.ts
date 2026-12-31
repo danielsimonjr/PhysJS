@@ -175,6 +175,7 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
           bodyB: 'ram',
           anchorA: [0, 0, 0],
           anchorB: [0, 0, 0],
+          referenceLength: 1,
           options: {
             supply: 12e6,
             tank: 1e5,
@@ -263,7 +264,7 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
             frictionAngle: 0.5,
             shearLength: 0.01,
           },
-          loads: [{ body: 'pad', halfExtents: [0.3, 0.3], offset: [0, -0.05, 0] }],
+          loads: [{ body: 'pad', center: [0, -0.05, 0], width: 0.6, length: 0.6 }],
         },
       ],
     };
@@ -286,7 +287,7 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
     expect(soilSess.real('bed.totalNormalForce')).toBeGreaterThan(0);
     expect(soilSess.real('bed.maxSinkage')).toBeGreaterThan(0);
     expect(soilSess.real('bed.probe.center.sinkage')).toBeGreaterThan(0);
-    expect(soilSess.value('bed.activeCells')).toBeGreaterThan(0);
+    expect(soilSess.read('bed.activeCells')).toBeGreaterThan(0);
     expect(soilSess.real('pad.pos.y')).toBeCloseTo(
       getPosition(directSoil.world, directSoil.bodies.get('pad')!)[1]!,
       11
@@ -343,7 +344,7 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
       'ray.wheel1.engineForce': 800,
       'ray.wheel0.steering': 0.1,
     });
-    expect(raySess.value('ray.wheel0.grounded')).toBe(true);
+    expect(raySess.read('ray.wheel0.grounded')).toBe(true);
     expect(raySess.real('ray.wheel0.suspensionForce')).toBeGreaterThan(0);
 
     // 3. Soft body
@@ -354,36 +355,33 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
       instances: [],
       softBodies: [
         {
-          id: 'rope',
-          options: {
-            particles: [
-              { position: [0, 2, 0], mass: 1 },
-              { position: [0, 1, 0], mass: 1 },
-            ],
-            edges: [{ nodes: [0, 1], compliance: 0 }],
-          },
+          id: 'ball',
+          mesh: { type: 'sphere', center: [0, 1.5, 0], radius: 0.3, subdivisions: 0 },
+          mass: 2,
+          stiffness: 200,
         },
       ],
     };
     const softModel = exportFmi3Scenario(softScenario, {
-      modelIdentifier: 'SoftStrand',
-      ports: [{ name: 'rope', softBody: 'rope' }],
+      modelIdentifier: 'SoftBall',
+      ports: [{ name: 'ball', softBody: 'ball' }],
     });
+    const softUnit = softModel.instantiate();
     const softSess = startFmi3(
       parseFmi3Description(parseSimpleXml(softModel.modelDescriptionXml)),
-      softModel.instantiate()
+      softUnit
     );
     const directSoft = createScenario(softScenario);
     const snapSoft = softSess.snapshot();
     softSess.advance(0.01);
     stepScenarioSoftBodies(directSoft, 0.01, { splitSkins: false, splitClusters: false });
-    expect(softSess.real('rope.com.y')).toBeLessThan(1.5);
-    expect(softSess.real('rope.kineticEnergy')).toBeGreaterThan(0);
-    const softStateAfter = softSess.snapshot();
+    expect(softSess.real('ball.com.y')).toBeLessThan(1.5);
+    expect(softSess.real('ball.kineticEnergy')).toBeGreaterThan(0);
+    const softBytesAfter = softUnit.getFmuState!();
     softSess.restore(snapSoft);
-    expect(softSess.real('rope.com.y')).toBeCloseTo(1.5, 10);
+    expect(softSess.real('ball.com.y')).toBeCloseTo(1.5, 10);
     softSess.advance(0.01);
-    expect(softSess.snapshot().state).toEqual(softStateAfter.state);
+    expect(softUnit.getFmuState!()).toEqual(softBytesAfter);
 
     // 4. SPH fluid coupling
     const fluidScenario: Scenario = {
@@ -393,14 +391,14 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
       instances: [{ id: 'block', asset: 'float', position: [0, 0.25, 0] }],
       fluid: {
         options: {
-          particles: [
-            { position: [-0.05, 0.05, 0] },
-            { position: [0.05, 0.05, 0] },
-            { position: [0, 0.05, 0.05] },
+          positions: [
+            [-0.05, 0.05, 0],
+            [0.05, 0.05, 0],
+            [0, 0.05, 0.05],
           ],
           restDensity: 1000,
           particleMass: 0.1,
-          smoothingLength: 0.2,
+          radius: 0.2,
           stiffness: 20,
           viscosity: 0.01,
           gravity: [0, -9.81, 0],
@@ -409,8 +407,7 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
         boundaries: [
           {
             body: 'block',
-            markers: [[0, -0.1, 0]],
-            mass: 0.1,
+            markers: { type: 'points', points: [[0, -0.1, 0]] },
           },
         ],
       },

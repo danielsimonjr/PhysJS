@@ -1,5 +1,6 @@
 import { snapshotMultibodyScenes, restoreMultibodyScenes } from '../multibody/checkpoint';
 import { stepScenarioReduced } from '../multibody/scenario';
+import { snapshotScenario, restoreScenario } from '../scenario-snapshot';
 import { linkMarkers, type LinkTarget } from './mechanisms';
 import { applyForceAtPoint } from '../dynamics/actions';
 import { applyTorque } from '../dynamics/loads';
@@ -10,6 +11,29 @@ import { step } from '../world/step';
 import type { Fmi3Description, Fmi3Variable } from './description';
 import { fmiBodyFrame, chronoFmiFrameValues, chronoFmiVector, type FmiMarker } from './frames';
 import type { Fmi3Instance } from './instance';
+import {
+  buildSubsystemPlan,
+  FMI3_UNITS,
+  hasSubsystems,
+  isSubsystemPort,
+  requiresNonNegativeClock,
+  sampleSubsystems,
+  stepExportSubsystems,
+  syncSubsystemClocks,
+  validateSubsystemCompatibility,
+  type Fmi3SubsystemPort,
+  type SubsystemPlan,
+} from './export-subsystems';
+export type {
+  Fmi3ControllerPort,
+  Fmi3FluidPort,
+  Fmi3HydraulicPort,
+  Fmi3HydraulicRailPort,
+  Fmi3SoftBodyPort,
+  Fmi3SoilPort,
+  Fmi3SoilProbe,
+  Fmi3SubsystemPort,
+} from './export-subsystems';
 
 /** A named, body-fixed observation frame with an optional applied wrench. */
 export interface Fmi3ExportPort extends FmiMarker {
@@ -26,7 +50,7 @@ export interface Fmi3LinkPort extends FmiMarker, LinkTarget {
 
 export interface Fmi3ExportOptions {
   readonly modelIdentifier: string;
-  readonly ports: readonly (Fmi3ExportPort | Fmi3LinkPort)[];
+  readonly ports: readonly (Fmi3ExportPort | Fmi3LinkPort | Fmi3SubsystemPort)[];
 }
 
 const units = {
@@ -57,15 +81,19 @@ function variable(
 }
 
 /** All names and the token below are formed entirely from validated ASCII identifiers. */
-export function xml(model: Fmi3Description, states?: { start: Float64Array; offset: number }) {
+export function xml(
+  model: Fmi3Description,
+  states?: { start: Float64Array; offset: number },
+  starts?: ReadonlyMap<number, number | boolean>
+) {
   const derivative = states ? states.offset + states.start.length : Infinity;
-  const extra = states
-    ? [
-        ['m/s2', 'm="1" s="-2"'],
-        ['1/s2', 's="-2"'],
-        ['rad', 'rad="1"'],
-      ]
-    : [];
+  const unitNames = new Set<string>(Object.values(units).map(([name]) => name));
+  if (states) {
+    unitNames.add('m/s2');
+    unitNames.add('1/s2');
+    unitNames.add('rad');
+  }
+  for (const v of model.variables) if (v.unit) unitNames.add(v.unit);
 
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -74,25 +102,29 @@ export function xml(model: Fmi3Description, states?: { start: Float64Array; offs
       ? `  <ModelExchange modelIdentifier="${model.modelIdentifier}" canGetAndSetFMUState="true" canSerializeFMUState="true"/>`
       : `  <CoSimulation modelIdentifier="${model.modelIdentifier}" canHandleVariableCommunicationStepSize="true" canGetAndSetFMUState="true" canSerializeFMUState="true"/>`,
     '  <UnitDefinitions>',
-    ...[...Object.values(units), ...extra].map(
-      ([unit, dimensions]) => `    <Unit name="${unit}"><BaseUnit ${dimensions}/></Unit>`
+    ...[...unitNames].map(
+      (unit) => `    <Unit name="${unit}"><BaseUnit ${FMI3_UNITS[unit] ?? ''}/></Unit>`
     ),
     '  </UnitDefinitions>',
     '  <ModelVariables>',
   ];
   for (const v of model.variables) {
+    const startVal = starts?.get(v.reference);
+    const defaultStart = v.type === 'Boolean' ? 'false' : '0';
+    const startAttr = startVal !== undefined ? String(startVal) : defaultStart;
     const init =
       states && v.reference >= states.offset
         ? v.reference < derivative
           ? ` initial="exact" start="${states.start[v.reference - states.offset]}"`
           : ` initial="calculated" derivative="${v.reference - states.start.length}"`
         : v.causality === 'input'
-          ? ' start="0"'
+          ? ` start="${startAttr}"`
           : v.causality === 'output'
             ? ' initial="calculated"'
             : '';
+    const unitAttr = v.unit ? ` unit="${v.unit}"` : '';
     lines.push(
-      `    <Float64 name="${v.name}" valueReference="${v.reference}" causality="${v.causality}" unit="${v.unit}" variability="continuous"${init}/>`
+      `    <${v.type} name="${v.name}" valueReference="${v.reference}" causality="${v.causality}"${unitAttr} variability="${v.variability}"${init}/>`
     );
   }
   lines.push('  </ModelVariables>', '  <ModelStructure>');
@@ -112,29 +144,32 @@ export function xml(model: Fmi3Description, states?: { start: Float64Array; offs
   return lines.join('\n');
 }
 
-export function prepareFmi3Export(scenario: Scenario, options: Fmi3ExportOptions) {
+export function prepareFmi3Export(
+  scenario: Scenario,
+  options: Fmi3ExportOptions,
+  allowSubsystems = false
+) {
   const modelIdentifier = options.modelIdentifier;
   const valid = (name: string) => typeof name === 'string' && /^[a-zA-Z_]\w*$/.test(name);
   if (!valid(modelIdentifier) || !options.ports.length)
     throw new TypeError('expected a valid FMI model identifier and at least one port');
   const scene = createScenario(scenario);
-  if (
-    scene.controllers.size ||
-    scene.hydraulics.size ||
-    scene.hydraulicRail ||
-    scene.shellTires.size ||
-    scene.softBodies.size ||
-    scene.softClusters.size ||
-    scene.soils.size ||
-    scene.fluid
-  )
+  const subsystems = hasSubsystems(scene);
+  const rawFramePorts: (Fmi3ExportPort | Fmi3LinkPort)[] = [];
+  const rawSubsystemPorts: Fmi3SubsystemPort[] = [];
+  for (const p of options.ports) {
+    if (isSubsystemPort(p)) rawSubsystemPorts.push(p);
+    else rawFramePorts.push(p);
+  }
+  if (!allowSubsystems && (subsystems || rawSubsystemPorts.length))
     throw new TypeError('FMI export requires a standalone rigid or reduced scenario');
+  if (subsystems) validateSubsystemCompatibility(scene);
   const { world: base } = scene;
   const dims = base.dims,
     names = new Set<string>();
   const variables = [variable('time', 0, 'independent')];
   const links = linkMarkers(scene);
-  const ports = options.ports.map((o) => {
+  const ports = rawFramePorts.map((o) => {
     const { name, loads = false } = o;
     if (!valid(name) || name === 'time' || names.has(name) || typeof loads !== 'boolean')
       throw new TypeError('invalid or repeated FMI port name or load flag');
@@ -168,14 +203,20 @@ export function prepareFmi3Export(scenario: Scenario, options: Fmi3ExportOptions
     }
     return { name, body, target, marker, outputs, force, loads };
   });
+  const subsystemPlan: SubsystemPlan | undefined =
+    subsystems || rawSubsystemPorts.length
+      ? buildSubsystemPlan(scene, rawSubsystemPorts, variables, names, valid)
+      : undefined;
   // Bind state bytes to both the scenario and the exposed names and marker transforms.
   const signature = JSON.stringify([
     modelIdentifier,
     checksum(base),
     ports.map((p) => [p.name, p.target ?? p.body, p.marker.position, p.marker.rotation, p.loads]),
     ...(scene.reduced ? [scene.scenario.reduced] : []),
+    ...(subsystemPlan ? [subsystemPlan.signature] : []),
   ]);
-  const header = new TextEncoder().encode('PhysJS-FMI3-1:' + signature + '\n');
+  const prefix = subsystemPlan ? 'PhysJS-FMI3-2:' : 'PhysJS-FMI3-1:';
+  const header = new TextEncoder().encode(prefix + signature + '\n');
   let tag = 0;
   for (const byte of header) tag = (Math.imul(tag, 31) + byte) >>> 0;
   const description: Fmi3Description = Object.freeze({
@@ -187,43 +228,56 @@ export function prepareFmi3Export(scenario: Scenario, options: Fmi3ExportOptions
     state: true,
     variables: Object.freeze(variables),
   });
-  return { scene, base, dims, variables, ports, description, header };
+  return { scene, base, dims, variables, ports, subsystemPlan, description, header };
 }
 
 /**
- * Compile a rigid or reduced scenario to a reusable FMI 3 co-simulation model.
+ * Compile a rigid, reduced or subsystem (vehicle, hydraulic, soil, fluid, soft-body)
+ * scenario to a reusable FMI 3 co-simulation model.
  * Each instance owns a world and supports serialized rollback between steps.
  */
 export function exportFmi3Scenario(scenario: Scenario, options: Fmi3ExportOptions) {
-  const { scene, base, dims, variables, ports, description, header } = prepareFmi3Export(
-    scenario,
-    options
-  );
+  const { scene, base, dims, variables, ports, subsystemPlan, description, header } =
+    prepareFmi3Export(scenario, options, true);
+  const useScenarioSnapshot = subsystemPlan !== undefined;
+  const nonNegativeClock = requiresNonNegativeClock(scene);
   function fresh(): LoadedScenario {
-    return scene.reduced
+    return useScenarioSnapshot || scene.reduced
       ? createScenario(scene.scenario)
       : { ...scene, world: structuredClone(base) };
   }
   function save(unit: LoadedScenario) {
+    if (useScenarioSnapshot) return snapshotScenario(unit);
     if (!unit.reduced) return snapshot(unit.world);
-    const { mechanisms, ...options } = unit.reduced;
-    return snapshotMultibodyScenes([...mechanisms.values()], options);
+    const { mechanisms, ...opts } = unit.reduced;
+    return snapshotMultibodyScenes([...mechanisms.values()], opts);
   }
   function recover(bytes: ArrayBuffer | Uint8Array) {
+    if (useScenarioSnapshot) return restoreScenario(bytes);
     const trial = fresh();
     if (trial.reduced) {
-      const { mechanisms, ...options } = trial.reduced;
-      restoreMultibodyScenes([...mechanisms.values()], bytes, options);
+      const { mechanisms, ...opts } = trial.reduced;
+      restoreMultibodyScenes([...mechanisms.values()], bytes, opts);
     } else restore(trial.world, bytes);
     return trial;
   }
   function setTime(unit: LoadedScenario, t: number) {
     unit.world.time = t;
     if (unit.reduced) for (const tree of unit.reduced.mechanisms.values()) tree.multibody.time = t;
+    if (useScenarioSnapshot) syncSubsystemClocks(unit, t);
+  }
+  function initialInputs() {
+    const data = new Float64Array(variables.length);
+    if (subsystemPlan) {
+      for (const [ref, start] of subsystemPlan.starts)
+        data[ref] = typeof start === 'boolean' ? (start ? 1 : 0) : start;
+    }
+    return data;
   }
   function instantiate(advance: typeof step = step): Fmi3Instance {
     let unit = fresh(),
-      inputs = new Float64Array(variables.length);
+      inputs = initialInputs();
+    let cachedOutputs = new Float64Array(variables.length);
     const phases = ['new', 'initializing', 'running', 'ended'] as const;
     let phase: (typeof phases)[number] = 'new';
     let sampled: Float64Array | undefined;
@@ -236,8 +290,31 @@ export function exportFmi3Scenario(scenario: Scenario, options: Fmi3ExportOption
     function checkValues(values: Float64Array) {
       if (!values.every(Number.isFinite)) throw new RangeError('non-finite exported FMI value');
     }
-    function sample(state = unit) {
-      const data = inputs.slice();
+    function checkRead(refs: Uint32Array, count: number, expected: Fmi3Variable['type']) {
+      requireActive();
+      if (
+        refs.length !== count ||
+        refs.some((ref) => ref >= variables.length || variables[ref]!.type !== expected)
+      )
+        throw new RangeError('invalid FMI read');
+    }
+    function checkWrite(refs: Uint32Array, length: number, expected: Fmi3Variable['type']) {
+      requireActive();
+      if (
+        length !== refs.length ||
+        refs.some((r) => variables[r]?.causality !== 'input' || variables[r]?.type !== expected) ||
+        new Set(refs).size !== refs.length
+      )
+        throw new RangeError('invalid FMI assignment');
+    }
+    function sample(
+      state = unit,
+      reports?: Parameters<typeof sampleSubsystems>[3],
+      baseOutputs = cachedOutputs
+    ) {
+      const data = baseOutputs.slice();
+      for (let i = 0; i < variables.length; i++)
+        if (variables[i]!.causality === 'input') data[i] = inputs[i]!;
       data[0] = state.world.time;
       const read = linkMarkers(state);
       for (const { name, body, target, marker, outputs } of ports) {
@@ -247,6 +324,7 @@ export function exportFmi3Scenario(scenario: Scenario, options: Fmi3ExportOption
         );
         for (const v of outputs) data[v.reference] = pose[v.name]!;
       }
+      if (subsystemPlan) sampleSubsystems(state, subsystemPlan, data, reports);
       return data;
     }
     return {
@@ -254,7 +332,7 @@ export function exportFmi3Scenario(scenario: Scenario, options: Fmi3ExportOption
         if (
           phase !== 'new' ||
           !Number.isFinite(startTime) ||
-          (scene.reduced && startTime < 0) ||
+          (nonNegativeClock && startTime < 0) ||
           (stopTime !== undefined && !(Number.isFinite(stopTime) && stopTime > startTime)) ||
           (tolerance !== undefined && !(Number.isFinite(tolerance) && tolerance > 0))
         )
@@ -270,23 +348,39 @@ export function exportFmi3Scenario(scenario: Scenario, options: Fmi3ExportOption
         return 'ok';
       },
       getFloat64(refs, count = refs.length) {
-        requireActive();
-        if (refs.length !== count || refs.some((ref) => ref >= variables.length))
-          throw new RangeError('invalid FMI read');
+        checkRead(refs, count, 'Float64');
         const data = (sampled ??= sample());
         return Float64Array.from(refs, (r) => data[r]!);
       },
+      getInt32(refs, count = refs.length) {
+        checkRead(refs, count, 'Int32');
+        const data = (sampled ??= sample());
+        return Int32Array.from(refs, (r) => Math.trunc(data[r]!));
+      },
+      getBoolean(refs, count = refs.length) {
+        checkRead(refs, count, 'Boolean');
+        const data = (sampled ??= sample());
+        return Array.from(refs, (r) => data[r]! !== 0);
+      },
       setFloat64(refs, data) {
-        requireActive();
-        if (
-          data.length !== refs.length ||
-          refs.some((r) => variables[r]?.causality !== 'input') ||
-          new Set(refs).size !== refs.length
-        )
-          throw new RangeError('invalid FMI assignment');
+        checkWrite(refs, data.length, 'Float64');
         checkValues(data);
         sampled = undefined;
         for (let j = 0; j < refs.length; j++) inputs[refs[j]!] = data[j]!;
+        return 'ok';
+      },
+      setInt32(refs, data) {
+        checkWrite(refs, data.length, 'Int32');
+        sampled = undefined;
+        for (let j = 0; j < refs.length; j++) inputs[refs[j]!] = data[j]!;
+        return 'ok';
+      },
+      setBoolean(refs, data) {
+        checkWrite(refs, data.length, 'Boolean');
+        if (data.some((v) => typeof v !== 'boolean'))
+          throw new TypeError('expected boolean FMI values');
+        sampled = undefined;
+        for (let j = 0; j < refs.length; j++) inputs[refs[j]!] = data[j]! ? 1 : 0;
         return 'ok';
       },
       doStep(time, dt) {
@@ -298,9 +392,10 @@ export function exportFmi3Scenario(scenario: Scenario, options: Fmi3ExportOption
           Math.abs(time - unit.world.time) > 8 * Number.EPSILON * Math.max(1, Math.abs(time))
         )
           throw new RangeError('invalid FMI communication point');
-        const trial = unit.reduced
-          ? recover(save(unit))
-          : { ...unit, world: structuredClone(unit.world) };
+        const trial =
+          useScenarioSnapshot || unit.reduced
+            ? recover(save(unit))
+            : { ...unit, world: structuredClone(unit.world) };
         setTime(trial, time);
         const read = linkMarkers(trial),
           efforts = new Map<string, Float64Array>();
@@ -319,19 +414,27 @@ export function exportFmi3Scenario(scenario: Scenario, options: Fmi3ExportOption
             }
             if (torque.some(Boolean)) applyTorque(trial.world, body!, torque);
           }
-        if (trial.reduced)
+        let reports: Parameters<typeof sampleSubsystems>[3];
+        if (subsystemPlan) {
+          reports = stepExportSubsystems(trial, dt, inputs, subsystemPlan, advance, efforts);
+        } else if (trial.reduced)
           stepScenarioReduced(trial, dt, {
             efforts: Object.fromEntries(efforts),
             rigidStepper: advance,
             coupleRigidBodies: true,
           });
         else advance(trial.world, dt);
-        if (trial.world.time !== end || trial.world.steps !== unit.world.steps + 1)
+        if (
+          Math.abs(trial.world.time - end) > 8 * Number.EPSILON * Math.max(1, Math.abs(end)) ||
+          trial.world.steps !== unit.world.steps + 1
+        )
           throw new Error('expected one exported rigid step');
-        sampled = sample(trial);
+        const nextSample = sample(trial, reports, cachedOutputs);
+        cachedOutputs = nextSample;
+        sampled = nextSample;
         unit = trial;
         return {
-          lastSuccessfulTime: end,
+          lastSuccessfulTime: trial.world.time,
           earlyReturn: false,
           eventHandlingNeeded: false,
           terminateSimulation: false,
@@ -339,16 +442,24 @@ export function exportFmi3Scenario(scenario: Scenario, options: Fmi3ExportOption
       },
       getFmuState() {
         const state = new Uint8Array(save(unit));
-        const bytes = new Uint8Array(header.length + 1 + inputs.byteLength + state.length);
+        const extraOutputs = useScenarioSnapshot ? cachedOutputs.byteLength : 0;
+        const bytes = new Uint8Array(
+          header.length + 1 + inputs.byteLength + extraOutputs + state.length
+        );
         bytes.set(header);
         bytes[header.length] = phases.indexOf(phase);
         const view = new DataView(bytes.buffer);
         inputs.forEach((x, i) => view.setFloat64(header.length + 1 + 8 * i, x, true));
-        bytes.set(state, header.length + 1 + inputs.byteLength);
+        if (useScenarioSnapshot) {
+          const outOffset = header.length + 1 + inputs.byteLength;
+          cachedOutputs.forEach((x, i) => view.setFloat64(outOffset + 8 * i, x, true));
+        }
+        bytes.set(state, header.length + 1 + inputs.byteLength + extraOutputs);
         return bytes;
       },
       setFmuState(bytes) {
-        const offset = header.length + 1 + inputs.byteLength;
+        const extraOutputs = useScenarioSnapshot ? cachedOutputs.byteLength : 0;
+        const offset = header.length + 1 + inputs.byteLength + extraOutputs;
         if (bytes.length <= offset || header.some((x, i) => bytes[i] !== x))
           throw new RangeError('incompatible exported FMI state');
         const nextPhase = phases[bytes[header.length]!];
@@ -356,12 +467,25 @@ export function exportFmi3Scenario(scenario: Scenario, options: Fmi3ExportOption
         const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
         const data = inputs.map((_, i) => view.getFloat64(header.length + 1 + 8 * i, true));
         checkValues(data);
+        let restoredOutputs = new Float64Array(variables.length);
+        if (useScenarioSnapshot) {
+          const outOffset = header.length + 1 + inputs.byteLength;
+          restoredOutputs = cachedOutputs.map((_, i) => view.getFloat64(outOffset + 8 * i, true));
+          checkValues(restoredOutputs);
+        }
         const trial = recover(bytes.subarray(offset));
-        sample(trial);
+        const prevInputs = inputs;
+        inputs = data;
+        try {
+          sample(trial, undefined, restoredOutputs);
+        } catch (err) {
+          inputs = prevInputs;
+          throw err;
+        }
         sampled = undefined;
         unit = trial;
+        cachedOutputs = restoredOutputs;
         phase = nextPhase;
-        inputs = data;
         return 'ok';
       },
       terminate() {
@@ -372,11 +496,16 @@ export function exportFmi3Scenario(scenario: Scenario, options: Fmi3ExportOption
       reset() {
         sampled = undefined;
         unit = fresh();
-        inputs.fill(0);
+        inputs = initialInputs();
+        cachedOutputs = new Float64Array(variables.length);
         phase = 'new';
         return 'ok';
       },
     };
   }
-  return { description, modelDescriptionXml: xml(description), instantiate };
+  return {
+    description,
+    modelDescriptionXml: xml(description, undefined, subsystemPlan?.starts),
+    instantiate,
+  };
 }

@@ -1,11 +1,11 @@
 {
-  "totalFiles": 1188,
+  "totalFiles": 1191,
   "byDisposition": {
     "reachable": 480,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 560,
+    "test": 563,
     "tool": 8,
     "config": 5,
     "bench": 0,
@@ -13,7 +13,7 @@
   },
   "byArea": {
     "src": 488,
-    "tests": 560,
+    "tests": 563,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1013
+    "@danielsimonjr/physjs": 1016
   },
   "files": [
     {
@@ -1667,7 +1667,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 872
+      "loc": 928
     },
     {
       "file": "functions/src/collision/query-filter.ts",
@@ -1681,7 +1681,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 337
+      "loc": 371
     },
     {
       "file": "functions/src/collision/recycle.ts",
@@ -3018,14 +3018,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 243
+      "loc": 338
     },
     {
       "file": "functions/src/diagnostics.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 474
+      "loc": 473
     },
     {
       "file": "functions/src/dynamics/actions.ts",
@@ -3361,7 +3361,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 495
+      "loc": 497
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -4236,7 +4236,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1632
+      "loc": 1684
     },
     {
       "file": "functions/src/world/continuous.ts",
@@ -4292,7 +4292,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 185
+      "loc": 221
     },
     {
       "file": "functions/src/world/parallel.ts",
@@ -4762,6 +4762,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 160
+    },
+    {
+      "file": "functions/tests/body-queries.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 120
     },
     {
       "file": "functions/tests/body-solver.test.ts",
@@ -5702,6 +5709,13 @@
       "loc": 409
     },
     {
+      "file": "functions/tests/debug-render-modes.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 108
+    },
+    {
       "file": "functions/tests/debug-render.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -5714,6 +5728,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 450
+    },
+    {
+      "file": "functions/tests/deferred-mass.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 150
     },
     {
       "file": "functions/tests/diagnostics.test.ts",

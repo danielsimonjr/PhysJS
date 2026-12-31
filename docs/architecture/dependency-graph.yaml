@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1188
+  totalFiles: 1191
   totalModules: 5
-  totalExports: 4720
+  totalExports: 4732
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -5014,7 +5014,9 @@ modules:
           typeOnly: false
         - file: functions/src/collision/pose.ts
           imports:
+            - bodyPose
             - colliderPose
+            - composeColliderPose
             - directionToLocal
             - directionToWorld
             - makePose
@@ -5116,6 +5118,8 @@ modules:
         - OverlapVisit
         - overlap
         - visitOverlaps
+        - BodyOverlapOptions
+        - overlapBody
         - MoverOptions
         - MoverPlane
         - characterContacts
@@ -5197,6 +5201,7 @@ modules:
           typeOnly: false
         - file: functions/src/world/planar.ts
           imports:
+            - PLANAR_VIEWS
             - readWorldRotation
             - readWorldVector
           typeOnly: false
@@ -5208,6 +5213,8 @@ modules:
           typeOnly: false
         - file: functions/src/collision/pose.ts
           imports:
+            - bodyPose
+            - composeColliderPose
             - makePose
           typeOnly: false
         - file: functions/src/collision/rigid-sweep.ts
@@ -16002,6 +16009,14 @@ modules:
             - ShapeDescriptor
             - World
           typeOnly: true
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - colliderAabb
+          typeOnly: false
+        - file: functions/src/collision/contacts.ts
+          imports:
+            - findContacts
+          typeOnly: false
         - file: functions/src/collision/pose.ts
           imports:
             - bodyPose
@@ -16017,6 +16032,7 @@ modules:
         - file: functions/src/collision/vector.ts
           imports:
             - add
+            - scale
           typeOnly: false
         - file: functions/src/dynamics/sleep.ts
           imports:
@@ -16037,6 +16053,8 @@ modules:
             - originPose
           typeOnly: false
       exports:
+        - DebugRenderMode
+        - DebugRenderOptions
         - DebugRenderBuffers
         - renderLines
     functions/src/diagnostics.ts:
@@ -16112,17 +16130,18 @@ modules:
           imports:
             - renderLines
             - DebugRenderBuffers
+            - DebugRenderOptions
           typeOnly: false
-        - file: functions/src/collision/query-filter.ts
-          imports:
-            - QueryFilter
-          typeOnly: true
         - file: functions/src/debug-render.ts
           imports:
+            - DebugRenderMode
             - DebugRenderBuffers
-          typeOnly: true
+            - DebugRenderOptions
+          typeOnly: false
       exports:
+        - DebugRenderMode
         - DebugRenderBuffers
+        - DebugRenderOptions
         - RecordedFrame
         - WorldRecording
         - createRecording
@@ -18446,6 +18465,7 @@ modules:
           typeOnly: false
         - file: functions/src/collision/queries.ts
           imports:
+            - BodyOverlapOptions
             - CastOptions
             - CastVisit
             - FeatureProjection
@@ -18472,6 +18492,7 @@ modules:
             - characterContacts
             - collideMover
             - overlap
+            - overlapBody
             - pointQuery
             - projectPoint
             - projectPointAndGetFeature
@@ -18592,8 +18613,10 @@ modules:
             - setCollisionGroups
             - setSolverGroups
             - addCollider
+            - applyMassFromShapes
             - getCollider
             - removeCollider
+            - MassUpdateOptions
           typeOnly: false
         - file: functions/src/joints/joints.ts
           imports:
@@ -18694,8 +18717,10 @@ modules:
           imports:
             - ActiveContact
             - BodyMoveEvent
+            - BodySensorOverlap
             - RigidStepReport
             - getBodyContacts
+            - getBodySensorOverlaps
             - getColliderContacts
             - getSensorOverlaps
             - querySensorOverlaps
@@ -19740,6 +19765,8 @@ modules:
           imports:
             - DebugDrawCallbacks
             - DebugRenderBuffers
+            - DebugRenderMode
+            - DebugRenderOptions
             - DebugVector
             - RecordedFrame
             - WorldRecording
@@ -20759,8 +20786,10 @@ modules:
         - setCollisionGroups
         - setSolverGroups
         - addCollider
+        - applyMassFromShapes
         - getCollider
         - removeCollider
+        - MassUpdateOptions
         - setMoverDrive
         - setPogoSpring
         - getPogoState
@@ -28952,6 +28981,7 @@ modules:
         - groups
         - PrincipalCompound
         - principalCompound
+        - MassUpdateOptions
         - addColliders
         - addCollider
         - removeColliders
@@ -28971,6 +29001,7 @@ modules:
         - setAdditionalMass
         - getAdditionalMass
         - recomputeMass
+        - applyMassFromShapes
         - setMaterialRules
         - setSurfaceVelocity
         - setColliderMaterial
@@ -29469,7 +29500,9 @@ modules:
         - ActiveContact
         - getBodyContacts
         - getColliderContacts
+        - BodySensorOverlap
         - getSensorOverlaps
+        - getBodySensorOverlaps
         - querySensorOverlaps
     functions/src/world/parallel.ts:
       externalDependencies: []
@@ -31641,6 +31674,24 @@ modules:
             - snapshot
             - velocityAtPoint
             - restore
+          typeOnly: false
+      exports: []
+    functions/tests/body-queries.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addColliders
+            - createQueryIndex
+            - createWorld
+            - getBodySensorOverlaps
+            - getPosition
+            - overlapBody
+            - step
           typeOnly: false
       exports: []
     functions/tests/body-solver.test.ts:
@@ -35388,6 +35439,21 @@ modules:
             - SpatialShellElement
           typeOnly: false
       exports: []
+    functions/tests/debug-render-modes.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addJoint
+            - createWorld
+            - debugRender
+            - DebugRenderMode
+          typeOnly: false
+      exports: []
     functions/tests/debug-render.test.ts:
       externalDependencies:
         - bun:test
@@ -35448,6 +35514,28 @@ modules:
             - validateShape
             - ColliderDescriptor
             - ShapeDescriptor
+          typeOnly: false
+      exports: []
+    functions/tests/deferred-mass.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addColliders
+            - applyAngularImpulse
+            - applyMassFromShapes
+            - createWorld
+            - getAngularVelocity
+            - getBodyOriginPose
+            - getMass
+            - getPosition
+            - removeCollider
+            - removeColliders
+            - setDensity
           typeOnly: false
       exports: []
     functions/tests/diagnostics.test.ts:
@@ -47901,11 +47989,11 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1188
-  totalSourceFiles: 1188
+  totalTypeScriptFiles: 1191
+  totalSourceFiles: 1191
   totalModules: 5
-  totalLinesOfCode: 284533
-  totalExports: 4720
+  totalLinesOfCode: 285185
+  totalExports: 4732
   entryRoots: 2
   reachableFiles: 482
   dormantFiles: 6
@@ -47913,7 +48001,7 @@ statistics:
   testOnlyFiles: 0
   runtimeCircularDeps: 1950
   typeOnlyCircularDeps: 1024
-  totalTypeOnlyImports: 795
+  totalTypeOnlyImports: 793
   noImporterFileCount: 6
   unusedExportsCount: 15
   circularDepsTruncated: true
@@ -47922,12 +48010,12 @@ statistics:
   runtimeFilesInCycles: 45
   typeOnlyFilesInCycles: 281
   totalClasses: 33
-  totalInterfaces: 1025
-  totalFunctions: 2135
+  totalInterfaces: 1029
+  totalFunctions: 2138
   totalTypeGuards: 17
   totalEnums: 0
-  totalConstants: 159
-  totalReExports: 1220
+  totalConstants: 160
+  totalReExports: 1224
 reachability:
   roots:
     - core/src/index.ts

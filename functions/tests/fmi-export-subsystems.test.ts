@@ -180,7 +180,7 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
             supply: 12e6,
             tank: 1e5,
           },
-          state: { spool: 0, pressures: [3.3e6, 4.4e6] },
+          state: { spool: 0, pressures: [8e6, 2e6] },
         },
       ],
       hydraulicRail: {
@@ -209,17 +209,20 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
 
     // Initial state reads live pressures and stroke before stepping
     expect(session.real('cyl.stroke')).toBeCloseTo(0, 10);
-    expect(session.real('cyl.pressure.piston')).toBeCloseTo(3.3e6, 5);
+    expect(session.real('cyl.pressure.piston')).toBeCloseTo(8e6, 5);
     expect(session.real('rail.pressure')).toBeCloseTo(1e7, 5);
 
+    let lastDirectForce = 0;
     for (let i = 0; i < 8; i++) {
       session.advance(dt, { 'cyl.command': 0.8, 'rail.command': 0.5 });
-      stepScenarioHydraulics(direct, { cyl: 0.8 }, dt, { railCommand: 0.5 });
+      const rep = stepScenarioHydraulics(direct, { cyl: 0.8 }, dt, { railCommand: 0.5 });
+      lastDirectForce = rep.results.get('cyl')!.force;
     }
 
     const directRamX = getPosition(direct.world, direct.bodies.get('ram')!)[0]!;
     expect(session.real('ram.pos.x')).toBeCloseTo(directRamX, 11);
     expect(session.real('cyl.stroke')).toBeCloseTo(directRamX - 1, 11);
+    expect(session.real('cyl.force')).toBeCloseTo(lastDirectForce, 10);
     expect(session.real('cyl.force')).toBeGreaterThan(0);
     expect(session.real('rail.pressure')).toBeGreaterThan(1e5);
 

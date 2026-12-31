@@ -416,7 +416,16 @@ export function buildSubsystemPlan(
         const brake = addVar(variables, starts, `${name}.brake`, 'input', 'Float64', '1', 0);
         const steering = addVar(variables, starts, `${name}.steering`, 'input', 'Float64', '1', 0);
         const gear = addVar(variables, starts, `${name}.gear`, 'input', 'Int32', null, 1);
-        const autoGear = addVar(variables, starts, `${name}.autoGear`, 'input', 'Boolean', null, true);
+        const supportsAuto = Boolean(v.powertrain || v.shaftDrive);
+        const autoGear = addVar(
+          variables,
+          starts,
+          `${name}.autoGear`,
+          'input',
+          'Boolean',
+          null,
+          supportsAuto
+        );
         const clutch =
           v.powertrain || v.shaftDrive?.options.lockupTorque !== undefined
             ? addVar(
@@ -1137,7 +1146,12 @@ export function stepExportSubsystems(
               },
             }),
           }
-        : { throttle: 0, brake: 0, steering: 0, gear: 'auto' };
+        : {
+            throttle: 0,
+            brake: 0,
+            steering: 0,
+            gear: ctrl.vehicle.powertrain || ctrl.vehicle.shaftDrive ? 'auto' : 1,
+          };
       reports.wheeled.set(id, applyVehicle(trial.world, ctrl.vehicle, input, dt, soil));
     } else if (ctrl.type === 'tracked') {
       const b = trackedById.get(id);

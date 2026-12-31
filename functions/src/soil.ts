@@ -6,12 +6,15 @@ import { PendingLoads } from './dynamics/pending-loads';
 import { getAngularVelocity, getBodyType, getLinearVelocity } from './world/bodies';
 import { sampleSoilGeometry, soilShapes, type SoilColliderFootprint } from './soil-geometry';
 import { checkedShear, wheelPad, type SoilWheel, type SoilContactShear } from './soil-wheel';
-import { checkFlow, transportSoil, type BulldozingOptions } from './soil-flow';
+import { checkFlow, transportSoil, type BulldozingOptions, type MixedCellStage } from './soil-flow';
 import { readValue } from './world/validate';
 import {
   type SoilLayer,
+  type SoilMixingOptions,
   checkLayers,
   checkMaterialIndex,
+  checkMixing,
+  integrateStrata,
   materialMap,
   materialAt,
   columnResponse,
@@ -20,7 +23,7 @@ import {
 } from './soil-layers';
 
 export type { SoilWheel, SoilContactShear } from './soil-wheel';
-export type { SoilLayer } from './soil-layers';
+export type { SoilLayer, SoilMixingOptions } from './soil-layers';
 export type { SoilColliderFootprint } from './soil-geometry';
 export type { BulldozingOptions } from './soil-flow';
 
@@ -62,6 +65,8 @@ export interface SoilOptions extends SoilMaterial {
   readonly layers?: readonly SoilLayer[];
   /** Accumulate material increments, or use the hit material at total depth. Default integrated. */
   readonly layerResponse?: 'integrated' | 'local';
+  /** Optional vertical inter-layer mixing and conservative spoil composition transport. */
+  readonly layerMixing?: SoilMixingOptions;
 }
 
 /** Current state of the deformable terrain. */
@@ -76,6 +81,10 @@ export interface Soil {
   readonly pressure: Float64Array;
   /** One signed X,Z pair of shear displacements per cell. */
   readonly shear: Float64Array;
+  /** Active surface mixed-zone thickness per cell in m (present when layerMixing is enabled). */
+  readonly mixDepth?: Float64Array;
+  /** Row-major per-cell material volume fractions (length count * materials.length, present when layerMixing is enabled). */
+  readonly composition?: Float64Array;
   /** Indices touched by the last footprint batch. */
   readonly active: Set<number>;
   time: number;
@@ -93,6 +102,10 @@ export interface SoilSample {
   rut: number;
   /** Accumulated shear displacement in world axes, m. */
   shear: number[];
+  /** Surface mixed-zone thickness in m (present when layerMixing is enabled). */
+  mixDepth?: number;
+  /** Material volume fractions at the surface (present when layerMixing is enabled). */
+  composition?: number[];
 }
 
 interface Rectangle {
@@ -190,8 +203,10 @@ export function createSoil(input: SoilOptions): Soil {
     'materialIndices',
     'layers',
     'layerResponse',
+    'layerMixing',
   ]);
   const bulldozing = input.bulldozing === undefined ? undefined : checkFlow(input.bulldozing);
+  const layerMixing = input.layerMixing === undefined ? undefined : checkMixing(input.layerMixing);
   const { columns, rows, cellSize, samplesPerAxis = 1 } = input;
   if (!Number.isInteger(samplesPerAxis) || samplesPerAxis < 1 || samplesPerAxis > 8)
     throw new RangeError('expected 1 to 8 soil samples per axis');
@@ -236,21 +251,43 @@ export function createSoil(input: SoilOptions): Soil {
       : Object.freeze(readValue('heights', input.heights, { components: count, rule: 'finite' }));
   const rest = new Float64Array(count).fill(origin[1]!);
   if (heights) for (let i = 0; i < count; i++) rest[i]! += heights[i]!;
+  const options: SoilOptions = Object.freeze({
+    ...input,
+    ...map,
+    ...(layers && { layers }),
+    origin,
+    ...(heights ? { heights } : {}),
+    ...(bulldozing ? { bulldozing } : {}),
+    ...(layerMixing ? { layerMixing } : {}),
+  });
+  let mixDepth: Float64Array | undefined;
+  let composition: Float64Array | undefined;
+  if (layerMixing) {
+    const matCount = materials.length;
+    mixDepth = new Float64Array(count).fill(layerMixing.initialDepth);
+    composition = new Float64Array(count * matCount);
+    for (let k = 0; k < count; k++) {
+      const offset = k * matCount;
+      if (layerMixing.initialDepth > 0) {
+        const vols = integrateStrata(options, k, 0, layerMixing.initialDepth, matCount);
+        for (let m = 0; m < matCount; m++)
+          composition[offset + m] = vols[m]! / layerMixing.initialDepth;
+      } else {
+        const topMat = options.materialIndices?.[k] ?? 0;
+        composition[offset + topMat] = 1;
+      }
+    }
+  }
   return {
-    options: Object.freeze({
-      ...input,
-      ...map,
-      ...(layers && { layers }),
-      origin,
-      ...(heights ? { heights } : {}),
-      ...(bulldozing ? { bulldozing } : {}),
-    }),
+    options,
     materials: Object.freeze(materials),
     rest: finite(rest),
     sinkage: new Float64Array(count),
     rut: new Float64Array(count),
     pressure: new Float64Array(count),
     shear: new Float64Array(2 * count),
+    ...(mixDepth && { mixDepth }),
+    ...(composition && { composition }),
     active: new Set<number>(),
     time: 0,
   };
@@ -294,6 +331,7 @@ export function soilSample(soil: Soil, x: number, z: number): SoilSample | undef
   }
   const dx = gradient(k % columns, columns, 1),
     dz = gradient(Math.floor(k / columns), rows, columns);
+  const matCount = soil.materials.length;
   return {
     materialIndex: materialAt(soil, k, soil.sinkage[k]!),
     height: elevation(soil, k),
@@ -302,7 +340,24 @@ export function soilSample(soil: Soil, x: number, z: number): SoilSample | undef
     sinkage: soil.sinkage[k]!,
     rut: soil.rut[k]!,
     shear: [soil.shear[2 * k]!, 0, soil.shear[2 * k + 1]!],
+    ...(soil.mixDepth && { mixDepth: soil.mixDepth[k]! }),
+    ...(soil.composition && {
+      composition: Array.from(soil.composition.subarray(k * matCount, (k + 1) * matCount)),
+    }),
   };
+}
+
+/** Material volume fractions at `(x, z)` in palette order, or `undefined` outside the grid. */
+export function soilComposition(soil: Soil, x: number, z: number): number[] | undefined {
+  const k = cell(soil, x, z);
+  if (k === undefined) return undefined;
+  const matCount = soil.materials.length;
+  if (soil.composition) {
+    return Array.from(soil.composition.subarray(k * matCount, (k + 1) * matCount));
+  }
+  const out = new Array<number>(matCount).fill(0);
+  out[materialAt(soil, k, soil.sinkage[k]!)] = 1;
+  return out;
 }
 
 /** Palette index at a specified depth or the current deformed surface. */
@@ -739,8 +794,40 @@ function integrate(
     )
       throw new RangeError('Non-finite footprint response');
   }
-  const { bulldozing } = soil.options;
-  const shifted = bulldozing ? transportSoil(soil, updates, bulldozing) : undefined;
+  const { bulldozing, layerMixing } = soil.options;
+  let mixedStage: Map<number, MixedCellStage> | undefined;
+  if (layerMixing && soil.mixDepth && soil.composition) {
+    mixedStage = new Map<number, MixedCellStage>();
+    const matCount = soil.materials.length;
+    const shearFactor = layerMixing.shearMixingFactor ?? 0.5;
+    const maxDepth = layerMixing.maxDepth ?? Infinity;
+    for (const [k, u] of updates) {
+      if (u.pressure <= 0) continue;
+      const hPrev = soil.mixDepth[k]!;
+      const deltaSlip = Math.hypot(
+        u.shearX - soil.shear[2 * k]!,
+        u.shearZ - soil.shear[2 * k + 1]!
+      );
+      const targetDepth = Math.min(maxDepth, Math.max(hPrev, u.sinkage + shearFactor * deltaSlip));
+      const offset = k * matCount;
+      const weights = new Array<number>(matCount);
+      for (let m = 0; m < matCount; m++) weights[m] = soil.composition[offset + m]!;
+      if (targetDepth > hPrev) {
+        const entrained = integrateStrata(soil.options, k, hPrev, targetDepth, matCount);
+        const hAvail = Math.max(0, hPrev - soil.rut[k]!);
+        const dh = targetDepth - hPrev;
+        const total = hAvail + dh;
+        if (total > 0) {
+          for (let m = 0; m < matCount; m++)
+            weights[m] = (hAvail * weights[m]! + entrained[m]!) / total;
+        }
+        mixedStage.set(k, { depth: targetDepth, weights });
+      } else {
+        mixedStage.set(k, { depth: hPrev, weights });
+      }
+    }
+  }
+  const shifted = bulldozing ? transportSoil(soil, updates, bulldozing, mixedStage) : undefined;
   if (!commit) return contacts;
   prepare?.(contacts);
   // Commit only after the entire batch has been validated. Released cells rebound elastically.
@@ -758,6 +845,14 @@ function integrate(
     soil.active.add(k);
   }
   if (shifted) for (const [k, height] of shifted) soil.rest[k] = height;
+  if (mixedStage && soil.mixDepth && soil.composition) {
+    const matCount = soil.materials.length;
+    for (const [k, stage] of mixedStage) {
+      soil.mixDepth[k] = stage.depth;
+      const offset = k * matCount;
+      for (let m = 0; m < matCount; m++) soil.composition[offset + m] = stage.weights[m]!;
+    }
+  }
   soil.time = time;
   return contacts;
 }

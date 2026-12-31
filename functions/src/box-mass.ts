@@ -20,6 +20,8 @@ import type {
 import { BoxInertia } from './box-inertia';
 import { dropBoxProxies } from './dynamics/box-topology';
 import { add, sub } from './collision/vector';
+import { markQueryBodyDirty } from './collision/query-bvh';
+import { packHandle } from './world/handles';
 import { BODY_FIELDS } from '@danielsimonjr/physjs-core';
 import { readWorldValue } from './world/planar';
 import { readValue } from './world/validate';
@@ -134,6 +136,7 @@ export function moveSleepingBody(world: World, slot: number, pose: ReturnType<ty
   const rotation = quaternionNormalize(quat(pose.rotation));
   writeColumn(world.bodies, 'position', slot, pad(pose.position));
   writeColumn(world.bodies, 'rotation', slot, rotation);
+  markQueryBodyDirty(world, packHandle(slot, world.bodies.generation[slot]!));
 }
 
 /** Recover the native Box body origin and rotation for a live or restored world.

@@ -128,27 +128,34 @@ function normalizedRotation(world: World, label: string, input: NumericInput): n
   return q.map((x) => x / mag);
 }
 
-/** Resolve the solver-frame pose of `body`, applying optional hypothetical overrides without mutation. */
+/** Resolve the solver-frame pose of `body` (optionally shifted by `-shift` before applying
+ * mass-frame offsets to preserve precision at large world coordinates). */
 export function resolveBodyPose(
   world: World,
   body: BodyHandle,
   position?: NumericInput,
   rotation?: NumericInput,
-  frame: BodyQueryFrame = 'solver'
+  frame: BodyQueryFrame = 'solver',
+  shift?: Vec
 ): Pose {
   requireSlot(world.bodies, body);
   if (frame !== 'solver' && frame !== 'origin')
     throw new RangeError('body frame must be solver or origin');
-  if (position === undefined && rotation === undefined) return bodyPose(world, body);
+  const subtract = (p: Vec) => (shift ? sub(p, shift) : p);
+  if (position === undefined && rotation === undefined) {
+    const current = bodyPose(world, body);
+    return shift ? makePose(sub(current.position, shift), current.rotation) : current;
+  }
   if (frame === 'origin') {
     const orig = originPose(world, body);
     const pos =
       position === undefined ? orig.position : readWorldVector(world, 'position', position);
     const rot =
       rotation === undefined ? orig.rotation : normalizedRotation(world, 'rotation', rotation);
+    const basePos = subtract(pos);
     const massFrame = world.bodies.massFrames?.get(body);
-    if (!massFrame) return makePose(pos, rot);
-    const worldPos = add(pos, quaternionRotate([...rot], [...massFrame.position]));
+    if (!massFrame) return makePose(basePos, rot);
+    const worldPos = add(basePos, quaternionRotate([...rot], [...massFrame.position]));
     if (!worldPos.every(Number.isFinite))
       throw new RangeError('body query transform out of range');
     const worldRot = quaternionNormalize(quaternionMultiply([...rot], [...massFrame.rotation]));
@@ -159,7 +166,7 @@ export function resolveBodyPose(
     position === undefined ? current.position : readWorldVector(world, 'position', position);
   const rot =
     rotation === undefined ? current.rotation : normalizedRotation(world, 'rotation', rotation);
-  return makePose(pos, rot);
+  return makePose(subtract(pos), rot);
 }
 
 function bodyEndSolverRotation(
@@ -316,14 +323,14 @@ export function raycastBody(
   });
   const flt = options ?? {};
   const flags = prepareFilter(flt);
-  const parent = resolveBodyPose(
+  const relativeParent = resolveBodyPose(
     world,
     body,
     options?.bodyPosition,
     options?.bodyRotation,
-    options?.bodyFrame
+    options?.bodyFrame,
+    o
   );
-  const relativeParent = makePose(sub(parent.position, o), parent.rotation);
   let best: SceneRayHit | undefined;
   let limit = maxDistance;
   for (const [handle, collider] of ownedTargetColliders(world, body, flt, flags)) {
@@ -385,18 +392,18 @@ export function shapeCastBody(
     slop === undefined ? undefined : { linearSlop: slop, canEncroach: !!options.canEncroach };
   const { tolerance } = COLLISION_DEFAULTS;
   const flags = prepareFilter(options);
-  const parent = resolveBodyPose(
-    world,
-    body,
-    options.bodyPosition,
-    options.bodyRotation,
-    options.bodyFrame
-  );
   const linearOnly =
     !motion.angle && options.tangents === undefined && options.trajectory === undefined;
   const shift = linearOnly ? pose.position : [0, 0, 0];
   const probePose = linearOnly ? makePose([0, 0, 0], pose.rotation) : pose;
-  const targetParent = linearOnly ? makePose(sub(parent.position, shift), parent.rotation) : parent;
+  const targetParent = resolveBodyPose(
+    world,
+    body,
+    options.bodyPosition,
+    options.bodyRotation,
+    options.bodyFrame,
+    linearOnly ? shift : undefined
+  );
 
   let best: ShapeCastHit | undefined;
   let limit = maxFraction;
@@ -554,17 +561,17 @@ export function collideMoverBody(
       ? [...BODY_FIELDS.rotation.initial]
       : readWorldRotation(world, 'rotation', options.rotation);
   const flags = prepareFilter(options);
-  const parent = resolveBodyPose(
+  const relParent = resolveBodyPose(
     world,
     body,
     options.bodyPosition,
     options.bodyRotation,
-    options.bodyFrame
+    options.bodyFrame,
+    o
   );
   if (capacity === 0) return [];
   const { tolerance } = COLLISION_DEFAULTS;
   const relProbe = shapeProxy(local, makePose([0, 0, 0], rot));
-  const relParent = makePose(sub(parent.position, o), parent.rotation);
   const out: MoverPlane[] = [];
   for (const [collider, c] of ownedTargetColliders(world, body, options, flags)) {
     const target = shapeProxy(c.shape, composeColliderPose(relParent, c));

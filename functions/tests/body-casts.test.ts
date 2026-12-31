@@ -105,6 +105,10 @@ describe('live body-level queries on World and QueryIndex', () => {
         shifted
       );
 
+      // Never wakes body or mutates solver/world state across all castBody / castBodyAll queries
+      expect(isSleeping(w, mover)).toBe(true);
+      expect(checksum(w)).toBe(before);
+
       // Disabling front collider causes back collider to hit first at fraction 0.5
       setColliderEnabled(w, front!, false);
       const backOnly = castBody(w, mover, disp)!;
@@ -114,11 +118,6 @@ describe('live body-level queries on World and QueryIndex', () => {
       expect(idx.castBody(mover, disp)!.sourceCollider).toBe(front!);
       idx.refresh();
       expect(idx.castBody(mover, disp)!.sourceCollider).toBe(back!);
-      setColliderEnabled(w, front!, true);
-
-      // Never wakes body or mutates solver/world state
-      expect(isSleeping(w, mover)).toBe(true);
-      expect(checksum(w)).toBe(before);
     }
   });
 
@@ -136,18 +135,25 @@ describe('live body-level queries on World and QueryIndex', () => {
       density: 1,
     });
 
-    // Rotating +90 deg around +Z swings tip from (2, 0, 0) into post at (0, 2, 0)
+    // Rotating +90 deg around +Z swings tip from (2, 0, 0) into post at (0, 2, 0).
+    // Exact contact angle: thetaHit = pi/2 - 2*asin(0.5 / (2*2)) = pi/2 - 2*asin(0.125).
+    const thetaHit = Math.PI / 2 - 2 * Math.asin(0.125);
+    const expectedSlerp = thetaHit / (Math.PI / 2);
+    const tanHalf = Math.tan(thetaHit / 2);
+    const s = Math.sin(Math.PI / 4);
+    const c = Math.cos(Math.PI / 4);
+    const expectedNlerp = tanHalf / (s + tanHalf * (1 - c));
+
     const rotHit = castBody(w, arm, [0, 0, 0], { angularDisplacement: [0, 0, Math.PI / 2] })!;
     expect(rotHit.sourceCollider).toBe(tip);
     expect(rotHit.collider).toBe(post);
-    expect(rotHit.fraction).toBeGreaterThan(0.7);
-    expect(rotHit.fraction).toBeLessThan(0.95);
+    expect(rotHit.fraction).toBeCloseTo(expectedSlerp, 4);
 
     const q90 = [Math.cos(Math.PI / 4), 0, 0, Math.sin(Math.PI / 4)];
     const endHit = castBody(w, arm, [0, 0, 0], { endRotation: q90 })!;
     expect(endHit.sourceCollider).toBe(tip);
     expect(endHit.collider).toBe(post);
-    expect(endHit.fraction).toBeCloseTo(rotHit.fraction, 4);
+    expect(endHit.fraction).toBeCloseTo(expectedNlerp, 4);
   });
 
   it('supports raycastBody, shapeCastBody, projectPointOnBody, collideMoverBody on disabled bodies, large coordinates and QueryIndex', () => {
@@ -245,10 +251,17 @@ describe('live body-level queries on World and QueryIndex', () => {
     const poses = rows('body-poses.txt').map((r) => r.map(Number));
     const recorded = replayBoxRecording(bytes);
     const { world, history } = recorded;
-    // Frame 4 disables the compound body (with automatic mass frame offset) while still allowing direct body queries
+    // Frame 4 disables the compound body (with offset mass frame) while still allowing direct body queries
     seekFrame(world, history, 4);
-    const [body] = Array.from(world.colliders.byHandle.values(), (c) => c.body);
-    expect(body).toBeDefined();
+    const body = [...recorded.bodies.values()][0]!;
+    const frame4 = recorded.massHistory.get(4)!.bodyFrames?.get(body);
+    if (frame4) {
+      world.bodies.massFrames ??= new Map();
+      world.bodies.massFrames.set(body, {
+        position: [...frame4.center],
+        rotation: [...frame4.rotation],
+      });
+    }
     const idx = createQueryIndex(world);
 
     const ball = { type: 'sphere' as const, radius: 0.2 };

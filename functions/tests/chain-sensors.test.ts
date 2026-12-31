@@ -53,6 +53,7 @@ describe('two-sided chain sensor detection on live worlds', () => {
         const probe = addBody(w, { type: 'kinematic-position', position: [1, -0.15] });
         const sensor = addCollider(w, probe, {
           shape: { type: 'circle', radius: 0.25 },
+          density: 1,
           sensor: true,
         });
 
@@ -99,8 +100,7 @@ describe('two-sided chain sensor detection on live worlds', () => {
         step(w, 0.01);
         expect(
           drainEvents(w)
-            .filter((e) => e.type === 'sensorEnd')
-            .map((e) => e.colliderA)
+            .flatMap((e) => (e.type === 'sensorEnd' ? [e.colliderA] : []))
             .sort((a, b) => a - b)
         ).toEqual([seg0!, seg1!]);
         expect(getSensorOverlaps(w, sensor)).toEqual([]);
@@ -121,7 +121,7 @@ describe('two-sided chain sensor detection on live worlds', () => {
         [-1, 1],
         [-1, -1],
       ],
-      { loop: true, sensor: true, cornerPolicy: 'box2d' }
+      { closed: true, sensor: true, cornerPolicy: 'box2d' }
     );
     const segs = getChainSegments(w, loop);
     expect(segs).toHaveLength(4);
@@ -134,8 +134,7 @@ describe('two-sided chain sensor detection on live worlds', () => {
     // Exterior corner (back side of two adjacent segments) triggers both segments.
     const report = stepWithReports(w, 0.01);
     const begun = report.events
-      .filter((e) => e.type === 'sensorBegin')
-      .map((e) => e.colliderA)
+      .flatMap((e) => (e.type === 'sensorBegin' ? [e.colliderA] : []))
       .sort((a, b) => a - b);
     expect(begun).toEqual([segs[0]!, segs[1]!]);
     expect(getBodySensorOverlaps(w, visitor).map((o) => o.sensor)).toEqual([segs[0]!, segs[1]!]);
@@ -172,6 +171,7 @@ describe('two-sided chain sensor detection on live worlds', () => {
     const trig = addBody(w, { type: 'kinematic-position', position: [-1, -0.15] });
     const trigCol = addCollider(w, trig, {
       shape: { type: 'circle', radius: 0.25 },
+      density: 1,
       sensor: true,
     });
 
@@ -251,6 +251,7 @@ describe('two-sided chain sensor detection on live worlds', () => {
     const probe = addBody(w, { type: 'kinematic-position', position: [0, -0.15] });
     const sensor = addCollider(w, probe, {
       shape: { type: 'circle', radius: 0.25 },
+      density: 1,
       sensor: true,
     });
 
@@ -275,10 +276,9 @@ describe('two-sided chain sensor detection on live worlds', () => {
       const decoded = decodeBoxSnapshot(bytes);
       const w = decoded.world;
       const sensorId = rows.find(([, , kind]) => kind === 'V')![3]!;
-      const sensor = decoded.shapeSlots.live.get(BigInt(sensorId))!;
-      const expected = expectedIds
-        .map((id) => decoded.shapeSlots.live.get(id)!)
-        .sort((a, b) => a - b);
+      const slots = decoded.shapeSlots!;
+      const sensor = slots.live.get(BigInt(sensorId))!;
+      const expected = expectedIds.map((id) => slots.live.get(id)!).sort((a, b) => a - b);
 
       const saved = snapshot(w);
       const hooks = useHooks ? box2DContactHooks(w) : undefined;

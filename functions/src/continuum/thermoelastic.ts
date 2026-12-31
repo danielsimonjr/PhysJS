@@ -580,10 +580,7 @@ export function stepThermoelastic(
   let defaultCoupling: 'one-way' | 'two-way' = 'one-way';
   let defaultAbsoluteTemperature: number | readonly number[] | undefined;
 
-  if (
-    sOrModel &&
-    (sOrModel.type === 'thermoelastic' || sOrModel.type === 'sparse-thermoelastic')
-  ) {
+  if (sOrModel && (sOrModel.type === 'thermoelastic' || sOrModel.type === 'sparse-thermoelastic')) {
     if (expansionArg !== undefined)
       throw new RangeError('Unexpected extra arguments for bundled thermoelastic model');
     s = sOrModel.structure;

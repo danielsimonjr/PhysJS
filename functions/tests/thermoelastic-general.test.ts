@@ -167,9 +167,9 @@ describe('generalized thermal conduction (tet10, hex8, hex20, truss)', () => {
     };
 
     for (const create of [createThermal, createSparseThermal]) {
-      expect(() =>
-        create({ nodes: hexNodes, elements: [hexEl], capacityModel: 'lumped' })
-      ).toThrow(/hex20.*consistent/i);
+      expect(() => create({ nodes: hexNodes, elements: [hexEl], capacityModel: 'lumped' })).toThrow(
+        /hex20.*consistent/i
+      );
       for (const capacityModel of [undefined, 'consistent'] as const) {
         const th = create({
           nodes: hexNodes,
@@ -294,9 +294,9 @@ describe('generalized thermal conduction (tet10, hex8, hex20, truss)', () => {
     for (const c of cases) {
       const nodes: ThermalNode[] = c.positions.map((position) => ({ position, temperature: 300 }));
       for (const create of [createThermal, createSparseThermal]) {
-        expect(() =>
-          create({ nodes, elements: [c.element], capacityModel: 'lumped' })
-        ).toThrow(new RegExp(`${c.label}.*consistent`, 'i'));
+        expect(() => create({ nodes, elements: [c.element], capacityModel: 'lumped' })).toThrow(
+          new RegExp(`${c.label}.*consistent`, 'i')
+        );
 
         for (const capacityModel of [undefined, 'consistent'] as const) {
           for (const method of ['backward-euler', 'crank-nicolson'] as const) {

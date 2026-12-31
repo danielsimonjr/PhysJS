@@ -291,9 +291,10 @@ export function stepHydraulicThermal(
 ): { next: HydraulicThermalState; report: HydraulicThermalReport } {
   const power = Math.max(0, scalar('hydraulic heatPower', heatPower, 'finite'));
   const { heatCapacity, ambientTemperature, coolingConductance } = options;
-  const nextTemp =
-    (heatCapacity * state.temperature + dt * (power + coolingConductance * ambientTemperature)) /
+  const deltaT =
+    (dt * (power - coolingConductance * (state.temperature - ambientTemperature))) /
     (heatCapacity + dt * coolingConductance);
+  const nextTemp = state.temperature + deltaT;
   const coolingPower = coolingConductance * (nextTemp - ambientTemperature);
   const temperatureRate = (power - coolingPower) / heatCapacity;
   const generatedHeat = state.generatedHeat + dt * power;

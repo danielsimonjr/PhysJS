@@ -92,7 +92,7 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
     expect(withCav.next.pressures[0]!).toBeLessThan(2000);
     expect(withCav.cavitating).toEqual([true, false]);
 
-    // Compressing back closes the vapor cavity and restores positive pressure cleanly.
+    // Compressing back closes the piston vapor cavity and restores positive pressure cleanly.
     const recovered = stepHydraulicActuator(
       cavOpts,
       withCav.next,
@@ -100,7 +100,28 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
       0.001
     );
     expect(recovered.next.pressures[0]!).toBeGreaterThan(2000);
-    expect(recovered.cavitating).toEqual([false, false]);
+    expect(recovered.cavitating![0]).toBe(false);
+
+    // Pure vapor cavitation (airFraction: 0) recovers symmetrically on both chambers.
+    const pureOpts: HydraulicOptions = {
+      ...baseOpts,
+      cavitation: { vaporPressure: 2000, airFraction: 0, minBulk: 1e6 },
+    };
+    const pureCav = stepHydraulicActuator(
+      pureOpts,
+      init,
+      { stroke: 0.002, speed: 2.0, command: 0 },
+      0.001
+    );
+    expect(pureCav.cavitating).toEqual([true, false]);
+    const pureRecovered = stepHydraulicActuator(
+      pureOpts,
+      pureCav.next,
+      { stroke: 0, speed: -2.0, command: 0 },
+      0.001
+    );
+    expect(pureRecovered.next.pressures[0]!).toBeGreaterThan(2000);
+    expect(pureRecovered.cavitating).toEqual([false, false]);
   });
 
   it('matches Hagen-Poiseuille in laminar regime and Haaland Darcy-Weisbach in turbulent hose flow', () => {

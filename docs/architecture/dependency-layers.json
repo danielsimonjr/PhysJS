@@ -2681,6 +2681,13 @@
               "contactFaces",
               "acceptSurfaceContact"
             ]
+          },
+          {
+            "file": "./collision/triangle-edges",
+            "imports": [
+              "TriangleEdgePass"
+            ],
+            "typeOnly": true
           }
         ],
         "workspaceDependencies": [
@@ -16538,6 +16545,13 @@
             ]
           },
           {
+            "file": "./group-masks",
+            "imports": [
+              "FULL_MASK",
+              "groupsEqual"
+            ]
+          },
+          {
             "file": "./interaction",
             "imports": [
               "acceptsBodyTypes"
@@ -16611,7 +16625,6 @@
               "ColliderHandle",
               "BodyHandle",
               "ColliderRecord",
-              "GroupMask",
               "InteractionGroups",
               "World"
             ]
@@ -16619,8 +16632,8 @@
         ],
         "exports": [
           "aabbOverlap",
-          "treeMask",
           "groupsEqual",
+          "treeMask",
           "groupsMatch",
           "poseAabb",
           "colliderAabb",
@@ -16635,7 +16648,6 @@
         ],
         "functions": [
           "treeMask",
-          "groupsEqual",
           "groupsMatch",
           "poseAabb",
           "colliderAabb",
@@ -16997,6 +17009,13 @@
               "acceptSurfaceContact",
               "resolveSurfaceContact"
             ]
+          },
+          {
+            "file": "./triangle-edges",
+            "imports": [
+              "TriangleEdgePass"
+            ],
+            "typeOnly": true
           },
           {
             "file": "./vector",
@@ -17423,6 +17442,32 @@
         "functions": [
           "gjk",
           "epa"
+        ]
+      },
+      "functions/src/collision/group-masks.ts": {
+        "description": "group-masks module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "GroupMask",
+              "InteractionGroups"
+            ]
+          }
+        ],
+        "exports": [
+          "FULL_MASK",
+          "groupsEqual"
+        ],
+        "functions": [
+          "groupsEqual"
+        ],
+        "constants": [
+          "FULL_MASK"
         ]
       },
       "functions/src/collision/half-space.ts": {
@@ -18492,7 +18537,8 @@
             "file": "./triangle-edges",
             "imports": [
               "acceptTriangleRay",
-              "resolveTriangleContact"
+              "resolveTriangleContact",
+              "TriangleEdgePass"
             ]
           },
           {
@@ -20092,6 +20138,7 @@
               "resolveTriangleContact",
               "triangleFaces",
               "TriangleContactDecision",
+              "TriangleEdgePass",
               "TriangleSurfaceRecord"
             ]
           },
@@ -20378,6 +20425,12 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./group-masks",
+            "imports": [
+              "groupsEqual"
+            ]
+          },
           {
             "file": "./narrowphase",
             "imports": [
@@ -32294,6 +32347,13 @@
             ]
           },
           {
+            "file": "../collision/triangle-edges",
+            "imports": [
+              "TriangleEdgePass"
+            ],
+            "typeOnly": true
+          },
+          {
             "file": "../collision/vector",
             "imports": [
               "add",
@@ -43938,7 +43998,8 @@
           {
             "file": "../collision/triangle-edges",
             "imports": [
-              "invalidateTriangleEdges"
+              "invalidateTriangleEdges",
+              "TriangleEdgePass"
             ]
           },
           {
@@ -44327,6 +44388,13 @@
               "contactFaces",
               "acceptSurfaceContact"
             ]
+          },
+          {
+            "file": "../collision/triangle-edges",
+            "imports": [
+              "TriangleEdgePass"
+            ],
+            "typeOnly": true
           },
           {
             "file": "../collision/skin",
@@ -46687,6 +46755,7 @@
         "functions/src/collision/decomposition.ts",
         "functions/src/collision/dynamic-tree.ts",
         "functions/src/collision/gjk.ts",
+        "functions/src/collision/group-masks.ts",
         "functions/src/collision/half-space.ts",
         "functions/src/collision/hull.ts",
         "functions/src/collision/interaction.ts",

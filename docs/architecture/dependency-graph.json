@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1203,
+    "totalFiles": 1205,
     "totalModules": 5,
-    "totalExports": 4834
+    "totalExports": 4837
   },
   "modules": {
     "src": {
@@ -2362,6 +2362,13 @@
               "acceptSurfaceContact"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/triangle-edges.ts",
+            "imports": [
+              "TriangleEdgePass"
+            ],
+            "typeOnly": true
           }
         ],
         "exports": [
@@ -5783,7 +5790,6 @@
               "ColliderHandle",
               "BodyHandle",
               "ColliderRecord",
-              "GroupMask",
               "InteractionGroups",
               "World"
             ],
@@ -5795,6 +5801,14 @@
               "createDynamicTree",
               "aabbOverlap",
               "DynamicTree"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/group-masks.ts",
+            "imports": [
+              "FULL_MASK",
+              "groupsEqual"
             ],
             "typeOnly": false
           },
@@ -5870,8 +5884,8 @@
         ],
         "exports": [
           "aabbOverlap",
-          "treeMask",
           "groupsEqual",
+          "treeMask",
           "groupsMatch",
           "poseAabb",
           "colliderAabb",
@@ -6216,6 +6230,13 @@
               "resolveSurfaceContact"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/triangle-edges.ts",
+            "imports": [
+              "TriangleEdgePass"
+            ],
+            "typeOnly": true
           },
           {
             "file": "functions/src/collision/vector.ts",
@@ -6573,6 +6594,24 @@
           "GjkSampling",
           "gjk",
           "epa"
+        ]
+      },
+      "functions/src/collision/group-masks.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "GroupMask",
+              "InteractionGroups"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "exports": [
+          "FULL_MASK",
+          "groupsEqual"
         ]
       },
       "functions/src/collision/half-space.ts": {
@@ -7531,7 +7570,8 @@
             "file": "functions/src/collision/triangle-edges.ts",
             "imports": [
               "acceptTriangleRay",
-              "resolveTriangleContact"
+              "resolveTriangleContact",
+              "TriangleEdgePass"
             ],
             "typeOnly": false
           },
@@ -8968,6 +9008,7 @@
               "resolveTriangleContact",
               "triangleFaces",
               "TriangleContactDecision",
+              "TriangleEdgePass",
               "TriangleSurfaceRecord"
             ],
             "typeOnly": false
@@ -9233,6 +9274,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/group-masks.ts",
+            "imports": [
+              "groupsEqual"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/narrowphase.ts",
             "imports": [
               "Proximity"
@@ -9277,6 +9325,7 @@
           "TriangleEdgeData",
           "TriangleSurfaceRecord",
           "TriangleContactDecision",
+          "TriangleEdgePass",
           "invalidateTriangleEdges",
           "triangleFaces",
           "acceptTriangleRay",
@@ -20465,6 +20514,13 @@
               "acceptSurfaceContact"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/triangle-edges.ts",
+            "imports": [
+              "TriangleEdgePass"
+            ],
+            "typeOnly": true
           },
           {
             "file": "functions/src/collision/vector.ts",
@@ -41464,7 +41520,8 @@
           {
             "file": "functions/src/collision/triangle-edges.ts",
             "imports": [
-              "invalidateTriangleEdges"
+              "invalidateTriangleEdges",
+              "TriangleEdgePass"
             ],
             "typeOnly": false
           },
@@ -41824,6 +41881,13 @@
               "acceptSurfaceContact"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/triangle-edges.ts",
+            "imports": [
+              "TriangleEdgePass"
+            ],
+            "typeOnly": true
           },
           {
             "file": "functions/src/collision/skin.ts",
@@ -61151,6 +61215,36 @@
         ],
         "exports": []
       },
+      "functions/tests/triangle-edge-cache-regression.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addColliders",
+              "addHeightfield",
+              "createWorld",
+              "findContacts",
+              "getCollider",
+              "getHeightfieldColliders",
+              "heightfield",
+              "replayBoxCommands",
+              "setCollisionGroups",
+              "setHeightfieldHeights",
+              "setHeightfieldHoles",
+              "BodyHandle",
+              "World"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/triangle-load-chrono.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -66669,19 +66763,19 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1203,
-    "totalSourceFiles": 1203,
+    "totalTypeScriptFiles": 1205,
+    "totalSourceFiles": 1205,
     "totalModules": 5,
-    "totalLinesOfCode": 294373,
-    "totalExports": 4834,
+    "totalLinesOfCode": 294672,
+    "totalExports": 4837,
     "entryRoots": 2,
-    "reachableFiles": 485,
+    "reachableFiles": 486,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
     "runtimeCircularDeps": 4090,
     "typeOnlyCircularDeps": 904,
-    "totalTypeOnlyImports": 793,
+    "totalTypeOnlyImports": 798,
     "noImporterFileCount": 6,
     "unusedExportsCount": 20,
     "circularDepsTruncated": true,
@@ -66694,7 +66788,7 @@
     "totalFunctions": 2191,
     "totalTypeGuards": 20,
     "totalEnums": 0,
-    "totalConstants": 160,
+    "totalConstants": 161,
     "totalReExports": 1249
   },
   "reachability": {
@@ -66702,7 +66796,7 @@
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 485,
+    "reachableCount": 486,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",

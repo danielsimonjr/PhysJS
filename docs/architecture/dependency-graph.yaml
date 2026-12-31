@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1203
+  totalFiles: 1205
   totalModules: 5
-  totalExports: 4834
+  totalExports: 4837
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -1657,6 +1657,10 @@ modules:
             - contactFaces
             - acceptSurfaceContact
           typeOnly: false
+        - file: functions/src/collision/triangle-edges.ts
+          imports:
+            - TriangleEdgePass
+          typeOnly: true
       exports:
         - SweepCallbacks
         - deferredSweeps
@@ -3906,7 +3910,6 @@ modules:
             - ColliderHandle
             - BodyHandle
             - ColliderRecord
-            - GroupMask
             - InteractionGroups
             - World
           typeOnly: false
@@ -3915,6 +3918,11 @@ modules:
             - createDynamicTree
             - aabbOverlap
             - DynamicTree
+          typeOnly: false
+        - file: functions/src/collision/group-masks.ts
+          imports:
+            - FULL_MASK
+            - groupsEqual
           typeOnly: false
         - file: functions/src/collision/interaction.ts
           imports:
@@ -3960,8 +3968,8 @@ modules:
           typeOnly: false
       exports:
         - aabbOverlap
-        - treeMask
         - groupsEqual
+        - treeMask
         - groupsMatch
         - poseAabb
         - colliderAabb
@@ -4202,6 +4210,10 @@ modules:
             - acceptSurfaceContact
             - resolveSurfaceContact
           typeOnly: false
+        - file: functions/src/collision/triangle-edges.ts
+          imports:
+            - TriangleEdgePass
+          typeOnly: true
         - file: functions/src/collision/vector.ts
           imports:
             - neg
@@ -4441,6 +4453,18 @@ modules:
         - GjkSampling
         - gjk
         - epa
+    functions/src/collision/group-masks.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - GroupMask
+            - InteractionGroups
+          typeOnly: true
+      exports:
+        - FULL_MASK
+        - groupsEqual
     functions/src/collision/half-space.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -5099,6 +5123,7 @@ modules:
           imports:
             - acceptTriangleRay
             - resolveTriangleContact
+            - TriangleEdgePass
           typeOnly: false
         - file: functions/src/collision/sweep.ts
           imports:
@@ -6064,6 +6089,7 @@ modules:
             - resolveTriangleContact
             - triangleFaces
             - TriangleContactDecision
+            - TriangleEdgePass
             - TriangleSurfaceRecord
           typeOnly: false
         - file: core/src/index.ts
@@ -6241,6 +6267,10 @@ modules:
             - TriangleShape
             - World
           typeOnly: false
+        - file: functions/src/collision/group-masks.ts
+          imports:
+            - groupsEqual
+          typeOnly: false
         - file: functions/src/collision/narrowphase.ts
           imports:
             - Proximity
@@ -6273,6 +6303,7 @@ modules:
         - TriangleEdgeData
         - TriangleSurfaceRecord
         - TriangleContactDecision
+        - TriangleEdgePass
         - invalidateTriangleEdges
         - triangleFaces
         - acceptTriangleRay
@@ -14034,6 +14065,10 @@ modules:
             - contactFaces
             - acceptSurfaceContact
           typeOnly: false
+        - file: functions/src/collision/triangle-edges.ts
+          imports:
+            - TriangleEdgePass
+          typeOnly: true
         - file: functions/src/collision/vector.ts
           imports:
             - add
@@ -29199,6 +29234,7 @@ modules:
         - file: functions/src/collision/triangle-edges.ts
           imports:
             - invalidateTriangleEdges
+            - TriangleEdgePass
           typeOnly: false
         - file: functions/src/collision/query-bvh.ts
           imports:
@@ -29442,6 +29478,10 @@ modules:
             - contactFaces
             - acceptSurfaceContact
           typeOnly: false
+        - file: functions/src/collision/triangle-edges.ts
+          imports:
+            - TriangleEdgePass
+          typeOnly: true
         - file: functions/src/collision/skin.ts
           imports:
             - contactPadding
@@ -44435,6 +44475,30 @@ modules:
             - TriangleShellOptions
           typeOnly: false
       exports: []
+    functions/tests/triangle-edge-cache-regression.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addColliders
+            - addHeightfield
+            - createWorld
+            - findContacts
+            - getCollider
+            - getHeightfieldColliders
+            - heightfield
+            - replayBoxCommands
+            - setCollisionGroups
+            - setHeightfieldHeights
+            - setHeightfieldHoles
+            - BodyHandle
+            - World
+          typeOnly: false
+      exports: []
     functions/tests/triangle-load-chrono.test.ts:
       externalDependencies:
         - bun:test
@@ -48746,19 +48810,19 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1203
-  totalSourceFiles: 1203
+  totalTypeScriptFiles: 1205
+  totalSourceFiles: 1205
   totalModules: 5
-  totalLinesOfCode: 294373
-  totalExports: 4834
+  totalLinesOfCode: 294672
+  totalExports: 4837
   entryRoots: 2
-  reachableFiles: 485
+  reachableFiles: 486
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
   runtimeCircularDeps: 4090
   typeOnlyCircularDeps: 904
-  totalTypeOnlyImports: 793
+  totalTypeOnlyImports: 798
   noImporterFileCount: 6
   unusedExportsCount: 20
   circularDepsTruncated: true
@@ -48771,13 +48835,13 @@ statistics:
   totalFunctions: 2191
   totalTypeGuards: 20
   totalEnums: 0
-  totalConstants: 160
+  totalConstants: 161
   totalReExports: 1249
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 485
+  reachableCount: 486
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs

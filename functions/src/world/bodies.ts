@@ -28,6 +28,7 @@ import { detachVoxelNeighbors } from './voxels';
 import { refreshBodyCollisions, removeBodyColliders } from './colliders';
 import { markQueryBodyDirty } from '../collision/query-bvh';
 import { packHandle, requireSlot, slotOf } from './handles';
+import { deleteUserData, getUserData, setUserData } from './user-data';
 import { FIELD_NAMES, allocateSlot, readColumn, releaseSlot, writeColumn } from './storage';
 import { isPlanar, PLANAR_VIEWS, readWorldValue } from './planar';
 import { rejectUnknownKeys, requireRecord } from './validate';
@@ -40,6 +41,7 @@ const DESCRIPTOR_KEYS: ReadonlySet<string> = new Set([
   'enabled',
   'massFrame',
   'inertiaTensor',
+  'userData',
   ...DESCRIPTOR_FIELDS,
 ]);
 /** Each derived column with the column it is the reciprocal of. */
@@ -175,7 +177,20 @@ export function addBody(world: World, descriptor: BodyDescriptor): BodyHandle {
     (store.massFrames ??= new Map()).set(h, { position: [0, 0, 0], rotation: [1, 0, 0, 0] });
   if (resolvedTensor?.rawTensor && row.dynamic) setRawInertia(world, h, resolvedTensor.rawTensor);
   if (descriptor.enabled === false) (store.disabled ??= new Map()).set(h, true);
+  if (descriptor.userData !== undefined) setUserData(world, 'bodies', h, descriptor.userData);
   return h;
+}
+
+/** Read the application metadata associated with a live body, or `undefined`. */
+export function getBodyUserData(world: World, body: BodyHandle): unknown {
+  requireSlot(world.bodies, body);
+  return getUserData(world, 'bodies', body);
+}
+
+/** Set or clear (`undefined`) the application metadata associated with a live body. */
+export function setBodyUserData(world: World, body: BodyHandle, value: unknown): void {
+  requireSlot(world.bodies, body);
+  setUserData(world, 'bodies', body, value);
 }
 
 /** Store or clear the raw symmetrized 3x3 inertia tensor for readback. */
@@ -258,6 +273,7 @@ export function removeBody(world: World, handle: BodyHandle): void {
   setRawInertia(world, handle, undefined);
   const loads = world.bodies.persistentLoads;
   if (loads?.delete(handle) && !loads.size) delete world.bodies.persistentLoads;
+  deleteUserData(world, 'bodies', handle);
   world.solver.freshContacts?.delete(handle);
   world.solver.bodyOptions?.delete(handle);
   removeBodyColliders(world, handle);

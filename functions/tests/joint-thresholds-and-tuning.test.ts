@@ -274,7 +274,12 @@ describe('live jointThreshold events across solvers, joint types, lifecycle and 
     const build = () => {
       const w = createWorld({ dims: 3, gravity: [0, -10, 0], solver: { sleeping: false } });
       const ground = addBody(w, { type: 'static', position: [0, 0, 0] });
-      const pend = addBody(w, { type: 'dynamic', mass: 3, position: [1, 0, 0] });
+      const pend = addBody(w, {
+        type: 'dynamic',
+        mass: 3,
+        inertia: [1, 1, 1],
+        position: [1, 0, 0],
+      });
       const j = addJoint(w, {
         type: 'fixed',
         bodyA: ground,

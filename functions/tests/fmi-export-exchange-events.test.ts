@@ -152,6 +152,7 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
               {
                 shape: dims === 2 ? { type: 'circle', radius: R } : { type: 'sphere', radius: R },
                 density: 1,
+                contributesMass: false,
                 friction: 0,
                 restitution,
                 combine: { restitution: 'max' },
@@ -219,7 +220,7 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
         {
           id: 'ball',
           body: { type: 'dynamic', mass: 1, inertia: [0.01] },
-          colliders: [{ shape: { type: 'circle', radius: 0.1 }, density: 1, restitution: 0, friction: 0 }],
+          colliders: [{ shape: { type: 'circle', radius: 0.1 }, density: 1, contributesMass: false, restitution: 0, friction: 0 }],
         },
       ],
       instances: [
@@ -247,14 +248,14 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
           id: 's1',
           body: { type: 'dynamic', mass: 1, inertia: [0.1, 0.1, 0.1] },
           colliders: [
-            { shape: { type: 'sphere', radius: 0.25 }, density: 1, restitution: 1, friction: 0, combine: { restitution: 'max' } },
+            { shape: { type: 'sphere', radius: 0.25 }, density: 1, contributesMass: false, restitution: 1, friction: 0, combine: { restitution: 'max' } },
           ],
         },
         {
           id: 's2',
           body: { type: 'dynamic', mass: 3, inertia: [0.3, 0.3, 0.3] },
           colliders: [
-            { shape: { type: 'sphere', radius: 0.25 }, density: 1, restitution: 1, friction: 0, combine: { restitution: 'max' } },
+            { shape: { type: 'sphere', radius: 0.25 }, density: 1, contributesMass: false, restitution: 1, friction: 0, combine: { restitution: 'max' } },
           ],
         },
       ],
@@ -298,7 +299,7 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
           body: { type: 'dynamic', mass: 1, inertia: [1] },
           axisLocks: { rotation: true },
           colliders: [
-            { shape: { type: 'circle', radius: 0.5 }, density: 1, friction: mu, restitution: 0, combine: { friction: 'average' } },
+            { shape: { type: 'circle', radius: 0.5 }, density: 1, contributesMass: false, friction: mu, restitution: 0, combine: { friction: 'average' } },
           ],
         },
       ],
@@ -347,7 +348,7 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
           id: 'ball',
           body: { type: 'dynamic', mass, inertia: [I, I, I] },
           colliders: [
-            { shape: { type: 'sphere', radius: R }, density: 1, friction: 0.5, restitution: 0, combine: { friction: 'average' } },
+            { shape: { type: 'sphere', radius: R }, density: 1, contributesMass: false, friction: 0.5, restitution: 0, combine: { friction: 'average' } },
           ],
         },
       ],
@@ -529,7 +530,7 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
         {
           id: 'arm',
           body: { type: 'dynamic', mass: 1, inertia: [1] },
-          colliders: [{ shape: { type: 'circle', radius: 0.1 }, density: 1, restitution: 1, friction: 0, combine: { restitution: 'max' } }],
+          colliders: [{ shape: { type: 'circle', radius: 0.1 }, density: 1, contributesMass: false, restitution: 1, friction: 0, combine: { restitution: 'max' } }],
         },
       ],
       instances: [
@@ -544,6 +545,7 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
           bodyB: 'head',
           anchorA: [0, 0.5],
           anchorB: [0, 0.5],
+          collideConnected: true,
         },
       ],
     };
@@ -639,10 +641,16 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
     const endX = s.real('b.pos.x');
     const endY = s.real('b.pos.y');
 
-    // Corrupted discrete mode byte must fail atomically without mutating live state
-    const bad = endState.slice();
-    bad[bad.length - 1] = 250;
-    expect(() => inst.setFmuState!(bad)).toThrow();
+    // Corrupted discrete mode flag byte or non-finite slipDir must fail atomically without mutating live state
+    const badFlag = endState.slice();
+    badFlag[badFlag.length - 25] = 250;
+    expect(() => inst.setFmuState!(badFlag)).toThrow();
+    expect(inst.getFmuState!()).toEqual(endState);
+
+    const badSlip = endState.slice();
+    badSlip[badSlip.length - 1] = 0xff;
+    badSlip[badSlip.length - 2] = 0xff;
+    expect(() => inst.setFmuState!(badSlip)).toThrow();
     expect(inst.getFmuState!()).toEqual(endState);
 
     // Restoring pre-impact snapshot replays bit-identically

@@ -178,7 +178,7 @@ it('refuses unsupported contact models, breakable joints and inconsistent initia
         ...s,
         assets: [{ ...asset, body: { type: 'kinematic-position' } }],
       },
-      options(2)
+      { modelIdentifier: 'Kin2', ports: [{ name: 'rim', body: 'wheel' }] }
     )
   ).toThrow('dynamic or velocity-driven');
   expect(() =>

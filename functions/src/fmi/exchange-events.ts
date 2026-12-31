@@ -1317,9 +1317,10 @@ export function prepareRigidEvents(
           indicatorsOut[pair.frictionIndicator] =
             pair.friction * Math.max(0, res.contactNormalSum[i]!) - ft;
         } else {
-          // Use deepest contact point tangential velocity along locked slip direction
+          // Use deepest contact point tangential velocity along locked slip direction;
+          // offset by +1e-15 so breakaway from exact rest (v_t = 0, a_t > 0) stays strictly positive
           const pt = ev.points[0]!;
-          indicatorsOut[pair.frictionIndicator] = dot(pt.vt, mode.slipDir);
+          indicatorsOut[pair.frictionIndicator] = dot(pt.vt, mode.slipDir) + 1e-15;
         }
       }
     }
@@ -1794,9 +1795,28 @@ export function prepareRigidEvents(
               }
             } else {
               if (pt0.vtSpeed <= VEL_EPS) {
-                // Arrest sliding -> check if sticking holds in next iteration
-                mode.sticking = true;
-                modeChanged = true;
+                // Only arrest back to sticking if sliding does not accelerate forward along slipDir
+                const totalAccel = freeAccel.map((v, k) => v + res.deltaAccel[k]!);
+                const wA = angVel(pair.entryA, x);
+                const wB = angVel(pair.entryB, x);
+                const tBias = sub(
+                  cross(wB, cross(wB, pt0.rSurfB)),
+                  cross(wA, cross(wA, pt0.rSurfA))
+                );
+                const tRow: ConstraintRow = {
+                  a: pair.entryA,
+                  b: pair.entryB,
+                  lin: mode.slipDir,
+                  angA: vec3(cross(pt0.rSurfA, mode.slipDir)),
+                  angB: vec3(cross(pt0.rSurfB, mode.slipDir)),
+                  bias: dot(mode.slipDir, tBias),
+                  kind: 'stick',
+                  group: i,
+                };
+                if (rowAcc(tRow, totalAccel) + tRow.bias <= 1e-12) {
+                  mode.sticking = true;
+                  modeChanged = true;
+                }
               } else if (dot(pt0.vt, mode.slipDir) <= 0) {
                 mode.slipDir = vec3(scale(pt0.vt, 1 / pt0.vtSpeed));
                 modeChanged = true;

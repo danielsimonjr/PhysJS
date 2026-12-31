@@ -7018,7 +7018,8 @@
           {
             "file": "./collision/broadphase",
             "imports": [
-              "colliderAabb"
+              "colliderAabb",
+              "resetBroadphaseTree"
             ],
             "reExport": true
           },
@@ -7116,6 +7117,14 @@
             "imports": [
               "isSleeping",
               "wakeBody"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./world/wake",
+            "imports": [
+              "wakeTouching",
+              "WakeTouchingOptions"
             ],
             "reExport": true
           },
@@ -7476,6 +7485,8 @@
               "setGravity",
               "setDamping",
               "setGravityScale",
+              "getWorldSolverOptions",
+              "setWorldSolverOptions",
               "AxisLocks"
             ],
             "reExport": true
@@ -8283,6 +8294,7 @@
           "PACKAGE_NAME",
           "VERSION",
           "colliderAabb",
+          "resetBroadphaseTree",
           "findContacts",
           "ContactOptions",
           "createContactSimplexCache",
@@ -8310,6 +8322,8 @@
           "LoadAdder",
           "isSleeping",
           "wakeBody",
+          "wakeTouching",
+          "WakeTouchingOptions",
           "addBody",
           "bodyCount",
           "getAngularVelocity",
@@ -8446,6 +8460,8 @@
           "setGravity",
           "setDamping",
           "setGravityScale",
+          "getWorldSolverOptions",
+          "setWorldSolverOptions",
           "AxisLocks",
           "setColliderShape",
           "getColliderPose",
@@ -8691,6 +8707,7 @@
           "WorldOptions",
           "* from ./collision/dynamic-tree",
           "colliderAabb",
+          "resetBroadphaseTree",
           "findContacts",
           "ContactOptions",
           "createContactSimplexCache",
@@ -8720,6 +8737,8 @@
           "LoadAdder",
           "isSleeping",
           "wakeBody",
+          "wakeTouching",
+          "WakeTouchingOptions",
           "addBody",
           "bodyCount",
           "getAngularVelocity",
@@ -8867,6 +8886,8 @@
           "setGravity",
           "setDamping",
           "setGravityScale",
+          "getWorldSolverOptions",
+          "setWorldSolverOptions",
           "AxisLocks",
           "setColliderShape",
           "getColliderPose",
@@ -18461,6 +18482,7 @@
           "visitAabb",
           "projectPointAndGetFeature",
           "projectPoint",
+          "castMover",
           "shapeCast",
           "shapeCastAll",
           "visitShapeHits"
@@ -18485,7 +18507,9 @@
           "FeatureProjection",
           "ShapeHit",
           "ShapeCastHit",
-          "CastOptions"
+          "CastOptions",
+          "MoverCastOptions",
+          "MoverCastResult"
         ],
         "functions": [
           "raycast",
@@ -18502,6 +18526,7 @@
           "visitAabb",
           "projectPointAndGetFeature",
           "projectPoint",
+          "castMover",
           "shapeCast",
           "shapeCastAll",
           "visitShapeHits"
@@ -18607,6 +18632,12 @@
             "imports": [
               "halfSpaceBounds",
               "isHalfSpace"
+            ]
+          },
+          {
+            "file": "./planes",
+            "imports": [
+              "moverSlop"
             ]
           },
           {
@@ -36892,6 +36923,7 @@
             "imports": [
               "packHandle",
               "requireSlot",
+              "slotOf",
               "disabledSlot"
             ]
           },
@@ -43202,6 +43234,12 @@
             ]
           },
           {
+            "file": "../joints/rows",
+            "imports": [
+              "jointLinks"
+            ]
+          },
+          {
             "file": "../dynamics/solver",
             "imports": [
               "normalizedRotation",
@@ -43979,9 +44017,11 @@
           }
         ],
         "exports": [
+          "resolveSolverOptions",
           "createWorld"
         ],
         "functions": [
+          "resolveSolverOptions",
           "createWorld"
         ]
       },
@@ -44264,10 +44304,22 @@
         ]
       },
       "functions/src/world/mobility.ts": {
-        "description": "mobility module",
+        "description": "Update world-level solver, threshold and sleep settings atomically at runtime.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "../collision/broadphase",
+            "imports": [
+              "resetBroadphaseTree"
+            ]
+          },
+          {
+            "file": "./create-world",
+            "imports": [
+              "resolveSolverOptions"
+            ]
+          },
           {
             "file": "./events",
             "imports": [
@@ -44325,10 +44377,13 @@
             "imports": [
               "BODY_TYPES",
               "BODY_FIELDS",
+              "SOLVER_DEFAULTS",
               "BodyHandle",
               "BodyTypeName",
               "NumericInput",
-              "World"
+              "SolverState",
+              "World",
+              "WorldOptions"
             ]
           }
         ],
@@ -44344,6 +44399,8 @@
           "setMassProperties",
           "setDamping",
           "setGravityScale",
+          "getWorldSolverOptions",
+          "setWorldSolverOptions",
           "locksAt"
         ],
         "interfaces": [
@@ -44361,6 +44418,8 @@
           "setMassProperties",
           "setDamping",
           "setGravityScale",
+          "getWorldSolverOptions",
+          "setWorldSolverOptions",
           "locksAt"
         ]
       },
@@ -45157,6 +45216,69 @@
           "separateVoxelStates",
           "removeVoxelGrid",
           "detachVoxelNeighbors"
+        ]
+      },
+      "functions/src/world/wake.ts": {
+        "description": "Waking connected bodies across touching contacts and joints.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/contacts",
+            "imports": [
+              "findContacts"
+            ]
+          },
+          {
+            "file": "../dynamics/sleep",
+            "imports": [
+              "isSleeping",
+              "wakeBody"
+            ]
+          },
+          {
+            "file": "../joints/rows",
+            "imports": [
+              "jointLinks"
+            ]
+          },
+          {
+            "file": "./handles",
+            "imports": [
+              "disabledSlot",
+              "requireSlot",
+              "slotOf"
+            ]
+          },
+          {
+            "file": "./validate",
+            "imports": [
+              "rejectUnknownKeys",
+              "requireRecord"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BODY_TYPES",
+              "SOLVER_DEFAULTS",
+              "BodyHandle",
+              "ContactManifold",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "wakeTouching"
+        ],
+        "interfaces": [
+          "WakeTouchingOptions"
+        ],
+        "functions": [
+          "wakeTouching"
         ]
       }
     }
@@ -46276,7 +46398,8 @@
         "functions/src/world/storage.ts",
         "functions/src/world/targets.ts",
         "functions/src/world/validate.ts",
-        "functions/src/world/voxels.ts"
+        "functions/src/world/voxels.ts",
+        "functions/src/world/wake.ts"
       ]
     }
   ]

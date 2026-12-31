@@ -694,6 +694,59 @@ export interface CastOptions extends QueryFilter {
   readonly slide?: boolean;
 }
 
+/** Options for {@link castMover}. */
+export interface MoverCastOptions extends MoverOptions {
+  /** Linear slop used for conservative encroachment, metres. Defaults to 0.005 m. */
+  readonly linearSlop?: number;
+  /** Whether the mover may encroach within `linearSlop`. Defaults to true in 2D or for rounded/curved 3D movers. */
+  readonly canEncroach?: boolean;
+  /** Maximum fraction in (0, 1] along `translation`. Defaults to 1. */
+  readonly maxFraction?: number;
+}
+
+/** Result of {@link castMover}. On a miss, `fraction` equals `maxFraction` and `hit` is omitted. */
+export interface MoverCastResult {
+  /** Earliest blocking travel fraction in `[0, maxFraction]`. */
+  readonly fraction: number;
+  /** Earliest blocking hit, if any. */
+  readonly hit?: ShapeCastHit;
+}
+
+/**
+ * Cast a finite mover along `translation` with Box2D/Box3D mover slop and
+ * sliding initial-contact semantics. Ignores sensors unless `excludeSensors: false`.
+ * Returns `{ fraction: maxFraction }` when unobstructed.
+ */
+export function castMover(
+  world: World,
+  shape: ShapeDescriptor,
+  origin: NumericInput,
+  translation: NumericInput,
+  options: MoverCastOptions = {}
+): MoverCastResult {
+  validateShape(shape);
+  requireWorldShape(world, shape);
+  if (isHalfSpace(shape)) throw new RangeError('the mover must be a finite shape');
+  const maxFraction = options.maxFraction ?? 1;
+  if (!Number.isFinite(maxFraction) || maxFraction <= 0 || maxFraction > 1)
+    throw new RangeError('maxFraction must lie in (0, 1]');
+  const local = copyShape(shape);
+  const linearSlop = options.linearSlop ?? moverSlop;
+  const canEncroach =
+    options.canEncroach ??
+    (world.dims === 2 ||
+      shapeProxy(local, makePose([0, 0, 0], BODY_FIELDS.rotation.initial)).radius > 0);
+  const castOptions: CastOptions = {
+    ...options,
+    excludeSensors: options.excludeSensors ?? true,
+    linearSlop,
+    canEncroach,
+    slide: true,
+  };
+  const hit = scanShapes(world, local, origin, translation, castOptions, undefined, maxFraction);
+  return hit ? { fraction: hit.fraction, hit } : { fraction: maxFraction };
+}
+
 /** Conservative advancement using the current separating plane as a lower bound on travel. */
 export function shapeCast(
   world: World,
@@ -745,7 +798,8 @@ function scanShapes(
   origin: NumericInput,
   displacement: NumericInput,
   options: CastOptions,
-  emit?: (hit: ShapeCastHit) => number
+  emit?: (hit: ShapeCastHit) => number,
+  maxFraction = 1
 ) {
   checkSkipInitial(options.skipInitial);
   const { motion, box, skin } = castMotion(world, shape, origin, displacement, options);
@@ -755,7 +809,7 @@ function scanShapes(
     slop === undefined ? undefined : { linearSlop: slop, canEncroach: !!options.canEncroach };
   const { tolerance } = COLLISION_DEFAULTS;
   let best: ShapeCastHit | undefined;
-  let limit = 1;
+  let limit = maxFraction;
   const filtered = options.slide ? filteredNeighbours(world, options) : undefined;
   for (const [handle, c] of filtered ?? candidates(world, options)) {
     if (isHalfSpace(local) && isHalfSpace(c.shape))

@@ -462,8 +462,8 @@ export function beginStep(
     if (deferLocks) applyLocks();
     // Box3D applies its frame-wide rotation limit after constraint impulses.
     if (spatial) clampSpin();
-    if (hooks?.maxLinearSpeed !== undefined) {
-      const cap = hooks.maxLinearSpeed;
+    const cap = hooks?.maxLinearSpeed ?? world.solver.options?.maxLinearSpeed;
+    if (cap !== undefined) {
       const v = store.fields.linearVelocity;
       for (const [slot] of integrating(world)) {
         const i = slot * 3;
@@ -515,7 +515,12 @@ export function beginStep(
     finishTargets(world);
     flattenBodies(world);
     updateHingeAngles(world);
-    if (!collision.selected) updateSleep(world, dt, activation?.slots);
+    if (!collision.selected)
+      updateSleep(world, dt, activation?.slots, [
+        ...links,
+        ...jointLinks(world),
+        ...(activation?.links ?? []),
+      ]);
     for (const name of ACCUMULATORS) {
       const width = BODY_FIELDS[name].components;
       if (!store.disabled) store.fields[name].fill(0, 0, store.size * width);

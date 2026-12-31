@@ -191,8 +191,8 @@ describe('two-sided chain sensor detection on live worlds', () => {
       const ends = events.flatMap((e) => (e.type === 'sensorEnd' ? [e] : []));
       expect(begins).toHaveLength(1);
       expect(ends).toHaveLength(1);
-      expect(begins[0]!.colliderA).toBe(segs[0]);
-      expect(ends[0]!.colliderA).toBe(segs[0]);
+      expect(begins[0]!.colliderA).toBe(segs[0]!);
+      expect(ends[0]!.colliderA).toBe(segs[0]!);
     }
   });
 

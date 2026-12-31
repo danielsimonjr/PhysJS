@@ -7,8 +7,7 @@
 import { stepCoupledFluid, type FluidCouplingReport } from '../continuum/fluid-boundary';
 import { setRayVehicleWheel, updateRayVehicle, type RayVehicleContact } from '../dynamics/ray-vehicle';
 import { stepScenarioHydraulics } from '../hydraulic-step';
-import { getHydraulicMotion, type HydraulicResult } from '../hydraulics';
-import type { HydraulicMachineResponse } from '../hydraulic-machine';
+import { getHydraulicMotion } from '../hydraulics';
 import { stepScenarioReduced } from '../multibody/scenario';
 import type { LoadedScenario } from '../scenario';
 import { applyShellTire } from '../shell-tire';
@@ -324,9 +323,9 @@ export interface SubsystemStepReports {
   readonly wheeled: Map<string, VehicleTelemetry>;
   readonly tracked: Map<string, TrackedVehicleTelemetry>;
   readonly ray: Map<string, readonly RayVehicleContact[]>;
-  readonly hydraulics: Map<string, HydraulicResult>;
+  readonly hydraulics: Map<string, { readonly force: number }>;
   readonly rail?: { readonly pressure: number; readonly spool: number };
-  readonly machines: Map<string, HydraulicMachineResponse>;
+  readonly machines: Map<string, { readonly torque: number; readonly terminalSpeed: number }>;
   readonly soils: Map<string, readonly SoilContact[]>;
   readonly fluid?: FluidCouplingReport;
 }

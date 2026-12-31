@@ -17,11 +17,11 @@ A name is listed here when two or more distinct files across the monorepo define
 
 | Category | Count |
 | --- | --: |
-| **TRUE_DUPLICATE** (actionable) | 19 |
+| **TRUE_DUPLICATE** (actionable) | 20 |
 | DISPATCH_VARIANT | 0 |
 | ALIAS_DELEGATION | 0 |
 | ALLOWLISTED | 0 |
-| _Total flagged names_ | 19 |
+| _Total flagged names_ | 20 |
 
 ## Summary — types (interface/type/enum)
 
@@ -57,6 +57,7 @@ A name is listed here when two or more distinct files across the monorepo define
 | `unit` | constant+function | `functions/src/collision/vector.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/continuum/ancf-beam-kinematics.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 | `validateSpatial` | function | `functions/src/continuum/spatial-system.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/dynamics/box-settings.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 | `vector` | constant+function | `functions/src/continuum/common.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/ros2/encoding.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
+| `wakeTouching` | function | `functions/src/box-safety.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/world/wake.ts` (@danielsimonjr/physjs, public, PLAIN) | `functions/src/world/wake.ts` |
 | `weighted` | function | `functions/src/continuum/shell-reference.ts` (@danielsimonjr/physjs, internal, PLAIN)<br>`functions/src/continuum/spline-geometry.ts` (@danielsimonjr/physjs, internal, PLAIN) | `internal-only` |
 
 ### DISPATCH_VARIANT — distinct public typed-dispatch surfaces

@@ -6,6 +6,7 @@ import {
   checksum,
   createWasmStepper,
   createWorld,
+  getAngularVelocity,
   getLinearVelocity,
   getPosition,
   restore,
@@ -13,7 +14,16 @@ import {
   setColliderMaterial,
   snapshot,
   step,
+  type BodyHandle,
+  type ShapeDescriptor,
+  type World,
 } from '../src/index';
+import {
+  cacheResistance,
+  rollingBlock,
+  seedResistance,
+  sweepResistance,
+} from '../src/dynamics/rolling';
 
 describe('Chrono per-collider SMC contact model (Hertz, Hooke, Flores, adhesion, Mindlin)', () => {
   it('converges to exact analytical Hertz static equilibrium overlap and composite E* / R* scaling', () => {
@@ -403,5 +413,160 @@ describe('Chrono per-collider SMC contact model (Hertz, Hooke, Flores, adhesion,
     for (let i = 0; i < 1000; i++) step(world, 1 / 1000);
     expect(getPosition(world, ball)[1]!).toBeGreaterThan(R + 0.02);
     expect(getLinearVelocity(world, ball)[1]!).toBeGreaterThan(0.02);
+  });
+});
+
+describe('angular resistance of SMC contacts in net tension', () => {
+  type Resistance = 'rollingFriction' | 'spinningFriction' | 'rollingResistance';
+  const adhesion = 20;
+  const dt = 0.001;
+  const R = 0.1;
+  const sphere: ShapeDescriptor = { type: 'sphere', radius: R };
+
+  function adhesiveContact(
+    shape: ShapeDescriptor,
+    resistance: Partial<Record<Resistance, number>>,
+    angularVelocity: number[]
+  ) {
+    const world = createWorld({
+      dims: 3,
+      gravity: [0, 0, 0],
+      solver: { contactForceModel: 'hertz', sleeping: false },
+    });
+    const floor = addBody(world, { type: 'static' });
+    // Remove Coulomb friction so that only the tested couple changes the spin.
+    addCollider(world, floor, {
+      shape: { type: 'halfSpace', normal: [0, 1, 0] },
+      density: 1,
+      friction: 0,
+      adhesion,
+    });
+    const body = addBody(world, { type: 'dynamic', position: [0, R - 0.001, 0], angularVelocity });
+    addCollider(world, body, {
+      shape,
+      density: 1,
+      massOverride: 1,
+      youngModulus: 1e6,
+      friction: 0,
+      adhesion,
+      ...resistance,
+    });
+    return { world, body };
+  }
+
+  /** One step under an upward pull. Couples are reported as they act on the body. */
+  function pull(world: World, body: BodyHandle) {
+    const points: { normal: number; load: number; couple: number[] }[] = [];
+    applyForce(world, body, [0, 5, 0]);
+    step(world, dt, {
+      postSolve: ({ contact, normalImpulse, angularImpulse }) => {
+        const sign = contact.bodyB === body ? 1 : -1;
+        points.push({
+          normal: normalImpulse,
+          load: normalImpulse + adhesion * dt,
+          couple: (angularImpulse ?? [0, 0, 0]).map((x) => sign * x),
+        });
+      },
+    });
+    return points;
+  }
+
+  const inertia = 0.4 * R * R;
+  // Resisted part of the initial spin [2, 2, 0], and the couple per unit load in metres.
+  const laws: { name: Resistance; resisted: number[]; length: number }[] = [
+    { name: 'rollingFriction', resisted: [2, 0, 0], length: 0.2 },
+    { name: 'spinningFriction', resisted: [0, 2, 0], length: 0.2 },
+    { name: 'rollingResistance', resisted: [2, 2, 0], length: 0.2 * R },
+  ];
+
+  for (const { name, resisted, length } of laws) {
+    it(`keeps a resting sphere at rest under ${name}`, () => {
+      const { world, body } = adhesiveContact(sphere, { [name]: 0.2 }, [0, 0, 0]);
+      const [point] = pull(world, body);
+      expect(point!.normal).toBeLessThan(0);
+      for (let i = 0; i < 20; i++) pull(world, body);
+      expect(Math.hypot(...getAngularVelocity(world, body))).toBe(0);
+      expect(getPosition(world, body).every(Number.isFinite)).toBe(true);
+    });
+
+    it(`opposes the spin with ${name} bounded by the adhesive contact load`, () => {
+      const initial = [2, 2, 0];
+      const { world, body } = adhesiveContact(sphere, { [name]: 0.2 }, initial);
+      const [point] = pull(world, body);
+      expect(point!.normal).toBeLessThan(0);
+      expect(point!.load).toBeGreaterThan(0);
+      const change = (length * point!.load) / inertia / Math.hypot(...resisted);
+      const spin = getAngularVelocity(world, body);
+      for (let k = 0; k < 3; k++) {
+        expect(spin[k]!).toBeCloseTo(initial[k]! - change * resisted[k]!, 8);
+        expect(point!.couple[k]!).toBeCloseTo(-inertia * change * resisted[k]!, 10);
+      }
+      let speed = Math.hypot(...spin);
+      for (let i = 0; i < 50; i++) {
+        pull(world, body);
+        const next = Math.hypot(...getAngularVelocity(world, body));
+        expect(next).toBeLessThanOrEqual(speed + 1e-12);
+        speed = next;
+      }
+    });
+  }
+
+  it('shares one couple across a manifold in proportion to the adhesive loads', () => {
+    const { world, body } = adhesiveContact(
+      { type: 'box', halfExtents: [R, R, R] },
+      { rollingResistance: 0.2 },
+      [0, 5, 0]
+    );
+    const points = pull(world, body);
+    expect(points).toHaveLength(4);
+    // The rolling radius of a box is one quarter of its smallest half extent.
+    const length = 0.2 * 0.25 * R;
+    for (const { normal, load, couple } of points) {
+      expect(normal).toBeLessThan(0);
+      expect(couple[1]!).toBeLessThan(0);
+      expect(Math.hypot(...couple)).toBeCloseTo(length * load, 10);
+    }
+    const boxInertia = (2 / 3) * R * R;
+    const total = points.reduce((sum, { couple }) => sum + couple[1]!, 0);
+    expect(getAngularVelocity(world, body)[1]!).toBeCloseTo(5 + total / boxInertia, 8);
+  });
+
+  it('seeds, bounds and caches a couple when tensile and compressive impulses cancel', () => {
+    interface Load {
+      impulse: number;
+      adhesionImpulse?: number;
+    }
+    // The net impulses sum to zero. The compressive loads are 2 and 6.
+    const normals: Load[] = [
+      { impulse: -1, adhesionImpulse: 3 },
+      { impulse: 1, adhesionImpulse: 5 },
+    ];
+    const rolling = rollingBlock<Load>(
+      3,
+      0.5,
+      normals,
+      () => ({ impulse: 0 }),
+      (a, b) => (a === b ? 1 : 0)
+    );
+    const [first, last] = normals.map((normal) => ({ normal, resistance: [], rolling }));
+    const twist = rolling.rows[1]!;
+    const apply = (row: Load, delta: number) => {
+      row.impulse += delta;
+    };
+
+    const prior = {
+      position: [0, 0, 0] as const,
+      normal: 0,
+      tangent: [0, 0] as const,
+      angular: { dt, radius: [0, 10, 0] },
+    };
+    seedResistance(first!, prior, dt, apply);
+    expect(twist.impulse).toBeCloseTo(0.5 * 2, 12);
+
+    twist.impulse = 0;
+    sweepResistance(last!, (row) => (row === twist ? -10 : 0), apply);
+    expect(twist.impulse).toBeCloseTo(0.5 * 8, 12);
+    expect(cacheResistance(first!, dt)?.radius?.[1]).toBeCloseTo(1, 12);
+    expect(cacheResistance(last!, dt)?.radius?.[1]).toBeCloseTo(3, 12);
   });
 });

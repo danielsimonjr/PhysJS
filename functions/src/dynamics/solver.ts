@@ -69,6 +69,7 @@ import {
   sweepResistance,
   cacheResistance,
   totalResistance,
+  contactLoad,
   type RollingBlock,
 } from './rolling';
 import {
@@ -154,6 +155,8 @@ export interface Row {
   /** Bounds on the total impulse across all solver sweeps. */
   readonly lower?: number;
   readonly upper?: number;
+  /** Adhesion pull included in an SMC normal row's impulse, N s. */
+  readonly adhesionImpulse?: number;
   impulse: number;
 }
 
@@ -171,7 +174,6 @@ interface PointRows {
   cone?: ConeMetric;
   nsc?: NscBlock;
   smc?: {
-    readonly adhesionImpulse: number;
     readonly kt: number;
     readonly tangentialModel: SmcTangentialModel;
     readonly projShear: readonly [number, number, number];
@@ -968,13 +970,14 @@ export function prepareConstraints(
           const alpha = Math.max(1e-6, u / (1 + u));
           const gn = ev.cn + alpha * dt * ev.sn;
           const softN = gn > 0 ? 1 / (dt * gn) : 0;
-          const lowerN = -ev.adhesionForce * dt;
+          const adhesionImpulse = ev.adhesionForce * dt;
           compliant = {
             ...unilateral,
             mass: unilateral.mass > 0 && gn > 0 ? 1 / (1 / unilateral.mass + softN) : 0,
             softness: softN,
             target: gn > 0 ? (ev.fnElastic - ev.adhesionForce) / gn : 0,
-            lower: lowerN,
+            lower: -adhesionImpulse,
+            adhesionImpulse,
           };
           const projShear: readonly [number, number, number] =
             smcPair.tangentialModel === 'multiStep' && warmSmc?.shear
@@ -989,7 +992,6 @@ export function prepareConstraints(
             }
           }
           smcInfo = {
-            adhesionImpulse: ev.adhesionForce * dt,
             kt: ev.kt,
             tangentialModel: smcPair.tangentialModel,
             projShear,
@@ -1350,7 +1352,7 @@ export function prepareConstraints(
                 dt,
                 p.smc.kt,
                 Math.hypot(p.tangents[0].impulse, p.tangents[1].impulse),
-                p.friction * Math.max(0, p.normal.impulse + p.smc.adhesionImpulse),
+                p.friction * contactLoad(p.normal),
                 p.smc.tangentialModel
               ),
               impactSpeed: p.smc.impactSpeed,
@@ -1444,7 +1446,7 @@ function solveCone(p: PointRows, metric: ConeMetric) {
         relaxation * m * (row.target - rowSpeed(row) - (row.softness ?? 0) * row.impulse);
   const tx = next(x, tangentMass),
     ty = next(y, tangentMass);
-  const adhesion = p.smc?.adhesionImpulse ?? 0;
+  const adhesion = n.adhesionImpulse ?? 0;
   const { normal, shrink } = projectFrictionCone(
     next(n, n.mass) + adhesion,
     Math.hypot(tx, ty),
@@ -1539,8 +1541,7 @@ function solveTangents(p: PointRows) {
 
 /** Keep diagonal sliding inside the Coulomb disk for the current load. */
 function limitTangents(p: PointRows) {
-  const load = Math.max(0, p.normal.impulse + (p.smc?.adhesionImpulse ?? 0));
-  const limit = p.friction * load;
+  const limit = p.friction * contactLoad(p.normal);
   const norm = Math.hypot(p.tangents[0].impulse, p.tangents[1].impulse);
   if (norm > limit) {
     const scale = limit > 0 ? limit / norm : 0;

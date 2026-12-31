@@ -8,7 +8,7 @@ import {
   drainEvents,
   getLinearVelocity,
   getPosition,
-  isAsleep,
+  isSleeping,
   overlap,
   pointQuery,
   queryAabb,
@@ -73,13 +73,13 @@ describe('InteractionGroups 64-bit bigint masks and signed groupIndex', () => {
         collisionGroups: { membership: 0xffffffff, filter: 0xffffffff },
       });
       step(world, 1 / 60);
-      expect(drainEvents(world).filter((e) => e.type === 'collisionStart')).toHaveLength(0);
+      expect(drainEvents(world).filter((e) => e.type === 'contactBegin')).toHaveLength(0);
 
       // Omitted collisionGroups defaults to all 64 bits -> collides with bit 50.
       const allBits = addBody(world, { type: 'static', position: [-0.4, 0] });
       addCollider(world, allBits, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
       step(world, 1 / 60);
-      expect(drainEvents(world).filter((e) => e.type === 'collisionStart')).toHaveLength(1);
+      expect(drainEvents(world).filter((e) => e.type === 'contactBegin')).toHaveLength(1);
     });
 
     it(`enforces positive and negative signed groupIndex overrides (${broadphase})`, () => {
@@ -219,7 +219,7 @@ describe('InteractionGroups 64-bit bigint masks and signed groupIndex', () => {
 
     // Collision event fires (bit 60 matches), but solver impulse is suppressed by groupIndex -9.
     step(world, 1 / 60);
-    expect(drainEvents(world).filter((e) => e.type === 'collisionStart')).toHaveLength(1);
+    expect(drainEvents(world).filter((e) => e.type === 'contactBegin')).toHaveLength(1);
     expect(getLinearVelocity(world, a)[0]!).toBeCloseTo(4, 6);
 
     // Scene queries honor 64-bit masks and groupIndex.
@@ -228,18 +228,22 @@ describe('InteractionGroups 64-bit bigint masks and signed groupIndex', () => {
     expect(raycast(world, [-2, 0, 0], [1, 0, 0], 10, { groups: highMask })?.collider).toBe(ca);
     expect(raycast(world, [-2, 0, 0], [1, 0, 0], 10, { groups: wrongHigh })).toBeUndefined();
     expect(
-      shapeCast(world, { type: 'sphere', radius: 0.1 }, [-2, 0, 0], [1, 0, 0], 10, {
+      shapeCast(world, { type: 'sphere', radius: 0.1 }, [-2, 0, 0], [10, 0, 0], {
         groups: highMask,
       })?.collider
     ).toBe(ca);
-    expect(overlap(world, { type: 'sphere', radius: 0.2 }, [0.8, 0, 0], { groups: highMask })).toContain(cb);
+    expect(
+      overlap(world, { type: 'sphere', radius: 0.2 }, [0.8, 0, 0], undefined, { groups: highMask })
+    ).toContain(cb);
     expect(pointQuery(world, [0.8, 0, 0], { groups: highMask })).toContain(cb);
-    expect(queryAabb(world, { min: [0.5, -1, -1], max: [1.5, 1, 1] }, { groups: wrongHigh })).toEqual(
-      []
-    );
+    expect(queryAabb(world, [0.5, -1, -1], [1.5, 1, 1], { groups: wrongHigh })).toEqual([]);
 
     // Live setCollisionGroups wakes sleeping neighbors across positive groupIndex.
-    const w2 = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { broadphase: 'tree', sleeping: true } });
+    const w2 = createWorld({
+      dims: 3,
+      gravity: [0, 0, 0],
+      solver: { broadphase: 'tree', sleeping: true },
+    });
     const sleeper = addBody(w2, { type: 'dynamic', position: [0, 0, 0] });
     const cs = addCollider(w2, sleeper, {
       shape: { type: 'sphere', radius: 0.5 },
@@ -247,16 +251,16 @@ describe('InteractionGroups 64-bit bigint masks and signed groupIndex', () => {
       collisionGroups: { membership: 0n, filter: 0n, groupIndex: 11 },
     });
     for (let i = 0; i < 60; i++) step(w2, 1 / 60);
-    expect(isAsleep(w2, sleeper)).toBe(true);
+    expect(isSleeping(w2, sleeper)).toBe(true);
     const probe = addBody(w2, { type: 'static', position: [0.5, 0, 0] });
     const cp = addCollider(w2, probe, {
       shape: { type: 'sphere', radius: 0.5 },
       density: 1,
       collisionGroups: { membership: 0n, filter: 0n, groupIndex: 12 },
     });
-    expect(isAsleep(w2, sleeper)).toBe(true);
+    expect(isSleeping(w2, sleeper)).toBe(true);
     setCollisionGroups(w2, cp, { membership: 0n, filter: 0n, groupIndex: 11 });
-    expect(isAsleep(w2, sleeper)).toBe(false);
+    expect(isSleeping(w2, sleeper)).toBe(false);
     setSolverGroups(w2, cs, { membership: 1n << 45n, filter: 1n << 45n });
   });
 

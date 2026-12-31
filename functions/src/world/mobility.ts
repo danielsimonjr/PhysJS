@@ -1,11 +1,16 @@
 import {
   BODY_TYPES,
   BODY_FIELDS,
+  SOLVER_DEFAULTS,
   type BodyHandle,
   type BodyTypeName,
   type NumericInput,
+  type SolverState,
   type World,
+  type WorldOptions,
 } from '@danielsimonjr/physjs-core';
+import { resetBroadphaseTree } from '../collision/broadphase';
+import { resolveSolverOptions } from './create-world';
 import { emit } from './events';
 import { getBodyType, refreshDerived, writeMassProperties } from './bodies';
 import { clearBodyImpulses, recomputeMass } from './colliders';
@@ -196,6 +201,42 @@ export function setGravityScale(world: World, body: BodyHandle, scale: number): 
     BODY_FIELDS.gravityScale
   )[0]!;
   wakeSlot(world, slot);
+}
+
+/** Return a copy of the world's resolved contact solver and sleep settings. */
+export function getWorldSolverOptions(world: World): NonNullable<SolverState['options']> {
+  return {
+    ...(world.solver.options ?? { ...SOLVER_DEFAULTS, warmStart: true, sleeping: true }),
+  };
+}
+
+/**
+ * Update world-level solver, threshold and sleep settings atomically at runtime.
+ * Disabling sleep wakes all sleeping bodies immediately; disabling warm starts
+ * clears the impulse cache.
+ */
+export function setWorldSolverOptions(
+  world: World,
+  patch: Partial<NonNullable<WorldOptions['solver']>>
+): void {
+  const raw: unknown = patch;
+  requireRecord('solver', raw);
+  const current = getWorldSolverOptions(world);
+  const merged = { ...current, ...patch };
+  const next = resolveSolverOptions(merged);
+  Object.assign(world.solver, { options: next });
+  if (next.warmStart === false) world.solver.cache.clear();
+  if (next.sleeping === false) {
+    for (let i = 0; i < world.bodies.size; i++) {
+      if (world.bodies.alive[i] && world.bodies.fields.asleep[i]) wakeSlot(world, i);
+    }
+  }
+  if (next.broadphase !== current.broadphase) {
+    resetBroadphaseTree(world);
+    world.broadphase.order.length = 0;
+  }
+  if (next.recycleContacts === false) delete world.solver.manifolds;
+  if (next.cacheContactSimplices === false) delete world.solver.contactSimplices;
 }
 
 /** Read the active axis restrictions for a body slot. */

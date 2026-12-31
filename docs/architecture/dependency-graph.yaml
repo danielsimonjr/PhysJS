@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1184
+  totalFiles: 1187
   totalModules: 5
-  totalExports: 4707
+  totalExports: 4714
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -5133,6 +5133,9 @@ modules:
         - ShapeHit
         - ShapeCastHit
         - CastOptions
+        - MoverCastOptions
+        - MoverCastResult
+        - castMover
         - shapeCast
         - shapeCastAll
         - visitShapeHits
@@ -5215,6 +5218,10 @@ modules:
           imports:
             - halfSpaceBounds
             - isHalfSpace
+          typeOnly: false
+        - file: functions/src/collision/planes.ts
+          imports:
+            - moverSlop
           typeOnly: false
         - file: functions/src/collision/shape-kernels.ts
           imports:
@@ -16990,6 +16997,7 @@ modules:
           imports:
             - packHandle
             - requireSlot
+            - slotOf
             - disabledSlot
           typeOnly: false
         - file: functions/src/collision/vector.ts
@@ -18417,6 +18425,7 @@ modules:
         - file: functions/src/collision/broadphase.ts
           imports:
             - colliderAabb
+            - resetBroadphaseTree
           typeOnly: false
         - file: functions/src/collision/contacts.ts
           imports:
@@ -18440,6 +18449,8 @@ modules:
             - CastOptions
             - CastVisit
             - FeatureProjection
+            - MoverCastOptions
+            - MoverCastResult
             - MoverOptions
             - MoverPlane
             - OverlapVisit
@@ -18456,6 +18467,7 @@ modules:
             - SurfaceProjection
             - SurfaceRayHit
             - SurfaceRayOptions
+            - castMover
             - characterContactPatches
             - characterContacts
             - collideMover
@@ -18539,6 +18551,11 @@ modules:
             - isSleeping
             - wakeBody
           typeOnly: false
+        - file: functions/src/world/wake.ts
+          imports:
+            - wakeTouching
+            - WakeTouchingOptions
+          typeOnly: false
         - file: functions/src/world/bodies.ts
           imports:
             - addBody
@@ -18594,8 +18611,6 @@ modules:
             - getJointCoordinate
             - getJointAxisCoordinate
             - getUniversalJointState
-            - isJointEnabled
-            - setJointEnabled
             - setJointCollideConnected
             - setJointLockedAxes
             - setJointAxisMotor
@@ -19633,6 +19648,8 @@ modules:
             - setGravity
             - setDamping
             - setGravityScale
+            - getWorldSolverOptions
+            - setWorldSolverOptions
             - AxisLocks
           typeOnly: false
         - file: functions/src/world/colliders.ts
@@ -20682,6 +20699,7 @@ modules:
         - PACKAGE_NAME
         - VERSION
         - colliderAabb
+        - resetBroadphaseTree
         - findContacts
         - ContactOptions
         - createContactSimplexCache
@@ -20709,6 +20727,8 @@ modules:
         - LoadAdder
         - isSleeping
         - wakeBody
+        - wakeTouching
+        - WakeTouchingOptions
         - addBody
         - bodyCount
         - getAngularVelocity
@@ -20753,8 +20773,6 @@ modules:
         - getJointCoordinate
         - getJointAxisCoordinate
         - getUniversalJointState
-        - isJointEnabled
-        - setJointEnabled
         - setJointCollideConnected
         - setJointLockedAxes
         - setJointAxisMotor
@@ -20847,6 +20865,8 @@ modules:
         - setGravity
         - setDamping
         - setGravityScale
+        - getWorldSolverOptions
+        - setWorldSolverOptions
         - AxisLocks
         - setColliderShape
         - getColliderPose
@@ -21334,8 +21354,6 @@ modules:
             - moverDrive
             - specialControls
             - vectorDrive
-            - checkedSpringModel
-            - checkedSpringJointSettings
             - checkedSpringSettings
             - JointSpring
             - MotorDrive
@@ -21408,8 +21426,6 @@ modules:
         - getJoint
         - updateHingeAngles
         - replaceJoint
-        - isJointEnabled
-        - setJointEnabled
         - setJointCollideConnected
         - setJointLockedAxes
         - setJointAxisMotor
@@ -21780,11 +21796,9 @@ modules:
         - sphericalLimits
         - steeringDrive
         - moverDrive
-        - checkedSpringModel
         - JointSpring
         - MotorDrive
         - springSettings
-        - checkedSpringJointSettings
         - checkedSpringSettings
         - specialControls
     functions/src/joints/shaft-engine.ts:
@@ -28661,6 +28675,10 @@ modules:
           imports:
             - updateSleep
           typeOnly: false
+        - file: functions/src/joints/rows.ts
+          imports:
+            - jointLinks
+          typeOnly: false
         - file: functions/src/dynamics/solver.ts
           imports:
             - normalizedRotation
@@ -29137,6 +29155,7 @@ modules:
             - requireRecord
           typeOnly: false
       exports:
+        - resolveSolverOptions
         - createWorld
     functions/src/world/events.ts:
       externalDependencies: []
@@ -29310,10 +29329,21 @@ modules:
           imports:
             - BODY_TYPES
             - BODY_FIELDS
+            - SOLVER_DEFAULTS
             - BodyHandle
             - BodyTypeName
             - NumericInput
+            - SolverState
             - World
+            - WorldOptions
+          typeOnly: false
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - resetBroadphaseTree
+          typeOnly: false
+        - file: functions/src/world/create-world.ts
+          imports:
+            - resolveSolverOptions
           typeOnly: false
         - file: functions/src/world/events.ts
           imports:
@@ -29363,6 +29393,8 @@ modules:
         - setMassProperties
         - setDamping
         - setGravityScale
+        - getWorldSolverOptions
+        - setWorldSolverOptions
         - locksAt
     functions/src/world/observations.ts:
       externalDependencies: []
@@ -29853,6 +29885,45 @@ modules:
         - separateVoxelStates
         - removeVoxelGrid
         - detachVoxelNeighbors
+    functions/src/world/wake.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BODY_TYPES
+            - SOLVER_DEFAULTS
+            - BodyHandle
+            - ContactManifold
+            - World
+          typeOnly: false
+        - file: functions/src/collision/contacts.ts
+          imports:
+            - findContacts
+          typeOnly: false
+        - file: functions/src/dynamics/sleep.ts
+          imports:
+            - isSleeping
+            - wakeBody
+          typeOnly: false
+        - file: functions/src/joints/rows.ts
+          imports:
+            - jointLinks
+          typeOnly: false
+        - file: functions/src/world/handles.ts
+          imports:
+            - disabledSlot
+            - requireSlot
+            - slotOf
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - rejectUnknownKeys
+            - requireRecord
+          typeOnly: false
+      exports:
+        - WakeTouchingOptions
+        - wakeTouching
   tests:
     core/tests/catalog.test.ts:
       externalDependencies:
@@ -34226,6 +34297,25 @@ modules:
             - makeStack
           typeOnly: false
       exports: []
+    functions/tests/cast-mover.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addChain
+            - addCollider
+            - castMover
+            - clipVector
+            - collideMover
+            - createQueryIndex
+            - createWorld
+            - solvePlanes
+            - ShapeDescriptor
+          typeOnly: false
+      exports: []
     functions/tests/cast-visitors.test.ts:
       externalDependencies:
         - bun:test
@@ -37069,6 +37159,36 @@ modules:
             - setSolverGroups
           typeOnly: false
       exports: []
+    functions/tests/island-sleep.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addJoint
+            - applyTorque
+            - box2DContactHooks
+            - box3DContactHooks
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - drainEvents
+            - isSleeping
+            - removeJoint
+            - restore
+            - setBodySolverOptions
+            - setPosition
+            - sleepBody
+            - snapshot
+            - step
+            - wakeTouching
+            - BodyHandle
+            - World
+          typeOnly: false
+      exports: []
     functions/tests/island-substeps.test.ts:
       externalDependencies:
         - bun:test
@@ -37145,34 +37265,6 @@ modules:
             - setSphericalLimits
             - setWheelSteeringLimits
             - setWheelSuspension
-          typeOnly: false
-      exports: []
-    functions/tests/joint-enable-and-spring.test.ts:
-      externalDependencies:
-        - bun:test
-      nodeDependencies: []
-      internalDependencies:
-        - file: functions/src/index.ts
-          imports:
-            - addBody
-            - addCollider
-            - addJoint
-            - checksum
-            - createWasmStepper
-            - createWorld
-            - getJoint
-            - getJointReaction
-            - getLinearVelocity
-            - getPosition
-            - isJointEnabled
-            - isSleeping
-            - restore
-            - setJointEnabled
-            - setJointSpring
-            - sleepBody
-            - snapshot
-            - step
-            - JointHandle
           typeOnly: false
       exports: []
     functions/tests/joint-springs.test.ts:
@@ -45211,6 +45303,33 @@ modules:
             - ShapeDescriptor
           typeOnly: false
       exports: []
+    functions/tests/world-solver-options.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - box2DContactHooks
+            - box3DContactHooks
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - drainEvents
+            - findContacts
+            - getLinearVelocity
+            - getWorldSolverOptions
+            - isSleeping
+            - resetBroadphaseTree
+            - restore
+            - setWorldSolverOptions
+            - sleepBody
+            - snapshot
+            - step
+          typeOnly: false
+      exports: []
     functions/tests/world.test.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -47741,18 +47860,18 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1184
-  totalSourceFiles: 1184
+  totalTypeScriptFiles: 1187
+  totalSourceFiles: 1187
   totalModules: 5
-  totalLinesOfCode: 283491
-  totalExports: 4707
+  totalLinesOfCode: 284065
+  totalExports: 4714
   entryRoots: 2
-  reachableFiles: 481
+  reachableFiles: 482
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
-  runtimeCircularDeps: 1767
-  typeOnlyCircularDeps: 799
+  runtimeCircularDeps: 1950
+  typeOnlyCircularDeps: 1024
   totalTypeOnlyImports: 795
   noImporterFileCount: 6
   unusedExportsCount: 15
@@ -47762,17 +47881,17 @@ statistics:
   runtimeFilesInCycles: 45
   typeOnlyFilesInCycles: 281
   totalClasses: 33
-  totalInterfaces: 1022
-  totalFunctions: 2130
-  totalTypeGuards: 17
+  totalInterfaces: 1025
+  totalFunctions: 2131
+  totalTypeGuards: 16
   totalEnums: 0
   totalConstants: 159
-  totalReExports: 1215
+  totalReExports: 1218
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 481
+  reachableCount: 482
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs
@@ -47784,7 +47903,7 @@ reachability:
   testOnly: []
 warnings:
   - >-
-    find_cycles: simple-cycle enumeration hit its safety cap (found 799 cycles / 2000001 backtracking steps) and stopped
-    early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This
-    repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
+    find_cycles: simple-cycle enumeration hit its safety cap (found 1024 cycles / 2000001 backtracking steps) and
+    stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total.
+    This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
     enumeration became impractical.

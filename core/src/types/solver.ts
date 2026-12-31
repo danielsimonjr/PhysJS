@@ -129,6 +129,10 @@ export interface SolverState {
     readonly broadphase?: 'sweep' | 'tree';
     /** Coulomb disk on total impulse, compression-only friction, or associated cone projection. */
     readonly frictionModel?: 'coulomb' | 'compression' | 'cone';
+    /** Optional world-wide linear speed cap applied after constraint solves, m/s. */
+    readonly maxLinearSpeed?: number;
+    /** Optional default hit-event approach speed threshold, m/s. */
+    readonly hitSpeedThreshold?: number;
     readonly warmStart: boolean;
     readonly sleeping: boolean;
   };

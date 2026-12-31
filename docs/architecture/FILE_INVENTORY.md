@@ -281,9 +281,9 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/collision/prescribed-motion.ts` | @danielsimonjr/physjs | src | reachable | 188 |
 | `functions/src/collision/projection.ts` | @danielsimonjr/physjs | src | reachable | 304 |
 | `functions/src/collision/proxy.ts` | @danielsimonjr/physjs | src | reachable | 113 |
-| `functions/src/collision/queries.ts` | @danielsimonjr/physjs | src | reachable | 818 |
+| `functions/src/collision/queries.ts` | @danielsimonjr/physjs | src | reachable | 872 |
 | `functions/src/collision/query-filter.ts` | @danielsimonjr/physjs | src | reachable | 52 |
-| `functions/src/collision/query-index.ts` | @danielsimonjr/physjs | src | reachable | 328 |
+| `functions/src/collision/query-index.ts` | @danielsimonjr/physjs | src | reachable | 337 |
 | `functions/src/collision/recycle.ts` | @danielsimonjr/physjs | src | reachable | 125 |
 | `functions/src/collision/rigid-sweep.ts` | @danielsimonjr/physjs | src | reachable | 519 |
 | `functions/src/collision/roller-patch.ts` | @danielsimonjr/physjs | src | reachable | 212 |
@@ -822,6 +822,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/box3d-live.test.ts` | @danielsimonjr/physjs | tests | test | 249 |
 | `functions/tests/box3d-solids.test.ts` | @danielsimonjr/physjs | tests | test | 258 |
 | `functions/tests/box3d-substeps.test.ts` | @danielsimonjr/physjs | tests | test | 231 |
+| `functions/tests/cast-mover.test.ts` | @danielsimonjr/physjs | tests | test | 135 |
 | `functions/tests/cast-visitors.test.ts` | @danielsimonjr/physjs | tests | test | 418 |
 | `functions/tests/chain-corners.test.ts` | @danielsimonjr/physjs | tests | test | 411 |
 | `functions/tests/chain-scenarios.test.ts` | @danielsimonjr/physjs | tests | test | 289 |

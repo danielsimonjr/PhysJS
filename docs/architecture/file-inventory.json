@@ -1667,7 +1667,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 818
+      "loc": 872
     },
     {
       "file": "functions/src/collision/query-filter.ts",
@@ -1681,7 +1681,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 328
+      "loc": 337
     },
     {
       "file": "functions/src/collision/recycle.ts",
@@ -5448,6 +5448,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 231
+    },
+    {
+      "file": "functions/tests/cast-mover.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 135
     },
     {
       "file": "functions/tests/cast-visitors.test.ts",

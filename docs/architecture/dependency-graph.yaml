@@ -4,7 +4,7 @@ metadata:
   language: typescript
   totalFiles: 1186
   totalModules: 5
-  totalExports: 4710
+  totalExports: 4708
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -361,7 +361,6 @@ modules:
             - VoxelGridHandle
             - VoxelGridRecord
             - VoxelSettings
-            - GroupMask
             - InteractionGroups
             - MaterialRules
             - ColliderStore
@@ -513,7 +512,6 @@ modules:
         - VoxelGridHandle
         - VoxelGridRecord
         - VoxelSettings
-        - GroupMask
         - InteractionGroups
         - MaterialRules
         - ColliderStore
@@ -614,7 +612,6 @@ modules:
         - ChainHandle
         - ChainCornerPolicy
         - ChainRecord
-        - GroupMask
         - InteractionGroups
         - MaterialRules
         - ContactEventThresholds
@@ -1839,10 +1836,6 @@ modules:
           imports:
             - QueryFilter
           typeOnly: true
-        - file: functions/src/collision/broadphase.ts
-          imports:
-            - groupsEqual
-          typeOnly: false
         - file: functions/src/world/colliders.ts
           imports:
             - setCollisionGroups
@@ -3385,10 +3378,6 @@ modules:
           imports:
             - pairKey
           typeOnly: false
-        - file: functions/src/collision/broadphase.ts
-          imports:
-            - groupsEqual
-          typeOnly: false
         - file: functions/src/box-chain-slots.ts
           imports:
             - initialShapeSlots
@@ -3882,7 +3871,6 @@ modules:
             - ColliderHandle
             - BodyHandle
             - ColliderRecord
-            - GroupMask
             - InteractionGroups
             - World
           typeOnly: false
@@ -3936,8 +3924,6 @@ modules:
           typeOnly: false
       exports:
         - aabbOverlap
-        - treeMask
-        - groupsEqual
         - groupsMatch
         - poseAabb
         - colliderAabb
@@ -4053,10 +4039,6 @@ modules:
             - ColliderHandle
             - World
           typeOnly: true
-        - file: functions/src/collision/broadphase.ts
-          imports:
-            - groupsEqual
-          typeOnly: false
         - file: functions/src/collision/pose.ts
           imports:
             - makePose
@@ -5151,6 +5133,9 @@ modules:
         - ShapeHit
         - ShapeCastHit
         - CastOptions
+        - MoverCastOptions
+        - MoverCastResult
+        - castMover
         - shapeCast
         - shapeCastAll
         - visitShapeHits
@@ -5233,6 +5218,10 @@ modules:
           imports:
             - halfSpaceBounds
             - isHalfSpace
+          typeOnly: false
+        - file: functions/src/collision/planes.ts
+          imports:
+            - moverSlop
           typeOnly: false
         - file: functions/src/collision/shape-kernels.ts
           imports:
@@ -18399,7 +18388,6 @@ modules:
             - VoxelGridHandle
             - VoxelGridRecord
             - VoxelSettings
-            - GroupMask
             - InteractionGroups
             - CollisionCoreName
             - CollisionDefaults
@@ -18460,6 +18448,8 @@ modules:
             - CastOptions
             - CastVisit
             - FeatureProjection
+            - MoverCastOptions
+            - MoverCastResult
             - MoverOptions
             - MoverPlane
             - OverlapVisit
@@ -18476,6 +18466,7 @@ modules:
             - SurfaceProjection
             - SurfaceRayHit
             - SurfaceRayOptions
+            - castMover
             - characterContactPatches
             - characterContacts
             - collideMover
@@ -20676,7 +20667,6 @@ modules:
         - VoxelGridHandle
         - VoxelGridRecord
         - VoxelSettings
-        - GroupMask
         - InteractionGroups
         - CollisionCoreName
         - CollisionDefaults
@@ -28855,7 +28845,6 @@ modules:
           imports:
             - contactAabb
             - groupsMatch
-            - treeMask
           typeOnly: false
         - file: functions/src/collision/dynamic-tree.ts
           imports:
@@ -29018,7 +29007,6 @@ modules:
           imports:
             - groupsMatch
             - aabbOverlap
-            - treeMask
           typeOnly: false
         - file: functions/src/world/targets.ts
           imports:
@@ -29832,10 +29820,6 @@ modules:
           imports:
             - commitVoxelBoxes
             - validateVoxelTemplate
-          typeOnly: false
-        - file: functions/src/collision/broadphase.ts
-          imports:
-            - groupsEqual
           typeOnly: false
         - file: functions/src/world/mass-frame.ts
           imports:
@@ -34293,6 +34277,25 @@ modules:
             - makeStack
           typeOnly: false
       exports: []
+    functions/tests/cast-mover.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addChain
+            - addCollider
+            - castMover
+            - clipVector
+            - collideMover
+            - createQueryIndex
+            - createWorld
+            - solvePlanes
+            - ShapeDescriptor
+          typeOnly: false
+      exports: []
     functions/tests/cast-visitors.test.ts:
       externalDependencies:
         - bun:test
@@ -37094,35 +37097,6 @@ modules:
             - readImu
             - scanLidar
             - scanRadar
-          typeOnly: false
-      exports: []
-    functions/tests/interaction-groups.test.ts:
-      externalDependencies:
-        - bun:test
-      nodeDependencies: []
-      internalDependencies:
-        - file: functions/src/index.ts
-          imports:
-            - addBody
-            - addCollider
-            - checksum
-            - createWasmStepper
-            - createWorld
-            - drainEvents
-            - getLinearVelocity
-            - getPosition
-            - isSleeping
-            - overlap
-            - pointQuery
-            - queryAabb
-            - raycast
-            - restore
-            - setCollisionGroups
-            - setSolverGroups
-            - shapeCast
-            - snapshot
-            - step
-            - stepContinuous
           typeOnly: false
       exports: []
     functions/tests/interactions.test.ts:
@@ -47842,30 +47816,30 @@ statistics:
   totalTypeScriptFiles: 1186
   totalSourceFiles: 1186
   totalModules: 5
-  totalLinesOfCode: 284045
-  totalExports: 4710
+  totalLinesOfCode: 283822
+  totalExports: 4708
   entryRoots: 2
   reachableFiles: 482
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
-  runtimeCircularDeps: 2346
-  typeOnlyCircularDeps: 1024
+  runtimeCircularDeps: 1767
+  typeOnlyCircularDeps: 1027
   totalTypeOnlyImports: 795
   noImporterFileCount: 6
   unusedExportsCount: 15
   circularDepsTruncated: true
   runtimeCyclicComponents: 4
   typeOnlyCyclicComponents: 21
-  runtimeFilesInCycles: 46
-  typeOnlyFilesInCycles: 282
+  runtimeFilesInCycles: 45
+  typeOnlyFilesInCycles: 281
   totalClasses: 33
-  totalInterfaces: 1023
-  totalFunctions: 2129
+  totalInterfaces: 1025
+  totalFunctions: 2128
   totalTypeGuards: 16
   totalEnums: 0
   totalConstants: 159
-  totalReExports: 1217
+  totalReExports: 1215
 reachability:
   roots:
     - core/src/index.ts
@@ -47882,7 +47856,7 @@ reachability:
   testOnly: []
 warnings:
   - >-
-    find_cycles: simple-cycle enumeration hit its safety cap (found 1024 cycles / 2000001 backtracking steps) and
+    find_cycles: simple-cycle enumeration hit its safety cap (found 1027 cycles / 2000001 backtracking steps) and
     stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total.
     This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
     enumeration became impractical.

@@ -18485,6 +18485,7 @@
           "visitAabb",
           "projectPointAndGetFeature",
           "projectPoint",
+          "castMover",
           "shapeCast",
           "shapeCastAll",
           "visitShapeHits"
@@ -18509,7 +18510,9 @@
           "FeatureProjection",
           "ShapeHit",
           "ShapeCastHit",
-          "CastOptions"
+          "CastOptions",
+          "MoverCastOptions",
+          "MoverCastResult"
         ],
         "functions": [
           "raycast",
@@ -18526,6 +18529,7 @@
           "visitAabb",
           "projectPointAndGetFeature",
           "projectPoint",
+          "castMover",
           "shapeCast",
           "shapeCastAll",
           "visitShapeHits"
@@ -18631,6 +18635,12 @@
             "imports": [
               "halfSpaceBounds",
               "isHalfSpace"
+            ]
+          },
+          {
+            "file": "./planes",
+            "imports": [
+              "moverSlop"
             ]
           },
           {

@@ -1,0 +1,424 @@
+import { describe, expect, it } from 'bun:test';
+import {
+  addBody,
+  addCollider,
+  addTriangleMesh,
+  box3DContactHooks,
+  checksum,
+  createWasmStepper,
+  createWorld,
+  getAngularVelocity,
+  getLinearVelocity,
+  getPosition,
+  restore,
+  setBodyContactRecycling,
+  setContactRecycleDistance,
+  setKinematicTarget,
+  snapshot,
+  step,
+} from '../src/index';
+
+function addFlatQuadMesh(world: ReturnType<typeof createWorld>, body: number, half = 2) {
+  return addTriangleMesh(
+    world,
+    body,
+    [
+      [-half, 0, -half],
+      [-half, 0, half],
+      [half, 0, half],
+      [half, 0, -half],
+    ],
+    [
+      [0, 1, 2],
+      [0, 2, 3],
+    ]
+  );
+}
+
+describe('Box3D moving-mesh patch persistence and split contact response', () => {
+  it('persists co-rotated mesh patches beyond 10 degrees of turntable rotation when persistMovingPatches is true', () => {
+    const run = (persistMovingPatches: boolean) => {
+      const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+      setContactRecycleDistance(world, 0.05);
+      const deck = addBody(world, { type: 'kinematic-position', position: [0, 0, 0] });
+      const mesh = addFlatQuadMesh(world, deck, 3);
+      const omega = 1.2; // 1.2 rad/s -> crosses 10 deg at step 15 and 20 deg at step 30.
+      const box = addBody(world, {
+        type: 'dynamic',
+        position: [0, 0.5, 0],
+        angularVelocity: [0, omega, 0],
+      });
+      addCollider(world, box, {
+        shape: { type: 'box', halfExtents: [0.4, 0.5, 0.4] },
+        density: 1,
+        friction: 0.9,
+      });
+
+      let recycledFrames = 0;
+      const baseHooks = box3DContactHooks(world, {
+        meshes: [mesh.handles],
+        movingSupports: true,
+        persistMovingPatches,
+        oneSided: true,
+        substeps: 2,
+      });
+
+      const dt = 0.01;
+      for (let i = 1; i <= 35; i++) {
+        const theta = omega * i * dt;
+        setKinematicTarget(
+          world,
+          deck,
+          [0, 0, 0],
+          [Math.cos(theta / 2), 0, Math.sin(theta / 2), 0]
+        );
+        let stepRecycled = false;
+        step(world, dt, {
+          ...baseHooks,
+          postSolve(point) {
+            if (point.recycled) stepRecycled = true;
+          },
+        });
+        if (stepRecycled) recycledFrames++;
+      }
+      return {
+        recycledFrames,
+        finalPos: getPosition(world, box),
+        worldChecksum: checksum(world),
+      };
+    };
+
+    const legacy = run(false);
+    const coRotated = run(true);
+    // Co-rotating moving patches keep patch recycling well past the 10-degree world rotation cap.
+    expect(coRotated.recycledFrames).toBeGreaterThanOrEqual(32);
+    expect(coRotated.recycledFrames).toBeGreaterThan(legacy.recycledFrames);
+    expect(coRotated.finalPos[1]).toBeGreaterThan(0.45);
+    expect(coRotated.finalPos[1]).toBeLessThan(0.55);
+
+    // Turning per-body recycling off disables patch reuse cleanly.
+    const worldNoRecycle = createWorld({ dims: 3, gravity: [0, -10, 0] });
+    setContactRecycleDistance(worldNoRecycle, 0.05);
+    const deck = addBody(worldNoRecycle, { type: 'kinematic-position', position: [0, 0, 0] });
+    const mesh = addFlatQuadMesh(worldNoRecycle, deck, 3);
+    const box = addBody(worldNoRecycle, { type: 'dynamic', position: [0, 0.5, 0] });
+    addCollider(worldNoRecycle, box, {
+      shape: { type: 'box', halfExtents: [0.4, 0.5, 0.4] },
+      density: 1,
+      friction: 0.9,
+    });
+    setBodyContactRecycling(worldNoRecycle, box, false);
+    const hooks = box3DContactHooks(worldNoRecycle, {
+      meshes: [mesh.handles],
+      movingSupports: true,
+      persistMovingPatches: true,
+      oneSided: true,
+    });
+    let recycledCount = 0;
+    for (let i = 1; i <= 5; i++) {
+      step(worldNoRecycle, 0.01, {
+        ...hooks,
+        postSolve(p) {
+          if (p.recycled) recycledCount++;
+        },
+      });
+    }
+    expect(recycledCount).toBe(0);
+  });
+
+  it('keeps distinct friction per slope with splitResponse: cluster in a V-trough', () => {
+    const runTrough = (
+      splitResponse: 'merged' | 'cluster',
+      leftFriction: number,
+      rightFriction: number
+    ) => {
+      const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+      const trough = addBody(world, { type: 'static', position: [0, 0, 0] });
+      // Two slopes meeting along Z at x = 0: left slope (-X, upward+right normal) and right slope (+X).
+      const hLeft = addCollider(world, trough, {
+        shape: {
+          type: 'triangle',
+          vertices: [
+            [-2, 1, -4],
+            [-2, 1, 4],
+            [0, 0, 4],
+          ],
+        },
+        friction: leftFriction,
+        restitution: 0,
+      });
+      const hLeft2 = addCollider(world, trough, {
+        shape: {
+          type: 'triangle',
+          vertices: [
+            [-2, 1, -4],
+            [0, 0, 4],
+            [0, 0, -4],
+          ],
+        },
+        friction: leftFriction,
+        restitution: 0,
+      });
+      const hRight = addCollider(world, trough, {
+        shape: {
+          type: 'triangle',
+          vertices: [
+            [0, 0, -4],
+            [0, 0, 4],
+            [2, 1, 4],
+          ],
+        },
+        friction: rightFriction,
+        restitution: 0,
+      });
+      const hRight2 = addCollider(world, trough, {
+        shape: {
+          type: 'triangle',
+          vertices: [
+            [0, 0, -4],
+            [2, 1, 4],
+            [2, 1, -4],
+          ],
+        },
+        friction: rightFriction,
+        restitution: 0,
+      });
+
+      const ball = addBody(world, {
+        type: 'dynamic',
+        position: [0, 0.56, 0],
+        linearVelocity: [0, 0, 2],
+      });
+      addCollider(world, ball, {
+        shape: { type: 'sphere', radius: 0.5 },
+        density: 1,
+        friction: 1.0,
+        restitution: 0,
+      });
+
+      const hooks = box3DContactHooks(world, {
+        meshes: [[hLeft, hLeft2, hRight, hRight2]],
+        splitResponse,
+        oneSided: true,
+      });
+      for (let i = 0; i < 30; i++) step(world, 1 / 60, hooks);
+      return { vz: getLinearVelocity(world, ball)[2]!, pos: getPosition(world, ball) };
+    };
+
+    // With asymmetric friction (ice left = 0, sticky right = 0.9), splitResponse: 'cluster'
+    // keeps independent slope responses (distinct graphKeys & non-clobbered overrides).
+    const splitAsym = runTrough('cluster', 0, 0.9);
+    const splitZero = runTrough('cluster', 0, 0);
+    const splitHigh = runTrough('cluster', 0.9, 0.9);
+    expect(splitZero.vz).toBeGreaterThan(splitAsym.vz + 0.1);
+    expect(splitAsym.vz).toBeGreaterThan(splitHigh.vz + 0.1);
+  });
+
+  it('splits heterogeneous flat seams with splitResponse: material for independent conveyor belts', () => {
+    const runSeam = (splitResponse: 'merged' | 'material') => {
+      const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+      const floor = addBody(world, { type: 'static', position: [0, 0, 0] });
+      // Left triangle drives +Z conveyor, right triangle drives -Z conveyor, straddled by a box.
+      const h1 = addCollider(world, floor, {
+        shape: {
+          type: 'triangle',
+          vertices: [
+            [-2, 0, -2],
+            [-2, 0, 2],
+            [0, 0, 2],
+          ],
+        },
+        friction: 0.8,
+        surfaceVelocity: [0, 0, 4],
+        userMaterialId: 1,
+      });
+      const h2 = addCollider(world, floor, {
+        shape: {
+          type: 'triangle',
+          vertices: [
+            [-2, 0, -2],
+            [0, 0, 2],
+            [0, 0, -2],
+          ],
+        },
+        friction: 0.8,
+        surfaceVelocity: [0, 0, 4],
+        userMaterialId: 1,
+      });
+      const h3 = addCollider(world, floor, {
+        shape: {
+          type: 'triangle',
+          vertices: [
+            [0, 0, -2],
+            [0, 0, 2],
+            [2, 0, 2],
+          ],
+        },
+        friction: 0.8,
+        surfaceVelocity: [0, 0, -4],
+        userMaterialId: 2,
+      });
+      const h4 = addCollider(world, floor, {
+        shape: {
+          type: 'triangle',
+          vertices: [
+            [0, 0, -2],
+            [2, 0, 2],
+            [2, 0, -2],
+          ],
+        },
+        friction: 0.8,
+        surfaceVelocity: [0, 0, -4],
+        userMaterialId: 2,
+      });
+
+      const box = addBody(world, { type: 'dynamic', position: [0, 0.5, 0] });
+      addCollider(world, box, {
+        shape: { type: 'box', halfExtents: [0.6, 0.5, 0.6] },
+        density: 1,
+        friction: 0.8,
+      });
+
+      const hooks = box3DContactHooks(world, {
+        meshes: [[h1, h2, h3, h4]],
+        splitResponse,
+        oneSided: true,
+      });
+      for (let i = 0; i < 20; i++) step(world, 1 / 60, hooks);
+      return getPosition(world, box);
+    };
+
+    // With splitResponse: 'material', opposing belts on left/right sides spin the box around Y
+    // instead of averaging to 0 velocity at the patch centroid.
+    const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+    const floor = addBody(world, { type: 'static', position: [0, 0, 0] });
+    const h1 = addCollider(world, floor, {
+      shape: {
+        type: 'triangle',
+        vertices: [
+          [-2, 0, -2],
+          [-2, 0, 2],
+          [0, 0, 2],
+        ],
+      },
+      friction: 0.8,
+      surfaceVelocity: [0, 0, 4],
+      userMaterialId: 1,
+    });
+    const h2 = addCollider(world, floor, {
+      shape: {
+        type: 'triangle',
+        vertices: [
+          [-2, 0, -2],
+          [0, 0, 2],
+          [0, 0, -2],
+        ],
+      },
+      friction: 0.8,
+      surfaceVelocity: [0, 0, 4],
+      userMaterialId: 1,
+    });
+    const h3 = addCollider(world, floor, {
+      shape: {
+        type: 'triangle',
+        vertices: [
+          [0, 0, -2],
+          [0, 0, 2],
+          [2, 0, 2],
+        ],
+      },
+      friction: 0.8,
+      surfaceVelocity: [0, 0, -4],
+      userMaterialId: 2,
+    });
+    const h4 = addCollider(world, floor, {
+      shape: {
+        type: 'triangle',
+        vertices: [
+          [0, 0, -2],
+          [2, 0, 2],
+          [2, 0, -2],
+        ],
+      },
+      friction: 0.8,
+      surfaceVelocity: [0, 0, -4],
+      userMaterialId: 2,
+    });
+    const box = addBody(world, { type: 'dynamic', position: [0, 0.5, 0] });
+    addCollider(world, box, {
+      shape: { type: 'box', halfExtents: [0.6, 0.5, 0.6] },
+      density: 1,
+      friction: 0.8,
+    });
+
+    const mergedPos = runSeam('merged');
+    expect(mergedPos[1]).toBeGreaterThan(0.45);
+
+    const hooks = box3DContactHooks(world, {
+      meshes: [[h1, h2, h3, h4]],
+      splitResponse: 'material',
+      oneSided: true,
+    });
+    for (let i = 0; i < 20; i++) step(world, 1 / 60, hooks);
+    // Opposing belts on -X (+Z) and +X (-Z) produce a strong yaw spin (angular velocity Y).
+    const spinY = Math.abs(getAngularVelocity(world, box)[1]!);
+    expect(spinY).toBeGreaterThan(0.5);
+  });
+
+  it('matches TS, WASM and snapshot/restore checksums with persistMovingPatches and validates options', () => {
+    const setup = () => {
+      const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+      setContactRecycleDistance(world, 0.05);
+      const deck = addBody(world, { type: 'kinematic-position', position: [0, 0, 0] });
+      const mesh = addFlatQuadMesh(world, deck, 3);
+      const box = addBody(world, { type: 'dynamic', position: [0, 0.5, 0] });
+      addCollider(world, box, {
+        shape: { type: 'box', halfExtents: [0.4, 0.5, 0.4] },
+        density: 1,
+        friction: 0.7,
+      });
+      const hooks = box3DContactHooks(world, {
+        meshes: [mesh.handles],
+        movingSupports: true,
+        persistMovingPatches: true,
+        splitResponse: 'cluster',
+        oneSided: true,
+      });
+      return { world, deck, hooks };
+    };
+
+    const ts = setup();
+    const wasm = setup();
+    const stepper = createWasmStepper(wasm.world);
+    const dt = 0.01;
+    let midSnap: ArrayBuffer | undefined;
+
+    for (let i = 1; i <= 25; i++) {
+      const theta = 1.0 * i * dt;
+      const q = [Math.cos(theta / 2), 0, Math.sin(theta / 2), 0];
+      setKinematicTarget(ts.world, ts.deck, [0, 0, 0], q);
+      setKinematicTarget(wasm.world, wasm.deck, [0, 0, 0], q);
+      step(ts.world, dt, ts.hooks);
+      stepper.step(dt, wasm.hooks);
+      if (i === 12) midSnap = snapshot(wasm.world);
+    }
+    expect(checksum(wasm.world)).toBe(checksum(ts.world));
+
+    // Replay second half from snapshot matches TS bit-for-bit.
+    restore(wasm.world, midSnap!);
+    for (let i = 13; i <= 25; i++) {
+      const theta = 1.0 * i * dt;
+      const q = [Math.cos(theta / 2), 0, Math.sin(theta / 2), 0];
+      setKinematicTarget(wasm.world, wasm.deck, [0, 0, 0], q);
+      stepper.step(dt, wasm.hooks);
+    }
+    expect(checksum(wasm.world)).toBe(checksum(ts.world));
+
+    // Option validation.
+    const w = createWorld({ dims: 3 });
+    expect(() => box3DContactHooks(w, { persistMovingPatches: true })).toThrow(RangeError);
+    expect(() => box3DContactHooks(w, { splitResponse: 'unknown' as unknown as 'merged' })).toThrow(
+      RangeError
+    );
+  });
+});

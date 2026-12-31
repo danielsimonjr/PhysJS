@@ -24865,6 +24865,7 @@
           {
             "file": "../dynamics/actions",
             "imports": [
+              "applyAngularImpulse",
               "applyImpulse",
               "velocityAtPoint"
             ]
@@ -24889,6 +24890,18 @@
             ]
           },
           {
+            "file": "../world/storage",
+            "imports": [
+              "readColumn"
+            ]
+          },
+          {
+            "file": "../world/step",
+            "imports": [
+              "step"
+            ]
+          },
+          {
             "file": "../collision/vector",
             "imports": [
               "cross",
@@ -24896,12 +24909,14 @@
               "dot",
               "scale",
               "add",
-              "neg"
+              "neg",
+              "length"
             ]
           },
           {
             "file": "./common",
             "imports": [
+              "fields",
               "scalar"
             ]
           },
@@ -24911,6 +24926,17 @@
               "sample",
               "Fluid"
             ]
+          },
+          {
+            "file": "./granular",
+            "imports": [
+              "grainMaterial",
+              "granularNormalForce",
+              "granularResistanceTorque",
+              "pairGranularMaterial",
+              "stepGranular",
+              "Granular"
+            ]
           }
         ],
         "workspaceDependencies": [
@@ -24918,16 +24944,26 @@
             "package": "@danielsimonjr/physjs-core",
             "directory": "core",
             "imports": [
+              "BodyHandle",
               "World",
               "InteractionGroups"
             ]
           }
         ],
         "exports": [
-          "coupleFluid"
+          "coupleFluid",
+          "coupleGranular",
+          "stepCoupledGranular"
+        ],
+        "interfaces": [
+          "GranularCouplingOptions",
+          "GranularBoundaryLoad",
+          "GranularCouplingReport"
         ],
         "functions": [
-          "coupleFluid"
+          "coupleFluid",
+          "coupleGranular",
+          "stepCoupledGranular"
         ]
       },
       "functions/src/continuum/drucker-prager.ts": {
@@ -25546,7 +25582,7 @@
         ]
       },
       "functions/src/continuum/granular.ts": {
-        "description": "granular module",
+        "description": "Evaluate normal repulsive + adhesive forces (N) for a granular contact.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -25583,14 +25619,29 @@
         "workspaceDependencies": [],
         "exports": [
           "createGranular",
+          "grainMaterial",
+          "pairGranularMaterial",
+          "granularNormalForce",
+          "granularResistanceTorque",
+          "granularTimeStep",
+          "isUniformHookeGranular",
           "stepGranular"
         ],
         "interfaces": [
+          "GranularMaterial",
+          "ResolvedGranularMaterial",
           "GranularOptions",
-          "Granular"
+          "Granular",
+          "EffectiveGranularContact"
         ],
         "functions": [
           "createGranular",
+          "grainMaterial",
+          "pairGranularMaterial",
+          "granularNormalForce",
+          "granularResistanceTorque",
+          "granularTimeStep",
+          "isUniformHookeGranular",
           "stepGranular"
         ]
       },
@@ -25729,7 +25780,7 @@
         ]
       },
       "functions/src/continuum/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 154 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 159 symbols)",
         "externalDependencies": [
           {
             "package": "yaml",
@@ -26161,7 +26212,12 @@
           {
             "file": "./coupling",
             "imports": [
-              "coupleFluid"
+              "coupleFluid",
+              "coupleGranular",
+              "stepCoupledGranular",
+              "GranularCouplingOptions",
+              "GranularCouplingReport",
+              "GranularBoundaryLoad"
             ],
             "reExport": true
           },
@@ -26458,6 +26514,11 @@
           "FluidOptions",
           "FluidBounds",
           "coupleFluid",
+          "coupleGranular",
+          "stepCoupledGranular",
+          "GranularCouplingOptions",
+          "GranularCouplingReport",
+          "GranularBoundaryLoad",
           "createContinuum",
           "loadContinuum",
           "serializeContinuum",
@@ -26612,6 +26673,11 @@
           "FluidOptions",
           "FluidBounds",
           "coupleFluid",
+          "coupleGranular",
+          "stepCoupledGranular",
+          "GranularCouplingOptions",
+          "GranularCouplingReport",
+          "GranularBoundaryLoad",
           "* from ./soft-mesh",
           "* from ./soft-body",
           "* from ./soft-particle-loads",
@@ -35668,9 +35734,9 @@
           {
             "file": "./granular",
             "imports": [
+              "isUniformHookeGranular",
               "Granular"
-            ],
-            "typeOnly": true
+            ]
           },
           {
             "file": "./fluid-boundary",

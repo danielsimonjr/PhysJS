@@ -1,11 +1,11 @@
 {
-  "totalFiles": 1198,
+  "totalFiles": 1199,
   "byDisposition": {
     "reachable": 482,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 568,
+    "test": 569,
     "tool": 8,
     "config": 5,
     "bench": 0,
@@ -13,7 +13,7 @@
   },
   "byArea": {
     "src": 490,
-    "tests": 568,
+    "tests": 569,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1023
+    "@danielsimonjr/physjs": 1024
   },
   "files": [
     {
@@ -2199,7 +2199,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 91
+      "loc": 479
     },
     {
       "file": "functions/src/continuum/drucker-prager.ts",
@@ -2255,7 +2255,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 170
+      "loc": 749
     },
     {
       "file": "functions/src/continuum/hexa-enhancement.ts",
@@ -2276,7 +2276,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 460
+      "loc": 467
     },
     {
       "file": "functions/src/continuum/laminate.ts",
@@ -3018,7 +3018,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 385
+      "loc": 389
     },
     {
       "file": "functions/src/debug-render.ts",
@@ -6085,6 +6085,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 70
+    },
+    {
+      "file": "functions/tests/granular.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 704
     },
     {
       "file": "functions/tests/green-fiber.test.ts",

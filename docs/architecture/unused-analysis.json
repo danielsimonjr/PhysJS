@@ -7,8 +7,8 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 20,
-    "unreferencedAnywhereCount": 4,
+    "unusedExportCount": 21,
+    "unreferencedAnywhereCount": 5,
     "referencedInModuleCount": 16,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 6
@@ -19,6 +19,9 @@
       "projectPair",
       "start",
       "velocity"
+    ],
+    "functions/src/collision/query-bvh.ts": [
+      "isPreFilteredScene"
     ]
   },
   "unreferencedAnywhereNotes": {
@@ -27,6 +30,9 @@
       "projectPair": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'assembly/integrate.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'projectPair' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.",
       "start": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'assembly/integrate.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'start' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting.",
       "velocity": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'assembly/integrate.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'velocity' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting."
+    },
+    "functions/src/collision/query-bvh.ts": {
+      "isPreFilteredScene": "Checked for a dynamic import() call with a LITERAL string specifier resolving to 'functions/src/collision/query-bvh.ts' across the whole repo and found none. This scan can only see import() calls with a literal string specifier -- a dynamic import built from a variable or template literal (e.g. import(`./cmds/${name}.js`)) is invisible to it, so 'found none' means no LITERAL match was found, NOT that nothing imports this. 'isPreFilteredScene' may still be consumed via such a call. Also verify against consumption this scan cannot see at all (docs examples, published API surface, a runtime-built path/`new Worker(...)`) before deleting."
     }
   },
   "referencedInModule": {

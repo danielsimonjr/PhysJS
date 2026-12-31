@@ -1667,7 +1667,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 871
+      "loc": 872
     },
     {
       "file": "functions/src/collision/query-filter.ts",
@@ -5447,7 +5447,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 129
+      "loc": 135
     },
     {
       "file": "functions/tests/cast-visitors.test.ts",
@@ -8289,14 +8289,14 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 521
+      "loc": 810
     },
     {
       "file": "tools/api-docs/site-symbol-page.mjs",
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 182
+      "loc": 188
     },
     {
       "file": "tools/api-docs/site-theme.mjs",

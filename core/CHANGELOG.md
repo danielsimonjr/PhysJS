@@ -1,5 +1,24 @@
 # @danielsimonjr/physjs-core
 
+## 0.26.0
+
+### Minor Changes
+
+- 7d35e05: Add independently suspended road wheels with torsion bars, allow pure viscous distance dampers and support eight-node ANCF shells with thickness curvature. Carry named particle selections across automatic tears and restore Box3D sweep bounds across restarts.
+- 3bea81a: Add coupled plasticity in spatial beams, elastic segmented track bands, suspension ray recovery on embedded wheels and Box contact retention during short separations.
+- 42cafe5: Apply forces and impulses through a particle selection, prescribe moving cable supports, couple pivoted idlers to suspension arms and retain both moment arms as Box contacts slide and roll.
+- 5a81681: Drive wheeled vehicles with physical shafts and account for spinning wheel momentum in turns. Track heat, cooling and wear separately for each synchronized gear. Restore Box sleeping sets, move events and bullet order against moving targets. Integrate distributed spline mass and eccentric inertia. Call ROS 2 lifecycle services and exchange Chrono body, driver and rover messages with URDF and vehicle controllers.
+- 6ffc374: Transfer character motion and impulses across clipped contact faces, preserve locked wheel response, replay island splits, segment identities and compound sensors, integrate TMsimple tires and shared converter cooling, and solve coupled beam sections with graded materials and yielding fibers.
+- 7c8947a: Add sliding cable guides, circular sprocket pockets, sampled track brakes, transfer of rigid proxy colliders on fracture and Box3D broad-phase leaf reuse.
+- 52d3148: Transfer standalone skins across soft-body fractures, preserve contact admission in Box replay, add track pin bushings and resolve moving beam inertia and damping.
+- 8a20a72: Apply suspension and tire impulses with a ray vehicle controller. Replay ordered Box sensor visits and multi-shape bullet sweeps. Model mapped shaft engines, synchronized gear changes and yielding Cosserat beams with higher-order splines. Use WebAssembly rigid phases with articulated mechanisms and export reduced scenes through FMI 3.
+- 09cbf28: Split soft ropes while preserving mass and particle handles. Match rest shapes, track directional permanent strain and distinguish applied from retained impulses. Query a Box3D body at a supplied transform and report ordered Box2D and Box3D hits. Core records optional spatial endpoint order for replay. Simulate Mooney–Rivlin rubber, laminated triangular shells, semi-trailing arms and a shared leaf-sprung axle.
+- abacf64: Optionally retain and transport up to four rounded roller contacts with per-point normals, force reporting and snapshot support. Retain chain contact order over bends, select material frames and rotary inertia cells on distorted panels, and support moving planes with explicit mass properties.
+- aef7944: Add sampled pin bending and paired track connectors, fully coupled tapered beam sections, joint-frame transfers on fracture and static target margin tracking in Box replay.
+- 3070ceb: Solve track idler guides and offset tensioners, support tapered stiffness and inertia in restrained warping, retain contact materials across short separations and improve character pushes on tilted boxes.
+- be6bf89: Carry an optional initial cylinder search direction across rotated world frames. Accept bilinear warped panels, replay empty round contacts and configure pressure on distinct regions in a single lattice.
+- 9308aa8: Attach ordinary rigid colliders to soft clusters, route independent tracks on a moving vehicle, couple cable endpoints to dynamic bodies and preserve Box motion locks across body type changes.
+
 ## 0.25.0
 
 ### Minor Changes

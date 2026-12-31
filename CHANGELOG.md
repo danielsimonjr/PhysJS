@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The multi-axle tread-load and engine-speed tests assert the envelope depth and a drive split that rounds.
 - The multi-axle vehicle tests type-check again (no unused callback parameter).
 - Vehicle per-axle radius, rest length, stiffness and damping now apply on the tread-strip path, and a rocker-bogie hub adds no massless spring in series with the tire.
 - Rocker-bogie vehicles: soil forces keep their lever arm about the arm, tread strips load the hub through the tire with per-axle values, invalid `soilShear` leaves no linkage bodies, and two-axle steering and engine speed use the four-wheel arithmetic again.

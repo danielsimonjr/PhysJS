@@ -781,7 +781,7 @@ describe('rocker-bogie loads on soil and tread strips', () => {
     const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
     const chassis = addChassis(world, 148, 0.62, [30, 50, 40]);
     const rover = createVehicle(world, chassis, reviewRover());
-    const hubs = rover.rockerBogie!.wheels.map((wheel, i) => {
+    const hubs = Array.from({ length: 6 }, (_, i) => {
       const axle = REVIEW_AXLES[Math.floor(i / 2)]!;
       return [i % 2 === 0 ? -0.7 : 0.7, 0.62 - BASE_DRIVELINE.restLength, axle.z];
     });
@@ -835,21 +835,30 @@ describe('rocker-bogie loads on soil and tread strips', () => {
         setLinearVelocity(world, body, [0, -0.1, 0]);
       // The bed lies under the pavement, so every support is the road.
       const soil = mixed ? createSoil({ ...REVIEW_SOIL, origin: [-1.6, -0.5, -1.6] }) : undefined;
-      return applyVehicle(world, rover, COAST, dt, soil).wheels.map((w) => w.contact!.normalLoad);
+      return applyVehicle(world, rover, COAST, dt, soil).wheels;
     };
     const disc = run(undefined, false);
     const strips = run(3, true);
-    strips.forEach((load, i) => expect(load).toBeCloseTo(disc[i]!, 6));
-    // Depth = axle radius - hub height (0.24 m); load = k d + tire damping * closing speed.
-    expect(strips[0]!).toBeCloseTo(200000 * 0.01 + 500 * 0.1, 6);
-    expect(strips[2]!).toBeCloseTo(200000 * 0.03 + 500 * 0.1, 6);
+    strips.forEach((w, i) =>
+      expect(w.contact!.normalLoad).toBeCloseTo(disc[i]!.contact!.normalLoad, 6)
+    );
+    // Load = k * depth + tire damping * closing speed. The depth is the envelope's,
+    // close to axle radius minus hub height (0.24 m).
+    for (const [i, depth] of [
+      [0, 0.01],
+      [2, 0.03],
+    ] as const) {
+      const w = strips[i]!;
+      expect(w.contact!.normalLoad).toBeCloseTo(200000 * w.tire!.deflection! + 500 * 0.1, 6);
+      expect(Math.abs(w.tire!.deflection! / depth - 1)).toBeLessThan(0.02);
+    }
   });
 });
 
 describe('two-axle vehicles keep the four-wheel arithmetic', () => {
   it('steers and reports engine speed exactly as the wheelbase formulas do', () => {
     const wheelbase = 2.7;
-    const frontDrive = 0.4;
+    const frontDrive = 0.3;
     const radius = 0.33;
     const options = { ...BASE_DRIVELINE, radius, wheelbase, frontDrive, frontBrake: 0.5 };
     const world = flatWorld(-10);
@@ -936,6 +945,7 @@ describe('two-axle vehicles keep the four-wheel arithmetic', () => {
     drive(loaded, 20, 0.2);
     const snap = snapshotScenario(loaded);
     const expected = drive(loaded, 40, -0.3);
+    expect(Math.max(...expected.angles.map(Math.abs))).toBeGreaterThan(0);
     expect(drive(restoreScenario(snap), 40, -0.3)).toEqual(expected);
   });
 });

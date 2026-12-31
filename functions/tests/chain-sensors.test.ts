@@ -184,18 +184,18 @@ describe('two-sided chain sensor detection on live worlds', () => {
     expect(getSensorOverlaps(w, trigCol)).toEqual([seg1!]);
 
     // Scene queries remain strictly one-sided on chains (matching Box2D 3.2.0).
-    // Cast along x = 0.5 (clear of both dynamic/kinematic balls) and exclude them for overlap.
+    // Cast along x = 1.6 (well clear of solidCol at x = 1.0 with radius 0.25, inside seg0 [0, 2]).
     const circle = { type: 'circle' as const, radius: 0.25 };
     const idx = createQueryIndex(w);
-    expect(raycast(w, [0.5, -1], [0, 1])).toBeUndefined();
-    expect(raycast(w, [0.5, 1], [0, -1])?.collider).toBe(seg0!);
-    expect(shapeCast(w, circle, [0.5, -1], [0, 2])).toBeUndefined();
-    expect(shapeCast(w, circle, [0.5, -1], [0, 2], { slide: true })).toBeUndefined();
-    expect(shapeCast(w, circle, [0.5, 1], [0, -2])?.collider).toBe(seg0!);
-    expect(overlap(w, circle, [0.5, -0.15])).toEqual([]);
-    expect(overlap(w, circle, [0.5, 0.15])).toEqual([seg0!]);
-    expect(idx.shapeCast(circle, [0.5, -1], [0, 2])).toBeUndefined();
-    expect(idx.raycast([0.5, 1], [0, -1])?.collider).toBe(seg0!);
+    expect(raycast(w, [1.6, -1], [0, 1])).toBeUndefined();
+    expect(raycast(w, [1.6, 1], [0, -1])?.collider).toBe(seg0!);
+    expect(shapeCast(w, circle, [1.6, -1], [0, 2])).toBeUndefined();
+    expect(shapeCast(w, circle, [1.6, -1], [0, 2], { slide: true })).toBeUndefined();
+    expect(shapeCast(w, circle, [1.6, 1], [0, -2])?.collider).toBe(seg0!);
+    expect(overlap(w, circle, [1.6, -0.15])).toEqual([]);
+    expect(overlap(w, circle, [1.6, 0.15])).toEqual([seg0!]);
+    expect(idx.shapeCast(circle, [1.6, -1], [0, 2])).toBeUndefined();
+    expect(idx.raycast([1.6, 1], [0, -1])?.collider).toBe(seg0!);
   });
 
   it('drops recycled chain manifolds cleanly when toggling setSensor with recycleContacts', () => {

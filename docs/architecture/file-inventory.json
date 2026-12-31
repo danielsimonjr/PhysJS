@@ -1,19 +1,19 @@
 {
-  "totalFiles": 1198,
+  "totalFiles": 1200,
   "byDisposition": {
-    "reachable": 482,
+    "reachable": 483,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 568,
+    "test": 569,
     "tool": 8,
     "config": 5,
     "bench": 0,
     "example": 127
   },
   "byArea": {
-    "src": 490,
-    "tests": 568,
+    "src": 491,
+    "tests": 569,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1023
+    "@danielsimonjr/physjs": 1025
   },
   "files": [
     {
@@ -3245,11 +3245,18 @@
       "loc": 382
     },
     {
+      "file": "functions/src/fmi/export-subsystems.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 1234
+    },
+    {
       "file": "functions/src/fmi/export.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 382
+      "loc": 511
     },
     {
       "file": "functions/src/fmi/fmi2.ts",
@@ -3270,7 +3277,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 49
+      "loc": 57
     },
     {
       "file": "functions/src/fmi/instance.ts",
@@ -5966,6 +5973,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 185
+    },
+    {
+      "file": "functions/tests/fmi-export-subsystems.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 499
     },
     {
       "file": "functions/tests/fmi-export.test.ts",

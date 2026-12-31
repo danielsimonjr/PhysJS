@@ -46,7 +46,7 @@ The codebase is organized into the following modules:
 - **functions/collision**: 58 files
 - **functions/continuum**: 167 files
 - **functions/dynamics**: 24 files
-- **functions/fmi**: 16 files
+- **functions/fmi**: 17 files
 - **functions/joints**: 17 files
 - **functions/multibody**: 20 files
 - **functions/ros2**: 11 files
@@ -10161,13 +10161,48 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/fmi/export.ts` - Compile a rigid or reduced scenario to a reusable FMI 3 co-simulation model.
+### `functions/src/fmi/export-subsystems.ts` - FMI 3.0 co-simulation bindings for PhysJS scenario subsystems:
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../continuum/fluid-boundary` | `stepCoupledFluid, FluidCouplingReport` | Import |
+| `../dynamics/ray-vehicle` | `setRayVehicleWheel, updateRayVehicle, RayVehicleContact` | Import |
+| `../hydraulic-step` | `stepScenarioHydraulics` | Import |
+| `../hydraulics` | `getHydraulicMotion` | Import |
+| `../multibody/scenario` | `stepScenarioReduced` | Import |
+| `../scenario` | `LoadedScenario` | Import (type-only) |
+| `../shell-tire` | `applyShellTire` | Import |
+| `../soft-scenario-step` | `stepScenarioSoftBodies` | Import |
+| `../soil` | `applySoil, soilSample, SoilContact` | Import |
+| `../tracks` | `applyTrackedVehicle, TrackedVehicleInput, TrackedVehicleTelemetry` | Import |
+| `../vehicle` | `applyVehicle, VehicleInput, VehicleTelemetry` | Import |
+| `../world/bodies` | `getLinearVelocity, getPosition` | Import |
+| `../world/step` | `step` | Import |
+| `./description` | `Fmi3Type, Fmi3Variable` | Import (type-only) |
+
+**Exports:**
+- Interfaces:
+
+  ```text
+  Fmi3ControllerPort, Fmi3HydraulicPort, Fmi3HydraulicRailPort, Fmi3SoilProbe, Fmi3SoilPort,
+  Fmi3FluidPort, Fmi3SoftBodyPort, SubsystemPlan, SubsystemStepReports
+  ```
+
+- Types: `Fmi3SubsystemPort`, `SubsystemBinding`
+- Functions: `isSubsystemPort`, `hasSubsystems`, `requiresNonNegativeClock`, `syncSubsystemClocks`, `validateSubsystemCompatibility`, `buildSubsystemPlan`, `sampleSubsystems`, `stepExportSubsystems`
+- Constants: `FMI3_UNITS`
+
+---
+
+### `functions/src/fmi/export.ts` - Compile a rigid, reduced or subsystem (vehicle, hydraulic, soil, fluid, soft-body)
 
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
 | `../multibody/checkpoint` | `snapshotMultibodyScenes, restoreMultibodyScenes` | Import |
 | `../multibody/scenario` | `stepScenarioReduced` | Import |
+| `../scenario-snapshot` | `snapshotScenario, restoreScenario` | Import |
 | `./mechanisms` | `linkMarkers, LinkTarget` | Import |
 | `../dynamics/actions` | `applyForceAtPoint` | Import |
 | `../dynamics/loads` | `applyTorque` | Import |
@@ -10178,10 +10213,13 @@ The codebase is organized into the following modules:
 | `./description` | `Fmi3Description, Fmi3Variable` | Import (type-only) |
 | `./frames` | `fmiBodyFrame, chronoFmiFrameValues, chronoFmiVector, FmiMarker` | Import |
 | `./instance` | `Fmi3Instance` | Import (type-only) |
+| `./export-subsystems` | `buildSubsystemPlan, FMI3_UNITS, hasSubsystems, isSubsystemPort, requiresNonNegativeClock, sampleSubsystems, stepExportSubsystems, syncSubsystemClocks, validateSubsystemCompatibility, Fmi3SubsystemPort, SubsystemPlan` | Import |
+| `./export-subsystems` | `Fmi3ControllerPort, Fmi3FluidPort, Fmi3HydraulicPort, Fmi3HydraulicRailPort, Fmi3SoftBodyPort, Fmi3SoilPort, Fmi3SoilProbe, Fmi3SubsystemPort` | Re-export (type-only) |
 
 **Exports:**
 - Interfaces: `Fmi3ExportPort`, `Fmi3LinkPort`, `Fmi3ExportOptions`
 - Functions: `xml`, `prepareFmi3Export`, `exportFmi3Scenario`
+- Re-exports: `Fmi3ControllerPort`, `Fmi3FluidPort`, `Fmi3HydraulicPort`, `Fmi3HydraulicRailPort`, `Fmi3SoftBodyPort`, `Fmi3SoilPort`, `Fmi3SoilProbe`, `Fmi3SubsystemPort`
 
 ---
 
@@ -10230,7 +10268,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/fmi/index.ts` - Package entry point for @danielsimonjr/physjs (re-exports 42 symbols)
+### `functions/src/fmi/index.ts` - Package entry point for @danielsimonjr/physjs (re-exports 50 symbols)
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -10246,7 +10284,7 @@ The codebase is organized into the following modules:
 | `./cosimulation` | `Fmi3CoSimulationSettings` | Re-export (type-only) |
 | `./intermediate` | `fmi3IntermediateReferences, Fmi3IntermediateBinding, Fmi3IntermediatePoint, Fmi3IntermediateSample, Fmi3IntermediateResponse, Fmi3IntermediateUpdate` | Re-export |
 | `./frames` | `*` | Re-export |
-| `./export` | `exportFmi3Scenario, Fmi3ExportOptions, Fmi3ExportPort, Fmi3LinkPort` | Re-export |
+| `./export` | `exportFmi3Scenario, Fmi3ControllerPort, Fmi3ExportOptions, Fmi3ExportPort, Fmi3FluidPort, Fmi3HydraulicPort, Fmi3HydraulicRailPort, Fmi3LinkPort, Fmi3SoftBodyPort, Fmi3SoilPort, Fmi3SoilProbe, Fmi3SubsystemPort` | Re-export |
 | `./export-exchange` | `exportFmi3ModelExchange` | Re-export |
 
 **Exports:**
@@ -10260,7 +10298,9 @@ The codebase is organized into the following modules:
   Fmi2Instance, * from ./exchange, stepFmiWorld, * from ./schedule, Fmi3CoSimulationSettings,
   fmi3IntermediateReferences, Fmi3IntermediateBinding, Fmi3IntermediatePoint, Fmi3IntermediateSample,
   Fmi3IntermediateResponse, Fmi3IntermediateUpdate, * from ./frames, exportFmi3Scenario,
-  Fmi3ExportOptions, Fmi3ExportPort, Fmi3LinkPort, exportFmi3ModelExchange
+  Fmi3ControllerPort, Fmi3ExportOptions, Fmi3ExportPort, Fmi3FluidPort, Fmi3HydraulicPort,
+  Fmi3HydraulicRailPort, Fmi3LinkPort, Fmi3SoftBodyPort, Fmi3SoilPort, Fmi3SoilProbe,
+  Fmi3SubsystemPort, exportFmi3ModelExchange
   ```
 
 
@@ -12342,7 +12382,7 @@ The codebase is organized into the following modules:
 | `functions/src/collision/vector` | 0 files | 229 files |
 | `functions/src/continuum/common` | 1 file | 185 files |
 | `functions/src/collision/pose` | 3 files | 118 files |
-| `functions/src/world/bodies` | 12 files | 107 files |
+| `functions/src/world/bodies` | 12 files | 108 files |
 | `functions/src/world/validate` | 0 files | 119 files |
 | `functions/src/index` | 111 files | 0 files |
 | `functions/src/world/handles` | 0 files | 84 files |
@@ -12350,17 +12390,17 @@ The codebase is organized into the following modules:
 | `functions/src/joints/joints` | 17 files | 44 files |
 | `functions/src/continuum/nonlinear` | 4 files | 56 files |
 | `functions/src/continuum/index` | 55 files | 1 file |
-| `functions/src/vehicle` | 40 files | 15 files |
+| `functions/src/vehicle` | 40 files | 16 files |
+| `functions/src/scenario` | 37 files | 16 files |
 | `functions/src/world/colliders` | 25 files | 28 files |
 | `functions/src/continuum/soft-body` | 19 files | 33 files |
-| `functions/src/scenario` | 37 files | 15 files |
 | `functions/src/dynamics/actions` | 10 files | 39 files |
 | `functions/src/box-recording` | 40 files | 6 files |
 | `functions/src/collision/contacts` | 19 files | 26 files |
+| `functions/src/world/step` | 23 files | 20 files |
 | `functions/src/collision/broadphase` | 10 files | 32 files |
 | `functions/src/collision/queries` | 26 files | 16 files |
 | `functions/src/continuum/spatial-linear` | 4 files | 38 files |
-| `functions/src/world/step` | 23 files | 19 files |
 | `functions/src/continuum/spatial-beam` | 28 files | 11 files |
 | `functions/src/world/planar` | 2 files | 36 files |
 | `functions/src/dynamics/sleep` | 3 files | 34 files |
@@ -12538,11 +12578,11 @@ graph TD
         N74[exchange-trees]
         N75[exchange]
         N76[export-exchange]
-        N77[export]
-        N78[fmi2]
-        N79[frames]
-        N80[index]
-        N81[...6 more]
+        N77[export-subsystems]
+        N78[export]
+        N79[fmi2]
+        N80[frames]
+        N81[...7 more]
     end
 
     subgraph Functions/joints
@@ -12685,17 +12725,17 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1198 |
+| Total Source Files | 1200 |
 | Subsystems | 13 |
-| Total Lines of Code | 289761 |
-| Total Exports | 4783 |
-| Total Re-exports | 1238 |
+| Total Lines of Code | 291631 |
+| Total Exports | 4819 |
+| Total Re-exports | 1254 |
 | Total Classes | 33 |
-| Total Interfaces | 1034 |
-| Total Functions | 2166 |
-| Total Type Guards | 19 |
+| Total Interfaces | 1043 |
+| Total Functions | 2174 |
+| Total Type Guards | 20 |
 | Total Enums | 0 |
-| Type-only Imports | 793 |
+| Type-only Imports | 796 |
 | Runtime Cyclic Components | 4 |
 | Type-only Cyclic Components | 21 |
 | Files in Runtime Cycles | 47 |

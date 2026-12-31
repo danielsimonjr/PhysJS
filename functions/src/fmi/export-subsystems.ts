@@ -5,7 +5,11 @@
  */
 
 import { stepCoupledFluid, type FluidCouplingReport } from '../continuum/fluid-boundary';
-import { setRayVehicleWheel, updateRayVehicle, type RayVehicleContact } from '../dynamics/ray-vehicle';
+import {
+  setRayVehicleWheel,
+  updateRayVehicle,
+  type RayVehicleContact,
+} from '../dynamics/ray-vehicle';
 import { stepScenarioHydraulics } from '../hydraulic-step';
 import { getHydraulicMotion } from '../hydraulics';
 import { stepScenarioReduced } from '../multibody/scenario';
@@ -108,13 +112,13 @@ export function isSubsystemPort(port: object): port is Fmi3SubsystemPort {
 export function hasSubsystems(scene: LoadedScenario): boolean {
   return Boolean(
     scene.controllers.size ||
-      scene.hydraulics.size ||
-      scene.hydraulicRail ||
-      scene.shellTires.size ||
-      scene.softBodies.size ||
-      scene.softClusters.size ||
-      scene.soils.size ||
-      scene.fluid
+    scene.hydraulics.size ||
+    scene.hydraulicRail ||
+    scene.shellTires.size ||
+    scene.softBodies.size ||
+    scene.softClusters.size ||
+    scene.soils.size ||
+    scene.fluid
   );
 }
 
@@ -353,8 +357,7 @@ function addVar(
       array: false,
     })
   );
-  if (causality === 'input')
-    starts.set(reference, start ?? (type === 'Boolean' ? false : 0));
+  if (causality === 'input') starts.set(reference, start ?? (type === 'Boolean' ? false : 0));
   return reference;
 }
 
@@ -448,10 +451,26 @@ export function buildSubsystemPlan(
         const diffLocks = locksSpec
           ? {
               ...(locksSpec.front?.lockingTorque !== undefined && {
-                front: addVar(variables, starts, `${name}.diffLock.front`, 'input', 'Float64', '1', 0),
+                front: addVar(
+                  variables,
+                  starts,
+                  `${name}.diffLock.front`,
+                  'input',
+                  'Float64',
+                  '1',
+                  0
+                ),
               }),
               ...(locksSpec.rear?.lockingTorque !== undefined && {
-                rear: addVar(variables, starts, `${name}.diffLock.rear`, 'input', 'Float64', '1', 0),
+                rear: addVar(
+                  variables,
+                  starts,
+                  `${name}.diffLock.rear`,
+                  'input',
+                  'Float64',
+                  '1',
+                  0
+                ),
               }),
               ...(locksSpec.centerLockingTorque !== undefined && {
                 center: addVar(
@@ -477,7 +496,14 @@ export function buildSubsystemPlan(
         );
         const ratio = addVar(variables, starts, `${name}.ratio`, 'output', 'Float64', '1');
         const wheels = Array.from({ length: wheelCount }, (_, i) => ({
-          steering: addVar(variables, starts, `${name}.wheel${i}.steering`, 'output', 'Float64', 'rad'),
+          steering: addVar(
+            variables,
+            starts,
+            `${name}.wheel${i}.steering`,
+            'output',
+            'Float64',
+            'rad'
+          ),
           speed: addVar(variables, starts, `${name}.wheel${i}.speed`, 'output', 'Float64', 'm/s'),
           driveTorque: addVar(
             variables,
@@ -550,7 +576,15 @@ export function buildSubsystemPlan(
         const throttle = addVar(variables, starts, `${name}.throttle`, 'input', 'Float64', '1', 0);
         const steering = addVar(variables, starts, `${name}.steering`, 'input', 'Float64', '1', 0);
         const brake = addVar(variables, starts, `${name}.brake`, 'input', 'Float64', '1', 0);
-        const leftBrake = addVar(variables, starts, `${name}.leftBrake`, 'input', 'Float64', '1', 0);
+        const leftBrake = addVar(
+          variables,
+          starts,
+          `${name}.leftBrake`,
+          'input',
+          'Float64',
+          '1',
+          0
+        );
         const rightBrake = addVar(
           variables,
           starts,
@@ -791,14 +825,7 @@ export function buildSubsystemPlan(
         throw new RangeError('missing or duplicate FMI soil ' + port.soil);
       boundSoils.add(port.soil);
       const time = addVar(variables, starts, `${name}.time`, 'output', 'Float64', 's');
-      const activeCells = addVar(
-        variables,
-        starts,
-        `${name}.activeCells`,
-        'output',
-        'Int32',
-        null
-      );
+      const activeCells = addVar(variables, starts, `${name}.activeCells`, 'output', 'Int32', null);
       const maxSinkage = addVar(variables, starts, `${name}.maxSinkage`, 'output', 'Float64', 'm');
       const maxRut = addVar(variables, starts, `${name}.maxRut`, 'output', 'Float64', 'm');
       const totalNormalForce = addVar(
@@ -829,7 +856,14 @@ export function buildSubsystemPlan(
         return {
           x: p.x,
           z: p.z,
-          height: addVar(variables, starts, `${name}.probe.${p.name}.height`, 'output', 'Float64', 'm'),
+          height: addVar(
+            variables,
+            starts,
+            `${name}.probe.${p.name}.height`,
+            'output',
+            'Float64',
+            'm'
+          ),
           sinkage: addVar(
             variables,
             starts,
@@ -891,14 +925,7 @@ export function buildSubsystemPlan(
         velX: addVar(variables, starts, `${name}.vel.x`, 'output', 'Float64', 'm/s'),
         velY: addVar(variables, starts, `${name}.vel.y`, 'output', 'Float64', 'm/s'),
         velZ: addVar(variables, starts, `${name}.vel.z`, 'output', 'Float64', 'm/s'),
-        kineticEnergy: addVar(
-          variables,
-          starts,
-          `${name}.kineticEnergy`,
-          'output',
-          'Float64',
-          'J'
-        ),
+        kineticEnergy: addVar(variables, starts, `${name}.kineticEnergy`, 'output', 'Float64', 'J'),
       });
       signature.push(['softBody', name, port.softBody]);
     }
@@ -988,8 +1015,7 @@ export function sampleSubsystems(
       out[b.spool] = hyd.state.spool;
       out[b.pistonPressure] = hyd.state.pressures[0]!;
       out[b.rodPressure] = hyd.state.pressures[1]!;
-      if (b.throttlePressure !== undefined)
-        out[b.throttlePressure] = hyd.state.pressures[2] ?? 0;
+      if (b.throttlePressure !== undefined) out[b.throttlePressure] = hyd.state.pressures[2] ?? 0;
     } else if (b.kind === 'rail') {
       const rail = scene.hydraulicRail!;
       out[b.pressure] = reports?.rail?.pressure ?? rail.state.pressure;

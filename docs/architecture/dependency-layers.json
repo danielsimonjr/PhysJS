@@ -37901,8 +37901,148 @@
           "exportFmi3ModelExchange"
         ]
       },
+      "functions/src/fmi/export-subsystems.ts": {
+        "description": "FMI 3.0 co-simulation bindings for PhysJS scenario subsystems:",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../continuum/fluid-boundary",
+            "imports": [
+              "stepCoupledFluid",
+              "FluidCouplingReport"
+            ]
+          },
+          {
+            "file": "../dynamics/ray-vehicle",
+            "imports": [
+              "setRayVehicleWheel",
+              "updateRayVehicle",
+              "RayVehicleContact"
+            ]
+          },
+          {
+            "file": "../hydraulic-step",
+            "imports": [
+              "stepScenarioHydraulics"
+            ]
+          },
+          {
+            "file": "../hydraulics",
+            "imports": [
+              "getHydraulicMotion"
+            ]
+          },
+          {
+            "file": "../multibody/scenario",
+            "imports": [
+              "stepScenarioReduced"
+            ]
+          },
+          {
+            "file": "../scenario",
+            "imports": [
+              "LoadedScenario"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "../shell-tire",
+            "imports": [
+              "applyShellTire"
+            ]
+          },
+          {
+            "file": "../soft-scenario-step",
+            "imports": [
+              "stepScenarioSoftBodies"
+            ]
+          },
+          {
+            "file": "../soil",
+            "imports": [
+              "applySoil",
+              "soilSample",
+              "SoilContact"
+            ]
+          },
+          {
+            "file": "../tracks",
+            "imports": [
+              "applyTrackedVehicle",
+              "TrackedVehicleInput",
+              "TrackedVehicleTelemetry"
+            ]
+          },
+          {
+            "file": "../vehicle",
+            "imports": [
+              "applyVehicle",
+              "VehicleInput",
+              "VehicleTelemetry"
+            ]
+          },
+          {
+            "file": "../world/bodies",
+            "imports": [
+              "getLinearVelocity",
+              "getPosition"
+            ]
+          },
+          {
+            "file": "../world/step",
+            "imports": [
+              "step"
+            ]
+          },
+          {
+            "file": "./description",
+            "imports": [
+              "Fmi3Type",
+              "Fmi3Variable"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "FMI3_UNITS",
+          "isSubsystemPort",
+          "hasSubsystems",
+          "requiresNonNegativeClock",
+          "syncSubsystemClocks",
+          "validateSubsystemCompatibility",
+          "buildSubsystemPlan",
+          "sampleSubsystems",
+          "stepExportSubsystems"
+        ],
+        "interfaces": [
+          "Fmi3ControllerPort",
+          "Fmi3HydraulicPort",
+          "Fmi3HydraulicRailPort",
+          "Fmi3SoilProbe",
+          "Fmi3SoilPort",
+          "Fmi3FluidPort",
+          "Fmi3SoftBodyPort",
+          "SubsystemPlan",
+          "SubsystemStepReports"
+        ],
+        "functions": [
+          "isSubsystemPort",
+          "hasSubsystems",
+          "requiresNonNegativeClock",
+          "syncSubsystemClocks",
+          "validateSubsystemCompatibility",
+          "buildSubsystemPlan",
+          "sampleSubsystems",
+          "stepExportSubsystems"
+        ],
+        "constants": [
+          "FMI3_UNITS"
+        ]
+      },
       "functions/src/fmi/export.ts": {
-        "description": "Compile a rigid or reduced scenario to a reusable FMI 3 co-simulation model.",
+        "description": "Compile a rigid, reduced or subsystem (vehicle, hydraulic, soil, fluid, soft-body)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -37917,6 +38057,13 @@
             "file": "../multibody/scenario",
             "imports": [
               "stepScenarioReduced"
+            ]
+          },
+          {
+            "file": "../scenario-snapshot",
+            "imports": [
+              "snapshotScenario",
+              "restoreScenario"
             ]
           },
           {
@@ -37990,13 +38137,62 @@
               "Fmi3Instance"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./export-subsystems",
+            "imports": [
+              "buildSubsystemPlan",
+              "FMI3_UNITS",
+              "hasSubsystems",
+              "isSubsystemPort",
+              "requiresNonNegativeClock",
+              "sampleSubsystems",
+              "stepExportSubsystems",
+              "syncSubsystemClocks",
+              "validateSubsystemCompatibility",
+              "Fmi3SubsystemPort",
+              "SubsystemPlan"
+            ]
+          },
+          {
+            "file": "./export-subsystems",
+            "imports": [
+              "Fmi3ControllerPort",
+              "Fmi3FluidPort",
+              "Fmi3HydraulicPort",
+              "Fmi3HydraulicRailPort",
+              "Fmi3SoftBodyPort",
+              "Fmi3SoilPort",
+              "Fmi3SoilProbe",
+              "Fmi3SubsystemPort"
+            ],
+            "reExport": true,
+            "typeOnly": true
           }
         ],
         "workspaceDependencies": [],
         "exports": [
+          "Fmi3ControllerPort",
+          "Fmi3FluidPort",
+          "Fmi3HydraulicPort",
+          "Fmi3HydraulicRailPort",
+          "Fmi3SoftBodyPort",
+          "Fmi3SoilPort",
+          "Fmi3SoilProbe",
+          "Fmi3SubsystemPort",
           "xml",
           "prepareFmi3Export",
           "exportFmi3Scenario"
+        ],
+        "reExported": [
+          "Fmi3ControllerPort",
+          "Fmi3FluidPort",
+          "Fmi3HydraulicPort",
+          "Fmi3HydraulicRailPort",
+          "Fmi3SoftBodyPort",
+          "Fmi3SoilPort",
+          "Fmi3SoilProbe",
+          "Fmi3SubsystemPort"
         ],
         "interfaces": [
           "Fmi3ExportPort",
@@ -38153,7 +38349,7 @@
         ]
       },
       "functions/src/fmi/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 42 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 50 symbols)",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -38266,9 +38462,17 @@
             "file": "./export",
             "imports": [
               "exportFmi3Scenario",
+              "Fmi3ControllerPort",
               "Fmi3ExportOptions",
               "Fmi3ExportPort",
-              "Fmi3LinkPort"
+              "Fmi3FluidPort",
+              "Fmi3HydraulicPort",
+              "Fmi3HydraulicRailPort",
+              "Fmi3LinkPort",
+              "Fmi3SoftBodyPort",
+              "Fmi3SoilPort",
+              "Fmi3SoilProbe",
+              "Fmi3SubsystemPort"
             ],
             "reExport": true
           },
@@ -38316,9 +38520,17 @@
           "Fmi3IntermediateResponse",
           "Fmi3IntermediateUpdate",
           "exportFmi3Scenario",
+          "Fmi3ControllerPort",
           "Fmi3ExportOptions",
           "Fmi3ExportPort",
+          "Fmi3FluidPort",
+          "Fmi3HydraulicPort",
+          "Fmi3HydraulicRailPort",
           "Fmi3LinkPort",
+          "Fmi3SoftBodyPort",
+          "Fmi3SoilPort",
+          "Fmi3SoilProbe",
+          "Fmi3SubsystemPort",
           "exportFmi3ModelExchange"
         ],
         "reExported": [
@@ -38360,9 +38572,17 @@
           "Fmi3IntermediateUpdate",
           "* from ./frames",
           "exportFmi3Scenario",
+          "Fmi3ControllerPort",
           "Fmi3ExportOptions",
           "Fmi3ExportPort",
+          "Fmi3FluidPort",
+          "Fmi3HydraulicPort",
+          "Fmi3HydraulicRailPort",
           "Fmi3LinkPort",
+          "Fmi3SoftBodyPort",
+          "Fmi3SoilPort",
+          "Fmi3SoilProbe",
+          "Fmi3SubsystemPort",
           "exportFmi3ModelExchange"
         ]
       },
@@ -46695,6 +46915,7 @@
         "functions/src/fmi/exchange-trees.ts",
         "functions/src/fmi/exchange.ts",
         "functions/src/fmi/export-exchange.ts",
+        "functions/src/fmi/export-subsystems.ts",
         "functions/src/fmi/export.ts",
         "functions/src/fmi/fmi2.ts",
         "functions/src/fmi/frames.ts",

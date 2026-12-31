@@ -8,22 +8,22 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 1198
+**Total files**: 1200
 
 ## Disposition counts
 
 | Disposition | Count | Meaning |
 | --- | --: | --- |
-| `reachable` | 482 | A `src`-area file that an entry root reaches. |
+| `reachable` | 483 | A `src`-area file that an entry root reaches. |
 | `build-entry` | 2 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
 | `test-only` | 0 | A `src`-area file that only a test reaches. |
 | `orphan` | 6 | A `src`-area file that nothing reaches. Delete it, or wire it to a root. |
-| `test` | 568 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file. |
+| `test` | 569 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file. |
 | `tool` | 8 | A file in a `tools/` or `scripts/` folder outside `src/`. |
 | `config` | 5 | A `*.config.*` file of TypeScript or JavaScript. |
 | `example` | 127 | A file in `examples/` or `docs/`. |
 | `bench` | 0 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file. |
-| **Total** | **1198** | |
+| **Total** | **1200** | |
 
 ## Per-area counts
 
@@ -31,8 +31,8 @@ This report lists each source file that the map census finds, with a disposition
 | --- | --: |
 | `config` | 5 |
 | `examples` | 127 |
-| `src` | 490 |
-| `tests` | 568 |
+| `src` | 491 |
+| `tests` | 569 |
 | `tools` | 8 |
 
 ## Per-package counts
@@ -40,7 +40,7 @@ This report lists each source file that the map census finds, with a disposition
 | Package | Files |
 | --- | --: |
 | `(root)` | 148 |
-| `@danielsimonjr/physjs` | 1023 |
+| `@danielsimonjr/physjs` | 1025 |
 | `@danielsimonjr/physjs-core` | 27 |
 
 ## All files
@@ -507,10 +507,11 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/fmi/exchange-trees.ts` | @danielsimonjr/physjs | src | reachable | 150 |
 | `functions/src/fmi/exchange.ts` | @danielsimonjr/physjs | src | reachable | 251 |
 | `functions/src/fmi/export-exchange.ts` | @danielsimonjr/physjs | src | reachable | 382 |
-| `functions/src/fmi/export.ts` | @danielsimonjr/physjs | src | reachable | 382 |
+| `functions/src/fmi/export-subsystems.ts` | @danielsimonjr/physjs | src | reachable | 1234 |
+| `functions/src/fmi/export.ts` | @danielsimonjr/physjs | src | reachable | 511 |
 | `functions/src/fmi/fmi2.ts` | @danielsimonjr/physjs | src | reachable | 194 |
 | `functions/src/fmi/frames.ts` | @danielsimonjr/physjs | src | reachable | 163 |
-| `functions/src/fmi/index.ts` | @danielsimonjr/physjs | src | reachable | 49 |
+| `functions/src/fmi/index.ts` | @danielsimonjr/physjs | src | reachable | 57 |
 | `functions/src/fmi/instance.ts` | @danielsimonjr/physjs | src | reachable | 258 |
 | `functions/src/fmi/intermediate.ts` | @danielsimonjr/physjs | src | reachable | 165 |
 | `functions/src/fmi/mechanisms.ts` | @danielsimonjr/physjs | src | reachable | 60 |
@@ -896,6 +897,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/fmi-events.test.ts` | @danielsimonjr/physjs | tests | test | 295 |
 | `functions/tests/fmi-exchange-trees.test.ts` | @danielsimonjr/physjs | tests | test | 334 |
 | `functions/tests/fmi-export-exchange.test.ts` | @danielsimonjr/physjs | tests | test | 185 |
+| `functions/tests/fmi-export-subsystems.test.ts` | @danielsimonjr/physjs | tests | test | 499 |
 | `functions/tests/fmi-export.test.ts` | @danielsimonjr/physjs | tests | test | 234 |
 | `functions/tests/fmi-frames.test.ts` | @danielsimonjr/physjs | tests | test | 204 |
 | `functions/tests/fmi-intermediate.test.ts` | @danielsimonjr/physjs | tests | test | 315 |

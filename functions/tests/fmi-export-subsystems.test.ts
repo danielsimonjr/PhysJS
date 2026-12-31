@@ -24,10 +24,14 @@ import {
 
 /** Minimal XML parser sufficient for generated FMI 3.0 modelDescription markup. */
 function parseSimpleXml(source: string): FmiXmlNode {
-  const tokens = source
-    .replace(/<\?[\s\S]*?\?>/g, '')
-    .match(/<[^>]+>/g)!;
-  const stack: { nodeName: string; nodeType: number; childNodes: FmiXmlNode[]; attrs: Map<string, string>; getAttribute(k: string): string | null }[] = [];
+  const tokens = source.replace(/<\?[\s\S]*?\?>/g, '').match(/<[^>]+>/g)!;
+  const stack: {
+    nodeName: string;
+    nodeType: number;
+    childNodes: FmiXmlNode[];
+    attrs: Map<string, string>;
+    getAttribute(k: string): string | null;
+  }[] = [];
   let root: FmiXmlNode | undefined;
   for (const tok of tokens) {
     if (tok.startsWith('</')) {
@@ -329,10 +333,34 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
           chassis: 'chassis',
           options: {
             wheels: [
-              { anchor: [-0.7, 0, 1], direction: [0, -1, 0], axle: [1, 0, 0], restLength: 0.4, radius: 0.3 },
-              { anchor: [0.7, 0, 1], direction: [0, -1, 0], axle: [1, 0, 0], restLength: 0.4, radius: 0.3 },
-              { anchor: [-0.7, 0, -1], direction: [0, -1, 0], axle: [1, 0, 0], restLength: 0.4, radius: 0.3 },
-              { anchor: [0.7, 0, -1], direction: [0, -1, 0], axle: [1, 0, 0], restLength: 0.4, radius: 0.3 },
+              {
+                anchor: [-0.7, 0, 1],
+                direction: [0, -1, 0],
+                axle: [1, 0, 0],
+                restLength: 0.4,
+                radius: 0.3,
+              },
+              {
+                anchor: [0.7, 0, 1],
+                direction: [0, -1, 0],
+                axle: [1, 0, 0],
+                restLength: 0.4,
+                radius: 0.3,
+              },
+              {
+                anchor: [-0.7, 0, -1],
+                direction: [0, -1, 0],
+                axle: [1, 0, 0],
+                restLength: 0.4,
+                radius: 0.3,
+              },
+              {
+                anchor: [0.7, 0, -1],
+                direction: [0, -1, 0],
+                axle: [1, 0, 0],
+                restLength: 0.4,
+                radius: 0.3,
+              },
             ],
           },
         },
@@ -469,13 +497,17 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
 
     const gearRef = model.description.variables.find((v) => v.name === 'car.gear')!.reference;
     const autoRef = model.description.variables.find((v) => v.name === 'car.autoGear')!.reference;
-    const throttleRef = model.description.variables.find((v) => v.name === 'car.throttle')!.reference;
+    const throttleRef = model.description.variables.find(
+      (v) => v.name === 'car.throttle'
+    )!.reference;
 
     // Cross-type read/write rejections
     expect(() => unit.getFloat64(Uint32Array.of(gearRef))).toThrow(/read/);
     expect(() => unit.getInt32!(Uint32Array.of(throttleRef))).toThrow(/read/);
     expect(() => unit.getBoolean!(Uint32Array.of(gearRef))).toThrow(/read/);
-    expect(() => unit.setFloat64(Uint32Array.of(gearRef), Float64Array.of(1))).toThrow(/assignment/);
+    expect(() => unit.setFloat64(Uint32Array.of(gearRef), Float64Array.of(1))).toThrow(
+      /assignment/
+    );
     expect(() => unit.setInt32!(Uint32Array.of(autoRef), Int32Array.of(1))).toThrow(/assignment/);
     expect(() => unit.setBoolean!(Uint32Array.of(throttleRef), [true])).toThrow(/assignment/);
 

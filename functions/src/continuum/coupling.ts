@@ -140,7 +140,7 @@ export interface GranularCouplingReport {
   readonly loads: readonly GranularBoundaryLoad[];
 }
 
-const GRANULAR_COUPLING_KEYS = [
+const GRANULAR_COUPLING_KEYS: string[] = [
   'groups',
   'mode',
   'dt',
@@ -151,7 +151,7 @@ const GRANULAR_COUPLING_KEYS = [
   'spinningFriction',
   'cohesion',
   'surfaceEnergy',
-] as const;
+];
 
 function readNonNegativeOption(name: string, value: number | undefined): number | undefined {
   return value === undefined ? undefined : scalar(name, value, 'nonNegative');
@@ -285,8 +285,20 @@ function coupleGranularInternal(
         (mat.friction > 0 && c.friction > 0
           ? Math.sqrt(mat.friction * c.friction)
           : Math.max(mat.friction, c.friction));
-      const muRoll = overrideRolling ?? Math.max(mat.rollingFriction, c.rollingResistance ?? 0);
-      const muSpin = overrideSpinning ?? Math.max(mat.spinningFriction, c.spinningResistance ?? 0);
+      const muRoll =
+        overrideRolling ??
+        Math.max(
+          mat.rollingFriction,
+          c.rollingResistance ?? 0,
+          c.rollingFriction ? c.rollingFriction / r : 0
+        );
+      const muSpin =
+        overrideSpinning ??
+        Math.max(
+          mat.spinningFriction,
+          c.rollingResistance ?? 0,
+          c.spinningFriction ? c.spinningFriction / r : 0
+        );
       const e = overrideRestitution ?? Math.min(mat.restitution, c.restitution);
 
       if (mode === 'impulse') {

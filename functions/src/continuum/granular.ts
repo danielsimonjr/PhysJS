@@ -114,7 +114,7 @@ export interface Granular {
   time: number;
 }
 
-const MATERIAL_KEYS = [
+const MATERIAL_KEYS: string[] = [
   'density',
   'stiffness',
   'damping',
@@ -127,9 +127,9 @@ const MATERIAL_KEYS = [
   'cohesion',
   'surfaceEnergy',
   'cohesionRange',
-] as const;
+];
 
-const GRANULAR_KEYS = [
+const GRANULAR_KEYS: string[] = [
   'positions',
   'velocities',
   'spins',
@@ -144,7 +144,7 @@ const GRANULAR_KEYS = [
   'gravity',
   'bounds',
   ...MATERIAL_KEYS,
-] as const;
+];
 
 function readPoisson(value: number | undefined, fallback: number): number {
   if (value === undefined) return fallback;
@@ -370,7 +370,7 @@ export function createGranular(options: GranularOptions): Granular {
     cohesion: defaultMat.cohesion,
     surfaceEnergy: defaultMat.surfaceEnergy,
     cohesionRange: defaultMat.cohesionRange,
-    ...(materials ? { materials, materialIds } : {}),
+    ...(materials && materialIds ? { materials, materialIds } : {}),
     ...(walls ? { bounds: walls } : {}),
   };
 }

@@ -1,0 +1,49 @@
+[PhysJS Reference](../../index.md) / [FMI](index.md) / Fmi3ExportOptions
+
+# Fmi3ExportOptions
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/export.ts:27`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/fmi/export.ts#L27)
+
+**Usage**
+
+```ts
+interface Fmi3ExportOptions
+```
+
+> **Unverified:** no doc comment in source.
+
+## Import
+
+```ts
+import type { Fmi3ExportOptions } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface Fmi3ExportOptions
+```
+
+## Public Members
+
+<a id="member-modelidentifier"></a>
+- `readonly modelIdentifier: string` — *Unverified: no doc comment*
+<a id="member-ports"></a>
+- `readonly ports: readonly (Fmi3ExportPort | Fmi3LinkPort)[]` — *Unverified: no doc comment*
+
+## See Also
+
+[`exportFmi3Scenario`](exportFmi3Scenario.md) · [`Fmi3ExportPort`](Fmi3ExportPort.md) · [`Fmi3LinkPort`](Fmi3LinkPort.md) · [`chronoFmiFrameValues`](chronoFmiFrameValues.md) · [`chronoFmiQuaternion`](chronoFmiQuaternion.md) · [`chronoFmiVector`](chronoFmiVector.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [FMI category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/fmi/export.ts#L27`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/fmi/export.ts#L27)
+
+<!-- END GENERATED -->

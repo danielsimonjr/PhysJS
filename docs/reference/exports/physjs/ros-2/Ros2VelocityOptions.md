@@ -1,0 +1,49 @@
+[PhysJS Reference](../../index.md) / [ROS 2](index.md) / Ros2VelocityOptions
+
+# Ros2VelocityOptions
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/ros2/velocity.ts:6`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/ros2/velocity.ts#L6)
+
+**Usage**
+
+```ts
+interface Ros2VelocityOptions
+```
+
+> **Unverified:** no doc comment in source.
+
+## Import
+
+```ts
+import type { Ros2VelocityOptions } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface Ros2VelocityOptions
+```
+
+## Public Members
+
+<a id="member-timeout"></a>
+- `readonly timeout?: number` — Command lifetime in simulation seconds, starting at receipt. Default 0.25.
+<a id="member-frame"></a>
+- `readonly frame?: "body" | "world"` — Express an unstamped Twist in the moving body's frame (default) or the world frame.
+
+## See Also
+
+[`createRos2VelocityController`](createRos2VelocityController.md) · [`applyRos2RassorDriver`](applyRos2RassorDriver.md) · [`applyRos2ViperDriver`](applyRos2ViperDriver.md) · [`createRos2Bridge`](createRos2Bridge.md) · [`encodeRos2Mcap`](encodeRos2Mcap.md) · [`readRos2ChangeState`](readRos2ChangeState.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [ROS 2 category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/ros2/velocity.ts#L6`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/ros2/velocity.ts#L6)
+
+<!-- END GENERATED -->

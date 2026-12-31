@@ -1,0 +1,42 @@
+[PhysJS Reference](../../index.md) / [Core Types](index.md) / ChainCornerPolicy
+
+# ChainCornerPolicy
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** type · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:15`](https://github.com/danielsimonjr/PhysJS/blob/main/core/src/types/collider.ts#L15)
+
+**Usage**
+
+```ts
+type ChainCornerPolicy
+```
+
+How discrete contacts are assigned to adjacent one-sided segments.
+
+## Import
+
+```ts
+import type { ChainCornerPolicy } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+type ChainCornerPolicy = 'unique' | 'box2d';
+```
+
+## See Also
+
+[`ChainHandle`](ChainHandle.md) · [`ChainRecord`](ChainRecord.md) · [`ColliderDescriptor`](ColliderDescriptor.md) · [`ColliderHandle`](ColliderHandle.md) · [`ColliderMassProperties`](ColliderMassProperties.md) · [`ColliderRecord`](ColliderRecord.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Core Types category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`core/src/types/collider.ts#L15`](https://github.com/danielsimonjr/PhysJS/blob/main/core/src/types/collider.ts#L15)
+
+<!-- END GENERATED -->

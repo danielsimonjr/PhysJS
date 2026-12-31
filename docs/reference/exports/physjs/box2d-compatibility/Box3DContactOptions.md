@@ -1,0 +1,65 @@
+[PhysJS Reference](../../index.md) / [Box2D Compatibility](index.md) / Box3DContactOptions
+
+# Box3DContactOptions
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-patch.ts:1164`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/box-patch.ts#L1164)
+
+**Usage**
+
+```ts
+interface Box3DContactOptions
+```
+
+Live Box3D rigid contact controls. A mesh is one group of triangle handles.
+
+## Import
+
+```ts
+import type { Box3DContactOptions } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface Box3DContactOptions
+```
+
+## Public Members
+
+<a id="member-substeps"></a>
+- `readonly substeps?: number` — Internal solves per discrete contact update. Default one.
+<a id="member-orderedjoints"></a>
+- `readonly orderedJoints?: boolean` — Schedule whole joints and contacts in a persistent Box3D graph and sample compression loads for box3DJointEvents. Default false.
+<a id="member-meshes"></a>
+- `readonly meshes?: readonly (readonly ColliderHandle[])[]` — Each nonempty mesh belongs to one body. A triangle can only occur once.
+<a id="member-movingsupports"></a>
+- `readonly movingSupports?: boolean` — Use Box3D's moving-support compliance and allow rotating and multi-patch anchor reuse within the world contact recycling distance. Default false.
+<a id="member-recyclesolids"></a>
+- `readonly recycleSolids?: boolean` — Use bounded two-body contact patches for pairs of hulls, spheres or capsules. Distance and per-body recycling controls still apply. Default false.
+<a id="member-onesided"></a>
+- `readonly oneSided?: boolean` — Cull contacts on the back of registered triangles in the solve only. Default false.
+<a id="member-identifyedges"></a>
+- `readonly identifyEdges?: boolean` — Resolve shared sphere features and near-flat lateral edge contacts. Default true.
+<a id="member-hertz"></a>
+- `readonly hertz?: number` — Normal spring frequency in Hz. Default 30.
+<a id="member-dampingratio"></a>
+- `readonly dampingRatio?: number` — Normal damping ratio. Default 10.
+<a id="member-maxspeed"></a>
+- `readonly maxSpeed?: number` — Maximum overlap recovery speed in m/s. Default 3.
+
+## See Also
+
+[`box3DContactHooks`](box3DContactHooks.md) · [`applyWind`](applyWind.md) · [`BoxBodyCastOptions`](BoxBodyCastOptions.md) · [`BoxBodyEvent`](BoxBodyEvent.md) · [`BoxBodyFrame`](BoxBodyFrame.md) · [`BoxBodyHit`](BoxBodyHit.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Box2D Compatibility category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/box-patch.ts#L1164`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/box-patch.ts#L1164)
+
+<!-- END GENERATED -->

@@ -1,0 +1,55 @@
+[PhysJS Reference](../../index.md) / [Collision](index.md) / ShapeDistance
+
+# ShapeDistance
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/shape-pair.ts:63`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/collision/shape-pair.ts#L63)
+
+**Usage**
+
+```ts
+interface ShapeDistance
+```
+
+Separation and witness data for a pair of shapes.
+
+## Import
+
+```ts
+import type { ShapeDistance } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface ShapeDistance
+```
+
+## Public Members
+
+<a id="member-distance"></a>
+- `readonly distance: number` — Unsigned distance in metres, zero on contact or penetration.
+<a id="member-separation"></a>
+- `readonly separation: number` — Signed gap in metres. A negative value gives the penetration depth with reversed sign.
+<a id="member-normal"></a>
+- `readonly normal: number[]` — World-space unit normal from A toward B.
+<a id="member-pointa"></a>
+- `readonly pointA: number[]` — A witness on A, in world coordinates.
+<a id="member-pointb"></a>
+- `readonly pointB: number[]` — A witness on B, in world coordinates.
+
+## See Also
+
+[`castRayOnShape`](castRayOnShape.md) · [`castShapePair`](castShapePair.md) · [`ImpactOptions`](ImpactOptions.md) · [`PairCastHit`](PairCastHit.md) · [`PairCastOptions`](PairCastOptions.md) · [`projectPointOnShape`](projectPointOnShape.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Collision category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/collision/shape-pair.ts#L63`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/collision/shape-pair.ts#L63)
+
+<!-- END GENERATED -->

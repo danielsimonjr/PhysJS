@@ -1,0 +1,49 @@
+[PhysJS Reference](../../index.md) / [Core Types](index.md) / RectangleShape
+
+# RectangleShape
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/shape.ts:40`](https://github.com/danielsimonjr/PhysJS/blob/main/core/src/types/shape.ts#L40)
+
+**Usage**
+
+```ts
+interface RectangleShape
+```
+
+A rectangle centred on the body frame (2-D).
+
+## Import
+
+```ts
+import type { RectangleShape } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface RectangleShape
+```
+
+## Public Members
+
+<a id="member-type"></a>
+- `readonly type: "rectangle"` — Shape type.
+<a id="member-halfextents"></a>
+- `readonly halfExtents: NumericInput` — Half the size along each body axis, `[x, y]`, metres, each > 0.
+
+## See Also
+
+[`BoxShape`](BoxShape.md) · [`Capsule2dShape`](Capsule2dShape.md) · [`CapsuleShape`](CapsuleShape.md) · [`CircleShape`](CircleShape.md) · [`ConeShape`](ConeShape.md) · [`ConvexPolyhedronShape`](ConvexPolyhedronShape.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Core Types category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`core/src/types/shape.ts#L40`](https://github.com/danielsimonjr/PhysJS/blob/main/core/src/types/shape.ts#L40)
+
+<!-- END GENERATED -->

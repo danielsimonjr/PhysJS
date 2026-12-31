@@ -1,0 +1,49 @@
+[PhysJS Reference](../../index.md) / [Vehicles](index.md) / AxleHalfShafts
+
+# AxleHalfShafts
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-halfshaft.ts:18`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/vehicle-halfshaft.ts#L18)
+
+**Usage**
+
+```ts
+interface AxleHalfShafts
+```
+
+> **Unverified:** no doc comment in source.
+
+## Import
+
+```ts
+import type { AxleHalfShafts } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface AxleHalfShafts
+```
+
+## Public Members
+
+<a id="member-left"></a>
+- `readonly left?: HalfShaftOptions` — *Unverified: no doc comment*
+<a id="member-right"></a>
+- `readonly right?: HalfShaftOptions` — *Unverified: no doc comment*
+
+## See Also
+
+[`HalfShaftOptions`](HalfShaftOptions.md) · [`advancePowertrain`](advancePowertrain.md) · [`applyVehicle`](applyVehicle.md) · [`applyVehicleHandwheelLoad`](applyVehicleHandwheelLoad.md) · [`AutomaticTransmissionOptions`](AutomaticTransmissionOptions.md) · [`ConicalGearState`](ConicalGearState.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Vehicles category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/vehicle-halfshaft.ts#L18`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/vehicle-halfshaft.ts#L18)
+
+<!-- END GENERATED -->

@@ -1,0 +1,49 @@
+[PhysJS Reference](../../index.md) / [ROS 2](index.md) / Ros2Service
+
+# Ros2Service
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/ros2/services.ts:3`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/ros2/services.ts#L3)
+
+**Usage**
+
+```ts
+interface Ros2Service
+```
+
+> **Unverified:** no doc comment in source.
+
+## Import
+
+```ts
+import type { Ros2Service } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface Ros2Service
+```
+
+## Public Members
+
+<a id="member-name"></a>
+- `readonly name: string` — Fully qualified name such as /controller/get_state.
+<a id="member-type"></a>
+- `readonly type: string` — ROS interface such as lifecycle_msgs/srv/GetState.
+
+## See Also
+
+[`applyRos2RassorDriver`](applyRos2RassorDriver.md) · [`applyRos2ViperDriver`](applyRos2ViperDriver.md) · [`createRos2Bridge`](createRos2Bridge.md) · [`createRos2VelocityController`](createRos2VelocityController.md) · [`encodeRos2Mcap`](encodeRos2Mcap.md) · [`readRos2ChangeState`](readRos2ChangeState.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [ROS 2 category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/ros2/services.ts#L3`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/ros2/services.ts#L3)
+
+<!-- END GENERATED -->

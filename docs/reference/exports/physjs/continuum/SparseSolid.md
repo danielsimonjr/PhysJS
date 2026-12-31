@@ -1,0 +1,73 @@
+[PhysJS Reference](../../index.md) / [Continuum](index.md) / SparseSolid
+
+# SparseSolid
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:81`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/solid.ts#L81)
+
+**Usage**
+
+```ts
+interface SparseSolid
+```
+
+Solid model with sparse system matrices.
+
+## Import
+
+```ts
+import type { SparseSolid } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface SparseSolid
+```
+
+## Public Members
+
+<a id="member-type"></a>
+- `readonly type: "sparse-solid"` — *Unverified: no doc comment*
+<a id="member-velocity"></a>
+- `readonly velocity: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-mass"></a>
+- `readonly mass: Float64Array<ArrayBufferLike>` — Equal-share mass per vertex including point masses. The three extra slots per curvature brick have zero translational mass.
+<a id="member-free"></a>
+- `readonly free: readonly number[]` — *Unverified: no doc comment*
+<a id="member-damping"></a>
+- `readonly damping: number` — *Unverified: no doc comment*
+<a id="member-time"></a>
+- `time: number` — *Unverified: no doc comment*
+<a id="member-material"></a>
+- `readonly material: SolidMaterial` — *Unverified: no doc comment*
+<a id="member-rest"></a>
+- `readonly rest: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-elements"></a>
+- `readonly elements: readonly (StructuralElement & { readonly mooneyRivlin?: MooneyRivlinMaterial; })[]` — Resolved material constants on each Mooney–Rivlin volume element.
+<a id="member-massmatrix"></a>
+- `readonly massMatrix?: CsrMatrix` — Full generalized inertia when massModel is consistent, including constrained rows and curvature coupling.
+<a id="member-load"></a>
+- `readonly load: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-displacement"></a>
+- `readonly displacement: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-reaction"></a>
+- `readonly reaction: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-corotation"></a>
+- `readonly corotation?: SolidCorotation` — *Unverified: no doc comment*
+
+## See Also
+
+[`chronoHexaEASForces`](chronoHexaEASForces.md) · [`createSolid`](createSolid.md) · [`createSparseSolid`](createSparseSolid.md) · [`Solid`](Solid.md) · [`SolidCorotation`](SolidCorotation.md) · [`SolidElementResponse`](SolidElementResponse.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Continuum category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/continuum/solid.ts#L81`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/solid.ts#L81)
+
+<!-- END GENERATED -->

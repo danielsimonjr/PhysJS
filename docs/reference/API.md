@@ -1,0 +1,2031 @@
+# PhysJS Public API Index
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+Package: [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs) · 1924 public exports.
+
+## Install
+
+```sh
+npm install @danielsimonjr/physjs
+bun add @danielsimonjr/physjs
+```
+
+## Acquisition
+
+- [`createSensorManager`](exports/physjs/acquisition/createSensorManager.md) (function) — Validate and copy stream configurations. The manager never advances the physics world.
+- [`drainSensorPackets`](exports/physjs/acquisition/drainSensorPackets.md) (function) — Return and remove available packets in delivery order. Ties use declaration order.
+- [`getSensorStatus`](exports/physjs/acquisition/getSensorStatus.md) (function) — Counts distinguish missed deadlines from captured packets evicted by a full queue.
+- [`restoreSensors`](exports/physjs/acquisition/restoreSensors.md) (function) — Resume a trusted local checkpoint against its matching world and body handles.
+- [`SensorDescriptor`](exports/physjs/acquisition/SensorDescriptor.md) (type) — Configuration for a sensor in the acquisition schedule.
+- [`SensorManager`](exports/physjs/acquisition/SensorManager.md) (interface) — State for scheduling and collecting sensor readings.
+- [`SensorPacket`](exports/physjs/acquisition/SensorPacket.md) (type) — Sensor output with acquisition metadata.
+- [`snapshotSensors`](exports/physjs/acquisition/snapshotSensors.md) (function) — Save the acquisition clock, IMU differences, drift and all pending readings. Save the matching physics world separately with snapshot().
+- [`updateSensors`](exports/physjs/acquisition/updateSensors.md) (function) — Update after a physics advance. A late stream captures only the latest due reading and counts earlier deadlines as missed. Commit all streams together.
+
+## Box2D Compatibility
+
+- [`applyWind`](exports/physjs/box2d-compatibility/applyWind.md) (function) — Add projected pressure loads for the next step and return their world application points.
+- [`box3DContactHooks`](exports/physjs/box2d-compatibility/box3DContactHooks.md) (function) — Create step hooks for Box3D-style hull and terrain contact patches. Rebuild after adding or removing mesh members. Vertex edits preserve membership.
+- [`Box3DContactOptions`](exports/physjs/box2d-compatibility/Box3DContactOptions.md) (interface) — Live Box3D rigid contact controls. A mesh is one group of triangle handles.
+- [`BoxBodyCastOptions`](exports/physjs/box2d-compatibility/BoxBodyCastOptions.md) (interface) — *Unverified: no doc comment*
+- [`BoxBodyEvent`](exports/physjs/box2d-compatibility/BoxBodyEvent.md) (interface) — *Unverified: no doc comment*
+- [`BoxBodyFrame`](exports/physjs/box2d-compatibility/BoxBodyFrame.md) (interface) — Pose of the PhysJS mass frame in native body coordinates. XYZ and WXYZ, even in 2D.
+- [`BoxBodyHit`](exports/physjs/box2d-compatibility/BoxBodyHit.md) (interface) — Body casts return world points. The normal is zero on initial overlap.
+- [`BoxBodyMoverOptions`](exports/physjs/box2d-compatibility/BoxBodyMoverOptions.md) (interface) — *Unverified: no doc comment*
+- [`BoxBodyOptions`](exports/physjs/box2d-compatibility/BoxBodyOptions.md) (interface) — Masks and initial probe orientation, independent of the body's placement.
+- [`BoxBodyPlane`](exports/physjs/box2d-compatibility/BoxBodyPlane.md) (interface) — A mover plane and the obstacle's core point relative to the mover origin.
+- [`BoxBodyQueries`](exports/physjs/box2d-compatibility/BoxBodyQueries.md) (type) — *Unverified: no doc comment*
+- [`BoxBodyTransform`](exports/physjs/box2d-compatibility/BoxBodyTransform.md) (interface) — An absolute pose of the original Box3D body origin. The default orientation is identity.
+- [`BoxCastOptions`](exports/physjs/box2d-compatibility/BoxCastOptions.md) (type) — *Unverified: no doc comment*
+- [`BoxContactEvent`](exports/physjs/box2d-compatibility/BoxContactEvent.md) (type) — Ordered replay transition. Handles and shape IDs refer to the original endpoints, which can have been destroyed by the time an end is delivered.
+- [`boxContactFilter`](exports/physjs/box2d-compatibility/boxContactFilter.md) (function) — Pass as step's filter hook when advancing an imported world directly.
+- [`BoxContactImpulse`](exports/physjs/box2d-compatibility/BoxContactImpulse.md) (interface) — One solved contact point in an ordered recording frame. All impulses are in N s.
+- [`BoxContactState`](exports/physjs/box2d-compatibility/BoxContactState.md) (interface) — Contact lifetimes retained separately from the PhysJS touch and impulse caches. Meshes are keyed by the first collider in each native child.
+- [`BoxContinuousImpact`](exports/physjs/box2d-compatibility/BoxContinuousImpact.md) (interface) — Continuous impact with additional Box recovery data.
+- [`BoxCustomFilter`](exports/physjs/box2d-compatibility/BoxCustomFilter.md) (type) — A pure decision on an otherwise eligible contact, sensor or CCD pair.
+- [`BoxFilterShape`](exports/physjs/box2d-compatibility/BoxFilterShape.md) (interface) — Shape identity and filter data supplied to a custom contact filter.
+- [`BoxGeometryEdit`](exports/physjs/box2d-compatibility/BoxGeometryEdit.md) (type) — A host-only b3Shape_SetHull or b3Shape_SetMesh call. Data contains byteCount bytes starting at the native geometry header, without pointers.
+- [`BoxHitEvent`](exports/physjs/box2d-compatibility/BoxHitEvent.md) (interface) — A subscribed impact in Box endpoint order. A contact slot can be reused.
+- [`BoxHitIdentity`](exports/physjs/box2d-compatibility/BoxHitIdentity.md) (interface) — Identifiers of the PhysJS collider and its corresponding native shape part.
+- [`BoxIslandState`](exports/physjs/box2d-compatibility/BoxIslandState.md) (interface) — Native body ordering in each awake island and sleeping solver set.
+- [`BoxJointSettings`](exports/physjs/box2d-compatibility/BoxJointSettings.md) (interface) — Common controls stored separately from type-specific motors, limits and springs.
+- [`BoxJointState`](exports/physjs/box2d-compatibility/BoxJointState.md) (interface) — Joint state in a box image.
+- [`BoxMaterialEdit`](exports/physjs/box2d-compatibility/BoxMaterialEdit.md) (interface) — An indexed material assignment observed by the host but missing from a Box3D command stream.
+- [`BoxMixCallback`](exports/physjs/box2d-compatibility/BoxMixCallback.md) (type) — A pure friction or restitution mixer. Use a symmetric function since collider order and the number of calls can differ between solvers.
+- [`BoxOverlapHit`](exports/physjs/box2d-compatibility/BoxOverlapHit.md) (interface) — For grouped overlaps the first matching collider represents the whole shape.
+- [`BoxProxy`](exports/physjs/box2d-compatibility/BoxProxy.md) (interface) — *Unverified: no doc comment*
+- [`BoxProxyState`](exports/physjs/box2d-compatibility/BoxProxyState.md) (interface) — *Unverified: no doc comment*
+- [`BoxQuery`](exports/physjs/box2d-compatibility/BoxQuery.md) (interface) — Recorded spatial query and its position in the replay sequence.
+- [`BoxQueryBindings`](exports/physjs/box2d-compatibility/BoxQueryBindings.md) (interface) — The query bindings from the same decoded snapshot, replay result or retained frame.
+- [`boxQueryFilter`](exports/physjs/box2d-compatibility/boxQueryFilter.md) (function) — Queries use the two mask intersections without group overrides or host callbacks.
+- [`BoxQueryFilter`](exports/physjs/box2d-compatibility/BoxQueryFilter-interface-2.md) (interface) — Category and mask bits for a Box query.
+- [`BoxQueryIndex`](exports/physjs/box2d-compatibility/BoxQueryIndex.md) (type) — *Unverified: no doc comment*
+- [`BoxQueryShape`](exports/physjs/box2d-compatibility/BoxQueryShape.md) (type) — *Unverified: no doc comment*
+- [`BoxQueryTag`](exports/physjs/box2d-compatibility/BoxQueryTag.md) (interface) — Identifiers for a shape in a recorded Box query.
+- [`BoxRayHit`](exports/physjs/box2d-compatibility/BoxRayHit.md) (type) — Fraction of maxDistance when the ray has a finite extent.
+- [`BoxRayOptions`](exports/physjs/box2d-compatibility/BoxRayOptions.md) (type) — *Unverified: no doc comment*
+- [`BoxReplayOptions`](exports/physjs/box2d-compatibility/BoxReplayOptions.md) (interface) — Settings for replaying a box recording.
+- [`BoxSceneOptions`](exports/physjs/box2d-compatibility/BoxSceneOptions.md) (interface) — Filter by full-width native masks and, optionally, ordinary PhysJS exclusions.
+- [`boxSceneQueries`](exports/physjs/box2d-compatibility/boxSceneQueries.md) (function) — Query live Box bindings. For example, boxSceneQueries(replay.world, replay).
+- [`BoxSceneQueries`](exports/physjs/box2d-compatibility/BoxSceneQueries-type-2.md) (type) — Public live and captured query interfaces.
+- [`BoxSensorEvent`](exports/physjs/box2d-compatibility/BoxSensorEvent.md) (interface) — *Unverified: no doc comment*
+- [`BoxSensorState`](exports/physjs/box2d-compatibility/BoxSensorState.md) (interface) — Retained directional overlaps and candidate ordering for sensorTiming 'box'.
+- [`BoxShapeFilter`](exports/physjs/box2d-compatibility/BoxShapeFilter.md) (interface) — Collision bits, group override and custom filter flag for a shape.
+- [`BoxShapeHit`](exports/physjs/box2d-compatibility/BoxShapeHit.md) (type) — *Unverified: no doc comment*
+- [`BoxShapeProxy`](exports/physjs/box2d-compatibility/BoxShapeProxy.md) (interface) — Up to 64 relative points, in metres, swept with an optional spherical radius.
+- [`BoxShapeSlots`](exports/physjs/box2d-compatibility/BoxShapeSlots.md) (interface) — *Unverified: no doc comment*
+- [`BoxSleepEvent`](exports/physjs/box2d-compatibility/BoxSleepEvent.md) (interface) — *Unverified: no doc comment*
+- [`BoxSubscriptions`](exports/physjs/box2d-compatibility/BoxSubscriptions.md) (interface) — Event types requested for one Box collider.
+- [`BoxSurface`](exports/physjs/box2d-compatibility/BoxSurface.md) (interface) — Native material identifier and tangential motion of a Box surface.
+- [`BoxSweepState`](exports/physjs/box2d-compatibility/BoxSweepState.md) (interface) — Native sweep traversal for deferred continuous collision detection.
+- [`BoxWorldSettings`](exports/physjs/box2d-compatibility/BoxWorldSettings.md) (interface) — Speed limits and solver controls for a Box world.
+- [`createBoxQueryIndex`](exports/physjs/box2d-compatibility/createBoxQueryIndex.md) (function) — Capture the world and its native identity maps together. Pass new bindings to refresh after seeking a replay to another retained frame.
+- [`decodeBoxSnapshot`](exports/physjs/box2d-compatibility/decodeBoxSnapshot.md) (function) — Import the initial image of a trusted B2RC 3.13 or B3RC 2.2 recording. Time and step count start at zero. config.stepIndex records the native counter. Pass the result as options to replayBoxCommands to reuse all native bindings.
+- [`firstBoxHits`](exports/physjs/box2d-compatibility/firstBoxHits.md) (function) — Preserve hit order, retaining each independent unbound collider and one hit per Box shape.
+- [`getBoxBodyPose`](exports/physjs/box2d-compatibility/getBoxBodyPose.md) (function) — Recover the native Box body origin and rotation for a live or restored world. Supply bodyFrames for the final world, or bodyFrameHistory.get(index) for a replay frame.
+- [`inspectBoxRecording`](exports/physjs/box2d-compatibility/inspectBoxRecording.md) (function) — Inspect framing without executing commands or interpreting native world memory.
+- [`replayBoxCommands`](exports/physjs/box2d-compatibility/replayBoxCommands.md) (function) — Replay supported native commands on a private copy of the matching initial PhysJS world. Only use trusted recordings. Native solver snapshots and state hashes stay opaque.
+- [`replayBoxRecording`](exports/physjs/box2d-compatibility/replayBoxRecording.md) (function) — Decode and replay a complete, trusted recording without a caller-supplied world.
+- [`WindLoad`](exports/physjs/box2d-compatibility/WindLoad.md) (interface) — Aerodynamic load and its point of application.
+- [`WindOptions`](exports/physjs/box2d-compatibility/WindOptions.md) (interface) — Controls for the wind load on a moving surface.
+
+## Collision
+
+- [`aabbOverlap`](exports/physjs/collision/aabbOverlap.md) (function) — Test whether two axis-aligned bounds overlap on all three axes.
+- [`addTriangleMesh`](exports/physjs/collision/addTriangleMesh.md) (function) — Attach an indexed mesh and retain a private copy of the connectivity for vertex edits.
+- [`CastOptions`](exports/physjs/collision/CastOptions.md) (interface) — Controls for a shape cast.
+- [`castRayOnShape`](exports/physjs/collision/castRayOnShape.md) (function) — Intersect an independently placed shape without creating a world. Direction can be a velocity or displacement. The limit bounds the ray parameter.
+- [`castShapePair`](exports/physjs/collision/castShapePair.md) (function) — Sweep two fixed-orientation shapes with independent velocities. The sweep parameter is seconds, so a long horizon does not scale the velocities. Compute local witnesses in B's translating frame before adding a large world offset, preserving sub-coordinate features on distant bodies.
+- [`CastVisit`](exports/physjs/collision/CastVisit.md) (interface) — Callback counts and the final clipping fraction of a finite cast.
+- [`chain2d`](exports/physjs/collision/chain2d.md) (function) — An open polyline by default. Supply each vertex once when closed.
+- [`ChainOptions`](exports/physjs/collision/ChainOptions.md) (interface) — Settings for a chain of connected segments.
+- [`characterContactPatches`](exports/physjs/collision/characterContactPatches.md) (function) — Gather all contact witnesses on nearby obstacles for a translating convex mover. Normals point toward the obstacle. Each point is in the world's coordinates.
+- [`characterContacts`](exports/physjs/collision/characterContacts.md) (function) — Distance and obstacle witness for each nearby support. Keep the signed gap and physical point here, including when a character's core is inside a collider.
+- [`clipVector`](exports/physjs/collision/clipVector.md) (function) — Remove inward velocity once per active plane, in the order used by solvePlanes.
+- [`collideMover`](exports/physjs/collision/collideMover.md) (function) — Gather current contact planes for a finite mover, sorted by collider handle. The returned offsets constrain translations from the given origin. As with overlap(), this query includes sensors unless excluded.
+- [`colliderAabb`](exports/physjs/collision/colliderAabb.md) (function) — The world bounding box of a collider, grown by `margin`.
+- [`CollisionJob`](exports/physjs/collision/CollisionJob.md) (interface) — Input batch for a collision worker.
+- [`CollisionPlane`](exports/physjs/collision/CollisionPlane.md) (interface) — A unit normal pointing out of the obstacle. The allowed displacements satisfy dot(normal, delta) >= offset, up to the mover tolerance.
+- [`ContactOptions`](exports/physjs/collision/ContactOptions.md) (interface) — What `findContacts` takes.
+- [`ContactSimplexCache`](exports/physjs/collision/ContactSimplexCache.md) (interface) — Explicit scene search hints. Kept separate from world snapshots and solver impulses.
+- [`ContactSimplexStats`](exports/physjs/collision/ContactSimplexStats.md) (interface) — Work measured in the last scene pass, continuous step or recording replay.
+- [`convexDecomposition`](exports/physjs/collision/convexDecomposition.md) (function) — Accept packed vertices and indexed segment pairs in 2D or triangle triples in 3D. Interprets nested shells and loops by even-odd filling.
+- [`ConvexDecompositionOptions`](exports/physjs/collision/ConvexDecompositionOptions.md) (type) — Input options for the supported convex decomposition paths.
+- [`createContactSimplexCache`](exports/physjs/collision/createContactSimplexCache.md) (function) — Cache convex search hints across contact queries or continuous steps.
+- [`createDynamicTree`](exports/physjs/collision/createDynamicTree.md) (function) — Create a dynamic AABB tree for world-space bounds. Use z=0 in the plane.
+- [`createQueryIndex`](exports/physjs/collision/createQueryIndex.md) (function) — Capture now and retain this state until refresh. Results identify captured handles.
+- [`createSimplexCache`](exports/physjs/collision/createSimplexCache.md) (function) — Create an empty simplex cache for shapeDistance and timeOfImpact. A cache can be reused with new poses or geometry. Failed queries leave it intact.
+- [`decomposeMesh`](exports/physjs/collision/decomposeMesh.md) (function) — Indexed closed triangle mesh, including cavities and disconnected solids.
+- [`decomposePolygon`](exports/physjs/collision/decomposePolygon.md) (function) — Split a simple polygon and optional holes into convex pieces. Consecutive vertices form the edges. The closing vertex may be omitted or repeated.
+- [`DecompositionOptions`](exports/physjs/collision/DecompositionOptions.md) (interface) — Shared controls for convex decomposition.
+- [`DecompositionVertices`](exports/physjs/collision/DecompositionVertices.md) (type) — Vertex data accepted by the decomposition routines.
+- [`DynamicTree`](exports/physjs/collision/DynamicTree.md) (interface) — Spatial index for changing bounding boxes.
+- [`FeatureProjection`](exports/physjs/collision/FeatureProjection.md) (interface) — Nearest surface point and local feature on a scene collider.
+- [`findContacts`](exports/physjs/collision/findContacts.md) (function) — Every contact in the world, one manifold per touching collider pair, sorted by collider handles.
+- [`frustumHull`](exports/physjs/collision/frustumHull.md) (function) — Inscribed regular frustum hull, centred at its volume centroid. A zero top radius gives a cone.
+- [`getContactRecycleDistance`](exports/physjs/collision/getContactRecycleDistance.md) (function) — A zero distance permits only exact matches if recycleContacts is explicitly true.
+- [`getContactSimplexStats`](exports/physjs/collision/getContactSimplexStats.md) (function) — Last outer contact pass. Internal solver island substeps are excluded.
+- [`heightfield`](exports/physjs/collision/heightfield.md) (function) — Triangulate a rectangular row-major grid. Columns run along +x, rows along +z.
+- [`HeightfieldOptions`](exports/physjs/collision/HeightfieldOptions.md) (interface) — Grid and sampling settings for a height field.
+- [`ImpactOptions`](exports/physjs/collision/ImpactOptions.md) (interface) — Bounds and tolerances for a search for first contact.
+- [`isBodyContactRecyclingEnabled`](exports/physjs/collision/isBodyContactRecyclingEnabled.md) (function) — Check whether a body can reuse its previous contacts.
+- [`isContactSimplexCachingEnabled`](exports/physjs/collision/isContactSimplexCachingEnabled.md) (function) — Check the solver flag separately from manifold and impulse recycling.
+- [`MeshDecompositionOptions`](exports/physjs/collision/MeshDecompositionOptions.md) (interface) — Controls for decomposing a mesh.
+- [`MotionProfile`](exports/physjs/collision/MotionProfile.md) (interface) — A differentiable offset with bounds over the full normalized interval. The caller guarantees both bounds, including between evaluated fractions. The callback must be pure and give zero offset at fraction zero.
+- [`MotionTangents`](exports/physjs/collision/MotionTangents.md) (interface) — Derivatives at the start and end with respect to the normalized sweep fraction. Omitted channels follow the constant-rate path.
+- [`MotionTrajectory`](exports/physjs/collision/MotionTrajectory.md) (interface) — Add a prescribed offset to either or both constant-rate channels.
+- [`MotionWaypoint`](exports/physjs/collision/MotionWaypoint.md) (interface) — A knot of a piecewise linear pivot or rotation-vector offset. Fraction zero is implicit with zero offset. Include the endpoint at one.
+- [`MoverOptions`](exports/physjs/collision/MoverOptions.md) (interface) — Initial orientation and query settings for a moving shape.
+- [`MoverPlane`](exports/physjs/collision/MoverPlane.md) (interface) — Collision plane with the body and collider that constrain motion.
+- [`overlap`](exports/physjs/collision/overlap.md) (function) — Colliders that overlap or touch `shape` placed at `position` with `rotation` (a `[w, x, y, z]` quaternion, normalized), in handle order.
+- [`OverlapVisit`](exports/physjs/collision/OverlapVisit.md) (interface) — Number of hits visited and whether the callback terminated the query.
+- [`OverlapVisitor`](exports/physjs/collision/OverlapVisitor.md) (type) — Continue with true or stop at the current hit with false.
+- [`PairCastHit`](exports/physjs/collision/PairCastHit.md) (interface) — World contact and the two local surface points and outward normals at impact.
+- [`PairCastOptions`](exports/physjs/collision/PairCastOptions.md) (interface) — *Unverified: no doc comment*
+- [`PlaneSolverResult`](exports/physjs/collision/PlaneSolverResult.md) (interface) — Corrected displacement and results for the individual collision planes.
+- [`PointProjection`](exports/physjs/collision/PointProjection.md) (interface) — Closest point returned by a projection.
+- [`pointQuery`](exports/physjs/collision/pointQuery.md) (function) — Colliders containing `point` (boundary included), in handle order.
+- [`PolygonDecompositionOptions`](exports/physjs/collision/PolygonDecompositionOptions.md) (interface) — Controls for splitting a polygon into convex pieces.
+- [`ProjectionOptions`](exports/physjs/collision/ProjectionOptions.md) (interface) — Point projection filter and treatment of interior points.
+- [`projectPoint`](exports/physjs/collision/projectPoint.md) (function) — Closest point on the closed solid. Set solid:false to search the nearest surface.
+- [`projectPointAndGetFeature`](exports/physjs/collision/projectPointAndGetFeature.md) (function) — Nearest boundary by absolute distance, with outward normal and signed depth.
+- [`projectPointOnShape`](exports/physjs/collision/projectPointOnShape.md) (function) — Project onto a placed shape boundary without a world. Point and normal results use world xyz even for planar shapes, like scene projections.
+- [`queryAabb`](exports/physjs/collision/queryAabb.md) (function) — Broadphase query. May include false positives near rotated and curved shapes.
+- [`QueryFilter`](exports/physjs/collision/QueryFilter.md) (interface) — Selection rules for a spatial query.
+- [`QueryIndex`](exports/physjs/collision/QueryIndex.md) (interface) — Spatial index used to find candidates for scene queries.
+- [`raycast`](exports/physjs/collision/raycast.md) (function) — The nearest collider hit by the ray from `origin` along `direction`, within `maxDistance` metres, or `undefined`. A ray starting inside a collider hits it at distance 0 with the normal `-direction` by default. Use `solid:false` to find the exit with a normal facing the ray origin.
+- [`raycastAll`](exports/physjs/collision/raycastAll.md) (function) — All ray intersections sorted by distance then collider handle.
+- [`RayCastHit`](exports/physjs/collision/RayCastHit.md) (interface) — A hit on a finite segment, including its parameter along the original translation.
+- [`RayOptions`](exports/physjs/collision/RayOptions.md) (interface) — Ray filters and rules for rays that start inside a shape.
+- [`roundedConvexHull`](exports/physjs/collision/roundedConvexHull.md) (function) — Convex hull of a point cloud with its origin translated to the rounded volume centroid.
+- [`roundedPolygon`](exports/physjs/collision/roundedPolygon.md) (function) — Translate a convex CCW core so its disc-swept polygon has centroid zero.
+- [`roundedTriangle`](exports/physjs/collision/roundedTriangle.md) (function) — A solid triangle centred on its sphere-swept volume, in the input orientation.
+- [`sampleShapeMotion`](exports/physjs/collision/sampleShapeMotion.md) (function) — Evaluate shape origin and orientation along the same path as timeOfImpact.
+- [`SceneRayHit`](exports/physjs/collision/SceneRayHit.md) (interface) — Scene ray result. By default strict solid interiors have no feature.
+- [`setBodyContactRecycling`](exports/physjs/collision/setBodyContactRecycling.md) (function) — Per-body permission, independent of the global threshold. Applies on the next detection.
+- [`setContactRecycleDistance`](exports/physjs/collision/setContactRecycleDistance.md) (function) — Enable moving-pair recycling within this distance. Zero turns all recycling off.
+- [`setContactSimplexCaching`](exports/physjs/collision/setContactSimplexCaching.md) (function) — Enable or disable simplex verification on outer contact passes.
+- [`setTerrainGeometry`](exports/physjs/collision/setTerrainGeometry.md) (function) — Replace an ordered set of triangle or segment geometries on one body. Retain per-face material, mass mode, masks, sensors and enabled flags. Regenerate the descriptors with triangleMesh, heightfield or chain2d.
+- [`setTriangleMeshVertices`](exports/physjs/collision/setTriangleMeshVertices.md) (function) — Move the vertices of a bound mesh in body coordinates, preserving topology and face IDs.
+- [`shapeCast`](exports/physjs/collision/shapeCast.md) (function) — Conservative advancement using the current separating plane as a lower bound on travel.
+- [`shapeCastAll`](exports/physjs/collision/shapeCastAll.md) (function) — First hit per collider, sorted by time fraction then collider handle.
+- [`ShapeCastHit`](exports/physjs/collision/ShapeCastHit.md) (interface) — Contact information from a swept shape query.
+- [`shapeContact`](exports/physjs/collision/shapeContact.md) (function) — Return the closest contact within prediction metres, including penetrating pairs. Both shapes may come directly from getColliderPose.
+- [`ShapeContact`](exports/physjs/collision/ShapeContact-interface-2.md) (interface) — Both witnesses in their own shape frames as well as the shared world frame.
+- [`shapeDistance`](exports/physjs/collision/shapeDistance.md) (function) — Distance and witnesses without constructing a world. Set useRadii to false to measure the cores, e.g. a capsule's centre segment.
+- [`ShapeDistance`](exports/physjs/collision/ShapeDistance-interface-2.md) (interface) — Separation and witness data for a pair of shapes.
+- [`ShapeDistanceOptions`](exports/physjs/collision/ShapeDistanceOptions.md) (interface) — Options for a convex pair distance query.
+- [`ShapeFeature`](exports/physjs/collision/ShapeFeature.md) (interface) — A local feature of the sharp core. Where present, interpolate the indexed descriptor vertices using weights to recover the core witness.
+- [`ShapeHit`](exports/physjs/collision/ShapeHit.md) (interface) — Collider hit by a shape query.
+- [`ShapeImpact`](exports/physjs/collision/ShapeImpact.md) (interface) — Distance data and time fraction at the first impact.
+- [`ShapeMotion`](exports/physjs/collision/ShapeMotion.md) (interface) — Initial pose and travel over the query interval.
+- [`ShapePose`](exports/physjs/collision/ShapePose.md) (interface) — Geometry and placement of a shape for a pair query.
+- [`ShapeRayHit`](exports/physjs/collision/ShapeRayHit.md) (interface) — *Unverified: no doc comment*
+- [`SimplexCache`](exports/physjs/collision/SimplexCache.md) (interface) — Opaque, reusable cache for one pair. Create one with createSimplexCache().
+- [`SimplexCacheStats`](exports/physjs/collision/SimplexCacheStats.md) (interface) — Work performed by the last completed distance or time-of-impact query.
+- [`SolvedPlane`](exports/physjs/collision/SolvedPlane.md) (type) — Collision plane with the solver response for that plane.
+- [`solvePlanes`](exports/physjs/collision/solvePlanes.md) (function) — Project a desired displacement onto ordered contact planes. Each plane can spend or release its own limited push as later planes change the result. The input planes and displacement are left untouched.
+- [`SurfaceOptions`](exports/physjs/collision/SurfaceOptions.md) (type) — Shared settings for collision surfaces.
+- [`SurfaceProjection`](exports/physjs/collision/SurfaceProjection.md) (interface) — Nearest point on the surface even when the query is inside the solid.
+- [`SurfaceRayHit`](exports/physjs/collision/SurfaceRayHit.md) (interface) — *Unverified: no doc comment*
+- [`SurfaceRayOptions`](exports/physjs/collision/SurfaceRayOptions.md) (interface) — *Unverified: no doc comment*
+- [`timeOfImpact`](exports/physjs/collision/timeOfImpact.md) (function) — Earliest approach of two independently translating and rotating shapes. Returns undefined if the supplied motions miss over [0,maxFraction].
+- [`TranslatingShape`](exports/physjs/collision/TranslatingShape.md) (interface) — A placed shape translating at a fixed world velocity in metres per second.
+- [`TreeHit`](exports/physjs/collision/TreeHit.md) (interface) — Candidate reported by a spatial tree query.
+- [`triangleMesh`](exports/physjs/collision/triangleMesh.md) (function) — An indexed triangle soup. Indices are flat zero-based triples.
+- [`TriangleMeshBinding`](exports/physjs/collision/TriangleMeshBinding.md) (interface) — Fixed index triples and face handles of an attached triangle mesh.
+- [`validateShape`](exports/physjs/collision/validateShape.md) (function) — Checks a shape against its `SHAPES` row: a known type, exactly that row's parameters, every number within its rule, and the kernel's own check (a polygon must be convex and counter-clockwise). Throws a `TypeError` or `RangeError` naming the parameter.
+- [`visitAabb`](exports/physjs/collision/visitAabb.md) (function) — Visit broadphase matches in collider order until the visitor returns false.
+- [`visitOverlaps`](exports/physjs/collision/visitOverlaps.md) (function) — Visit exact shape overlaps in collider order until the visitor returns false.
+- [`visitPointHits`](exports/physjs/collision/visitPointHits.md) (function) — Visit colliders containing a point, including boundaries, until the visitor returns false.
+- [`visitRayHits`](exports/physjs/collision/visitRayHits.md) (function) — Visit finite ray hits in collider order. Return -1 to ignore, 0 to stop, 1 to continue, or a positive fraction to shorten the remaining search. Fractions always refer to the full translation. Keep the scene fixed during the query.
+- [`visitShapeHits`](exports/physjs/collision/visitShapeHits.md) (function) — Visit each collider's first swept hit, in collider order. The callback has the same clipping rules as visitRayHits, including for non-linear motion. Keep the scene fixed during the query.
+
+## Continuum
+
+- [`AdaptiveMethod`](exports/physjs/continuum/AdaptiveMethod.md) (type) — Integration method for an adaptive step.
+- [`AdaptiveModel`](exports/physjs/continuum/AdaptiveModel.md) (type) — Model that supports adaptive time steps.
+- [`AdaptiveStepError`](exports/physjs/continuum/AdaptiveStepError.md) (class) — Failure to satisfy the adaptive step controls.
+- [`AdaptiveStepOptions`](exports/physjs/continuum/AdaptiveStepOptions.md) (interface) — Error and step controls for adaptive integration.
+- [`AdaptiveStepReport`](exports/physjs/continuum/AdaptiveStepReport.md) (interface) — Outcome of an adaptive integration step.
+- [`addSoftBody`](exports/physjs/continuum/addSoftBody.md) (function) — Validate the complete lattice before inserting any particle into the world.
+- [`addSoftBodyForce`](exports/physjs/continuum/addSoftBodyForce.md) (function) — Add a persistent force in N, either total over mobile mass or per mobile particle.
+- [`addSoftCluster`](exports/physjs/continuum/addSoftCluster.md) (function) — A cluster adds no mass. Shape matching is optional. Different clusters can share particles.
+- [`addSoftClusterJoint`](exports/physjs/continuum/addSoftClusterJoint.md) (function) — Attach a cluster to a rigid body or a second cluster.
+- [`addSoftClusterMesh`](exports/physjs/continuum/addSoftClusterMesh.md) (function) — Bind in cluster-local rest coordinates. Direct bindings use parent particle IDs.
+- [`addSoftClusterProxy`](exports/physjs/continuum/addSoftClusterProxy.md) (function) — Add a massless world handle for the cluster. Advance its lattice with the soft stepper.
+- [`addSoftParticleForce`](exports/physjs/continuum/addSoftParticleForce.md) (function) — Add a persistent force in N to a free particle.
+- [`AncfBeam`](exports/physjs/continuum/AncfBeam.md) (interface) — *Unverified: no doc comment*
+- [`AncfBeamDefinition`](exports/physjs/continuum/AncfBeamDefinition.md) (type) — *Unverified: no doc comment*
+- [`AncfBeamElement`](exports/physjs/continuum/AncfBeamElement.md) (interface) — *Unverified: no doc comment*
+- [`AncfBeamInput`](exports/physjs/continuum/AncfBeamInput.md) (type) — *Unverified: no doc comment*
+- [`AncfBeamLayer`](exports/physjs/continuum/AncfBeamLayer.md) (type) — Material, density and thickness in metres for one perfectly bonded ply.
+- [`ancfBeamLayerPoint`](exports/physjs/continuum/ancfBeamLayerPoint.md) (function) — Query a layer by zero-based index from the negative Z face. The local zeta ranges from -1 at its lower face to 1 at its upper face.
+- [`AncfBeamLayerState`](exports/physjs/continuum/AncfBeamLayerState.md) (interface) — *Unverified: no doc comment*
+- [`AncfBeamMember`](exports/physjs/continuum/AncfBeamMember.md) (interface) — Constitutive aliases refer to the layer at the section center.
+- [`ancfBeamModes`](exports/physjs/continuum/ancfBeamModes.md) (function) — Undamped normal modes about the current configuration.
+- [`ancfBeamMoment`](exports/physjs/continuum/ancfBeamMoment.md) (function) — Moment about the current node position from the generalized gradient loads. Pass model.reaction to read a support moment.
+- [`AncfBeamNode`](exports/physjs/continuum/AncfBeamNode.md) (interface) — Position and three initial material gradients, all in world axes.
+- [`AncfBeamOptions`](exports/physjs/continuum/AncfBeamOptions.md) (interface) — *Unverified: no doc comment*
+- [`AncfBeamOrthotropy`](exports/physjs/continuum/AncfBeamOrthotropy.md) (interface) — Nine engineering constants. Moduli are in Pa. Under uniaxial stress in direction i, poisson_ij is minus the strain in j divided by that in i.
+- [`ancfBeamPoint`](exports/physjs/continuum/ancfBeamPoint.md) (function) — Position and material tensors at fraction t in [0,1] and normalized transverse coordinates eta and zeta in [-1,1]. Stress is second Piola in material axes. Cauchy stress uses current world axes.
+- [`ancfBeamPointLoad`](exports/physjs/continuum/ancfBeamPointLoad.md) (function) — Generalized load from a concentrated world force on the reference material point, including its lever arm about the centerline.
+- [`ancfBeamResponse`](exports/physjs/continuum/ancfBeamResponse.md) (function) — Compute energies, internal force and independent position and rate derivatives.
+- [`ancfBeamSection`](exports/physjs/continuum/ancfBeamSection.md) (function) — World section force and moment on a positive-X cut about the current centerline. Integrates full point stresses in each layer.
+- [`AncfBrick`](exports/physjs/continuum/AncfBrick.md) (type) — *Unverified: no doc comment*
+- [`AncfBrickBoundary`](exports/physjs/continuum/AncfBrickBoundary.md) (interface) — *Unverified: no doc comment*
+- [`AncfBrickCell`](exports/physjs/continuum/AncfBrickCell.md) (interface) — *Unverified: no doc comment*
+- [`AncfBrickElement`](exports/physjs/continuum/AncfBrickElement.md) (type) — *Unverified: no doc comment*
+- [`ancfBrickFace`](exports/physjs/continuum/ancfBrickFace.md) (function) — Index in elements, followerPressure and the contact and surface load lists. An interior interface has no exposed face and returns undefined.
+- [`AncfBrickNode`](exports/physjs/continuum/AncfBrickNode.md) (type) — *Unverified: no doc comment*
+- [`AncfBrickOptions`](exports/physjs/continuum/AncfBrickOptions.md) (interface) — *Unverified: no doc comment*
+- [`ancfBrickPoint`](exports/physjs/continuum/ancfBrickPoint.md) (function) — Query a 3843 volume point in normalized coordinates in [-1,1]³. referenceJacobian is the reference volume per unit normalized volume.
+- [`ancfBrickPointLoad`](exports/physjs/continuum/ancfBrickPointLoad.md) (function) — Apply a world force and optional spatial couple by virtual translation and half the spatial curl at a material point in the current configuration.
+- [`AncfCable`](exports/physjs/continuum/AncfCable.md) (interface) — Cubic cable with consistent inertia. State vectors have six entries per node, ordered position xyz then slope xyz.
+- [`AncfCableBinding`](exports/physjs/continuum/AncfCableBinding.md) (interface) — *Unverified: no doc comment*
+- [`AncfCableCandidate`](exports/physjs/continuum/AncfCableCandidate.md) (interface) — *Unverified: no doc comment*
+- [`AncfCableContact`](exports/physjs/continuum/AncfCableContact.md) (interface) — Penalty parameters for a cable with a circular collision envelope.
+- [`AncfCableContactMode`](exports/physjs/continuum/AncfCableContactMode.md) (type) — *Unverified: no doc comment*
+- [`AncfCableContactPoint`](exports/physjs/continuum/AncfCableContactPoint.md) (interface) — *Unverified: no doc comment*
+- [`AncfCableContactReport`](exports/physjs/continuum/AncfCableContactReport.md) (interface) — *Unverified: no doc comment*
+- [`AncfCableContactSide`](exports/physjs/continuum/AncfCableContactSide.md) (interface) — *Unverified: no doc comment*
+- [`AncfCableCoupling`](exports/physjs/continuum/AncfCableCoupling.md) (interface) — *Unverified: no doc comment*
+- [`AncfCableCouplingOptions`](exports/physjs/continuum/AncfCableCouplingOptions.md) (interface) — *Unverified: no doc comment*
+- [`AncfCableCouplingReport`](exports/physjs/continuum/AncfCableCouplingReport.md) (interface) — *Unverified: no doc comment*
+- [`AncfCableDiscovery`](exports/physjs/continuum/AncfCableDiscovery.md) (interface) — *Unverified: no doc comment*
+- [`AncfCableElement`](exports/physjs/continuum/AncfCableElement.md) (interface) — *Unverified: no doc comment*
+- [`AncfCableFrame`](exports/physjs/continuum/AncfCableFrame.md) (interface) — Absolute attachment targets. Either triplet may be specified separately. Parallelism leaves the magnitude of the material slope unconstrained.
+- [`AncfCableFrameBinding`](exports/physjs/continuum/AncfCableFrameBinding.md) (interface) — Bind components in the original authored body frame. Omitted coordinates are captured from the current pose of the node and the rigid body.
+- [`AncfCableFrameReaction`](exports/physjs/continuum/AncfCableFrameReaction.md) (interface) — Loads exerted on the cable, in world coordinates.
+- [`ancfCableFrameReactions`](exports/physjs/continuum/ancfCableFrameReactions.md) (function) — Read reactions after a successful equilibrium solve or step, in frame order.
+- [`AncfCableGuide`](exports/physjs/continuum/AncfCableGuide.md) (type) — A line permits motion along its axis. A plane permits motion perpendicular to its normal. Both pass through the frame's position.
+- [`AncfCableHinge`](exports/physjs/continuum/AncfCableHinge.md) (interface) — A group of coincident nodes. The first receives any position support. Other nodes have the same position and independent slopes.
+- [`AncfCableHingeReaction`](exports/physjs/continuum/AncfCableHingeReaction.md) (interface) — One link from a hinge's first node to another branch. Forces on the two branches are in N, in world axes.
+- [`ancfCableHingeReactions`](exports/physjs/continuum/ancfCableHingeReactions.md) (function) — Read one row per branch pair after a converged step or static solve. The joint has no intrinsic moment and permits independent rotations.
+- [`AncfCableLineContact`](exports/physjs/continuum/AncfCableLineContact.md) (interface) — Distributed line contact. Stiffness and damping are per metre of unstretched length. Explicit pairs use point coefficients.
+- [`AncfCableLineOptions`](exports/physjs/continuum/AncfCableLineOptions.md) (interface) — Integrate twice with half weights. Each source interval has two Gauss stations. Topology is always based on the complete network.
+- [`AncfCableLineReport`](exports/physjs/continuum/AncfCableLineReport.md) (interface) — *Unverified: no doc comment*
+- [`AncfCableLinkReaction`](exports/physjs/continuum/AncfCableLinkReaction.md) (interface) — *Unverified: no doc comment*
+- [`AncfCableNode`](exports/physjs/continuum/AncfCableNode.md) (interface) — One six-coordinate ANCF node. Adjacent elements share their material slope.
+- [`AncfCableOptions`](exports/physjs/continuum/AncfCableOptions.md) (interface) — *Unverified: no doc comment*
+- [`AncfCablePair`](exports/physjs/continuum/AncfCablePair.md) (interface) — One nearest crossing between two nonadjacent sets of element indices.
+- [`AncfCablePairPoint`](exports/physjs/continuum/AncfCablePairPoint.md) (interface) — *Unverified: no doc comment*
+- [`AncfCablePairReport`](exports/physjs/continuum/AncfCablePairReport.md) (interface) — *Unverified: no doc comment*
+- [`ancfCablePointLoad`](exports/physjs/continuum/ancfCablePointLoad.md) (function) — Generalized nodal load doing the work of a world point force at fraction t.
+- [`AncfCableReference`](exports/physjs/continuum/AncfCableReference.md) (type) — The straight reference supports prestrain. Initial strain is objective. The Chrono force offset is fixed in world axes and intended for comparisons.
+- [`ancfCableResponse`](exports/physjs/continuum/ancfCableResponse.md) (function) — Evaluate internal forces, energy and independent position and velocity tangents without updating the model. Excludes global mass damping.
+- [`ancfCableSection`](exports/physjs/continuum/ancfCableSection.md) (function) — Section state at fraction t of the element's material length, from node A to B.
+- [`AncfCableSelfContact`](exports/physjs/continuum/AncfCableSelfContact.md) (interface) — *Unverified: no doc comment*
+- [`AncfCableSphere`](exports/physjs/continuum/AncfCableSphere.md) (interface) — One contact per sphere against its nearest selected span, including shared nodes.
+- [`AncfCableSpring`](exports/physjs/continuum/AncfCableSpring.md) (interface) — *Unverified: no doc comment*
+- [`ancfCableSpringForces`](exports/physjs/continuum/ancfCableSpringForces.md) (function) — Evaluate just the spring loads and energy at the current position and velocity, without mutating the cable.
+- [`AncfCableSpringPoint`](exports/physjs/continuum/AncfCableSpringPoint.md) (type) — A node, a material fraction along a span, or a stationary world point.
+- [`AncfCableSpringResult`](exports/physjs/continuum/AncfCableSpringResult.md) (interface) — Signed tension is positive in extension, negative in compression. Point loads act on the endpoints in world coordinates.
+- [`AncfLayeredBeamElement`](exports/physjs/continuum/AncfLayeredBeamElement.md) (interface) — Plies stack along reference Z. Height is the sum of their thicknesses.
+- [`AncfOrthotropicBeamElement`](exports/physjs/continuum/AncfOrthotropicBeamElement.md) (interface) — Orthotropic alternative to the isotropic Young modulus and Poisson ratio.
+- [`AncfQuadraticBeamNode`](exports/physjs/continuum/AncfQuadraticBeamNode.md) (interface) — Nine coordinates: position followed by the Y and Z directors. The centerline tangent is interpolated from the three positions.
+- [`AncfQuadraticBeamOptions`](exports/physjs/continuum/AncfQuadraticBeamOptions.md) (interface) — *Unverified: no doc comment*
+- [`AncfShell`](exports/physjs/continuum/AncfShell.md) (interface) — *Unverified: no doc comment*
+- [`AncfShell3423Node`](exports/physjs/continuum/AncfShell3423Node.md) (interface) — *Unverified: no doc comment*
+- [`AncfShell3423Options`](exports/physjs/continuum/AncfShell3423Options.md) (interface) — *Unverified: no doc comment*
+- [`AncfShell3833Node`](exports/physjs/continuum/AncfShell3833Node.md) (interface) — Position, thickness gradient and second thickness derivative in world axes.
+- [`AncfShell3833Options`](exports/physjs/continuum/AncfShell3833Options.md) (interface) — *Unverified: no doc comment*
+- [`AncfShellBinding`](exports/physjs/continuum/AncfShellBinding.md) (interface) — *Unverified: no doc comment*
+- [`AncfShellBodyImpulse`](exports/physjs/continuum/AncfShellBodyImpulse.md) (interface) — *Unverified: no doc comment*
+- [`AncfShellContactPoint`](exports/physjs/continuum/AncfShellContactPoint.md) (interface) — *Unverified: no doc comment*
+- [`ancfShellContactResponse`](exports/physjs/continuum/ancfShellContactResponse.md) (function) — Combined shell and probe contact load. Passing a time step enables friction and damping and differentiates with dv = du/dt.
+- [`AncfShellCoupling`](exports/physjs/continuum/AncfShellCoupling.md) (interface) — *Unverified: no doc comment*
+- [`AncfShellCouplingOptions`](exports/physjs/continuum/AncfShellCouplingOptions.md) (interface) — *Unverified: no doc comment*
+- [`AncfShellCouplingReport`](exports/physjs/continuum/AncfShellCouplingReport.md) (interface) — *Unverified: no doc comment*
+- [`AncfShellElement`](exports/physjs/continuum/AncfShellElement.md) (interface) — *Unverified: no doc comment*
+- [`AncfShellGeometry`](exports/physjs/continuum/AncfShellGeometry.md) (type) — *Unverified: no doc comment*
+- [`AncfShellImpactError`](exports/physjs/continuum/AncfShellImpactError.md) (class) — RangeError subclass thrown when adaptive ANCF shell impact subdivision cannot complete an interval, leaving both coupled systems at their original state.
+- [`AncfShellImpactEvent`](exports/physjs/continuum/AncfShellImpactEvent.md) (interface) — *Unverified: no doc comment*
+- [`AncfShellImpactOptions`](exports/physjs/continuum/AncfShellImpactOptions.md) (interface) — Fixed-step coupling settings plus bounds for adaptive impact localization.
+- [`AncfShellImpactReport`](exports/physjs/continuum/AncfShellImpactReport.md) (interface) — *Unverified: no doc comment*
+- [`AncfShellInput`](exports/physjs/continuum/AncfShellInput.md) (type) — *Unverified: no doc comment*
+- [`AncfShellLayer`](exports/physjs/continuum/AncfShellLayer.md) (type) — Isotropic or orthotropic three-dimensional elastic ply.
+- [`ancfShellLayerPoint`](exports/physjs/continuum/ancfShellLayerPoint.md) (function) — Evaluate a specific ply at its own normalized thickness coordinate.
+- [`AncfShellLoadOrder`](exports/physjs/continuum/AncfShellLoadOrder.md) (type) — *Unverified: no doc comment*
+- [`ancfShellLoadResponse`](exports/physjs/continuum/ancfShellLoadResponse.md) (function) — Additional nodal forces from pressure, traction and couples, plus d(force)/du.
+- [`ancfShellModes`](exports/physjs/continuum/ancfShellModes.md) (function) — Undamped structural modes. Contact and follower-load derivatives are excluded.
+- [`ancfShellMoment`](exports/physjs/continuum/ancfShellMoment.md) (function) — Sum moments of the conjugate derivative forces about a node.
+- [`AncfShellNode`](exports/physjs/continuum/AncfShellNode.md) (interface) — Position followed by three dimensionless material derivatives, all in world axes.
+- [`AncfShellOptions`](exports/physjs/continuum/AncfShellOptions.md) (interface) — *Unverified: no doc comment*
+- [`AncfShellPanel`](exports/physjs/continuum/AncfShellPanel.md) (interface) — *Unverified: no doc comment*
+- [`AncfShellPatches`](exports/physjs/continuum/AncfShellPatches.md) (type) — *Unverified: no doc comment*
+- [`AncfShellPatchImpulse`](exports/physjs/continuum/AncfShellPatchImpulse.md) (interface) — *Unverified: no doc comment*
+- [`ancfShellPoint`](exports/physjs/continuum/ancfShellPoint.md) (function) — Evaluate a material point. Coordinates range from −1 to +1 across the entire element. At an interface the positive-Z ply supplies the stress.
+- [`ancfShellPointLoad`](exports/physjs/continuum/ancfShellPointLoad.md) (function) — Work-conjugate generalized load from a concentrated world force at a material point.
+- [`ancfShellResponse`](exports/physjs/continuum/ancfShellResponse.md) (function) — Generalized resistance, position and velocity tangents and energies.
+- [`ancfShellResultant`](exports/physjs/continuum/ancfShellResultant.md) (function) — Reduce a generalized load to a world force and moment about a point. Defaults to support reactions at the current pose about the world origin.
+- [`AncfShellSphere`](exports/physjs/continuum/AncfShellSphere.md) (interface) — *Unverified: no doc comment*
+- [`AncfShellSphereContact`](exports/physjs/continuum/AncfShellSphereContact.md) (interface) — *Unverified: no doc comment*
+- [`ancfShellStrainModes`](exports/physjs/continuum/ancfShellStrainModes.md) (function) — Five condensed enhanced strain coefficients and rates in a 3423 layer.
+- [`AncfShellSurfaceLoad`](exports/physjs/continuum/AncfShellSurfaceLoad.md) (interface) — Surface values are constant over the element or bilinear from its four corners.
+- [`ancfShellTiedPoint`](exports/physjs/continuum/ancfShellTiedPoint.md) (function) — Assumed natural strain and its elastic stress before enhancement, at a normalized whole-panel point in the requested 3423 material. Use ancfShellLayerPoint for the actual enhanced state of a ply.
+- [`appliedElectrostaticCharge`](exports/physjs/continuum/appliedElectrostaticCharge.md) (function) — External nodal charges in C before adding electrode reactions.
+- [`applySoftBodyImpulse`](exports/physjs/continuum/applySoftBodyImpulse.md) (function) — Apply a total impulse in N s, divided by mobile mass fraction.
+- [`applySoftClusterAngularImpulse`](exports/physjs/continuum/applySoftClusterAngularImpulse.md) (function) — Change orbital angular momentum in N m s without changing linear momentum.
+- [`applySoftClusterForce`](exports/physjs/continuum/applySoftClusterForce.md) (function) — Queue a world force in N for the next step, optionally at a world point.
+- [`applySoftClusterImpulse`](exports/physjs/continuum/applySoftClusterImpulse.md) (function) — Apply a world impulse in N s at a world point, defaulting to the mobile center.
+- [`applySoftClusterTorque`](exports/physjs/continuum/applySoftClusterTorque.md) (function) — Queue a world torque in N m for the next step.
+- [`applySoftImpulseAtPoint`](exports/physjs/continuum/applySoftImpulseAtPoint.md) (function) — Per-particle impulse in N s with linear distance falloff. A nonpositive radius is unbounded.
+- [`applySoftParticleImpulse`](exports/physjs/continuum/applySoftParticleImpulse.md) (function) — Apply an impulse in N s to a single free particle.
+- [`applySoftRadialImpulse`](exports/physjs/continuum/applySoftRadialImpulse.md) (function) — Radial impulse in N s. Negative magnitudes attract. A particle at the center receives none.
+- [`applySoftSkinForce`](exports/physjs/continuum/applySoftSkinForce.md) (function) — Distribute a point force in N by the transpose of the embedding map.
+- [`applySoftSkinImpulse`](exports/physjs/continuum/applySoftSkinImpulse.md) (function) — Distribute an instantaneous impulse in N s. The returned pinned share goes to supports.
+- [`applySoftVelocityChange`](exports/physjs/continuum/applySoftVelocityChange.md) (function) — Give each mobile particle the same change of velocity in m/s.
+- [`attachSoftParticle`](exports/physjs/continuum/attachSoftParticle.md) (function) — Bind a free particle at its current world position. The rigid body receives the reaction.
+- [`BeamBushingData`](exports/physjs/continuum/BeamBushingData.md) (interface) — Immutable local bushing law and its two attachment offsets.
+- [`BeamDampingStation`](exports/physjs/continuum/BeamDampingStation.md) (interface) — *Unverified: no doc comment*
+- [`BeamElement`](exports/physjs/continuum/BeamElement.md) (interface) — Beam connection. Top-level properties describe the start section.
+- [`BeamProfile`](exports/physjs/continuum/BeamProfile.md) (interface) — Reference section data and six independent elastic modes.
+- [`BeamSectionProperties`](exports/physjs/continuum/BeamSectionProperties.md) (interface) — Material, geometry and sectional centers at a beam station.
+- [`BeamSectionResult`](exports/physjs/continuum/BeamSectionResult.md) (interface) — Interpolated section at a normalized reference coordinate. All vectors except the world position are in the member axes.
+- [`BeamShear`](exports/physjs/continuum/BeamShear.md) (interface) — Both directions use the local Y,Z translation order.
+- [`BeamSliderData`](exports/physjs/continuum/BeamSliderData.md) (interface) — Sliding support data. Target and previous positions are in reference world axes. Multipliers are in the Y and Z directions of each outlet (N).
+- [`BeamSpline`](exports/physjs/continuum/BeamSpline.md) (interface) — An open clamped B-spline through the element's control net.
+- [`bindSoftSkin`](exports/physjs/continuum/bindSoftSkin.md) (function) — Bind a mesh once in rest coordinates. The mesh stores no world-space vertex cache.
+- [`BoundCableFrame`](exports/physjs/continuum/BoundCableFrame.md) (interface) — *Unverified: no doc comment*
+- [`chronoHexaEASForces`](exports/physjs/continuum/chronoHexaEASForces.md) (function) — Compare the eight local resistance vectors with the raw Project Chrono 10 EAS convention at an imposed configuration. Pass the nominal axis lengths used by SetInertFlexVec. The raw resistance can violate balance on skewed cells. Newton solves and reactions always use the energy derivative.
+- [`closestAncfCable`](exports/physjs/continuum/closestAncfCable.md) (function) — Find the global nearest centerline point on the chosen cubic spans.
+- [`closestAncfCablePair`](exports/physjs/continuum/closestAncfCablePair.md) (function) — Nearest pair of centerline locations on two selected sets of spans.
+- [`closestAncfShell`](exports/physjs/continuum/closestAncfShell.md) (function) — Closest position on the configured contact surface without its swept radius. With no contact configuration, use the physical element midsurface.
+- [`CohesiveInterface`](exports/physjs/continuum/CohesiveInterface.md) (interface) — Pair the upper face of one panel with the lower face of another.
+- [`CohesiveLaw`](exports/physjs/continuum/CohesiveLaw.md) (interface) — Resolved tensile envelope. Derived openings are in metres.
+- [`CohesivePoint`](exports/physjs/continuum/CohesivePoint.md) (interface) — State at a point on a cohesive interface.
+- [`CohesiveResponse`](exports/physjs/continuum/CohesiveResponse.md) (interface) — Computed response of a cohesive interface.
+- [`Continuum`](exports/physjs/continuum/Continuum.md) (type) — Supported continuum model instances.
+- [`ContinuumScenario`](exports/physjs/continuum/ContinuumScenario.md) (type) — Input description for a continuum model.
+- [`CorotationalStress`](exports/physjs/continuum/CorotationalStress.md) (interface) — Stress and strain diagnostics in the unrotated axes.
+- [`CosseratBeam`](exports/physjs/continuum/CosseratBeam.md) (interface) — Cosserat member, linear at one point unless a spline is requested.
+- [`CosseratDamping`](exports/physjs/continuum/CosseratDamping.md) (interface) — Material damping on strain and curvature rates in the section frame.
+- [`cosseratDampingResponse`](exports/physjs/continuum/cosseratDampingResponse.md) (function) — Evaluate linear and stiffness-proportional material damping at a single section with diagonal or coupled elastic rigidities.
+- [`CosseratDampingResponse`](exports/physjs/continuum/CosseratDampingResponse-interface-2.md) (interface) — Local viscous response per reference length.
+- [`CosseratFiber`](exports/physjs/continuum/CosseratFiber.md) (interface) — *Unverified: no doc comment*
+- [`CosseratFiberLaw`](exports/physjs/continuum/CosseratFiberLaw.md) (interface) — *Unverified: no doc comment*
+- [`CosseratFiberMaterial`](exports/physjs/continuum/CosseratFiberMaterial.md) (interface) — Local material, stresses and hardening slopes in Pa. Shear stays elastic.
+- [`cosseratFiberProperties`](exports/physjs/continuum/cosseratFiberProperties.md) (function) — Section data for a spatial member with the specified uniform mass density. Use the same mesh for elasticity and mass by spreading the return value.
+- [`CosseratFiberResponse`](exports/physjs/continuum/CosseratFiberResponse.md) (interface) — *Unverified: no doc comment*
+- [`CosseratFiberSection`](exports/physjs/continuum/CosseratFiberSection.md) (interface) — Mesh in the local Y,Z plane, with vertex coordinates in metres.
+- [`cosseratFiberSectionResponse`](exports/physjs/continuum/cosseratFiberSectionResponse.md) (function) — Update one independent section. Reuse its response only with the same cross section, triangle ordering, quadrature rule and materials.
+- [`CosseratHistory`](exports/physjs/continuum/CosseratHistory.md) (interface) — Signed and accumulated plastic history. Six generalized components for a resultant law or one axial component per integration fiber.
+- [`CosseratMatrix`](exports/physjs/continuum/CosseratMatrix.md) (type) — Symmetric positive definite 6 by 6 section rigidity, in the order axial, shear Y, shear Z, twist, bending Y and bending Z.
+- [`CosseratPlasticity`](exports/physjs/continuum/CosseratPlasticity.md) (interface) — Independent resultant yields, ordered N, Vy, Vz, T, My, Mz.
+- [`CosseratResponse`](exports/physjs/continuum/CosseratResponse.md) (interface) — Section response. Energies and dissipation are per undeformed length.
+- [`cosseratSectionResponse`](exports/physjs/continuum/cosseratSectionResponse.md) (function) — Update an independent section. Pass the previous response as history to continue a path.
+- [`coupleFluid`](exports/physjs/continuum/coupleFluid.md) (function) — Resolve discrete no-penetration contact between fluid particles and rigid colliders. Momentum exchange uses the rigid body's full point velocity and its inverse inertia in the world frame. Neither clock is advanced.
+- [`createAncfBeam`](exports/physjs/continuum/createAncfBeam.md) (function) — Create a dense Hermite or quadratic ANCF beam.
+- [`createAncfBrick`](exports/physjs/continuum/createAncfBrick.md) (function) — Prepare a dense fully parameterized volume mesh with automatically exposed faces.
+- [`createAncfCable`](exports/physjs/continuum/createAncfCable.md) (function) — Construct a dense nonlinear ANCF cable.
+- [`createAncfCableCoupling`](exports/physjs/continuum/createAncfCableCoupling.md) (function) — Capture each configured probe's current center in its body's authored frame.
+- [`createAncfCableFrameCoupling`](exports/physjs/continuum/createAncfCableFrameCoupling.md) (function) — Bind cable nodes to original body frames and optionally drive contact probes in the same reaction iteration.
+- [`createAncfShell`](exports/physjs/continuum/createAncfShell.md) (function) — Prepare a dense ANCF shell with consistent translational and gradient inertia.
+- [`createAncfShellCoupling`](exports/physjs/continuum/createAncfShellCoupling.md) (function) — Bind each listed massless probe by its current center. Several probes may share one body. The rigid world supplies their mass and inertia.
+- [`createContinuum`](exports/physjs/continuum/createContinuum.md) (function) — Construct the model selected by the scenario.
+- [`createElectrostatic`](exports/physjs/continuum/createElectrostatic.md) (function) — Assemble an electrostatic problem with dense group matrices.
+- [`createFinitePlastic`](exports/physjs/continuum/createFinitePlastic.md) (function) — Initialize the solid and the plastic history of its elements.
+- [`createFluid`](exports/physjs/continuum/createFluid.md) (function) — Validate the fluid options and initialize the particle state.
+- [`createFluidCoupling`](exports/physjs/continuum/createFluidCoupling.md) (function) — Compile local marker coordinates. A single body may carry multiple patches.
+- [`createFluidMarkers`](exports/physjs/continuum/createFluidMarkers.md) (function) — Generate Cartesian samples without requiring a world or a GPU.
+- [`createFrame`](exports/physjs/continuum/createFrame.md) (function) — Assemble a three-dimensional, small-displacement frame with a consistent mass matrix.
+- [`createGranular`](exports/physjs/continuum/createGranular.md) (function) — Validate the granular model and initialize the particles.
+- [`createPeridynamics`](exports/physjs/continuum/createPeridynamics.md) (function) — Three-dimensional prototype microelastic brittle material with constant influence. Silling & Askari, Computers & Structures 83 (2005), doi:10.1016/j.compstruc.2004.11.026.
+- [`createPlanarBeam`](exports/physjs/continuum/createPlanarBeam.md) (function) — Initialize a planar beam from its nodes and members.
+- [`createPlastic`](exports/physjs/continuum/createPlastic.md) (function) — Initialize the dense model and its constitutive history.
+- [`createShell`](exports/physjs/continuum/createShell.md) (function) — Linear flat shell. Two-by-two Gauss integration of membrane, bending and tied shear.
+- [`createShellCoupling`](exports/physjs/continuum/createShellCoupling.md) (function) — Capture sphere probe positions and orientations relative to their bodies.
+- [`createSolid`](exports/physjs/continuum/createSolid.md) (function) — Initialize the dense solid model from its material and mesh.
+- [`createSparseAncfBeam`](exports/physjs/continuum/createSparseAncfBeam.md) (function) — Sparse version with a reduced Newton system.
+- [`createSparseAncfBrick`](exports/physjs/continuum/createSparseAncfBrick.md) (function) — Prepare a sparse 3843 mesh using consistent inertia.
+- [`createSparseAncfCable`](exports/physjs/continuum/createSparseAncfCable.md) (function) — Construct a cable whose inertia and force derivatives use sparse storage.
+- [`createSparseAncfShell`](exports/physjs/continuum/createSparseAncfShell.md) (function) — Prepare a sparse ANCF shell.
+- [`createSparseElectrostatic`](exports/physjs/continuum/createSparseElectrostatic.md) (function) — Assemble an electrostatic problem directly into CSR.
+- [`createSparseFinitePlastic`](exports/physjs/continuum/createSparseFinitePlastic.md) (function) — Initialize a sparse model for finite plastic deformation.
+- [`createSparsePlanarBeam`](exports/physjs/continuum/createSparsePlanarBeam.md) (function) — Initialize a planar frame with sparse tangent assembly.
+- [`createSparsePlastic`](exports/physjs/continuum/createSparsePlastic.md) (function) — Initialize the sparse model and its constitutive history.
+- [`createSparseSolid`](exports/physjs/continuum/createSparseSolid.md) (function) — Initialize the sparse solid model from its material and mesh.
+- [`createSparseSpatialBeam`](exports/physjs/continuum/createSparseSpatialBeam.md) (function) — Initialize the nodes and elements of a sparse spatial beam.
+- [`createSparseSpatialShell`](exports/physjs/continuum/createSparseSpatialShell.md) (function) — Initialize a sparse spatial shell from mesh and material data.
+- [`createSparseStructure`](exports/physjs/continuum/createSparseStructure.md) (function) — Assemble trusses, tetrahedra and bricks directly into a compressed sparse row matrix.
+- [`createSparseThermal`](exports/physjs/continuum/createSparseThermal.md) (function) — Assemble capacity and conductance directly into CSR matrices.
+- [`createSparseTriangleShell`](exports/physjs/continuum/createSparseTriangleShell.md) (function) — Build a sparse rotation-free triangular shell.
+- [`createSparseWagnerFrame`](exports/physjs/continuum/createSparseWagnerFrame.md) (function) — *Unverified: no doc comment*
+- [`createSparseWarpingFrame`](exports/physjs/continuum/createSparseWarpingFrame.md) (function) — *Unverified: no doc comment*
+- [`createSpatialBeam`](exports/physjs/continuum/createSpatialBeam.md) (function) — Build the spatial beam and its nodal state.
+- [`createSpatialShell`](exports/physjs/continuum/createSpatialShell.md) (function) — Build the spatial shell and its nodal state.
+- [`createStructure`](exports/physjs/continuum/createStructure.md) (function) — Assemble the small-strain dense stiffness matrix and inertia once.
+- [`createThermal`](exports/physjs/continuum/createThermal.md) (function) — Assemble dense capacity and conductance matrices.
+- [`createTriangleShell`](exports/physjs/continuum/createTriangleShell.md) (function) — Build a dense rotation-free triangular shell.
+- [`createWagnerFrame`](exports/physjs/continuum/createWagnerFrame.md) (function) — *Unverified: no doc comment*
+- [`createWarpingFrame`](exports/physjs/continuum/createWarpingFrame.md) (function) — *Unverified: no doc comment*
+- [`createWasmSoftStepper`](exports/physjs/continuum/createWasmSoftStepper.md) (function) — Compile the AssemblyScript integrator once and reuse it for coupled steps.
+- [`createWebGPUCoupledFluidStepper`](exports/physjs/continuum/createWebGPUCoupledFluidStepper.md) (function) — Compile an asynchronous two-way SPH stepper. The device computes marker reactions and fluid motion, the supplied synchronous stepper advances the rigid world. Final density is evaluated at the new poses before committing.
+- [`createWebGPUParticleStepper`](exports/physjs/continuum/createWebGPUParticleStepper.md) (function) — Compile once per application-owned device. All substeps execute on WebGPU with a single final readback. The original state is updated only on success.
+- [`cutSoftBody`](exports/physjs/continuum/cutSoftBody.md) (function) — Cut across existing edges in world space. Blade endpoints count. Edges touching only at a particle or lying in the blade plane are left intact.
+- [`detachSoftParticle`](exports/physjs/continuum/detachSoftParticle.md) (function) — Detach a particle and report whether the body changed.
+- [`DirectSkinOptions`](exports/physjs/continuum/DirectSkinOptions.md) (interface) — Settings for a direct skin binding.
+- [`discoverAncfCablePairs`](exports/physjs/continuum/discoverAncfCablePairs.md) (function) — Query current bounds, or swept bounds from the accepted displacement to a trial displacement, using the model's automatic contact settings.
+- [`DistributedInertia`](exports/physjs/continuum/DistributedInertia.md) (interface) — *Unverified: no doc comment*
+- [`DruckerPragerOptions`](exports/physjs/continuum/DruckerPragerOptions.md) (interface) — *Unverified: no doc comment*
+- [`DruckerPragerResponse`](exports/physjs/continuum/DruckerPragerResponse.md) (interface) — *Unverified: no doc comment*
+- [`electrodeCapacitance`](exports/physjs/continuum/electrodeCapacitance.md) (function) — Maxwell capacitance matrix in F for the driven electrodes, with all floating electrode charges and external sources held fixed. Leaves the field unmodified.
+- [`Electrostatic`](exports/physjs/continuum/Electrostatic.md) (interface) — Constrained finite-element system. Only the source and drive arrays should be edited between solves.
+- [`ElectrostaticElectrode`](exports/physjs/continuum/ElectrostaticElectrode.md) (type) — Ideal equipotential group. Specify voltage (V), or total conductor charge (C) for a floating group.
+- [`ElectrostaticElement`](exports/physjs/continuum/ElectrostaticElement.md) (type) — Linear dielectric. Supply either absolute permittivity in F/m or relative permittivity. A tensor is symmetric positive definite and expressed in fixed world axes.
+- [`electrostaticForces`](exports/physjs/continuum/electrostaticForces.md) (function) — Nodal configurational loads (N) for a deformation of the dielectric mesh. Hold world-axis dielectric properties and externally assembled nodal charges fixed.
+- [`ElectrostaticNode`](exports/physjs/continuum/ElectrostaticNode.md) (interface) — Dielectric mesh vertex. Charges are in C and positions in m.
+- [`ElectrostaticOptions`](exports/physjs/continuum/ElectrostaticOptions.md) (interface) — Static dielectric Poisson problem. Unspecified exterior faces are insulating.
+- [`ElectrostaticReport`](exports/physjs/continuum/ElectrostaticReport.md) (interface) — Physical charge balance and conductor readings for a static field solution.
+- [`electrostaticResponse`](exports/physjs/continuum/electrostaticResponse.md) (function) — Constant electric field E (V/m), displacement D (C/m²) and stored energy (J).
+- [`ElectrostaticSurface`](exports/physjs/continuum/ElectrostaticSurface.md) (interface) — Prescribed free surface charge on one exterior face.
+- [`elementStress`](exports/physjs/continuum/elementStress.md) (function) — Recover small strain and Cauchy stress (Pa) in element order at each parametric center.
+- [`ElementStress`](exports/physjs/continuum/ElementStress-type-2.md) (type) — Stress result for a structural element.
+- [`FinitePlastic`](exports/physjs/continuum/FinitePlastic.md) (interface) — Solid with finite plastic deformation and element history.
+- [`FinitePlasticElementResponse`](exports/physjs/continuum/FinitePlasticElementResponse.md) (interface) — Trial response at the center and all quadrature points of a brick or ten-node cell.
+- [`FinitePlasticForceVolume`](exports/physjs/continuum/FinitePlasticForceVolume.md) (type) — Weight P ∇N by reference volume (default) or current volume. The latter reproduces Chrono's ANCF Hencky brick forces and is nonconservative.
+- [`FinitePlasticHistory`](exports/physjs/continuum/FinitePlasticHistory.md) (interface) — History at the center and, for bricks and ten-node cells, all quadrature points.
+- [`FinitePlasticOptions`](exports/physjs/continuum/FinitePlasticOptions.md) (interface) — Inputs for a solid model with finite plastic deformation.
+- [`FinitePlasticPointHistory`](exports/physjs/continuum/FinitePlasticPointHistory.md) (interface) — Plastic metric and internal state retained between load steps.
+- [`FinitePlasticPointResponse`](exports/physjs/continuum/FinitePlasticPointResponse.md) (interface) — Trial response and updated history of one material point.
+- [`finitePlasticResponse`](exports/physjs/continuum/finitePlasticResponse.md) (function) — Trial response from the last accepted state. This call never commits history.
+- [`FinitePlasticResponse`](exports/physjs/continuum/FinitePlasticResponse-interface-2.md) (interface) — Energy and assembled response of a finite plasticity model.
+- [`Fluid`](exports/physjs/continuum/Fluid.md) (interface) — Particle state for the fluid simulation.
+- [`FluidBoundary`](exports/physjs/continuum/FluidBoundary.md) (interface) — Attach a no-slip boundary to a body's original frame, before automatic recentering.
+- [`FluidBoundaryLoad`](exports/physjs/continuum/FluidBoundaryLoad.md) (interface) — Marker reactions on each rigid boundary at the start of a step.
+- [`FluidBounds`](exports/physjs/continuum/FluidBounds.md) (interface) — Spatial limits for fluid particles.
+- [`FluidCoupling`](exports/physjs/continuum/FluidCoupling.md) (interface) — A coupled world and one fluid domain. Acceleration estimates persist across steps.
+- [`FluidCouplingReport`](exports/physjs/continuum/FluidCouplingReport.md) (interface) — Pressure and velocity here refer to extrapolated marker values before integration.
+- [`FluidMarkerShape`](exports/physjs/continuum/FluidMarkerShape.md) (type) — Samples in the local frame of an SPH boundary. Plates face +Z, cylinders run along Z.
+- [`FluidOptions`](exports/physjs/continuum/FluidOptions.md) (interface) — Initial state and controls for a fluid model.
+- [`fluidTimeStep`](exports/physjs/continuum/fluidTimeStep.md) (function) — Acoustic and viscous timestep estimate. Strong external forces may require a shorter step.
+- [`FpmBeamElement`](exports/physjs/continuum/FpmBeamElement.md) (interface) — Two-node elastic beam with independent constitutive coupling at each end.
+- [`FpmBeamSection`](exports/physjs/continuum/FpmBeamSection.md) (interface) — Fully populated matrix (FPM) section data at a beam endpoint.
+- [`FpmFrameElement`](exports/physjs/continuum/FpmFrameElement.md) (interface) — Directional material damping in the local section axes.
+- [`FpmPlasticLaw`](exports/physjs/continuum/FpmPlasticLaw.md) (interface) — *Unverified: no doc comment*
+- [`FpmPlasticStation`](exports/physjs/continuum/FpmPlasticStation.md) (interface) — Trial return at a material station, before any global state transfer.
+- [`fpmShapeFunctions`](exports/physjs/continuum/fpmShapeFunctions.md) (function) — Local 6x12 section displacement and strain operators at t in [0,1], and interpolated 6x6 constitutive matrices. FPM members only. Apply shape transpose to a local wrench for a work-equivalent point load.
+- [`FpmSpatialElement`](exports/physjs/continuum/FpmSpatialElement.md) (interface) — FPM beam with optional distributed mass in the rotating section frames.
+- [`FpmWarpingElement`](exports/physjs/continuum/FpmWarpingElement.md) (interface) — General reference-line stiffness and inertia with a normalized, independent sectorial mode. Supply endWarping to taper that mode.
+- [`fractureSoftCell`](exports/physjs/continuum/fractureSoftCell.md) (function) — Request one tensile fracture at an intact simplex between steps. A missing tensile direction or feasible shared face leaves the mesh intact. Unlike a blade cut, the deformed seed determines the plane.
+- [`Frame`](exports/physjs/continuum/Frame.md) (interface) — Assembled frame system and its current state.
+- [`FrameBeamElement`](exports/physjs/continuum/FrameBeamElement.md) (interface) — Conventional frame member with a consistent kinetic interpolation.
+- [`frameEnergy`](exports/physjs/continuum/frameEnergy.md) (function) — Return kinetic and elastic energy for the current frame.
+- [`frameForces`](exports/physjs/continuum/frameForces.md) (function) — Local elastic end forces and moments minus equivalent distributed self-weight loads.
+- [`FrameInput`](exports/physjs/continuum/FrameInput.md) (interface) — Mixed conventional and fully populated sections, including directional damping.
+- [`frameModes`](exports/physjs/continuum/frameModes.md) (function) — Compute the vibration modes of the free frame coordinates.
+- [`FrameNode`](exports/physjs/continuum/FrameNode.md) (interface) — Node of a structural frame.
+- [`FrameOptions`](exports/physjs/continuum/FrameOptions.md) (interface) — Geometry, loads and constraints of a frame.
+- [`frameSection`](exports/physjs/continuum/frameSection.md) (function) — Sample the interpolated displacement, rotation, strains and elastic section forces. Use frameForces for reactions including self-weight.
+- [`getPendingSoftTears`](exports/physjs/continuum/getPendingSoftTears.md) (function) — Read a copy. Null means no requests are pending.
+- [`getSoftClusterJointControl`](exports/physjs/continuum/getSoftClusterJointControl.md) (function) — Immutable active settings. Joints without an actuated axis return an empty object.
+- [`getSoftClusterJointState`](exports/physjs/continuum/getSoftClusterJointState.md) (function) — Read an independent copy alongside a world snapshot.
+- [`getSoftClusterProxy`](exports/physjs/continuum/getSoftClusterProxy.md) (function) — The world handle for attaching ordinary colliders and joints, if present.
+- [`getSoftClusterShapeMatching`](exports/physjs/continuum/getSoftClusterShapeMatching.md) (function) — Read the coefficients of the local shape target.
+- [`Granular`](exports/physjs/continuum/Granular.md) (interface) — State of a granular particle system.
+- [`GranularOptions`](exports/physjs/continuum/GranularOptions.md) (interface) — Initial conditions and controls for granular particles.
+- [`hexaCurvature`](exports/physjs/continuum/hexaCurvature.md) (function) — Live views into the three curvature vectors, each containing the world xyz components of a local second derivative (1/m), its rate, and the conjugate applied and support loads (N m²). Use offset for prescribed displacements.
+- [`HexaCurvature`](exports/physjs/continuum/HexaCurvature-interface-2.md) (interface) — Optional constraints and generalized loads on a brick's three local second derivatives, in rr, ss, tt order with world xyz components.
+- [`HexaElement`](exports/physjs/continuum/HexaElement.md) (interface) — Eight-node trilinear brick. Use the four corners of the lower face counterclockwise as seen from the upper face, then their upper partners.
+- [`hexaFaceForces`](exports/physjs/continuum/hexaFaceForces.md) (function) — Integrate a pressure (positive inward) or global traction vector over a reference face with 3×3 Gauss points (5×5 for quadratic bricks). Faces 0–5 correspond to −r,+r, −s,+s,−t,+t. The result uses local connectivity order, xyz triples, including the nine generalized loads when curvature is enabled.
+- [`HexaGeometry`](exports/physjs/continuum/HexaGeometry.md) (interface) — Reference geometry and integration rule of a hexahedron.
+- [`HexaPlasticHistory`](exports/physjs/continuum/HexaPlasticHistory.md) (interface) — *Unverified: no doc comment*
+- [`HexaPlasticResponse`](exports/physjs/continuum/HexaPlasticResponse.md) (interface) — *Unverified: no doc comment*
+- [`hexaPoint`](exports/physjs/continuum/hexaPoint.md) (function) — Interpolate at natural coordinates (r,s,t) in [−1,1]³.
+- [`HexaStrainResult`](exports/physjs/continuum/HexaStrainResult.md) (interface) — Dimensionless mode parameters and the local symmetric tensor added to the small strain or Green–Lagrange strain at the requested point.
+- [`HexaStrainRule`](exports/physjs/continuum/HexaStrainRule.md) (type) — Keep the enhancement in fixed reference axes (patch-consistent) or rotate the material axes with the local tangent frame as in Chrono 10.
+- [`hexaStressAt`](exports/physjs/continuum/hexaStressAt.md) (function) — Small strain and stress at hexahedral coordinates (r,s,t) in [−1,1]³.
+- [`hexaVolume`](exports/physjs/continuum/hexaVolume.md) (function) — Exact current volume in m³ on an orientation-preserving brick map.
+- [`isSoftBodyEnabled`](exports/physjs/continuum/isSoftBodyEnabled.md) (function) — Check the shared particle activation state. Partial disabling is unsupported.
+- [`isSoftBodySleeping`](exports/physjs/continuum/isSoftBodySleeping.md) (function) — True only when every mobile particle is asleep.
+- [`isSoftClusterJointLive`](exports/physjs/continuum/isSoftClusterJointLive.md) (function) — Check the registration and endpoints of a cluster joint.
+- [`isSoftClusterLive`](exports/physjs/continuum/isSoftClusterLive.md) (function) — Check that the cluster and its particle selection remain valid.
+- [`isSoftParticleDamaged`](exports/physjs/continuum/isSoftParticleDamaged.md) (function) — Whether an accepted tear damaged this particle or its source.
+- [`isSoftParticleOnSurface`](exports/physjs/continuum/isSoftParticleOnSurface.md) (function) — Whether the particle belongs to a current boundary facet.
+- [`isSoftVolumePreservationEnabled`](exports/physjs/continuum/isSoftVolumePreservationEnabled.md) (function) — Read the current global area or volume preservation mode.
+- [`LayeredShellElement`](exports/physjs/continuum/LayeredShellElement.md) (interface) — Shell element with a stack of material layers.
+- [`loadContinuum`](exports/physjs/continuum/loadContinuum.md) (function) — Parse a JSON or YAML scenario and construct the model.
+- [`LumpedInertia`](exports/physjs/continuum/LumpedInertia.md) (interface) — *Unverified: no doc comment*
+- [`mooneyRivlin`](exports/physjs/continuum/mooneyRivlin.md) (function) — Convert C10, C01 and bulk modulus in Pa to element fields for material: 'mooney-rivlin'. The default bulk modulus follows Chrono 10.
+- [`MooneyRivlinMaterial`](exports/physjs/continuum/MooneyRivlinMaterial.md) (interface) — Mooney–Rivlin material coefficients in Pa.
+- [`MooneyRivlinResponse`](exports/physjs/continuum/MooneyRivlinResponse.md) (interface) — Point quantities for the material metric, including any enhanced strain.
+- [`ParticleDevice`](exports/physjs/continuum/ParticleDevice.md) (interface) — Device contract for the WebGPU particle stepper.
+- [`PeridynamicBond`](exports/physjs/continuum/PeridynamicBond.md) (interface) — Interaction between two peridynamic nodes.
+- [`PeridynamicNode`](exports/physjs/continuum/PeridynamicNode.md) (interface) — Node of a nonlocal bond model.
+- [`peridynamicResponse`](exports/physjs/continuum/peridynamicResponse.md) (function) — Current internal forces in N and energy in J, holding damage fixed.
+- [`Peridynamics`](exports/physjs/continuum/Peridynamics.md) (interface) — State of the peridynamic bond network.
+- [`PeridynamicsOptions`](exports/physjs/continuum/PeridynamicsOptions.md) (interface) — Parameters and initial geometry for the bond network.
+- [`peridynamicTimeStep`](exports/physjs/continuum/peridynamicTimeStep.md) (function) — Conservative linearized velocity Verlet step from a bound on the largest frequency.
+- [`PlanarBeam`](exports/physjs/continuum/PlanarBeam.md) (interface) — Assembled planar beam model.
+- [`PlanarBeamElement`](exports/physjs/continuum/PlanarBeamElement.md) (interface) — Connection and section data for a planar member.
+- [`PlanarBeamNode`](exports/physjs/continuum/PlanarBeamNode.md) (interface) — Node of a beam in the plane.
+- [`PlanarBeamOptions`](exports/physjs/continuum/PlanarBeamOptions.md) (interface) — Geometry, loads and controls for a planar beam.
+- [`planarBeamResponse`](exports/physjs/continuum/planarBeamResponse.md) (function) — Evaluate the current response of a planar beam.
+- [`PlanarBeamResponse`](exports/physjs/continuum/PlanarBeamResponse-interface-2.md) (interface) — Response of the planar beam at the current state.
+- [`PlanarBeamResult`](exports/physjs/continuum/PlanarBeamResult.md) (interface) — Result of a planar beam calculation.
+- [`Plastic`](exports/physjs/continuum/Plastic.md) (interface) — Dense structural model with plastic history.
+- [`PlasticElementResponse`](exports/physjs/continuum/PlasticElementResponse.md) (type) — Plastic response of one element. Bricks and quadratic tetrahedra also report each integration point.
+- [`PlasticHistory`](exports/physjs/continuum/PlasticHistory.md) (type) — Internal variables retained between plastic load steps.
+- [`PlasticMaterial`](exports/physjs/continuum/PlasticMaterial.md) (interface) — Constitutive parameters for plastic deformation.
+- [`PlasticNode`](exports/physjs/continuum/PlasticNode.md) (interface) — Mesh node for a plasticity model.
+- [`PlasticOptions`](exports/physjs/continuum/PlasticOptions.md) (interface) — Material and mesh inputs for a plasticity calculation.
+- [`plasticResponse`](exports/physjs/continuum/plasticResponse.md) (function) — Trial stress, strain, energy and tangent without advancing history.
+- [`PlasticResponse`](exports/physjs/continuum/PlasticResponse-interface-2.md) (interface) — Assembled response of the dense plasticity model.
+- [`projectSoftSkin`](exports/physjs/continuum/projectSoftSkin.md) (function) — Nearest point on the surviving skin, including its host weights and velocity.
+- [`QuadraticTetraElement`](exports/physjs/continuum/QuadraticTetraElement.md) (interface) — Ten-node isoparametric tetrahedron. Use A, B, C, D, AB, BC, CA, AD, BD, CD.
+- [`raycastSoftSkin`](exports/physjs/continuum/raycastSoftSkin.md) (function) — Closest double-sided surface crossing. A ray from inside returns the exit.
+- [`refineSoftSurface`](exports/physjs/continuum/refineSoftSurface.md) (function) — Uniformly refine segments or triangles with welded seams and stable material IDs.
+- [`ReissnerReferenceFrame`](exports/physjs/continuum/ReissnerReferenceFrame.md) (interface) — Undeformed Reissner material basis and physical shape gradients. The corner order follows the element's node list.
+- [`ReissnerResponse`](exports/physjs/continuum/ReissnerResponse.md) (interface) — Six-field resultants and strains resolved in the interpolated material triad. U and V are the reference X and Y derivatives. Vector components follow the rotated local X, Y and normal directions, respectively.
+- [`removeSoftBody`](exports/physjs/continuum/removeSoftBody.md) (function) — Remove every particle, its collider and any attached joints.
+- [`removeSoftCluster`](exports/physjs/continuum/removeSoftCluster.md) (function) — Membership is a view. Removing it leaves motion, pins and attachments intact.
+- [`removeSoftClusterJoint`](exports/physjs/continuum/removeSoftClusterJoint.md) (function) — Unregister the joint and report whether the joint was active.
+- [`removeSoftClusterMesh`](exports/physjs/continuum/removeSoftClusterMesh.md) (function) — Release a mesh slot and report whether the mesh was present.
+- [`removeSoftClusterProxy`](exports/physjs/continuum/removeSoftClusterProxy.md) (function) — Remove an owned handle with all attachments. Named scenario instances stay in the world.
+- [`resetSoftForces`](exports/physjs/continuum/resetSoftForces.md) (function) — Clear the persistent force on free particles, leaving torque and one-step loads intact.
+- [`resetSoftPlasticity`](exports/physjs/continuum/resetSoftPlasticity.md) (function) — Restore the original rest geometry of the constraints.
+- [`ResolvedPlasticMaterial`](exports/physjs/continuum/ResolvedPlasticMaterial.md) (type) — *Unverified: no doc comment*
+- [`restoreAncfCableCoupling`](exports/physjs/continuum/restoreAncfCableCoupling.md) (function) — Restore a trusted local checkpoint atomically on a compatible World and reference cable. Switching dense/sparse storage is supported.
+- [`restoreAncfShellCoupling`](exports/physjs/continuum/restoreAncfShellCoupling.md) (function) — Restore a trusted local snapshot into a compatible World and ANCF shell. Return the restored bindings, preserving offsets exactly across restarts.
+- [`restoreSoftClusterJointState`](exports/physjs/continuum/restoreSoftClusterJointState.md) (function) — Restore a matching world, soft body and controls before restoring this history. Omit cache to discard the warm start while retaining winding.
+- [`restoreSpatialBeam`](exports/physjs/continuum/restoreSpatialBeam.md) (function) — Restore a same-reference checkpoint atomically, allowing dense/sparse transfer.
+- [`sampleAncfCablePairs`](exports/physjs/continuum/sampleAncfCablePairs.md) (function) — Inspect both sides of active cable contact without assembling structural terms, a tangent or a sweep. A positive contactStep enables instantaneous damping and one-step friction.
+- [`sampleSoftSkin`](exports/physjs/continuum/sampleSoftSkin.md) (function) — Evaluate an element material point, combining shared host particle weights.
+- [`SectorialTaper`](exports/physjs/continuum/SectorialTaper.md) (interface) — Linear variation of mode amplitude and properties relative to unit amplitude.
+- [`separateSoftPieces`](exports/physjs/continuum/separateSoftPieces.md) (function) — Transfer disconnected components to independent owners between steps. Keep the heaviest component on the original object, breaking ties by lowest old particle index. No world handles are allocated or retired. A connected body returns an empty array. For a named scenario, use separateScenarioSoftBody so checkpoints know the new names.
+- [`serializeContinuum`](exports/physjs/continuum/serializeContinuum.md) (function) — Encode a continuum scenario for storage.
+- [`setAncfCableFrames`](exports/physjs/continuum/setAncfCableFrames.md) (function) — Replace all frame targets atomically. Passing [] releases the constraints.
+- [`setPendingSoftTears`](exports/physjs/continuum/setPendingSoftTears.md) (function) — Replace a body's next-step requests. Pass null to cancel them.
+- [`setSoftBodyAdditionalPgsIterations`](exports/physjs/continuum/setSoftBodyAdditionalPgsIterations.md) (function) — Update the lattice's extra velocity iterations. Rapier 0.21.0 rebuilds island budgets after the next step. Use immediate to take effect before it.
+- [`setSoftBodyEnabled`](exports/physjs/continuum/setSoftBodyEnabled.md) (function) — Pause or resume all particles as a unit. Velocities and queued tears survive the change.
+- [`setSoftClusterJointLimits`](exports/physjs/continuum/setSoftClusterJointLimits.md) (function) — Replace the two stops for subsequent steps. Omit the bounds to remove both.
+- [`setSoftClusterJointMotor`](exports/physjs/continuum/setSoftClusterJointMotor.md) (function) — Replace the motor for subsequent steps. Omit the command to disengage.
+- [`setSoftClusterMaterial`](exports/physjs/continuum/setSoftClusterMaterial.md) (function) — Apply a persistent edit to the included cells and edges. Later patches replace only the supplied properties. Removing the cluster keeps the edits.
+- [`setSoftClusterMeshEnabled`](exports/physjs/continuum/setSoftClusterMeshEnabled.md) (function) — Enable or disable a live cluster mesh.
+- [`setSoftClusterPinned`](exports/physjs/continuum/setSoftClusterPinned.md) (function) — Pin or release the particles in the cluster.
+- [`setSoftClusterShapeMatching`](exports/physjs/continuum/setSoftClusterShapeMatching.md) (function) — Enable a local shape target, or remove that constraint with false.
+- [`setSoftClusterTarget`](exports/physjs/continuum/setSoftClusterTarget.md) (function) — Target a pinned group in one step, rotating its rest shape about its center of mass.
+- [`setSoftEdgeHertz`](exports/physjs/continuum/setSoftEdgeHertz.md) (function) — Override a single structural or bending spring, for example a cloth warp.
+- [`setSoftEdgeProperties`](exports/physjs/continuum/setSoftEdgeProperties.md) (function) — Patch one live spring without changing its deformation history. Null resets all overrides, including the strength multiplier.
+- [`setSoftElasticity`](exports/physjs/continuum/setSoftElasticity.md) (function) — Enable or replace the finite-element solve. False restores the original edge and cell springs.
+- [`setSoftMaterial`](exports/physjs/continuum/setSoftMaterial.md) (function) — Replace selected material parameters without discarding edge history.
+- [`setSoftPinned`](exports/physjs/continuum/setSoftPinned.md) (function) — Pin or release a particle by index.
+- [`setSoftShapeMatching`](exports/physjs/continuum/setSoftShapeMatching.md) (function) — Change whole-body shape matching without resetting the rest pose.
+- [`setSoftTarget`](exports/physjs/continuum/setSoftTarget.md) (function) — A pinned particle moves over the next step and then holds its new position.
+- [`setSoftVolumeFactor`](exports/physjs/continuum/setSoftVolumeFactor.md) (function) — Set the target volume factor after validation.
+- [`setSoftVolumePreservation`](exports/physjs/continuum/setSoftVolumePreservation.md) (function) — Toggle the global constraint without losing a stored target.
+- [`setSpatialBeamSlider`](exports/physjs/continuum/setSpatialBeamSlider.md) (function) — Move an outlet along a straight reference path over the next solve or step.
+- [`setSpatialBeamWrench`](exports/physjs/continuum/setSpatialBeamWrench.md) (function) — Set the load target, optionally moving a point to another material coordinate.
+- [`setSpatialShellSurfaceScale`](exports/physjs/continuum/setSpatialShellSurfaceScale.md) (function) — Change one surface multiplier at the next static or dynamic solve.
+- [`setWagnerFrameLoads`](exports/physjs/continuum/setWagnerFrameLoads.md) (function) — *Unverified: no doc comment*
+- [`setWarpingFrameLoads`](exports/physjs/continuum/setWarpingFrameLoads.md) (function) — Replace one member’s line loads, retaining self-weight, nodal loads and motion. Omitted load fields revert to zero. Pass {} to release.
+- [`Shell`](exports/physjs/continuum/Shell.md) (interface) — Assembled shell model.
+- [`ShellBinding`](exports/physjs/continuum/ShellBinding.md) (interface) — An existing massless, fully fixed sphere node carried by a rigid body.
+- [`ShellBodyLoad`](exports/physjs/continuum/ShellBodyLoad.md) (interface) — *Unverified: no doc comment*
+- [`ShellContactPoint`](exports/physjs/continuum/ShellContactPoint.md) (interface) — A load-bearing sample in the two-pass shell contact integral.
+- [`ShellContactResponse`](exports/physjs/continuum/ShellContactResponse.md) (interface) — *Unverified: no doc comment*
+- [`ShellContactShear`](exports/physjs/continuum/ShellContactShear.md) (interface) — Frictional contribution at one two-sided contact station.
+- [`ShellCoupling`](exports/physjs/continuum/ShellCoupling.md) (interface) — Fixed offsets are measured in the authored body frame when bound.
+- [`ShellCouplingOptions`](exports/physjs/continuum/ShellCouplingOptions.md) (interface) — *Unverified: no doc comment*
+- [`ShellCouplingReport`](exports/physjs/continuum/ShellCouplingReport.md) (interface) — *Unverified: no doc comment*
+- [`ShellElement`](exports/physjs/continuum/ShellElement.md) (interface) — Connectivity and material data for a shell element.
+- [`shellEnergy`](exports/physjs/continuum/shellEnergy.md) (function) — Current kinetic and elastic energy in J.
+- [`ShellHillYield`](exports/physjs/continuum/ShellHillYield.md) (interface) — Dimensionless Hill 1948 plane-stress coefficients in the material axes.
+- [`ShellHydrostaticLoad`](exports/physjs/continuum/ShellHydrostaticLoad.md) (interface) — Still fluid pressure vanishes at the plane through point normal to gravity.
+- [`ShellLayer`](exports/physjs/continuum/ShellLayer.md) (interface) — Orthotropic plane-stress ply, with through-thickness direction 3.
+- [`ShellLayerFace`](exports/physjs/continuum/ShellLayerFace.md) (interface) — Face of a layer in a shell section.
+- [`ShellLayerResponse`](exports/physjs/continuum/ShellLayerResponse.md) (interface) — Computed response at a shell layer.
+- [`ShellNode`](exports/physjs/continuum/ShellNode.md) (interface) — Node of a shell mesh.
+- [`ShellOptions`](exports/physjs/continuum/ShellOptions.md) (interface) — Geometry and loading of the shell model.
+- [`ShellPlasticity`](exports/physjs/continuum/ShellPlasticity.md) (interface) — Associated in-plane plasticity of one spatial-shell ply.
+- [`ShellPlasticPoint`](exports/physjs/continuum/ShellPlasticPoint.md) (interface) — Material state at a depth in a plastic ply. Strain triples use engineering shear.
+- [`shellResponse`](exports/physjs/continuum/shellResponse.md) (function) — Local section resultants at natural coordinates r,s in [-1, 1], defaulting to the center.
+- [`ShellResponse`](exports/physjs/continuum/ShellResponse-interface-2.md) (interface) — Shell response at the current displacement.
+- [`ShellSelfContact`](exports/physjs/continuum/ShellSelfContact.md) (interface) — Automatic two-sided contact across nonincident panels of a shell model.
+- [`ShellSliding`](exports/physjs/continuum/ShellSliding.md) (interface) — Finite sliding contact after complete local decohesion.
+- [`ShellSlidingPoint`](exports/physjs/continuum/ShellSlidingPoint.md) (interface) — Projection and dry friction at a released upper material point.
+- [`ShellSphere`](exports/physjs/continuum/ShellSphere.md) (interface) — A sphere or capsule centered at a dedicated spatial node. The node supplies mass, support and loads. A sphere defaults to inertia 2mR²/5.
+- [`ShellSphereContact`](exports/physjs/continuum/ShellSphereContact.md) (interface) — Rigid sphere or capsule to shell contact. Stiffnesses and dashpots are per probe, in N-based units in place of Pa-based surface coefficients.
+- [`ShellSpherePoint`](exports/physjs/continuum/ShellSpherePoint.md) (interface) — Force on a probe at a single closest point on a panel.
+- [`ShellSphereResponse`](exports/physjs/continuum/ShellSphereResponse.md) (interface) — *Unverified: no doc comment*
+- [`snapshotAncfCableCoupling`](exports/physjs/continuum/snapshotAncfCableCoupling.md) (function) — Whole rigid state, captured constraints, current probes and cable state. Last-contact diagnostics are recomputed by the next accepted step.
+- [`snapshotAncfShellCoupling`](exports/physjs/continuum/snapshotAncfShellCoupling.md) (function) — Exact local snapshot including rigid caches, pending targets, immutable binding offsets, probe spin, support reactions and distributed loads.
+- [`softBlade`](exports/physjs/continuum/softBlade.md) (function) — Signed distance up to a constant factor and finite segment intersection.
+- [`SoftBody`](exports/physjs/continuum/SoftBody.md) (interface) — Geometry and material state reside here. Motion resides in the world's particle bodies.
+- [`SoftBodyOptions`](exports/physjs/continuum/SoftBodyOptions.md) (interface) — Particle and constraint inputs for a soft body.
+- [`SoftCell`](exports/physjs/continuum/SoftCell.md) (interface) — Volume element of a soft mesh.
+- [`softCellPlasticDeformation`](exports/physjs/continuum/softCellPlasticDeformation.md) (function) — Permanent deformation gradient from the authored cell to its relaxed frame. Returns a copy.
+- [`softCellResponse`](exports/physjs/continuum/softCellResponse.md) (function) — Elastic nodal forces, energy and first Piola stress. For the stable law, stress is Kirchhoff and strain is half the left Cauchy-Green increment.
+- [`SoftCellSplit`](exports/physjs/continuum/SoftCellSplit.md) (interface) — An opening along element boundaries. Particle and edge indices before the cut stay valid.
+- [`softCloth`](exports/physjs/continuum/softCloth.md) (function) — Structural warp, weft, both diagonals, plus second-neighbour bending springs.
+- [`softClothAnisotropic`](exports/physjs/continuum/softClothAnisotropic.md) (function) — Give warp (du), weft (dv) and both diagonal directions distinct spring coefficients. The material still controls the bending links.
+- [`softClothTube`](exports/physjs/continuum/softClothTube.md) (function) — Open cloth tube, indexed ring first, then angle. The supplied axis is the displacement from the centre of the first ring to the last.
+- [`SoftCluster`](exports/physjs/continuum/SoftCluster.md) (interface) — Selection of particles from one soft body.
+- [`SoftClusterAxisReaction`](exports/physjs/continuum/SoftClusterAxisReaction.md) (interface) — Motion and reaction along the free axis of a cluster joint.
+- [`softClusterFrame`](exports/physjs/continuum/softClusterFrame.md) (function) — Pose and instantaneous velocity of the best-fitting cluster frame. A collapsed or underdetermined rotation yields null angular quantities.
+- [`SoftClusterJoint`](exports/physjs/continuum/SoftClusterJoint.md) (interface) — Connection from a soft cluster to a rigid body or another cluster.
+- [`SoftClusterJointOptions`](exports/physjs/continuum/SoftClusterJointOptions.md) (type) — Anchor, joint type and axis controls for a soft cluster joint.
+- [`SoftClusterJointReaction`](exports/physjs/continuum/SoftClusterJointReaction.md) (interface) — Reactions at the two ends of a soft cluster joint.
+- [`SoftClusterJointSide`](exports/physjs/continuum/SoftClusterJointSide.md) (interface) — Geometry and response at one end of a cluster joint.
+- [`SoftClusterJointState`](exports/physjs/continuum/SoftClusterJointState.md) (interface) — History external to the world, in addition to the live motor and limits.
+- [`SoftClusterMaterial`](exports/physjs/continuum/SoftClusterMaterial.md) (interface) — Regional material edits affect only elements wholly inside the selection.
+- [`SoftClusterMesh`](exports/physjs/continuum/SoftClusterMesh.md) (interface) — Collision mesh in a slot of a soft cluster.
+- [`softClusterMeshes`](exports/physjs/continuum/softClusterMeshes.md) (function) — Meshes in stable slot order, including disabled and removed (null) slots.
+- [`SoftClusterMeshOptions`](exports/physjs/continuum/SoftClusterMeshOptions.md) (interface) — Controls for collision and self contact on a cluster mesh.
+- [`softClusterMotion`](exports/physjs/continuum/softClusterMotion.md) (function) — Instantaneous motion and world inertia of unpinned particles. Returns null for a fully pinned group.
+- [`softClusterReaction`](exports/physjs/continuum/softClusterReaction.md) (function) — Resultant collision impulse and moment about a world point, including support reactions.
+- [`softClusterState`](exports/physjs/continuum/softClusterState.md) (function) — Read the current mass and motion of a particle cluster.
+- [`SoftDeformableContact`](exports/physjs/continuum/SoftDeformableContact.md) (interface) — Contact geometry and impulse for a pair of deformable surfaces.
+- [`softDisk`](exports/physjs/continuum/softDisk.md) (function) — Closed 2D ring. The enclosed area is held by one global constraint.
+- [`SoftEdge`](exports/physjs/continuum/SoftEdge.md) (interface) — Connection with a rest length between soft particles.
+- [`SoftEdgeOverride`](exports/physjs/continuum/SoftEdgeOverride.md) (interface) — Apply coefficients to a spring by its zero-based index after deduplication.
+- [`softEdgePlasticStrain`](exports/physjs/continuum/softEdgePlasticStrain.md) (function) — Signed relative permanent change of a spring's authored length.
+- [`SoftElasticity`](exports/physjs/continuum/SoftElasticity.md) (interface) — Implicit isotropic elasticity on triangles and tetrahedra.
+- [`SoftElasticReport`](exports/physjs/continuum/SoftElasticReport.md) (interface) — Results of the last coupled finite-element sweep.
+- [`SoftFractureOptions`](exports/physjs/continuum/SoftFractureOptions.md) (interface) — *Unverified: no doc comment*
+- [`softGrid`](exports/physjs/continuum/softGrid.md) (function) — Filled rectangle or cuboid. Counts specify particles along each axis.
+- [`SoftMaterial`](exports/physjs/continuum/SoftMaterial.md) (interface) — Material controls for a soft body.
+- [`SoftMesh`](exports/physjs/continuum/SoftMesh.md) (interface) — Particle positions and connectivity of a soft body.
+- [`SoftOverlapContact`](exports/physjs/continuum/SoftOverlapContact.md) (interface) — Geometry and correction data for two overlapping soft components.
+- [`SoftOverlapSide`](exports/physjs/continuum/SoftOverlapSide.md) (interface) — Soft body and component on one side of an overlap.
+- [`SoftPiece`](exports/physjs/continuum/SoftPiece.md) (interface) — Each index array maps a new local index to the index before separation.
+- [`softPieces`](exports/physjs/continuum/softPieces.md) (function) — Structural components as particle indices. Cuts preserve all original handles and masses.
+- [`SoftRecoveryOptions`](exports/physjs/continuum/SoftRecoveryOptions.md) (interface) — Controls for overlap correction and self contact during recovery.
+- [`SoftRecoveryReport`](exports/physjs/continuum/SoftRecoveryReport.md) (interface) — Results of overlap recovery for a soft body step.
+- [`SoftRigidOverlapContact`](exports/physjs/continuum/SoftRigidOverlapContact.md) (interface) — Overlap between a soft component and a rigid collider. A skin-only pressure row has zero measure and depth. Its point is the center of the positive vertex depths.
+- [`softRope`](exports/physjs/continuum/softRope.md) (function) — Generate a rope between two endpoints with the given particle count.
+- [`SoftRopeFractureOptions`](exports/physjs/continuum/SoftRopeFractureOptions.md) (interface) — Limits for material-preserving tears of open strands.
+- [`SoftRopeSplit`](exports/physjs/continuum/SoftRopeSplit.md) (interface) — Indices in a strand before and after splitting one of its nodes.
+- [`SoftSkin`](exports/physjs/continuum/SoftSkin.md) (interface) — Surface mesh binding for a deformable body.
+- [`SoftSkinBuffers`](exports/physjs/continuum/SoftSkinBuffers.md) (interface) — Buffers for the deformed skin geometry.
+- [`SoftSkinHit`](exports/physjs/continuum/SoftSkinHit.md) (interface) — Intersection with a soft skin.
+- [`SoftSkinOptions`](exports/physjs/continuum/SoftSkinOptions.md) (interface) — Settings that bind a surface mesh to a soft body.
+- [`SoftSkinPoint`](exports/physjs/continuum/SoftSkinPoint.md) (interface) — Sample on a deforming skin.
+- [`SoftSkinProjection`](exports/physjs/continuum/SoftSkinProjection.md) (interface) — Point projected onto a deformable skin.
+- [`softSkinVertex`](exports/physjs/continuum/softSkinVertex.md) (function) — Read the binding of an indexed skin vertex.
+- [`softSphere`](exports/physjs/continuum/softSphere.md) (function) — Closed, volume-preserving icosphere. Each level quarters every face, sharing projected midpoints across adjacent triangles.
+- [`SoftSpring`](exports/physjs/continuum/SoftSpring.md) (interface) — Coefficients for a single yarn direction, in Hz and dimensionless units.
+- [`softState`](exports/physjs/continuum/softState.md) (function) — Read a copy suitable for rendering or quantitative diagnostics.
+- [`SoftStepOptions`](exports/physjs/continuum/SoftStepOptions.md) (interface) — Controls for a soft body time step.
+- [`SoftStepReport`](exports/physjs/continuum/SoftStepReport.md) (interface) — Measurements returned by the soft body step.
+- [`SoftSurfaceContact`](exports/physjs/continuum/SoftSurfaceContact.md) (interface) — Surface point with contact information.
+- [`SoftSurfaceContactOptions`](exports/physjs/continuum/SoftSurfaceContactOptions.md) (interface) — Input controls for contact with a soft surface.
+- [`SoftSurfaceLocation`](exports/physjs/continuum/SoftSurfaceLocation.md) (interface) — Body, face and particle coordinates of a point on a soft surface.
+- [`SoftTear`](exports/physjs/continuum/SoftTear.md) (interface) — Description of a tear in a soft mesh.
+- [`SoftTearRequest`](exports/physjs/continuum/SoftTearRequest.md) (interface) — Mark structural strand edges or solid cells for the next accepted soft step.
+- [`softTriMesh`](exports/physjs/continuum/softTriMesh.md) (function) — Build structural edges and bending hinges of a triangular surface. Boundary edges get a spring only. More than two incident triangles make the choice of a bending pair ambiguous.
+- [`Solid`](exports/physjs/continuum/Solid.md) (interface) — A total Lagrangian mesh. Displacements and loads are measured in world axes.
+- [`SolidCorotation`](exports/physjs/continuum/SolidCorotation.md) (type) — Rotation at each integration point (default), or the Chrono 10 element frame.
+- [`SolidElementResponse`](exports/physjs/continuum/SolidElementResponse.md) (type) — Local response at the parametric center of one solid element.
+- [`SolidMaterial`](exports/physjs/continuum/SolidMaterial.md) (type) — Constitutive parameters for solid elements.
+- [`solidModes`](exports/physjs/continuum/solidModes.md) (function) — Undamped modes of the exact tangent, or frozen frame stiffness for the Chrono 10 convention.
+- [`SolidOptions`](exports/physjs/continuum/SolidOptions.md) (interface) — Mesh and material inputs for a solid.
+- [`solidResponse`](exports/physjs/continuum/solidResponse.md) (function) — Evaluate energy, stresses, residual forces and tangent without modifying the mesh.
+- [`SolidResponse`](exports/physjs/continuum/SolidResponse-interface-2.md) (interface) — Response of the dense solid model.
+- [`SolidSolveResult`](exports/physjs/continuum/SolidSolveResult.md) (interface) — Result of a solid equilibrium calculation.
+- [`SolidSolverOptions`](exports/physjs/continuum/SolidSolverOptions.md) (interface) — Controls for the solid equilibrium solver.
+- [`solidStressAt`](exports/physjs/continuum/solidStressAt.md) (function) — Stress and deformation at the barycentric coordinates of B,C,D for a tetrahedron or at natural coordinates (r,s,t) in [−1,1]³ for a brick.
+- [`SolidTangentOptions`](exports/physjs/continuum/SolidTangentOptions.md) (interface) — Request the symmetric rotated linear stiffness for comparison or modal analysis.
+- [`solveAncfBeam`](exports/physjs/continuum/solveAncfBeam.md) (function) — Incremental static equilibrium.
+- [`solveAncfCable`](exports/physjs/continuum/solveAncfCable.md) (function) — Incremental static equilibrium of a cubic cable.
+- [`solveAncfShell`](exports/physjs/continuum/solveAncfShell.md) (function) — Incremental static equilibrium.
+- [`solveElectrostatic`](exports/physjs/continuum/solveElectrostatic.md) (function) — Solve the constrained static Poisson equations by dense Cholesky.
+- [`solveFinitePlastic`](exports/physjs/continuum/solveFinitePlastic.md) (function) — Solve for equilibrium with finite plastic deformation.
+- [`solveFrame`](exports/physjs/continuum/solveFrame.md) (function) — Solve for the static response of the frame.
+- [`solvePlanarBeam`](exports/physjs/continuum/solvePlanarBeam.md) (function) — Increment forces, moments and imposed support motion from their last accepted values.
+- [`solvePlastic`](exports/physjs/continuum/solvePlastic.md) (function) — Ramp from the last converged loads and supports to the current targets.
+- [`solveShell`](exports/physjs/continuum/solveShell.md) (function) — Hold fixed components at their current offsets and solve static shell equilibrium.
+- [`solveSolid`](exports/physjs/continuum/solveSolid.md) (function) — Solve finite-deformation equilibrium using Newton load stepping, then zero the velocities.
+- [`solveSparseAncfBeam`](exports/physjs/continuum/solveSparseAncfBeam.md) (function) — Sparse LU static equilibrium.
+- [`solveSparseAncfCable`](exports/physjs/continuum/solveSparseAncfCable.md) (function) — Incremental equilibrium using reduced sparse Jacobians.
+- [`solveSparseAncfShell`](exports/physjs/continuum/solveSparseAncfShell.md) (function) — Incremental static equilibrium with sparse LU.
+- [`solveSparseElectrostatic`](exports/physjs/continuum/solveSparseElectrostatic.md) (function) — Solve the sparse Poisson equations with charge tolerances in C.
+- [`solveSparseFinitePlastic`](exports/physjs/continuum/solveSparseFinitePlastic.md) (function) — Solve for equilibrium with a sparse plastic tangent matrix.
+- [`solveSparsePlanarBeam`](exports/physjs/continuum/solveSparsePlanarBeam.md) (function) — Static load increments with a reduced sparse tangent and pivoted LU.
+- [`solveSparsePlastic`](exports/physjs/continuum/solveSparsePlastic.md) (function) — Ramp loads and support targets from the previous accepted state using sparse tangents.
+- [`solveSparseSolid`](exports/physjs/continuum/solveSparseSolid.md) (function) — Find the equilibrium of a sparse solid.
+- [`solveSparseSpatialBeam`](exports/physjs/continuum/solveSparseSpatialBeam.md) (function) — Solve for equilibrium of a sparse spatial beam.
+- [`solveSparseSpatialShell`](exports/physjs/continuum/solveSparseSpatialShell.md) (function) — Solve for equilibrium of a sparse spatial shell.
+- [`solveSparseStatic`](exports/physjs/continuum/solveSparseStatic.md) (function) — Solve sparse static equilibrium and clear velocities after convergence.
+- [`solveSparseThermal`](exports/physjs/continuum/solveSparseThermal.md) (function) — Solve steady heat conduction by preconditioned conjugate gradients.
+- [`solveSparseTriangleShell`](exports/physjs/continuum/solveSparseTriangleShell.md) (function) — Assemble and factor the reduced sparse Newton system for each correction.
+- [`solveSparseWagnerFrame`](exports/physjs/continuum/solveSparseWagnerFrame.md) (function) — *Unverified: no doc comment*
+- [`solveSparseWarpingFrame`](exports/physjs/continuum/solveSparseWarpingFrame.md) (function) — *Unverified: no doc comment*
+- [`solveSpatialBeam`](exports/physjs/continuum/solveSpatialBeam.md) (function) — Solve the spatial beam equilibrium equations.
+- [`solveSpatialShell`](exports/physjs/continuum/solveSpatialShell.md) (function) — Solve for the equilibrium of a spatial shell.
+- [`solveStatic`](exports/physjs/continuum/solveStatic.md) (function) — Solve K u = f on free axes. Reject mechanisms without a unique equilibrium.
+- [`solveThermal`](exports/physjs/continuum/solveThermal.md) (function) — Solve steady heat conduction without changing time. Clears nodal rates.
+- [`solveThermoelastic`](exports/physjs/continuum/solveThermoelastic.md) (function) — Structural equilibrium at the current temperature with external and expansion loads.
+- [`solveTriangleShell`](exports/physjs/continuum/solveTriangleShell.md) (function) — Ramp loads and support displacements from their last accepted values.
+- [`solveWagnerFrame`](exports/physjs/continuum/solveWagnerFrame.md) (function) — Equilibrium with optional load increments from the last accepted load.
+- [`solveWarpingFrame`](exports/physjs/continuum/solveWarpingFrame.md) (function) — *Unverified: no doc comment*
+- [`SparseAncfBeam`](exports/physjs/continuum/SparseAncfBeam.md) (interface) — *Unverified: no doc comment*
+- [`sparseAncfBeamModes`](exports/physjs/continuum/sparseAncfBeamModes.md) (function) — Lowest undamped modes of a stable ANCF beam with sparse operators.
+- [`sparseAncfBeamResponse`](exports/physjs/continuum/sparseAncfBeamResponse.md) (function) — Return the complete response with CSR tangent and material damping.
+- [`SparseAncfBrick`](exports/physjs/continuum/SparseAncfBrick.md) (type) — *Unverified: no doc comment*
+- [`SparseAncfCable`](exports/physjs/continuum/SparseAncfCable.md) (interface) — *Unverified: no doc comment*
+- [`sparseAncfCableResponse`](exports/physjs/continuum/sparseAncfCableResponse.md) (function) — Sparse equivalent with all coordinates, including constrained ones, in CSR.
+- [`SparseAncfShell`](exports/physjs/continuum/SparseAncfShell.md) (interface) — *Unverified: no doc comment*
+- [`sparseAncfShellContactResponse`](exports/physjs/continuum/sparseAncfShellContactResponse.md) (function) — Combined shell and probe contact load and its sparse derivative.
+- [`sparseAncfShellLoadResponse`](exports/physjs/continuum/sparseAncfShellLoadResponse.md) (function) — Distributed shell load and its generally nonsymmetric CSR derivative.
+- [`sparseAncfShellModes`](exports/physjs/continuum/sparseAncfShellModes.md) (function) — Lowest undamped structural modes. Contact and follower-load derivatives are excluded.
+- [`sparseAncfShellResponse`](exports/physjs/continuum/sparseAncfShellResponse.md) (function) — Equivalent sparse response with CSR tangents.
+- [`SparseElectrostatic`](exports/physjs/continuum/SparseElectrostatic.md) (interface) — CSR dielectric system.
+- [`SparseFinitePlastic`](exports/physjs/continuum/SparseFinitePlastic.md) (interface) — Finite plasticity model with a sparse tangent matrix.
+- [`sparseFinitePlasticResponse`](exports/physjs/continuum/sparseFinitePlasticResponse.md) (function) — Assemble the element response and sparse tangent matrix.
+- [`SparseFinitePlasticResponse`](exports/physjs/continuum/SparseFinitePlasticResponse-interface-2.md) (interface) — Assembled plastic response with a sparse tangent matrix.
+- [`SparseFinitePlasticSolveResult`](exports/physjs/continuum/SparseFinitePlasticSolveResult.md) (type) — *Unverified: no doc comment*
+- [`SparseFinitePlasticSolverOptions`](exports/physjs/continuum/SparseFinitePlasticSolverOptions.md) (type) — Sparse LU for non-associated flow or current-volume weighting. MINRES otherwise.
+- [`SparseModeError`](exports/physjs/continuum/SparseModeError.md) (class) — Failure of the sparse vibration mode solver.
+- [`SparseModeOptions`](exports/physjs/continuum/SparseModeOptions.md) (interface) — Controls for the sparse vibration mode solver.
+- [`SparseModeReport`](exports/physjs/continuum/SparseModeReport.md) (interface) — Convergence information for the sparse mode calculation.
+- [`SparsePlanarBeam`](exports/physjs/continuum/SparsePlanarBeam.md) (interface) — *Unverified: no doc comment*
+- [`sparsePlanarBeamResponse`](exports/physjs/continuum/sparsePlanarBeamResponse.md) (function) — Evaluate member loads, strain energy and the sparse tangent at a displacement.
+- [`SparsePlanarBeamResponse`](exports/physjs/continuum/SparsePlanarBeamResponse-interface-2.md) (interface) — *Unverified: no doc comment*
+- [`SparsePlanarBeamSolveResult`](exports/physjs/continuum/SparsePlanarBeamSolveResult.md) (type) — *Unverified: no doc comment*
+- [`SparsePlanarBeamSolverOptions`](exports/physjs/continuum/SparsePlanarBeamSolverOptions.md) (type) — *Unverified: no doc comment*
+- [`SparsePlastic`](exports/physjs/continuum/SparsePlastic.md) (interface) — Sparse structural model with plastic history.
+- [`sparsePlasticResponse`](exports/physjs/continuum/sparsePlasticResponse.md) (function) — Trial return mapping and full CSR tangent without advancing plastic history.
+- [`SparsePlasticResponse`](exports/physjs/continuum/SparsePlasticResponse-interface-2.md) (interface) — Assembled response of the sparse plasticity model.
+- [`SparsePlasticSolveResult`](exports/physjs/continuum/SparsePlasticSolveResult.md) (type) — *Unverified: no doc comment*
+- [`SparsePlasticSolverOptions`](exports/physjs/continuum/SparsePlasticSolverOptions.md) (type) — Associated reference-volume flow uses MINRES. Non-associated flow and current-volume forces use sparse LU ordering and refinement controls.
+- [`SparseSolid`](exports/physjs/continuum/SparseSolid.md) (interface) — Solid model with sparse system matrices.
+- [`sparseSolidModes`](exports/physjs/continuum/sparseSolidModes.md) (function) — Lowest undamped modes. The Chrono 10 convention freezes frame rotation for this symmetric solve.
+- [`sparseSolidResponse`](exports/physjs/continuum/sparseSolidResponse.md) (function) — Evaluate the same energy and stress law with a sparse full tangent.
+- [`SparseSolidResponse`](exports/physjs/continuum/SparseSolidResponse-interface-2.md) (interface) — Response of the sparse solid model.
+- [`SparseSolidSolveResult`](exports/physjs/continuum/SparseSolidSolveResult.md) (interface) — Result of a sparse solid calculation.
+- [`SparseSolidSolverOptions`](exports/physjs/continuum/SparseSolidSolverOptions.md) (interface) — Controls for the sparse solid solver.
+- [`SparseSolveError`](exports/physjs/continuum/SparseSolveError.md) (class) — Failure of the sparse linear solver.
+- [`SparseSolveReport`](exports/physjs/continuum/SparseSolveReport.md) (interface) — Convergence information from a sparse solve.
+- [`SparseSolverOptions`](exports/physjs/continuum/SparseSolverOptions.md) (interface) — Iteration controls for a sparse system.
+- [`SparseSpatialBeam`](exports/physjs/continuum/SparseSpatialBeam.md) (interface) — Spatial beam model with a sparse tangent matrix.
+- [`sparseSpatialBeamResponse`](exports/physjs/continuum/sparseSpatialBeamResponse.md) (function) — Assemble the beam response and sparse tangent matrix.
+- [`SparseSpatialBeamResponse`](exports/physjs/continuum/SparseSpatialBeamResponse-interface-2.md) (interface) — Beam response with a sparse tangent matrix.
+- [`SparseSpatialShell`](exports/physjs/continuum/SparseSpatialShell.md) (interface) — Spatial shell model with a sparse tangent matrix.
+- [`sparseSpatialShellResponse`](exports/physjs/continuum/sparseSpatialShellResponse.md) (function) — Assemble the shell response and sparse tangent matrix without advancing history. With plastic plies, query the center or one of the four Gauss stations. Optional contactStep in seconds enables contact damping for this trial.
+- [`SparseSpatialShellResponse`](exports/physjs/continuum/SparseSpatialShellResponse-interface-2.md) (interface) — Shell response with a sparse tangent matrix.
+- [`sparseSpatialShellSurfaceResponse`](exports/physjs/continuum/sparseSpatialShellSurfaceResponse.md) (function) — Sparse distributed load derivative, excluding uniform element pressure.
+- [`SparseSpatialSolveResult`](exports/physjs/continuum/SparseSpatialSolveResult.md) (interface) — Nonlinear solution and reports from the sparse linear solves.
+- [`SparseSpatialSolverOptions`](exports/physjs/continuum/SparseSpatialSolverOptions.md) (interface) — Nonlinear and linear solver settings for a sparse spatial model.
+- [`SparseSpatialSurfaceResponse`](exports/physjs/continuum/SparseSpatialSurfaceResponse.md) (interface) — *Unverified: no doc comment*
+- [`SparseStructure`](exports/physjs/continuum/SparseStructure.md) (interface) — Sparse structural system and its state.
+- [`sparseStructureModes`](exports/physjs/continuum/sparseStructureModes.md) (function) — Lowest undamped modes of K φ = ω² M φ by locally optimal block preconditioned conjugate gradients.
+- [`SparseThermal`](exports/physjs/continuum/SparseThermal.md) (interface) — CSR heat-conduction system.
+- [`SparseTriangleShell`](exports/physjs/continuum/SparseTriangleShell.md) (interface) — *Unverified: no doc comment*
+- [`sparseTriangleShellLoadResponse`](exports/physjs/continuum/sparseTriangleShellLoadResponse.md) (function) — Additional pressures and line loads, with the sparse derivative of their nodal force.
+- [`sparseTriangleShellModes`](exports/physjs/continuum/sparseTriangleShellModes.md) (function) — Lowest modes of the symmetric sparse shell tangent.
+- [`sparseTriangleShellResponse`](exports/physjs/continuum/sparseTriangleShellResponse.md) (function) — Evaluate the same response with a sparse Cartesian tangent.
+- [`SparseTriangleShellResponse`](exports/physjs/continuum/SparseTriangleShellResponse-interface-2.md) (interface) — *Unverified: no doc comment*
+- [`SparseWagnerFrame`](exports/physjs/continuum/SparseWagnerFrame.md) (interface) — Sparse Newton solve and CSR operators.
+- [`sparseWagnerFrameResponse`](exports/physjs/continuum/sparseWagnerFrameResponse.md) (function) — *Unverified: no doc comment*
+- [`SparseWarpingFrame`](exports/physjs/continuum/SparseWarpingFrame.md) (interface) — *Unverified: no doc comment*
+- [`sparseWarpingFrameModes`](exports/physjs/continuum/sparseWarpingFrameModes.md) (function) — The default preconditioner retains the full skyline for narrow frame chains. Explicit preconditioner settings override this choice.
+- [`SpatialBeam`](exports/physjs/continuum/SpatialBeam.md) (interface) — State of a three-dimensional beam model.
+- [`SpatialBeamBushing`](exports/physjs/continuum/SpatialBeamBushing.md) (interface) — Translational XYZ then angular XYZ in the moving attachment axes of node B.
+- [`spatialBeamBushingForces`](exports/physjs/continuum/spatialBeamBushingForces.md) (function) — Read total elastic and viscous bushing loads at a state without advancing it.
+- [`SpatialBeamBushingResult`](exports/physjs/continuum/SpatialBeamBushingResult.md) (interface) — Positive loads are applied to the nodes. World moments are about each node.
+- [`spatialBeamCheckpoint`](exports/physjs/continuum/spatialBeamCheckpoint.md) (function) — Capture the accepted state, including current and previous load targets.
+- [`SpatialBeamCheckpoint`](exports/physjs/continuum/SpatialBeamCheckpoint-interface-2.md) (interface) — JSON-safe state of a spatial beam. Fixed geometry is checked on restore.
+- [`spatialBeamDamping`](exports/physjs/continuum/spatialBeamDamping.md) (function) — Inspect material damping at the current or supplied state without changing the beam. Includes section and bushing dashpots.
+- [`SpatialBeamDamping`](exports/physjs/continuum/SpatialBeamDamping-interface-2.md) (interface) — The instantaneous damping operator in world coordinates, including constrained controls. The mass-proportional term is separate.
+- [`SpatialBeamElement`](exports/physjs/continuum/SpatialBeamElement.md) (interface) — Spatial element with optional finite-rotation midpoint interpolation.
+- [`spatialBeamInertia`](exports/physjs/continuum/spatialBeamInertia.md) (function) — Evaluate the world 6 × 6 inertia, momentum and kinetic energy at one node. Use spatialBeamMass for beams with a distributed inertia.
+- [`SpatialBeamInertia`](exports/physjs/continuum/SpatialBeamInertia-interface-2.md) (interface) — The current nodal inertia and momentum. World components use the same translation-then-rotation order as the spatial load and velocity arrays.
+- [`SpatialBeamInput`](exports/physjs/continuum/SpatialBeamInput.md) (interface) — Mixed conventional, Cosserat and fully populated beam elements.
+- [`spatialBeamMass`](exports/physjs/continuum/spatialBeamMass.md) (function) — Assemble the current inertia operator in world axes. The optional gravity argument is a diagnostic acceleration and defaults to zero.
+- [`SpatialBeamMass`](exports/physjs/continuum/SpatialBeamMass-interface-2.md) (interface) — Instantaneous assembled mass and conjugate momenta in world axes. The gravity vector is the generalized load for the requested acceleration.
+- [`SpatialBeamNode`](exports/physjs/continuum/SpatialBeamNode.md) (interface) — Beam node in three dimensions.
+- [`SpatialBeamOptions`](exports/physjs/continuum/SpatialBeamOptions.md) (interface) — Geometry, loads and solver inputs for a spatial beam.
+- [`spatialBeamResponse`](exports/physjs/continuum/spatialBeamResponse.md) (function) — Evaluate the beam response for the current state.
+- [`SpatialBeamResponse`](exports/physjs/continuum/SpatialBeamResponse-interface-2.md) (interface) — Computed response of a spatial beam.
+- [`spatialBeamRotation`](exports/physjs/continuum/spatialBeamRotation.md) (function) — Read the rotation of a beam node.
+- [`spatialBeamSection`](exports/physjs/continuum/spatialBeamSection.md) (function) — Sample the section relative to its corotating chord. The world position includes the interpolated transverse deflection. Use the member end actions for the full finite-rotation forces and moments at the nodes. On a spline, element indexes the compiled span. Plastic sections require a Gauss coordinate. Use spatialBeamSplineFrame for arbitrary points.
+- [`spatialBeamSlider`](exports/physjs/continuum/spatialBeamSlider.md) (function) — Resolve the accepted support reaction on the current deformed spline.
+- [`SpatialBeamSlider`](exports/physjs/continuum/SpatialBeamSlider-interface-2.md) (interface) — Two frictionless constraints, free to slide through a prescribed or node-mounted outlet.
+- [`SpatialBeamSliderResult`](exports/physjs/continuum/SpatialBeamSliderResult.md) (interface) — *Unverified: no doc comment*
+- [`spatialBeamSplineFrame`](exports/physjs/continuum/spatialBeamSplineFrame.md) (function) — Sample the centerline and orientation without interpolating any plastic histories.
+- [`spatialBeamSplineLoad`](exports/physjs/continuum/spatialBeamSplineLoad.md) (function) — Project a point force and couple (six world components) onto the active controls in member node order. Evaluate at the current pose, without mutating the model. This is not a follower-load tangent.
+- [`spatialBeamWrench`](exports/physjs/continuum/spatialBeamWrench.md) (function) — Project the target or last accepted load on the current configuration. This query leaves the model unchanged.
+- [`SpatialBeamWrench`](exports/physjs/continuum/SpatialBeamWrench-type-2.md) (type) — A moving point wrench, or a uniform load per reference metre. Coordinates run over the entire member in normalized knot space.
+- [`spatialFaceTie`](exports/physjs/continuum/spatialFaceTie.md) (function) — Get the force on the point and the three equivalent forces on its triangle.
+- [`SpatialFaceTie`](exports/physjs/continuum/SpatialFaceTie-interface-2.md) (interface) — Tie a point node to three moving corner nodes. Rotations remain free.
+- [`SpatialFaceTieResult`](exports/physjs/continuum/SpatialFaceTieResult.md) (interface) — *Unverified: no doc comment*
+- [`SpatialFaceTies`](exports/physjs/continuum/SpatialFaceTies.md) (interface) — *Unverified: no doc comment*
+- [`SpatialLinearOptions`](exports/physjs/continuum/SpatialLinearOptions.md) (interface) — Factorization controls for a sparse spatial system.
+- [`SpatialLinearReport`](exports/physjs/continuum/SpatialLinearReport.md) (interface) — Factorization statistics for a sparse linear solve.
+- [`SpatialMember`](exports/physjs/continuum/SpatialMember.md) (interface) — Member connecting spatial nodes.
+- [`SpatialMemberResult`](exports/physjs/continuum/SpatialMemberResult.md) (interface) — Local result for a spatial member.
+- [`SpatialShell`](exports/physjs/continuum/SpatialShell.md) (interface) — State of a three-dimensional shell model.
+- [`SpatialShellElement`](exports/physjs/continuum/SpatialShellElement.md) (type) — Shell connectivity and optional reference geometry through the thickness.
+- [`SpatialShellElementResponse`](exports/physjs/continuum/SpatialShellElementResponse.md) (interface) — Section at the requested point, with all four integration stations for plastic panels.
+- [`SpatialShellLayer`](exports/physjs/continuum/SpatialShellLayer.md) (interface) — A spatial-shell layer may accumulate independent permanent strains.
+- [`SpatialShellLayerResponse`](exports/physjs/continuum/SpatialShellLayerResponse.md) (interface) — In-plane plastic ply measurements include both faces and all interior sites.
+- [`SpatialShellNode`](exports/physjs/continuum/SpatialShellNode.md) (type) — Shell node in three dimensions.
+- [`SpatialShellOptions`](exports/physjs/continuum/SpatialShellOptions.md) (interface) — Mesh and load inputs for a spatial shell.
+- [`spatialShellPressure`](exports/physjs/continuum/spatialShellPressure.md) (function) — Equivalent nodal forces in the current configuration at the requested pressure.
+- [`spatialShellReferenceFrame`](exports/physjs/continuum/spatialShellReferenceFrame.md) (function) — Query the local directions used by the reference Reissner section before applying any layer angles. Coordinates lie in [-1,1].
+- [`spatialShellResponse`](exports/physjs/continuum/spatialShellResponse.md) (function) — Evaluate the shell response without advancing history. Plastic panels allow the center and the four Gauss stations (r, t = ±1/√3) as query coordinates. Pass contactStep in seconds to evaluate contact damping from the accepted state to a trial pose. Omission gives a static increment.
+- [`SpatialShellResponse`](exports/physjs/continuum/SpatialShellResponse-interface-2.md) (interface) — Computed response of a spatial shell.
+- [`spatialShellRotation`](exports/physjs/continuum/spatialShellRotation.md) (function) — Read the rotation of a shell node.
+- [`SpatialShellSection`](exports/physjs/continuum/SpatialShellSection.md) (interface) — Section resultants and local material response.
+- [`SpatialShellSurfaceLoad`](exports/physjs/continuum/SpatialShellSurfaceLoad.md) (interface) — A field on one quadrilateral. Use uniform values or one value per corner in the same order as the element's nodes.
+- [`spatialShellSurfaceResponse`](exports/physjs/continuum/spatialShellSurfaceResponse.md) (function) — Distributed fields only, excluding the legacy uniform pressure array.
+- [`SpatialSurfaceResponse`](exports/physjs/continuum/SpatialSurfaceResponse.md) (interface) — *Unverified: no doc comment*
+- [`SpatialSurfaceState`](exports/physjs/continuum/SpatialSurfaceState.md) (interface) — *Unverified: no doc comment*
+- [`SpatialWrenchResult`](exports/physjs/continuum/SpatialWrenchResult.md) (interface) — *Unverified: no doc comment*
+- [`SpatialWrenchState`](exports/physjs/continuum/SpatialWrenchState.md) (interface) — *Unverified: no doc comment*
+- [`SpatialWrenchStation`](exports/physjs/continuum/SpatialWrenchStation.md) (interface) — *Unverified: no doc comment*
+- [`SplineFrame`](exports/physjs/continuum/SplineFrame.md) (interface) — Geometry and basis data at a point of an elastic or plastic span.
+- [`SplineShape`](exports/physjs/continuum/SplineShape.md) (interface) — *Unverified: no doc comment*
+- [`SplineSpan`](exports/physjs/continuum/SplineSpan.md) (interface) — *Unverified: no doc comment*
+- [`SplineStation`](exports/physjs/continuum/SplineStation.md) (interface) — Material state at one Gauss station of a spline span.
+- [`splitSoftCells`](exports/physjs/continuum/splitSoftCells.md) (function) — Separate an intact triangle or tetrahedron mesh along existing faces. The blade must cross the links between cell centres on opposite sides throughout a connected piece. No material is deleted. A seam containing a pinned or attached particle is left intact.
+- [`splitSoftRope`](exports/physjs/continuum/splitSoftRope.md) (function) — Split a free interior node of a strand, sharing its mass and velocity between the two ends. Keep the old indices and append the duplicate. Both strands remain in the same SoftBody, with independent springs and shape matching. Return null if neither endpoint meets the minimum element count on each side.
+- [`stepAdaptive`](exports/physjs/continuum/stepAdaptive.md) (function) — Adapt the time step of a nonlinear structure using step doubling. The complete requested interval commits atomically, including plastic flow and cohesive damage.
+- [`stepAdaptiveCoupledAncfShell`](exports/physjs/continuum/stepAdaptiveCoupledAncfShell.md) (function) — Advance a complete interval, subdividing missed sweeps, geometric contact transitions, large depth changes and failed implicit trials. The controller localizes compliant impacts and does not apply a separate restitution impulse.
+- [`stepAncfBeam`](exports/physjs/continuum/stepAncfBeam.md) (function) — Backward Euler with consistent director inertia.
+- [`stepAncfCable`](exports/physjs/continuum/stepAncfCable.md) (function) — Advance a cable with the full consistent mass matrix and backward Euler.
+- [`stepAncfShell`](exports/physjs/continuum/stepAncfShell.md) (function) — Implicit Euler including rate-dependent material response.
+- [`stepCoupledAncfCable`](exports/physjs/continuum/stepCoupledAncfCable.md) (function) — Advance both models atomically, iterating link and contact loads on dynamic bodies.
+- [`stepCoupledAncfShell`](exports/physjs/continuum/stepCoupledAncfShell.md) (function) — Solve one coupled step. All passes start from the same state and only the converged pair consumes applied loads, targets or solver history.
+- [`stepCoupledFluid`](exports/physjs/continuum/stepCoupledFluid.md) (function) — Advance fluid and rigid bodies once using two-way no-slip boundary forces. Pass a synchronous WASM stepper to integrate the rigid part in AssemblyScript.
+- [`stepCoupledShell`](exports/physjs/continuum/stepCoupledShell.md) (function) — Solve world loads and shell motion together over one step. Only a converged pair of trials updates the two states and their clocks.
+- [`stepFinitePlastic`](exports/physjs/continuum/stepFinitePlastic.md) (function) — Advance a finite plasticity model by one time step.
+- [`stepFluid`](exports/physjs/continuum/stepFluid.md) (function) — Advance equal substeps and publish pressure and density at the final positions.
+- [`stepFrame`](exports/physjs/continuum/stepFrame.md) (function) — Reactions are sampled at the midpoint or end of the step, respectively.
+- [`stepGranular`](exports/physjs/continuum/stepGranular.md) (function) — Advance the granular state over the requested substeps.
+- [`stepPeridynamics`](exports/physjs/continuum/stepPeridynamics.md) (function) — Velocity Verlet with split exponential damping and irreversible tensile failure.
+- [`stepPlanarBeam`](exports/physjs/continuum/stepPlanarBeam.md) (function) — Backward Euler with diagonal mass and nodal rotary inertia.
+- [`stepPlastic`](exports/physjs/continuum/stepPlastic.md) (function) — Backward Euler dynamics with rate-independent plastic flow and constant applied loads.
+- [`stepShell`](exports/physjs/continuum/stepShell.md) (function) — Advance a linear shell with consistent translational and rotary mass.
+- [`stepSoftBodies`](exports/physjs/continuum/stepSoftBodies.md) (function) — Advance the whole world once. Include every soft body in this world in the same call.
+- [`stepSolid`](exports/physjs/continuum/stepSolid.md) (function) — Implicit finite-deformation dynamics with constant external load and mass damping.
+- [`stepSparseAncfBeam`](exports/physjs/continuum/stepSparseAncfBeam.md) (function) — Sparse LU backward Euler with consistent director inertia.
+- [`stepSparseAncfCable`](exports/physjs/continuum/stepSparseAncfCable.md) (function) — Sparse implicit cable dynamics.
+- [`stepSparseAncfShell`](exports/physjs/continuum/stepSparseAncfShell.md) (function) — Implicit Euler with sparse LU.
+- [`stepSparseFinitePlastic`](exports/physjs/continuum/stepSparseFinitePlastic.md) (function) — Advance a sparse finite plasticity model by one time step.
+- [`stepSparsePlanarBeam`](exports/physjs/continuum/stepSparsePlanarBeam.md) (function) — Backward Euler with sparse LU and lumped translational and rotary inertia.
+- [`stepSparsePlastic`](exports/physjs/continuum/stepSparsePlastic.md) (function) — Sparse backward Euler dynamics with rate-independent plastic flow.
+- [`stepSparseSolid`](exports/physjs/continuum/stepSparseSolid.md) (function) — Advance a sparse solid by one time step.
+- [`stepSparseSpatialBeam`](exports/physjs/continuum/stepSparseSpatialBeam.md) (function) — Advance a sparse spatial beam by one time step.
+- [`stepSparseSpatialShell`](exports/physjs/continuum/stepSparseSpatialShell.md) (function) — Advance a sparse spatial shell by one time step.
+- [`stepSparseStructure`](exports/physjs/continuum/stepSparseStructure.md) (function) — Implicit dynamics on the reduced sparse system. A rejected solve leaves time and state intact.
+- [`stepSparseThermal`](exports/physjs/continuum/stepSparseThermal.md) (function) — Advance sparse heat conduction by dt seconds. Failed solves leave the state unchanged.
+- [`stepSparseTriangleShell`](exports/physjs/continuum/stepSparseTriangleShell.md) (function) — Implicit Euler with a sparse reduced system.
+- [`stepSparseWagnerFrame`](exports/physjs/continuum/stepSparseWagnerFrame.md) (function) — *Unverified: no doc comment*
+- [`stepSparseWarpingFrame`](exports/physjs/continuum/stepSparseWarpingFrame.md) (function) — *Unverified: no doc comment*
+- [`stepSpatialBeam`](exports/physjs/continuum/stepSpatialBeam.md) (function) — Backward Euler with nodal or distributed inertia and full spatial increments.
+- [`stepSpatialShell`](exports/physjs/continuum/stepSpatialShell.md) (function) — Advance the spatial shell over a time step.
+- [`stepStructure`](exports/physjs/continuum/stepStructure.md) (function) — Advance M u'' + damping M u' + K u = load, assuming constant loading over dt.
+- [`stepThermal`](exports/physjs/continuum/stepThermal.md) (function) — Advance heat conduction by dt seconds.
+- [`stepThermoelastic`](exports/physjs/continuum/stepThermoelastic.md) (function) — One-way backward Euler step. Commit both states only after both solves converge.
+- [`stepTriangleShell`](exports/physjs/continuum/stepTriangleShell.md) (function) — Advance a triangle shell using implicit Euler.
+- [`stepWagnerFrame`](exports/physjs/continuum/stepWagnerFrame.md) (function) — Implicit backward Euler with consistent inertia.
+- [`stepWarpingFrame`](exports/physjs/continuum/stepWarpingFrame.md) (function) — *Unverified: no doc comment*
+- [`StructuralElement`](exports/physjs/continuum/StructuralElement.md) (type) — Element types accepted by the structural model.
+- [`StructuralMode`](exports/physjs/continuum/StructuralMode.md) (interface) — Vibration mode of a constrained structure.
+- [`Structure`](exports/physjs/continuum/Structure.md) (interface) — Dense structural system and its state.
+- [`structureEnergy`](exports/physjs/continuum/structureEnergy.md) (function) — Elastic and kinetic energy in joules.
+- [`StructureIntegrator`](exports/physjs/continuum/StructureIntegrator.md) (type) — Time integration scheme for structural dynamics.
+- [`structureModes`](exports/physjs/continuum/structureModes.md) (function) — Undamped free vibration, ordered by increasing frequency.
+- [`StructureNode`](exports/physjs/continuum/StructureNode.md) (interface) — Node in the structural mesh.
+- [`StructureOptions`](exports/physjs/continuum/StructureOptions.md) (interface) — Geometry, materials and loads for the structure.
+- [`syncSoftClusterProxy`](exports/physjs/continuum/syncSoftClusterProxy.md) (function) — Refresh the query pose after editing particles between steps.
+- [`tearSoftEdges`](exports/physjs/continuum/tearSoftEdges.md) (function) — Remove selected springs, incident cells and facets, and bending links spanning a split.
+- [`TetraElement`](exports/physjs/continuum/TetraElement.md) (interface) — Four-node linear tetrahedron.
+- [`tetraFaceForces`](exports/physjs/continuum/tetraFaceForces.md) (function) — Equivalent nodal forces in element order (xyz triples) on the reference face opposite the given local corner. Positive pressure points inward. A traction vector specifies force per reference area in world coordinates. A callback receives the interpolated reference position in metres. The returned dead loads are independent of the current displacement.
+- [`TetraGeometry`](exports/physjs/continuum/TetraGeometry.md) (interface) — *Unverified: no doc comment*
+- [`TetraPlasticHistory`](exports/physjs/continuum/TetraPlasticHistory.md) (interface) — Plastic strain and hardening at one tetrahedral material point.
+- [`TetraPlasticResponse`](exports/physjs/continuum/TetraPlasticResponse.md) (interface) — Trial stress and history at one tetrahedral material point.
+- [`tetraPoint`](exports/physjs/continuum/tetraPoint.md) (function) — Interpolate the state at (r,s,t), the barycentric coordinates of B,C,D. Weights and reference gradients follow the element connectivity.
+- [`tetraStressAt`](exports/physjs/continuum/tetraStressAt.md) (function) — Small strain and stress at the barycentric coordinates of B,C,D.
+- [`tetraVolume`](exports/physjs/continuum/tetraVolume.md) (function) — Physical volume in m³ for the current or trial displacement, integrating the complete determinant and rejecting folded configurations.
+- [`Thermal`](exports/physjs/continuum/Thermal.md) (interface) — Dense heat-conduction system. Geometry, matrices and topology stay fixed.
+- [`ThermalBoundary`](exports/physjs/continuum/ThermalBoundary.md) (interface) — One exterior triangle, with inward-positive heat flux and optional heat transfer to a fluid.
+- [`ThermalElement`](exports/physjs/continuum/ThermalElement.md) (interface) — Four-node tetrahedron with constant properties in the reference configuration.
+- [`thermalEnergy`](exports/physjs/continuum/thermalEnergy.md) (function) — Sensible heat in J relative to the given uniform datum, including point capacities.
+- [`ThermalExpansion`](exports/physjs/continuum/ThermalExpansion.md) (interface) — Isotropic coefficients and stress-free temperatures. Arrays follow element order.
+- [`thermalExpansionLoad`](exports/physjs/continuum/thermalExpansionLoad.md) (function) — Equivalent nodal expansion forces in N. Leaves the structural load vector untouched.
+- [`ThermalIntegrator`](exports/physjs/continuum/ThermalIntegrator.md) (type) — First-order backward Euler or second-order Crank–Nicolson.
+- [`ThermalNode`](exports/physjs/continuum/ThermalNode.md) (interface) — Temperature in K or °C. Use one scale consistently throughout the simulation.
+- [`ThermalOptions`](exports/physjs/continuum/ThermalOptions.md) (interface) — Initial and boundary data for linear heat conduction.
+- [`thermalPower`](exports/physjs/continuum/thermalPower.md) (function) — Nodal heat input (W) before storage and temperature constraints.
+- [`ThermalReport`](exports/physjs/continuum/ThermalReport.md) (interface) — Global heat balance. Positive power adds heat to the domain.
+- [`thermalResponse`](exports/physjs/continuum/thermalResponse.md) (function) — Constant temperature gradient and Fourier heat flux in the element, in world axes.
+- [`thermoelasticStress`](exports/physjs/continuum/thermoelasticStress.md) (function) — Total strain, elastic strain and stress with local thermal eigenstrain removed.
+- [`TimoshenkoMassInterpolation`](exports/physjs/continuum/TimoshenkoMassInterpolation.md) (interface) — Consistent mass interpolation in the measured, aligned Chrono convention. The elastic section fields and their shear parameters remain unchanged.
+- [`TriangleShell`](exports/physjs/continuum/TriangleShell.md) (interface) — Assembled triangle shell, with Cartesian displacement, velocity and reaction buffers.
+- [`TriangleShellEdgeLoad`](exports/physjs/continuum/TriangleShellEdgeLoad.md) (interface) — N/m at the two ends of a boundary edge, interpolated linearly along it.
+- [`TriangleShellElement`](exports/physjs/continuum/TriangleShellElement.md) (type) — An isotropic face or an ordered layup, from bottom to top.
+- [`TriangleShellFormulation`](exports/physjs/continuum/TriangleShellFormulation.md) (type) — Exact virtual work or the reference-height force approximation in Chrono 10 BST.
+- [`TriangleShellLayer`](exports/physjs/continuum/TriangleShellLayer.md) (type) — Kirchhoff–Love layers have no transverse shear deformation.
+- [`triangleShellLoadResponse`](exports/physjs/continuum/triangleShellLoadResponse.md) (function) — Additional nodal forces from follower pressures and edge loads. The tangent is d(force)/du. Dead pressures, gravity and point loads remain in s.load.
+- [`triangleShellModes`](exports/physjs/continuum/triangleShellModes.md) (function) — Undamped modes of an equilibrated variational shell, including geometric stiffness.
+- [`TriangleShellNode`](exports/physjs/continuum/TriangleShellNode.md) (interface) — Three translation coordinates per vertex.
+- [`TriangleShellOptions`](exports/physjs/continuum/TriangleShellOptions.md) (interface) — *Unverified: no doc comment*
+- [`triangleShellResponse`](exports/physjs/continuum/triangleShellResponse.md) (function) — Evaluate section states, elastic energy, resistance and the dense tangent at a trial displacement.
+- [`TriangleShellResponse`](exports/physjs/continuum/TriangleShellResponse-interface-2.md) (interface) — *Unverified: no doc comment*
+- [`TriangleShellResult`](exports/physjs/continuum/TriangleShellResult.md) (interface) — Midplane strain, curvature and laminate resultants in the reference surface axes.
+- [`TriangleShellSlope`](exports/physjs/continuum/TriangleShellSlope.md) (interface) — Fixed tangent plane on a supported edge with optional prescribed rotation.
+- [`TrussElement`](exports/physjs/continuum/TrussElement.md) (interface) — Axial member between two nodes.
+- [`updateSoftSkin`](exports/physjs/continuum/updateSoftSkin.md) (function) — Refresh reusable graphics buffers, with length/area-weighted vertex normals.
+- [`WagnerBeamElement`](exports/physjs/continuum/WagnerBeamElement.md) (interface) — Straight, centered, doubly symmetric member with a normalized sectorial mode.
+- [`WagnerFrame`](exports/physjs/continuum/WagnerFrame.md) (interface) — Dense Newton solve. The constant reference operators stay in CSR storage.
+- [`wagnerFrameEnergy`](exports/physjs/continuum/wagnerFrameEnergy.md) (function) — *Unverified: no doc comment*
+- [`wagnerFrameForces`](exports/physjs/continuum/wagnerFrameForces.md) (function) — Local end forces including Wagner terms and subtracting distributed loads.
+- [`WagnerFrameNode`](exports/physjs/continuum/WagnerFrameNode.md) (interface) — *Unverified: no doc comment*
+- [`WagnerFrameOptions`](exports/physjs/continuum/WagnerFrameOptions.md) (interface) — *Unverified: no doc comment*
+- [`wagnerFrameResponse`](exports/physjs/continuum/wagnerFrameResponse.md) (function) — Internal resultants, strain energy and full tangent in world coordinates.
+- [`wagnerFrameSection`](exports/physjs/continuum/wagnerFrameSection.md) (function) — Material section and statically equilibrated resultants at fractional reference distance t. The sectorial coordinate is in square metres.
+- [`WagnerSectionResult`](exports/physjs/continuum/WagnerSectionResult.md) (interface) — *Unverified: no doc comment*
+- [`wakeSoftBody`](exports/physjs/continuum/wakeSoftBody.md) (function) — Wake the complete selection, including neighbors of a loaded particle.
+- [`WarpingBeamElement`](exports/physjs/continuum/WarpingBeamElement.md) (interface) — Open section with uniform ordinary data. Each center is an offset from the node line along the member's local Y and Z directions.
+- [`WarpingEndSection`](exports/physjs/continuum/WarpingEndSection.md) (interface) — Physical properties at end B of a tapered sectorial mode.
+- [`WarpingFrame`](exports/physjs/continuum/WarpingFrame.md) (interface) — *Unverified: no doc comment*
+- [`warpingFrameEnergy`](exports/physjs/continuum/warpingFrameEnergy.md) (function) — *Unverified: no doc comment*
+- [`warpingFrameForces`](exports/physjs/continuum/warpingFrameForces.md) (function) — Local nodal resultants (force, moment, bimoment) with consistent self-weight and distributed loads removed.
+- [`WarpingFrameInput`](exports/physjs/continuum/WarpingFrameInput.md) (interface) — A warping frame may mix ordinary and fully coupled members.
+- [`warpingFrameModes`](exports/physjs/continuum/warpingFrameModes.md) (function) — *Unverified: no doc comment*
+- [`WarpingFrameNode`](exports/physjs/continuum/WarpingFrameNode.md) (interface) — Seven DOFs per node. The final scalar is twist per reference length.
+- [`WarpingFrameOptions`](exports/physjs/continuum/WarpingFrameOptions.md) (interface) — Linear frame with restrained warping, consistent mass and optional damping.
+- [`warpingFrameSection`](exports/physjs/continuum/warpingFrameSection.md) (function) — Sample a section at fractional distance t. The sectorial coordinate is in m², signed relative to the warping function at A.
+- [`WarpingLineLoads`](exports/physjs/continuum/WarpingLineLoads.md) (interface) — Independent member loads, including signed endpoint densities.
+- [`WarpingSectionResult`](exports/physjs/continuum/WarpingSectionResult.md) (interface) — *Unverified: no doc comment*
+- [`WarpingStation`](exports/physjs/continuum/WarpingStation.md) (interface) — *Unverified: no doc comment*
+
+## Core
+
+- [`CORE_PACKAGE_NAME`](exports/physjs/core/CORE_PACKAGE_NAME.md) (const) — *Unverified: no doc comment*
+- [`CORE_VERSION`](exports/physjs/core/CORE_VERSION.md) (const) — *Unverified: no doc comment*
+
+## Core Catalog
+
+- [`ActiveCollisionTypes`](exports/physjs/core-catalog/ActiveCollisionTypes.md) (const) — Rapier-compatible body-type pairs. Combine values with bitwise OR. In Rapier 0.21 ALL excludes FIXED_FIXED. EVERY_PAIR includes it.
+- [`ActiveEvents`](exports/physjs/core-catalog/ActiveEvents.md) (const) — Rapier-compatible event subscriptions. Either collider can request a report.
+- [`ActiveHooks`](exports/physjs/core-catalog/ActiveHooks.md) (const) — Subscribe either endpoint to a pair filter before the narrowphase.
+- [`BODY_FIELDS`](exports/physjs/core-catalog/BODY_FIELDS.md) (const) — Every body field, keyed by name.
+- [`BODY_TYPES`](exports/physjs/core-catalog/BODY_TYPES.md) (const) — Deep-frozen catalog of all four PhysJS body types ('static', 'dynamic', 'kinematic-position', 'kinematic-velocity') and their integration and dynamics flags.
+- [`BodyTypeName`](exports/physjs/core-catalog/BodyTypeName.md) (type) — A body type name: one of {@link BODY_TYPES}.
+- [`COLLISION_CORES`](exports/physjs/core-catalog/COLLISION_CORES.md) (const) — Every collision core.
+- [`CollisionCoreName`](exports/physjs/core-catalog/CollisionCoreName.md) (type) — A collision core name: one of {@link COLLISION_CORES}.
+- [`COMBINE_RULES`](exports/physjs/core-catalog/COMBINE_RULES.md) (const) — Explicit combination rules in ascending precedence when two choices differ.
+- [`CombineRule`](exports/physjs/core-catalog/CombineRule.md) (type) — Rule for combining the material properties of a contact pair.
+- [`EVENT_TYPES`](exports/physjs/core-catalog/EVENT_TYPES.md) (const) — Every event type, in the order `step` queues them.
+- [`INTEGRATOR_CATALOG`](exports/physjs/core-catalog/INTEGRATOR_CATALOG.md) (const) — Every integrator. Semi-implicit Euler updates velocity first, then position with the new velocity; the orientation turns by the exponential map of the new angular velocity.
+- [`IntegratorName`](exports/physjs/core-catalog/IntegratorName.md) (type) — An integrator name: one of {@link INTEGRATOR_CATALOG}.
+- [`JOINT_TYPES`](exports/physjs/core-catalog/JOINT_TYPES.md) (const) — Every joint type.
+- [`JointAxesMask`](exports/physjs/core-catalog/JointAxesMask.md) (const) — Bitwise OR selects the locked degrees of freedom in a generic joint.
+- [`JointAxis`](exports/physjs/core-catalog/JointAxis.md) (type) — Axis identifier for a joint constraint.
+- [`JointTypeName`](exports/physjs/core-catalog/JointTypeName.md) (type) — A joint type name.
+- [`MATERIAL_FIELDS`](exports/physjs/core-catalog/MATERIAL_FIELDS.md) (const) — Every material field, keyed by its `ColliderDescriptor` name.
+- [`MaterialFieldName`](exports/physjs/core-catalog/MaterialFieldName.md) (type) — A material field name.
+- [`QueryFilterFlags`](exports/physjs/core-catalog/QueryFilterFlags.md) (const) — Rapier-compatible exclusions for scene queries. Combine with bitwise OR.
+- [`SHAPES`](exports/physjs/core-catalog/SHAPES.md) (const) — *Unverified: no doc comment*
+- [`ShapeType`](exports/physjs/core-catalog/ShapeType.md) (type) — A shape type name: one of {@link SHAPES}.
+- [`SolverFlags`](exports/physjs/core-catalog/SolverFlags.md) (const) — A zero response keeps the contact for events and omits the solver rows.
+- [`VALUE_RULES`](exports/physjs/core-catalog/VALUE_RULES.md) (const) — Every {@link ValueRule}, keyed by name.
+
+## Core Configuration
+
+- [`COLLISION_DEFAULTS`](exports/physjs/core-configuration/COLLISION_DEFAULTS.md) (const) — The collision settings.
+- [`CollisionDefaults`](exports/physjs/core-configuration/CollisionDefaults.md) (interface) — Collision settings used by the broadphase, narrowphase and queries.
+- [`SOLVER_DEFAULTS`](exports/physjs/core-configuration/SOLVER_DEFAULTS.md) (const) — The solver settings.
+- [`SolverDefaults`](exports/physjs/core-configuration/SolverDefaults.md) (interface) — Contact solver and sleep settings used by `step`.
+- [`SUPPORTED_DIMS`](exports/physjs/core-configuration/SUPPORTED_DIMS.md) (const) — World dimensions this release simulates.
+- [`WORLD_DEFAULTS`](exports/physjs/core-configuration/WORLD_DEFAULTS.md) (const) — The world defaults.
+
+## Core Types
+
+- [`Aabb`](exports/physjs/core-types/Aabb.md) (interface) — An axis-aligned bounding box, world frame, metres.
+- [`BodyDescriptor`](exports/physjs/core-types/BodyDescriptor.md) (interface) — What `addBody` takes. Every field but `type` is optional.
+- [`BodyEvent`](exports/physjs/core-types/BodyEvent.md) (interface) — A body fell asleep or woke up.
+- [`BodyHandle`](exports/physjs/core-types/BodyHandle.md) (type) — Opaque, generation-tagged body handle. A removed body's handle stays invalid.
+- [`BodySolverOptions`](exports/physjs/core-types/BodySolverOptions.md) (interface) — Contact response and constraint solver work requested by a dynamic body.
+- [`BoxShape`](exports/physjs/core-types/BoxShape.md) (interface) — A box centred on the body frame.
+- [`Capsule2dShape`](exports/physjs/core-types/Capsule2dShape.md) (interface) — A stadium along local +Y (2-D).
+- [`CapsuleShape`](exports/physjs/core-types/CapsuleShape.md) (interface) — A capsule along local +Y. Total height is `2 * (halfHeight + radius)`.
+- [`ChainCornerPolicy`](exports/physjs/core-types/ChainCornerPolicy.md) (type) — How discrete contacts are assigned to adjacent one-sided segments.
+- [`ChainHandle`](exports/physjs/core-types/ChainHandle.md) (type) — An attached one-sided chain. Handles are unique within their world.
+- [`ChainRecord`](exports/physjs/core-types/ChainRecord.md) (interface) — Body-local chain topology. Segment i starts at vertex i.
+- [`CircleShape`](exports/physjs/core-types/CircleShape.md) (interface) — A disc (2-D).
+- [`ColliderDescriptor`](exports/physjs/core-types/ColliderDescriptor.md) (interface) — What `addCollider` takes.
+- [`ColliderHandle`](exports/physjs/core-types/ColliderHandle.md) (type) — Opaque collider handle, unique within its world.
+- [`ColliderMassProperties`](exports/physjs/core-types/ColliderMassProperties.md) (interface) — Fixed mass properties in the collider's own geometry frame.
+- [`ColliderRecord`](exports/physjs/core-types/ColliderRecord.md) (interface) — A stored collider and its mass properties from MathTS `massProperties`.
+- [`ConeShape`](exports/physjs/core-types/ConeShape.md) (interface) — Apex at +1.5 half-heights and base at -0.5 half-heights, with mass centroid at the origin.
+- [`ContactEventThresholds`](exports/physjs/core-types/ContactEventThresholds.md) (interface) — Limits that control contact event reporting.
+- [`ContactForceEvent`](exports/physjs/core-types/ContactForceEvent.md) (interface) — Normal forces acting on collider B over one solver step, in newtons.
+- [`ContactManifold`](exports/physjs/core-types/ContactManifold.md) (interface) — The contact between two colliders.
+- [`ContactPoint`](exports/physjs/core-types/ContactPoint.md) (interface) — One point of a contact manifold.
+- [`ConvexPolyhedronShape`](exports/physjs/core-types/ConvexPolyhedronShape.md) (interface) — Solid convex hull of at least four noncoplanar local points.
+- [`CylinderShape`](exports/physjs/core-types/CylinderShape.md) (interface) — Local +Y axis, centred on its mass centroid.
+- [`HalfSpace2dShape`](exports/physjs/core-types/HalfSpace2dShape.md) (interface) — Closed half-plane through the local origin, with a two-component outward normal.
+- [`HalfSpaceShape`](exports/physjs/core-types/HalfSpaceShape.md) (interface) — Closed half-space through the local origin. The normal points into free space.
+- [`HitEvent`](exports/physjs/core-types/HitEvent.md) (interface) — A solved impact, reported at the fastest approaching point of a manifold.
+- [`InteractionGroups`](exports/physjs/core-types/InteractionGroups.md) (interface) — Both unsigned 32-bit masks must accept the other collider's membership.
+- [`JointAxisControl`](exports/physjs/core-types/JointAxisControl.md) (interface) — Control settings for a single joint axis.
+- [`JointAxisControls`](exports/physjs/core-types/JointAxisControls.md) (type) — Per-axis control settings for a joint.
+- [`JointAxisMotor`](exports/physjs/core-types/JointAxisMotor.md) (interface) — A bounded speed command or implicit spring-damper for one coordinate.
+- [`JointDescriptor`](exports/physjs/core-types/JointDescriptor.md) (interface) — What `addJoint` takes.
+- [`JointHandle`](exports/physjs/core-types/JointHandle.md) (type) — Opaque joint handle, unique within its world.
+- [`JointRecord`](exports/physjs/core-types/JointRecord.md) (interface) — A stored joint. Local vectors are in each body's frame.
+- [`MaterialRules`](exports/physjs/core-types/MaterialRules.md) (type) — Combination rules for contact materials.
+- [`NumericInput`](exports/physjs/core-types/NumericInput.md) (type) — A vector or quaternion given as numbers: an array or a typed array.
+- [`NumericOutput`](exports/physjs/core-types/NumericOutput.md) (interface) — A caller-supplied output buffer: an array or a typed array.
+- [`PairEvent`](exports/physjs/core-types/PairEvent.md) (type) — An overlap transition, impact or contact force.
+- [`PhysicsEvent`](exports/physjs/core-types/PhysicsEvent.md) (type) — Any event.
+- [`PolygonShape`](exports/physjs/core-types/PolygonShape.md) (interface) — A convex polygon, counter-clockwise, with its centroid at the body origin (2-D).
+- [`RayHit`](exports/physjs/core-types/RayHit.md) (interface) — The nearest collider a ray hits.
+- [`RectangleShape`](exports/physjs/core-types/RectangleShape.md) (interface) — A rectangle centred on the body frame (2-D).
+- [`RoundedBoxShape`](exports/physjs/core-types/RoundedBoxShape.md) (interface) — A box swept by a sphere. Half extents describe the inner box.
+- [`RoundedConeShape`](exports/physjs/core-types/RoundedConeShape.md) (interface) — A sphere-swept cone on local Y, centred on its rounded volume centroid.
+- [`RoundedConvexPolyhedronShape`](exports/physjs/core-types/RoundedConvexPolyhedronShape.md) (interface) — A sphere-swept convex hull with vertices relative to the final centroid.
+- [`RoundedCylinderShape`](exports/physjs/core-types/RoundedCylinderShape.md) (interface) — A local Y cylinder swept by a sphere. Both dimensions describe the core.
+- [`RoundedPolygonShape`](exports/physjs/core-types/RoundedPolygonShape.md) (interface) — A counter-clockwise convex core swept by a disc, centred on the final centroid.
+- [`RoundedRectangleShape`](exports/physjs/core-types/RoundedRectangleShape.md) (interface) — A rectangle swept by a disc. Half extents describe the inner rectangle.
+- [`RoundedTriangleShape`](exports/physjs/core-types/RoundedTriangleShape.md) (interface) — A solid obtained by sweeping a sphere over a non-collinear triangular core.
+- [`Segment2dShape`](exports/physjs/core-types/Segment2dShape.md) (interface) — A two-sided line segment without thickness (2-D).
+- [`ShapeDescriptor`](exports/physjs/core-types/ShapeDescriptor.md) (type) — Any shape in the `SHAPES` catalog.
+- [`SphereShape`](exports/physjs/core-types/SphereShape.md) (interface) — A ball.
+- [`TriangleShape`](exports/physjs/core-types/TriangleShape.md) (interface) — One two-sided triangle without thickness (3-D).
+- [`VoxelBlock`](exports/physjs/core-types/VoxelBlock.md) (interface) — A packed box. The integer upper bound is exclusive. Each hidden face patch is an axis, a sign and two bounding corners in box-local metres.
+- [`VoxelGridHandle`](exports/physjs/core-types/VoxelGridHandle.md) (type) — Signed integer grid coordinates are relative to a body-local origin.
+- [`VoxelGridRecord`](exports/physjs/core-types/VoxelGridRecord.md) (interface) — Stored voxel grid and its collider associations.
+- [`VoxelSettings`](exports/physjs/core-types/VoxelSettings.md) (type) — Shared material and interaction settings for a sparse grid's packed solids.
+- [`World`](exports/physjs/core-types/World.md) (interface) — A simulation world. Create with `createWorld`; change through PhysJS functions.
+- [`WorldOptions`](exports/physjs/core-types/WorldOptions.md) (interface) — What `createWorld` takes.
+
+## Debug Rendering
+
+- [`DebugRenderBuffers`](exports/physjs/debug-rendering/DebugRenderBuffers.md) (interface) — Pairs of world-space vertices. One colour per endpoint.
+
+## Diagnostics
+
+- [`createRecording`](exports/physjs/diagnostics/createRecording.md) (function) — Create a bounded timeline containing the current world as frame 0.
+- [`debugDraw`](exports/physjs/diagnostics/debugDraw.md) (function) — Emit enabled collider outlines and optional diagnostics without advancing or modifying the world.
+- [`DebugDrawCallbacks`](exports/physjs/diagnostics/DebugDrawCallbacks.md) (interface) — Callbacks that receive the diagnostic geometry.
+- [`debugRender`](exports/physjs/diagnostics/debugRender.md) (function) — Return independent packed line segments and RGBA colours for the current scene. Disabled geometry stays visible in grey. Use a pure query predicate.
+- [`DebugVector`](exports/physjs/diagnostics/DebugVector.md) (type) — Vector primitive for diagnostic drawing.
+- [`RecordedFrame`](exports/physjs/diagnostics/RecordedFrame.md) (interface) — Captured state of one recorded frame.
+- [`recordFrame`](exports/physjs/diagnostics/recordFrame.md) (function) — Append an exact snapshot including handles, solver caches, events and queued loads.
+- [`recordStep`](exports/physjs/diagnostics/recordStep.md) (function) — Advance once using a chosen backend and record the result.
+- [`replay`](exports/physjs/diagnostics/replay.md) (function) — Visit restored states in either direction, inclusive. Leaves world at the last visited frame.
+- [`seekFrame`](exports/physjs/diagnostics/seekFrame.md) (function) — Restore a retained frame by its original index. Only use trusted state.
+- [`seekTime`](exports/physjs/diagnostics/seekTime.md) (function) — Restore the most recent sample at or before a retained time in seconds.
+- [`worldCounters`](exports/physjs/diagnostics/worldCounters.md) (function) — Current storage and previous step counters. Does not run collision detection.
+- [`WorldRecording`](exports/physjs/diagnostics/WorldRecording.md) (interface) — Sequence of captured world states.
+
+## Dynamics
+
+- [`addPersistentLoad`](exports/physjs/dynamics/addPersistentLoad.md) (function) — Sum a load into the persistent force and torque.
+- [`addRayVehicleWheel`](exports/physjs/dynamics/addRayVehicleWheel.md) (function) — Append a wheel at zero rotation and return its index.
+- [`applyAngularImpulse`](exports/physjs/dynamics/applyAngularImpulse.md) (function) — Change angular momentum with an impulse.
+- [`applyBuoyancy`](exports/physjs/dynamics/applyBuoyancy.md) (function) — Hydrostatic force on a submerged volume at its centre of buoyancy.
+- [`applyDrag`](exports/physjs/dynamics/applyDrag.md) (function) — Set nonnegative drag opposing relative motion at a point, force proportional to speed squared.
+- [`applyForce`](exports/physjs/dynamics/applyForce.md) (function) — Accumulates a world-frame force in newtons ([fx, fy] in 2-D or [fx, fy, fz] in 3-D) through a body's centre of mass for the next simulation step.
+- [`applyForceAtPoint`](exports/physjs/dynamics/applyForceAtPoint.md) (function) — Apply force at a point and include its moment about the body.
+- [`applyImpulse`](exports/physjs/dynamics/applyImpulse.md) (function) — Apply an instantaneous impulse in N s at the centre of mass or a world point.
+- [`applyRayWheel`](exports/physjs/dynamics/applyRayWheel.md) (function) — Apply a spring-damper suspension and friction-limited tyre forces before each chassis step.
+- [`applyTorque`](exports/physjs/dynamics/applyTorque.md) (function) — Adds a world-frame torque, N m (`[tz]` about +z in 2-D). Only dynamic bodies respond.
+- [`bodyHandles`](exports/physjs/dynamics/bodyHandles.md) (function) — List the current body handles in the world.
+- [`BodyMassProperties`](exports/physjs/dynamics/BodyMassProperties.md) (interface) — A detached view of the principal moments and the body's world-space response to impulses.
+- [`box2DContactHooks`](exports/physjs/dynamics/box2DContactHooks.md) (function) — Select one ordered compression sweep, integration, then ordered relaxation for contacts and the Box2D joint families in a planar world.
+- [`Box2DContactOptions`](exports/physjs/dynamics/Box2DContactOptions.md) (type) — Live contact tuning. Joint recovery defaults to 60 Hz and damping ratio 2. Use the step's jointResponse map for individual overrides.
+- [`Box2DJointEvent`](exports/physjs/dynamics/Box2DJointEvent.md) (interface) — Magnitudes sampled before removing the positional correction.
+- [`box2DJointEvents`](exports/physjs/dynamics/box2DJointEvents.md) (function) — Read the most recent ordered step without consuming the reports. Pass a per-joint subscription map, or omit it to see all solved joints.
+- [`Box2DJointThreshold`](exports/physjs/dynamics/Box2DJointThreshold.md) (interface) — Inclusive reaction thresholds in N and N m.
+- [`Box3DJointEvent`](exports/physjs/dynamics/Box3DJointEvent.md) (type) — First qualifying compression load for an ordered spatial frame.
+- [`box3DJointEvents`](exports/physjs/dynamics/box3DJointEvents.md) (function) — Read per-joint loads before relaxation from the most recent ordered Box3D step.
+- [`Box3DJointThreshold`](exports/physjs/dynamics/Box3DJointThreshold.md) (type) — Inclusive spatial force and torque thresholds in N and N m.
+- [`CharacterAutostep`](exports/physjs/dynamics/CharacterAutostep.md) (interface) — Step climbing controls for a character.
+- [`CharacterHit`](exports/physjs/dynamics/CharacterHit.md) (interface) — Contact detected during character motion.
+- [`CharacterMove`](exports/physjs/dynamics/CharacterMove.md) (interface) — Result of a character movement query.
+- [`CharacterOptions`](exports/physjs/dynamics/CharacterOptions.md) (interface) — Settings for character motion and obstacle handling.
+- [`CharacterProposal`](exports/physjs/dynamics/CharacterProposal.md) (interface) — Proposed character displacement before the move commits.
+- [`CharacterPush`](exports/physjs/dynamics/CharacterPush.md) (interface) — A single impulse applied to a dynamic obstacle, in world coordinates.
+- [`CharacterPushOptions`](exports/physjs/dynamics/CharacterPushOptions.md) (interface) — Parameters for a kinematic character that can push nearby dynamic obstacles.
+- [`clearPersistentLoad`](exports/physjs/dynamics/clearPersistentLoad.md) (function) — Clear both components or just one without consuming any one-step accumulators.
+- [`ContactMaterial`](exports/physjs/dynamics/ContactMaterial.md) (type) — The material value of a contact, combined from its colliders by the field's rule.
+- [`ContactResponse`](exports/physjs/dynamics/ContactResponse.md) (interface) — Solver controls for contact stiffness, damping and restitution.
+- [`createRayVehicle`](exports/physjs/dynamics/createRayVehicle.md) (function) — Create an impulse controller on an existing dynamic 3D body.
+- [`effectiveMassAtPoint`](exports/physjs/dynamics/effectiveMassAtPoint.md) (function) — Effective mass in kg seen by an impulse along a world direction at a world point. Returns Infinity if the point cannot move in that direction. Accounts for the moment arm about the mass centre. Excludes external joints.
+- [`explode`](exports/physjs/dynamics/explode.md) (function) — Outward centre impulses with linear attenuation, optionally occluded by solid static bodies.
+- [`getBodyMassProperties`](exports/physjs/dynamics/getBodyMassProperties.md) (function) — Inspect a body's current mass and the world response including motion locks.
+- [`getPersistentLoad`](exports/physjs/dynamics/getPersistentLoad.md) (function) — Read independent copies of the persistent components, excluding gravity and one-step loads.
+- [`getRayVehicleState`](exports/physjs/dynamics/getRayVehicleState.md) (function) — Copy settings and rolling history without the chassis handle.
+- [`IslandJob`](exports/physjs/dynamics/IslandJob.md) (interface) — Structured-clone messages keep shared SolverBody references within a job.
+- [`IslandResult`](exports/physjs/dynamics/IslandResult.md) (interface) — Result of partitioning the active dynamics into islands.
+- [`isSleeping`](exports/physjs/dynamics/isSleeping.md) (function) — Whether a body is asleep.
+- [`JointResponse`](exports/physjs/dynamics/JointResponse.md) (interface) — Per-step tuning of rigid joint constraints without modifying their drives.
+- [`LoadAdder`](exports/physjs/dynamics/LoadAdder.md) (type) — Adds a load to a body's accumulator for the next step.
+- [`localPoint`](exports/physjs/dynamics/localPoint.md) (function) — Transform a world point into the frame of a body.
+- [`moveCharacter`](exports/physjs/dynamics/moveCharacter.md) (function) — Sweep and slide a convex character. Returns a proposal without mutating the world.
+- [`moveCharacterAndPush`](exports/physjs/dynamics/moveCharacterAndPush.md) (function) — Propose a kinematic move and push dynamic neighbours with the untravelled normal motion. The character stays at its original pose. Obstacle velocities and wake events are committed only after all casts and all sequential impulse updates have succeeded.
+- [`NscContactOptions`](exports/physjs/dynamics/NscContactOptions.md) (interface) — Per-step settings for non-smooth contact. Supply the same settings after restoring a snapshot.
+- [`NscJointOptions`](exports/physjs/dynamics/NscJointOptions.md) (interface) — Scalar hard constraints sharing the contact iteration budget. Lock projects anchor error on A's moving marker and hinge tilt on quaternion coordinates. Direction projects world offsets and axis dots.
+- [`PersistentLoad`](exports/physjs/dynamics/PersistentLoad.md) (interface) — A world-space force in N and/or torque in N m held across simulation steps.
+- [`previewRayWheel`](exports/physjs/dynamics/previewRayWheel.md) (function) — Sample a wheel's suspension and traction without applying loads or waking either body.
+- [`RayVehicle`](exports/physjs/dynamics/RayVehicle.md) (interface) — *Unverified: no doc comment*
+- [`RayVehicleContact`](exports/physjs/dynamics/RayVehicleContact.md) (interface) — *Unverified: no doc comment*
+- [`RayVehicleOptions`](exports/physjs/dynamics/RayVehicleOptions.md) (interface) — *Unverified: no doc comment*
+- [`RayVehicleState`](exports/physjs/dynamics/RayVehicleState.md) (interface) — *Unverified: no doc comment*
+- [`RayVehicleWheel`](exports/physjs/dynamics/RayVehicleWheel.md) (interface) — *Unverified: no doc comment*
+- [`RayVehicleWheelOptions`](exports/physjs/dynamics/RayVehicleWheelOptions.md) (interface) — *Unverified: no doc comment*
+- [`RayWheel`](exports/physjs/dynamics/RayWheel.md) (interface) — Wheel modeled with a suspension ray.
+- [`setPersistentLoad`](exports/physjs/dynamics/setPersistentLoad.md) (function) — Replace both persistent components. Missing values are zero.
+- [`setRayVehicleState`](exports/physjs/dynamics/setRayVehicleState.md) (function) — Restore a controller state on the existing chassis.
+- [`setRayVehicleWheel`](exports/physjs/dynamics/setRayVehicleWheel.md) (function) — Replace the supplied settings and preserve the rolling angle.
+- [`solveCharacterCollisionImpulses`](exports/physjs/dynamics/solveCharacterCollisionImpulses.md) (function) — Apply frictionless, inelastic impulses to the dynamic bodies hit by a character proposal. Returns the character velocity after equal recoil. Supply the attempted velocity (m/s), before sliding, and finite mass (kg).
+- [`SolvedContact`](exports/physjs/dynamics/SolvedContact.md) (interface) — Contact data after the constraint solve.
+- [`solveIslandJob`](exports/physjs/dynamics/solveIslandJob.md) (function) — Worker entry point. Operates on an isolated copy of the job's constraint graph.
+- [`StepHooks`](exports/physjs/dynamics/StepHooks.md) (interface) — Callbacks for the phases of a simulation step.
+- [`StepProfile`](exports/physjs/dynamics/StepProfile.md) (interface) — Optional wall-clock diagnostics. Durations are in milliseconds, outside the snapshot.
+- [`updateRayVehicle`](exports/physjs/dynamics/updateRayVehicle.md) (function) — Apply wheel impulses to the chassis before stepping the world.
+- [`velocityAtPoint`](exports/physjs/dynamics/velocityAtPoint.md) (function) — Linear velocity of a material point in world space, v + ω × r.
+- [`wakeBody`](exports/physjs/dynamics/wakeBody.md) (function) — Wakes a body (queueing `wake` if it slept) and restarts its sleep timer.
+- [`WheelContact`](exports/physjs/dynamics/WheelContact.md) (interface) — Contact detected along a wheel ray.
+- [`worldPoint`](exports/physjs/dynamics/worldPoint.md) (function) — Transform a point from body coordinates to world coordinates.
+
+## FMI
+
+- [`chronoFmiFrameValues`](exports/physjs/fmi/chronoFmiFrameValues.md) (function) — Pack a ChFrame or ChFrameMoving into scalar inputs for either FMI version.
+- [`chronoFmiQuaternion`](exports/physjs/fmi/chronoFmiQuaternion.md) (function) — Scalar names for a ChQuaternion port in scalar-first order.
+- [`chronoFmiVector`](exports/physjs/fmi/chronoFmiVector.md) (function) — Scalar names for a ChVector3d port.
+- [`exportFmi3ModelExchange`](exports/physjs/fmi/exportFmi3ModelExchange.md) (function) — Export smooth, rigid bodies and reduced mechanisms for a host-owned FMI 3 integrator. The continuous states use principal-frame poses and world velocities. Frame signals and point loads retain the authored body coordinates.
+- [`exportFmi3Scenario`](exports/physjs/fmi/exportFmi3Scenario.md) (function) — Compile a rigid or reduced scenario to a reusable FMI 3 co-simulation model. Each instance owns a world and supports serialized rollback between steps.
+- [`Fmi2Component`](exports/physjs/fmi/Fmi2Component.md) (interface) — Host accessors throw on failed getters. Calls use the FMI 2 C scalar types.
+- [`Fmi2Description`](exports/physjs/fmi/Fmi2Description.md) (interface) — *Unverified: no doc comment*
+- [`Fmi2Instance`](exports/physjs/fmi/Fmi2Instance.md) (interface) — *Unverified: no doc comment*
+- [`Fmi2Mode`](exports/physjs/fmi/Fmi2Mode.md) (type) — *Unverified: no doc comment*
+- [`Fmi2ModelExchange`](exports/physjs/fmi/Fmi2ModelExchange.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3Activation`](exports/physjs/fmi/Fmi3Activation.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3Array`](exports/physjs/fmi/Fmi3Array.md) (type) — Arrays are flat, with the last dimension varying fastest.
+- [`Fmi3Axis`](exports/physjs/fmi/Fmi3Axis.md) (type) — y = scale * x + offset. A null axis is unconnected.
+- [`Fmi3BodyPort`](exports/physjs/fmi/Fmi3BodyPort.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3Checkpoint`](exports/physjs/fmi/Fmi3Checkpoint.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3Clock`](exports/physjs/fmi/Fmi3Clock.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3Component`](exports/physjs/fmi/Fmi3Component.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3CoSimulationSettings`](exports/physjs/fmi/Fmi3CoSimulationSettings.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3Coupling`](exports/physjs/fmi/Fmi3Coupling.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3Description`](exports/physjs/fmi/Fmi3Description.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3ExchangeDescription`](exports/physjs/fmi/Fmi3ExchangeDescription.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3Experiment`](exports/physjs/fmi/Fmi3Experiment.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3ExportOptions`](exports/physjs/fmi/Fmi3ExportOptions.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3ExportPort`](exports/physjs/fmi/Fmi3ExportPort.md) (interface) — A named, body-fixed observation frame with an optional applied wrench.
+- [`Fmi3Instance`](exports/physjs/fmi/Fmi3Instance.md) (interface) — Synchronous Reference FMUs co-simulation WIT binding.
+- [`Fmi3IntermediateBinding`](exports/physjs/fmi/Fmi3IntermediateBinding.md) (interface) — Binding contract. Keep the callback synchronous and propagate any error after leaving native code.
+- [`Fmi3IntermediatePoint`](exports/physjs/fmi/Fmi3IntermediatePoint.md) (interface) — Data supplied by the FMU while it is in Intermediate Update Mode.
+- [`fmi3IntermediateReferences`](exports/physjs/fmi/fmi3IntermediateReferences.md) (function) — Select the required intermediate variables before instantiating a co-simulation unit.
+- [`Fmi3IntermediateResponse`](exports/physjs/fmi/Fmi3IntermediateResponse.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3IntermediateSample`](exports/physjs/fmi/Fmi3IntermediateSample.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3IntermediateUpdate`](exports/physjs/fmi/Fmi3IntermediateUpdate.md) (type) — *Unverified: no doc comment*
+- [`Fmi3Interval`](exports/physjs/fmi/Fmi3Interval.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3LinkPort`](exports/physjs/fmi/Fmi3LinkPort.md) (interface) — A marker relative to the principal frame at a reduced link's centre of mass.
+- [`Fmi3ModelExchange`](exports/physjs/fmi/Fmi3ModelExchange.md) (interface) — FMI 3 Model Exchange functions, using the Reference FMU WIT names.
+- [`Fmi3Port`](exports/physjs/fmi/Fmi3Port.md) (type) — Connect a complete rank-one variable using a shared scale and offset.
+- [`Fmi3ScheduleDescription`](exports/physjs/fmi/Fmi3ScheduleDescription.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3ScheduledExecution`](exports/physjs/fmi/Fmi3ScheduledExecution.md) (interface) — A serial host forwards clockUpdate from inside activateModelPartition.
+- [`Fmi3ScheduledSession`](exports/physjs/fmi/Fmi3ScheduledSession.md) (type) — *Unverified: no doc comment*
+- [`Fmi3ScheduleSettings`](exports/physjs/fmi/Fmi3ScheduleSettings.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3Session`](exports/physjs/fmi/Fmi3Session.md) (type) — *Unverified: no doc comment*
+- [`Fmi3Status`](exports/physjs/fmi/Fmi3Status.md) (type) — *Unverified: no doc comment*
+- [`Fmi3Step`](exports/physjs/fmi/Fmi3Step.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3Trigger`](exports/physjs/fmi/Fmi3Trigger.md) (interface) — *Unverified: no doc comment*
+- [`Fmi3Type`](exports/physjs/fmi/Fmi3Type.md) (type) — *Unverified: no doc comment*
+- [`Fmi3Value`](exports/physjs/fmi/Fmi3Value.md) (type) — *Unverified: no doc comment*
+- [`Fmi3Values`](exports/physjs/fmi/Fmi3Values.md) (type) — *Unverified: no doc comment*
+- [`Fmi3Variable`](exports/physjs/fmi/Fmi3Variable.md) (interface) — *Unverified: no doc comment*
+- [`fmiBodyFrame`](exports/physjs/fmi/fmiBodyFrame.md) (function) — Sample a moving marker, accounting for mass offsets and prescribed platform velocities.
+- [`FmiDerivative`](exports/physjs/fmi/FmiDerivative.md) (type) — The optional fourth argument counts scalar results for native FMI 3 arrays.
+- [`FmiEventUpdate`](exports/physjs/fmi/FmiEventUpdate.md) (interface) — *Unverified: no doc comment*
+- [`FmiExchangeSettings`](exports/physjs/fmi/FmiExchangeSettings.md) (interface) — *Unverified: no doc comment*
+- [`FmiMarker`](exports/physjs/fmi/FmiMarker.md) (interface) — A fixed marker on the authored body axes. Use the world's position and rotation dimensions.
+- [`FmiMovingFrame`](exports/physjs/fmi/FmiMovingFrame.md) (interface) — Parent-space position, unit quaternion and velocities, always in three dimensions.
+- [`FmiXmlNode`](exports/physjs/fmi/FmiXmlNode.md) (interface) — Read the element tree supplied by the application's XML parser.
+- [`parseFmi2Description`](exports/physjs/fmi/parseFmi2Description.md) (function) — Normalize FMI 2 scalar declarations for the shared session and port API.
+- [`parseFmi3Description`](exports/physjs/fmi/parseFmi3Description.md) (function) — Extract the FMI 3 co-simulation declaration, without loading code or reading files.
+- [`parseFmi3ModelExchangeDescription`](exports/physjs/fmi/parseFmi3ModelExchangeDescription.md) (function) — Resolve states by value reference in the order of ModelStructure.
+- [`parseFmi3ScheduledExecutionDescription`](exports/physjs/fmi/parseFmi3ScheduledExecutionDescription.md) (function) — *Unverified: no doc comment*
+- [`readChronoFmiFrame`](exports/physjs/fmi/readChronoFmiFrame.md) (function) — Read a ChFrame or ChCoordsys. The sign of the reported quaternion is preserved.
+- [`readChronoFmiMovingFrame`](exports/physjs/fmi/readChronoFmiMovingFrame.md) (function) — Convert the parent-space quaternion derivative to a world angular velocity.
+- [`startFmi2`](exports/physjs/fmi/startFmi2.md) (function) — *Unverified: no doc comment*
+- [`startFmi2ModelExchange`](exports/physjs/fmi/startFmi2ModelExchange.md) (function) — Integrate a model exchange component with held scalar inputs and localized events.
+- [`startFmi3`](exports/physjs/fmi/startFmi3.md) (function) — Run an already instantiated co-simulation unit. The application retains ownership of the instance.
+- [`startFmi3ModelExchange`](exports/physjs/fmi/startFmi3ModelExchange.md) (function) — *Unverified: no doc comment*
+- [`startFmi3ScheduledExecution`](exports/physjs/fmi/startFmi3ScheduledExecution.md) (function) — Run one synchronous scheduled-execution FMU, ordering equal-time tasks by ascending priority and XML position. Communication times are absolute.
+- [`stepFmi3World`](exports/physjs/fmi/stepFmi3World.md) (function) — Advance FMUs from the initial pose, then integrate their loads over one rigid step.
+- [`stepFmiWorld`](exports/physjs/fmi/stepFmiWorld.md) (function) — Advance FMUs from the initial pose, then integrate their loads over one rigid step.
+
+## Hydraulics
+
+- [`applyHydraulicActuator`](exports/physjs/hydraulics/applyHydraulicActuator.md) (function) — Sample two local anchors and queue the equal and opposite start-of-step cylinder loads. Call once per mechanical timestep, then retain result.next.
+- [`getHydraulicMotion`](exports/physjs/hydraulics/getHydraulicMotion.md) (function) — Current actuator travel and speed using the velocities at both pins.
+- [`HydraulicAttachment`](exports/physjs/hydraulics/HydraulicAttachment.md) (interface) — Bodies and local anchors at the ends of a hydraulic actuator.
+- [`HydraulicCircuit`](exports/physjs/hydraulics/HydraulicCircuit.md) (interface) — One cylinder with prescribed motion for stepHydraulicNetwork.
+- [`HydraulicDrive`](exports/physjs/hydraulics/HydraulicDrive.md) (interface) — Actuator attachment and control inputs for a coupled step.
+- [`HydraulicHoseOptions`](exports/physjs/hydraulics/HydraulicHoseOptions.md) (interface) — Uniform line. Effective bulk modulus includes the wall compliance.
+- [`hydraulicHoseProperties`](exports/physjs/hydraulics/hydraulicHoseProperties.md) (function) — Characteristic speed in m/s, impedance in Pa s/m³, one-way time in s, section compliance in m³/Pa, inertance in Pa s²/m³ and resistance in Pa s/m³.
+- [`HydraulicHoseReport`](exports/physjs/hydraulics/HydraulicHoseReport.md) (interface) — *Unverified: no doc comment*
+- [`HydraulicHoseState`](exports/physjs/hydraulics/HydraulicHoseState.md) (interface) — Restart buffers ordered from metering inlet to the delivery rail.
+- [`HydraulicLink`](exports/physjs/hydraulics/HydraulicLink.md) (interface) — A bidirectional restriction. Positive flow goes from A to B. Use zero-based drive indices, or hydraulic IDs in a scenario.
+- [`HydraulicLinkReport`](exports/physjs/hydraulics/HydraulicLinkReport.md) (interface) — *Unverified: no doc comment*
+- [`HydraulicMachine`](exports/physjs/hydraulics/HydraulicMachine.md) (interface) — Mechanical port for stepHydraulicWorld.
+- [`HydraulicMachineMotion`](exports/physjs/hydraulics/HydraulicMachineMotion.md) (interface) — Prescribed shaft motion for stepHydraulicNetwork.
+- [`HydraulicMachineOptions`](exports/physjs/hydraulics/HydraulicMachineOptions.md) (interface) — Reversible pump/motor. The rotating bodies supply all inertia.
+- [`HydraulicMachineReport`](exports/physjs/hydraulics/HydraulicMachineReport.md) (interface) — *Unverified: no doc comment*
+- [`hydraulicMachineResponse`](exports/physjs/hydraulics/hydraulicMachineResponse.md) (function) — Signed flow into the rail and reaction on the rotor at a prescribed relative speed and rail pressure above tank. No state is changed.
+- [`HydraulicMotion`](exports/physjs/hydraulics/HydraulicMotion.md) (interface) — Actuator extension, extension rate and valve command.
+- [`HydraulicOptions`](exports/physjs/hydraulics/HydraulicOptions.md) (interface) — Fluid, chamber and valve parameters for a hydraulic actuator.
+- [`HydraulicRail`](exports/physjs/hydraulics/HydraulicRail.md) (interface) — Configuration and initial state of a common supply line.
+- [`HydraulicRailDrive`](exports/physjs/hydraulics/HydraulicRailDrive.md) (interface) — Direct calls take the same signed valve command as each actuator.
+- [`HydraulicRailOptions`](exports/physjs/hydraulics/HydraulicRailOptions.md) (interface) — The inlet spool selects source, hold or return. Cylinder options specify the common source and return pressures.
+- [`HydraulicRailReport`](exports/physjs/hydraulics/HydraulicRailReport.md) (interface) — Effective flow and power at final pressure. When the inlet integrates valve exposure, these values account for the open fraction of the step.
+- [`HydraulicRailState`](exports/physjs/hydraulics/HydraulicRailState.md) (interface) — *Unverified: no doc comment*
+- [`HydraulicReliefValve`](exports/physjs/hydraulics/HydraulicReliefValve.md) (interface) — One-way spring relief to the tank, linear above the cracking threshold.
+- [`hydraulicResponse`](exports/physjs/hydraulics/hydraulicResponse.md) (function) — Instantaneous N, m³/s, Pa/s and normalized spool speed. Positive flows enter the piston chamber, leave the rod chamber and leave the third hose.
+- [`HydraulicSolveOptions`](exports/physjs/hydraulics/HydraulicSolveOptions.md) (interface) — Convergence controls for the coupled hydraulic solve.
+- [`HydraulicState`](exports/physjs/hydraulics/HydraulicState.md) (interface) — Plain restart data. The optional third pressure belongs to the throttle hose.
+- [`ScenarioHydraulicMachine`](exports/physjs/hydraulics/ScenarioHydraulicMachine.md) (interface) — A machine bound to a named rotary joint in a scenario.
+- [`ScenarioHydraulicSolveOptions`](exports/physjs/hydraulics/ScenarioHydraulicSolveOptions.md) (interface) — *Unverified: no doc comment*
+- [`stepHydraulicActuator`](exports/physjs/hydraulics/stepHydraulicActuator.md) (function) — Backward Euler port flows at the given piston kinematics. Returns a fresh state. The caller can commit it with its mechanical step.
+- [`stepHydraulicNetwork`](exports/physjs/hydraulics/stepHydraulicNetwork.md) (function) — Simultaneous backward Euler step on a network of hydraulic cylinders at supplied piston kinematics. Cylinder and link flows use final pressures. linkInflows is positive INTO each chamber, piston first. The optional rail supplies every cylinder. Pass prescribed machine motions as the fifth argument. With no cylinders the rail itself must specify supply and tank. Retain rail.next with each results[i].next.
+- [`stepHydraulicWorld`](exports/physjs/hydraulics/stepHydraulicWorld.md) (function) — Advance cylinders, rotary machines and the rigid world together once. Neither a trial nor a failed solve consumes a pending load, event, target or fluid state. Retain results[i].next and, if present, rail.next for the next step. Input states are immutable. The optional machines array lists torque and terminal speed in input order. torqueResidual is measured in N m.
+- [`stepScenarioHydraulics`](exports/physjs/hydraulics/stepScenarioHydraulics.md) (function) — Advance a loaded world's named cylinders together. Supply one signed command per cylinder, including zero for valves commanded closed. For scenes with a shared supply pass its command in options.railCommand. The optional machines map reports by machine ID.
+
+## Instruments & Sensors
+
+- [`captureDepth`](exports/physjs/instruments-sensors/captureDepth.md) (function) — Ideal square pixels, centred principal point, top-left first.
+- [`createImu`](exports/physjs/instruments-sensors/createImu.md) (function) — Seed the finite difference at the current world time. Recreate after restoring a snapshot.
+- [`DepthFrame`](exports/physjs/instruments-sensors/DepthFrame.md) (interface) — Depth measurements for one image.
+- [`DepthOptions`](exports/physjs/instruments-sensors/DepthOptions.md) (interface) — Projection and range settings for a depth image.
+- [`Imu`](exports/physjs/instruments-sensors/Imu.md) (interface) — State of an inertial measurement unit.
+- [`ImuSample`](exports/physjs/instruments-sensors/ImuSample.md) (interface) — Inertial measurement for one sample.
+- [`InstrumentMount`](exports/physjs/instruments-sensors/InstrumentMount.md) (interface) — Pose of an instrument relative to its host.
+- [`instrumentPose`](exports/physjs/instruments-sensors/instrumentPose.md) (function) — Sensor pose in world coordinates, including the fixed mount transform.
+- [`LidarReturn`](exports/physjs/instruments-sensors/LidarReturn.md) (interface) — Measurement along a lidar ray.
+- [`RadarOptions`](exports/physjs/instruments-sensors/RadarOptions.md) (interface) — Radar sampling and detection settings.
+- [`RadarReturn`](exports/physjs/instruments-sensors/RadarReturn.md) (interface) — Radar measurement of a detected target.
+- [`readImu`](exports/physjs/instruments-sensors/readImu.md) (function) — Average COM and angular accelerations over the interval, using the current lever arm and spin.
+- [`ScanFrame`](exports/physjs/instruments-sensors/ScanFrame.md) (interface) — Measurements collected in one sensor scan.
+- [`scanLidar`](exports/physjs/instruments-sensors/scanLidar.md) (function) — Cast the lidar scan rays and collect their returns.
+- [`ScanOptions`](exports/physjs/instruments-sensors/ScanOptions.md) (interface) — Ray sampling settings for a scan.
+- [`scanRadar`](exports/physjs/instruments-sensors/scanRadar.md) (function) — Sample the scene for radar returns.
+- [`SensorNoise`](exports/physjs/instruments-sensors/SensorNoise.md) (interface) — Noise controls for a sensor reading.
+
+## Joints
+
+- [`addClutch`](exports/physjs/joints/addClutch.md) (function) — Connect two continuous-angle joints or brake one against ground.
+- [`addJoint`](exports/physjs/joints/addJoint.md) (function) — Adds a joint between two bodies and returns its handle.
+- [`addPlanetary`](exports/physjs/joints/addPlanetary.md) (function) — Connect live continuous-angle hinges or revolutes. Positions at assembly set the phase.
+- [`addShaftEngine`](exports/physjs/joints/addShaftEngine.md) (function) — Attach the crank and engine block to continuous-angle bearings.
+- [`addShaftGearbox`](exports/physjs/joints/addShaftGearbox.md) (function) — *Unverified: no doc comment*
+- [`addTorqueConverter`](exports/physjs/joints/addTorqueConverter.md) (function) — Attach a converter to existing continuous-angle bearings.
+- [`ClutchDescriptor`](exports/physjs/joints/ClutchDescriptor.md) (interface) — *Unverified: no doc comment*
+- [`ClutchSettings`](exports/physjs/joints/ClutchSettings.md) (type) — *Unverified: no doc comment*
+- [`ClutchState`](exports/physjs/joints/ClutchState.md) (interface) — *Unverified: no doc comment*
+- [`ClutchThermalOptions`](exports/physjs/joints/ClutchThermalOptions.md) (interface) — *Unverified: no doc comment*
+- [`ClutchThermalState`](exports/physjs/joints/ClutchThermalState.md) (interface) — *Unverified: no doc comment*
+- [`evaluateTorqueConverter`](exports/physjs/joints/evaluateTorqueConverter.md) (function) — Evaluate a converter map without attaching shafts, in pump, turbine, stator order.
+- [`getClutchState`](exports/physjs/joints/getClutchState.md) (function) — Read the current slip and signed reactions of both ports, including ground.
+- [`getJoint`](exports/physjs/joints/getJoint.md) (function) — The stored joint, or `undefined` for a handle that is not live.
+- [`getJointAxisCoordinate`](exports/physjs/joints/getJointAxisCoordinate.md) (function) — Current generic or spherical axis position and its time derivative.
+- [`getJointCoordinate`](exports/physjs/joints/getJointCoordinate.md) (function) — Instantaneous scalar position and speed. Hinges report radians, linear joints metres.
+- [`getJointReaction`](exports/physjs/joints/getJointReaction.md) (function) — Last step's mean force (N) and pure couple (N m) on B at its anchor, world frame.
+- [`getPlanetaryState`](exports/physjs/joints/getPlanetaryState.md) (function) — *Unverified: no doc comment*
+- [`getPogoState`](exports/physjs/joints/getPogoState.md) (function) — Current projected length (m), spring speed (m/s) and normal impulse (N s).
+- [`getShaftEngineState`](exports/physjs/joints/getShaftEngineState.md) (function) — *Unverified: no doc comment*
+- [`getShaftGearboxState`](exports/physjs/joints/getShaftGearboxState.md) (function) — *Unverified: no doc comment*
+- [`getSphericalAngles`](exports/physjs/joints/getSphericalAngles.md) (function) — Current swing angle and signed twist from the reference orientation, in radians.
+- [`getTorqueConverterState`](exports/physjs/joints/getTorqueConverterState.md) (function) — Read the current map and last applied reactions separately.
+- [`getTransmissionState`](exports/physjs/joints/getTransmissionState.md) (function) — Pitch geometry and signed surface speeds (m/s) along the common tangent. Returns undefined while there is no valid line of contact.
+- [`getUniversalJointState`](exports/physjs/joints/getUniversalJointState.md) (function) — Read the two journal axes and anchor positions in world space. Positive angular error means the angle between journals exceeds a right angle.
+- [`getWheelState`](exports/physjs/joints/getWheelState.md) (function) — Signed suspension travel (m), steering angle (rad) and relative axle speed (rad/s).
+- [`JointMimic`](exports/physjs/joints/JointMimic.md) (interface) — Signed affine relation between scalar coordinates. Defaults are k = 1 and b = 0.
+- [`JointSpring`](exports/physjs/joints/JointSpring.md) (type) — Spring parameters for a joint.
+- [`MotorDrive`](exports/physjs/joints/MotorDrive.md) (type) — Motor settings for a driven joint.
+- [`PlanetaryDescriptor`](exports/physjs/joints/PlanetaryDescriptor.md) (interface) — *Unverified: no doc comment*
+- [`PlanetaryMesh`](exports/physjs/joints/PlanetaryMesh.md) (interface) — Tooth law referred to the second wheel (last port).
+- [`PlanetaryMeshState`](exports/physjs/joints/PlanetaryMeshState.md) (interface) — *Unverified: no doc comment*
+- [`PlanetaryState`](exports/physjs/joints/PlanetaryState.md) (interface) — *Unverified: no doc comment*
+- [`removeClutch`](exports/physjs/joints/removeClutch.md) (function) — Remove the coupling and wake its shaft bodies.
+- [`removeJoint`](exports/physjs/joints/removeJoint.md) (function) — Removes a joint and wakes its bodies.
+- [`removePlanetary`](exports/physjs/joints/removePlanetary.md) (function) — *Unverified: no doc comment*
+- [`removeShaftEngine`](exports/physjs/joints/removeShaftEngine.md) (function) — *Unverified: no doc comment*
+- [`removeShaftGearbox`](exports/physjs/joints/removeShaftGearbox.md) (function) — *Unverified: no doc comment*
+- [`removeTorqueConverter`](exports/physjs/joints/removeTorqueConverter.md) (function) — Remove the converter and its reaction from all affected bearings.
+- [`setClutch`](exports/physjs/joints/setClutch.md) (function) — Set the capacity atomically. Re-engagement never imposes an angle target.
+- [`setJointAxisLimits`](exports/physjs/joints/setJointAxisLimits.md) (function) — Replace a pair of axis stops. Omit the limits to release the stops.
+- [`setJointAxisMotor`](exports/physjs/joints/setJointAxisMotor.md) (function) — Replace a single generic or spherical motor. Omit the command to disengage it.
+- [`setJointCollideConnected`](exports/physjs/joints/setJointCollideConnected.md) (function) — Allow or suppress contacts between the connected bodies. A different excluding joint can still block the pair. Wakes both bodies on a change.
+- [`setJointLimits`](exports/physjs/joints/setJointLimits.md) (function) — Change travel or angular bounds, or omit the limits to remove both stops.
+- [`setJointLockedAxes`](exports/physjs/joints/setJointLockedAxes.md) (function) — Change a generic joint's locked axes without changing its reference pose.
+- [`setJointMotor`](exports/physjs/joints/setJointMotor.md) (function) — Change a velocity motor, or omit both speed and maximum effort to turn it off.
+- [`setJointServo`](exports/physjs/joints/setJointServo.md) (function) — Replace an axis velocity drive with a force-limited position servo.
+- [`setJointSpring`](exports/physjs/joints/setJointSpring.md) (function) — Replace the axial or frame springs, preserving any independent velocity drive.
+- [`setMotorDrive`](exports/physjs/joints/setMotorDrive.md) (function) — Replace a motor joint's velocity commands independently of its springs.
+- [`setMoverDrive`](exports/physjs/joints/setMoverDrive.md) (function) — Replace the mover's centre velocity and independent per-axis force caps.
+- [`setPogoSpring`](exports/physjs/joints/setPogoSpring.md) (function) — Retune a pogo without discarding its internal velocity or impulse.
+- [`setShaftEngine`](exports/physjs/joints/setShaftEngine.md) (function) — Change controls for the next step without resetting the intake or firing latch.
+- [`setShaftGearbox`](exports/physjs/joints/setShaftGearbox.md) (function) — Queue the next sampled selection. A neutral request releases on the next solve.
+- [`setSphericalDrive`](exports/physjs/joints/setSphericalDrive.md) (function) — Replace both spherical drive commands. Omitted drives disengage.
+- [`setSphericalLimits`](exports/physjs/joints/setSphericalLimits.md) (function) — Replace the spherical swing and twist stops. Omitted limits disengage.
+- [`setWheelSteering`](exports/physjs/joints/setWheelSteering.md) (function) — Steer a 3D wheel around its suspension axis, optionally replacing the drive settings.
+- [`setWheelSteeringLimits`](exports/physjs/joints/setWheelSteeringLimits.md) (function) — Change 3D steering limits independently of suspension travel and axle speed.
+- [`setWheelSuspension`](exports/physjs/joints/setWheelSuspension.md) (function) — Set suspension frequency and damping ratio in place of absolute stiffness and damping.
+- [`ShaftEngineCommand`](exports/physjs/joints/ShaftEngineCommand.md) (type) — *Unverified: no doc comment*
+- [`ShaftEngineDescriptor`](exports/physjs/joints/ShaftEngineDescriptor.md) (interface) — *Unverified: no doc comment*
+- [`ShaftEngineGovernor`](exports/physjs/joints/ShaftEngineGovernor.md) (type) — *Unverified: no doc comment*
+- [`ShaftEngineState`](exports/physjs/joints/ShaftEngineState.md) (type) — *Unverified: no doc comment*
+- [`ShaftGearboxDescriptor`](exports/physjs/joints/ShaftGearboxDescriptor.md) (interface) — *Unverified: no doc comment*
+- [`ShaftGearboxState`](exports/physjs/joints/ShaftGearboxState.md) (type) — *Unverified: no doc comment*
+- [`ShaftGearSelector`](exports/physjs/joints/ShaftGearSelector.md) (type) — *Unverified: no doc comment*
+- [`SphericalDrive`](exports/physjs/joints/SphericalDrive.md) (type) — Target controls for a spherical joint.
+- [`SphericalLimits`](exports/physjs/joints/SphericalLimits.md) (type) — Bounds on spherical joint rotation.
+- [`SteeringDrive`](exports/physjs/joints/SteeringDrive.md) (type) — Controls for a steering joint.
+- [`TorqueConverterDescriptor`](exports/physjs/joints/TorqueConverterDescriptor.md) (interface) — *Unverified: no doc comment*
+- [`TorqueConverterFlow`](exports/physjs/joints/TorqueConverterFlow.md) (interface) — *Unverified: no doc comment*
+- [`TorqueConverterMap`](exports/physjs/joints/TorqueConverterMap.md) (interface) — *Unverified: no doc comment*
+- [`TorqueConverterState`](exports/physjs/joints/TorqueConverterState.md) (interface) — *Unverified: no doc comment*
+
+## Multibody
+
+- [`applyMultibodyImpulse`](exports/physjs/multibody/applyMultibodyImpulse.md) (function) — Apply a world-space impulse at a point and an optional angular impulse.
+- [`createMultibody`](exports/physjs/multibody/createMultibody.md) (function) — Compile a parent-before-child tree and copy all inputs.
+- [`createMultibodyScene`](exports/physjs/multibody/createMultibodyScene.md) (function) — Attach body-local collider lists to selected link COM frames in an existing world.
+- [`createMultibodySceneJoint`](exports/physjs/multibody/createMultibodySceneJoint.md) (function) — Connect multibody scene participants with a joint.
+- [`createMultibodyShaftNetwork`](exports/physjs/multibody/createMultibodyShaftNetwork.md) (function) — Bind the same named device descriptors used by scenarios to revolute links. Assembly fixes the tooth phases. Reuse the result on each shared step.
+- [`createUrdfMultibodyScene`](exports/physjs/multibody/createUrdfMultibodyScene.md) (function) — Use the URDF collision geometry in a fresh world without duplicating the joints.
+- [`forwardDynamics`](exports/physjs/multibody/forwardDynamics.md) (function) — Acceleration with loop reactions, excluding servo efforts and stop impulses.
+- [`forwardKinematics`](exports/physjs/multibody/forwardKinematics.md) (function) — Recursive spatial kinematics. Omitted joint accelerations default to zero.
+- [`inverseDynamics`](exports/physjs/multibody/inverseDynamics.md) (function) — Generalized forces and torques required for the specified joint accelerations.
+- [`inverseKinematics`](exports/physjs/multibody/inverseKinematics.md) (function) — Damped Gauss–Newton fit with simultaneous pose tasks and bound-constrained joint changes.
+- [`InverseKinematicsOptions`](exports/physjs/multibody/InverseKinematicsOptions.md) (interface) — Controls for the inverse kinematics iteration.
+- [`InverseKinematicsResult`](exports/physjs/multibody/InverseKinematicsResult.md) (interface) — Solution and status from inverse kinematics.
+- [`LoadedReduced`](exports/physjs/multibody/LoadedReduced.md) (interface) — *Unverified: no doc comment*
+- [`Multibody`](exports/physjs/multibody/Multibody.md) (interface) — Topology and dynamic state of a linked system.
+- [`MultibodyBase`](exports/physjs/multibody/MultibodyBase.md) (interface) — An optional unconstrained root. All velocities are world-frame vectors.
+- [`MultibodyCableGuide`](exports/physjs/multibody/MultibodyCableGuide.md) (type) — A fixed world point or a guide attached to a link at a local COM offset.
+- [`MultibodyCableState`](exports/physjs/multibody/MultibodyCableState.md) (interface) — Cable slack, span lengths and pulley geometry at the current pose.
+- [`MultibodyCheckpointOptions`](exports/physjs/multibody/MultibodyCheckpointOptions.md) (interface) — *Unverified: no doc comment*
+- [`MultibodyClosure`](exports/physjs/multibody/MultibodyClosure.md) (interface) — Compiled loop and the last step's world reaction on endpoint B.
+- [`multibodyClutchState`](exports/physjs/multibody/multibodyClutchState.md) (function) — Read port motion and reactions over the most recent accepted step.
+- [`MultibodyContact`](exports/physjs/multibody/MultibodyContact.md) (interface) — A positive normal impulse acts on B along contact.normal. The other side receives its opposite.
+- [`multibodyContactFeedback`](exports/physjs/multibody/multibodyContactFeedback.md) (function) — Optional postSolve hook. Feeds solved proxy reactions into the *next* multibody step.
+- [`MultibodyContinuousOptions`](exports/physjs/multibody/MultibodyContinuousOptions.md) (type) — All active, responding pairs involving a mapped link are swept.
+- [`MultibodyDescriptor`](exports/physjs/multibody/MultibodyDescriptor.md) (interface) — Description of a linked multibody system.
+- [`MultibodyDrive`](exports/physjs/multibody/MultibodyDrive.md) (interface) — Joint-space PD servo. Target and speed use radians or metres.
+- [`multibodyEnergy`](exports/physjs/multibody/multibodyEnergy.md) (function) — Kinetic, gravitational and optional planetary tooth energies in joules. Gravity uses the world origin.
+- [`MultibodyFrame`](exports/physjs/multibody/MultibodyFrame.md) (interface) — World-space motion of the principal frame at a link's centre of mass.
+- [`multibodyFromUrdf`](exports/physjs/multibody/multibodyFromUrdf.md) (function) — Build from the imported home pose, independent of the current state of the URDF world.
+- [`multibodyGeneralizedForce`](exports/physjs/multibody/multibodyGeneralizedForce.md) (function) — Transfer a world force at a point and an optional free couple to joint space.
+- [`multibodyJacobian`](exports/physjs/multibody/multibodyJacobian.md) (function) — Six by DOF matrix, world linear rows followed by angular rows, default point at COM.
+- [`MultibodyLink`](exports/physjs/multibody/MultibodyLink.md) (interface) — A principal-axis rigid body and its joint to an earlier link or the fixed base.
+- [`MultibodyLoop`](exports/physjs/multibody/MultibodyLoop.md) (interface) — A bilateral constraint between two link points or a link point and the world.
+- [`multibodyLoopState`](exports/physjs/multibody/multibodyLoopState.md) (function) — Read the closure state of the named loop.
+- [`MultibodyLoopState`](exports/physjs/multibody/MultibodyLoopState-interface-2.md) (interface) — Current measurements of a multibody loop closure.
+- [`multibodyMassMatrix`](exports/physjs/multibody/multibodyMassMatrix.md) (function) — Symmetric joint-space mass matrix H(q).
+- [`MultibodyMimic`](exports/physjs/multibody/MultibodyMimic.md) (interface) — Scalar coupling with optional backlash. A is the source link and B the follower. The one-element reaction arrays refer to the follower's coordinate.
+- [`multibodyMimicState`](exports/physjs/multibody/multibodyMimicState.md) (function) — Signed residuals and mean coupling efforts from the previous accepted step.
+- [`MultibodyNode`](exports/physjs/multibody/MultibodyNode.md) (interface) — Node in the multibody topology.
+- [`multibodyPlanetaryState`](exports/physjs/multibody/multibodyPlanetaryState.md) (function) — Read the current phase, shaft speeds and signed reactions in port order.
+- [`MultibodyScene`](exports/physjs/multibody/MultibodyScene.md) (interface) — Multibody model and its connection to the scene.
+- [`MultibodySceneContact`](exports/physjs/multibody/MultibodySceneContact.md) (interface) — Scene indices disambiguate repeated link IDs. Ordinary rigid bodies have no index.
+- [`MultibodySceneEntry`](exports/physjs/multibody/MultibodySceneEntry.md) (interface) — One participant in a shared world step. Inputs apply only to this mechanism.
+- [`MultibodySceneJoint`](exports/physjs/multibody/MultibodySceneJoint.md) (interface) — Reuse this handle on each shared step. Its endpoints are bound by model identity.
+- [`MultibodySceneJointDescriptor`](exports/physjs/multibody/MultibodySceneJointDescriptor.md) (interface) — Input description of a scene joint.
+- [`multibodySceneJointState`](exports/physjs/multibody/multibodySceneJointState.md) (function) — Read the state of a joint in the scene.
+- [`MultibodySceneJointState`](exports/physjs/multibody/MultibodySceneJointState-interface-2.md) (interface) — Measured state of a scene joint.
+- [`MultibodySceneOptions`](exports/physjs/multibody/MultibodySceneOptions.md) (interface) — Settings for a single multibody scene.
+- [`MultibodyScenesOptions`](exports/physjs/multibody/MultibodyScenesOptions.md) (interface) — Settings shared by a set of multibody scenes.
+- [`MultibodyShaftDevices`](exports/physjs/multibody/MultibodyShaftDevices.md) (type) — Named shaft devices shared by local models and multi-tree transmissions.
+- [`multibodyShaftEngineState`](exports/physjs/multibody/multibodyShaftEngineState.md) (function) — *Unverified: no doc comment*
+- [`multibodyShaftGearboxState`](exports/physjs/multibody/multibodyShaftGearboxState.md) (function) — *Unverified: no doc comment*
+- [`MultibodyShaftNetwork`](exports/physjs/multibody/MultibodyShaftNetwork.md) (interface) — *Unverified: no doc comment*
+- [`multibodyShaftNetworkState`](exports/physjs/multibody/multibodyShaftNetworkState.md) (function) — Device states, summed network reactions on each named link, and instantaneous mesh and bearing losses. Converter and clutch states report separately.
+- [`MultibodyShaftNetworkState`](exports/physjs/multibody/MultibodyShaftNetworkState-type-2.md) (type) — *Unverified: no doc comment*
+- [`MultibodySphericalDrive`](exports/physjs/multibody/MultibodySphericalDrive.md) (interface) — Quaternion PD drive with independent torque bounds along the parent axes.
+- [`MultibodyTarget`](exports/physjs/multibody/MultibodyTarget.md) (interface) — Target for the inverse kinematics solve.
+- [`multibodyTorqueConverterState`](exports/physjs/multibody/multibodyTorqueConverterState.md) (function) — Current fluid map and signed torques from the last accepted step.
+- [`restoreMultibodyScenes`](exports/physjs/multibody/restoreMultibodyScenes.md) (function) — Restore trusted bytes into matching preassembled objects. Rejects topology changes before updating the world, any mechanism or shared reactions.
+- [`ScenarioReduced`](exports/physjs/multibody/ScenarioReduced.md) (interface) — Named reduced mechanisms, their collision geometry and optional couplings.
+- [`ScenarioReducedStepOptions`](exports/physjs/multibody/ScenarioReducedStepOptions.md) (interface) — *Unverified: no doc comment*
+- [`setMultibodyClutch`](exports/physjs/multibody/setMultibodyClutch.md) (function) — Change clutch capacity for subsequent steps without changing shaft angles or rates.
+- [`setMultibodyDrive`](exports/physjs/multibody/setMultibodyDrive.md) (function) — Replace a joint's controller, or omit the drive to switch it off.
+- [`setMultibodySceneJointDrive`](exports/physjs/multibody/setMultibodySceneJointDrive.md) (function) — Replace a hinge or rail drive between steps. Omit to disconnect the actuator.
+- [`setMultibodyShaftClutch`](exports/physjs/multibody/setMultibodyShaftClutch.md) (function) — Change clutch limits or modulation between accepted steps.
+- [`setMultibodyShaftEngine`](exports/physjs/multibody/setMultibodyShaftEngine.md) (function) — *Unverified: no doc comment*
+- [`setMultibodyShaftGearbox`](exports/physjs/multibody/setMultibodyShaftGearbox.md) (function) — *Unverified: no doc comment*
+- [`setMultibodyShaftNetworkEngine`](exports/physjs/multibody/setMultibodyShaftNetworkEngine.md) (function) — *Unverified: no doc comment*
+- [`setMultibodyShaftNetworkGearbox`](exports/physjs/multibody/setMultibodyShaftNetworkGearbox.md) (function) — *Unverified: no doc comment*
+- [`setMultibodySphericalDrive`](exports/physjs/multibody/setMultibodySphericalDrive.md) (function) — Replace a spherical servo, or omit the last argument to disable it.
+- [`setMultibodyTargets`](exports/physjs/multibody/setMultibodyTargets.md) (function) — Queue the current COM poses for kinematic-position bodies on the next world step.
+- [`snapshotMultibodyScenes`](exports/physjs/multibody/snapshotMultibodyScenes.md) (function) — Store the complete rigid world with a coordinated reduced state. Pass all mechanisms in stable order and the same active joints and shaft network.
+- [`stepMultibody`](exports/physjs/multibody/stepMultibody.md) (function) — Advance by dt seconds with constant external generalized efforts. Updates state, mean motor efforts and total stop impulses only on a successful step.
+- [`stepMultibodyScene`](exports/physjs/multibody/stepMultibodyScene.md) (function) — Advance one mechanism and its rigid surroundings.
+- [`stepMultibodyScenes`](exports/physjs/multibody/stepMultibodyScenes.md) (function) — Advance all listed mechanisms and their common world once, atomically.
+- [`stepScenarioReduced`](exports/physjs/multibody/stepScenarioReduced.md) (function) — Advance all named mechanisms and their common world exactly once.
+
+## Navigation & Geomagnetics
+
+- [`enuToGeodetic`](exports/physjs/navigation-geomagnetics/enuToGeodetic.md) (function) — Convert metres along a fixed reference tangent plane to an ellipsoidal fix.
+- [`geodeticToEnu`](exports/physjs/navigation-geomagnetics/geodeticToEnu.md) (function) — East, north and up displacements in metres, measured in the reference tangent frame.
+- [`GeographicMagneticField`](exports/physjs/navigation-geomagnetics/GeographicMagneticField.md) (interface) — Magnetic field expressed in geographic coordinates.
+- [`geomagneticField`](exports/physjs/navigation-geomagnetics/geomagneticField.md) (function) — NED vector and field elements at a WGS84 ellipsoidal position.
+- [`GnssReference`](exports/physjs/navigation-geomagnetics/GnssReference.md) (interface) — WGS84 geodetic latitude and longitude in degrees. Height above the ellipsoid in metres.
+- [`GnssSample`](exports/physjs/navigation-geomagnetics/GnssSample.md) (interface) — Geodetic reading from the navigation sensor.
+- [`MagneticElements`](exports/physjs/navigation-geomagnetics/MagneticElements.md) (interface) — Directional and strength components of the magnetic field.
+- [`MagneticModel`](exports/physjs/navigation-geomagnetics/MagneticModel.md) (type) — Model inputs for a geomagnetic field calculation.
+- [`MagnetometerSample`](exports/physjs/navigation-geomagnetics/MagnetometerSample.md) (interface) — Magnetic field measurement at the sensor.
+- [`readGeomagneticField`](exports/physjs/navigation-geomagnetics/readGeomagneticField.md) (function) — Resolve the local magnetic field through ECEF into the fixed world and then the mount.
+- [`readGnss`](exports/physjs/navigation-geomagnetics/readGnss.md) (function) — Sample the antenna position and rigid point velocity. Optional ENU position error in metres.
+- [`readMagnetometer`](exports/physjs/navigation-geomagnetics/readMagnetometer.md) (function) — Resolve an imposed, uniform world magnetic field (tesla) in instrument axes.
+
+## Package Root
+
+- [`PACKAGE_NAME`](exports/physjs/package-root/PACKAGE_NAME.md) (const) — *Unverified: no doc comment*
+- [`VERSION`](exports/physjs/package-root/VERSION.md) (const) — *Unverified: no doc comment*
+
+## PID Control
+
+- [`applyPidCorrection`](exports/physjs/pid-control/applyPidCorrection.md) (function) — Sample once, accumulate error and add the correction to the current velocities.
+- [`createPidController`](exports/physjs/pid-control/createPidController.md) (function) — One controller per body. Its plain data can be checkpointed alongside the world.
+- [`PidAxis`](exports/physjs/pid-control/PidAxis.md) (type) — Axes available to the PID controller.
+- [`PidController`](exports/physjs/pid-control/PidController.md) (interface) — Controller state including accumulated errors.
+- [`pidCorrection`](exports/physjs/pid-control/pidCorrection.md) (function) — Sample once and accumulate error without changing the body.
+- [`PidGains`](exports/physjs/pid-control/PidGains.md) (interface) — Proportional, integral and derivative gains.
+- [`PidOptions`](exports/physjs/pid-control/PidOptions.md) (interface) — Configuration of the PID controller.
+- [`PidTarget`](exports/physjs/pid-control/PidTarget.md) (interface) — Desired state for feedback control.
+- [`resetPidIntegrals`](exports/physjs/pid-control/resetPidIntegrals.md) (function) — Clear accumulated integral errors.
+- [`setPidAxes`](exports/physjs/pid-control/setPidAxes.md) (function) — Select the axes that the controller drives.
+- [`setPidGains`](exports/physjs/pid-control/setPidGains.md) (function) — Replace gains and caps on the selected axes, preserving the integral.
+
+## Poses
+
+- [`FourTransform`](exports/physjs/poses/FourTransform.md) (interface) — Structural subset of fourJS scene.Transform. Use an identity parent and zero pivot.
+- [`packPoses`](exports/physjs/poses/packPoses.md) (function) — Two vec4s per instance in caller-supplied order. Never feed this lossy view back into dynamics.
+- [`PoseBuffer`](exports/physjs/poses/PoseBuffer.md) (type) — Storage for a sequence of poses.
+- [`PoseChannel`](exports/physjs/poses/PoseChannel.md) (interface) — Channel for exchanging pose samples.
+- [`receivePoses`](exports/physjs/poses/receivePoses.md) (function) — Reject malformed frames before exposing data to a renderer. Ignore late packets.
+- [`sendPoses`](exports/physjs/poses/sendPoses.md) (function) — One unordered, disposable WebRTC data-channel message per frame.
+- [`syncFourTransform`](exports/physjs/poses/syncFourTransform.md) (function) — Retain binary64 precision and trigger fourJS dirty hooks.
+- [`uploadWebGL`](exports/physjs/poses/uploadWebGL.md) (function) — The caller binds and allocates ARRAY_BUFFER before calling.
+- [`uploadWebGPU`](exports/physjs/poses/uploadWebGPU.md) (function) — The destination GPUBuffer needs COPY_DST and enough space for the whole view.
+
+## ROS 2
+
+- [`applyRos2RassorDriver`](exports/physjs/ros-2/applyRos2RassorDriver.md) (function) — Apply only the addressed speed settings. Untouched joints keep their previous targets.
+- [`applyRos2ViperDriver`](exports/physjs/ros-2/applyRos2ViperDriver.md) (function) — Apply once before each rigid step. URDF limits can reduce requested efforts and speeds.
+- [`createRos2Bridge`](exports/physjs/ros-2/createRos2Bridge.md) (function) — Attach before the first serverInfo frame. Use a dedicated application-owned socket. The caller is responsible for connection deadlines, closing the socket and reconnecting.
+- [`createRos2VelocityController`](exports/physjs/ros-2/createRos2VelocityController.md) (function) — Apply a ROS geometry_msgs/Twist to a kinematic body immediately before each rigid step.
+- [`encodeRos2Mcap`](exports/physjs/ros-2/encodeRos2Mcap.md) (function) — ROS 2 profile, uncompressed unchunked MCAP with inline schemas, no optional indexes or CRC.
+- [`readRos2ChangeState`](exports/physjs/ros-2/readRos2ChangeState.md) (function) — A negative ChangeState response is a valid result from the service.
+- [`readRos2DriverInputs`](exports/physjs/ros-2/readRos2DriverInputs.md) (function) — Read a Chrono vehicle command with its signed ROS stamp, in nanoseconds.
+- [`readRos2RassorDriver`](exports/physjs/ros-2/readRos2RassorDriver.md) (function) — *Unverified: no doc comment*
+- [`readRos2State`](exports/physjs/ros-2/readRos2State.md) (function) — Decode the lifecycle_msgs/State field of a GetState response.
+- [`readRos2Twist`](exports/physjs/ros-2/readRos2Twist.md) (function) — Decode an encapsulated ROS 2 Twist from an application-owned transport.
+- [`readRos2ViperControl`](exports/physjs/ros-2/readRos2ViperControl.md) (function) — *Unverified: no doc comment*
+- [`readRos2ViperDriver`](exports/physjs/ros-2/readRos2ViperDriver.md) (function) — *Unverified: no doc comment*
+- [`ROS2_BRIDGE_PROTOCOLS`](exports/physjs/ros-2/ROS2_BRIDGE_PROTOCOLS.md) (const) — Offer both names when constructing the WebSocket.
+- [`ros2ActuatorState`](exports/physjs/ros-2/ros2ActuatorState.md) (function) — ChROSActuatorStateHandler fields, in N, normalized spool, Pa, Pa and normalized command.
+- [`Ros2BodyAcceleration`](exports/physjs/ros-2/Ros2BodyAcceleration.md) (interface) — The two acceleration vectors at the centre of mass, in world axes.
+- [`ros2BodyState`](exports/physjs/ros-2/ros2BodyState.md) (function) — Chrono 10 ChROSBodyHandler conventions. Pose and linear quantities use world axes. Angular quantities use body axes. Acceleration includes gravity for a body in free fall.
+- [`Ros2BridgeOptions`](exports/physjs/ros-2/Ros2BridgeOptions.md) (interface) — *Unverified: no doc comment*
+- [`ros2ChangeState`](exports/physjs/ros-2/ros2ChangeState.md) (function) — lifecycle_msgs/srv/ChangeState request with an unsigned transition ID and optional label.
+- [`ros2Clock`](exports/physjs/ros-2/ros2Clock.md) (function) — Convert simulation time to a ROS 2 clock message.
+- [`ros2CraneState`](exports/physjs/ros-2/ros2CraneState.md) (function) — ChROSCraneStateHandler extension in metres and rate in m/s.
+- [`ros2Definition`](exports/physjs/ros-2/ros2Definition.md) (function) — ROS message definition with transitive field definitions for a self-contained MCAP schema.
+- [`Ros2Delivery`](exports/physjs/ros-2/Ros2Delivery.md) (interface) — A log timestamp is independent of any acquisition timestamp in the CDR payload.
+- [`ros2DepthImage`](exports/physjs/ros-2/ros2DepthImage.md) (function) — Depth in metres. Infinity in the source is encoded as a quiet NaN (REP 118).
+- [`ros2DriverInputs`](exports/physjs/ros-2/ros2DriverInputs.md) (function) — chrono_ros_interfaces/DriverInputs also permits an empty header frame ID.
+- [`Ros2DriverInputs`](exports/physjs/ros-2/Ros2DriverInputs-interface-2.md) (interface) — *Unverified: no doc comment*
+- [`ros2GetState`](exports/physjs/ros-2/ros2GetState.md) (function) — Jazzy lifecycle_msgs/srv/GetState request. ROS inserts one octet for an empty structure.
+- [`ros2Imu`](exports/physjs/ros-2/ros2Imu.md) (function) — Unavailable orientation is signalled by orientation_covariance[0] = -1.
+- [`Ros2JointSample`](exports/physjs/ros-2/Ros2JointSample.md) (interface) — Values of the joints at one sample time.
+- [`ros2JointState`](exports/physjs/ros-2/ros2JointState.md) (function) — Encode a set of joint readings for ROS 2.
+- [`ros2Lidar`](exports/physjs/ros-2/ros2Lidar.md) (function) — Encode a lidar scan as a ROS 2 message.
+- [`ros2MagneticField`](exports/physjs/ros-2/ros2MagneticField.md) (function) — Convert a magnetic field reading to a ROS 2 message.
+- [`Ros2Message`](exports/physjs/ros-2/Ros2Message.md) (interface) — ROS 2 message and its type information.
+- [`ros2NavSatFix`](exports/physjs/ros-2/ros2NavSatFix.md) (function) — WGS84 latitude and longitude in degrees, ellipsoid height in metres.
+- [`ros2Odometry`](exports/physjs/ros-2/ros2Odometry.md) (function) — Encode an odometry sample for ROS 2.
+- [`ros2Radar`](exports/physjs/ros-2/ros2Radar.md) (function) — Encode radar returns as a ROS 2 message.
+- [`ros2RassorDriver`](exports/physjs/ros-2/ros2RassorDriver.md) (function) — *Unverified: no doc comment*
+- [`Ros2RassorDriver`](exports/physjs/ros-2/Ros2RassorDriver-interface-2.md) (interface) — *Unverified: no doc comment*
+- [`Ros2RassorJoints`](exports/physjs/ros-2/Ros2RassorJoints.md) (interface) — Joint order is left front, right front, left rear, right rear. Drums and arms use front, rear.
+- [`Ros2Record`](exports/physjs/ros-2/Ros2Record.md) (interface) — ROS 2 message record for an MCAP stream.
+- [`Ros2RoverSpeed`](exports/physjs/ros-2/Ros2RoverSpeed.md) (interface) — *Unverified: no doc comment*
+- [`ros2RoverState`](exports/physjs/ros-2/ros2RoverState.md) (function) — The rover payload omits the header. It carries the same fields as the Chrono body.
+- [`ros2SensorRecord`](exports/physjs/ros-2/ros2SensorRecord.md) (function) — Preserve capture and delivery times even when the application drains packets in batches.
+- [`Ros2Service`](exports/physjs/ros-2/Ros2Service.md) (interface) — *Unverified: no doc comment*
+- [`Ros2Socket`](exports/physjs/ros-2/Ros2Socket.md) (interface) — The subset of WebSocket required by the bridge. No DOM types are required.
+- [`Ros2Topic`](exports/physjs/ros-2/Ros2Topic.md) (interface) — *Unverified: no doc comment*
+- [`Ros2Transform`](exports/physjs/ros-2/Ros2Transform.md) (interface) — Transform between ROS 2 frames.
+- [`ros2Transforms`](exports/physjs/ros-2/ros2Transforms.md) (function) — World-to-body poses, with each parent naming the PhysJS world frame.
+- [`ros2Twist`](exports/physjs/ros-2/ros2Twist.md) (function) — Convert motion data to a ROS 2 twist message.
+- [`Ros2Type`](exports/physjs/ros-2/Ros2Type.md) (type) — Supported ROS 2 message type.
+- [`ros2VehicleInput`](exports/physjs/ros-2/ros2VehicleInput.md) (function) — Chrono 10's ROS driver handler reads steering, throttle and braking. The application selects the gear.
+- [`Ros2VelocityOptions`](exports/physjs/ros-2/Ros2VelocityOptions.md) (interface) — *Unverified: no doc comment*
+- [`ros2ViperControl`](exports/physjs/ros-2/ros2ViperControl.md) (function) — *Unverified: no doc comment*
+- [`Ros2ViperControl`](exports/physjs/ros-2/Ros2ViperControl-interface-2.md) (interface) — *Unverified: no doc comment*
+- [`ros2ViperDriver`](exports/physjs/ros-2/ros2ViperDriver.md) (function) — *Unverified: no doc comment*
+- [`Ros2ViperDriver`](exports/physjs/ros-2/Ros2ViperDriver-interface-2.md) (interface) — *Unverified: no doc comment*
+- [`Ros2ViperJoints`](exports/physjs/ros-2/Ros2ViperJoints.md) (interface) — Positive wheel speeds are forward. Native Viper shaft speeds have the opposite sign.
+- [`ros2ViperState`](exports/physjs/ros-2/ros2ViperState.md) (function) — Apply one command to a copy of the prior settings. Omit bytes to hold the last command.
+- [`Ros2ViperState`](exports/physjs/ros-2/Ros2ViperState-interface-2.md) (interface) — *Unverified: no doc comment*
+- [`ros2ViperTorques`](exports/physjs/ros-2/ros2ViperTorques.md) (function) — Wheel torques in N m at the given forward speeds (rad/s).
+- [`streamRos2Mcap`](exports/physjs/ros-2/streamRos2Mcap.md) (function) — Stream a ROS 2 MCAP file with inline schemas. Consume to completion to write the footer.
+- [`validateRos2Topic`](exports/physjs/ros-2/validateRos2Topic.md) (function) — *Unverified: no doc comment*
+
+## Scenarios
+
+- [`applyScenarioHydraulic`](exports/physjs/scenarios/applyScenarioHydraulic.md) (function) — Queue one named actuator load and retain its pressure and spool state.
+- [`createScenario`](exports/physjs/scenarios/createScenario.md) (function) — Normalize typed vectors and keep an independent copy of the initial conditions.
+- [`getScenarioChain`](exports/physjs/scenarios/getScenarioChain.md) (function) — Resolve an instance-local chain ID, rejecting unknown or removed bindings.
+- [`getScenarioVoxelGrid`](exports/physjs/scenarios/getScenarioVoxelGrid.md) (function) — Resolve a named grid after cell, neighbor or material edits.
+- [`LoadedController`](exports/physjs/scenarios/LoadedController.md) (type) — Runtime state is separate from the initial document. Advance explicitly before stepping the world.
+- [`LoadedHydraulic`](exports/physjs/scenarios/LoadedHydraulic.md) (interface) — Actuator attachment and mutable hydraulic state in a loaded scene.
+- [`LoadedScenario`](exports/physjs/scenarios/LoadedScenario.md) (interface) — Runtime objects created from a scenario.
+- [`LoadedSoil`](exports/physjs/scenarios/LoadedSoil.md) (interface) — Soil instance restored from a scenario.
+- [`loadScenario`](exports/physjs/scenarios/loadScenario.md) (function) — Parse a single document and resolve its named references.
+- [`restoreScenario`](exports/physjs/scenarios/restoreScenario.md) (function) — Resume a trusted checkpoint into a fresh world and independent controller buffers.
+- [`Scenario`](exports/physjs/scenarios/Scenario.md) (interface) — Portable description of the simulation scene.
+- [`ScenarioAsset`](exports/physjs/scenarios/ScenarioAsset.md) (interface) — Reusable asset in a scenario description.
+- [`ScenarioChain`](exports/physjs/scenarios/ScenarioChain.md) (interface) — One named, one-sided planar chain in the asset's local coordinates.
+- [`ScenarioController`](exports/physjs/scenarios/ScenarioController.md) (type) — Controller configuration stored in a scenario.
+- [`ScenarioFormat`](exports/physjs/scenarios/ScenarioFormat.md) (type) — Supported serialization format for a scenario.
+- [`ScenarioHydraulic`](exports/physjs/scenarios/ScenarioHydraulic.md) (interface) — Named actuator with body references, settings and initial state.
+- [`ScenarioInstance`](exports/physjs/scenarios/ScenarioInstance.md) (interface) — Placement of an asset in a scenario.
+- [`ScenarioJoint`](exports/physjs/scenarios/ScenarioJoint.md) (interface) — Connection between scenario bodies.
+- [`ScenarioShellTire`](exports/physjs/scenarios/ScenarioShellTire.md) (interface) — A deformable tire attached to a named rim body.
+- [`ScenarioSoftSkin`](exports/physjs/scenarios/ScenarioSoftSkin.md) (interface) — Surface binding saved with a soft body.
+- [`ScenarioSoil`](exports/physjs/scenarios/ScenarioSoil.md) (interface) — Serialized soil configuration.
+- [`ScenarioSoilLoad`](exports/physjs/scenarios/ScenarioSoilLoad.md) (type) — Select instance-local pads or a body's complete evolving collider set.
+- [`ScenarioVoxelGrid`](exports/physjs/scenarios/ScenarioVoxelGrid.md) (interface) — A sparse editable grid in asset-local coordinates.
+- [`ScenarioVoxelLink`](exports/physjs/scenarios/ScenarioVoxelLink.md) (interface) — Join grids after their instance poses have been resolved.
+- [`serializeScenario`](exports/physjs/scenarios/serializeScenario.md) (function) — Encode validated initial conditions, including unused assets.
+- [`snapshotScenario`](exports/physjs/scenarios/snapshotScenario.md) (function) — Record the initial document, world and every named controller in one binary envelope. The initial document and named body and chain bindings must remain intact.
+
+## Soft Bodies
+
+- [`getScenarioSoftClusterMesh`](exports/physjs/soft-bodies/getScenarioSoftClusterMesh.md) (function) — Resolve a live mesh, including a disabled one. Removed slots are rejected.
+- [`ScenarioClusterPiece`](exports/physjs/soft-bodies/ScenarioClusterPiece.md) (interface) — *Unverified: no doc comment*
+- [`scenarioCollisionSkins`](exports/physjs/soft-bodies/scenarioCollisionSkins.md) (function) — Named skins selected for contact when no explicit skin list is supplied.
+- [`ScenarioSkinPiece`](exports/physjs/soft-bodies/ScenarioSkinPiece.md) (interface) — Names after a tear. The original ID follows the first surviving region.
+- [`ScenarioSoftBody`](exports/physjs/soft-bodies/ScenarioSoftBody.md) (interface) — Soft body definition in a scenario.
+- [`ScenarioSoftCluster`](exports/physjs/soft-bodies/ScenarioSoftCluster.md) (interface) — Particle selection and meshes for a named soft body cluster.
+- [`ScenarioSoftClusterJoint`](exports/physjs/soft-bodies/ScenarioSoftClusterJoint.md) (type) — One end is a particle selection. The second is either a rigid instance or a selection.
+- [`ScenarioSoftClusterMesh`](exports/physjs/soft-bodies/ScenarioSoftClusterMesh.md) (interface) — Named mesh definition within a scenario cluster.
+- [`ScenarioSoftMesh`](exports/physjs/soft-bodies/ScenarioSoftMesh.md) (type) — Serialized geometry of a soft mesh.
+- [`scenarioSoftOrigin`](exports/physjs/soft-bodies/scenarioSoftOrigin.md) (function) — The parent this name was split from, or null for an original body.
+- [`scenarioSoftPieces`](exports/physjs/soft-bodies/scenarioSoftPieces.md) (function) — All direct children of one body in creation order.
+- [`ScenarioSoftStepOptions`](exports/physjs/soft-bodies/ScenarioSoftStepOptions.md) (interface) — *Unverified: no doc comment*
+- [`ScenarioSoftStepReport`](exports/physjs/soft-bodies/ScenarioSoftStepReport.md) (interface) — All named bodies advance together. The report's indices use the order at entry.
+- [`separateScenarioSoftBody`](exports/physjs/soft-bodies/separateScenarioSoftBody.md) (function) — Assign names to every additional disconnected piece in descending mass order. The original name follows the heaviest piece.
+- [`stepScenarioSoftBodies`](exports/physjs/soft-bodies/stepScenarioSoftBodies.md) (function) — Step every named lattice and its joints. Promote separated material to independent owners after the solve, before returning to the caller.
+
+## Soil & Terramechanics
+
+- [`applySoil`](exports/physjs/soil-terramechanics/applySoil.md) (function) — Apply body-local footprints in one batch, immediately before the matching 3D world step.
+- [`BulldozingOptions`](exports/physjs/soil-terramechanics/BulldozingOptions.md) (interface) — Settings for the flow of displaced soil.
+- [`createSoil`](exports/physjs/soil-terramechanics/createSoil.md) (function) — Validate the inputs and initialize the soil grid.
+- [`PrescribedFootprint`](exports/physjs/soil-terramechanics/PrescribedFootprint.md) (interface) — Horizontal bottom surface with prescribed world center, velocity and angular velocity.
+- [`previewSoil`](exports/physjs/soil-terramechanics/previewSoil.md) (function) — Evaluate a hypothetical body-local batch without modifying the terrain or world.
+- [`previewSoilWheels`](exports/physjs/soil-terramechanics/previewSoilWheels.md) (function) — Evaluate one complete batch of rotating cylinder treads without advancing the grid.
+- [`Soil`](exports/physjs/soil-terramechanics/Soil.md) (interface) — Current state of the deformable terrain.
+- [`SoilColliderFootprint`](exports/physjs/soil-terramechanics/SoilColliderFootprint.md) (interface) — Use the exposed underside of a union of physical colliders for soil contact.
+- [`SoilContact`](exports/physjs/soil-terramechanics/SoilContact.md) (interface) — Interaction between a collider and the soil.
+- [`SoilContactShear`](exports/physjs/soil-terramechanics/SoilContactShear.md) (interface) — Alternate shear law over the specified fraction of the contact area.
+- [`SoilFootprint`](exports/physjs/soil-terramechanics/SoilFootprint.md) (interface) — Bottom surface in body coordinates. Velocity adds local tread motion to rigid motion.
+- [`soilHeight`](exports/physjs/soil-terramechanics/soilHeight.md) (function) — Return the height at a grid location or undefined outside the grid.
+- [`SoilLayer`](exports/physjs/soil-terramechanics/SoilLayer.md) (type) — A boundary in metres below the local reference elevation. The deeper material applies at the boundary and down to the next boundary.
+- [`SoilLoad`](exports/physjs/soil-terramechanics/SoilLoad.md) (type) — Load applied to the soil.
+- [`SoilMaterial`](exports/physjs/soil-terramechanics/SoilMaterial.md) (interface) — Properties of a vertical soil column.
+- [`soilMaterialIndex`](exports/physjs/soil-terramechanics/soilMaterialIndex.md) (function) — Palette index at a specified depth or the current deformed surface.
+- [`SoilOptions`](exports/physjs/soil-terramechanics/SoilOptions.md) (interface) — Soil grid and material settings.
+- [`soilPressure`](exports/physjs/soil-terramechanics/soilPressure.md) (function) — Pressure in Pa for one homogeneous material at total depth below the initial surface. Upward velocity unloads the soil.
+- [`soilPressureAt`](exports/physjs/soil-terramechanics/soilPressureAt.md) (function) — Pressure in Pa under a trial tool at column (x,z), using its layers and rut.
+- [`soilSample`](exports/physjs/soil-terramechanics/soilSample.md) (function) — Read the local soil state when the point lies inside the grid.
+- [`SoilSample`](exports/physjs/soil-terramechanics/SoilSample-interface-2.md) (interface) — Local measurement of the soil state.
+- [`soilUnloadedHeight`](exports/physjs/soil-terramechanics/soilUnloadedHeight.md) (function) — Rebounded elevation after elastic unloading, including permanent ruts and transported soil.
+- [`SoilWheel`](exports/physjs/soil-terramechanics/SoilWheel.md) (interface) — World-space cylinder with prescribed velocity and rotation.
+- [`stepSoil`](exports/physjs/soil-terramechanics/stepSoil.md) (function) — Advance one batch of prescribed rectangular footprints. Pass [] to unload the grid.
+- [`stepSoilWheels`](exports/physjs/soil-terramechanics/stepSoilWheels.md) (function) — Advance the terrain once for all rotating cylinder treads. An optional validator may reject the loads by throwing before the grid commits. It must leave the contacts and soil unchanged.
+- [`validateSoilLoads`](exports/physjs/soil-terramechanics/validateSoilLoads.md) (function) — Validate geometry and body bindings without sampling the grid.
+
+## Tensors
+
+- [`physlibLean`](exports/physjs/tensors/physlibLean.md) (function) — Specialize Physlib's conditional free-particle momentum theorem to a sampled axis.
+- [`uptMechanics`](exports/physjs/tensors/uptMechanics.md) (function) — Bind the current body to UPT classical mechanics scalar ASTs, in axis order then energy.
+- [`UptObservation`](exports/physjs/tensors/UptObservation.md) (interface) — SI bindings for UPT evaluateNumerical and the physical target including its prefactor.
+- [`uptRotation`](exports/physjs/tensors/uptRotation.md) (function) — Current spin and orbital observables about a fixed world origin, in SI units. The torque rows include the moment of one-step and persistent forces at the mass centre. Total torque also includes the torque accumulator. Gravity and solver impulses are excluded.
+- [`UptRotationObservation`](exports/physjs/tensors/UptRotationObservation.md) (interface) — Rotation measurement for the Universal Physics Tensor representation.
+
+## Tires
+
+- [`applyShellTire`](exports/physjs/tires/applyShellTire.md) (function) — Advance the carcass and queue its reactions before one world step of the same duration.
+- [`ChronoFialaModel`](exports/physjs/tires/ChronoFialaModel.md) (interface) — Steady-state ChFialaTire convention. Keep separate from the regularized 'fiala' law, which has a grip disk and dimensionless rolling resistance.
+- [`chronoFialaNormalForce`](exports/physjs/tires/chronoFialaNormalForce.md) (function) — Static vertical reaction in N. A carrier adds its tire damper separately.
+- [`createShellTire`](exports/physjs/tires/createShellTire.md) (function) — Build a tire initially moving with its rim. The body supplies the bearing and drive.
+- [`estimateTMsimpleTire`](exports/physjs/tires/estimateTMsimpleTire.md) (function) — Static estimate. Use radius and tire on the vehicle, and tireDamping (N s/m) on its physical suspension if present.
+- [`evaluateTire`](exports/physjs/tires/evaluateTire.md) (function) — Evaluate one prescribed wheel state, using an initially relaxed tread. Transient PAC02 requires stepPac02Tire with both histories and a timestep.
+- [`getShellTireState`](exports/physjs/tires/getShellTireState.md) (function) — Detached numeric checkpoint. Save the world separately or use snapshotScenario.
+- [`loadFialaTireJson`](exports/physjs/tires/loadFialaTireJson.md) (function) — Import a Chrono Vehicle FialaTire JSON file in SI units. Mass (kg) and principal inertia (kg m²) are tire-only, excluding the rim and carrier.
+- [`loadPac02Tir`](exports/physjs/tires/loadPac02Tir.md) (function) — Import a PAC2002 / MF_05 property file from text. Inspect ignored for unused section keys. Radius is metres and tireDamping N s/m.
+- [`Pac02Coefficient`](exports/physjs/tires/Pac02Coefficient.md) (type) — *Unverified: no doc comment*
+- [`Pac02Model`](exports/physjs/tires/Pac02Model.md) (interface) — *Unverified: no doc comment*
+- [`pac02NormalForce`](exports/physjs/tires/pac02NormalForce.md) (function) — Static PAC02 vertical force, including an optional bottoming curve.
+- [`pac02RelaxationLengths`](exports/physjs/tires/pac02RelaxationLengths.md) (function) — Native PAC02 length fits in metres. The supplied axle tilt is clipped to the fit limit in radians. Both lengths are zero off the ground.
+- [`Pac02TirOptions`](exports/physjs/tires/Pac02TirOptions.md) (interface) — *Unverified: no doc comment*
+- [`Pac89Model`](exports/physjs/tires/Pac89Model.md) (interface) — PAC89 uses kN, percent longitudinal slip and degrees inside its coefficient tables. Public tire inputs and results remain SI.
+- [`pac89NormalForce`](exports/physjs/tires/pac89NormalForce.md) (function) — Evaluate the static PAC89 vertical force at a given deflection in metres.
+- [`sampleTireEnvelope`](exports/physjs/tires/sampleTireEnvelope.md) (function) — Sample a 3D wheel's terrain envelope without applying forces or waking bodies. Sensors are always ignored. Optionally exclude the chassis and other geometry.
+- [`sampleTireFourPoint`](exports/physjs/tires/sampleTireFourPoint.md) (function) — Query the four-point disc model at a prescribed pose. Sensors and disabled geometry are excluded. No forces or wake-ups are applied.
+- [`sampleTireSinglePoint`](exports/physjs/tires/sampleTireSinglePoint.md) (function) — Resolve a single-point disc contact at a prescribed pose, without applying loads. Sensors and disabled colliders are excluded from both terrain samples.
+- [`sampleTireTread`](exports/physjs/tires/sampleTireTread.md) (function) — Sample all strips at a prescribed hub pose. The positive spin axis defines lateral offsets on both sides of the vehicle, including at nonzero camber.
+- [`setShellTireState`](exports/physjs/tires/setShellTireState.md) (function) — Restore all nodal positions, orientations and velocities atomically.
+- [`ShellSpindle`](exports/physjs/tires/ShellSpindle.md) (interface) — One dynamic spindle and its shell. Positive torque acts about the rim's local +X.
+- [`ShellSpindleOptions`](exports/physjs/tires/ShellSpindleOptions.md) (interface) — End-pose coupling controls. The shell and rigid solver keep their own tolerances.
+- [`ShellTire`](exports/physjs/tires/ShellTire.md) (interface) — *Unverified: no doc comment*
+- [`ShellTireContact`](exports/physjs/tires/ShellTireContact.md) (interface) — *Unverified: no doc comment*
+- [`ShellTireInput`](exports/physjs/tires/ShellTireInput.md) (interface) — *Unverified: no doc comment*
+- [`ShellTireOptions`](exports/physjs/tires/ShellTireOptions.md) (interface) — Isotropic toroidal shell in the rim frame. Local +X is the axle.
+- [`ShellTireState`](exports/physjs/tires/ShellTireState.md) (interface) — World positions (xyz), material rotations (wxyz) and speeds (xyz, angular xyz), in node order.
+- [`stepPac02Tire`](exports/physjs/tires/stepPac02Tire.md) (function) — One PAC02 exchange with longitudinal and lateral road-frame displacement memory in metres. For a transient tire, pass [0,0] as the fifth argument initially and nextSlip thereafter. Carry next as the independent bristle memory.
+- [`stepPac89Tire`](exports/physjs/tires/stepPac89Tire.md) (function) — One PAC89 step. Carry next as longitudinal and lateral road-frame displacements in metres, including during reverse and standstill.
+- [`stepShellTires`](exports/physjs/tires/stepShellTires.md) (function) — Advance all mounted shells and the rigid world by one coupled interval. Tread loads use the entering geometry and velocities. The end pose of each spindle includes the response of the shell, road, drive, joints and contacts. A failed trial or coupling iteration leaves the world and tires untouched.
+- [`stepTMeasyTire`](exports/physjs/tires/stepTMeasyTire.md) (function) — Prescribed TMeasy wheel. Carry next into the next call as longitudinal and lateral tread displacement, in metres. The input is never modified.
+- [`stepTMsimpleTire`](exports/physjs/tires/stepTMsimpleTire.md) (function) — One TMsimple tire update. Feed next back as the two tread displacements in metres.
+- [`TireEnvelopeContact`](exports/physjs/tires/TireEnvelopeContact.md) (interface) — *Unverified: no doc comment*
+- [`TireEnvelopeOptions`](exports/physjs/tires/TireEnvelopeOptions.md) (interface) — Prescribed disc in a world with +Y up.
+- [`TireForces`](exports/physjs/tires/TireForces.md) (interface) — Forces returned by the tire model.
+- [`TireFourPointContact`](exports/physjs/tires/TireFourPointContact.md) (interface) — *Unverified: no doc comment*
+- [`TireFourPointOptions`](exports/physjs/tires/TireFourPointOptions.md) (interface) — *Unverified: no doc comment*
+- [`TireFourPointSample`](exports/physjs/tires/TireFourPointSample.md) (interface) — One contributing projection. These are geometric samples, with no separate load.
+- [`TireInput`](exports/physjs/tires/TireInput.md) (interface) — Operating conditions for a tire evaluation.
+- [`TireModel`](exports/physjs/tires/TireModel.md) (type) — Model parameters for tire response.
+- [`TireSinglePointContact`](exports/physjs/tires/TireSinglePointContact.md) (interface) — *Unverified: no doc comment*
+- [`TireTreadOptions`](exports/physjs/tires/TireTreadOptions.md) (interface) — *Unverified: no doc comment*
+- [`TireTreadSample`](exports/physjs/tires/TireTreadSample.md) (interface) — One geometrically loaded strip. Other strips are absent from the result.
+- [`TMeasyCurve`](exports/physjs/tires/TMeasyCurve.md) (interface) — *Unverified: no doc comment*
+- [`TMeasyModel`](exports/physjs/tires/TMeasyModel.md) (interface) — TMeasy uses specified slip locations for peak and full sliding.
+- [`tmeasyNormalForce`](exports/physjs/tires/tmeasyNormalForce.md) (function) — Evaluate the TMeasy static vertical law in N, without suspension or damping.
+- [`TMsimpleCurve`](exports/physjs/tires/TMsimpleCurve.md) (interface) — Each pair is measured at nominal load and twice nominal load, respectively.
+- [`TMsimpleEstimateOptions`](exports/physjs/tires/TMsimpleEstimateOptions.md) (interface) — Estimate a TMsimple tire from its rated load and section dimensions.
+- [`TMsimpleModel`](exports/physjs/tires/TMsimpleModel.md) (interface) — TMsimple derives the peak location from the initial slope and sliding limit.
+- [`tmsimpleNormalForce`](exports/physjs/tires/tmsimpleNormalForce.md) (function) — Evaluate the TMsimple static vertical law in N at a given deflection in m.
+
+## Tracked Vehicles
+
+- [`applyArticulatedTrackSoil`](exports/physjs/tracked-vehicles/applyArticulatedTrackSoil.md) (function) — Queue the soil wrench on each actual shoe before step(). Submit all tracks on the same grid together, including any shoes detached by a broken pin.
+- [`applyTrackDrive`](exports/physjs/tracked-vehicles/applyTrackDrive.md) (function) — Queue torque for one world step and set held pack commands. Validate the whole command first.
+- [`applyTrackedVehicle`](exports/physjs/tracked-vehicles/applyTrackedVehicle.md) (function) — Advance the belts and add loads to the rigid world once before each matching step.
+- [`ArticulatedTrack`](exports/physjs/tracked-vehicles/ArticulatedTrack.md) (interface) — Bodies and connections of an articulated track.
+- [`ArticulatedTrackOptions`](exports/physjs/tracked-vehicles/ArticulatedTrackOptions.md) (interface) — One track, mounted in the chassis frame with +Y up and +Z forward.
+- [`ArticulatedTrackSoilReaction`](exports/physjs/tracked-vehicles/ArticulatedTrackSoilReaction.md) (interface) — Soil reaction on an articulated track.
+- [`ArticulatedTrackState`](exports/physjs/tracked-vehicles/ArticulatedTrackState.md) (interface) — Measured state of an articulated track.
+- [`createArticulatedTrack`](exports/physjs/tracked-vehicles/createArticulatedTrack.md) (function) — Construct a closed chain around the driven rear sprocket and free idler. Use setJointMotor(world, track.sprocket.axle, speed, torque) to drive or brake it.
+- [`createTrackDrive`](exports/physjs/tracked-vehicles/createTrackDrive.md) (function) — Build two belts, a freely rotating input and three friction packs atomically. The differential constrains twice the carrier speed to the sum of the axle speeds.
+- [`createTrackedVehicle`](exports/physjs/tracked-vehicles/createTrackedVehicle.md) (function) — Create two independent sprocket states and a detached suspension configuration.
+- [`DoublePinTrackOptions`](exports/physjs/tracked-vehicles/DoublePinTrackOptions.md) (interface) — Double-pin track with a spanning connector or two independent outboard links.
+- [`getArticulatedTrackState`](exports/physjs/tracked-vehicles/getArticulatedTrackState.md) (function) — Read the actual motion and pin reactions. No separate track stepping is needed.
+- [`getTrackArmState`](exports/physjs/tracked-vehicles/getTrackArmState.md) (function) — Inspect the suspended wheel carrier and its optional off-axis shock.
+- [`getTrackBogieState`](exports/physjs/tracked-vehicles/getTrackBogieState.md) (function) — Motion relative to the chassis and the previous pivot reaction on the beam in world axes.
+- [`getTrackDistanceIdlerState`](exports/physjs/tracked-vehicles/getTrackDistanceIdlerState.md) (function) — Read the geometry and world reactions of the prescribed idler linkage.
+- [`getTrackDriveState`](exports/physjs/tracked-vehicles/getTrackDriveState.md) (function) — Sample live shaft speeds and signed reactions from the last completed solve.
+- [`getTrackIdlerState`](exports/physjs/tracked-vehicles/getTrackIdlerState.md) (function) — Read the independent guide, wheel bearing and spring-damper loads.
+- [`getTrackSuspensionState`](exports/physjs/tracked-vehicles/getTrackSuspensionState.md) (function) — Read the suspension joint for a wheel in the world.
+- [`measureTrackDrive`](exports/physjs/tracked-vehicles/measureTrackDrive.md) (function) — Measure one drive from the postSolve records of an ordinary world step. Call once per drive after advancing a world which contains multiple vehicles.
+- [`RoutedTrackDriveOptions`](exports/physjs/tracked-vehicles/RoutedTrackDriveOptions.md) (interface) — Separate measured pin routes, roller stations and wheel mass properties for each belt. Track centre now locates the midpoint of the two sprocket centres.
+- [`RoutedTrackOptions`](exports/physjs/tracked-vehicles/RoutedTrackOptions.md) (type) — *Unverified: no doc comment*
+- [`setTrackArmPreload`](exports/physjs/tracked-vehicles/setTrackArmPreload.md) (function) — Change the torsion-bar preload without moving the carrier or changing its speed.
+- [`setTrackBogiePreload`](exports/physjs/tracked-vehicles/setTrackBogiePreload.md) (function) — Adjust the spring loads at the assembled pose without moving the pivot. Force acts downward (N), signed torque about chassis +X (N m).
+- [`setTrackIdlerDistance`](exports/physjs/tracked-vehicles/setTrackIdlerDistance.md) (function) — Begin a constant-rate motion from the actual separation, then hold the final length.
+- [`setTrackIdlerPreload`](exports/physjs/tracked-vehicles/setTrackIdlerPreload.md) (function) — Set the signed axial spring force at the assembled length, preserving the current motion.
+- [`setTrackPreload`](exports/physjs/tracked-vehicles/setTrackPreload.md) (function) — Set the outward spring force at zero travel (N), preserving the current pose and velocity.
+- [`stepTrackDrive`](exports/physjs/tracked-vehicles/stepTrackDrive.md) (function) — Queue torque, modulate brakes, load the drawbar and advance the whole world once. Commit the trial only after all contact telemetry has been collected.
+- [`TrackArm`](exports/physjs/tracked-vehicles/TrackArm.md) (interface) — *Unverified: no doc comment*
+- [`TrackArmOptions`](exports/physjs/tracked-vehicles/TrackArmOptions.md) (interface) — All offsets are from the assembled road wheel centre, in chassis axes.
+- [`TrackArmState`](exports/physjs/tracked-vehicles/TrackArmState.md) (interface) — *Unverified: no doc comment*
+- [`TrackBand`](exports/physjs/tracked-vehicles/TrackBand.md) (interface) — Web bodies follow each shoe in belt order, including the closing web.
+- [`TrackBandOptions`](exports/physjs/tracked-vehicles/TrackBandOptions.md) (interface) — Compliant belt between neighboring tread bodies, sharing their backing thickness.
+- [`TrackBogie`](exports/physjs/tracked-vehicles/TrackBogie.md) (interface) — Pivoting support for a pair of track wheels.
+- [`trackBogieHydraulicAttachment`](exports/physjs/tracked-vehicles/trackBogieHydraulicAttachment.md) (function) — Fit a vertical hydraulic strut to a sprung walking beam. The fixed pin is referenceLength metres above the unloaded pivot. The moving pin is at the beam pivot, so positive hydraulic stroke follows suspension extension.
+- [`TrackBogieOptions`](exports/physjs/tracked-vehicles/TrackBogieOptions.md) (interface) — A walking beam connects two consecutive road wheels to a shared chassis pivot.
+- [`TrackBogieState`](exports/physjs/tracked-vehicles/TrackBogieState.md) (interface) — Measured pivot motion and the last reaction on the beam.
+- [`TrackContact`](exports/physjs/tracked-vehicles/TrackContact.md) (interface) — Contact of a track with the terrain.
+- [`trackDifferential`](exports/physjs/tracked-vehicles/trackDifferential.md) (function) — Compute one analytical limited-slip split with no history or implied brake.
+- [`TrackDifferentialInput`](exports/physjs/tracked-vehicles/TrackDifferentialInput.md) (interface) — *Unverified: no doc comment*
+- [`TrackDifferentialTelemetry`](exports/physjs/tracked-vehicles/TrackDifferentialTelemetry.md) (interface) — *Unverified: no doc comment*
+- [`TrackDistanceIdler`](exports/physjs/tracked-vehicles/TrackDistanceIdler.md) (interface) — *Unverified: no doc comment*
+- [`TrackDistanceIdlerOptions`](exports/physjs/tracked-vehicles/TrackDistanceIdlerOptions.md) (interface) — All assembly offsets including the road arm eye refer to the original idler hub in chassis XYZ (m).
+- [`TrackDistanceIdlerState`](exports/physjs/tracked-vehicles/TrackDistanceIdlerState.md) (interface) — *Unverified: no doc comment*
+- [`TrackDrive`](exports/physjs/tracked-vehicles/TrackDrive.md) (interface) — Stable handles and IDs. The world owns all of the evolving state.
+- [`TrackDriveInput`](exports/physjs/tracked-vehicles/TrackDriveInput.md) (interface) — *Unverified: no doc comment*
+- [`TrackDrivelineOptions`](exports/physjs/tracked-vehicles/TrackDrivelineOptions.md) (interface) — *Unverified: no doc comment*
+- [`TrackDriveMotion`](exports/physjs/tracked-vehicles/TrackDriveMotion.md) (interface) — *Unverified: no doc comment*
+- [`TrackDriveOptions`](exports/physjs/tracked-vehicles/TrackDriveOptions.md) (interface) — *Unverified: no doc comment*
+- [`TrackDriveState`](exports/physjs/tracked-vehicles/TrackDriveState.md) (interface) — *Unverified: no doc comment*
+- [`TrackDriveStep`](exports/physjs/tracked-vehicles/TrackDriveStep.md) (interface) — *Unverified: no doc comment*
+- [`TrackedVehicle`](exports/physjs/tracked-vehicles/TrackedVehicle.md) (interface) — Vehicle with a track on each side.
+- [`TrackedVehicleInput`](exports/physjs/tracked-vehicles/TrackedVehicleInput.md) (interface) — Inputs for driving a tracked vehicle.
+- [`TrackedVehicleOptions`](exports/physjs/tracked-vehicles/TrackedVehicleOptions.md) (interface) — Two parallel tracks in chassis coordinates, +Y up and +Z forward.
+- [`TrackedVehicleTelemetry`](exports/physjs/tracked-vehicles/TrackedVehicleTelemetry.md) (interface) — Combined measurements for a tracked vehicle.
+- [`TrackGroundState`](exports/physjs/tracked-vehicles/TrackGroundState.md) (interface) — *Unverified: no doc comment*
+- [`TrackIdler`](exports/physjs/tracked-vehicles/TrackIdler.md) (interface) — *Unverified: no doc comment*
+- [`TrackIdlerOptions`](exports/physjs/tracked-vehicles/TrackIdlerOptions.md) (interface) — All offsets are from the idler wheel centre at assembly, in chassis axes (m).
+- [`TrackIdlerState`](exports/physjs/tracked-vehicles/TrackIdlerState.md) (interface) — *Unverified: no doc comment*
+- [`TrackPinBushingOptions`](exports/physjs/tracked-vehicles/TrackPinBushingOptions.md) (interface) — Spring and damper coefficients of each track hinge, excluding free pitch.
+- [`TrackPinPairState`](exports/physjs/tracked-vehicles/TrackPinPairState.md) (interface) — Resultant on the following link(s) at a pair of outboard pins.
+- [`TrackPinState`](exports/physjs/tracked-vehicles/TrackPinState.md) (interface) — State of a joint between track links.
+- [`TrackRoute`](exports/physjs/tracked-vehicles/TrackRoute.md) (interface) — Coordinates are [Y,Z] in metres from the sprocket centre in chassis axes.
+- [`TrackShoePose`](exports/physjs/tracked-vehicles/TrackShoePose.md) (interface) — Pose of an individual track shoe.
+- [`trackShoePoses`](exports/physjs/tracked-vehicles/trackShoePoses.md) (function) — Labelled shoe centres along two straight runs and two semicircular wraps.
+- [`TrackSide`](exports/physjs/tracked-vehicles/TrackSide.md) (type) — Side of a tracked vehicle.
+- [`TrackSprocketState`](exports/physjs/tracked-vehicles/TrackSprocketState.md) (interface) — *Unverified: no doc comment*
+- [`TrackState`](exports/physjs/tracked-vehicles/TrackState.md) (interface) — State of one track.
+- [`TrackSuspension`](exports/physjs/tracked-vehicles/TrackSuspension.md) (interface) — A guided axle with a linear spring, viscous damper and two travel stops.
+- [`TrackSuspensionState`](exports/physjs/tracked-vehicles/TrackSuspensionState.md) (interface) — Current suspension measurements for one track wheel.
+- [`TrackTelemetry`](exports/physjs/tracked-vehicles/TrackTelemetry.md) (interface) — Measurements from one track.
+- [`TrackWheel`](exports/physjs/tracked-vehicles/TrackWheel.md) (interface) — Wheel that guides the articulated track.
+
+## URDF
+
+- [`commandUrdfActuator`](exports/physjs/urdf/commandUrdfActuator.md) (function) — Command in actuator units. Returns the limited actuator effort, or speed for both speed and position requests. Omit the command to release the joint motor.
+- [`commandUrdfMotor`](exports/physjs/urdf/commandUrdfMotor.md) (function) — Sample a motor command before advancing the world. The position target is the desired coordinate at the end of dt. Speed persists until changed or disabled. Efforts accumulate for one step. Returns the limited speed or effort, or undefined when releasing a drive.
+- [`commandUrdfTransmission`](exports/physjs/urdf/commandUrdfTransmission.md) (function) — Submit one complete command in actuator role order. Report accepted actuator speeds or efforts. Omit the command to release both drives.
+- [`CoupledTransmission`](exports/physjs/urdf/CoupledTransmission.md) (interface) — Signed actuator and joint reductions in role order. Offsets use joint units.
+- [`coupledTransmissionSensors`](exports/physjs/urdf/coupledTransmissionSensors.md) (function) — ROS absolute encoders and torque sensors. Differential bypass swaps the absolute channels.
+- [`coupledTransmissionToActuators`](exports/physjs/urdf/coupledTransmissionToActuators.md) (function) — Transform from joint to actuator space, including back-driven motion and torque.
+- [`coupledTransmissionToJoints`](exports/physjs/urdf/coupledTransmissionToJoints.md) (function) — Transform from actuator to joint space. The default effort map preserves power.
+- [`getUrdfActuatorCoordinate`](exports/physjs/urdf/getUrdfActuatorCoordinate.md) (function) — Read the position and speed of the named actuator.
+- [`getUrdfTransmissionState`](exports/physjs/urdf/getUrdfTransmissionState.md) (function) — Live joint and actuator state. By default effort reads the last velocity motor reaction. Pass measured joint efforts for externally applied loads.
+- [`importUrdf`](exports/physjs/urdf/importUrdf.md) (function) — Import a single connected rigid-link tree, including any mimic offsets.
+- [`parseUrdfObj`](exports/physjs/urdf/parseUrdfObj.md) (function) — Read a triangulated Wavefront OBJ string. Ignore visual, UV and normal data.
+- [`parseUrdfStl`](exports/physjs/urdf/parseUrdfStl.md) (function) — Read one ASCII or binary STL mesh and weld exactly matching vertices. Binary detection uses the triangle count, even if the header begins with "solid".
+- [`TransmissionEffortConvention`](exports/physjs/urdf/TransmissionEffortConvention.md) (type) — ROS Control 0.20.0 uses a distinct effort convention for four-bar linkages.
+- [`TransmissionState`](exports/physjs/urdf/TransmissionState.md) (interface) — Position, speed and effort on one side of a transmission.
+- [`transmissionToActuator`](exports/physjs/urdf/transmissionToActuator.md) (function) — Convert joint position, speed and effort to actuator units.
+- [`transmissionToJoint`](exports/physjs/urdf/transmissionToJoint.md) (function) — Transform a measured or commanded position, speed and effort while preserving shaft power.
+- [`urdfCollisionBounds`](exports/physjs/urdf/urdfCollisionBounds.md) (function) — Union of current collider bounds on the robot or one physical body. Welded names select their owner. Empty geometry has no bounds.
+- [`UrdfContactMaterial`](exports/physjs/urdf/UrdfContactMaterial.md) (type) — Coefficients use PhysJS units. Supplied friction and restitution use minimum mixing.
+- [`UrdfCoupledTransmission`](exports/physjs/urdf/UrdfCoupledTransmission.md) (interface) — Two actuators and joints sorted by their XML roles.
+- [`urdfLinkPose`](exports/physjs/urdf/urdfLinkPose.md) (function) — Resolve the authored link frame from its current centre-of-mass pose.
+- [`UrdfMesh`](exports/physjs/urdf/UrdfMesh.md) (interface) — Vertex and face data for a mesh in a robot description.
+- [`UrdfMotorCommand`](exports/physjs/urdf/UrdfMotorCommand.md) (type) — Motor targets and effort limits for a robot joint.
+- [`UrdfNode`](exports/physjs/urdf/UrdfNode.md) (interface) — Node in the parsed robot description.
+- [`UrdfOptions`](exports/physjs/urdf/UrdfOptions.md) (interface) — Controls for loading a robot description.
+- [`UrdfPose`](exports/physjs/urdf/UrdfPose.md) (interface) — Position and orientation in the robot model.
+- [`UrdfRobot`](exports/physjs/urdf/UrdfRobot.md) (interface) — Robot assembled from a URDF description.
+- [`UrdfTransmission`](exports/physjs/urdf/UrdfTransmission.md) (interface) — Named mapping between an actuator and a robot joint.
+- [`UrdfTransmissionCommand`](exports/physjs/urdf/UrdfTransmissionCommand.md) (type) — Paired targets use actuator units. Motor caps are per joint. Open-loop effort commands can additionally bound each actuator.
+
+## Vehicles
+
+- [`advancePowertrain`](exports/physjs/vehicles/advancePowertrain.md) (function) — Advance a standalone transmission, for example at a tracked vehicle's carrier.
+- [`applyVehicle`](exports/physjs/vehicles/applyVehicle.md) (function) — Apply suspension, drive, steering and braking loads once before each fixed step. Supplying soil advances one four-wheel batch. Set mixedTerrain to include exposed road supports.
+- [`applyVehicleHandwheelLoad`](exports/physjs/vehicles/applyVehicleHandwheelLoad.md) (function) — Load the handwheel relative to the seat for one step. Positive pull (N) acts towards the driver and positive torque (N m) steers right.
+- [`AutomaticTransmissionOptions`](exports/physjs/vehicles/AutomaticTransmissionOptions.md) (interface) — *Unverified: no doc comment*
+- [`AxleHalfShafts`](exports/physjs/vehicles/AxleHalfShafts.md) (interface) — *Unverified: no doc comment*
+- [`ConicalGearState`](exports/physjs/vehicles/ConicalGearState.md) (interface) — End rates (rad/s) and mean reactions (N m) of a right-angle gear pair.
+- [`createMappedPowertrain`](exports/physjs/vehicles/createMappedPowertrain.md) (function) — Validate and detach maps and ratios. Initial gear is first, with no previous exchange.
+- [`createVehicle`](exports/physjs/vehicles/createVehicle.md) (function) — Validate and detach an authored driveline and suspension from its input data.
+- [`CVTPowertrainOptions`](exports/physjs/vehicles/CVTPowertrainOptions.md) (interface) — Compact creation options which omit the empty CVT shift schedule.
+- [`CVTRange`](exports/physjs/vehicles/CVTRange.md) (interface) — Vehicle-side speeds at the gearbox output before the final drive. The sole forward gear supplies the starting reduction.
+- [`CVTState`](exports/physjs/vehicles/CVTState.md) (interface) — Current unsigned variable ratio and speed before the final drive.
+- [`CVTTransmissionOptions`](exports/physjs/vehicles/CVTTransmissionOptions.md) (interface) — Compact CVT input. The created controller always exposes a shiftBands array.
+- [`CVTVehicleOptions`](exports/physjs/vehicles/CVTVehicleOptions.md) (interface) — Compact CVT input. Vehicle.options retains the standard automatic settings shape.
+- [`detachVehicleSuspension`](exports/physjs/vehicles/detachVehicleSuspension.md) (function) — Retire the controller's suspension bodies and their joints, keeping the chassis.
+- [`DifferentialLocks`](exports/physjs/vehicles/DifferentialLocks.md) (interface) — Commanded clutch capacity fractions. Omitted commands release the lock for this step.
+- [`DrivenAxleOptions`](exports/physjs/vehicles/DrivenAxleOptions.md) (interface) — One driven axle with an ideal final reduction and a symmetric differential.
+- [`getVehicleAntiRollState`](exports/physjs/vehicles/getVehicleAntiRollState.md) (function) — Read the installed axle bars once each, with world reactions and energy.
+- [`getVehicleState`](exports/physjs/vehicles/getVehicleState.md) (function) — Read the initialized vehicle state.
+- [`getVehicleSteeringState`](exports/physjs/vehicles/getVehicleSteeringState.md) (function) — Read physical wheel headings, tie-rod reactions and equivalent pinion torque.
+- [`getVehicleSuspensionState`](exports/physjs/vehicles/getVehicleSuspensionState.md) (function) — Read four suspension states in the same order as applyVehicle().
+- [`HalfShaftOptions`](exports/physjs/vehicles/HalfShaftOptions.md) (interface) — Transverse half-shaft from a differential side gear to the existing wheel.
+- [`MappedPowertrain`](exports/physjs/vehicles/MappedPowertrain.md) (interface) — Reusable controller. All evolving fields are contained in the serializable state.
+- [`MappedPowertrainOptions`](exports/physjs/vehicles/MappedPowertrainOptions.md) (interface) — Reduction ratios are input speed divided by output speed.
+- [`PowertrainInput`](exports/physjs/vehicles/PowertrainInput.md) (interface) — *Unverified: no doc comment*
+- [`PowertrainState`](exports/physjs/vehicles/PowertrainState.md) (interface) — *Unverified: no doc comment*
+- [`PowertrainTelemetry`](exports/physjs/vehicles/PowertrainTelemetry.md) (interface) — *Unverified: no doc comment*
+- [`previewPowertrain`](exports/physjs/vehicles/previewPowertrain.md) (function) — Preview one synchronization with no mutation, including any clutch impulse.
+- [`setPowertrainState`](exports/physjs/vehicles/setPowertrainState.md) (function) — Restore the entire controller without changing its configuration.
+- [`setVehicleEnabled`](exports/physjs/vehicles/setVehicleEnabled.md) (function) — Pause or resume the chassis and all attached suspension carriers together.
+- [`setVehicleState`](exports/physjs/vehicles/setVehicleState.md) (function) — Replace all four signed wheel speeds (rad/s) and accumulated angles (rad) atomically.
+- [`setVehicleSteering`](exports/physjs/vehicles/setVehicleSteering.md) (function) — Set the physical rack target without evaluating tyres. Positive steers towards +X.
+- [`setVehicleTelescopeLength`](exports/physjs/vehicles/setVehicleTelescopeLength.md) (function) — Set the rest length of the telescoping section (m). Held until changed.
+- [`ShaftDrivelineInput`](exports/physjs/vehicles/ShaftDrivelineInput.md) (interface) — *Unverified: no doc comment*
+- [`ShaftDrivelineOptions`](exports/physjs/vehicles/ShaftDrivelineOptions.md) (interface) — *Unverified: no doc comment*
+- [`ShaftDrivelineResult`](exports/physjs/vehicles/ShaftDrivelineResult.md) (interface) — *Unverified: no doc comment*
+- [`ShaftDrivelineStand`](exports/physjs/vehicles/ShaftDrivelineStand.md) (interface) — Driveline on a fixed or recoiling dynamometer. Positive shaft torque drives the vehicle forward.
+- [`ShaftDrivelineTelemetry`](exports/physjs/vehicles/ShaftDrivelineTelemetry.md) (interface) — *Unverified: no doc comment*
+- [`ShaftFlexOptions`](exports/physjs/vehicles/ShaftFlexOptions.md) (interface) — *Unverified: no doc comment*
+- [`ShaftFlexReaction`](exports/physjs/vehicles/ShaftFlexReaction.md) (interface) — *Unverified: no doc comment*
+- [`ShaftFlexState`](exports/physjs/vehicles/ShaftFlexState.md) (interface) — *Unverified: no doc comment*
+- [`ShaftFlexTelemetry`](exports/physjs/vehicles/ShaftFlexTelemetry.md) (interface) — *Unverified: no doc comment*
+- [`ShaftHousingReaction`](exports/physjs/vehicles/ShaftHousingReaction.md) (interface) — *Unverified: no doc comment*
+- [`ShaftTwist`](exports/physjs/vehicles/ShaftTwist.md) (interface) — Relative coordinates measured from the driven end toward the driving end.
+- [`stepShaftDriveline`](exports/physjs/vehicles/stepShaftDriveline.md) (function) — Advance the shaft stand without hidden history. Feed back wheelSpeeds and, for flexible sections, flexState. Clutches are phase independent.
+- [`Vehicle`](exports/physjs/vehicles/Vehicle.md) (interface) — Vehicle model and its current state.
+- [`VehicleAntiRollArm`](exports/physjs/vehicles/VehicleAntiRollArm.md) (interface) — *Unverified: no doc comment*
+- [`VehicleAntiRollArmState`](exports/physjs/vehicles/VehicleAntiRollArmState.md) (interface) — *Unverified: no doc comment*
+- [`VehicleAntiRollOptions`](exports/physjs/vehicles/VehicleAntiRollOptions.md) (interface) — Two coaxial cranks on chassis +X bearings, linked by a torsion spring.
+- [`VehicleAntiRollState`](exports/physjs/vehicles/VehicleAntiRollState.md) (interface) — *Unverified: no doc comment*
+- [`VehicleArm`](exports/physjs/vehicles/VehicleArm.md) (interface) — *Unverified: no doc comment*
+- [`VehicleArmOptions`](exports/physjs/vehicles/VehicleArmOptions.md) (interface) — Geometry in the chassis frame at the configured initial hub height.
+- [`VehicleArmState`](exports/physjs/vehicles/VehicleArmState.md) (interface) — *Unverified: no doc comment*
+- [`VehicleAxleLink`](exports/physjs/vehicles/VehicleAxleLink.md) (interface) — *Unverified: no doc comment*
+- [`VehicleAxleLinkOptions`](exports/physjs/vehicles/VehicleAxleLinkOptions.md) (interface) — *Unverified: no doc comment*
+- [`VehicleAxleLinkState`](exports/physjs/vehicles/VehicleAxleLinkState.md) (interface) — *Unverified: no doc comment*
+- [`VehicleAxles`](exports/physjs/vehicles/VehicleAxles.md) (interface) — *Unverified: no doc comment*
+- [`VehicleCardan`](exports/physjs/vehicles/VehicleCardan.md) (interface) — *Unverified: no doc comment*
+- [`VehicleCardanOptions`](exports/physjs/vehicles/VehicleCardanOptions.md) (interface) — *Unverified: no doc comment*
+- [`VehicleCardanState`](exports/physjs/vehicles/VehicleCardanState.md) (interface) — *Unverified: no doc comment*
+- [`VehicleColumnOptions`](exports/physjs/vehicles/VehicleColumnOptions.md) (interface) — *Unverified: no doc comment*
+- [`VehicleColumnState`](exports/physjs/vehicles/VehicleColumnState.md) (interface) — *Unverified: no doc comment*
+- [`VehicleInput`](exports/physjs/vehicles/VehicleInput.md) (interface) — Control inputs for the vehicle.
+- [`VehicleLeafAxle`](exports/physjs/vehicles/VehicleLeafAxle.md) (interface) — *Unverified: no doc comment*
+- [`VehicleLeafAxleOptions`](exports/physjs/vehicles/VehicleLeafAxleOptions.md) (interface) — Ideal leaf guidance with two axial spring-dampers.
+- [`VehicleLeafAxleState`](exports/physjs/vehicles/VehicleLeafAxleState.md) (interface) — *Unverified: no doc comment*
+- [`VehicleMacPherson`](exports/physjs/vehicles/VehicleMacPherson.md) (interface) — *Unverified: no doc comment*
+- [`VehicleMacPhersonOptions`](exports/physjs/vehicles/VehicleMacPhersonOptions.md) (interface) — All points are [outboard, up, forward] in metres from the assembled hub. Inertias are principal moments in initial chassis axes at the specified body centres.
+- [`VehicleMacPhersonState`](exports/physjs/vehicles/VehicleMacPhersonState.md) (interface) — *Unverified: no doc comment*
+- [`VehicleOptions`](exports/physjs/vehicles/VehicleOptions.md) (interface) — Four equal tyres on a rectangular footprint, local forward +Z and up +Y.
+- [`VehiclePitman`](exports/physjs/vehicles/VehiclePitman.md) (interface) — *Unverified: no doc comment*
+- [`VehiclePitmanOptions`](exports/physjs/vehicles/VehiclePitmanOptions.md) (interface) — *Unverified: no doc comment*
+- [`VehiclePitmanState`](exports/physjs/vehicles/VehiclePitmanState.md) (interface) — *Unverified: no doc comment*
+- [`VehicleShaftDrive`](exports/physjs/vehicles/VehicleShaftDrive.md) (interface) — Internal mechanism owned by a vehicle. Read and replace state via getVehicleState and setVehicleState.
+- [`VehicleShaftDriveOptions`](exports/physjs/vehicles/VehicleShaftDriveOptions.md) (interface) — Optional crank, turbine, stepped transmission and open differentials. All engine and transmission speeds below use rad/s. Vehicle torqueCurve still uses rpm.
+- [`VehicleShaftDriveState`](exports/physjs/vehicles/VehicleShaftDriveState.md) (interface) — Complete integration memory except the four wheel states, held by VehicleState.
+- [`VehicleShaftTelemetry`](exports/physjs/vehicles/VehicleShaftTelemetry.md) (interface) — End rates and mean torques during one accepted vehicle step.
+- [`VehicleShockOptions`](exports/physjs/vehicles/VehicleShockOptions.md) (interface) — Symmetric shock mounting at the initial suspension pose.
+- [`VehicleShockState`](exports/physjs/vehicles/VehicleShockState.md) (interface) — *Unverified: no doc comment*
+- [`VehicleSpinReaction`](exports/physjs/vehicles/VehicleSpinReaction.md) (interface) — One bearing's change of direction. Vectors are expressed in the world frame.
+- [`VehicleSpinTransport`](exports/physjs/vehicles/VehicleSpinTransport.md) (interface) — *Unverified: no doc comment*
+- [`VehicleState`](exports/physjs/vehicles/VehicleState.md) (interface) — A detached, JSON-serializable controller checkpoint. Save alongside the world snapshot.
+- [`VehicleSteeringColumn`](exports/physjs/vehicles/VehicleSteeringColumn.md) (interface) — *Unverified: no doc comment*
+- [`VehicleSteeringOptions`](exports/physjs/vehicles/VehicleSteeringOptions.md) (interface) — Front geometry measured in chassis axes at the initial suspension pose.
+- [`VehicleSteeringRack`](exports/physjs/vehicles/VehicleSteeringRack.md) (interface) — *Unverified: no doc comment*
+- [`VehicleSteeringRotor`](exports/physjs/vehicles/VehicleSteeringRotor.md) (interface) — *Unverified: no doc comment*
+- [`VehicleSteeringState`](exports/physjs/vehicles/VehicleSteeringState.md) (interface) — *Unverified: no doc comment*
+- [`VehicleStopState`](exports/physjs/vehicles/VehicleStopState.md) (interface) — *Unverified: no doc comment*
+- [`VehicleStrut`](exports/physjs/vehicles/VehicleStrut.md) (interface) — Live rigid-body and joint handles, owned by the world.
+- [`VehicleSuspensionOptions`](exports/physjs/vehicles/VehicleSuspensionOptions.md) (interface) — One sprung carrier per wheel. The chassis mass excludes carriers and any arms.
+- [`VehicleSuspensionState`](exports/physjs/vehicles/VehicleSuspensionState.md) (interface) — Geometry now and reaction on the carrier from the last rigid solve.
+- [`VehicleSuspensionStops`](exports/physjs/vehicles/VehicleSuspensionStops.md) (type) — Positive engagement lengths and [penetration, force] tables in metres and N.
+- [`VehicleTelemetry`](exports/physjs/vehicles/VehicleTelemetry.md) (interface) — Measurements from the vehicle simulation.
+- [`VehicleTelescope`](exports/physjs/vehicles/VehicleTelescope.md) (interface) — *Unverified: no doc comment*
+- [`VehicleTelescopeOptions`](exports/physjs/vehicles/VehicleTelescopeOptions.md) (interface) — *Unverified: no doc comment*
+- [`VehicleTelescopeState`](exports/physjs/vehicles/VehicleTelescopeState.md) (interface) — *Unverified: no doc comment*
+- [`VehicleThreeLinkAxle`](exports/physjs/vehicles/VehicleThreeLinkAxle.md) (interface) — *Unverified: no doc comment*
+- [`VehicleThreeLinkAxleOptions`](exports/physjs/vehicles/VehicleThreeLinkAxleOptions.md) (interface) — Rear solid axle located by three inertial links, with two sprung seats.
+- [`VehicleThreeLinkAxleState`](exports/physjs/vehicles/VehicleThreeLinkAxleState.md) (interface) — *Unverified: no doc comment*
+- [`VehicleTieRod`](exports/physjs/vehicles/VehicleTieRod.md) (interface) — *Unverified: no doc comment*
+- [`VehicleTieRodState`](exports/physjs/vehicles/VehicleTieRodState.md) (interface) — *Unverified: no doc comment*
+- [`VehicleTrailingArm`](exports/physjs/vehicles/VehicleTrailingArm.md) (interface) — *Unverified: no doc comment*
+- [`VehicleTrailingArmOptions`](exports/physjs/vehicles/VehicleTrailingArmOptions.md) (interface) — All points are offsets from the initial rear hub in metres, in [outboard, up, forward] order. Geometry is mirrored across the vehicle.
+- [`VehicleTrailingArmState`](exports/physjs/vehicles/VehicleTrailingArmState.md) (interface) — *Unverified: no doc comment*
+- [`VehicleTreadState`](exports/physjs/vehicles/VehicleTreadState.md) (interface) — Width-resolved wheel load. Strips absent from the array carry no load.
+- [`VehicleTreadStrip`](exports/physjs/vehicles/VehicleTreadStrip.md) (interface) — Wrench from one loaded strip. All forces and moments include its width fraction.
+- [`VehicleWheel`](exports/physjs/vehicles/VehicleWheel.md) (interface) — Wheel attached to a vehicle.
+- [`VehicleWishbone`](exports/physjs/vehicles/VehicleWishbone.md) (interface) — *Unverified: no doc comment*
+- [`VehicleWishboneOptions`](exports/physjs/vehicles/VehicleWishboneOptions.md) (interface) — *Unverified: no doc comment*
+- [`VehicleWishboneState`](exports/physjs/vehicles/VehicleWishboneState.md) (interface) — *Unverified: no doc comment*
+
+## WebAssembly
+
+- [`createWasmStepper`](exports/physjs/webassembly/createWasmStepper.md) (function) — Compiles the embedded AssemblyScript integrator once. Reuse the returned function like step(world, dt). Use step directly if the runtime blocks WASM.
+- [`WasmOptions`](exports/physjs/webassembly/WasmOptions.md) (interface) — Settings for the WebAssembly integration kernel.
+- [`WasmStepper`](exports/physjs/webassembly/WasmStepper.md) (type) — Stepper backed by a WebAssembly instance.
+
+## World
+
+- [`ActiveContact`](exports/physjs/world/ActiveContact.md) (interface) — Contact pair and solver data from the last detection pass.
+- [`addBody`](exports/physjs/world/addBody.md) (function) — Adds a body and returns its handle.
+- [`addChain`](exports/physjs/world/addChain.md) (function) — Attach a massless chain. Vertices are body-local and the right side is solid.
+- [`addCollider`](exports/physjs/world/addCollider.md) (function) — Attach one shape. A mass-bearing collider replaces explicit mass and inertia on a dynamic body.
+- [`addColliders`](exports/physjs/world/addColliders.md) (function) — Attach a set of shapes atomically. Its combined mass must keep the body's centre and principal axes.
+- [`addVoxelGrid`](exports/physjs/world/addVoxelGrid.md) (function) — Attach a sparse grid. Duplicate input cells count once. Ordinary compound mass constraints apply, including after changes to the occupied cells.
+- [`AttachedChainOptions`](exports/physjs/world/AttachedChainOptions.md) (interface) — Options for a chain attached to a body.
+- [`AxisLocks`](exports/physjs/world/AxisLocks.md) (interface) — Restrictions on body motion by axis.
+- [`bodyCount`](exports/physjs/world/bodyCount.md) (function) — Number of live bodies.
+- [`BodyMoveEvent`](exports/physjs/world/BodyMoveEvent.md) (interface) — Final pose and sleep transition of a body in a rigid step.
+- [`ChainMaterial`](exports/physjs/world/ChainMaterial.md) (type) — Material properties shared by chain segments.
+- [`ChainTopology`](exports/physjs/world/ChainTopology.md) (interface) — Connectivity of the segments in a chain.
+- [`checksum`](exports/physjs/world/checksum.md) (function) — 32-bit FNV-1a of the world's snapshot, as 8 hex digits. Equal worlds give equal checksums.
+- [`ColliderPoseEdit`](exports/physjs/world/ColliderPoseEdit.md) (interface) — *Unverified: no doc comment*
+- [`ColliderShapeEdit`](exports/physjs/world/ColliderShapeEdit.md) (type) — Replace geometry while retaining the handle, owner, material and interaction settings. Omit offset or rotation to keep that component of the current local pose. Set density to clear a mass override, including on multiple parts at once.
+- [`combineVoxelStates`](exports/physjs/world/combineVoxelStates.md) (function) — Join aligned disjoint chunks. Optional shift is the origin of B relative to A in integer cells. Physical edits propagate automatically in both directions.
+- [`ContinuousImpact`](exports/physjs/world/ContinuousImpact.md) (interface) — Contact manifold with the time of first contact in the interval.
+- [`ContinuousOptions`](exports/physjs/world/ContinuousOptions.md) (interface) — Controls for continuous collision detection.
+- [`createParallelStepper`](exports/physjs/world/createParallelStepper.md) (function) — Advance a private trial. Publish only once all worker results have been validated.
+- [`createWorld`](exports/physjs/world/createWorld.md) (function) — Creates an empty PhysJS simulation world, resolving dimensions, gravity, integrator, and solver settings against package defaults and MathTS standard gravity.
+- [`detachVoxelNeighbors`](exports/physjs/world/detachVoxelNeighbors.md) (function) — Repair external neighbors before the owner's collider and slot handles disappear.
+- [`drainEvents`](exports/physjs/world/drainEvents.md) (function) — Returns the events queued since the last call, oldest first, and clears the queue.
+- [`FieldGetter`](exports/physjs/world/FieldGetter.md) (interface) — Reads one body field, into `out` when given (allocation-free) or a new array.
+- [`FieldSetter`](exports/physjs/world/FieldSetter.md) (type) — Sets one body field after checking it against its `BODY_FIELDS` row, and wakes the body.
+- [`getAdditionalMass`](exports/physjs/world/getAdditionalMass.md) (function) — A detached copy, or zero when no mass was added.
+- [`getAngularVelocity`](exports/physjs/world/getAngularVelocity.md) (function) — World angular velocity, rad/s; `[omega]` about +z in a 2-D world.
+- [`getAxisLocks`](exports/physjs/world/getAxisLocks.md) (function) — Read a copy. Fully locked and fully free rotation use the boolean form.
+- [`getBodyChains`](exports/physjs/world/getBodyChains.md) (function) — List the chains attached to a body.
+- [`getBodyContacts`](exports/physjs/world/getBodyContacts.md) (function) — Non-sensor pairs accepted at the last detection pass. Removed and disabled shapes are omitted.
+- [`getBodyMassFrame`](exports/physjs/world/getBodyMassFrame.md) (function) — Pose of the solver's principal axes and mass centre in the original body frame.
+- [`getBodyOriginPose`](exports/physjs/world/getBodyOriginPose.md) (function) — World pose of the original body frame. getPosition and getRotation use the solver frame.
+- [`getBodySolverOptions`](exports/physjs/world/getBodySolverOptions.md) (function) — Return a copy. Bodies without overrides use group zero and the world's sweep count.
+- [`getBodyType`](exports/physjs/world/getBodyType.md) (function) — The body's type.
+- [`getBodyVoxelGrids`](exports/physjs/world/getBodyVoxelGrids.md) (function) — List the voxel grids attached to a body.
+- [`getChain`](exports/physjs/world/getChain.md) (function) — Returns an independent copy of the topology, or undefined for a stale handle.
+- [`getChainMaterial`](exports/physjs/world/getChainMaterial.md) (function) — Return the current numeric coefficients for one segment.
+- [`getChainSegments`](exports/physjs/world/getChainSegments.md) (function) — List the collider handles of a live chain.
+- [`getCollider`](exports/physjs/world/getCollider.md) (function) — The stored collider record, or `undefined` for a handle that is not live.
+- [`getColliderContacts`](exports/physjs/world/getColliderContacts.md) (function) — List active contacts for the specified live collider.
+- [`getColliderContactSkin`](exports/physjs/world/getColliderContactSkin.md) (function) — Read the physical stand-off in metres. A sensor retains its setting for later use.
+- [`getColliderPlacement`](exports/physjs/world/getColliderPlacement.md) (function) — Collider placement in the original body frame, suitable for a subsequent edit.
+- [`getColliderPose`](exports/physjs/world/getColliderPose.md) (function) — A detached world-space shape and transform for direct geometry queries.
+- [`getKinematicMotion`](exports/physjs/world/getKinematicMotion.md) (function) — Read the last accepted origin command's velocity. Ordinary solver velocities are reset at the endpoint so an uncommanded platform stays still.
+- [`getLinearVelocity`](exports/physjs/world/getLinearVelocity.md) (function) — World linear velocity, m/s; `[vx, vy]` in a 2-D world.
+- [`getMass`](exports/physjs/world/getMass.md) (function) — The body's mass, kg; `Infinity` on a body that is not dynamic.
+- [`getNextBodyOriginPose`](exports/physjs/world/getNextBodyOriginPose.md) (function) — Pending pose of the authored frame, or its current pose before a command.
+- [`getParentChain`](exports/physjs/world/getParentChain.md) (function) — Find the chain that owns a segment collider.
+- [`getParentVoxelGrid`](exports/physjs/world/getParentVoxelGrid.md) (function) — Find the voxel grid that owns a collider.
+- [`getPosition`](exports/physjs/world/getPosition.md) (function) — World position of the body, metres; `[x, y]` in a 2-D world.
+- [`getRotation`](exports/physjs/world/getRotation.md) (function) — Orientation: a unit quaternion `[w, x, y, z]`; `[angle]` about +z in a 2-D world.
+- [`getSensorOverlaps`](exports/physjs/world/getSensorOverlaps.md) (function) — Live visitors observed in the last sensor pass. This does not re-run the application filter.
+- [`getVoxel`](exports/physjs/world/getVoxel.md) (function) — Binary search on canonical integer coordinates.
+- [`getVoxelColliders`](exports/physjs/world/getVoxelColliders.md) (function) — List the colliders of a live voxel grid.
+- [`getVoxelGrid`](exports/physjs/world/getVoxelGrid.md) (function) — An independent copy of the sparse occupancy, packed handles and coupling links.
+- [`hasBody`](exports/physjs/world/hasBody.md) (function) — Whether `handle` names a live body of `world`.
+- [`hasChain`](exports/physjs/world/hasChain.md) (function) — Check whether a chain handle is live.
+- [`isBodyEnabled`](exports/physjs/world/isBodyEnabled.md) (function) — A sleeping body participates in collision detection. A disabled body does not.
+- [`KinematicOriginTarget`](exports/physjs/world/KinematicOriginTarget.md) (interface) — *Unverified: no doc comment*
+- [`linkVoxelSurfaces`](exports/physjs/world/linkVoxelSurfaces.md) (function) — Link disjoint chunks by the positive-area portion of their touching faces. Cell sizes, tangential offsets and local axes may differ.
+- [`MAX_BODIES`](exports/physjs/world/MAX_BODIES.md) (const) — Most body slots one world can hold.
+- [`ParallelOptions`](exports/physjs/world/ParallelOptions.md) (interface) — Scheduling controls for a parallel solve.
+- [`PhysicsJob`](exports/physjs/world/PhysicsJob.md) (type) — Work assigned to a parallel physics worker.
+- [`PhysicsResult`](exports/physjs/world/PhysicsResult.md) (type) — Result returned by a physics worker.
+- [`principalCompound`](exports/physjs/world/principalCompound.md) (function) — Fit a centre-of-mass frame to authored local transforms. Pass position and rotation to addBody, then attach colliders with addColliders. World is read only for dimensionality. Repeated principal moments have non-unique axes.
+- [`PrincipalCompound`](exports/physjs/world/PrincipalCompound-interface-2.md) (interface) — Body pose and shape descriptors in a common centre-of-mass, principal-axis frame.
+- [`querySensorOverlaps`](exports/physjs/world/querySensorOverlaps.md) (function) — Re-test a sensor at the current poses, after integration or a teleport. Supply the same filter as the step to reproduce application exclusions. Use includeJointExcluded to check sensors on joined bodies as in Box frame-end sampling.
+- [`realignVoxelStates`](exports/physjs/world/realignVoxelStates.md) (function) — Adopt the current relative shift for future occupancy edits and cached patches. An invalid alignment or overlap leaves both grids untouched.
+- [`removeBody`](exports/physjs/world/removeBody.md) (function) — Removes a body. Its handle, and every copy of it, becomes invalid.
+- [`removeChain`](exports/physjs/world/removeChain.md) (function) — Detach all segments without disturbing other chains or colliders.
+- [`removeCollider`](exports/physjs/world/removeCollider.md) (function) — Detach one collider.
+- [`removeColliders`](exports/physjs/world/removeColliders.md) (function) — Remove compound parts atomically, rejecting an unbalanced remainder.
+- [`removeVoxelGrid`](exports/physjs/world/removeVoxelGrid.md) (function) — Remove the grid and its associated collision geometry.
+- [`restore`](exports/physjs/world/restore.md) (function) — Puts `world` back into the state recorded by `snapshot`. Throws a `RangeError` for a snapshot of another format, body layout, dimension or integrator, or one that does not decode.
+- [`RigidStepReport`](exports/physjs/world/RigidStepReport.md) (interface) — Body motion and event data from one rigid step.
+- [`runPhysicsJob`](exports/physjs/world/runPhysicsJob.md) (function) — Worker entry point for both contact generation and constraint sweeps.
+- [`separateVoxelStates`](exports/physjs/world/separateVoxelStates.md) (function) — Expose faces at the shared boundary and stop synchronizing future changes.
+- [`setActiveCollisionTypes`](exports/physjs/world/setActiveCollisionTypes.md) (function) — Change the attached body pairs accepted by this collider. Pass undefined to clear its explicit mask. Existing touching pairs transition on the next step.
+- [`setActiveEvents`](exports/physjs/world/setActiveEvents.md) (function) — Replace the collision and force event subscriptions without waking a body or changing the current contacts. Pass undefined to restore defaults.
+- [`setActiveHooks`](exports/physjs/world/setActiveHooks.md) (function) — Change the pair filter subscriptions. A different decision can wake a resting contact.
+- [`setAdditionalMass`](exports/physjs/world/setAdditionalMass.md) (function) — Add to collider-derived mass. Zero clears the addition. A number preserves the radius of gyration. Full properties are in the authored body frame.
+- [`setAngularVelocity`](exports/physjs/world/setAngularVelocity.md) (function) — Sets the world angular velocity, rad/s. Must be zero on a body type that does not integrate.
+- [`setAxisLocks`](exports/physjs/world/setAxisLocks.md) (function) — Replace the body's world-axis locks, clearing omitted axes.
+- [`setBodyEnabled`](exports/physjs/world/setBodyEnabled.md) (function) — Pause or resume one rigid body without destroying its colliders, constraints or motion.
+- [`setBodyOriginPose`](exports/physjs/world/setBodyOriginPose.md) (function) — Move the original body frame as a unit, keeping both world velocities.
+- [`setBodySolverOptions`](exports/physjs/world/setBodySolverOptions.md) (function) — Update the supplied options on a dynamic body. Omitted options keep their current values.
+- [`setBodyType`](exports/physjs/world/setBodyType.md) (function) — Change the motion model. Returning to dynamic derives fresh mass from the current shapes.
+- [`setChainMaterial`](exports/physjs/world/setChainMaterial.md) (function) — Patch one segment, or the entire chain when the index is omitted.
+- [`setChainVertices`](exports/physjs/world/setChainVertices.md) (function) — Replace any number of vertices. Handles and collider settings follow segment indices. Extra segments inherit the final segment's settings.
+- [`setColliderContactSkin`](exports/physjs/world/setColliderContactSkin.md) (function) — Set the physical stand-off in metres without changing geometry or mass. Wake existing and newly supported bodies and retire only this collider's caches.
+- [`setColliderEnabled`](exports/physjs/world/setColliderEnabled.md) (function) — Temporarily exclude a collider from contacts and queries, retaining its mass.
+- [`setColliderEventThresholds`](exports/physjs/world/setColliderEventThresholds.md) (function) — Replace both thresholds without waking a body. ActiveEvents flags are unchanged.
+- [`setColliderMass`](exports/physjs/world/setColliderMass.md) (function) — Override a solid collider's mass. A number derives inertia from its geometry. An object supplies the local centroid and principal moments as well. Use setColliderShapes for simultaneous compound edits or setDensity to reset.
+- [`setColliderMaterial`](exports/physjs/world/setColliderMaterial.md) (function) — Change a single collider's material without recreating its handle.
+- [`setColliderPoses`](exports/physjs/world/setColliderPoses.md) (function) — Change collider poses together while retaining the current geometry. Each transform refers to the world before any mass frame changes.
+- [`setColliderShape`](exports/physjs/world/setColliderShape.md) (function) — Replace just the shape of a live collider, preserving its local pose.
+- [`setColliderShapes`](exports/physjs/world/setColliderShapes.md) (function) — Change multiple shapes atomically, validating the final balance of each affected body. Pair event history survives until the next step.
+- [`setCollisionGroups`](exports/physjs/world/setCollisionGroups.md) (function) — Update detection masks.
+- [`setDamping`](exports/physjs/world/setDamping.md) (function) — Set linear and angular damping for a body.
+- [`setDensity`](exports/physjs/world/setDensity.md) (function) — Recompute mass properties and reject edits that unbalance a compound.
+- [`setGravity`](exports/physjs/world/setGravity.md) (function) — Update world gravity and optionally wake bodies.
+- [`setGravityScale`](exports/physjs/world/setGravityScale.md) (function) — Set the gravity multiplier for a body.
+- [`setKinematicOriginTarget`](exports/physjs/world/setKinematicOriginTarget.md) (function) — Change either or both components of a prescribed pose in authored coordinates.
+- [`setKinematicTarget`](exports/physjs/world/setKinematicTarget.md) (function) — Move a position-driven kinematic body during the next step, transferring contact momentum.
+- [`setLinearVelocity`](exports/physjs/world/setLinearVelocity.md) (function) — Sets the world linear velocity, m/s. Must be zero on a body type that does not integrate.
+- [`setMassProperties`](exports/physjs/world/setMassProperties.md) (function) — Override collider-derived values until the next mass-bearing collider edit.
+- [`setMaterialRules`](exports/physjs/world/setMaterialRules.md) (function) — Replace per-coefficient mixing rules. An empty object restores catalog defaults.
+- [`setPosition`](exports/physjs/world/setPosition.md) (function) — Moves the body to a world position, metres.
+- [`setRotation`](exports/physjs/world/setRotation.md) (function) — Sets the orientation: a quaternion `[w, x, y, z]` (normalized), or `[angle]` in 2-D.
+- [`setSensor`](exports/physjs/world/setSensor.md) (function) — Switch between contact and sensor events at the next step.
+- [`setSolverGroups`](exports/physjs/world/setSolverGroups.md) (function) — Update impulse masks without changing contact detection.
+- [`setSurfaceVelocity`](exports/physjs/world/setSurfaceVelocity.md) (function) — Drive tangential friction without moving the collider's geometry.
+- [`setVoxel`](exports/physjs/world/setVoxel.md) (function) — Update a voxel and its collision representation.
+- [`setVoxelGridSettings`](exports/physjs/world/setVoxelGridSettings.md) (function) — Set shared material and filtering options for all current and future cells.
+- [`setVoxels`](exports/physjs/world/setVoxels.md) (function) — Apply an atomic batch, with the last edit for each cell taking precedence. Coupled neighbors update automatically before this function returns.
+- [`sleepBody`](exports/physjs/world/sleepBody.md) (function) — Put a body to sleep.
+- [`snapshot`](exports/physjs/world/snapshot.md) (function) — The whole world as bytes.
+- [`SNAPSHOT_FORMAT`](exports/physjs/world/SNAPSHOT_FORMAT.md) (const) — Snapshot format version; bump it when the encoding or the world shape changes.
+- [`SolverReport`](exports/physjs/world/SolverReport.md) (interface) — Measurements from the constraint solver.
+- [`SolverWorker`](exports/physjs/world/SolverWorker.md) (type) — A dedicated Worker or MessagePort using either web or Node messaging.
+- [`spliceChainVertices`](exports/physjs/world/spliceChainVertices.md) (function) — Splice a contiguous vertex range. A surviving start vertex keeps its outgoing segment handle. Replacements reuse deleted slots and insertions inherit the preceding segment's settings (the first segment's at index zero).
+- [`step`](exports/physjs/world/step.md) (function) — Advances the world by `dt` seconds:
+- [`stepContinuous`](exports/physjs/world/stepContinuous.md) (function) — Adaptive translational and rotational CCD with deterministic substeps. Each accepted substep counts in world.steps.
+- [`stepWithReports`](exports/physjs/world/stepWithReports.md) (function) — Run a rigid step and copy the frame's notifications. Pass a WASM or worker stepper as the third argument to collect the same information on other backends.
+- [`VoxelData`](exports/physjs/world/VoxelData.md) (type) — Rows and packed integers are grid indices. Packed floats are sample points relative to the grid origin, converted by flooring each coordinate / size.
+- [`VoxelEdit`](exports/physjs/world/VoxelEdit.md) (interface) — Change to one cell of a voxel grid.
+- [`VoxelOptions`](exports/physjs/world/VoxelOptions.md) (interface) — Settings for a grid of voxel colliders.
+- [`voxels`](exports/physjs/world/voxels.md) (function) — Produce plain solid descriptors for scenario assets or principalCompound. Use addVoxelGrid for editable occupancy and shared-face filtering.
+
+<!-- END GENERATED -->

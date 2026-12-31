@@ -1,0 +1,57 @@
+[PhysJS Reference](../../index.md) / [Box2D Compatibility](index.md) / BoxSurface
+
+# BoxSurface
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-material.ts:18`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/box-material.ts#L18)
+
+**Usage**
+
+```ts
+interface BoxSurface
+```
+
+Native material identifier and tangential motion of a Box surface.
+
+## Import
+
+```ts
+import type { BoxSurface } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface BoxSurface
+```
+
+## Public Members
+
+<a id="member-usermaterialid"></a>
+- `readonly userMaterialId: bigint` — Native unsigned 64-bit application identifier.
+<a id="member-tangentspeed"></a>
+- `readonly tangentSpeed?: number` — Box2D speed along the right perpendicular to the contact normal, m/s.
+<a id="member-tangentvelocity"></a>
+- `readonly tangentVelocity?: readonly number[]` — Box3D velocity in the compound child frame, or native body frame otherwise, m/s.
+<a id="member-materialindex"></a>
+- `readonly materialIndex?: number` — Slot in a Box3D mesh, height field or compound palette. Defaults to zero.
+<a id="member-compoundchild"></a>
+- `readonly compoundChild?: { readonly ordinal: number; readonly rotation: readonly number[]; }` — Compound hull or mesh ordinal and rotation relative to the native body frame.
+<a id="member-unusedslotzero"></a>
+- `readonly unusedSlotZero?: Readonly<NativeMaterial>` — Box3D palette entry retained on the first part when no part uses slot zero. It becomes active on replacement by a sphere or capsule.
+
+## See Also
+
+[`BoxMaterialEdit`](BoxMaterialEdit.md) · [`BoxMixCallback`](BoxMixCallback.md) · [`applyWind`](applyWind.md) · [`box3DContactHooks`](box3DContactHooks.md) · [`Box3DContactOptions`](Box3DContactOptions.md) · [`BoxBodyCastOptions`](BoxBodyCastOptions.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Box2D Compatibility category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/box-material.ts#L18`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/box-material.ts#L18)
+
+<!-- END GENERATED -->

@@ -1,0 +1,65 @@
+[PhysJS Reference](../../index.md) / [Continuum](index.md) / SparseSpatialBeamResponse
+
+# SparseSpatialBeamResponse
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:248`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/spatial-beam.ts#L248)
+
+**Usage**
+
+```ts
+interface SparseSpatialBeamResponse
+```
+
+Beam response with a sparse tangent matrix.
+
+## Import
+
+```ts
+import type { SparseSpatialBeamResponse } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface SparseSpatialBeamResponse
+```
+
+## Public Members
+
+<a id="member-tangent"></a>
+- `readonly tangent: CsrMatrix` — *Unverified: no doc comment*
+<a id="member-elements"></a>
+- `readonly elements: SpatialMemberResult[]` — *Unverified: no doc comment*
+<a id="member-internal"></a>
+- `readonly internal: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-elastic"></a>
+- `readonly elastic: number` — *Unverified: no doc comment*
+<a id="member-plastichistory"></a>
+- `readonly plasticHistory: Float64Array<ArrayBufferLike>` — Trial plastic state. Evaluation does not advance the beam.
+<a id="member-kinetic"></a>
+- `readonly kinetic: number` — *Unverified: no doc comment*
+<a id="member-hardening"></a>
+- `readonly hardening: number` — Recoverable hardening energy.
+<a id="member-dissipated"></a>
+- `readonly dissipated: number` — Irreversible increment and total plastic dissipation, in J.
+<a id="member-bushings"></a>
+- `readonly bushings?: SpatialBeamBushingResult[]` — Elastic bushing loads, excluding damping.
+<a id="member-dissipation"></a>
+- `readonly dissipation: number` — *Unverified: no doc comment*
+
+## See Also
+
+[`createSparseSpatialBeam`](createSparseSpatialBeam.md) · [`createSpatialBeam`](createSpatialBeam.md) · [`solveSparseSpatialBeam`](solveSparseSpatialBeam.md) · [`solveSpatialBeam`](solveSpatialBeam.md) · [`SparseSpatialBeam`](SparseSpatialBeam.md) · [`sparseSpatialBeamResponse`](sparseSpatialBeamResponse.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Continuum category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/continuum/spatial-beam.ts#L248`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/spatial-beam.ts#L248)
+
+<!-- END GENERATED -->

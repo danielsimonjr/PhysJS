@@ -1,0 +1,31 @@
+{
+  "definition": "Accumulates a world-frame force in newtons ([fx, fy] in 2-D or [fx, fy, fz] in 3-D) through a body's centre of mass for the next simulation step.",
+  "details": [
+    "Only dynamic bodies accelerate under applied forces; static and kinematic bodies have infinite mass properties.",
+    "Accumulated forces are cleared to zero after the next integration step.",
+    "Calling applyForce automatically wakes a sleeping body."
+  ],
+  "examples": [
+    {
+      "title": "Apply a Horizontal Force",
+      "description": "Add a 10 N force along +x to a dynamic 2-D body and inspect the force accumulator.",
+      "input": "import { addBody, applyForce, createWorld } from '@danielsimonjr/physjs';\n\nconst world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2, position: [0, 0] });\napplyForce(world, body, [10, 0]);\nArray.from(world.bodies.fields.force.slice(0, 2));",
+      "output": "[10, 0]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    {
+      "name": "applyTorque"
+    },
+    {
+      "name": "addBody"
+    },
+    {
+      "name": "createWorld"
+    },
+    {
+      "name": "BODY_TYPES"
+    }
+  ]
+}

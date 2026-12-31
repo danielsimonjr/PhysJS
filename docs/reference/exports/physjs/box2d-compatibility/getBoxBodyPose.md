@@ -1,0 +1,42 @@
+[PhysJS Reference](../../index.md) / [Box2D Compatibility](index.md) / getBoxBodyPose
+
+# getBoxBodyPose
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-mass.ts:141`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/box-mass.ts#L141)
+
+**Usage**
+
+```ts
+getBoxBodyPose(world, body, frames)
+```
+
+Recover the native Box body origin and rotation for a live or restored world. Supply bodyFrames for the final world, or bodyFrameHistory.get(index) for a replay frame.
+
+## Import
+
+```ts
+import { getBoxBodyPose } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+function getBoxBodyPose(world: World, body: BodyHandle, frames: ReadonlyMap<BodyHandle, BoxBodyFrame>): { position: number[]; rotation: any; }
+```
+
+## See Also
+
+[`BoxBodyFrame`](BoxBodyFrame.md) · [`applyWind`](applyWind.md) · [`box3DContactHooks`](box3DContactHooks.md) · [`Box3DContactOptions`](Box3DContactOptions.md) · [`BoxBodyCastOptions`](BoxBodyCastOptions.md) · [`BoxBodyEvent`](BoxBodyEvent.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Box2D Compatibility category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/box-mass.ts#L141`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/box-mass.ts#L141)
+
+<!-- END GENERATED -->

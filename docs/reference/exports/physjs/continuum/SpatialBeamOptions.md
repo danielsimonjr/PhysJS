@@ -1,0 +1,67 @@
+[PhysJS Reference](../../index.md) / [Continuum](index.md) / SpatialBeamOptions
+
+# SpatialBeamOptions
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:179`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/spatial-beam.ts#L179)
+
+**Usage**
+
+```ts
+interface SpatialBeamOptions
+```
+
+Geometry, loads and solver inputs for a spatial beam.
+
+## Import
+
+```ts
+import type { SpatialBeamOptions } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface SpatialBeamOptions
+```
+
+## Public Members
+
+<a id="member-rotaryrule"></a>
+- `readonly rotaryRule?: "world" | "chrono-10"` — Angular balance for centered lumped nodes. Defaults to world angular momentum. 'chrono-10' uses body spin and implicit gyroscopic torque.
+<a id="member-bushings"></a>
+- `readonly bushings?: readonly SpatialBeamBushing[]` — Optional six-axis springs and dampers connecting offset material frames.
+<a id="member-sliders"></a>
+- `readonly sliders?: readonly SpatialBeamSlider[]` — Frictionless sliding supports on spline members.
+<a id="member-faceties"></a>
+- `readonly faceTies?: readonly SpatialFaceTie[]` — Attach points at signed offsets from moving triangles.
+<a id="member-wrenches"></a>
+- `readonly wrenches?: readonly SpatialBeamWrench[]` — Point or line wrenches on Cosserat members.
+<a id="member-nodes"></a>
+- `readonly nodes: readonly SpatialBeamNode[]` — *Unverified: no doc comment*
+<a id="member-elements"></a>
+- `readonly elements: readonly SpatialBeamElement[]` — *Unverified: no doc comment*
+<a id="member-checkpoint"></a>
+- `readonly checkpoint?: SpatialBeamCheckpoint` — Optional state transfer from an identical reference model, dense or sparse.
+<a id="member-gravity"></a>
+- `readonly gravity?: readonly number[]` — *Unverified: no doc comment*
+<a id="member-masslumping"></a>
+- `readonly massLumping?: "linear" | "endpoint"` — Tapered mass and rotary inertia lumping. 'linear' integrates the linear shares of both nodes (default). 'endpoint' uses trapezoidal quadrature.
+<a id="member-damping"></a>
+- `readonly damping?: number` — Mass-proportional damping in 1/s.
+
+## See Also
+
+[`createSparseSpatialBeam`](createSparseSpatialBeam.md) · [`createSpatialBeam`](createSpatialBeam.md) · [`solveSparseSpatialBeam`](solveSparseSpatialBeam.md) · [`solveSpatialBeam`](solveSpatialBeam.md) · [`SparseSpatialBeam`](SparseSpatialBeam.md) · [`sparseSpatialBeamResponse`](sparseSpatialBeamResponse.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Continuum category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/continuum/spatial-beam.ts#L179`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/spatial-beam.ts#L179)
+
+<!-- END GENERATED -->

@@ -1,0 +1,167 @@
+[PhysJS Reference](../../index.md) / [Core Types](index.md) / JointDescriptor
+
+# JointDescriptor
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/main/core/src/types/joint.ts#L35)
+
+**Usage**
+
+```ts
+interface JointDescriptor
+```
+
+What `addJoint` takes.
+
+## Import
+
+```ts
+import type { JointDescriptor } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface JointDescriptor
+```
+
+## Public Members
+
+<a id="member-type"></a>
+- `readonly type: "fixed" | "distance" | "rope" | "spring" | "motor" | "mover" | "pogo" | "generic" | "hinge" | "universal" | "spherical" | "pulley" | "gear" | "filter" | "wheel" | "revolute" | "prismatic" | "cylind...` — Joint type: one of `JOINT_TYPES`.
+<a id="member-bodya"></a>
+- `readonly bodyA: BodyHandle` — First body.
+<a id="member-bodyb"></a>
+- `readonly bodyB: BodyHandle` — Second body.
+<a id="member-anchora"></a>
+- `readonly anchorA: NumericInput` — Anchor on body A, world frame, metres.
+<a id="member-anchorb"></a>
+- `readonly anchorB?: NumericInput` — Anchor on body B, world frame. Defaults to `anchorA`.
+<a id="member-collideconnected"></a>
+- `readonly collideConnected?: boolean` — Whether the two bodies still collide with each other. Defaults to false.
+<a id="member-lockedaxes"></a>
+- `readonly lockedAxes?: number` — Generic joint lock mask, the bitwise OR of JointAxesMask entries. Defaults to zero.
+<a id="member-axiscontrols"></a>
+- `readonly axisControls?: Readonly<Partial<Record<"LinX" | "LinY" | "LinZ" | "AngX" | "AngY" | "AngZ", JointAxisControl>>>` — Per-axis controls for generic joints or the angular axes of spherical joints.
+<a id="member-continuousaxis"></a>
+- `readonly continuousAxis?: "AngX" | "AngY" | "AngZ"` — Track turns on this generic or spherical angular coordinate. The other angular coordinates measure swing. Only AngZ is available in 2D.
+<a id="member-secondaryaxis"></a>
+- `readonly secondaryAxis?: NumericInput` — World Y of a spatial generic frame, or the required journal direction on B of a universal joint. Perpendicular to axis.
+<a id="member-ratio"></a>
+- `readonly ratio?: number` — External gear pitch radius A divided by pitch radius B.
+<a id="member-radiusa"></a>
+- `readonly radiusA?: number` — Pulley pitch radii in metres.
+<a id="member-radiusb"></a>
+- `readonly radiusB?: number` — *Unverified: no doc comment*
+<a id="member-axis"></a>
+- `readonly axis?: NumericInput` — World axis for generic (X), hinge, slider, wheel, pogo (default +y), spherical (default +z) or the first universal joint journal on A.
+<a id="member-axle"></a>
+- `readonly axle?: NumericInput` — Spin axis of a 3D wheel. Perpendicular to the suspension axis.
+<a id="member-linearvelocity"></a>
+- `readonly linearVelocity?: NumericInput` — World-frame velocity commands on a motor joint, m/s and rad/s.
+<a id="member-angularvelocity"></a>
+- `readonly angularVelocity?: NumericInput` — *Unverified: no doc comment*
+<a id="member-maxvelocityforce"></a>
+- `readonly maxVelocityForce?: NumericInput` — World x and y force caps (N) for a planar mover.
+<a id="member-normal"></a>
+- `readonly normal?: NumericInput` — Pogo contact normal in world coordinates and independent pulling and pushing caps (N).
+<a id="member-maxtensionforce"></a>
+- `readonly maxTensionForce?: number` — *Unverified: no doc comment*
+<a id="member-maxcompressionforce"></a>
+- `readonly maxCompressionForce?: number` — *Unverified: no doc comment*
+<a id="member-impulse"></a>
+- `readonly impulse?: number` — Initial pogo impulse (N s) and internal spring speed (m/s).
+<a id="member-velocity"></a>
+- `readonly velocity?: number` — *Unverified: no doc comment*
+<a id="member-targettranslation"></a>
+- `readonly targetTranslation?: number` — Spring target (m or rad) independent of the scalar motor.
+<a id="member-targetangle"></a>
+- `readonly targetAngle?: number` — *Unverified: no doc comment*
+<a id="member-lowerspringforce"></a>
+- `readonly lowerSpringForce?: number` — Signed distance spring force bounds (N), negative tension and positive compression.
+<a id="member-upperspringforce"></a>
+- `readonly upperSpringForce?: number` — *Unverified: no doc comment*
+<a id="member-linearhertz"></a>
+- `readonly linearHertz?: number` — Optional frame spring settings for fixed or vector motor joints.
+<a id="member-lineardampingratio"></a>
+- `readonly linearDampingRatio?: number` — *Unverified: no doc comment*
+<a id="member-angularhertz"></a>
+- `readonly angularHertz?: number` — *Unverified: no doc comment*
+<a id="member-angulardampingratio"></a>
+- `readonly angularDampingRatio?: number` — *Unverified: no doc comment*
+<a id="member-maxspringforce"></a>
+- `readonly maxSpringForce?: number` — Resultant caps on the motor joint's spring force (N) and torque (N m).
+<a id="member-maxspringtorque"></a>
+- `readonly maxSpringTorque?: number` — *Unverified: no doc comment*
+<a id="member-hertz"></a>
+- `readonly hertz?: number` — Spring frequency (Hz) and dimensionless damping ratio.
+<a id="member-dampingratio"></a>
+- `readonly dampingRatio?: number` — *Unverified: no doc comment*
+<a id="member-coneangle"></a>
+- `readonly coneAngle?: number` — Spherical swing cone half-angle and lower/upper twist limits in radians.
+<a id="member-twistlimits"></a>
+- `readonly twistLimits?: NumericInput` — *Unverified: no doc comment*
+<a id="member-targetrotation"></a>
+- `readonly targetRotation?: NumericInput` — Spherical spring offset [w,x,y,z] relative to the original pose in A's frame.
+<a id="member-motorvelocity"></a>
+- `readonly motorVelocity?: NumericInput` — Spherical motor's world angular velocity of B relative to A (rad/s).
+<a id="member-suspensionhertz"></a>
+- `readonly suspensionHertz?: number` — Alternative to wheel stiffness and damping, based on effective suspension mass.
+<a id="member-suspensiondampingratio"></a>
+- `readonly suspensionDampingRatio?: number` — *Unverified: no doc comment*
+<a id="member-steeringlimits"></a>
+- `readonly steeringLimits?: NumericInput` — Optional 3D wheel steering bounds (rad), spring frequency, damping ratio and cap (N m).
+<a id="member-steeringhertz"></a>
+- `readonly steeringHertz?: number` — *Unverified: no doc comment*
+<a id="member-steeringdampingratio"></a>
+- `readonly steeringDampingRatio?: number` — *Unverified: no doc comment*
+<a id="member-maxsteeringtorque"></a>
+- `readonly maxSteeringTorque?: number` — *Unverified: no doc comment*
+<a id="member-steeringangle"></a>
+- `readonly steeringAngle?: number` — Steering target in radians around the 3D suspension axis.
+<a id="member-maxtorque"></a>
+- `readonly maxTorque?: number` — Maximum alignment torque in N m for a parallel joint.
+<a id="member-motortarget"></a>
+- `readonly motorTarget?: number` — Servo target (metres or radians), stiffness and optional damping.
+<a id="member-motorstiffness"></a>
+- `readonly motorStiffness?: number` — A distance servo accepts zero stiffness together with positive damping.
+<a id="member-motordamping"></a>
+- `readonly motorDamping?: number` — *Unverified: no doc comment*
+<a id="member-stiffness"></a>
+- `readonly stiffness?: number` — Spring stiffness, N/m for spring, elastic rope or wheel and N m/rad for parallel.
+<a id="member-damping"></a>
+- `readonly damping?: number` — Spring damping, N s/m (spring or wheel). Defaults to 0.
+<a id="member-restlength"></a>
+- `readonly restLength?: number` — Spring or distance rest length in metres, or signed wheel offset along its axis.
+<a id="member-maxlength"></a>
+- `readonly maxLength?: number` — Rope length in metres. Defaults to the initial anchor separation.
+<a id="member-continuousangle"></a>
+- `readonly continuousAngle?: boolean` — Track complete turns on a hinge or revolute joint. Defaults to false.
+<a id="member-limits"></a>
+- `readonly limits?: NumericInput` — Lower and upper bounds, in metres for sliders and radians for hinges.
+<a id="member-motorspeed"></a>
+- `readonly motorSpeed?: number` — Speed of B relative to A. Linear drives use m/s, rotary and wheel drives use rad/s.
+<a id="member-maxmotorforce"></a>
+- `readonly maxMotorForce?: number` — Required with motorSpeed on prismatic, cylindrical and distance joints, N.
+<a id="member-maxmotortorque"></a>
+- `readonly maxMotorTorque?: number` — Required with motorSpeed on hinge, wheel and revolute joints, N m.
+<a id="member-breakforce"></a>
+- `readonly breakForce?: number` — Remove this joint after a step exceeding this reaction force, N.
+<a id="member-breaktorque"></a>
+- `readonly breakTorque?: number` — Remove this joint after a step exceeding this reaction couple, N m.
+
+## See Also
+
+[`JointAxisControl`](JointAxisControl.md) · [`JointAxisControls`](JointAxisControls.md) · [`JointAxisMotor`](JointAxisMotor.md) · [`JointHandle`](JointHandle.md) · [`JointRecord`](JointRecord.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Core Types category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`core/src/types/joint.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/main/core/src/types/joint.ts#L35)
+
+<!-- END GENERATED -->

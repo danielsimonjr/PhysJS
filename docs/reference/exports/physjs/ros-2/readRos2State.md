@@ -1,0 +1,42 @@
+[PhysJS Reference](../../index.md) / [ROS 2](index.md) / readRos2State
+
+# readRos2State
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/lifecycle.ts:29`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/ros2/lifecycle.ts#L29)
+
+**Usage**
+
+```ts
+readRos2State(data)
+```
+
+Decode the lifecycle_msgs/State field of a GetState response.
+
+## Import
+
+```ts
+import { readRos2State } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+function readRos2State(data: Uint8Array): { id: number; label: string; }
+```
+
+## See Also
+
+[`readRos2ChangeState`](readRos2ChangeState.md) · [`ros2ChangeState`](ros2ChangeState.md) · [`ros2GetState`](ros2GetState.md) · [`applyRos2RassorDriver`](applyRos2RassorDriver.md) · [`applyRos2ViperDriver`](applyRos2ViperDriver.md) · [`createRos2Bridge`](createRos2Bridge.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [ROS 2 category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/ros2/lifecycle.ts#L29`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/ros2/lifecycle.ts#L29)
+
+<!-- END GENERATED -->

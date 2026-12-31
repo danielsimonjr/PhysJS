@@ -1,0 +1,55 @@
+[PhysJS Reference](../../index.md) / [Continuum](index.md) / PlasticOptions
+
+# PlasticOptions
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/plastic.ts:61`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/plastic.ts#L61)
+
+**Usage**
+
+```ts
+interface PlasticOptions
+```
+
+Material and mesh inputs for a plasticity calculation.
+
+## Import
+
+```ts
+import type { PlasticOptions } from '@danielsimonjr/physjs';
+```
+
+## TypeScript Signatures
+
+```ts
+interface PlasticOptions
+```
+
+## Public Members
+
+<a id="member-nodes"></a>
+- `readonly nodes: readonly PlasticNode[]` — *Unverified: no doc comment*
+<a id="member-elements"></a>
+- `readonly elements: readonly ((TetraElement | QuadraticTetraElement | HexaElement | TrussElement) & PlasticMaterial)[]` — *Unverified: no doc comment*
+<a id="member-damping"></a>
+- `readonly damping?: number` — Mass-proportional damping coefficient in 1/s.
+<a id="member-massmodel"></a>
+- `readonly massModel?: "consistent" | "lumped"` — Consistent inertia is required with curvature and selected automatically in that case. Other meshes default to lumped inertia.
+<a id="member-gravity"></a>
+- `readonly gravity?: readonly number[]` — Body acceleration in m/s². Defaults to zero for load cases.
+
+## See Also
+
+[`createPlastic`](createPlastic.md) · [`createSparsePlastic`](createSparsePlastic.md) · [`HexaPlasticHistory`](HexaPlasticHistory.md) · [`HexaPlasticResponse`](HexaPlasticResponse.md) · [`Plastic`](Plastic.md) · [`PlasticElementResponse`](PlasticElementResponse.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [Continuum category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/continuum/plastic.ts#L61`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/plastic.ts#L61)
+
+<!-- END GENERATED -->

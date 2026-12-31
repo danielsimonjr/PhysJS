@@ -1,0 +1,27 @@
+{
+  "unverified": true,
+  "details": [
+    "Source currently has no JSDoc comment; retained as Unverified per documentation policy.",
+    "Verified from functions/src/continuum/wagner-frame.ts: rejects dense Wagner models with more than 256 nodes by throwing RangeError."
+  ],
+  "examples": [
+    {
+      "title": "Node Count Guard (Dense Model)",
+      "description": "Verified behavior from source: passing more than 256 nodes throws a RangeError.",
+      "input": "import { createWagnerFrame } from '@danielsimonjr/physjs';\n\ncreateWagnerFrame({ nodes: Array.from({ length: 257 }, () => ({ position: [0, 0, 0] })), elements: [] } as any);",
+      "output": "RangeError: Expected at most 256 nodes in a dense Wagner model",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    {
+      "name": "createSparseWagnerFrame"
+    },
+    {
+      "name": "setWagnerFrameLoads"
+    },
+    {
+      "name": "solveSparseWagnerFrame"
+    }
+  ]
+}

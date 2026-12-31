@@ -122,7 +122,9 @@ The [drive regression](../../functions/tests/ros2-drive.test.ts) replays four [J
 
 On the same stack, a fresh rclpy LifecycleNode accepted six transitions. The client made concurrent pairs of GetState calls before the first change and after each change. All 14 reads and six writes matched rclpy serialization. The test advanced two rigid worlds only when the node reported state 3. TypeScript and WASM both traveled 0.02 m in two steps at 1 m/s.
 
-The bridge supplies a service client. Hosting services, actions, parameter discovery, graph queries and direct DDS access remain outside its scope.
+### Hosting services
+
+Use `createRos2ServiceHost(socket, options)` on an application-owned Foxglove WebSocket v1 server socket to advertise CDR ROS 2 services (`advertiseServices`), dispatch concurrent `ServiceCallRequest` frames (opcode 2) to sync or async handlers, and reply with `ServiceCallResponse` (opcode 3) or `serviceCallFailure`. Dynamic `advertiseService` and `unadvertiseService` update live clients and drop late responses for retired services. Standard server and client XCDR1 codecs are provided for `std_srvs/srv/Empty`, `std_srvs/srv/Trigger`, `std_srvs/srv/SetBool`, `lifecycle_msgs/srv/GetState` (`ros2StateResponse`), and `lifecycle_msgs/srv/ChangeState` (`readRos2ChangeStateRequest`, `ros2ChangeStateResponse`). Actions, parameter discovery, graph queries and direct DDS access remain outside scope.
 
 ## Recording and transport
 

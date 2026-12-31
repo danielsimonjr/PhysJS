@@ -16,6 +16,7 @@ import { aabbOverlap, colliderAabb, poseAabb } from './broadphase';
 import { makePose } from './pose';
 import { castMotion } from './rigid-sweep';
 import { halfSpaceBounds, isHalfSpace } from './half-space';
+import { moverSlop } from './planes';
 import { kernelOf } from './shape-kernels';
 import { validateShape } from './shapes';
 import { normalizeRay } from './local-ray';
@@ -47,6 +48,7 @@ export interface QueryIndex {
   visitAabb: Indexed<typeof queries.visitAabb>;
   visitOverlaps: Indexed<typeof queries.visitOverlaps>;
   collideMover: Indexed<typeof queries.collideMover>;
+  castMover: Indexed<typeof queries.castMover>;
   shapeCast: Indexed<typeof queries.shapeCast>;
   shapeCastAll: Indexed<typeof queries.shapeCastAll>;
   visitShapeHits: Indexed<typeof queries.visitShapeHits>;
@@ -310,6 +312,13 @@ export function queryCapture(world: World) {
     collideMover(shape, origin, options = {}) {
       const box = bounds(data.scene, shape, origin, options.rotation, COLLISION_DEFAULTS.tolerance);
       return queries.collideMover(around(box), shape, origin, options);
+    },
+    castMover(shape, origin, translation, options = {}) {
+      const { box } = castMotion(data.scene, shape, origin, translation, {
+        ...options,
+        linearSlop: options.linearSlop ?? moverSlop,
+      });
+      return queries.castMover(around(box), shape, origin, translation, options);
     },
     shapeCast(shape, origin, displacement, options = {}) {
       const { box } = castMotion(data.scene, shape, origin, displacement, options);

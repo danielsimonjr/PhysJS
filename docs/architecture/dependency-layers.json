@@ -7001,7 +7001,8 @@
           {
             "file": "./collision/broadphase",
             "imports": [
-              "colliderAabb"
+              "colliderAabb",
+              "resetBroadphaseTree"
             ],
             "reExport": true
           },
@@ -7471,6 +7472,8 @@
               "setGravity",
               "setDamping",
               "setGravityScale",
+              "getWorldSolverOptions",
+              "setWorldSolverOptions",
               "AxisLocks"
             ],
             "reExport": true
@@ -8278,6 +8281,7 @@
           "PACKAGE_NAME",
           "VERSION",
           "colliderAabb",
+          "resetBroadphaseTree",
           "findContacts",
           "ContactOptions",
           "createContactSimplexCache",
@@ -8447,6 +8451,8 @@
           "setGravity",
           "setDamping",
           "setGravityScale",
+          "getWorldSolverOptions",
+          "setWorldSolverOptions",
           "AxisLocks",
           "setColliderShape",
           "getColliderPose",
@@ -8692,6 +8698,7 @@
           "WorldOptions",
           "* from ./collision/dynamic-tree",
           "colliderAabb",
+          "resetBroadphaseTree",
           "findContacts",
           "ContactOptions",
           "createContactSimplexCache",
@@ -8874,6 +8881,8 @@
           "setGravity",
           "setDamping",
           "setGravityScale",
+          "getWorldSolverOptions",
+          "setWorldSolverOptions",
           "AxisLocks",
           "setColliderShape",
           "getColliderPose",
@@ -18468,6 +18477,7 @@
           "visitAabb",
           "projectPointAndGetFeature",
           "projectPoint",
+          "castMover",
           "shapeCast",
           "shapeCastAll",
           "visitShapeHits"
@@ -18492,7 +18502,9 @@
           "FeatureProjection",
           "ShapeHit",
           "ShapeCastHit",
-          "CastOptions"
+          "CastOptions",
+          "MoverCastOptions",
+          "MoverCastResult"
         ],
         "functions": [
           "raycast",
@@ -18509,6 +18521,7 @@
           "visitAabb",
           "projectPointAndGetFeature",
           "projectPoint",
+          "castMover",
           "shapeCast",
           "shapeCastAll",
           "visitShapeHits"
@@ -18614,6 +18627,12 @@
             "imports": [
               "halfSpaceBounds",
               "isHalfSpace"
+            ]
+          },
+          {
+            "file": "./planes",
+            "imports": [
+              "moverSlop"
             ]
           },
           {
@@ -44007,9 +44026,11 @@
           }
         ],
         "exports": [
+          "resolveSolverOptions",
           "createWorld"
         ],
         "functions": [
+          "resolveSolverOptions",
           "createWorld"
         ]
       },
@@ -44292,10 +44313,22 @@
         ]
       },
       "functions/src/world/mobility.ts": {
-        "description": "mobility module",
+        "description": "Update world-level solver, threshold and sleep settings atomically at runtime.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "../collision/broadphase",
+            "imports": [
+              "resetBroadphaseTree"
+            ]
+          },
+          {
+            "file": "./create-world",
+            "imports": [
+              "resolveSolverOptions"
+            ]
+          },
           {
             "file": "./events",
             "imports": [
@@ -44353,10 +44386,13 @@
             "imports": [
               "BODY_TYPES",
               "BODY_FIELDS",
+              "SOLVER_DEFAULTS",
               "BodyHandle",
               "BodyTypeName",
               "NumericInput",
-              "World"
+              "SolverState",
+              "World",
+              "WorldOptions"
             ]
           }
         ],
@@ -44372,6 +44408,8 @@
           "setMassProperties",
           "setDamping",
           "setGravityScale",
+          "getWorldSolverOptions",
+          "setWorldSolverOptions",
           "locksAt"
         ],
         "interfaces": [
@@ -44389,6 +44427,8 @@
           "setMassProperties",
           "setDamping",
           "setGravityScale",
+          "getWorldSolverOptions",
+          "setWorldSolverOptions",
           "locksAt"
         ]
       },

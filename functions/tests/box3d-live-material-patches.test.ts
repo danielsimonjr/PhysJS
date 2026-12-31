@@ -10,6 +10,7 @@ import {
   getPosition,
   restore,
   setColliderMaterial,
+  setContactRecycleDistance,
   snapshot,
   step,
   type ColliderHandle,
@@ -128,6 +129,7 @@ describe('Live Box3D userMaterialId, custom mixing callbacks and rounded hull pa
 
   it('produces multi-point face patches and recycles contacts for roundedBox and roundedConvexPolyhedron', () => {
     const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });
+    setContactRecycleDistance(world, 0.01);
     const floor = addBody(world, { type: 'static', position: [0, -0.5, 0] });
     addCollider(world, floor, {
       shape: { type: 'roundedBox', halfExtents: [4, 0.4, 4], borderRadius: 0.1 },

@@ -356,6 +356,8 @@ describe('InteractionGroups 64-bit bigint masks and signed groupIndex', () => {
     const { groupsEqual } = await import('../src/collision/broadphase');
     expect(groupsEqual(undefined, { membership: 0xffffffff, filter: 0xffffffff })).toBe(false);
     expect(groupsEqual({ membership: 0xffffffff, filter: 0xffffffff }, undefined)).toBe(false);
-    expect(groupsEqual(undefined, { membership: 0xffffffffffffffffn, filter: 0xffffffffffffffffn })).toBe(true);
+    expect(
+      groupsEqual(undefined, { membership: 0xffffffffffffffffn, filter: 0xffffffffffffffffn })
+    ).toBe(true);
   });
 });

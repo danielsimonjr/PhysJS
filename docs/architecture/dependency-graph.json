@@ -3,7 +3,7 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1196,
+    "totalFiles": 1197,
     "totalModules": 5,
     "totalExports": 4776
   },
@@ -48925,6 +48925,51 @@
         ],
         "exports": []
       },
+      "functions/tests/chain-sensors.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [
+          "node:fs"
+        ],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addChain",
+              "addCollider",
+              "addHeightfield",
+              "box2DContactHooks",
+              "checksum",
+              "createQueryIndex",
+              "createWasmStepper",
+              "createWorld",
+              "drainEvents",
+              "findContacts",
+              "getBodySensorOverlaps",
+              "getChainSegments",
+              "getHeightfieldColliders",
+              "getPosition",
+              "getSensorOverlaps",
+              "overlap",
+              "querySensorOverlaps",
+              "raycast",
+              "replayBoxRecording",
+              "restore",
+              "seekFrame",
+              "setPosition",
+              "setSensor",
+              "shapeCast",
+              "snapshot",
+              "step",
+              "stepWithReports"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/chain.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -66162,10 +66207,10 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1196,
-    "totalSourceFiles": 1196,
+    "totalTypeScriptFiles": 1197,
+    "totalSourceFiles": 1197,
     "totalModules": 5,
-    "totalLinesOfCode": 288873,
+    "totalLinesOfCode": 289207,
     "totalExports": 4776,
     "entryRoots": 2,
     "reachableFiles": 484,

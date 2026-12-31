@@ -178,9 +178,9 @@ describe('two-sided chain sensor detection on live worlds', () => {
 
     step(w, 0.01);
     expect(getPosition(w, solid)[1]).toBeCloseTo(-0.13, 6);
-    expect(
-      findContacts(w).some((m) => m.colliderA === solidCol || m.colliderB === solidCol)
-    ).toBe(false);
+    expect(findContacts(w).some((m) => m.colliderA === solidCol || m.colliderB === solidCol)).toBe(
+      false
+    );
     expect(getSensorOverlaps(w, trigCol)).toEqual([seg1!]);
 
     // Scene queries remain strictly one-sided on chains (matching Box2D 3.2.0).

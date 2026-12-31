@@ -1,11 +1,11 @@
 {
-  "totalFiles": 1196,
+  "totalFiles": 1197,
   "byDisposition": {
     "reachable": 482,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 566,
+    "test": 567,
     "tool": 8,
     "config": 5,
     "bench": 0,
@@ -13,7 +13,7 @@
   },
   "byArea": {
     "src": 490,
-    "tests": 566,
+    "tests": 567,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1021
+    "@danielsimonjr/physjs": 1022
   },
   "files": [
     {
@@ -1506,7 +1506,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 553
+      "loc": 563
     },
     {
       "file": "functions/src/collision/cubic-motion.ts",
@@ -4243,7 +4243,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1806
+      "loc": 1814
     },
     {
       "file": "functions/src/world/continuous.ts",
@@ -5497,6 +5497,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 289
+    },
+    {
+      "file": "functions/tests/chain-sensors.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 316
     },
     {
       "file": "functions/tests/chain.test.ts",

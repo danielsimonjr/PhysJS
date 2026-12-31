@@ -177,7 +177,7 @@ function proposeCharacter(
       if (type !== 'kinematic-position' && type !== 'kinematic-velocity') continue;
       if (
         standingOnly &&
-        (dot(up, normal) >= -COLLISION_DEFAULTS.tolerance ||
+        (dot(up!, normal) >= -COLLISION_DEFAULTS.tolerance ||
           dot(requested, normal) > COLLISION_DEFAULTS.tolerance)
       )
         continue;

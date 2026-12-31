@@ -3,6 +3,7 @@
 import type { BodyEventName, PairEventName } from '../catalog/events';
 import type { BodyHandle } from './body';
 import type { ColliderHandle } from './collider';
+import type { JointHandle } from './joint';
 
 interface PairHandles {
   /** Lower collider handle of the pair. */
@@ -50,5 +51,19 @@ export interface BodyEvent {
   readonly body: BodyHandle;
 }
 
+/** A joint reaction met or exceeded its configured force or torque threshold. */
+export interface JointThresholdEvent {
+  readonly type: 'jointThreshold';
+  readonly joint: JointHandle;
+  readonly bodyA: BodyHandle;
+  readonly bodyB: BodyHandle;
+  /** Constraint reaction force magnitude in newtons. */
+  readonly force: number;
+  /** Constraint reaction torque magnitude in newton-metres. */
+  readonly torque: number;
+  /** One-based first qualifying substep when emitted from a multi-substep step. */
+  readonly substep?: number;
+}
+
 /** Any event. */
-export type PhysicsEvent = PairEvent | BodyEvent;
+export type PhysicsEvent = PairEvent | BodyEvent | JointThresholdEvent;

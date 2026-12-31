@@ -234,10 +234,10 @@ describe('MATERIAL_FIELDS, EVENT_TYPES and SOLVER_DEFAULTS', () => {
     }
   });
 
-  it('event names are unique and every subject is pair or body', () => {
+  it('event names are unique and every subject is pair, body or joint', () => {
     const names = EVENT_TYPES.map((row) => row.name);
     expect(new Set(names).size).toBe(names.length);
-    for (const row of EVENT_TYPES) expect(['pair', 'body']).toContain(row.subject);
+    for (const row of EVENT_TYPES) expect(['pair', 'body', 'joint']).toContain(row.subject);
   });
 
   it('solver settings are frozen and in range', () => {

@@ -7,12 +7,7 @@ import { deepFreeze } from './freeze';
 
 /** Name of a rule in {@link VALUE_RULES}. */
 export type ValueRule =
-  | 'finite'
-  | 'nonNegative'
-  | 'poisson'
-  | 'positive'
-  | 'positiveOrInfinite'
-  | 'unitInterval';
+  'finite' | 'nonNegative' | 'poisson' | 'positive' | 'positiveOrInfinite' | 'unitInterval';
 
 /** A predicate on one number and the phrase an error uses for it. */
 export interface ValueRuleRecord {

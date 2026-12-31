@@ -285,7 +285,11 @@ describe('Chrono per-collider SMC contact model (Hertz, Hooke, Flores, adhesion,
       youngModulus: 2e11,
       poissonRatio: 0.3,
     });
-    const steel = addBody(world, { type: 'dynamic', position: [0, 0.3, 0], linearVelocity: [0.5, 0, 0] });
+    const steel = addBody(world, {
+      type: 'dynamic',
+      position: [0, 0.3, 0],
+      linearVelocity: [0.5, 0, 0],
+    });
     const col = addCollider(world, steel, {
       shape: { type: 'sphere', radius: 0.1 },
       density: 7850,

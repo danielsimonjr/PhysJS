@@ -134,16 +134,17 @@ export function evaluateSmc(
   }
   const { eEff, gEff, rEff, mEff, restitution: e, adhesionForce, forceModel } = pair;
   const beta =
-    e >= 1 ? 0 : e <= 0 ? 1 : -Math.log(e) / Math.sqrt(Math.log(e) * Math.log(e) + Math.PI * Math.PI);
+    e >= 1
+      ? 0
+      : e <= 0
+        ? 1
+        : -Math.log(e) / Math.sqrt(Math.log(e) * Math.log(e) + Math.PI * Math.PI);
 
   if (forceModel === 'hooke') {
     const vc = pair.characteristicVelocity;
     const sqrtR = Math.sqrt(rEff);
     const kn =
-      (16 / 15) *
-      sqrtR *
-      eEff *
-      Math.pow((15 * mEff * vc * vc) / (16 * sqrtR * eEff), 0.2);
+      (16 / 15) * sqrtR * eEff * Math.pow((15 * mEff * vc * vc) / (16 * sqrtR * eEff), 0.2);
     const fnElastic = kn * depth;
     const cn = 2 * beta * Math.sqrt(kn * mEff);
     const kt = (2 / 7) * kn;

@@ -1,14 +1,19 @@
 /** Shape checks, generated from the `SHAPES` catalog. */
 
+import { convexHull2D, convexHull3D, massProperties } from '@danielsimonjr/mathts-functions';
 import {
   SHAPES,
+  type ConvexPolyhedronShape,
+  type NumericInput,
+  type PolygonShape,
   type ShapeDescriptor,
   type ShapeRecord,
   type RoundedPolygonShape,
   type RoundedTriangleShape,
   type RoundedConvexPolyhedronShape,
 } from '@danielsimonjr/physjs-core';
-import { readParam, rejectUnknownKeys, requireRecord } from '../world/validate';
+import { readParam, readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
+import { checkHullIndices } from './hull';
 import { roundedHullMass } from './rounded-hull-mass';
 import { polygonMass } from './rounded-mass';
 import { kernelOf } from './shape-kernels';
@@ -82,4 +87,129 @@ export function roundedConvexHull(
 ): RoundedConvexPolyhedronShape {
   const shape = { type: 'roundedConvexPolyhedron', vertices, borderRadius } as const;
   return { ...shape, vertices: centeredVertices(shape) };
+}
+
+function readPointCloud(
+  label: string,
+  points: readonly NumericInput[],
+  dims: 2 | 3,
+  minCount: number
+) {
+  if (!Array.isArray(points)) throw new TypeError(`${label} must be an array of points`);
+  if (points.length < minCount)
+    throw new RangeError(`${label} needs at least ${minCount} points; got ${points.length}`);
+  return points.map((p, i) => readValue(`${label}[${i}]`, p, { components: dims, rule: 'finite' }));
+}
+
+function pruneCollinear2D(vertices: number[][]): number[][] {
+  let pts = vertices.map((v) => [v[0]!, v[1]!]);
+  let changed = true;
+  while (changed && pts.length >= 3) {
+    changed = false;
+    const next: number[][] = [];
+    const n = pts.length;
+    for (let i = 0; i < n; i++) {
+      const prev = pts[(i + n - 1) % n]!;
+      const curr = pts[i]!;
+      const succ = pts[(i + 1) % n]!;
+      const ax = curr[0]! - prev[0]!;
+      const ay = curr[1]! - prev[1]!;
+      const bx = succ[0]! - curr[0]!;
+      const by = succ[1]! - curr[1]!;
+      const turn = ax * by - ay * bx;
+      const scale = Math.hypot(ax, ay) * Math.hypot(bx, by);
+      if (turn > 1e-12 * scale) {
+        next.push(curr);
+      } else {
+        changed = true;
+      }
+    }
+    pts = next;
+  }
+  return pts;
+}
+
+/** Compute a counter-clockwise 2D convex polygon centred on its area centroid. */
+export function convexPolygon(points: readonly NumericInput[]): PolygonShape {
+  const raw = readPointCloud('points', points, 2, 3);
+  const origin = raw[0]!;
+  const local = raw.map((p) => [p[0]! - origin[0]!, p[1]! - origin[1]!]);
+  let hull: number[][];
+  try {
+    hull = pruneCollinear2D(convexHull2D(local));
+  } catch {
+    throw new RangeError('convexPolygon requires at least three noncollinear points');
+  }
+  if (hull.length < 3)
+    throw new RangeError('convexPolygon requires at least three noncollinear points');
+  const candidate = { type: 'polygon' as const, vertices: hull };
+  validateShape(candidate);
+  const { centroid } = massProperties(candidate, 1);
+  if (!centroid.every(Number.isFinite)) throw new RangeError('invalid convex polygon centroid');
+  const centeredVerts = pruneCollinear2D(
+    hull.map((v) => [v[0]! - centroid[0]!, v[1]! - centroid[1]!])
+  );
+  if (centeredVerts.length < 3)
+    throw new RangeError('convexPolygon requires at least three noncollinear points');
+  const centered: PolygonShape = {
+    type: 'polygon',
+    vertices: centeredVerts,
+  };
+  validateShape(centered);
+  return centered;
+}
+
+/** Compute a 3D convex hull centred on its volume centroid. */
+export function convexHull(points: readonly NumericInput[]): ConvexPolyhedronShape {
+  const raw = readPointCloud('points', points, 3, 4);
+  const origin = raw[0]!;
+  const local = raw.map((p) => [p[0]! - origin[0]!, p[1]! - origin[1]!, p[2]! - origin[2]!]);
+  let faces: [number, number, number][];
+  try {
+    faces = convexHull3D(local);
+  } catch {
+    throw new RangeError('convexHull requires at least four noncoplanar points');
+  }
+  if (faces.length < 4)
+    throw new RangeError('convexHull requires at least four noncoplanar points');
+  const remap = new Map<number, number>();
+  const hullVertices: number[][] = [];
+  const indices: [number, number, number][] = faces.map(([i, j, k]) => {
+    const mapIndex = (idx: number) => {
+      let next = remap.get(idx);
+      if (next === undefined) {
+        next = hullVertices.length;
+        remap.set(idx, next);
+        hullVertices.push(local[idx]!);
+      }
+      return next;
+    };
+    return [mapIndex(i), mapIndex(j), mapIndex(k)];
+  });
+  const { centroid } = massProperties(
+    { type: 'convexPolyhedron', vertices: hullVertices, faces: indices },
+    1
+  );
+  if (!centroid.every(Number.isFinite)) throw new RangeError('invalid convex hull centroid');
+  const centeredVertices = hullVertices.map((v) => [
+    v[0]! - centroid[0]!,
+    v[1]! - centroid[1]!,
+    v[2]! - centroid[2]!,
+  ]);
+  const indexed: ConvexPolyhedronShape = {
+    type: 'convexPolyhedron',
+    vertices: centeredVertices,
+    indices,
+  };
+  let strict = true;
+  try {
+    checkHullIndices(indexed);
+  } catch {
+    strict = false;
+  }
+  const centered: ConvexPolyhedronShape = strict
+    ? indexed
+    : { type: 'convexPolyhedron', vertices: centeredVertices };
+  validateShape(centered);
+  return centered;
 }

@@ -353,6 +353,9 @@
               "ChainCornerPolicy",
               "ChainHandle",
               "ChainRecord",
+              "HeightfieldHandle",
+              "HeightfieldMaterial",
+              "HeightfieldRecord",
               "VoxelBlock",
               "VoxelGridHandle",
               "VoxelGridRecord",
@@ -538,6 +541,9 @@
           "ChainCornerPolicy",
           "ChainHandle",
           "ChainRecord",
+          "HeightfieldHandle",
+          "HeightfieldMaterial",
+          "HeightfieldRecord",
           "VoxelBlock",
           "VoxelGridHandle",
           "VoxelGridRecord",
@@ -667,6 +673,9 @@
           "ChainCornerPolicy",
           "ChainHandle",
           "ChainRecord",
+          "HeightfieldHandle",
+          "HeightfieldMaterial",
+          "HeightfieldRecord",
           "VoxelBlock",
           "VoxelGridHandle",
           "VoxelGridRecord",
@@ -1099,6 +1108,7 @@
           "ContactEventThresholds",
           "ColliderMassProperties",
           "ColliderDescriptor",
+          "HeightfieldRecord",
           "VoxelGridRecord",
           "VoxelBlock",
           "ColliderRecord",
@@ -7576,6 +7586,13 @@
             "reExport": true
           },
           {
+            "file": "./world/heightfields",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./world/voxels",
             "imports": [
               "*"
@@ -8208,6 +8225,9 @@
               "ChainCornerPolicy",
               "ChainHandle",
               "ChainRecord",
+              "HeightfieldHandle",
+              "HeightfieldMaterial",
+              "HeightfieldRecord",
               "VoxelBlock",
               "VoxelGridHandle",
               "VoxelGridRecord",
@@ -8303,6 +8323,9 @@
           "ChainCornerPolicy",
           "ChainHandle",
           "ChainRecord",
+          "HeightfieldHandle",
+          "HeightfieldMaterial",
+          "HeightfieldRecord",
           "VoxelBlock",
           "VoxelGridHandle",
           "VoxelGridRecord",
@@ -8726,6 +8749,9 @@
           "ChainCornerPolicy",
           "ChainHandle",
           "ChainRecord",
+          "HeightfieldHandle",
+          "HeightfieldMaterial",
+          "HeightfieldRecord",
           "VoxelBlock",
           "VoxelGridHandle",
           "VoxelGridRecord",
@@ -8968,6 +8994,7 @@
           "* from ./collision/terrain",
           "* from ./collision/decomposition",
           "* from ./world/chains",
+          "* from ./world/heightfields",
           "* from ./world/voxels",
           "* from ./diagnostics",
           "* from ./vehicle",
@@ -18642,7 +18669,8 @@
           {
             "file": "./broadphase",
             "imports": [
-              "colliderAabb"
+              "colliderAabb",
+              "treeMask"
             ]
           },
           {
@@ -18669,6 +18697,7 @@
               "BodyHandle",
               "ColliderHandle",
               "ColliderRecord",
+              "InteractionGroups",
               "World"
             ]
           }
@@ -20223,7 +20252,7 @@
         ]
       },
       "functions/src/collision/terrain.ts": {
-        "description": "Replace an ordered set of triangle or segment geometries on one body.",
+        "description": "Construct 2D terrain segments from a 1D height sample array along +x.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -20239,6 +20268,7 @@
             "imports": [
               "addColliders",
               "getCollider",
+              "readMaterial",
               "setColliderShapes",
               "ColliderShapeEdit"
             ]
@@ -20261,10 +20291,12 @@
             "package": "@danielsimonjr/physjs-core",
             "directory": "core",
             "imports": [
+              "COLLISION_DEFAULTS",
               "BodyHandle",
               "ChainCornerPolicy",
               "ColliderDescriptor",
               "ColliderHandle",
+              "HeightfieldMaterial",
               "NumericInput",
               "World"
             ]
@@ -20273,6 +20305,7 @@
         "exports": [
           "chain2d",
           "triangleMesh",
+          "heightfield2d",
           "heightfield",
           "setTerrainGeometry",
           "addTriangleMesh",
@@ -20281,11 +20314,13 @@
         "interfaces": [
           "ChainOptions",
           "HeightfieldOptions",
+          "Heightfield2dOptions",
           "TriangleMeshBinding"
         ],
         "functions": [
           "chain2d",
           "triangleMesh",
+          "heightfield2d",
           "heightfield",
           "setTerrainGeometry",
           "addTriangleMesh",
@@ -43869,6 +43904,7 @@
               "MaterialFieldName",
               "BodyHandle",
               "ChainHandle",
+              "HeightfieldHandle",
               "ColliderDescriptor",
               "ColliderMassProperties",
               "ContactEventThresholds",
@@ -43920,6 +43956,7 @@
           "setColliderPoses",
           "setColliderShape",
           "commitChainSegments",
+          "commitHeightfieldParts",
           "validateVoxelTemplate",
           "commitVoxelBoxes"
         ],
@@ -43968,6 +44005,7 @@
           "setColliderPoses",
           "setColliderShape",
           "commitChainSegments",
+          "commitHeightfieldParts",
           "validateVoxelTemplate",
           "commitVoxelBoxes"
         ]
@@ -44337,6 +44375,100 @@
         "constants": [
           "MAX_BODIES",
           "GENERATION_LIMIT"
+        ]
+      },
+      "functions/src/world/heightfields.ts": {
+        "description": "Live editable 2D and 3D heightfields attached to a body.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/chain",
+            "imports": [
+              "checkCornerPolicy"
+            ]
+          },
+          {
+            "file": "../collision/shapes",
+            "imports": [
+              "validateShape"
+            ]
+          },
+          {
+            "file": "../collision/terrain",
+            "imports": [
+              "Heightfield2dOptions",
+              "HeightfieldOptions",
+              "SurfaceOptions",
+              "TerrainMaterial"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./colliders",
+            "imports": [
+              "commitHeightfieldParts",
+              "getCollider",
+              "readMaterial",
+              "setColliderMaterial"
+            ]
+          },
+          {
+            "file": "./handles",
+            "imports": [
+              "requireSlot"
+            ]
+          },
+          {
+            "file": "./validate",
+            "imports": [
+              "readValue",
+              "rejectUnknownKeys",
+              "requireRecord"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "COLLISION_DEFAULTS",
+              "MATERIAL_FIELDS",
+              "BodyHandle",
+              "ColliderDescriptor",
+              "ColliderHandle",
+              "HeightfieldHandle",
+              "HeightfieldMaterial",
+              "HeightfieldRecord",
+              "NumericInput",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "addHeightfield",
+          "setHeightfieldHeights",
+          "setHeightfieldHoles",
+          "setHeightfieldMaterial",
+          "getHeightfield",
+          "hasHeightfield",
+          "getHeightfieldColliders",
+          "getParentHeightfield",
+          "getBodyHeightfields",
+          "removeHeightfield"
+        ],
+        "functions": [
+          "addHeightfield",
+          "setHeightfieldHeights",
+          "setHeightfieldHoles",
+          "setHeightfieldMaterial",
+          "getHeightfield",
+          "hasHeightfield",
+          "getHeightfieldColliders",
+          "getParentHeightfield",
+          "getBodyHeightfields",
+          "removeHeightfield"
         ]
       },
       "functions/src/world/island-step.ts": {
@@ -46646,6 +46778,7 @@
         "functions/src/world/create-world.ts",
         "functions/src/world/events.ts",
         "functions/src/world/handles.ts",
+        "functions/src/world/heightfields.ts",
         "functions/src/world/island-step.ts",
         "functions/src/world/mass-frame.ts",
         "functions/src/world/mobility.ts",

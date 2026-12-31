@@ -132,6 +132,44 @@ export interface ColliderDescriptor extends InteractionSettings {
 /** Signed integer grid coordinates are relative to a body-local origin. */
 export type VoxelGridHandle = number & { readonly __physjsBrand: 'VoxelGridHandle' };
 
+/** Opaque handle to a live editable 2D or 3D heightfield on a body. */
+export type HeightfieldHandle = number & { readonly __physjsBrand: 'HeightfieldHandle' };
+
+/** Material properties applied to one or more heightfield cells. */
+export type HeightfieldMaterial = Partial<Record<MaterialFieldName, number>>;
+
+/** Stored state of a live 2D or 3D heightfield attached to a body. */
+export interface HeightfieldRecord {
+  readonly body: BodyHandle;
+  readonly dims: 2 | 3;
+  /** Row-major flat vertex heights (`NaN` marks a missing vertex / hole). */
+  readonly heights: Float64Array;
+  /** Grid vertex counts: `[cols]` in 2D, `[cols, rows]` in 3D. */
+  readonly size: readonly number[];
+  readonly origin: readonly number[];
+  readonly spacing: readonly number[];
+  /** Optional cell-level hole mask (`1` = hole, `0` = solid). */
+  readonly holes?: Uint8Array;
+  /** Optional material palette applied over `settings`. */
+  readonly materials?: readonly HeightfieldMaterial[];
+  /** Optional per-cell palette index into `materials`. */
+  readonly materialIds?: Uint32Array;
+  /** 2D one-sided orientation (front faces +Y). */
+  readonly oneSided?: boolean;
+  /** 2D one-sided corner ownership policy. */
+  readonly cornerPolicy?: ChainCornerPolicy;
+  /** 3D alternate cell diagonal split. */
+  readonly clockwise?: boolean;
+  /** Shared surface defaults applied when creating or refilling cells. */
+  readonly settings: Partial<
+    Omit<ColliderDescriptor, 'shape' | 'offset' | 'rotation' | 'density' | 'contributesMass'>
+  >;
+  /** Per-cell handle table (`0` for holes; 1 entry per cell in 2D, 2 entries per cell in 3D). */
+  readonly cellHandles: Uint32Array;
+  /** Active collider handles owned by this heightfield. */
+  readonly handles: readonly ColliderHandle[];
+}
+
 /** Shared material and interaction settings for a sparse grid's packed solids. */
 export type VoxelSettings = Omit<
   ColliderDescriptor,
@@ -206,6 +244,8 @@ export interface ColliderRecord extends InteractionSettings {
   readonly voxel?: VoxelBlock;
   /** Present only on segments whose topology belongs to an attached chain. */
   readonly parentChain?: ChainHandle;
+  /** Present only on colliders owned by a live editable heightfield. */
+  readonly parentHeightfield?: HeightfieldHandle;
   readonly surfaceVelocity?: readonly [number, number, number];
   /** Signed changes in edge direction at the start and end of a one-sided chain segment. */
   readonly previousTurn?: number;
@@ -238,6 +278,8 @@ export interface ColliderStore {
   voxels?: { next: number; byHandle: Map<VoxelGridHandle, VoxelGridRecord> };
   /** Present after the first attached chain. Included in world snapshots. */
   chains?: { next: number; byHandle: Map<ChainHandle, ChainRecord> };
+  /** Present after the first live heightfield. Included in world snapshots. */
+  heightfields?: { next: number; byHandle: Map<HeightfieldHandle, HeightfieldRecord> };
   /** Next handle to hand out. */
   next: number;
   /** Live colliders. */

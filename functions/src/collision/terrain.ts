@@ -1,16 +1,19 @@
 /** Construct reusable collider arrays for addColliders or scenario assets. */
-import type {
-  BodyHandle,
-  ChainCornerPolicy,
-  ColliderDescriptor,
-  ColliderHandle,
-  NumericInput,
-  World,
+import {
+  COLLISION_DEFAULTS,
+  type BodyHandle,
+  type ChainCornerPolicy,
+  type ColliderDescriptor,
+  type ColliderHandle,
+  type HeightfieldMaterial,
+  type NumericInput,
+  type World,
 } from '@danielsimonjr/physjs-core';
 import { readValue, requireRecord } from '../world/validate';
 import {
   addColliders,
   getCollider,
+  readMaterial,
   setColliderShapes,
   type ColliderShapeEdit,
 } from '../world/colliders';
@@ -42,12 +45,41 @@ export interface ChainOptions extends SurfaceOptions {
   readonly ghostBefore?: NumericInput;
   readonly ghostAfter?: NumericInput;
 }
-/** Grid and sampling settings for a height field. */
+/** Per-cell material overrides for terrain heightfields. */
+export type TerrainMaterial = HeightfieldMaterial;
+
+/** Grid and sampling settings for a 3D height field. */
 export interface HeightfieldOptions extends SurfaceOptions {
   /** Local [x,y,z] of the grid origin. Heights are displacements along +y. */
   readonly origin?: NumericInput;
   /** Grid cell sizes [dx,dz] in metres. */
   readonly spacing?: NumericInput;
+  /** Optional (rows - 1) × (cols - 1) boolean mask; true omits that cell's triangles. */
+  readonly holes?: readonly (readonly boolean[])[];
+  /** Optional material palette applied over the shared surface defaults. */
+  readonly materials?: readonly TerrainMaterial[];
+  /** Optional (rows - 1) × (cols - 1) indices into `materials`. */
+  readonly materialIds?: readonly NumericInput[];
+  /** Use the alternate cell diagonal while preserving +Y upward winding. */
+  readonly clockwise?: boolean;
+}
+
+/** Settings for a 2D height field polyline along +x with heights along +y. */
+export interface Heightfield2dOptions extends SurfaceOptions {
+  /** Local [x, y] of the first vertex. Defaults to `[0, 0]`. */
+  readonly origin?: NumericInput;
+  /** Horizontal spacing `dx` between adjacent samples, in metres (> 0). Defaults to `1`. */
+  readonly spacing?: number;
+  /** Keep only the upward (+Y) side of each segment with automatic ghost vertices across intact joints. */
+  readonly oneSided?: boolean;
+  /** Discrete contact ownership at shared vertices when `oneSided` is true. */
+  readonly cornerPolicy?: ChainCornerPolicy;
+  /** Optional (cols - 1) boolean mask; true omits that segment. */
+  readonly holes?: readonly boolean[];
+  /** Optional material palette applied over the shared surface defaults. */
+  readonly materials?: readonly TerrainMaterial[];
+  /** Optional (cols - 1) indices into `materials`. */
+  readonly materialIds?: NumericInput;
 }
 
 function points(vertices: readonly NumericInput[], dims: number, min: number): number[][] {
@@ -127,28 +159,216 @@ export function triangleMesh(
   return out;
 }
 
-/** Triangulate a rectangular row-major grid. Columns run along +x, rows along +z. */
+function readHeightSample(label: string, value: unknown): number {
+  if (typeof value !== 'number' || (!Number.isFinite(value) && !Number.isNaN(value)))
+    throw new RangeError(`${label} must be a finite number or NaN`);
+  return value;
+}
+
+function readHeightPalette(
+  materials: readonly TerrainMaterial[] | undefined,
+  hasIds: boolean
+): readonly TerrainMaterial[] | undefined {
+  if (materials === undefined) {
+    if (hasIds) throw new RangeError('materialIds requires materials');
+    return undefined;
+  }
+  if (!Array.isArray(materials) || materials.length === 0)
+    throw new RangeError('materials must be a non-empty array');
+  if (materials.length > 1 && !hasIds)
+    throw new RangeError('materialIds is required when multiple materials are supplied');
+  return Array.from(materials, readMaterial);
+}
+
+function readMaterialIndex(label: string, value: unknown, paletteLength: number): number {
+  if (
+    typeof value !== 'number' ||
+    !Number.isSafeInteger(value) ||
+    value < 0 ||
+    value >= paletteLength
+  )
+    throw new RangeError(`${label} must be an integer in [0, ${paletteLength - 1}]`);
+  return value;
+}
+
+/**
+ * Construct 2D terrain segments from a 1D height sample array along +x.
+ * `NaN` heights and `holes[i] === true` omit the affected segment(s).
+ * When `oneSided: true`, segments are wound right-to-left so their solid front faces +Y,
+ * and intact interior vertices receive ghost neighbours (broken cleanly at holes).
+ */
+export function heightfield2d(
+  heights: NumericInput,
+  options: Heightfield2dOptions = {}
+): ColliderDescriptor[] {
+  const {
+    origin = [0, 0],
+    spacing = 1,
+    oneSided = false,
+    cornerPolicy,
+    holes,
+    materials,
+    materialIds,
+    ...surface
+  } = options;
+  if (typeof oneSided !== 'boolean') throw new TypeError('oneSided must be boolean');
+  checkCornerPolicy(cornerPolicy, oneSided);
+  const base = readValue('origin', origin, { components: 2, rule: 'finite' });
+  const dx = readValue('spacing', spacing, { components: 1, scalar: true, rule: 'positive' })[0]!;
+  if (!heights || !Number.isSafeInteger(heights.length) || heights.length < 2)
+    throw new RangeError('expected at least 2 height samples');
+  const cols = heights.length;
+  const cells = cols - 1;
+  const ys = new Float64Array(cols);
+  for (let i = 0; i < cols; i++) ys[i] = readHeightSample(`heights[${i}]`, heights[i]);
+  if (holes !== undefined) {
+    if (!Array.isArray(holes) || holes.length !== cells)
+      throw new RangeError(`expected holes array of length ${cells}`);
+    for (let i = 0; i < cells; i++)
+      if (typeof holes[i] !== 'boolean') throw new TypeError(`holes[${i}] must be boolean`);
+  }
+  const palette = readHeightPalette(materials, materialIds !== undefined);
+  if (materialIds !== undefined) {
+    if (!Number.isSafeInteger(materialIds.length) || materialIds.length !== cells)
+      throw new RangeError(`expected materialIds of length ${cells}`);
+  }
+  const solid = new Uint8Array(cells);
+  const cellMat = new Uint32Array(cells);
+  for (let i = 0; i < cells; i++) {
+    const isHole = holes?.[i] === true || Number.isNaN(ys[i]!) || Number.isNaN(ys[i + 1]!);
+    solid[i] = isHole ? 0 : 1;
+    if (palette) {
+      cellMat[i] =
+        materialIds !== undefined
+          ? readMaterialIndex(`materialIds[${i}]`, materialIds[i], palette.length)
+          : 0;
+    }
+  }
+  const pt = (i: number) => [base[0]! + i * dx, base[1]! + ys[i]!];
+  const out: ColliderDescriptor[] = [];
+  for (let i = 0; i < cells; i++) {
+    if (!solid[i]) continue;
+    const mat = palette ? palette[cellMat[i]!] : undefined;
+    const opts = mat ? { ...surface, ...mat } : surface;
+    if (!oneSided) {
+      out.push(face([pt(i), pt(i + 1)], opts));
+      continue;
+    }
+    // Front faces right of v0->v1; right-to-left winding puts the solid face on +Y.
+    const a = pt(i + 1);
+    const b = pt(i);
+    const seg = face([a, b], opts);
+    const off = seg.offset!;
+    const local = (p: number[]) => [p[0]! - off[0]!, p[1]! - off[1]!];
+    const hasBefore = i + 1 < cells && solid[i + 1] === 1;
+    const hasAfter = i > 0 && solid[i - 1] === 1;
+    // Avoid collinearity tolerance issues only if points are distinct (spacing > 0 guarantees distinct x).
+    const before = hasBefore && dx > COLLISION_DEFAULTS.tolerance ? local(pt(i + 2)) : undefined;
+    const after = hasAfter && dx > COLLISION_DEFAULTS.tolerance ? local(pt(i - 1)) : undefined;
+    out.push({
+      ...seg,
+      oneSided: true,
+      ...(cornerPolicy !== undefined && { cornerPolicy }),
+      ...(before !== undefined && { ghostBefore: before }),
+      ...(after !== undefined && { ghostAfter: after }),
+    });
+  }
+  return out;
+}
+
+/** Triangulate a rectangular row-major grid. Columns run along +x, rows along +z.
+ * `NaN` samples and `holes[z][x] === true` omit the affected cell(s). */
 export function heightfield(
   heights: readonly NumericInput[],
   options: HeightfieldOptions = {}
 ): ColliderDescriptor[] {
-  const { origin = [0, 0, 0], spacing = [1, 1], ...surface } = options;
+  const {
+    origin = [0, 0, 0],
+    spacing = [1, 1],
+    holes,
+    materials,
+    materialIds,
+    clockwise = false,
+    ...surface
+  } = options;
+  if (typeof clockwise !== 'boolean') throw new TypeError('clockwise must be boolean');
   const base = readValue('origin', origin, { components: 3, rule: 'finite' });
   const size = readValue('spacing', spacing, { components: 2, rule: 'positive' });
   if (!Array.isArray(heights) || heights.length < 2 || !(heights[0]?.length >= 2))
     throw new RangeError('expected a rectangular grid at least 2 by 2');
-  const width = heights[0]!.length;
-  const vertices: number[][] = [];
-  const indices: number[] = [];
-  for (let z = 0; z < heights.length; z++) {
-    const row = readValue(`heights[${z}]`, heights[z], { components: width, rule: 'finite' });
-    for (let x = 0; x < width; x++) {
-      const i = vertices.length;
-      vertices.push([base[0]! + x * size[0]!, base[1]! + row[x]!, base[2]! + z * size[1]!]);
-      if (z > 0 && x > 0) indices.push(i - width - 1, i - 1, i, i - width - 1, i, i - width);
+  const rows = heights.length;
+  const cols = heights[0]!.length;
+  const cellRows = rows - 1;
+  const cellCols = cols - 1;
+  const grid = new Float64Array(rows * cols);
+  for (let z = 0; z < rows; z++) {
+    const row = heights[z];
+    if (!row || !Number.isSafeInteger(row.length) || row.length !== cols)
+      throw new RangeError(`heights[${z}] must have length ${cols}`);
+    for (let x = 0; x < cols; x++)
+      grid[z * cols + x] = readHeightSample(`heights[${z}][${x}]`, row[x]);
+  }
+  if (holes !== undefined) {
+    if (!Array.isArray(holes) || holes.length !== cellRows)
+      throw new RangeError(`expected holes with ${cellRows} rows`);
+    for (let z = 0; z < cellRows; z++) {
+      const row = holes[z];
+      if (!Array.isArray(row) || row.length !== cellCols)
+        throw new RangeError(`holes[${z}] must have length ${cellCols}`);
+      for (let x = 0; x < cellCols; x++)
+        if (typeof row[x] !== 'boolean') throw new TypeError(`holes[${z}][${x}] must be boolean`);
     }
   }
-  return triangleMesh(vertices, indices, surface);
+  const palette = readHeightPalette(materials, materialIds !== undefined);
+  if (materialIds !== undefined) {
+    if (!Array.isArray(materialIds) || materialIds.length !== cellRows)
+      throw new RangeError(`expected materialIds with ${cellRows} rows`);
+    for (let z = 0; z < cellRows; z++) {
+      const row = materialIds[z];
+      if (!row || !Number.isSafeInteger(row.length) || row.length !== cellCols)
+        throw new RangeError(`materialIds[${z}] must have length ${cellCols}`);
+    }
+  }
+
+  const vertex = (z: number, x: number) => [
+    base[0]! + x * size[0]!,
+    base[1]! + grid[z * cols + x]!,
+    base[2]! + z * size[1]!,
+  ];
+  const out: ColliderDescriptor[] = [];
+  for (let z = 0; z < cellRows; z++) {
+    for (let x = 0; x < cellCols; x++) {
+      const h00 = grid[z * cols + x]!;
+      const h10 = grid[z * cols + x + 1]!;
+      const h01 = grid[(z + 1) * cols + x]!;
+      const h11 = grid[(z + 1) * cols + x + 1]!;
+      const matIdx = palette
+        ? materialIds !== undefined
+          ? readMaterialIndex(`materialIds[${z}][${x}]`, materialIds[z]![x], palette.length)
+          : 0
+        : -1;
+      if (
+        holes?.[z]?.[x] === true ||
+        Number.isNaN(h00) ||
+        Number.isNaN(h10) ||
+        Number.isNaN(h01) ||
+        Number.isNaN(h11)
+      )
+        continue;
+      const mat = matIdx >= 0 ? palette![matIdx] : undefined;
+      const opts = mat ? { ...surface, ...mat } : surface;
+      const a = vertex(z, x);
+      const b = vertex(z, x + 1);
+      const c = vertex(z + 1, x);
+      const d = vertex(z + 1, x + 1);
+      if (clockwise) {
+        out.push(face([a, c, b], opts), face([b, c, d], opts));
+      } else {
+        out.push(face([a, c, d], opts), face([a, d, b], opts));
+      }
+    }
+  }
+  return out;
 }
 
 /**

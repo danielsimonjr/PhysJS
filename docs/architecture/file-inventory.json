@@ -1,19 +1,19 @@
 {
-  "totalFiles": 1195,
+  "totalFiles": 1197,
   "byDisposition": {
-    "reachable": 481,
+    "reachable": 482,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 566,
+    "test": 567,
     "tool": 8,
     "config": 5,
     "bench": 0,
     "example": 127
   },
   "byArea": {
-    "src": 489,
-    "tests": 566,
+    "src": 490,
+    "tests": 567,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1020
+    "@danielsimonjr/physjs": 1022
   },
   "files": [
     {
@@ -148,7 +148,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 142
+      "loc": 145
     },
     {
       "file": "core/src/types/body.ts",
@@ -162,7 +162,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 245
+      "loc": 287
     },
     {
       "file": "core/src/types/collision.ts",
@@ -1674,7 +1674,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 330
+      "loc": 333
     },
     {
       "file": "functions/src/collision/query-filter.ts",
@@ -1828,7 +1828,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 246
+      "loc": 466
     },
     {
       "file": "functions/src/collision/vector.ts",
@@ -3368,7 +3368,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 502
+      "loc": 506
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -4243,7 +4243,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1720
+      "loc": 1823
     },
     {
       "file": "functions/src/world/continuous.ts",
@@ -4272,6 +4272,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 46
+    },
+    {
+      "file": "functions/src/world/heightfields.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 563
     },
     {
       "file": "functions/src/world/island-step.ts",
@@ -6099,6 +6106,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 399
+    },
+    {
+      "file": "functions/tests/heightfield.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 308
     },
     {
       "file": "functions/tests/hexa-curvature.test.ts",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import type { JointThresholdEvent, Scenario } from '../src/index';
+import type { JointHandle, JointThresholdEvent, PhysicsEvent, Scenario } from '../src/index';
 import {
   addBody,
   addCollider,
@@ -16,15 +16,14 @@ import {
   drainEvents,
   getJoint,
   getJointReaction,
-  isAsleep,
+  isSleeping,
   loadScenario,
-  parseScenario,
   removeJoint,
   restore,
   runPhysicsJob,
   serializeScenario,
-  setAdditionalSolverIterations,
   setBodyEnabled,
+  setBodySolverOptions,
   setJointConstraintTuning,
   setJointEnabled,
   setJointEventThresholds,
@@ -53,7 +52,7 @@ const box3DLines = readFileSync(new URL('./fixtures/box3d-graph.txt', import.met
 
 const steppers = [step, createWasmStepper({ simd: 'off' }), createWasmStepper()];
 
-function jointThresholdsOf(events: ReturnType<typeof drainEvents>): JointThresholdEvent[] {
+function jointThresholdsOf(events: readonly PhysicsEvent[]): JointThresholdEvent[] {
   return events.filter((e): e is JointThresholdEvent => e.type === 'jointThreshold');
 }
 
@@ -117,7 +116,7 @@ describe('live jointThreshold events against Box2D 3.2.0 and Box3D 0.1.0 referen
       expect(rows).toHaveLength(10);
       let digest: string | undefined;
       for (const advance of steppers) {
-        const { w, joint, second, substeps, thresholds } = makeBox3D(id);
+        const { w, joint, substeps, thresholds } = makeBox3D(id);
         for (const [handle, cfg] of thresholds) setJointEventThresholds(w, handle, cfg);
         const hooks = box3DContactHooks(w, { orderedJoints: true, substeps, recycleSolids: true });
         for (const row of rows) {
@@ -192,7 +191,7 @@ describe('live stored joint constraint tuning (constraintHertz / constraintDampi
       // Explicit hooks.jointResponse overrides stored tuning.
       const overridden = makePair(true);
       const explicitOnly = makePair(false);
-      const overrideMap = (j: number) => new Map([[j, { hertz: 12, dampingRatio: 1.5 }]]);
+      const overrideMap = (j: JointHandle) => new Map([[j, { hertz: 12, dampingRatio: 1.5 }]]);
       for (let i = 0; i < 5; i++) {
         step(overridden.w, 1 / 60, { jointResponse: overrideMap(overridden.j) });
         step(explicitOnly.w, 1 / 60, { jointResponse: overrideMap(explicitOnly.j) });
@@ -378,7 +377,7 @@ describe('live jointThreshold events across solvers, joint types, lifecycle and 
     const w = createWorld({ dims: 2, gravity: [0, -10], solver: { sleeping: false } });
     const a = addBody(w, { type: 'static', position: [0, 0] });
     const b = addBody(w, { type: 'dynamic', mass: 2, position: [1, 0] });
-    setAdditionalSolverIterations(w, b, 3);
+    setBodySolverOptions(w, b, { additionalSolverIterations: 3 });
     const j = addJoint(w, {
       type: 'fixed',
       bodyA: a,
@@ -406,19 +405,19 @@ describe('live jointThreshold events across solvers, joint types, lifecycle and 
       anchorB: [1, 0],
     });
     sleepBody(w, b);
-    expect(isAsleep(w, b)).toBe(true);
+    expect(isSleeping(w, b)).toBe(true);
 
     // Threshold edits must NOT wake sleeping bodies.
     setJointForceThreshold(w, j, 0);
     setJointTorqueThreshold(w, j, 0);
     setJointEventThresholds(w, j, { forceThreshold: 0, torqueThreshold: 0 });
-    expect(isAsleep(w, b)).toBe(true);
+    expect(isSleeping(w, b)).toBe(true);
     step(w, 1 / 60);
     expect(jointThresholdsOf(drainEvents(w))).toEqual([]);
 
     // Constraint tuning edit DOES wake sleeping bodies.
     setJointConstraintTuning(w, j, { hertz: 10, dampingRatio: 1 });
-    expect(isAsleep(w, b)).toBe(false);
+    expect(isSleeping(w, b)).toBe(false);
     step(w, 1 / 60);
     expect(jointThresholdsOf(drainEvents(w))).toHaveLength(1);
 
@@ -444,21 +443,25 @@ describe('live jointThreshold events across solvers, joint types, lifecycle and 
   it('round-trips thresholds and constraint tuning via snapshot/restore and scenario serialization', () => {
     const scenario: Scenario = {
       version: 1,
-      dims: 3,
-      gravity: [0, -9.81, 0],
-      solver: { sleeping: false },
-      templates: {
-        box: {
+      world: {
+        dims: 3,
+        gravity: [0, -9.81, 0],
+        solver: { sleeping: false },
+      },
+      assets: [
+        {
+          id: 'box',
           body: { type: 'dynamic', mass: 2 },
           colliders: [{ shape: { type: 'cuboid', halfExtents: [0.5, 0.5, 0.5] }, density: 1 }],
         },
-        anchor: {
+        {
+          id: 'anchor',
           body: { type: 'static' },
         },
-      },
+      ],
       instances: [
-        { id: 'a', template: 'anchor', position: [0, 0, 0] },
-        { id: 'b', template: 'box', position: [1, 0, 0] },
+        { id: 'a', asset: 'anchor', position: [0, 0, 0] },
+        { id: 'b', asset: 'box', position: [1, 0, 0] },
       ],
       joints: [
         {
@@ -476,8 +479,7 @@ describe('live jointThreshold events across solvers, joint types, lifecycle and 
       ],
     };
 
-    const parsed = parseScenario(serializeScenario(scenario, 'json'), 'json');
-    const loaded = loadScenario(parsed);
+    const loaded = loadScenario(serializeScenario(scenario, 'json'), 'json');
     const j = loaded.joints.get('weld')!;
     const rec = getJoint(loaded.world, j)!;
     expect(rec.forceThreshold).toBe(5);

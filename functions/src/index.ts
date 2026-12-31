@@ -318,6 +318,7 @@ export {
   getAxisLocks,
   setAxisLocks,
   setMassProperties,
+  type MassPropertiesOptions,
   setBodyType,
   sleepBody,
   setGravity,

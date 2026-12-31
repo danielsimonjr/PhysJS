@@ -38,4 +38,4 @@ Run `repo-tools docs check .` to check source comments.
 | --- | ---: | --- |
 | totalSourceFiles | generated | dependency-graph.json |
 | totalLinesOfCode | generated | dependency-graph.json |
-| totalModules | 999 | dependency-graph.json |
+| totalModules | generated | dependency-graph.json |

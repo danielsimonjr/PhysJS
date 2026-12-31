@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1186
+  totalFiles: 1187
   totalModules: 5
-  totalExports: 4708
+  totalExports: 4713
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -361,6 +361,7 @@ modules:
             - VoxelGridHandle
             - VoxelGridRecord
             - VoxelSettings
+            - GroupMask
             - InteractionGroups
             - MaterialRules
             - ColliderStore
@@ -512,6 +513,7 @@ modules:
         - VoxelGridHandle
         - VoxelGridRecord
         - VoxelSettings
+        - GroupMask
         - InteractionGroups
         - MaterialRules
         - ColliderStore
@@ -612,6 +614,7 @@ modules:
         - ChainHandle
         - ChainCornerPolicy
         - ChainRecord
+        - GroupMask
         - InteractionGroups
         - MaterialRules
         - ContactEventThresholds
@@ -1836,6 +1839,10 @@ modules:
           imports:
             - QueryFilter
           typeOnly: true
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - groupsEqual
+          typeOnly: false
         - file: functions/src/world/colliders.ts
           imports:
             - setCollisionGroups
@@ -3378,6 +3385,10 @@ modules:
           imports:
             - pairKey
           typeOnly: false
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - groupsEqual
+          typeOnly: false
         - file: functions/src/box-chain-slots.ts
           imports:
             - initialShapeSlots
@@ -3871,6 +3882,7 @@ modules:
             - ColliderHandle
             - BodyHandle
             - ColliderRecord
+            - GroupMask
             - InteractionGroups
             - World
           typeOnly: false
@@ -3924,6 +3936,8 @@ modules:
           typeOnly: false
       exports:
         - aabbOverlap
+        - treeMask
+        - groupsEqual
         - groupsMatch
         - poseAabb
         - colliderAabb
@@ -4039,6 +4053,10 @@ modules:
             - ColliderHandle
             - World
           typeOnly: true
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - groupsEqual
+          typeOnly: false
         - file: functions/src/collision/pose.ts
           imports:
             - makePose
@@ -18388,6 +18406,7 @@ modules:
             - VoxelGridHandle
             - VoxelGridRecord
             - VoxelSettings
+            - GroupMask
             - InteractionGroups
             - CollisionCoreName
             - CollisionDefaults
@@ -20667,6 +20686,7 @@ modules:
         - VoxelGridHandle
         - VoxelGridRecord
         - VoxelSettings
+        - GroupMask
         - InteractionGroups
         - CollisionCoreName
         - CollisionDefaults
@@ -28845,6 +28865,7 @@ modules:
           imports:
             - contactAabb
             - groupsMatch
+            - treeMask
           typeOnly: false
         - file: functions/src/collision/dynamic-tree.ts
           imports:
@@ -29007,6 +29028,7 @@ modules:
           imports:
             - groupsMatch
             - aabbOverlap
+            - treeMask
           typeOnly: false
         - file: functions/src/world/targets.ts
           imports:
@@ -29820,6 +29842,10 @@ modules:
           imports:
             - commitVoxelBoxes
             - validateVoxelTemplate
+          typeOnly: false
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - groupsEqual
           typeOnly: false
         - file: functions/src/world/mass-frame.ts
           imports:
@@ -37097,6 +37123,35 @@ modules:
             - readImu
             - scanLidar
             - scanRadar
+          typeOnly: false
+      exports: []
+    functions/tests/interaction-groups.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - drainEvents
+            - getLinearVelocity
+            - getPosition
+            - isSleeping
+            - overlap
+            - pointQuery
+            - queryAabb
+            - raycast
+            - restore
+            - setCollisionGroups
+            - setSolverGroups
+            - shapeCast
+            - snapshot
+            - step
+            - stepContinuous
           typeOnly: false
       exports: []
     functions/tests/interactions.test.ts:
@@ -47813,33 +47868,33 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1186
-  totalSourceFiles: 1186
+  totalTypeScriptFiles: 1187
+  totalSourceFiles: 1187
   totalModules: 5
-  totalLinesOfCode: 283822
-  totalExports: 4708
+  totalLinesOfCode: 284257
+  totalExports: 4713
   entryRoots: 2
   reachableFiles: 482
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
-  runtimeCircularDeps: 1767
-  typeOnlyCircularDeps: 1027
+  runtimeCircularDeps: 2346
+  typeOnlyCircularDeps: 1024
   totalTypeOnlyImports: 795
   noImporterFileCount: 6
   unusedExportsCount: 15
   circularDepsTruncated: true
   runtimeCyclicComponents: 4
   typeOnlyCyclicComponents: 21
-  runtimeFilesInCycles: 45
-  typeOnlyFilesInCycles: 281
+  runtimeFilesInCycles: 46
+  typeOnlyFilesInCycles: 282
   totalClasses: 33
   totalInterfaces: 1025
-  totalFunctions: 2128
+  totalFunctions: 2130
   totalTypeGuards: 16
   totalEnums: 0
   totalConstants: 159
-  totalReExports: 1215
+  totalReExports: 1217
 reachability:
   roots:
     - core/src/index.ts
@@ -47856,7 +47911,7 @@ reachability:
   testOnly: []
 warnings:
   - >-
-    find_cycles: simple-cycle enumeration hit its safety cap (found 1027 cycles / 2000001 backtracking steps) and
+    find_cycles: simple-cycle enumeration hit its safety cap (found 1024 cycles / 2000001 backtracking steps) and
     stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total.
     This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
     enumeration became impractical.

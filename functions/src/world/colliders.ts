@@ -1055,6 +1055,13 @@ export function setColliderMaterial(
     ...patch,
     ...(materialId! > 0 && { userMaterialId: materialId! }),
   });
+  if (materialId === 0) {
+    const stored = world.colliders.byHandle.get(handle);
+    if (stored?.userMaterialId !== undefined) {
+      const { userMaterialId: _cleared, ...cleared } = stored;
+      world.colliders.byHandle.set(handle, cleared);
+    }
+  }
 }
 
 /** Copy only validated coefficients for collider and chain material patches. */

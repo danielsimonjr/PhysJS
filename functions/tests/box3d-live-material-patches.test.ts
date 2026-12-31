@@ -6,6 +6,7 @@ import {
   checksum,
   createWasmStepper,
   createWorld,
+  getCollider,
   getLinearVelocity,
   getPosition,
   restore,
@@ -256,5 +257,18 @@ describe('Live Box3D userMaterialId, custom mixing callbacks and rounded hull pa
     expect(() => box3DContactHooks(world, { frictionCallback: 'not-a-fn' as never })).toThrow(
       TypeError
     );
+  });
+
+  it('clears a nonzero userMaterialId when setColliderMaterial sets it to 0', () => {
+    const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
+    const body = addBody(world, { type: 'static' });
+    const c = addCollider(world, body, {
+      shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] },
+      density: 1,
+      userMaterialId: 77,
+    });
+    expect(getCollider(world, c)?.userMaterialId).toBe(77);
+    setColliderMaterial(world, c, { userMaterialId: 0 });
+    expect(getCollider(world, c)?.userMaterialId).toBeUndefined();
   });
 });

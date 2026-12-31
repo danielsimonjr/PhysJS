@@ -573,7 +573,7 @@ describe('multibody-to-rigid-body world joints', () => {
         { type: 'spring' as const, restLength: 1, stiffness: 50 },
         { type: 'generic' as const },
         { type: 'universal' as const, axis: [1, 0, 0], secondaryAxis: [0, 1, 0] },
-        { type: 'motor' as const, linearVelocity: [1, 0, 0], maxForce: 10 },
+        { type: 'motor' as const, linearVelocity: [1, 0, 0], maxMotorForce: 10 },
         { type: 'gear' as const, axis: [0, 0, 1], ratio: 2 },
         { type: 'pulley' as const, axis: [0, 0, 1], radiusA: 0.5, radiusB: 0.5 },
       ];

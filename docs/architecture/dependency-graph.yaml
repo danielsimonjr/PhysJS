@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1178
+  totalFiles: 1184
   totalModules: 5
-  totalExports: 4695
+  totalExports: 4705
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -15995,6 +15995,14 @@ modules:
             - ShapeDescriptor
             - World
           typeOnly: true
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - colliderAabb
+          typeOnly: false
+        - file: functions/src/collision/contacts.ts
+          imports:
+            - findContacts
+          typeOnly: false
         - file: functions/src/collision/pose.ts
           imports:
             - bodyPose
@@ -16010,6 +16018,7 @@ modules:
         - file: functions/src/collision/vector.ts
           imports:
             - add
+            - scale
           typeOnly: false
         - file: functions/src/dynamics/sleep.ts
           imports:
@@ -16030,6 +16039,8 @@ modules:
             - originPose
           typeOnly: false
       exports:
+        - DebugRenderMode
+        - DebugRenderOptions
         - DebugRenderBuffers
         - renderLines
     functions/src/diagnostics.ts:
@@ -16105,17 +16116,18 @@ modules:
           imports:
             - renderLines
             - DebugRenderBuffers
+            - DebugRenderOptions
           typeOnly: false
-        - file: functions/src/collision/query-filter.ts
-          imports:
-            - QueryFilter
-          typeOnly: true
         - file: functions/src/debug-render.ts
           imports:
+            - DebugRenderMode
             - DebugRenderBuffers
-          typeOnly: true
+            - DebugRenderOptions
+          typeOnly: false
       exports:
+        - DebugRenderMode
         - DebugRenderBuffers
+        - DebugRenderOptions
         - RecordedFrame
         - WorldRecording
         - createRecording
@@ -19719,6 +19731,8 @@ modules:
           imports:
             - DebugDrawCallbacks
             - DebugRenderBuffers
+            - DebugRenderMode
+            - DebugRenderOptions
             - DebugVector
             - RecordedFrame
             - WorldRecording
@@ -29917,9 +29931,12 @@ modules:
     functions/tests/active-collision.test.ts:
       externalDependencies:
         - bun:test
-      nodeDependencies:
-        - node:worker_threads
+      nodeDependencies: []
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - ActiveCollisionTypes
@@ -31445,9 +31462,12 @@ modules:
     functions/tests/body-ccd.test.ts:
       externalDependencies:
         - bun:test
-      nodeDependencies:
-        - node:worker_threads
+      nodeDependencies: []
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - addBody
@@ -31473,9 +31493,12 @@ modules:
     functions/tests/body-enabled.test.ts:
       externalDependencies:
         - bun:test
-      nodeDependencies:
-        - node:worker_threads
+      nodeDependencies: []
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - addBody
@@ -31548,8 +31571,11 @@ modules:
         - bun:test
       nodeDependencies:
         - node:fs
-        - node:worker_threads
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - addBody
@@ -34245,8 +34271,11 @@ modules:
         - bun:test
       nodeDependencies:
         - node:fs
-        - node:worker_threads
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - addBody
@@ -34940,8 +34969,11 @@ modules:
         - bun:test
       nodeDependencies:
         - node:fs
-        - node:worker_threads
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - createWorld
@@ -35258,6 +35290,21 @@ modules:
             - SpatialShellOptions
             - SpatialShell
             - SpatialShellElement
+          typeOnly: false
+      exports: []
+    functions/tests/debug-render-modes.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addJoint
+            - createWorld
+            - debugRender
+            - DebugRenderMode
           typeOnly: false
       exports: []
     functions/tests/debug-render.test.ts:
@@ -35799,6 +35846,13 @@ modules:
         - model
         - damped
         - read
+    functions/tests/fixtures/island-pool.ts:
+      externalDependencies: []
+      nodeDependencies:
+        - node:worker_threads
+      internalDependencies: []
+      exports:
+        - withIslandWorkers
     functions/tests/fixtures/island-worker.ts:
       externalDependencies: []
       nodeDependencies:
@@ -38168,9 +38222,12 @@ modules:
     functions/tests/pair-workers.test.ts:
       externalDependencies:
         - bun:test
-      nodeDependencies:
-        - node:worker_threads
+      nodeDependencies: []
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - ActiveHooks
@@ -38887,8 +38944,7 @@ modules:
     functions/tests/reference-events.test.ts:
       externalDependencies:
         - bun:test
-      nodeDependencies:
-        - node:worker_threads
+      nodeDependencies: []
       internalDependencies:
         - file: functions/src/index.ts
           imports:
@@ -38906,6 +38962,10 @@ modules:
             - setSensor
             - snapshot
             - step
+          typeOnly: false
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
           typeOnly: false
       exports: []
     functions/tests/reference-fea.test.ts:
@@ -47617,6 +47677,15 @@ modules:
         - node:util
       internalDependencies: []
       exports: []
+    scripts/test-functions.mjs:
+      externalDependencies: []
+      nodeDependencies:
+        - node:child_process
+        - node:fs
+        - node:path
+        - node:url
+      internalDependencies: []
+      exports: []
     scripts/verify-published.mjs:
       externalDependencies: []
       nodeDependencies:
@@ -47625,12 +47694,49 @@ modules:
         - node:path
       internalDependencies: []
       exports: []
+    tools/api-docs/render.mjs:
+      externalDependencies: []
+      nodeDependencies:
+        - node:fs
+        - node:path
+        - node:url
+      internalDependencies:
+        - file: tools/api-docs/site-symbol-page.mjs
+          imports:
+            - escapeHtml
+            - renderExample
+            - renderSymbolPage
+          typeOnly: false
+        - file: tools/api-docs/site-theme.mjs
+          imports:
+            - THEME_CSS
+          typeOnly: false
+      exports:
+        - renderAll
+    tools/api-docs/site-symbol-page.mjs:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: tools/api-docs/site-theme.mjs
+          imports:
+            - THEME_CSS
+          typeOnly: false
+      exports:
+        - escapeHtml
+        - renderExample
+        - renderSymbolPage
+    tools/api-docs/site-theme.mjs:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1178
-  totalSourceFiles: 1178
+  totalTypeScriptFiles: 1184
+  totalSourceFiles: 1184
   totalModules: 5
-  totalLinesOfCode: 282047
-  totalExports: 4695
+  totalLinesOfCode: 283325
+  totalExports: 4705
   entryRoots: 2
   reachableFiles: 481
   dormantFiles: 6
@@ -47638,7 +47744,7 @@ statistics:
   testOnlyFiles: 0
   runtimeCircularDeps: 1767
   typeOnlyCircularDeps: 799
-  totalTypeOnlyImports: 795
+  totalTypeOnlyImports: 793
   noImporterFileCount: 6
   unusedExportsCount: 15
   circularDepsTruncated: true
@@ -47647,12 +47753,12 @@ statistics:
   runtimeFilesInCycles: 45
   typeOnlyFilesInCycles: 281
   totalClasses: 33
-  totalInterfaces: 1022
-  totalFunctions: 2121
+  totalInterfaces: 1023
+  totalFunctions: 2126
   totalTypeGuards: 16
   totalEnums: 0
-  totalConstants: 158
-  totalReExports: 1213
+  totalConstants: 160
+  totalReExports: 1215
 reachability:
   roots:
     - core/src/index.ts

@@ -1797,17 +1797,20 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `./collision/broadphase` | `colliderAabb` | Import |
+| `./collision/contacts` | `findContacts` | Import |
 | `./collision/pose` | `bodyPose, colliderPose, directionToWorld, pointToWorld` | Import |
 | `./collision/query-filter` | `candidates, QueryFilter` | Import |
-| `./collision/vector` | `add` | Import |
+| `./collision/vector` | `add, scale` | Import |
 | `./dynamics/sleep` | `isSleeping` | Import |
 | `./world/bodies` | `getBodyType, isBodyEnabled` | Import |
 | `./world/handles` | `activeCollider, packHandle` | Import |
 | `./world/mass-frame` | `originPose` | Import |
 
 **Exports:**
-- Interfaces: `DebugRenderBuffers`
+- Interfaces: `DebugRenderOptions`, `DebugRenderBuffers`
 - Functions: `renderLines`
+- Constants: `DebugRenderMode`
 
 ---
 
@@ -1837,9 +1840,8 @@ The codebase is organized into the following modules:
 | `./world/handles` | `packHandle, activeCollider` | Import |
 | `./world/snapshot` | `snapshot, restore` | Import |
 | `./world/step` | `step` | Import |
-| `./debug-render` | `renderLines, DebugRenderBuffers` | Import |
-| `./collision/query-filter` | `QueryFilter` | Import (type-only) |
-| `./debug-render` | `DebugRenderBuffers` | Re-export (type-only) |
+| `./debug-render` | `renderLines, DebugRenderBuffers, DebugRenderOptions` | Import |
+| `./debug-render` | `DebugRenderMode, DebugRenderBuffers, DebugRenderOptions` | Re-export |
 
 **Exports:**
 - Interfaces: `RecordedFrame`, `WorldRecording`, `DebugDrawCallbacks`
@@ -1851,7 +1853,7 @@ The codebase is organized into the following modules:
   debugRender
   ```
 
-- Re-exports: `DebugRenderBuffers`
+- Re-exports: `DebugRenderMode`, `DebugRenderBuffers`, `DebugRenderOptions`
 
 ---
 
@@ -12232,14 +12234,14 @@ The codebase is organized into the following modules:
 | `functions/src/world/colliders` | 24 files | 27 files |
 | `functions/src/dynamics/actions` | 10 files | 39 files |
 | `functions/src/box-recording` | 40 files | 6 files |
-| `functions/src/collision/contacts` | 19 files | 24 files |
+| `functions/src/collision/contacts` | 19 files | 25 files |
 | `functions/src/continuum/spatial-linear` | 4 files | 38 files |
 | `functions/src/world/step` | 23 files | 19 files |
 | `functions/src/collision/queries` | 24 files | 16 files |
 | `functions/src/continuum/spatial-beam` | 28 files | 11 files |
 | `functions/src/world/planar` | 2 files | 36 files |
+| `functions/src/collision/broadphase` | 10 files | 26 files |
 | `functions/src/dynamics/sleep` | 3 files | 33 files |
-| `functions/src/collision/broadphase` | 10 files | 25 files |
 | `functions/src/continuum/solid` | 14 files | 18 files |
 | `functions/src/multibody/model` | 10 files | 22 files |
 | `functions/src/continuum/soft-step` | 28 files | 3 files |
@@ -12561,17 +12563,17 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1178 |
+| Total Source Files | 1184 |
 | Subsystems | 13 |
-| Total Lines of Code | 282047 |
-| Total Exports | 4695 |
-| Total Re-exports | 1213 |
+| Total Lines of Code | 283325 |
+| Total Exports | 4705 |
+| Total Re-exports | 1215 |
 | Total Classes | 33 |
-| Total Interfaces | 1022 |
-| Total Functions | 2121 |
+| Total Interfaces | 1023 |
+| Total Functions | 2126 |
 | Total Type Guards | 16 |
 | Total Enums | 0 |
-| Type-only Imports | 795 |
+| Type-only Imports | 793 |
 | Runtime Cyclic Components | 4 |
 | Type-only Cyclic Components | 21 |
 | Files in Runtime Cycles | 45 |

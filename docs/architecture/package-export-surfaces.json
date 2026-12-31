@@ -323,6 +323,8 @@
       "CosseratResponse",
       "CylinderShape",
       "DebugRenderBuffers",
+      "DebugRenderMode",
+      "DebugRenderOptions",
       "DifferentialLocks",
       "DirectSkinOptions",
       "DistributedInertia",

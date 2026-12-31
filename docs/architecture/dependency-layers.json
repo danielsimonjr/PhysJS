@@ -6145,6 +6145,18 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./collision/broadphase",
+            "imports": [
+              "colliderAabb"
+            ]
+          },
+          {
+            "file": "./collision/contacts",
+            "imports": [
+              "findContacts"
+            ]
+          },
+          {
             "file": "./collision/pose",
             "imports": [
               "bodyPose",
@@ -6163,7 +6175,8 @@
           {
             "file": "./collision/vector",
             "imports": [
-              "add"
+              "add",
+              "scale"
             ]
           },
           {
@@ -6205,13 +6218,18 @@
           }
         ],
         "exports": [
+          "DebugRenderMode",
           "renderLines"
         ],
         "interfaces": [
+          "DebugRenderOptions",
           "DebugRenderBuffers"
         ],
         "functions": [
           "renderLines"
+        ],
+        "constants": [
+          "DebugRenderMode"
         ]
       },
       "functions/src/diagnostics.ts": {
@@ -6304,23 +6322,18 @@
             "file": "./debug-render",
             "imports": [
               "renderLines",
-              "DebugRenderBuffers"
+              "DebugRenderBuffers",
+              "DebugRenderOptions"
             ]
-          },
-          {
-            "file": "./collision/query-filter",
-            "imports": [
-              "QueryFilter"
-            ],
-            "typeOnly": true
           },
           {
             "file": "./debug-render",
             "imports": [
-              "DebugRenderBuffers"
+              "DebugRenderMode",
+              "DebugRenderBuffers",
+              "DebugRenderOptions"
             ],
-            "reExport": true,
-            "typeOnly": true
+            "reExport": true
           }
         ],
         "workspaceDependencies": [
@@ -6341,7 +6354,9 @@
           }
         ],
         "exports": [
+          "DebugRenderMode",
           "DebugRenderBuffers",
+          "DebugRenderOptions",
           "createRecording",
           "recordFrame",
           "recordStep",
@@ -6353,7 +6368,9 @@
           "debugRender"
         ],
         "reExported": [
-          "DebugRenderBuffers"
+          "DebugRenderMode",
+          "DebugRenderBuffers",
+          "DebugRenderOptions"
         ],
         "interfaces": [
           "RecordedFrame",

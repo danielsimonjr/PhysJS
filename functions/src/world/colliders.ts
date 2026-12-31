@@ -806,7 +806,8 @@ export function addCollider(
 
 function live(world: World, handle: ColliderHandle): ColliderRecord {
   const record = world.colliders.byHandle.get(handle);
-  if (!record) throw new RangeError(`collider handle ${handle} is not live in this world`);
+  if (!record)
+    throw new RangeError(`collider handle ${handle} is not a live collider in this world`);
   return record;
 }
 

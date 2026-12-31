@@ -145,13 +145,17 @@ describe('inter-layer soil mixing and conservative composition transport', () =>
   });
 
   it('progressively stiffens soft-over-stiff beds and softens stiff-over-soft beds on repeated passes', () => {
-    const softOverStiff = createSoil(
-      makeLayered({
-        bulldozing: undefined,
-        layers: [{ depth: 0.02, materialIndex: 1 }],
-        layerMixing: { shearMixingFactor: 0.6, initialDepth: 0.01 },
-      })
-    );
+    const baseNoDoze: SoilOptions = {
+      ...softTop,
+      origin: [-1, 0, -1],
+      columns: 10,
+      rows: 10,
+      cellSize: 0.2,
+      materials: [stiffBottom],
+      layers: [{ depth: 0.02, materialIndex: 1 }],
+      layerMixing: { shearMixingFactor: 0.6, initialDepth: 0.01 },
+    };
+    const softOverStiff = createSoil(baseNoDoze);
     const pureSoft = createSoil({
       ...softTop,
       origin: [-1, 0, -1],
@@ -249,7 +253,7 @@ describe('inter-layer soil mixing and conservative composition transport', () =>
         {
           id: 'bed',
           options: makeLayered(),
-          footprints: [{ body: 'plate', center: [0, -0.5, 0], width: 0.4, length: 0.4 }],
+          loads: [{ body: 'plate', center: [0, -0.5, 0], width: 0.4, length: 0.4 }],
         },
       ],
     };

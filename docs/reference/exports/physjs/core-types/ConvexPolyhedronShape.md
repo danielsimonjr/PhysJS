@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/shape.ts:66`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/shape.ts#L66)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/shape.ts:66`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/core/src/types/shape.ts#L66)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Solid convex hull of at least four noncoplanar local points.
 import type { ConvexPolyhedronShape } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ConvexPolyhedronShape
@@ -46,6 +48,6 @@ interface ConvexPolyhedronShape
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/shape.ts#L66`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/shape.ts#L66)
+- Source [`core/src/types/shape.ts#L66`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/core/src/types/shape.ts#L66)
 
 <!-- END GENERATED -->

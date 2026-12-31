@@ -14,12 +14,12 @@
 | [`applyBuoyancy`](applyBuoyancy.md) | function | Hydrostatic force on a submerged volume at its centre of buoyancy. |
 | [`applyDrag`](applyDrag.md) | function | Set nonnegative drag opposing relative motion at a point, force proportional to speed squared. |
 | [`applyForce`](applyForce.md) | function | Accumulates a world-frame force in newtons ([fx, fy] in 2-D or [fx, fy, fz] in 3-D) through a body's centre of mass for the next simulation  |
-| [`applyForceAtPoint`](applyForceAtPoint.md) | function | Apply force at a point and include its moment about the body. |
+| [`applyForceAtPoint`](applyForceAtPoint.md) | function | `applyForceAtPoint(world, body, force, point)` applies the world-frame force `force` (N) at the world-space point `point` (m) on `body`, acc |
 | [`applyImpulse`](applyImpulse.md) | function | Apply an instantaneous impulse in N s at the centre of mass or a world point. |
 | [`applyRayWheel`](applyRayWheel.md) | function | Apply a spring-damper suspension and friction-limited tyre forces before each chassis step. |
 | [`applyTorque`](applyTorque.md) | function | Adds a world-frame torque, N m (`[tz]` about +z in 2-D). Only dynamic bodies respond. |
 | [`bodyHandles`](bodyHandles.md) | function | List the current body handles in the world. |
-| [`BodyMassProperties`](BodyMassProperties.md) | interface | A detached view of the principal moments and the body's world-space response to impulses. |
+| [`BodyMassProperties`](BodyMassProperties.md) | interface | `BodyMassProperties` is the detached snapshot of a body's mass, principal moments of inertia and impulse response, including axis locks, tha |
 | [`box2DContactHooks`](box2DContactHooks.md) | function | Select one ordered compression sweep, integration, then ordered relaxation for contacts and the Box2D joint families in a planar world. |
 | [`Box2DContactOptions`](Box2DContactOptions.md) | type | Live contact tuning. Joint recovery defaults to 60 Hz and damping ratio 2. Use the step's jointResponse map for individual overrides. |
 | [`Box2DJointEvent`](Box2DJointEvent.md) | interface | Magnitudes sampled before removing the positional correction. |

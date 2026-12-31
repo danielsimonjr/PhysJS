@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-scenario-step.ts:12`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-scenario-step.ts#L12)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-scenario-step.ts:12`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/soft-scenario-step.ts#L12)
 
 **Usage**
 
@@ -22,7 +22,9 @@ All named bodies advance together. The report's indices use the order at entry.
 import type { ScenarioSoftStepReport } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ScenarioSoftStepReport
@@ -72,6 +74,6 @@ interface ScenarioSoftStepReport
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-scenario-step.ts#L12`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-scenario-step.ts#L12)
+- Source [`functions/src/soft-scenario-step.ts#L12`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/soft-scenario-step.ts#L12)
 
 <!-- END GENERATED -->

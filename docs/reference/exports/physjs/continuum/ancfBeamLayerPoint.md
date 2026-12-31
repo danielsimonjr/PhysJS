@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-beam.ts:261`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-beam.ts#L261)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-beam.ts:261`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/ancf-beam.ts#L261)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Query a layer by zero-based index from the negative Z face. The local zeta range
 import { ancfBeamLayerPoint } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function ancfBeamLayerPoint(s: Model, element: number, layer: number, t: number, eta?: number, zeta?: number): { position: number[]; velocity: number[]; layer: number; z: number; weights: V; basis: V[]; deformation: number[][]; jacobian: number; cauchy: number[][]; strain: number[][]; strainRate: number[][]; stress: number[][]; vonMises: number; }
@@ -37,6 +39,6 @@ function ancfBeamLayerPoint(s: Model, element: number, layer: number, t: number,
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-beam.ts#L261`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-beam.ts#L261)
+- Source [`functions/src/continuum/ancf-beam.ts#L261`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/ancf-beam.ts#L261)
 
 <!-- END GENERATED -->

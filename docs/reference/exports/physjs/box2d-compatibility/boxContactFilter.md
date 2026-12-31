@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-filters.ts:225`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-filters.ts#L225)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-filters.ts:225`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/box-filters.ts#L225)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Pass as step's filter hook when advancing an imported world directly.
 import { boxContactFilter } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function boxContactFilter(world: World, filters: Filters, custom?: BoxCustomFilter): ({ colliderA: a, colliderB: b }: Pick<ContactManifold, "colliderA" | "colliderB">) => boolean
@@ -37,6 +39,6 @@ function boxContactFilter(world: World, filters: Filters, custom?: BoxCustomFilt
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-filters.ts#L225`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-filters.ts#L225)
+- Source [`functions/src/box-filters.ts#L225`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/box-filters.ts#L225)
 
 <!-- END GENERATED -->

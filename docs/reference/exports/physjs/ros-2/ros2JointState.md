@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/messages.ts:234`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/messages.ts#L234)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/messages.ts:234`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/ros2/messages.ts#L234)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Encode a set of joint readings for ROS 2.
 import { ros2JointState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function ros2JointState(frameId: string, sample: Ros2JointSample): Ros2Message
@@ -37,6 +39,6 @@ function ros2JointState(frameId: string, sample: Ros2JointSample): Ros2Message
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/messages.ts#L234`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/messages.ts#L234)
+- Source [`functions/src/ros2/messages.ts#L234`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/ros2/messages.ts#L234)
 
 <!-- END GENERATED -->

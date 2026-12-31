@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soft-cluster-scenario.ts:428`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-cluster-scenario.ts#L428)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soft-cluster-scenario.ts:428`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/soft-cluster-scenario.ts#L428)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Resolve a live mesh, including a disabled one. Removed slots are rejected.
 import { getScenarioSoftClusterMesh } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function getScenarioSoftClusterMesh(scene: LoadedScenario, cluster: string, id: string): SoftClusterMesh
@@ -37,6 +39,6 @@ function getScenarioSoftClusterMesh(scene: LoadedScenario, cluster: string, id: 
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-cluster-scenario.ts#L428`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-cluster-scenario.ts#L428)
+- Source [`functions/src/soft-cluster-scenario.ts#L428`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/soft-cluster-scenario.ts#L428)
 
 <!-- END GENERATED -->

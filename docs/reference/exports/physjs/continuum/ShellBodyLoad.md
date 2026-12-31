@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/shell-coupling.ts:49`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/shell-coupling.ts#L49)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/shell-coupling.ts:49`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/shell-coupling.ts#L49)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface ShellBodyLoad
 import type { ShellBodyLoad } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ShellBodyLoad
@@ -46,6 +48,6 @@ interface ShellBodyLoad
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/shell-coupling.ts#L49`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/shell-coupling.ts#L49)
+- Source [`functions/src/continuum/shell-coupling.ts#L49`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/shell-coupling.ts#L49)
 
 <!-- END GENERATED -->

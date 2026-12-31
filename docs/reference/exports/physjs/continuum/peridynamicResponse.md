@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/peridynamics.ts:241`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/peridynamics.ts#L241)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/peridynamics.ts:241`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/peridynamics.ts#L241)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Current internal forces in N and energy in J, holding damage fixed.
 import { peridynamicResponse } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function peridynamicResponse(s: Peridynamics): { force: Float64Array; elastic: number; kinetic: number; fractureWork: number; }
@@ -37,6 +39,6 @@ function peridynamicResponse(s: Peridynamics): { force: Float64Array; elastic: n
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/peridynamics.ts#L241`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/peridynamics.ts#L241)
+- Source [`functions/src/continuum/peridynamics.ts#L241`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/peridynamics.ts#L241)
 
 <!-- END GENERATED -->

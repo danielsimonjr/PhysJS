@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-wrench.ts:40`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/beam-wrench.ts#L40)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-wrench.ts:40`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/beam-wrench.ts#L40)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A moving point wrench, or a uniform load per reference metre. Coordinates run ov
 import type { SpatialBeamWrench } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type SpatialBeamWrench = {
@@ -48,6 +50,6 @@ type SpatialBeamWrench = {
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/beam-wrench.ts#L40`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/beam-wrench.ts#L40)
+- Source [`functions/src/continuum/beam-wrench.ts#L40`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/beam-wrench.ts#L40)
 
 <!-- END GENERATED -->

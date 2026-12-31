@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/terrain.ts:226`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/terrain.ts#L226)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/terrain.ts:226`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/collision/terrain.ts#L226)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Move the vertices of a bound mesh in body coordinates, preserving topology and f
 import { setTriangleMeshVertices } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setTriangleMeshVertices(world: World, mesh: TriangleMeshBinding, vertices: readonly NumericInput[]): void
@@ -37,6 +39,6 @@ function setTriangleMeshVertices(world: World, mesh: TriangleMeshBinding, vertic
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/terrain.ts#L226`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/terrain.ts#L226)
+- Source [`functions/src/collision/terrain.ts#L226`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/collision/terrain.ts#L226)
 
 <!-- END GENERATED -->

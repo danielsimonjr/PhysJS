@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/pid.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/pid.ts#L25)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/pid.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/pid.ts#L25)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Proportional, integral and derivative gains.
 import type { PidGains } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface PidGains
@@ -50,6 +52,6 @@ interface PidGains
 - [Public API index](../../../API.md)
 - [PID Control category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/pid.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/pid.ts#L25)
+- Source [`functions/src/pid.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/pid.ts#L25)
 
 <!-- END GENERATED -->

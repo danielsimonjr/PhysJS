@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/decomposition.ts:223`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/decomposition.ts#L223)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/decomposition.ts:223`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/collision/decomposition.ts#L223)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Indexed closed triangle mesh, including cavities and disconnected solids.
 import { decomposeMesh } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function decomposeMesh(vertices: DecompositionVertices, indices: NumericInput, options?: MeshDecompositionOptions): ColliderDescriptor[]
@@ -37,6 +39,6 @@ function decomposeMesh(vertices: DecompositionVertices, indices: NumericInput, o
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/decomposition.ts#L223`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/decomposition.ts#L223)
+- Source [`functions/src/collision/decomposition.ts#L223`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/collision/decomposition.ts#L223)
 
 <!-- END GENERATED -->

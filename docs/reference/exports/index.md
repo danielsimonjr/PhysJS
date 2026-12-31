@@ -1,7 +1,7 @@
 # PhysJS API Reference
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
-<!-- source-ref: 5812f24d2836817d2fd4372e45cb2cc86c560a2e -->
+<!-- source-ref: a02c4932ce5874a1822891af725310a9201aed90 -->
 
 Public API reference for **@danielsimonjr/physjs** (1924 exports across 31 categories; 1594 documented, 330 unverified).
 
@@ -12,7 +12,7 @@ npm install @danielsimonjr/physjs
 bun add @danielsimonjr/physjs
 ```
 
-This reference documents `@danielsimonjr/physjs` 0.28.0 (from package.json).
+This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 
 ## Categories
 

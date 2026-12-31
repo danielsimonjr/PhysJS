@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf.ts:680`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf.ts#L680)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf.ts:680`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/urdf.ts#L680)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Resolve the authored link frame from its current centre-of-mass pose.
 import { urdfLinkPose } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function urdfLinkPose(robot: UrdfRobot, id: string): UrdfPose
@@ -37,6 +39,6 @@ function urdfLinkPose(robot: UrdfRobot, id: string): UrdfPose
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf.ts#L680`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf.ts#L680)
+- Source [`functions/src/urdf.ts#L680`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/urdf.ts#L680)
 
 <!-- END GENERATED -->

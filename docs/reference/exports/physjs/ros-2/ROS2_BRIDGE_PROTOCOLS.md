@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`functions/src/ros2/bridge.ts:7`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/bridge.ts#L7)
+**Kind:** const · **Entry:** `.` · **Source:** [`functions/src/ros2/bridge.ts:7`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/ros2/bridge.ts#L7)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Offer both names when constructing the WebSocket.
 import { ROS2_BRIDGE_PROTOCOLS } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 const ROS2_BRIDGE_PROTOCOLS: readonly string[]
@@ -37,6 +39,6 @@ const ROS2_BRIDGE_PROTOCOLS: readonly string[]
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/bridge.ts#L7`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/bridge.ts#L7)
+- Source [`functions/src/ros2/bridge.ts#L7`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/ros2/bridge.ts#L7)
 
 <!-- END GENERATED -->

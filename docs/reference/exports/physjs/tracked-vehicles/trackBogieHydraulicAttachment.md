@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:1334`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/articulated-track.ts#L1334)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:1334`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/articulated-track.ts#L1334)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Fit a vertical hydraulic strut to a sprung walking beam. The fixed pin is refere
 import { trackBogieHydraulicAttachment } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function trackBogieHydraulicAttachment(world: World, bogie: TrackBogie, referenceLength: number): HydraulicAttachment
@@ -37,6 +39,6 @@ function trackBogieHydraulicAttachment(world: World, bogie: TrackBogie, referenc
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/articulated-track.ts#L1334`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/articulated-track.ts#L1334)
+- Source [`functions/src/articulated-track.ts#L1334`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/articulated-track.ts#L1334)
 
 <!-- END GENERATED -->

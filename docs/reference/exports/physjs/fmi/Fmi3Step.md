@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/instance.ts:5`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/instance.ts#L5)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/instance.ts:5`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/fmi/instance.ts#L5)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface Fmi3Step
 import type { Fmi3Step } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface Fmi3Step
@@ -48,6 +50,6 @@ interface Fmi3Step
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/instance.ts#L5`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/instance.ts#L5)
+- Source [`functions/src/fmi/instance.ts#L5`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/fmi/instance.ts#L5)
 
 <!-- END GENERATED -->

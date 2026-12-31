@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:178`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/diagnostics.ts#L178)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:178`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/diagnostics.ts#L178)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Callbacks that receive the diagnostic geometry.
 import type { DebugDrawCallbacks } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface DebugDrawCallbacks
@@ -52,6 +54,6 @@ interface DebugDrawCallbacks
 - [Public API index](../../../API.md)
 - [Diagnostics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/diagnostics.ts#L178`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/diagnostics.ts#L178)
+- Source [`functions/src/diagnostics.ts#L178`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/diagnostics.ts#L178)
 
 <!-- END GENERATED -->

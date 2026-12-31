@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/urdf.ts:54`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf.ts#L54)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/urdf.ts:54`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/urdf.ts#L54)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Coefficients use PhysJS units. Supplied friction and restitution use minimum mix
 import type { UrdfContactMaterial } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type UrdfContactMaterial = Readonly<Partial<Record<MaterialFieldName, number>>>;
@@ -37,6 +39,6 @@ type UrdfContactMaterial = Readonly<Partial<Record<MaterialFieldName, number>>>;
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf.ts#L54`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf.ts#L54)
+- Source [`functions/src/urdf.ts#L54`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/urdf.ts#L54)
 
 <!-- END GENERATED -->

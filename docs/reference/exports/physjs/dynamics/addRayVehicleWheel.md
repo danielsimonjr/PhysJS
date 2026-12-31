@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/ray-vehicle.ts:185`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/ray-vehicle.ts#L185)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/ray-vehicle.ts:185`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/dynamics/ray-vehicle.ts#L185)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Append a wheel at zero rotation and return its index.
 import { addRayVehicleWheel } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function addRayVehicleWheel(car: RayVehicle, options: RayVehicleWheelOptions): number
@@ -37,6 +39,6 @@ function addRayVehicleWheel(car: RayVehicle, options: RayVehicleWheelOptions): n
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/ray-vehicle.ts#L185`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/ray-vehicle.ts#L185)
+- Source [`functions/src/dynamics/ray-vehicle.ts#L185`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/dynamics/ray-vehicle.ts#L185)
 
 <!-- END GENERATED -->

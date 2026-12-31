@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/scene.ts:73`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/scene.ts#L73)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/scene.ts:73`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/multibody/scene.ts#L73)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Attach body-local collider lists to selected link COM frames in an existing worl
 import { createMultibodyScene } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function createMultibodyScene(world: World, multibody: Multibody, colliders: ReadonlyMap<string, readonly ColliderDescriptor[]>): MultibodyScene
@@ -37,6 +39,6 @@ function createMultibodyScene(world: World, multibody: Multibody, colliders: Rea
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/scene.ts#L73`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/scene.ts#L73)
+- Source [`functions/src/multibody/scene.ts#L73`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/multibody/scene.ts#L73)
 
 <!-- END GENERATED -->

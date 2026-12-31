@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:705`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/colliders.ts#L705)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:705`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/world/colliders.ts#L705)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Attach a set of shapes atomically. Its combined mass must keep the body's centre
 import { addColliders } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function addColliders(world: World, body: BodyHandle, descriptors: readonly ColliderDescriptor[]): ColliderHandle[]
@@ -37,6 +39,6 @@ function addColliders(world: World, body: BodyHandle, descriptors: readonly Coll
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/colliders.ts#L705`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/colliders.ts#L705)
+- Source [`functions/src/world/colliders.ts#L705`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/world/colliders.ts#L705)
 
 <!-- END GENERATED -->

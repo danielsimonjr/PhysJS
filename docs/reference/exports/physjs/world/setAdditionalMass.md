@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:983`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/colliders.ts#L983)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:983`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/world/colliders.ts#L983)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Add to collider-derived mass. Zero clears the addition. A number preserves the r
 import { setAdditionalMass } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setAdditionalMass(world: World, body: BodyHandle, value: number | ColliderMassProperties): void
@@ -37,6 +39,6 @@ function setAdditionalMass(world: World, body: BodyHandle, value: number | Colli
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/colliders.ts#L983`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/colliders.ts#L983)
+- Source [`functions/src/world/colliders.ts#L983`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/world/colliders.ts#L983)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/fmi/fmi2.ts:21`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/fmi2.ts#L21)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/fmi/fmi2.ts:21`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/fmi/fmi2.ts#L21)
 
 **Usage**
 
@@ -22,7 +22,9 @@ type Fmi2Mode
 import type { Fmi2Mode } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type Fmi2Mode = 'CoSimulation' | 'ModelExchange';
@@ -37,6 +39,6 @@ type Fmi2Mode = 'CoSimulation' | 'ModelExchange';
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/fmi2.ts#L21`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/fmi2.ts#L21)
+- Source [`functions/src/fmi/fmi2.ts#L21`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/fmi/fmi2.ts#L21)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-surface.ts:168`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-surface.ts#L168)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-surface.ts:168`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/soft-surface.ts#L168)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Input controls for contact with a soft surface.
 import type { SoftSurfaceContactOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface SoftSurfaceContactOptions
@@ -62,6 +64,6 @@ interface SoftSurfaceContactOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-surface.ts#L168`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-surface.ts#L168)
+- Source [`functions/src/continuum/soft-surface.ts#L168`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/soft-surface.ts#L168)
 
 <!-- END GENERATED -->

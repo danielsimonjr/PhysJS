@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:472`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/diagnostics.ts#L472)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:472`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/diagnostics.ts#L472)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Return independent packed line segments and RGBA colours for the current scene. 
 import { debugRender } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function debugRender(world: World, filter?: QueryFilter): DebugRenderBuffers
@@ -37,6 +39,6 @@ function debugRender(world: World, filter?: QueryFilter): DebugRenderBuffers
 - [Public API index](../../../API.md)
 - [Diagnostics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/diagnostics.ts#L472`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/diagnostics.ts#L472)
+- Source [`functions/src/diagnostics.ts#L472`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/diagnostics.ts#L472)
 
 <!-- END GENERATED -->

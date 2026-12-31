@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/thermoelastic.ts:75`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/thermoelastic.ts#L75)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/thermoelastic.ts:75`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/thermoelastic.ts#L75)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Total strain, elastic strain and stress with local thermal eigenstrain removed.
 import { thermoelasticStress } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function thermoelasticStress(s: Mechanical, t: Field, index: number, expansion: ThermalExpansion, coordinates?: readonly number[]): { elasticStrain: number[][]; thermalStrain: number; vonMises: number; enhancement: HexaStrainResult; type: "tetra"; strain: number[][]; stress: number[][]; }
@@ -37,6 +39,6 @@ function thermoelasticStress(s: Mechanical, t: Field, index: number, expansion: 
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/thermoelastic.ts#L75`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/thermoelastic.ts#L75)
+- Source [`functions/src/continuum/thermoelastic.ts#L75`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/thermoelastic.ts#L75)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`core/src/catalog/joints.ts:23`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/joints.ts#L23)
+**Kind:** type · **Entry:** `.` · **Source:** [`core/src/catalog/joints.ts:23`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/core/src/catalog/joints.ts#L23)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Axis identifier for a joint constraint.
 import type { JointAxis } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type JointAxis = keyof typeof JointAxesMask;
@@ -37,6 +39,6 @@ type JointAxis = keyof typeof JointAxesMask;
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/joints.ts#L23`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/joints.ts#L23)
+- Source [`core/src/catalog/joints.ts#L23`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/core/src/catalog/joints.ts#L23)
 
 <!-- END GENERATED -->

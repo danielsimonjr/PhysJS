@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:69`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/diagnostics.ts#L69)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:69`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/diagnostics.ts#L69)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Append an exact snapshot including handles, solver caches, events and queued loa
 import { recordFrame } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function recordFrame(world: World, recording: WorldRecording): RecordedFrame
@@ -37,6 +39,6 @@ function recordFrame(world: World, recording: WorldRecording): RecordedFrame
 - [Public API index](../../../API.md)
 - [Diagnostics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/diagnostics.ts#L69`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/diagnostics.ts#L69)
+- Source [`functions/src/diagnostics.ts#L69`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/diagnostics.ts#L69)
 
 <!-- END GENERATED -->

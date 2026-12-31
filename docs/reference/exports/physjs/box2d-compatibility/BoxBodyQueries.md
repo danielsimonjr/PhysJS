@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/box-body-query.ts:345`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-body-query.ts#L345)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/box-body-query.ts:345`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/box-body-query.ts#L345)
 
 **Usage**
 
@@ -22,7 +22,9 @@ type BoxBodyQueries
 import type { BoxBodyQueries } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type BoxBodyQueries = ReturnType<typeof boxBodyQueries>;
@@ -37,6 +39,6 @@ type BoxBodyQueries = ReturnType<typeof boxBodyQueries>;
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-body-query.ts#L345`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-body-query.ts#L345)
+- Source [`functions/src/box-body-query.ts#L345`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/box-body-query.ts#L345)
 
 <!-- END GENERATED -->

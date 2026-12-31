@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/messages.ts:254`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/messages.ts#L254)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/messages.ts:254`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/ros2/messages.ts#L254)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Convert motion data to a ROS 2 twist message.
 import { ros2Twist } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function ros2Twist(time: number, linear: ArrayLike<number>, angular: ArrayLike<number>): Ros2Message
@@ -37,6 +39,6 @@ function ros2Twist(time: number, linear: ArrayLike<number>, angular: ArrayLike<n
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/messages.ts#L254`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/messages.ts#L254)
+- Source [`functions/src/ros2/messages.ts#L254`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/ros2/messages.ts#L254)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:381`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-shell.ts#L381)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:381`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/ancf-shell.ts#L381)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Prepare a dense fully parameterized volume mesh with automatically exposed faces
 import { createAncfBrick } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function createAncfBrick(options: Omit<AncfBrickOptions, "family">): AncfBrick
@@ -37,6 +39,6 @@ function createAncfBrick(options: Omit<AncfBrickOptions, "family">): AncfBrick
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-shell.ts#L381`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-shell.ts#L381)
+- Source [`functions/src/continuum/ancf-shell.ts#L381`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/ancf-shell.ts#L381)
 
 <!-- END GENERATED -->

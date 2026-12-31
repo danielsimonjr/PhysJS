@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:473`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/solid.ts#L473)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:473`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/solid.ts#L473)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Compare the eight local resistance vectors with the raw Project Chrono 10 EAS co
 import { chronoHexaEASForces } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function chronoHexaEASForces(s: Solid | SparseSolid, index: number, dimensions: readonly number[], displacement?: Float64Array): { internal: Float64Array<ArrayBuffer>; correction: Float64Array<ArrayBuffer>; native: Float64Array<ArrayBufferLike>; resultant: number[]; }
@@ -37,6 +39,6 @@ function chronoHexaEASForces(s: Solid | SparseSolid, index: number, dimensions: 
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/solid.ts#L473`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/solid.ts#L473)
+- Source [`functions/src/continuum/solid.ts#L473`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/solid.ts#L473)
 
 <!-- END GENERATED -->

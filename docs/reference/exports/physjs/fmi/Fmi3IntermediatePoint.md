@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/intermediate.ts:12`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/intermediate.ts#L12)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/intermediate.ts:12`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/fmi/intermediate.ts#L12)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Data supplied by the FMU while it is in Intermediate Update Mode.
 import type { Fmi3IntermediatePoint } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface Fmi3IntermediatePoint
@@ -50,6 +52,6 @@ interface Fmi3IntermediatePoint
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/intermediate.ts#L12`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/intermediate.ts#L12)
+- Source [`functions/src/fmi/intermediate.ts#L12`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/fmi/intermediate.ts#L12)
 
 <!-- END GENERATED -->

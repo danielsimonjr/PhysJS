@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/loops.ts:60`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/loops.ts#L60)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/loops.ts:60`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/multibody/loops.ts#L60)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Current measurements of a multibody loop closure.
 import type { MultibodyLoopState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface MultibodyLoopState
@@ -52,6 +54,6 @@ interface MultibodyLoopState
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/loops.ts#L60`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/loops.ts#L60)
+- Source [`functions/src/multibody/loops.ts#L60`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/multibody/loops.ts#L60)
 
 <!-- END GENERATED -->

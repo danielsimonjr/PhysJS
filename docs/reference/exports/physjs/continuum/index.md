@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | [`AdaptiveMethod`](AdaptiveMethod.md) | type | Integration method for an adaptive step. |
 | [`AdaptiveModel`](AdaptiveModel.md) | type | Model that supports adaptive time steps. |
-| [`AdaptiveStepError`](AdaptiveStepError.md) | class | Failure to satisfy the adaptive step controls. |
+| [`AdaptiveStepError`](AdaptiveStepError.md) | class | `new AdaptiveStepError(report, cause?)` records a failed adaptive integration: `stepAdaptive` throws it when error control cannot cover the  |
 | [`AdaptiveStepOptions`](AdaptiveStepOptions.md) | interface | Error and step controls for adaptive integration. |
 | [`AdaptiveStepReport`](AdaptiveStepReport.md) | interface | Outcome of an adaptive integration step. |
 | [`addSoftBody`](addSoftBody.md) | function | Validate the complete lattice before inserting any particle into the world. |

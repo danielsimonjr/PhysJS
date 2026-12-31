@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/joints.ts:825`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/joints.ts#L825)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/joints.ts:825`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/joints/joints.ts#L825)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Change travel or angular bounds, or omit the limits to remove both stops.
 import { setJointLimits } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setJointLimits(world: World, handle: JointHandle, limits?: NumericInput): void
@@ -37,6 +39,6 @@ function setJointLimits(world: World, handle: JointHandle, limits?: NumericInput
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/joints.ts#L825`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/joints.ts#L825)
+- Source [`functions/src/joints/joints.ts#L825`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/joints/joints.ts#L825)
 
 <!-- END GENERATED -->

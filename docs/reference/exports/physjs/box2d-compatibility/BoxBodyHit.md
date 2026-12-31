@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-body-query.ts:63`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-body-query.ts#L63)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-body-query.ts:63`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/box-body-query.ts#L63)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Body casts return world points. The normal is zero on initial overlap.
 import type { BoxBodyHit } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface BoxBodyHit
@@ -62,6 +64,6 @@ interface BoxBodyHit
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-body-query.ts#L63`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-body-query.ts#L63)
+- Source [`functions/src/box-body-query.ts#L63`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/box-body-query.ts#L63)
 
 <!-- END GENERATED -->

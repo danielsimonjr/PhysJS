@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/lifecycle.ts:29`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/lifecycle.ts#L29)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/lifecycle.ts:29`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/ros2/lifecycle.ts#L29)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Decode the lifecycle_msgs/State field of a GetState response.
 import { readRos2State } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function readRos2State(data: Uint8Array): { id: number; label: string; }
@@ -37,6 +39,6 @@ function readRos2State(data: Uint8Array): { id: number; label: string; }
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/lifecycle.ts#L29`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/lifecycle.ts#L29)
+- Source [`functions/src/ros2/lifecycle.ts#L29`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/ros2/lifecycle.ts#L29)
 
 <!-- END GENERATED -->

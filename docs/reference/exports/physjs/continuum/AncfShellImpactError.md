@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell-impact.ts:85`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-shell-impact.ts#L85)
+**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell-impact.ts:85`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/ancf-shell-impact.ts#L85)
 
 **Usage**
 
@@ -28,7 +28,7 @@ import { AncfShellImpactError } from '@danielsimonjr/physjs';
 - Exposes accepted and rejected substep counts plus elapsed time in seconds before the failure.
 - Preserves an optional underlying cause via the standard Error cause option.
 
-## TypeScript Signatures
+### TypeScript signatures
 
 ```ts
 class AncfShellImpactError
@@ -52,7 +52,7 @@ new AncfShellImpactError(reason: "minimum-step" | "attempt-limit" | "no-progress
 <a id="member-stack"></a>
 - `stack?: string` — *Unverified: no doc comment*
 <a id="member-cause"></a>
-- `cause?: unknown` — *Unverified: no doc comment*
+- `cause?: unknown` — The cause of the error.
 
 ## Examples
 
@@ -81,6 +81,6 @@ const err = new AncfShellImpactError('minimum-step', 4, 2, 0.005);
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-shell-impact.ts#L85`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-shell-impact.ts#L85)
+- Source [`functions/src/continuum/ancf-shell-impact.ts#L85`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/ancf-shell-impact.ts#L85)
 
 <!-- END GENERATED -->

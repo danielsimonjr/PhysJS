@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/fluid-boundary.ts:71`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/fluid-boundary.ts#L71)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/fluid-boundary.ts:71`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/fluid-boundary.ts#L71)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Compile local marker coordinates. A single body may carry multiple patches.
 import { createFluidCoupling } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function createFluidCoupling(world: World, fluid: Fluid, boundaries: readonly FluidBoundary[]): FluidCoupling
@@ -37,6 +39,6 @@ function createFluidCoupling(world: World, fluid: Fluid, boundaries: readonly Fl
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/fluid-boundary.ts#L71`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/fluid-boundary.ts#L71)
+- Source [`functions/src/continuum/fluid-boundary.ts#L71`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/fluid-boundary.ts#L71)
 
 <!-- END GENERATED -->

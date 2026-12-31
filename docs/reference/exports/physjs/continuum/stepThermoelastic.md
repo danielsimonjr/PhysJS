@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/thermoelastic.ts:114`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/thermoelastic.ts#L114)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/thermoelastic.ts:114`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/thermoelastic.ts#L114)
 
 **Usage**
 
@@ -22,7 +22,9 @@ One-way backward Euler step. Commit both states only after both solves converge.
 import { stepThermoelastic } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function stepThermoelastic(s: Mechanical, t: Field, dt: number, expansion: ThermalExpansion, options?: { readonly thermal?: SparseSolverOptions; readonly structure?: SparseSolverOptions; }): { linear: SparseSolveReport; thermal: ThermalReport; thermalLoad: Float64Array<ArrayBufferLike>; }
@@ -37,6 +39,6 @@ function stepThermoelastic(s: Mechanical, t: Field, dt: number, expansion: Therm
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/thermoelastic.ts#L114`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/thermoelastic.ts#L114)
+- Source [`functions/src/continuum/thermoelastic.ts#L114`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/thermoelastic.ts#L114)
 
 <!-- END GENERATED -->

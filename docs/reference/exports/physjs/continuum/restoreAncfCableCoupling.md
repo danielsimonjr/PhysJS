@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-cable-snapshot.ts:123`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-cable-snapshot.ts#L123)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-cable-snapshot.ts:123`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/ancf-cable-snapshot.ts#L123)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Restore a trusted local checkpoint atomically on a compatible World and referenc
 import { restoreAncfCableCoupling } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function restoreAncfCableCoupling(world: World, cable: Cable, bytes: ArrayBuffer | Uint8Array): AncfCableCoupling
@@ -37,6 +39,6 @@ function restoreAncfCableCoupling(world: World, cable: Cable, bytes: ArrayBuffer
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-cable-snapshot.ts#L123`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-cable-snapshot.ts#L123)
+- Source [`functions/src/continuum/ancf-cable-snapshot.ts#L123`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/ancf-cable-snapshot.ts#L123)
 
 <!-- END GENERATED -->

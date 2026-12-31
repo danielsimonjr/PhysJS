@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-surface.ts:192`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-surface.ts#L192)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-surface.ts:192`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/soft-surface.ts#L192)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Body, face and particle coordinates of a point on a soft surface.
 import type { SoftSurfaceLocation } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface SoftSurfaceLocation
@@ -58,6 +60,6 @@ interface SoftSurfaceLocation
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-surface.ts#L192`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-surface.ts#L192)
+- Source [`functions/src/continuum/soft-surface.ts#L192`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/soft-surface.ts#L192)
 
 <!-- END GENERATED -->

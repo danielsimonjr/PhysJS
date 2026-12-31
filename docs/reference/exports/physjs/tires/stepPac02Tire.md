@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tires.ts:307`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tires.ts#L307)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tires.ts:307`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/tires.ts#L307)
 
 **Usage**
 
@@ -22,7 +22,9 @@ One PAC02 exchange with longitudinal and lateral road-frame displacement memory 
 import { stepPac02Tire } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function stepPac02Tire(tire: Pac02Model, input: TireInput, bristles: readonly number[], dt: number, previousSlip?: readonly number[]): { nextSlip: readonly [number, number]; rollingTorque: number; next: Pair; slipRatio: number; slipAngle: number; longitudinalForce: number; lateralForce: number; aligningMoment: number; utilization: number; effectiveRadius?: number; deflection?: number; camber?: number; overturningMoment?: number; longitudinalSaturation?: number; lateralSaturation?: number; longitudinalRelaxationLength?: number; lateralRelaxationLength?: number; relaxedSlipRatio?: number; relaxedSlipAngle?: number; }
@@ -37,6 +39,6 @@ function stepPac02Tire(tire: Pac02Model, input: TireInput, bristles: readonly nu
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tires.ts#L307`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tires.ts#L307)
+- Source [`functions/src/tires.ts#L307`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/tires.ts#L307)
 
 <!-- END GENERATED -->

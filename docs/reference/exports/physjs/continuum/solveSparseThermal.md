@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/thermal.ts:433`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/thermal.ts#L433)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/thermal.ts:433`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/thermal.ts#L433)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Solve steady heat conduction by preconditioned conjugate gradients.
 import { solveSparseThermal } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function solveSparseThermal(s: SparseThermal, options?: SparseSolverOptions): ThermalReport
@@ -37,6 +39,6 @@ function solveSparseThermal(s: SparseThermal, options?: SparseSolverOptions): Th
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/thermal.ts#L433`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/thermal.ts#L433)
+- Source [`functions/src/continuum/thermal.ts#L433`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/thermal.ts#L433)
 
 <!-- END GENERATED -->

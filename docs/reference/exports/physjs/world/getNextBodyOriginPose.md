@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/targets.ts:55`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/targets.ts#L55)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/targets.ts:55`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/world/targets.ts#L55)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Pending pose of the authored frame, or its current pose before a command.
 import { getNextBodyOriginPose } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function getNextBodyOriginPose(world: World, body: BodyHandle): { position: number[]; rotation: number[]; }
@@ -37,6 +39,6 @@ function getNextBodyOriginPose(world: World, body: BodyHandle): { position: numb
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/targets.ts#L55`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/targets.ts#L55)
+- Source [`functions/src/world/targets.ts#L55`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/world/targets.ts#L55)
 
 <!-- END GENERATED -->

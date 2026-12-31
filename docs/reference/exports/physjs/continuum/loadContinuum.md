@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/index.ts:336`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/index.ts#L336)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/index.ts:336`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/index.ts#L336)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Parse a JSON or YAML scenario and construct the model.
 import { loadContinuum } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function loadContinuum(text: string, format?: "json" | "yaml"): Continuum
@@ -37,6 +39,6 @@ function loadContinuum(text: string, format?: "json" | "yaml"): Continuum
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/index.ts#L336`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/index.ts#L336)
+- Source [`functions/src/continuum/index.ts#L336`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/index.ts#L336)
 
 <!-- END GENERATED -->

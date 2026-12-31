@@ -11,7 +11,7 @@ npm install @danielsimonjr/physjs
 bun add @danielsimonjr/physjs
 ```
 
-This reference documents `@danielsimonjr/physjs` 0.28.0 (from package.json).
+This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 
 ## Acquisition
 
@@ -208,7 +208,7 @@ This reference documents `@danielsimonjr/physjs` 0.28.0 (from package.json).
 
 - [`AdaptiveMethod`](exports/physjs/continuum/AdaptiveMethod.md) (type) — Integration method for an adaptive step.
 - [`AdaptiveModel`](exports/physjs/continuum/AdaptiveModel.md) (type) — Model that supports adaptive time steps.
-- [`AdaptiveStepError`](exports/physjs/continuum/AdaptiveStepError.md) (class) — Failure to satisfy the adaptive step controls.
+- [`AdaptiveStepError`](exports/physjs/continuum/AdaptiveStepError.md) (class) — `new AdaptiveStepError(report, cause?)` records a failed adaptive integration: `stepAdaptive` throws it when error control cannot cover the requested interval within the step and attempt limits, attaching the full `AdaptiveStepReport` and, when the final trial's implicit solve failed, the underlying solver error as `cause`.
 - [`AdaptiveStepOptions`](exports/physjs/continuum/AdaptiveStepOptions.md) (interface) — Error and step controls for adaptive integration.
 - [`AdaptiveStepReport`](exports/physjs/continuum/AdaptiveStepReport.md) (interface) — Outcome of an adaptive integration step.
 - [`addSoftBody`](exports/physjs/continuum/addSoftBody.md) (function) — Validate the complete lattice before inserting any particle into the world.
@@ -1087,12 +1087,12 @@ This reference documents `@danielsimonjr/physjs` 0.28.0 (from package.json).
 - [`applyBuoyancy`](exports/physjs/dynamics/applyBuoyancy.md) (function) — Hydrostatic force on a submerged volume at its centre of buoyancy.
 - [`applyDrag`](exports/physjs/dynamics/applyDrag.md) (function) — Set nonnegative drag opposing relative motion at a point, force proportional to speed squared.
 - [`applyForce`](exports/physjs/dynamics/applyForce.md) (function) — Accumulates a world-frame force in newtons ([fx, fy] in 2-D or [fx, fy, fz] in 3-D) through a body's centre of mass for the next simulation step.
-- [`applyForceAtPoint`](exports/physjs/dynamics/applyForceAtPoint.md) (function) — Apply force at a point and include its moment about the body.
+- [`applyForceAtPoint`](exports/physjs/dynamics/applyForceAtPoint.md) (function) — `applyForceAtPoint(world, body, force, point)` applies the world-frame force `force` (N) at the world-space point `point` (m) on `body`, accumulating the force and its moment about the body position for the next step.
 - [`applyImpulse`](exports/physjs/dynamics/applyImpulse.md) (function) — Apply an instantaneous impulse in N s at the centre of mass or a world point.
 - [`applyRayWheel`](exports/physjs/dynamics/applyRayWheel.md) (function) — Apply a spring-damper suspension and friction-limited tyre forces before each chassis step.
 - [`applyTorque`](exports/physjs/dynamics/applyTorque.md) (function) — Adds a world-frame torque, N m (`[tz]` about +z in 2-D). Only dynamic bodies respond.
 - [`bodyHandles`](exports/physjs/dynamics/bodyHandles.md) (function) — List the current body handles in the world.
-- [`BodyMassProperties`](exports/physjs/dynamics/BodyMassProperties.md) (interface) — A detached view of the principal moments and the body's world-space response to impulses.
+- [`BodyMassProperties`](exports/physjs/dynamics/BodyMassProperties.md) (interface) — `BodyMassProperties` is the detached snapshot of a body's mass, principal moments of inertia and impulse response, including axis locks, that `getBodyMassProperties(world, body)` returns.
 - [`box2DContactHooks`](exports/physjs/dynamics/box2DContactHooks.md) (function) — Select one ordered compression sweep, integration, then ordered relaxation for contacts and the Box2D joint families in a planar world.
 - [`Box2DContactOptions`](exports/physjs/dynamics/Box2DContactOptions.md) (type) — Live contact tuning. Joint recovery defaults to 60 Hz and damping ratio 2. Use the step's jointResponse map for individual overrides.
 - [`Box2DJointEvent`](exports/physjs/dynamics/Box2DJointEvent.md) (interface) — Magnitudes sampled before removing the positional correction.

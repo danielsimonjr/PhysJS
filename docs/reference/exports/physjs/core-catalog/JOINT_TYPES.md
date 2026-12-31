@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/joints.ts:135`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/joints.ts#L135)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/joints.ts:135`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/core/src/catalog/joints.ts#L135)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Every joint type.
 import { JOINT_TYPES } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 const JOINT_TYPES: readonly [{ readonly name: "fixed"; readonly linear: "locked"; readonly angular: "locked"; readonly dims: readonly [2, 3]; readonly params: { readonly linearHertz: { readonly components: 1; readonly scalar: true; readonly rule: "nonNegative"; readonly optional: true; }; readonly angularHertz: { readonly components: ...
@@ -37,6 +39,6 @@ const JOINT_TYPES: readonly [{ readonly name: "fixed"; readonly linear: "locked"
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/joints.ts#L135`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/joints.ts#L135)
+- Source [`core/src/catalog/joints.ts#L135`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/core/src/catalog/joints.ts#L135)
 
 <!-- END GENERATED -->

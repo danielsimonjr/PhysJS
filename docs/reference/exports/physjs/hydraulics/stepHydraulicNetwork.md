@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulics.ts:367`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulics.ts#L367)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulics.ts:367`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/hydraulics.ts#L367)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Simultaneous backward Euler step on a network of hydraulic cylinders at supplied
 import { stepHydraulicNetwork } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function stepHydraulicNetwork(cylinders: readonly HydraulicCircuit[], links: readonly HydraulicLink[], dt: number, rail?: HydraulicRailDrive, machines?: readonly HydraulicMachineMotion[]): { rail: any; results: { linkInflows: number[]; next: { spool: number; pressures: number[]; }; force: number; cushion: number; flows: number[]; reliefFlows: number[]; reliefPower: number; pressureRates: number[]; spoolRate: number; }[]; links: HydraulicLinkReport[]; }
@@ -37,6 +39,6 @@ function stepHydraulicNetwork(cylinders: readonly HydraulicCircuit[], links: rea
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulics.ts#L367`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulics.ts#L367)
+- Source [`functions/src/hydraulics.ts#L367`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/hydraulics.ts#L367)
 
 <!-- END GENERATED -->

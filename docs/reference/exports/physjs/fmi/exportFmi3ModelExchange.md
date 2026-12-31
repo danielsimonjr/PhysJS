@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/export-exchange.ts:41`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/export-exchange.ts#L41)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/export-exchange.ts:41`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/fmi/export-exchange.ts#L41)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Export smooth, rigid bodies and reduced mechanisms for a host-owned FMI 3 integr
 import { exportFmi3ModelExchange } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportOptions): { description: Fmi3ExchangeDescription; modelDescriptionXml: string; instantiate: () => Fmi3ModelExchange; }
@@ -37,6 +39,6 @@ function exportFmi3ModelExchange(scenario: Scenario, options: Fmi3ExportOptions)
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/export-exchange.ts#L41`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/export-exchange.ts#L41)
+- Source [`functions/src/fmi/export-exchange.ts#L41`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/fmi/export-exchange.ts#L41)
 
 <!-- END GENERATED -->

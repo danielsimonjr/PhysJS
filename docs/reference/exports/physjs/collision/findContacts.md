@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/contacts.ts:111`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/contacts.ts#L111)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/contacts.ts:111`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/collision/contacts.ts#L111)
 
 **Usage**
 
@@ -27,7 +27,7 @@ import { findContacts } from '@danielsimonjr/physjs';
 - ```ts const ground = addBody(world, { type: 'static' }); addCollider(world, ground, { shape: { type: 'box', halfExtents: [10, 1, 10] }, density: 1 }); const ball = addBody(world, { type: 'dynamic', position: [0, 1.4, 0] }); addCollider(world, ball, { shape: { type: 'sphere', radius: 0.5 }, density: 1000 }); findContacts(world); // one manifold, normal [0, 1, 0], depth 0.1 ```
 - The configured broadphase excludes self-pairs and, by default, solid pairs of two prescribed bodies. ActiveCollisionTypes can admit these prescribed pairs. Normals point from `colliderA` to `colliderB`.
 
-## TypeScript Signatures
+### TypeScript signatures
 
 ```ts
 function findContacts(world: World, options?: ContactOptions): ContactManifold[]
@@ -42,6 +42,6 @@ function findContacts(world: World, options?: ContactOptions): ContactManifold[]
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/contacts.ts#L111`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/contacts.ts#L111)
+- Source [`functions/src/collision/contacts.ts#L111`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/collision/contacts.ts#L111)
 
 <!-- END GENERATED -->

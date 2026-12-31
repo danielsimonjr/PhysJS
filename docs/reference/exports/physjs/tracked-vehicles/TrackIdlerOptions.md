@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/track-idler.ts:19`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-idler.ts#L19)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/track-idler.ts:19`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/track-idler.ts#L19)
 
 **Usage**
 
@@ -22,7 +22,9 @@ All offsets are from the idler wheel centre at assembly, in chassis axes (m).
 import type { TrackIdlerOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface TrackIdlerOptions
@@ -56,6 +58,6 @@ interface TrackIdlerOptions
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/track-idler.ts#L19`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-idler.ts#L19)
+- Source [`functions/src/track-idler.ts#L19`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/track-idler.ts#L19)
 
 <!-- END GENERATED -->

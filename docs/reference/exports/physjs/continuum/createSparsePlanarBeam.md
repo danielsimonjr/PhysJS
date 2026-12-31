@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/planar-beam.ts:231`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/planar-beam.ts#L231)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/planar-beam.ts:231`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/planar-beam.ts#L231)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Initialize a planar frame with sparse tangent assembly.
 import { createSparsePlanarBeam } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function createSparsePlanarBeam(options: PlanarBeamOptions): SparsePlanarBeam
@@ -37,6 +39,6 @@ function createSparsePlanarBeam(options: PlanarBeamOptions): SparsePlanarBeam
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/planar-beam.ts#L231`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/planar-beam.ts#L231)
+- Source [`functions/src/continuum/planar-beam.ts#L231`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/planar-beam.ts#L231)
 
 <!-- END GENERATED -->

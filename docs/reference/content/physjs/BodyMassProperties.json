@@ -1,0 +1,53 @@
+{
+  "usage": "interface BodyMassProperties",
+  "definition": "`BodyMassProperties` is the detached snapshot of a body's mass, principal moments of inertia and impulse response, including axis locks, that `getBodyMassProperties(world, body)` returns.",
+  "details": [
+    "`mass` is in kg; `principalInertia` and `effectiveAngularInertia` are in kg m²; the inverse quantities are in kg⁻¹ and kg⁻¹ m⁻². `mass`, `inverseMass`, `principalInertia` and `inversePrincipalInertia` are the stored values and ignore axis locks; the three `effective*` members include them.",
+    "In 2D, `effectiveInverseMass` has two entries, the principal arrays have one (the z axis) and both matrices are 1×1. In 3D the arrays have three entries and both matrices are 3×3, indexed by row then column in world axes.",
+    "A static body, a kinematic body, or a dynamic body that has no mass yet reports `mass` as `Infinity`, `inverseMass` as 0 and zero response. A 0 in `effectiveAngularInertia` marks a direction that cannot rotate, not a body with no inertia.",
+    "The object is a detached view: writing to it does not change the body, and it does not update after later changes. Read it again after changing mass, rotation or locks."
+  ],
+  "members": {
+    "mass": "Stored body mass in kg; `Infinity` for a body with no finite mass.",
+    "inverseMass": "Stored inverse mass in kg⁻¹; 0 for a body with infinite mass.",
+    "effectiveInverseMass": "Inverse mass in kg⁻¹ along each world translation axis (`dims` entries); 0 on a locked axis.",
+    "principalInertia": "Principal moments of inertia in kg m² in the solver frame: one entry in 2D, three in 3D.",
+    "inversePrincipalInertia": "Stored inverse principal moments in kg⁻¹ m⁻², in the same order as `principalInertia`; 0 for an infinite moment.",
+    "effectiveWorldInverseInertia": "Symmetric world-space inverse inertia matrix in kg⁻¹ m⁻², with rotation locks applied. A locked axis has a zero row and column.",
+    "effectiveAngularInertia": "Pseudoinverse of `effectiveWorldInverseInertia` on the mobile angular subspace, in kg m². Immobile directions are 0. In 3D, eigenvalues at or below 1e-12 times the largest absolute matrix entry count as immobile."
+  },
+  "seeAlsoText": "See [`getBodyMassProperties`](getBodyMassProperties.md), which produces this object, [`effectiveMassAtPoint`](effectiveMassAtPoint.md) for the scalar response at a point, and [`setMassProperties`](setMassProperties.md) and [`setAxisLocks`](setAxisLocks.md), which change the reported values.",
+  "seeAlso": [
+    {
+      "name": "getBodyMassProperties"
+    },
+    {
+      "name": "effectiveMassAtPoint"
+    },
+    {
+      "name": "setMassProperties"
+    },
+    {
+      "name": "setAxisLocks"
+    },
+    {
+      "name": "getBodyMassFrame"
+    }
+  ],
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the properties of a 2D dynamic body with mass 3 kg and inertia 2 kg m².",
+      "input": "import { createWorld, addBody, getBodyMassProperties } from '@danielsimonjr/physjs';\n\nconst world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic', mass: 3, inertia: [2] });\nconsole.log(JSON.stringify(getBodyMassProperties(world, body)));\n",
+      "output": "{\"mass\":3,\"inverseMass\":0.3333333333333333,\"effectiveInverseMass\":[0.3333333333333333,0.3333333333333333],\"principalInertia\":[2],\"inversePrincipalInertia\":[0.5],\"effectiveWorldInverseInertia\":[[0.5]],\"effectiveAngularInertia\":[[2]]}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "In 3D, rotate a body and lock one translation axis: `principalInertia` keeps the authored values, the world matrices carry those moments permuted by the rotation, and the locked y axis reads 0 in `effectiveInverseMass`.",
+      "input": "import { createWorld, addBody, setAxisLocks, getBodyMassProperties } from '@danielsimonjr/physjs';\n\nconst world = createWorld({ dims: 3 });\nconst body = addBody(world, {\n  type: 'dynamic',\n  mass: 2,\n  inertia: [1, 2, 4],\n  rotation: [0.5, 0.5, 0.5, 0.5],\n});\nsetAxisLocks(world, body, { translation: [false, true, false] });\nconst p = getBodyMassProperties(world, body);\nconsole.log(\n  JSON.stringify({\n    inverseMass: p.inverseMass,\n    effectiveInverseMass: p.effectiveInverseMass,\n    principalInertia: p.principalInertia,\n    effectiveWorldInverseInertia: p.effectiveWorldInverseInertia,\n    effectiveAngularInertia: p.effectiveAngularInertia,\n  })\n);\n",
+      "output": "{\"inverseMass\":0.5,\"effectiveInverseMass\":[0.5,0,0.5],\"principalInertia\":[1,2,4],\"effectiveWorldInverseInertia\":[[0.25,0,0],[0,1,0],[0,0,0.5]],\"effectiveAngularInertia\":[[4,0,0],[0,1,0],[0,0,2]]}",
+      "executed": true
+    }
+  ]
+}

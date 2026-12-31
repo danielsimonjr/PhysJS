@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/body-fields.ts:61`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/body-fields.ts#L61)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/body-fields.ts:61`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/core/src/catalog/body-fields.ts#L61)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Every body field, keyed by name.
 import { BODY_FIELDS } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 const BODY_FIELDS: { readonly position: { readonly components: 3; readonly initial: readonly [0, 0, 0]; readonly rule: "finite"; readonly planar: "vector"; readonly role: "pose"; readonly descriptor: true; }; readonly rotation: { ...; }; ... 12 more ...; readonly asleep: { ...; }; }
@@ -37,6 +39,6 @@ const BODY_FIELDS: { readonly position: { readonly components: 3; readonly initi
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/body-fields.ts#L61`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/body-fields.ts#L61)
+- Source [`core/src/catalog/body-fields.ts#L61`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/core/src/catalog/body-fields.ts#L61)
 
 <!-- END GENERATED -->

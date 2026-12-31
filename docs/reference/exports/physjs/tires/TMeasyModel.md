@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/tmeasy.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tmeasy.ts#L62)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/tmeasy.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/tmeasy.ts#L62)
 
 **Usage**
 
@@ -22,7 +22,9 @@ TMeasy uses specified slip locations for peak and full sliding.
 import type { TMeasyModel } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface TMeasyModel
@@ -72,6 +74,6 @@ interface TMeasyModel
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tmeasy.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tmeasy.ts#L62)
+- Source [`functions/src/tmeasy.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/tmeasy.ts#L62)
 
 <!-- END GENERATED -->

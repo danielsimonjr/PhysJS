@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/chrono.ts:80`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/chrono.ts#L80)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/chrono.ts:80`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/ros2/chrono.ts#L80)
 
 **Usage**
 
@@ -22,7 +22,9 @@ ChROSCraneStateHandler extension in metres and rate in m/s.
 import { ros2CraneState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function ros2CraneState(time: number, motion: Pick<HydraulicMotion, "stroke" | "speed">): Ros2Message
@@ -37,6 +39,6 @@ function ros2CraneState(time: number, motion: Pick<HydraulicMotion, "stroke" | "
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/chrono.ts#L80`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/chrono.ts#L80)
+- Source [`functions/src/ros2/chrono.ts#L80`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/ros2/chrono.ts#L80)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:1155`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-shell.ts#L1155)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:1155`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/spatial-shell.ts#L1155)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Advance a sparse spatial shell by one time step.
 import { stepSparseSpatialShell } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function stepSparseSpatialShell(s: SparseSpatialShell, dt: number, options?: SparseSpatialSolverOptions): SparseSpatialSolveResult
@@ -37,6 +39,6 @@ function stepSparseSpatialShell(s: SparseSpatialShell, dt: number, options?: Spa
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-shell.ts#L1155`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-shell.ts#L1155)
+- Source [`functions/src/continuum/spatial-shell.ts#L1155`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/spatial-shell.ts#L1155)
 
 <!-- END GENERATED -->

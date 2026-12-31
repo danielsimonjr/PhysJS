@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:1051`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-shell.ts#L1051)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-shell.ts:1051`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/spatial-shell.ts#L1051)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Equivalent nodal forces in the current configuration at the requested pressure.
 import { spatialShellPressure } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function spatialShellPressure(s: Model, displacement?: Float64Array<ArrayBufferLike>): Float64Array<ArrayBufferLike>
@@ -37,6 +39,6 @@ function spatialShellPressure(s: Model, displacement?: Float64Array<ArrayBufferL
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-shell.ts#L1051`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-shell.ts#L1051)
+- Source [`functions/src/continuum/spatial-shell.ts#L1051`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/spatial-shell.ts#L1051)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-body-query.ts:46`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-body-query.ts#L46)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-body-query.ts:46`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/box-body-query.ts#L46)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Masks and initial probe orientation, independent of the body's placement.
 import type { BoxBodyOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface BoxBodyOptions
@@ -44,6 +46,6 @@ interface BoxBodyOptions
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-body-query.ts#L46`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-body-query.ts#L46)
+- Source [`functions/src/box-body-query.ts#L46`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/box-body-query.ts#L46)
 
 <!-- END GENERATED -->

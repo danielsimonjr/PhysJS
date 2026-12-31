@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf-mesh.ts:88`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf-mesh.ts#L88)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf-mesh.ts:88`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/urdf-mesh.ts#L88)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Read a triangulated Wavefront OBJ string. Ignore visual, UV and normal data.
 import { parseUrdfObj } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function parseUrdfObj(text: string): TriangleData
@@ -37,6 +39,6 @@ function parseUrdfObj(text: string): TriangleData
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf-mesh.ts#L88`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf-mesh.ts#L88)
+- Source [`functions/src/urdf-mesh.ts#L88`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/urdf-mesh.ts#L88)
 
 <!-- END GENERATED -->

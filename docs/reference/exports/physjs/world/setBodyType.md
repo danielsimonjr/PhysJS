@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:126`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/mobility.ts#L126)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:126`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/world/mobility.ts#L126)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Change the motion model. Returning to dynamic derives fresh mass from the curren
 import { setBodyType } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setBodyType(world: World, body: BodyHandle, type: BodyTypeName): void
@@ -37,6 +39,6 @@ function setBodyType(world: World, body: BodyHandle, type: BodyTypeName): void
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/mobility.ts#L126`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/mobility.ts#L126)
+- Source [`functions/src/world/mobility.ts#L126`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/world/mobility.ts#L126)
 
 <!-- END GENERATED -->

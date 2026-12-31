@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/clutch.ts:152`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/clutch.ts#L152)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/clutch.ts:152`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/joints/clutch.ts#L152)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Remove the coupling and wake its shaft bodies.
 import { removeClutch } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function removeClutch(world: World, id: string): void
@@ -37,6 +39,6 @@ function removeClutch(world: World, id: string): void
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/clutch.ts#L152`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/clutch.ts#L152)
+- Source [`functions/src/joints/clutch.ts#L152`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/joints/clutch.ts#L152)
 
 <!-- END GENERATED -->

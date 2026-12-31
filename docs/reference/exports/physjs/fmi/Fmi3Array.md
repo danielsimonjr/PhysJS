@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/fmi/instance.ts:85`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/instance.ts#L85)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/fmi/instance.ts:85`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/fmi/instance.ts#L85)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Arrays are flat, with the last dimension varying fastest.
 import type { Fmi3Array } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type Fmi3Array =
@@ -48,6 +50,6 @@ type Fmi3Array =
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/instance.ts#L85`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/instance.ts#L85)
+- Source [`functions/src/fmi/instance.ts#L85`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/fmi/instance.ts#L85)
 
 <!-- END GENERATED -->

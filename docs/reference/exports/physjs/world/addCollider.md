@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:735`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/colliders.ts#L735)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:735`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/world/colliders.ts#L735)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Attach one shape. A mass-bearing collider replaces explicit mass and inertia on 
 import { addCollider } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function addCollider(world: World, body: BodyHandle, descriptor: ColliderDescriptor): ColliderHandle
@@ -37,6 +39,6 @@ function addCollider(world: World, body: BodyHandle, descriptor: ColliderDescrip
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/colliders.ts#L735`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/colliders.ts#L735)
+- Source [`functions/src/world/colliders.ts#L735`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/world/colliders.ts#L735)
 
 <!-- END GENERATED -->

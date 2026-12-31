@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/dynamics/box-planar.ts:139`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/box-planar.ts#L139)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/dynamics/box-planar.ts:139`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/dynamics/box-planar.ts#L139)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Inclusive spatial force and torque thresholds in N and N m.
 import type { Box3DJointThreshold } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type Box3DJointThreshold = Box2DJointThreshold;
@@ -37,6 +39,6 @@ type Box3DJointThreshold = Box2DJointThreshold;
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/box-planar.ts#L139`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/box-planar.ts#L139)
+- Source [`functions/src/dynamics/box-planar.ts#L139`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/dynamics/box-planar.ts#L139)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-sensors.ts:51`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-sensors.ts#L51)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-sensors.ts:51`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/box-sensors.ts#L51)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Retained directional overlaps and candidate ordering for sensorTiming 'box'.
 import type { BoxSensorState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface BoxSensorState
@@ -66,6 +68,6 @@ interface BoxSensorState
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-sensors.ts#L51`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-sensors.ts#L51)
+- Source [`functions/src/box-sensors.ts#L51`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/box-sensors.ts#L51)
 
 <!-- END GENERATED -->

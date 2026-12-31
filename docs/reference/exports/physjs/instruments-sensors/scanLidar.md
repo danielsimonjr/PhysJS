@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/instruments.ts:236`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/instruments.ts#L236)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/instruments.ts:236`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/instruments.ts#L236)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Cast the lidar scan rays and collect their returns.
 import { scanLidar } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function scanLidar(world: World, mount: InstrumentMount, options: ScanOptions): ScanFrame<LidarReturn>
@@ -37,6 +39,6 @@ function scanLidar(world: World, mount: InstrumentMount, options: ScanOptions): 
 - [Public API index](../../../API.md)
 - [Instruments & Sensors category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/instruments.ts#L236`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/instruments.ts#L236)
+- Source [`functions/src/instruments.ts#L236`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/instruments.ts#L236)
 
 <!-- END GENERATED -->

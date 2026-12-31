@@ -108,15 +108,9 @@ th { background: var(--highlight); }
 export function renderExample(input, output, number = 1, executed = true) {
   const cell = (kind, prompt, value) =>
     `<div class="cell ${kind}"><span class="prompt">${prompt}</span><pre><code>${escapeHtml(value)}</code></pre></div>`;
-  const outHtml =
-    output == null
-      ? executed === false
-        ? '<div class="not-executed">Not executed during generation</div>'
-        : ''
-      : cell('output', `Out[${number}]=`, output) +
-        (executed === false
-          ? '<div class="not-executed">Expected output (not executed during generation)</div>'
-          : '');
+  const outHtml = output == null
+    ? (executed === false ? '<div class="not-executed">Not executed during generation</div>' : '')
+    : cell('output', `Out[${number}]=`, output) + (executed === false ? '<div class="not-executed">Expected output (not executed during generation)</div>' : '');
   return `<div class="example">${cell('input', `In[${number}]:=`, input)}${outHtml}</div>`;
 }
 

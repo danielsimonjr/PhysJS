@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/laminate.ts:6`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/laminate.ts#L6)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/laminate.ts:6`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/laminate.ts#L6)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Orthotropic plane-stress ply, with through-thickness direction 3.
 import type { ShellLayer } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ShellLayer
@@ -58,6 +60,6 @@ interface ShellLayer
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/laminate.ts#L6`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/laminate.ts#L6)
+- Source [`functions/src/continuum/laminate.ts#L6`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/laminate.ts#L6)
 
 <!-- END GENERATED -->

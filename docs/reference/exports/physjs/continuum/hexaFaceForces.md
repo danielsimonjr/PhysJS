@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/hexahedron.ts:391`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/hexahedron.ts#L391)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/hexahedron.ts:391`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/hexahedron.ts#L391)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Integrate a pressure (positive inward) or global traction vector over a referenc
 import { hexaFaceForces } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function hexaFaceForces(s: Mesh, index: number, face: number, traction: number | Vec | ((position: Vec) => number | Vec)): Float64Array<ArrayBufferLike>
@@ -37,6 +39,6 @@ function hexaFaceForces(s: Mesh, index: number, face: number, traction: number |
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/hexahedron.ts#L391`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/hexahedron.ts#L391)
+- Source [`functions/src/continuum/hexahedron.ts#L391`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/hexahedron.ts#L391)
 
 <!-- END GENERATED -->

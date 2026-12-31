@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/rover.ts:60`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/rover.ts#L60)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/rover.ts:60`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/ros2/rover.ts#L60)
 
 **Usage**
 
@@ -22,7 +22,9 @@ ros2RassorDriver(time, input)
 import { ros2RassorDriver } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function ros2RassorDriver(time: number, input: Ros2RassorDriver): Ros2Message
@@ -37,6 +39,6 @@ function ros2RassorDriver(time: number, input: Ros2RassorDriver): Ros2Message
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/rover.ts#L60`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/rover.ts#L60)
+- Source [`functions/src/ros2/rover.ts#L60`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/ros2/rover.ts#L60)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/rover-drive.ts:119`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/rover-drive.ts#L119)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/rover-drive.ts:119`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/ros2/rover-drive.ts#L119)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Apply once before each rigid step. URDF limits can reduce requested efforts and 
 import { applyRos2ViperDriver } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function applyRos2ViperDriver(robot: UrdfRobot, joints: Ros2ViperJoints, state: Ros2ViperState, dt: number): void
@@ -37,6 +39,6 @@ function applyRos2ViperDriver(robot: UrdfRobot, joints: Ros2ViperJoints, state: 
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/rover-drive.ts#L119`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/rover-drive.ts#L119)
+- Source [`functions/src/ros2/rover-drive.ts#L119`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/ros2/rover-drive.ts#L119)
 
 <!-- END GENERATED -->

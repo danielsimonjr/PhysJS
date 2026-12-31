@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:599`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/model.ts#L599)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:599`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/multibody/model.ts#L599)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Replace a spherical servo, or omit the last argument to disable it.
 import { setMultibodySphericalDrive } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setMultibodySphericalDrive(m: Multibody, id: string, drive?: MultibodySphericalDrive): void
@@ -37,6 +39,6 @@ function setMultibodySphericalDrive(m: Multibody, id: string, drive?: MultibodyS
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/model.ts#L599`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/model.ts#L599)
+- Source [`functions/src/multibody/model.ts#L599`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/multibody/model.ts#L599)
 
 <!-- END GENERATED -->

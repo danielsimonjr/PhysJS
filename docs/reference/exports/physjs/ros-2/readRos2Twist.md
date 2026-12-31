@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/messages.ts:262`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/messages.ts#L262)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/messages.ts:262`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/ros2/messages.ts#L262)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Decode an encapsulated ROS 2 Twist from an application-owned transport.
 import { readRos2Twist } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function readRos2Twist(data: Uint8Array): { linear: number[]; angular: number[]; }
@@ -37,6 +39,6 @@ function readRos2Twist(data: Uint8Array): { linear: number[]; angular: number[];
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/messages.ts#L262`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/messages.ts#L262)
+- Source [`functions/src/ros2/messages.ts#L262`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/ros2/messages.ts#L262)
 
 <!-- END GENERATED -->

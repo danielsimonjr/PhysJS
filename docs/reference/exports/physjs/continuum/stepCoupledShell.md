@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/shell-coupling.ts:117`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/shell-coupling.ts#L117)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/shell-coupling.ts:117`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/shell-coupling.ts#L117)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Solve world loads and shell motion together over one step. Only a converged pair
 import { stepCoupledShell } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function stepCoupledShell(coupling: ShellCoupling, dt: number, options?: ShellCouplingOptions): ShellCouplingReport
@@ -37,6 +39,6 @@ function stepCoupledShell(coupling: ShellCoupling, dt: number, options?: ShellCo
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/shell-coupling.ts#L117`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/shell-coupling.ts#L117)
+- Source [`functions/src/continuum/shell-coupling.ts#L117`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/shell-coupling.ts#L117)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/frames.ts:128`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/frames.ts#L128)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/frames.ts:128`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/fmi/frames.ts#L128)
 
 **Usage**
 
@@ -22,10 +22,12 @@ Read a ChFrame or ChCoordsys. The sign of the reported quaternion is preserved.
 import { readChronoFmiFrame } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
-function readChronoFmiFrame(session: Pick<Fmi3Session, "real">, name: string): { position: number[]; rotation: any; }
+function readChronoFmiFrame(session: Pick<Fmi3Session, "real">, name: string): { position: number[]; rotation: number[]; }
 ```
 
 ## See Also
@@ -37,6 +39,6 @@ function readChronoFmiFrame(session: Pick<Fmi3Session, "real">, name: string): {
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/frames.ts#L128`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/frames.ts#L128)
+- Source [`functions/src/fmi/frames.ts#L128`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/fmi/frames.ts#L128)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:293`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/bodies.ts#L293)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:293`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/world/bodies.ts#L293)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Orientation: a unit quaternion `[w, x, y, z]`; `[angle]` about +z in a 2-D world
 import { getRotation } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function getRotation(world: World, handle: BodyHandle): number[]
@@ -38,6 +40,6 @@ function getRotation<T extends NumericOutput>(world: World, handle: BodyHandle, 
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/bodies.ts#L293`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/bodies.ts#L293)
+- Source [`functions/src/world/bodies.ts#L293`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/world/bodies.ts#L293)
 
 <!-- END GENERATED -->

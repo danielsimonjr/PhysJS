@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:660`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/model.ts#L660)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:660`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/multibody/model.ts#L660)
 
 **Usage**
 
@@ -22,7 +22,9 @@ multibodyShaftGearboxState(m, id)
 import { multibodyShaftGearboxState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function multibodyShaftGearboxState(m: Multibody, id: string): { shiftCount: number; slipWork: number; slipSpeed: number; positions: number[]; speeds: number[]; impulses: number[]; torques: number[]; nominalCapacity: number; packs: { availableSynchronizerTorque: number; temperature: number; wear: number; capacityFactor: number; availableLimits: [number, number]; generatedHeat: number; rejectedHeat: number; storedEnergy: number; gear: number; }[]; enabled: boolean; selector: number | "auto"; gear: number; ratio: number; target: number; phase: "neutral" | "engaged" | "releasing" | "selecting" | "synchronizing" | "engaging"; phaseTime: number; capacity: number; }
@@ -37,6 +39,6 @@ function multibodyShaftGearboxState(m: Multibody, id: string): { shiftCount: num
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/model.ts#L660`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/model.ts#L660)
+- Source [`functions/src/multibody/model.ts#L660`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/multibody/model.ts#L660)
 
 <!-- END GENERATED -->

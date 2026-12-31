@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/acquisition.ts:411`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/acquisition.ts#L411)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/acquisition.ts:411`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/acquisition.ts#L411)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Counts distinguish missed deadlines from captured packets evicted by a full queu
 import { getSensorStatus } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function getSensorStatus(manager: SensorManager, id: string): { captured: number; missed: number; dropped: number; queued: number; ready: number; nextTime: number; }
@@ -37,6 +39,6 @@ function getSensorStatus(manager: SensorManager, id: string): { captured: number
 - [Public API index](../../../API.md)
 - [Acquisition category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/acquisition.ts#L411`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/acquisition.ts#L411)
+- Source [`functions/src/acquisition.ts#L411`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/acquisition.ts#L411)
 
 <!-- END GENERATED -->

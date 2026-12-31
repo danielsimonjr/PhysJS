@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:1477`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/articulated-track.ts#L1477)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:1477`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/articulated-track.ts#L1477)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Set the outward spring force at zero travel (N), preserving the current pose and
 import { setTrackPreload } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setTrackPreload(world: World, wheel: TrackWheel, preload: number): void
@@ -37,6 +39,6 @@ function setTrackPreload(world: World, wheel: TrackWheel, preload: number): void
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/articulated-track.ts#L1477`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/articulated-track.ts#L1477)
+- Source [`functions/src/articulated-track.ts#L1477`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/articulated-track.ts#L1477)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/quadratic-tetra.ts:293`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/quadratic-tetra.ts#L293)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/quadratic-tetra.ts:293`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/quadratic-tetra.ts#L293)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Physical volume in m³ for the current or trial displacement, integrating the co
 import { tetraVolume } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function tetraVolume(s: TetraMesh, index: number, displacement?: Float64Array): number
@@ -37,6 +39,6 @@ function tetraVolume(s: TetraMesh, index: number, displacement?: Float64Array): 
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/quadratic-tetra.ts#L293`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/quadratic-tetra.ts#L293)
+- Source [`functions/src/continuum/quadratic-tetra.ts#L293`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/quadratic-tetra.ts#L293)
 
 <!-- END GENERATED -->

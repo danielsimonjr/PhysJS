@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-spring.ts:188`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-spring.ts#L188)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-spring.ts:188`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/ancf-spring.ts#L188)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Evaluate just the spring loads and energy at the current position and velocity, 
 import { ancfCableSpringForces } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function ancfCableSpringForces(c: Cable): AncfCableSpringResult[]
@@ -37,6 +39,6 @@ function ancfCableSpringForces(c: Cable): AncfCableSpringResult[]
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-spring.ts#L188`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-spring.ts#L188)
+- Source [`functions/src/continuum/ancf-spring.ts#L188`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/ancf-spring.ts#L188)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/track-ground.ts:95`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-ground.ts#L95)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/track-ground.ts:95`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/track-ground.ts#L95)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Measure one drive from the postSolve records of an ordinary world step. Call onc
 import { measureTrackDrive } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function measureTrackDrive(w: World, d: TrackDrive, terrain: readonly BodyHandle[], contacts: readonly SolvedContact[], dt: number): TrackDriveMotion
@@ -37,6 +39,6 @@ function measureTrackDrive(w: World, d: TrackDrive, terrain: readonly BodyHandle
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/track-ground.ts#L95`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-ground.ts#L95)
+- Source [`functions/src/track-ground.ts#L95`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/track-ground.ts#L95)
 
 <!-- END GENERATED -->

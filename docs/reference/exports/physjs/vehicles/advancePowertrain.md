@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-powertrain.ts:454`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-powertrain.ts#L454)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-powertrain.ts:454`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/vehicle-powertrain.ts#L454)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Advance a standalone transmission, for example at a tracked vehicle's carrier.
 import { advancePowertrain } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function advancePowertrain(p: MappedPowertrain, input: PowertrainInput, dt: number): PowertrainTelemetry
@@ -37,6 +39,6 @@ function advancePowertrain(p: MappedPowertrain, input: PowertrainInput, dt: numb
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-powertrain.ts#L454`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-powertrain.ts#L454)
+- Source [`functions/src/vehicle-powertrain.ts#L454`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/vehicle-powertrain.ts#L454)
 
 <!-- END GENERATED -->

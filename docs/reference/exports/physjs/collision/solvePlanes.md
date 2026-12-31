@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/planes.ts:71`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/planes.ts#L71)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/planes.ts:71`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/collision/planes.ts#L71)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Project a desired displacement onto ordered contact planes. Each plane can spend
 import { solvePlanes } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function solvePlanes<P extends CollisionPlane>(targetDelta: NumericInput, planes: readonly P[]): PlaneSolverResult<P>
@@ -37,6 +39,6 @@ function solvePlanes<P extends CollisionPlane>(targetDelta: NumericInput, planes
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/planes.ts#L71`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/planes.ts#L71)
+- Source [`functions/src/collision/planes.ts#L71`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/collision/planes.ts#L71)
 
 <!-- END GENERATED -->

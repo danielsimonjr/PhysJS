@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/interaction.ts:42`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/interaction.ts#L42)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/interaction.ts:42`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/core/src/catalog/interaction.ts#L42)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Rapier-compatible exclusions for scene queries. Combine with bitwise OR.
 import { QueryFilterFlags } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 const QueryFilterFlags: { readonly NONE: 0; readonly EXCLUDE_FIXED: 1; readonly EXCLUDE_KINEMATIC: 2; readonly EXCLUDE_DYNAMIC: 4; readonly EXCLUDE_SENSORS: 8; readonly EXCLUDE_SOLIDS: 16; readonly ONLY_DYNAMIC: 3; readonly ONLY_KINEMATIC: 5; readonly ONLY_FIXED: 6; }
@@ -37,6 +39,6 @@ const QueryFilterFlags: { readonly NONE: 0; readonly EXCLUDE_FIXED: 1; readonly 
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/interaction.ts#L42`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/interaction.ts#L42)
+- Source [`core/src/catalog/interaction.ts#L42`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/core/src/catalog/interaction.ts#L42)
 
 <!-- END GENERATED -->

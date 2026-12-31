@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:259`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/bodies.ts#L259)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:259`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/world/bodies.ts#L259)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Sets one body field after checking it against its `BODY_FIELDS` row, and wakes t
 import type { FieldSetter } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type FieldSetter = (world: World, handle: BodyHandle, value: NumericInput) => void;
@@ -37,6 +39,6 @@ type FieldSetter = (world: World, handle: BodyHandle, value: NumericInput) => vo
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/bodies.ts#L259`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/bodies.ts#L259)
+- Source [`functions/src/world/bodies.ts#L259`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/world/bodies.ts#L259)
 
 <!-- END GENERATED -->

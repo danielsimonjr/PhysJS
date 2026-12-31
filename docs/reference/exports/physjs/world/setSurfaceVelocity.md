@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:1022`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/colliders.ts#L1022)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:1022`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/world/colliders.ts#L1022)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Drive tangential friction without moving the collider's geometry.
 import { setSurfaceVelocity } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setSurfaceVelocity(world: World, handle: ColliderHandle, velocity: NumericInput): void
@@ -37,6 +39,6 @@ function setSurfaceVelocity(world: World, handle: ColliderHandle, velocity: Nume
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/colliders.ts#L1022`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/colliders.ts#L1022)
+- Source [`functions/src/world/colliders.ts#L1022`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/world/colliders.ts#L1022)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:444`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/solid.ts#L444)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:444`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/solid.ts#L444)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Stress and deformation at the barycentric coordinates of B,C,D for a tetrahedron
 import { solidStressAt } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function solidStressAt(s: Solid | SparseSolid, index: number, coordinates: readonly number[], displacement?: Float64Array): ({ type: "tetra"; } | { type: "hexa"; }) & { jacobian: number; deformation: number[][]; piola: number[][]; stress: number[][]; corotational?: CorotationalStress; enhancement?: HexaStrainResult; mooneyRivlin?: MooneyRivlinResponse; }
@@ -37,6 +39,6 @@ function solidStressAt(s: Solid | SparseSolid, index: number, coordinates: reado
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/solid.ts#L444`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/solid.ts#L444)
+- Source [`functions/src/continuum/solid.ts#L444`](https://github.com/danielsimonjr/PhysJS/blob/a02c4932ce5874a1822891af725310a9201aed90/functions/src/continuum/solid.ts#L444)
 
 <!-- END GENERATED -->

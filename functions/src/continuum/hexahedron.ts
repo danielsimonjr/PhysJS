@@ -33,6 +33,15 @@ export const hexaEdges = [
   [3, 7],
 ] as const;
 
+export const hexaFaces = [
+  [0, 3, 2, 1],
+  [4, 5, 6, 7],
+  [0, 1, 5, 4],
+  [2, 3, 7, 6],
+  [0, 4, 7, 3],
+  [1, 2, 6, 5],
+] as const;
+
 /** Reference geometry and integration rule of a hexahedron. */
 export interface HexaGeometry {
   /** Reference vertex positions relative to the first corner. */
@@ -61,7 +70,7 @@ const midsides = hexaEdges.map(([a, b]) => {
   return { i, j: (i + 1) % 3, k: (i + 2) % 3, signs };
 });
 
-function weights(x: Vec, dimensions?: Vec, order?: 2) {
+export function hexaWeights(x: Vec, dimensions?: Vec, order?: 2) {
   if (order === 2) {
     const N = corners.map((v) => {
       const r = v[0]! * x[0]!,
@@ -80,7 +89,8 @@ function weights(x: Vec, dimensions?: Vec, order?: 2) {
   if (dimensions) for (const i of axes) N.push((dimensions[i]! ** 2 / 8) * (x[i]! ** 2 - 1));
   return N;
 }
-function derivatives(x: Vec, order?: 2) {
+const weights = hexaWeights;
+export function hexaDerivatives(x: Vec, order?: 2) {
   if (order === 2) {
     const G = corners.map((v) =>
       axes.map((i) => {
@@ -111,6 +121,7 @@ function derivatives(x: Vec, order?: 2) {
     })
   );
 }
+const derivatives = hexaDerivatives;
 const weighted = (p: Matrix, w: Vec) =>
   axes.map((k) => p.reduce((s, v, i) => s + v[k]! * w[i]!, 0));
 function jacobian(p: Matrix, G: Matrix) {
@@ -278,14 +289,14 @@ export function checkHexaTrial(g: HexaGeometry, u: Matrix) {
 
 // The consistent mass integrand N_a N_b det J has degree at most four
 // along each coordinate for a trilinear brick or affine curvature brick.
-const gauss3 = [
+export const gauss3 = [
   [-Math.sqrt(0.6), 5 / 9],
   [0, 8 / 9],
   [Math.sqrt(0.6), 5 / 9],
 ] as const;
 // On curved quadratic bricks Ni Nj det J has degree at most 2+2+5 = 9.
 // Five Gauss points per direction integrate those products exactly.
-const gauss5 = [
+export const gauss5 = [
   [-0.906179845938664, 0.2369268850561891],
   [-0.5384693101056831, 0.47862867049936647],
   [0, 128 / 225],

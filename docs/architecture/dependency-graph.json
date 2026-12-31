@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1185,
+    "totalFiles": 1186,
     "totalModules": 5,
-    "totalExports": 4705
+    "totalExports": 4713
   },
   "modules": {
     "src": {
@@ -27000,11 +27000,15 @@
               "setJointAxisLimits",
               "setJointMotor",
               "setJointLimits",
+              "setJointFrames",
+              "getJointSeparation",
               "getJointReaction",
               "getTransmissionState",
               "addJoint",
               "getJoint",
-              "removeJoint"
+              "removeJoint",
+              "JointFrameEdit",
+              "JointSeparation"
             ],
             "typeOnly": false
           },
@@ -29459,11 +29463,15 @@
           "setJointAxisLimits",
           "setJointMotor",
           "setJointLimits",
+          "setJointFrames",
+          "getJointSeparation",
           "getJointReaction",
           "getTransmissionState",
           "addJoint",
           "getJoint",
           "removeJoint",
+          "JointFrameEdit",
+          "JointSeparation",
           "addPlanetary",
           "removePlanetary",
           "getPlanetaryState",
@@ -30102,6 +30110,7 @@
             "file": "core/src/index.ts",
             "imports": [
               "JOINT_TYPES",
+              "JointAxesMask",
               "BodyHandle",
               "JointAxis",
               "JointAxisMotor",
@@ -30132,6 +30141,7 @@
               "cross",
               "dot",
               "length",
+              "scale",
               "sub",
               "unit"
             ],
@@ -30224,7 +30234,8 @@
             "imports": [
               "sphereCoordinates",
               "wheelCoordinates",
-              "hingeAngle"
+              "hingeAngle",
+              "rotationError"
             ],
             "typeOnly": false
           },
@@ -30257,6 +30268,7 @@
           {
             "file": "functions/src/world/planar.ts",
             "imports": [
+              "readWorldRotation",
               "readWorldVector"
             ],
             "typeOnly": false
@@ -30301,6 +30313,10 @@
           "setWheelSteering",
           "setWheelSteeringLimits",
           "getWheelState",
+          "JointFrameEdit",
+          "JointSeparation",
+          "setJointFrames",
+          "getJointSeparation",
           "setJointLimits",
           "getJointReaction",
           "removeBodyJoints",
@@ -52079,6 +52095,43 @@
         ],
         "exports": []
       },
+      "functions/tests/joint-frames.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addJoint",
+              "box2DContactHooks",
+              "box3DContactHooks",
+              "checksum",
+              "createWasmStepper",
+              "createWorld",
+              "getJoint",
+              "getJointSeparation",
+              "getPosition",
+              "getRotation",
+              "isSleeping",
+              "JointAxesMask",
+              "restore",
+              "setJointFrames",
+              "setPosition",
+              "setRotation",
+              "sleepBody",
+              "snapshot",
+              "step",
+              "JointHandle"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/joint-springs.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -65467,11 +65520,11 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1185,
-    "totalSourceFiles": 1185,
+    "totalTypeScriptFiles": 1186,
+    "totalSourceFiles": 1186,
     "totalModules": 5,
-    "totalLinesOfCode": 283624,
-    "totalExports": 4705,
+    "totalLinesOfCode": 284321,
+    "totalExports": 4713,
     "entryRoots": 2,
     "reachableFiles": 482,
     "dormantFiles": 6,
@@ -65488,12 +65541,12 @@
     "runtimeFilesInCycles": 45,
     "typeOnlyFilesInCycles": 281,
     "totalClasses": 33,
-    "totalInterfaces": 1023,
-    "totalFunctions": 2127,
+    "totalInterfaces": 1025,
+    "totalFunctions": 2129,
     "totalTypeGuards": 16,
     "totalEnums": 0,
     "totalConstants": 159,
-    "totalReExports": 1215
+    "totalReExports": 1219
   },
   "reachability": {
     "roots": [

@@ -1903,3 +1903,50 @@ export function commitVoxelBoxes(
     (h) => stale.has(h)
   );
 }
+
+/**
+ * Re-express a body's solver pose, attached joints and attached colliders in a
+ * new manual mass frame without recomputing mass from collider densities.
+ * Returns a commit thunk so callers can validate everything before mutating.
+ */
+export function reframeBodyForMass(
+  world: World,
+  body: BodyHandle,
+  targetFrame: { position: number[]; rotation: number[] }
+): () => void {
+  const frame = stageMassFrame(world, body, targetFrame);
+  const updated = new Map<ColliderHandle, ColliderRecord>();
+  for (const [h, c] of world.colliders.byHandle) {
+    if (c.body !== body) continue;
+    const authored = c.authoredPose ?? {
+      position: c.offset ? [...c.offset] : [0, 0, 0],
+      rotation: c.rotation ? [...c.rotation] : [1, 0, 0, 0],
+    };
+    const placed = inMassFrame(world, targetFrame, authored);
+    const next = buildRecord(world, {
+      shape: c.shape,
+      density: c.density,
+      ...(c.massOverride !== undefined && { massOverride: c.massOverride }),
+      ...(c.massModel && { massModel: c.massModel }),
+      ...(c.contributesMass === false && { contributesMass: false }),
+      offset: placed.offset,
+      rotation: placed.rotation,
+    });
+    const { crossInertia: _oldCross, centroidOffset: _oldCentroid, ...part } = c;
+    updated.set(h, {
+      ...part,
+      authoredPose: authored,
+      inertia: next.inertia,
+      offset: next.offset!,
+      rotation: next.rotation!,
+      ...(next.crossInertia && { crossInertia: next.crossInertia }),
+      ...(next.centroidOffset && { centroidOffset: next.centroidOffset }),
+    });
+  }
+  return () => {
+    frame();
+    for (const [h, c] of updated) world.colliders.byHandle.set(h, c);
+    if (updated.size)
+      invalidateGeometry(world, (h) => world.colliders.byHandle.get(h)?.body === body);
+  };
+}

@@ -27,7 +27,7 @@ on:
   merge_group:
   workflow_run:
     workflows:
-      - "CI"
+      - 'CI'
     types: [completed]
 
 permissions:
@@ -65,7 +65,7 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.event.workflow_run.head_sha }}
           EVENT_NAME: ${{ github.event_name }}
-          GRACE_SECONDS: "120"
+          GRACE_SECONDS: '120'
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           script=ci-gate-trusted/.github/scripts/ci-gate.py

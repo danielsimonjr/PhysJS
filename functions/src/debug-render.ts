@@ -1,11 +1,31 @@
 import { type BodyHandle, type ShapeDescriptor, type World } from '@danielsimonjr/physjs-core';
+import { colliderAabb } from './collision/broadphase';
+import { findContacts } from './collision/contacts';
 import { bodyPose, colliderPose, directionToWorld, pointToWorld } from './collision/pose';
 import { candidates, type QueryFilter } from './collision/query-filter';
-import { add } from './collision/vector';
+import { add, scale } from './collision/vector';
 import { isSleeping } from './dynamics/sleep';
 import { getBodyType, isBodyEnabled } from './world/bodies';
 import { activeCollider, packHandle } from './world/handles';
 import { originPose } from './world/mass-frame';
+
+/** Bitmask flags selecting which wireframe layers `debugRender` emits. */
+export const DebugRenderMode = Object.freeze({
+  NONE: 0,
+  RIGID_BODY_AXES: 1 << 0,
+  COLLIDER_SHAPES: 1 << 1,
+  JOINTS: 1 << 2,
+  COLLIDER_AABBS: 1 << 3,
+  CONTACTS: 1 << 4,
+  DEFAULT: (1 << 0) | (1 << 1) | (1 << 2),
+  ALL: (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4),
+} as const);
+
+/** Query filter and optional layer bitmask for `debugRender`. */
+export interface DebugRenderOptions extends QueryFilter {
+  /** Bitmask of `DebugRenderMode` flags. Defaults to `DebugRenderMode.DEFAULT`. */
+  readonly mode?: number;
+}
 
 /** Pairs of world-space vertices. One colour per endpoint. */
 export interface DebugRenderBuffers {
@@ -168,11 +188,20 @@ function outline(
   }
 }
 
+function checkedMode(mode: number | undefined): number {
+  if (mode === undefined) return DebugRenderMode.DEFAULT;
+  if (typeof mode !== 'number') throw new TypeError('mode must be a number');
+  if (!Number.isSafeInteger(mode) || mode < 0 || (mode & ~DebugRenderMode.ALL) !== 0)
+    throw new RangeError('invalid DebugRenderMode mask');
+  return mode;
+}
+
 export function renderLines(
   world: World,
-  filter: QueryFilter,
+  filter: DebugRenderOptions,
   fallback: (s: ShapeDescriptor, e: Edge) => void
 ): DebugRenderBuffers {
+  const mode = checkedMode(filter.mode);
   const { dims, bodies } = world;
   const vertices: number[] = [],
     colors: number[] = [];
@@ -190,54 +219,120 @@ export function renderLines(
       colors.push(1);
     }
   }
+  if (mode === DebugRenderMode.NONE)
+    return { vertices: new Float32Array(0), colors: new Float32Array(0) };
   // Apply the predicate once per collider. A rejected collider hides the
   // axes and joints of its body, but other matching shapes remain visible.
   const selected = new Map(candidates(world, filter, true));
   const hidden = new Set<BodyHandle>();
   for (const [h, c] of world.colliders.byHandle) if (!selected.has(h)) hidden.add(c.body);
   if (filter.excludeBody !== undefined) hidden.add(filter.excludeBody);
-  for (let i = 0; i < bodies.size; i++) {
-    if (!bodies.alive[i]) continue;
-    const h = packHandle(i, bodies.generation[i]!);
-    if (hidden.has(h)) continue;
-    const pose = originPose(world, h),
-      center = bodyPose(world, h).position;
-    for (let j = 0; j < dims; j++) {
-      const p = [0, 0, 0];
-      p[j] = 0.5;
-      line(
-        center,
-        add(center, directionToWorld(pose, p)),
-        axes[j]!,
-        !isBodyEnabled(world, h),
-        isSleeping(world, h)
+  if (mode & DebugRenderMode.RIGID_BODY_AXES) {
+    for (let i = 0; i < bodies.size; i++) {
+      if (!bodies.alive[i]) continue;
+      const h = packHandle(i, bodies.generation[i]!);
+      if (hidden.has(h)) continue;
+      const pose = originPose(world, h),
+        center = bodyPose(world, h).position;
+      for (let j = 0; j < dims; j++) {
+        const p = [0, 0, 0];
+        p[j] = 0.5;
+        line(
+          center,
+          add(center, directionToWorld(pose, p)),
+          axes[j]!,
+          !isBodyEnabled(world, h),
+          isSleeping(world, h)
+        );
+      }
+    }
+  }
+  if (mode & DebugRenderMode.COLLIDER_SHAPES) {
+    for (const c of selected.values()) {
+      const pose = colliderPose(world, c);
+      const type = getBodyType(world, c.body);
+      const color: Color =
+        type === 'dynamic' ? [0.6, 0, 0.2] : type === 'static' ? [0.8, 0.4, 0] : [0.6, 0.2, 0];
+      const disabled = !activeCollider(world, c),
+        sleep = isSleeping(world, c.body);
+      outline(
+        c.shape,
+        (a, b) => line(pointToWorld(pose, a), pointToWorld(pose, b), color, disabled, sleep),
+        fallback
       );
     }
   }
-  for (const c of selected.values()) {
-    const pose = colliderPose(world, c);
-    const type = getBodyType(world, c.body);
-    const color: Color =
-      type === 'dynamic' ? [0.6, 0, 0.2] : type === 'static' ? [0.8, 0.4, 0] : [0.6, 0.2, 0];
-    const disabled = !activeCollider(world, c),
-      sleep = isSleeping(world, c.body);
-    outline(
-      c.shape,
-      (a, b) => line(pointToWorld(pose, a), pointToWorld(pose, b), color, disabled, sleep),
-      fallback
-    );
+  if (mode & DebugRenderMode.JOINTS) {
+    for (const j of world.joints.byHandle.values()) {
+      const a = j.bodyA,
+        b = j.bodyB;
+      if (hidden.has(a) || hidden.has(b)) continue;
+      const x = pointToWorld(bodyPose(world, a), j.localAnchorA),
+        y = pointToWorld(bodyPose(world, b), j.localAnchorB);
+      const disabled = !isBodyEnabled(world, a) || !isBodyEnabled(world, b);
+      const sleep = isSleeping(world, a) || isSleeping(world, b);
+      line(originPose(world, a).position, x, [0.2, 0.2, 0.6], disabled, sleep);
+      line(x, y, [0.6, 0.2, 0.2], disabled, sleep);
+      line(y, originPose(world, b).position, [0.2, 0.2, 0.6], disabled, sleep);
+    }
   }
-  for (const j of world.joints.byHandle.values()) {
-    const a = j.bodyA,
-      b = j.bodyB;
-    if (hidden.has(a) || hidden.has(b)) continue;
-    const x = pointToWorld(bodyPose(world, a), j.localAnchorA),
-      y = pointToWorld(bodyPose(world, b), j.localAnchorB);
-    const disabled = !isBodyEnabled(world, a) || !isBodyEnabled(world, b);
-    const sleep = isSleeping(world, a) || isSleeping(world, b);
-    line(originPose(world, a).position, x, [0.2, 0.2, 0.6], disabled, sleep);
-    line(x, y, [0.6, 0.2, 0.2], disabled, sleep);
-    line(y, originPose(world, b).position, [0.2, 0.2, 0.6], disabled, sleep);
+  if (mode & DebugRenderMode.COLLIDER_AABBS) {
+    const aabbColor: Color = [0.4, 0.4, 0.4];
+    for (const c of selected.values()) {
+      const box = colliderAabb(world, c);
+      let finite = true;
+      for (let i = 0; i < dims; i++)
+        if (!Number.isFinite(box.min[i]) || !Number.isFinite(box.max[i])) finite = false;
+      if (!finite) continue;
+      const disabled = !activeCollider(world, c),
+        sleep = isSleeping(world, c.body);
+      const [x0, y0, z0] = box.min;
+      const [x1, y1, z1] = box.max;
+      if (dims === 2) {
+        const p = [
+          [x0, y0, 0],
+          [x1, y0, 0],
+          [x1, y1, 0],
+          [x0, y1, 0],
+        ];
+        for (let k = 0; k < 4; k++) line(p[k]!, p[(k + 1) % 4]!, aabbColor, disabled, sleep);
+      } else {
+        const lo = [
+          [x0, y0, z0],
+          [x1, y0, z0],
+          [x1, y1, z0],
+          [x0, y1, z0],
+        ];
+        const hi = [
+          [x0, y0, z1],
+          [x1, y0, z1],
+          [x1, y1, z1],
+          [x0, y1, z1],
+        ];
+        for (let k = 0; k < 4; k++) {
+          const next = (k + 1) % 4;
+          line(lo[k]!, lo[next]!, aabbColor, disabled, sleep);
+          line(hi[k]!, hi[next]!, aabbColor, disabled, sleep);
+          line(lo[k]!, hi[k]!, aabbColor, disabled, sleep);
+        }
+      }
+    }
+  }
+  if (mode & DebugRenderMode.CONTACTS) {
+    const query = { ...world, broadphase: { order: [...world.broadphase.order] } };
+    for (const m of findContacts(query)) {
+      if (!selected.has(m.colliderA) || !selected.has(m.colliderB)) continue;
+      const colA = selected.get(m.colliderA)!,
+        colB = selected.get(m.colliderB)!;
+      const sleep = isSleeping(world, colA.body) && isSleeping(world, colB.body);
+      const normalColor: Color = colA.sensor || colB.sensor ? [0, 0.6, 0.8] : [0, 0.8, 0.2];
+      const depthColor: Color = [0.9, 0.2, 0.2];
+      for (const pt of m.points) {
+        line(pt.position, add(pt.position, scale(m.normal, 0.25)), normalColor, false, sleep);
+        if (pt.depth > 0)
+          line(pt.position, add(pt.position, scale(m.normal, -pt.depth)), depthColor, false, sleep);
+      }
+    }
   }
   return { vertices: Float32Array.from(vertices), colors: Float32Array.from(colors) };
 }

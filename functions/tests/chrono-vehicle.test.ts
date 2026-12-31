@@ -129,6 +129,16 @@ const hmmwvVehicle = {
   Driveline: { 'Input File': 'hmmwv/Driveline4WD.json' },
 };
 
+const minimalVehicle = {
+  Name: 'Base2Axle',
+  Type: 'Vehicle',
+  Template: 'WheeledVehicle',
+  Axles: [
+    { 'Suspension Location': [1.689, 0, 0] },
+    { 'Suspension Location': [-1.689, 0, 0] },
+  ],
+};
+
 describe('importChronoVehicleJson', () => {
   it('imports a bundled Chrono 10 HMMWV 4WD template and steps a live createVehicle world', () => {
     const imported = importChronoVehicleJson({
@@ -187,7 +197,7 @@ describe('importChronoVehicleJson', () => {
     expect(imported.name).toBe('HMMWV');
     // ISO [Ixx, Iyy, Izz] -> PhysJS [Iyy, Izz, Ixx]
     expect(imported.chassis.inertia).toEqual([2955.66, 3570.2, 1078.52]);
-    expect(imported.chassis.comOffset).toEqual([0, 0.213, 0.056]);
+    expect(imported.comOffset).toEqual([0, 0.213, 0.056]);
     expect(imported.options.wheelbase).toBeCloseTo(3.378, 6);
     expect(imported.options.track).toBeCloseTo(1.82, 6);
     expect(imported.options.gears[0]!).toBeCloseTo(1 / 0.27, 6);
@@ -406,7 +416,7 @@ describe('importChronoVehicleJson', () => {
     };
 
     const withLeaf = importChronoVehicleJson({
-      vehicle: hmmwvVehicle,
+      vehicle: minimalVehicle,
       chassis: hmmwvChassis,
       suspensions: { front: hmmwvDoubleWishbone, rear: leaf },
       tires: tmeasy,
@@ -418,7 +428,7 @@ describe('importChronoVehicleJson', () => {
     expect(withLeaf.options.tire?.model).toBe('tmeasy');
 
     const withThree = importChronoVehicleJson({
-      vehicle: hmmwvVehicle,
+      vehicle: minimalVehicle,
       chassis: hmmwvChassis,
       suspensions: { front: hmmwvDoubleWishbone, rear: threeLink },
       tires: tmeasy,
@@ -434,7 +444,7 @@ describe('importChronoVehicleJson', () => {
     );
     const pac02 = importChronoVehicleJson(
       {
-        vehicle: hmmwvVehicle,
+        vehicle: minimalVehicle,
         chassis: hmmwvChassis,
         suspensions: hmmwvDoubleWishbone,
         tires: {
@@ -457,7 +467,7 @@ describe('importChronoVehicleJson', () => {
 
     const pac89 = importChronoVehicleJson(
       {
-        vehicle: hmmwvVehicle,
+        vehicle: minimalVehicle,
         chassis: hmmwvChassis,
         suspensions: hmmwvDoubleWishbone,
         tires: {
@@ -483,7 +493,7 @@ describe('importChronoVehicleJson', () => {
     const directFiala = loadFialaTireJson(hmmwvFialaJson);
     const viaImporter = importChronoVehicleJson(
       {
-        vehicle: hmmwvVehicle,
+        vehicle: minimalVehicle,
         chassis: hmmwvChassis,
         suspensions: hmmwvDoubleWishbone,
         tires: hmmwvFialaJson,
@@ -501,7 +511,7 @@ describe('importChronoVehicleJson', () => {
     };
     const res = importChronoVehicleJson(
       {
-        vehicle: hmmwvVehicle,
+        vehicle: minimalVehicle,
         chassis: hmmwvChassis,
         suspensions: [hmmwvDoubleWishbone, narrowRear],
       },

@@ -86,14 +86,14 @@ export interface ImportedChronoChassis {
   readonly mass: number;
   /** Principal moments `[Ix_right, Iy_up, Iz_fwd]` in kg m². */
   readonly inertia: Triple;
-  /** Chassis COM offset `[x_right, y_up, z_fwd]` in m. */
-  readonly comOffset: Triple;
 }
 
 /** Output of {@link importChronoVehicleJson}, ready for `addBody` + `createVehicle`. */
 export interface ImportedChronoVehicle {
   readonly name?: string;
   readonly chassis: ImportedChronoChassis;
+  /** Chassis COM offset `[x_right, y_up, z_fwd]` in m (in Chrono chassis frame). */
+  readonly comOffset: Triple;
   readonly options: VehicleOptions;
   readonly templates: Readonly<Record<string, string>>;
   readonly ignored: readonly string[];
@@ -131,7 +131,7 @@ const RAD_S_TO_RPM = 30 / Math.PI;
 
 /** Convert Chrono ISO 8855 vector `[x_fwd, y_left, z_up]` to PhysJS `[x_right, y_up, z_fwd]`. */
 function isoVec(v: readonly number[]): Triple {
-  return [-v[1]!, v[2]!, v[0]!];
+  return [-v[1]! || 0, v[2]! || 0, v[0]! || 0];
 }
 
 /** Convert Chrono ISO diagonal inertia `[Ixx_roll, Iyy_pitch, Izz_yaw]` to PhysJS `[Ix_right, Iy_up, Iz_fwd]`. */
@@ -243,7 +243,10 @@ interface ParsedSuspension {
   readonly shock?: VehicleShockOptions;
 }
 
-function parseChassis(doc: JsonRecord, ignored: string[]): ImportedChronoChassis {
+function parseChassis(
+  doc: JsonRecord,
+  ignored: string[]
+): { chassis: ImportedChronoChassis; comOffset: Triple } {
   const template = expectTemplate(doc, 'Chassis', 'chassis');
   if (template !== 'RigidChassis')
     throw new RangeError(`unsupported Chrono chassis template '${template}'`);
@@ -271,9 +274,11 @@ function parseChassis(doc: JsonRecord, ignored: string[]): ImportedChronoChassis
       weightedCom[2]! / totalMass,
     ];
     return {
-      type: 'dynamic',
-      mass: totalMass,
-      inertia: isoInertia(diagI),
+      chassis: {
+        type: 'dynamic',
+        mass: totalMass,
+        inertia: isoInertia(diagI),
+      },
       comOffset: isoVec(comIso),
     };
   }
@@ -282,9 +287,11 @@ function parseChassis(doc: JsonRecord, ignored: string[]): ImportedChronoChassis
   const comIso = vec3('chassis COM', doc.COM ?? [0, 0, 0]);
   const momIso = posVec3('chassis Moments of Inertia', doc['Moments of Inertia']);
   return {
-    type: 'dynamic',
-    mass,
-    inertia: isoInertia(momIso),
+    chassis: {
+      type: 'dynamic',
+      mass,
+      inertia: isoInertia(momIso),
+    },
     comOffset: isoVec(comIso),
   };
 }
@@ -1006,7 +1013,7 @@ export function importChronoVehicleJson(
           throw new TypeError('vehicle requires Chassis Input File or chassis override');
         })();
   templates.chassis = String(chassisDoc.Template ?? '');
-  const chassis = parseChassis(chassisDoc, ignored);
+  const { chassis, comOffset } = parseChassis(chassisDoc, ignored);
 
   // Suspensions
   const suspOverrides = splitAxlePair(input.suspensions);
@@ -1395,6 +1402,7 @@ export function importChronoVehicleJson(
   return {
     ...(name !== undefined ? { name } : {}),
     chassis,
+    comOffset,
     options,
     templates,
     ignored,

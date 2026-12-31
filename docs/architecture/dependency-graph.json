@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1199,
+    "totalFiles": 1203,
     "totalModules": 5,
-    "totalExports": 4799
+    "totalExports": 4839
   },
   "modules": {
     "src": {
@@ -3566,6 +3566,8 @@
               "ContactManifold",
               "ContactPoint",
               "ConvexPolyhedronShape",
+              "RoundedBoxShape",
+              "RoundedConvexPolyhedronShape",
               "World"
             ],
             "typeOnly": false
@@ -3700,6 +3702,7 @@
           "Face",
           "meshCallbacks",
           "boxPatchMixer",
+          "Box3DMixCallback",
           "Box3DContactOptions",
           "box3DContactHooks"
         ]
@@ -13473,6 +13476,7 @@
           {
             "file": "core/src/index.ts",
             "imports": [
+              "BodyHandle",
               "World",
               "InteractionGroups"
             ],
@@ -13517,6 +13521,7 @@
           {
             "file": "functions/src/dynamics/actions.ts",
             "imports": [
+              "applyAngularImpulse",
               "applyImpulse",
               "velocityAtPoint"
             ],
@@ -13545,6 +13550,20 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/world/storage.ts",
+            "imports": [
+              "readColumn"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/step.ts",
+            "imports": [
+              "step"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/vector.ts",
             "imports": [
               "cross",
@@ -13552,13 +13571,15 @@
               "dot",
               "scale",
               "add",
-              "neg"
+              "neg",
+              "length"
             ],
             "typeOnly": false
           },
           {
             "file": "functions/src/continuum/common.ts",
             "imports": [
+              "fields",
               "scalar"
             ],
             "typeOnly": false
@@ -13570,10 +13591,27 @@
               "Fluid"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/granular.ts",
+            "imports": [
+              "grainMaterial",
+              "granularNormalForce",
+              "granularResistanceTorque",
+              "pairGranularMaterial",
+              "stepGranular",
+              "Granular"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
-          "coupleFluid"
+          "coupleFluid",
+          "GranularCouplingOptions",
+          "GranularBoundaryLoad",
+          "GranularCouplingReport",
+          "coupleGranular",
+          "stepCoupledGranular"
         ]
       },
       "functions/src/continuum/drucker-prager.ts": {
@@ -14159,9 +14197,20 @@
           }
         ],
         "exports": [
+          "GranularContactModel",
+          "GranularCohesionModel",
+          "GranularMaterial",
+          "ResolvedGranularMaterial",
           "GranularOptions",
           "Granular",
           "createGranular",
+          "grainMaterial",
+          "EffectiveGranularContact",
+          "pairGranularMaterial",
+          "granularNormalForce",
+          "granularResistanceTorque",
+          "granularTimeStep",
+          "isUniformHookeGranular",
           "stepGranular"
         ]
       },
@@ -14939,9 +14988,20 @@
           {
             "file": "functions/src/continuum/granular.ts",
             "imports": [
+              "EffectiveGranularContact",
               "Granular",
+              "GranularCohesionModel",
+              "GranularContactModel",
+              "GranularMaterial",
               "GranularOptions",
+              "ResolvedGranularMaterial",
               "createGranular",
+              "grainMaterial",
+              "granularNormalForce",
+              "granularResistanceTorque",
+              "granularTimeStep",
+              "isUniformHookeGranular",
+              "pairGranularMaterial",
               "stepGranular"
             ],
             "typeOnly": false
@@ -15246,7 +15306,12 @@
           {
             "file": "functions/src/continuum/coupling.ts",
             "imports": [
-              "coupleFluid"
+              "coupleFluid",
+              "coupleGranular",
+              "stepCoupledGranular",
+              "GranularCouplingOptions",
+              "GranularCouplingReport",
+              "GranularBoundaryLoad"
             ],
             "typeOnly": false
           },
@@ -15600,6 +15665,11 @@
           "FluidOptions",
           "FluidBounds",
           "coupleFluid",
+          "coupleGranular",
+          "stepCoupledGranular",
+          "GranularCouplingOptions",
+          "GranularCouplingReport",
+          "GranularBoundaryLoad",
           "Continuum",
           "ContinuumScenario",
           "createContinuum",
@@ -23625,9 +23695,10 @@
           {
             "file": "functions/src/continuum/granular.ts",
             "imports": [
+              "isUniformHookeGranular",
               "Granular"
             ],
-            "typeOnly": true
+            "typeOnly": false
           },
           {
             "file": "functions/src/continuum/fluid-boundary.ts",
@@ -27456,6 +27527,12 @@
               "setJointAxisLimits",
               "setJointMotor",
               "setJointLimits",
+              "setCylindricalAngularMotor",
+              "setCylindricalAngularLimits",
+              "setCylindricalAngularServo",
+              "setCylindricalAngularSpring",
+              "getCylindricalState",
+              "getScrewState",
               "setJointFrames",
               "getJointSeparation",
               "getJointReaction",
@@ -27861,6 +27938,7 @@
               "DistributedInertia",
               "DruckerPragerOptions",
               "DruckerPragerResponse",
+              "EffectiveGranularContact",
               "Electrostatic",
               "ElectrostaticElectrode",
               "ElectrostaticElement",
@@ -27898,6 +27976,12 @@
               "FrameNode",
               "FrameOptions",
               "Granular",
+              "GranularBoundaryLoad",
+              "GranularCohesionModel",
+              "GranularContactModel",
+              "GranularCouplingOptions",
+              "GranularCouplingReport",
+              "GranularMaterial",
               "GranularOptions",
               "HexaCurvature",
               "HexaElement",
@@ -27930,6 +28014,7 @@
               "QuadraticTetraElement",
               "ReissnerReferenceFrame",
               "ReissnerResponse",
+              "ResolvedGranularMaterial",
               "ResolvedPlasticMaterial",
               "SectorialTaper",
               "Shell",
@@ -28194,6 +28279,7 @@
               "cosseratFiberSectionResponse",
               "cosseratSectionResponse",
               "coupleFluid",
+              "coupleGranular",
               "createAncfBeam",
               "createAncfBrick",
               "createAncfCable",
@@ -28259,6 +28345,10 @@
               "getSoftClusterJointState",
               "getSoftClusterProxy",
               "getSoftClusterShapeMatching",
+              "grainMaterial",
+              "granularNormalForce",
+              "granularResistanceTorque",
+              "granularTimeStep",
               "hexaCurvature",
               "hexaFaceForces",
               "hexaPoint",
@@ -28271,8 +28361,10 @@
               "isSoftParticleDamaged",
               "isSoftParticleOnSurface",
               "isSoftVolumePreservationEnabled",
+              "isUniformHookeGranular",
               "loadContinuum",
               "mooneyRivlin",
+              "pairGranularMaterial",
               "peridynamicResponse",
               "peridynamicTimeStep",
               "planarBeamResponse",
@@ -28429,6 +28521,7 @@
               "stepCoupledAncfCable",
               "stepCoupledAncfShell",
               "stepCoupledFluid",
+              "stepCoupledGranular",
               "stepCoupledShell",
               "stepFinitePlastic",
               "stepFluid",
@@ -29481,7 +29574,8 @@
             "file": "functions/src/box-patch.ts",
             "imports": [
               "box3DContactHooks",
-              "Box3DContactOptions"
+              "Box3DContactOptions",
+              "Box3DMixCallback"
             ],
             "typeOnly": false
           },
@@ -29953,6 +30047,12 @@
           "setJointAxisLimits",
           "setJointMotor",
           "setJointLimits",
+          "setCylindricalAngularMotor",
+          "setCylindricalAngularLimits",
+          "setCylindricalAngularServo",
+          "setCylindricalAngularSpring",
+          "getCylindricalState",
+          "getScrewState",
           "setJointFrames",
           "getJointSeparation",
           "getJointReaction",
@@ -30163,6 +30263,7 @@
           "Box2DJointThreshold",
           "box3DContactHooks",
           "Box3DContactOptions",
+          "Box3DMixCallback",
           "ContactResponse",
           "NscContactOptions",
           "NscJointOptions",
@@ -30673,6 +30774,11 @@
               "checkedSpringModel",
               "checkedSpringJointSettings",
               "checkedSpringSettings",
+              "cylindricalAngularStops",
+              "cylindricalAngularMotor",
+              "cylindricalAngularServo",
+              "cylindricalAngularSpring",
+              "cylindricalRotaryControls",
               "JointSpring",
               "MotorDrive",
               "SphericalDrive",
@@ -30799,6 +30905,12 @@
           "setMotorDrive",
           "getTransmissionState",
           "getJointCoordinate",
+          "setCylindricalAngularMotor",
+          "setCylindricalAngularLimits",
+          "setCylindricalAngularServo",
+          "setCylindricalAngularSpring",
+          "getCylindricalState",
+          "getScrewState",
           "setMoverDrive",
           "setPogoSpring",
           "getPogoState",
@@ -31328,7 +31440,12 @@
           "springSettings",
           "checkedSpringJointSettings",
           "checkedSpringSettings",
-          "specialControls"
+          "specialControls",
+          "cylindricalAngularStops",
+          "cylindricalAngularMotor",
+          "cylindricalAngularServo",
+          "cylindricalAngularSpring",
+          "cylindricalRotaryControls"
         ]
       },
       "functions/src/joints/shaft-engine.ts": {
@@ -41808,6 +41925,7 @@
             "imports": [
               "bodyPose",
               "colliderPose",
+              "makePose",
               "pointToWorld",
               "Pose"
             ],
@@ -41817,6 +41935,13 @@
             "file": "functions/src/collision/contacts.ts",
             "imports": [
               "colliderProxy"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/proxy.ts",
+            "imports": [
+              "shapeProxy"
             ],
             "typeOnly": false
           },
@@ -41865,9 +41990,10 @@
           {
             "file": "functions/src/collision/narrowphase.ts",
             "imports": [
+              "proximity",
               "Proximity"
             ],
-            "typeOnly": true
+            "typeOnly": false
           },
           {
             "file": "functions/src/collision/contact-simplex.ts",
@@ -41899,6 +42025,7 @@
           {
             "file": "functions/src/dynamics/solver.ts",
             "imports": [
+              "pairKey",
               "recoveryPeriod"
             ],
             "typeOnly": false
@@ -41922,6 +42049,7 @@
             "imports": [
               "acceptsBodyTypes",
               "filterPair",
+              "wantsTransitions",
               "PairHooks"
             ],
             "typeOnly": false
@@ -41930,6 +42058,20 @@
             "file": "functions/src/joints/joints.ts",
             "imports": [
               "jointExcludes"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/box-continuous.ts",
+            "imports": [
+              "deferredSweeps"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/events.ts",
+            "imports": [
+              "emit"
             ],
             "typeOnly": false
           },
@@ -48929,6 +49071,37 @@
         ],
         "exports": []
       },
+      "functions/tests/box3d-live-material-patches.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "box3DContactHooks",
+              "checksum",
+              "createWasmStepper",
+              "createWorld",
+              "getCollider",
+              "getLinearVelocity",
+              "getPosition",
+              "restore",
+              "setColliderMaterial",
+              "setContactRecycleDistance",
+              "snapshot",
+              "step",
+              "ColliderHandle",
+              "SolvedContact"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/box3d-live.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -50128,6 +50301,34 @@
               "stepContinuous",
               "ShapeDescriptor",
               "SolverWorker"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/continuous-sensors.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "ActiveEvents",
+              "ActiveHooks",
+              "addBody",
+              "addCollider",
+              "checksum",
+              "createWorld",
+              "drainEvents",
+              "getPosition",
+              "getSensorOverlaps",
+              "setBodySolverOptions",
+              "setKinematicTarget",
+              "step",
+              "stepContinuous"
             ],
             "typeOnly": false
           }
@@ -52003,6 +52204,39 @@
         ],
         "exports": []
       },
+      "functions/tests/granular.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "checksum",
+              "coupleGranular",
+              "createGranular",
+              "createWorld",
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "getPosition",
+              "granularTimeStep",
+              "loadContinuum",
+              "restore",
+              "serializeContinuum",
+              "setMassProperties",
+              "snapshot",
+              "stepCoupledGranular",
+              "stepGranular",
+              "Granular"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/green-fiber.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -53212,6 +53446,45 @@
               "snapshot",
               "restore",
               "CombineRule"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/mechanical-joints.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addJoint",
+              "applyForce",
+              "applyImpulse",
+              "applyTorque",
+              "checksum",
+              "createWasmStepper",
+              "createWorld",
+              "getAngularVelocity",
+              "getCylindricalState",
+              "getJointCoordinate",
+              "getJointReaction",
+              "getLinearVelocity",
+              "getPosition",
+              "getRotation",
+              "getScrewState",
+              "getTransmissionState",
+              "restore",
+              "setCylindricalAngularLimits",
+              "setCylindricalAngularMotor",
+              "setCylindricalAngularServo",
+              "setCylindricalAngularSpring",
+              "snapshot",
+              "step"
             ],
             "typeOnly": false
           }
@@ -66537,33 +66810,33 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1199,
-    "totalSourceFiles": 1199,
+    "totalTypeScriptFiles": 1203,
+    "totalSourceFiles": 1203,
     "totalModules": 5,
-    "totalLinesOfCode": 290432,
-    "totalExports": 4799,
+    "totalLinesOfCode": 294239,
+    "totalExports": 4839,
     "entryRoots": 2,
     "reachableFiles": 485,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
-    "runtimeCircularDeps": 4089,
-    "typeOnlyCircularDeps": 994,
-    "totalTypeOnlyImports": 793,
+    "runtimeCircularDeps": 4090,
+    "typeOnlyCircularDeps": 898,
+    "totalTypeOnlyImports": 791,
     "noImporterFileCount": 6,
     "unusedExportsCount": 16,
     "circularDepsTruncated": true,
-    "runtimeCyclicComponents": 4,
+    "runtimeCyclicComponents": 5,
     "typeOnlyCyclicComponents": 21,
-    "runtimeFilesInCycles": 47,
+    "runtimeFilesInCycles": 49,
     "typeOnlyFilesInCycles": 284,
     "totalClasses": 33,
-    "totalInterfaces": 1042,
-    "totalFunctions": 2175,
-    "totalTypeGuards": 19,
+    "totalInterfaces": 1048,
+    "totalFunctions": 2194,
+    "totalTypeGuards": 20,
     "totalEnums": 0,
     "totalConstants": 160,
-    "totalReExports": 1238
+    "totalReExports": 1250
   },
   "reachability": {
     "roots": [
@@ -66583,6 +66856,6 @@
     "testOnly": []
   },
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 994 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 898 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

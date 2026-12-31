@@ -1246,7 +1246,7 @@ The codebase is organized into the following modules:
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `SOLVER_DEFAULTS, VALUE_RULES, BodyHandle, BoxShape, CachedImpulse, ColliderRecord, ColliderHandle, ContactManifold, ContactPoint, ConvexPolyhedronShape, World` |
+| `@danielsimonjr/physjs-core` | `SOLVER_DEFAULTS, VALUE_RULES, BodyHandle, BoxShape, CachedImpulse, ColliderRecord, ColliderHandle, ContactManifold, ContactPoint, ConvexPolyhedronShape, RoundedBoxShape, RoundedConvexPolyhedronShape, World` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -1268,6 +1268,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Interfaces: `Face`, `Box3DContactOptions`
+- Types: `Box3DMixCallback`
 - Functions: `meshCallbacks`, `boxPatchMixer`, `box3DContactHooks`
 - Constants: `meshRestOffset`
 
@@ -2070,7 +2071,7 @@ The codebase is organized into the following modules:
 | `./world/bodies` | `addBody, bodyCount, getAngularVelocity, getBodyType, getLinearVelocity, getMass, getPosition, getRotation, hasBody, isBodyEnabled, setBodyEnabled, removeBody, setAngularVelocity, setLinearVelocity, setPosition, setRotation` | Re-export |
 | `./world/bodies` | `FieldGetter, FieldSetter` | Re-export (type-only) |
 | `./world/colliders` | `addColliders, removeColliders, setColliderEnabled, setSensor, setActiveCollisionTypes, setActiveEvents, setActiveHooks, setCollisionGroups, setSolverGroups, addCollider, applyMassFromShapes, getCollider, removeCollider, MassUpdateOptions` | Re-export |
-| `./joints/joints` | `setMoverDrive, setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles, setWheelSuspension, setWheelSteeringLimits, getWheelState, setJointSpring, setMotorDrive, getJointCoordinate, getJointAxisCoordinate, getUniversalJointState, isJointEnabled, setJointEnabled, setJointCollideConnected, setJointLockedAxes, setJointAxisMotor, setJointAxisLimits, setJointMotor, setJointLimits, setJointFrames, getJointSeparation, getJointReaction, getTransmissionState, addJoint, getJoint, removeJoint, JointFrameEdit, JointSeparation` | Re-export |
+| `./joints/joints` | `setMoverDrive, setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles, setWheelSuspension, setWheelSteeringLimits, getWheelState, setJointSpring, setMotorDrive, getJointCoordinate, getJointAxisCoordinate, getUniversalJointState, isJointEnabled, setJointEnabled, setJointCollideConnected, setJointLockedAxes, setJointAxisMotor, setJointAxisLimits, setJointMotor, setJointLimits, setCylindricalAngularMotor, setCylindricalAngularLimits, setCylindricalAngularServo, setCylindricalAngularSpring, getCylindricalState, getScrewState, setJointFrames, getJointSeparation, getJointReaction, getTransmissionState, addJoint, getJoint, removeJoint, JointFrameEdit, JointSeparation` | Re-export |
 | `./joints/planetary` | `addPlanetary, removePlanetary, getPlanetaryState, PlanetaryDescriptor, PlanetaryMesh, PlanetaryMeshState, PlanetaryState` | Re-export |
 | `./joints/clutch` | `addClutch, removeClutch, setClutch, getClutchState, ClutchDescriptor, ClutchSettings, ClutchState` | Re-export |
 | `./joints/clutch-thermal` | `ClutchThermalOptions, ClutchThermalState` | Re-export (type-only) |
@@ -2151,7 +2152,7 @@ The codebase is organized into the following modules:
 | `./box-sensors` | `BoxSensorEvent, BoxSensorState, BoxSweepState` | Re-export (type-only) |
 | `./box-world` | `BoxWorldSettings` | Re-export (type-only) |
 | `./dynamics/box-planar` | `box2DContactHooks, box2DJointEvents, box3DJointEvents, Box3DJointEvent, Box3DJointThreshold, Box2DContactOptions, Box2DJointEvent, Box2DJointThreshold` | Re-export |
-| `./box-patch` | `box3DContactHooks, Box3DContactOptions` | Re-export |
+| `./box-patch` | `box3DContactHooks, Box3DContactOptions, Box3DMixCallback` | Re-export |
 | `./dynamics/contact-response` | `ContactResponse` | Re-export (type-only) |
 | `./dynamics/nsc` | `NscContactOptions, NscJointOptions` | Re-export (type-only) |
 | `./box-queries` | `BoxQuery` | Re-export (type-only) |
@@ -2210,13 +2211,15 @@ The codebase is organized into the following modules:
   setWheelSteeringLimits, getWheelState, setJointSpring, setMotorDrive, getJointCoordinate,
   getJointAxisCoordinate, getUniversalJointState, isJointEnabled, setJointEnabled,
   setJointCollideConnected, setJointLockedAxes, setJointAxisMotor, setJointAxisLimits, setJointMotor,
-  setJointLimits, setJointFrames, getJointSeparation, getJointReaction, getTransmissionState,
-  addJoint, getJoint, removeJoint, JointFrameEdit, JointSeparation, addPlanetary, removePlanetary,
-  getPlanetaryState, PlanetaryDescriptor, PlanetaryMesh, PlanetaryMeshState, PlanetaryState,
-  addClutch, removeClutch, setClutch, getClutchState, ClutchDescriptor, ClutchSettings, ClutchState,
-  ClutchThermalOptions, ClutchThermalState, addShaftGearbox, setShaftGearbox, removeShaftGearbox,
-  getShaftGearboxState, ShaftGearboxDescriptor, ShaftGearSelector, ShaftGearboxState, addShaftEngine,
-  setShaftEngine, removeShaftEngine, getShaftEngineState, ShaftEngineDescriptor, ShaftEngineCommand,
+  setJointLimits, setCylindricalAngularMotor, setCylindricalAngularLimits, setCylindricalAngularServo,
+  setCylindricalAngularSpring, getCylindricalState, getScrewState, setJointFrames, getJointSeparation,
+  getJointReaction, getTransmissionState, addJoint, getJoint, removeJoint, JointFrameEdit,
+  JointSeparation, addPlanetary, removePlanetary, getPlanetaryState, PlanetaryDescriptor,
+  PlanetaryMesh, PlanetaryMeshState, PlanetaryState, addClutch, removeClutch, setClutch,
+  getClutchState, ClutchDescriptor, ClutchSettings, ClutchState, ClutchThermalOptions,
+  ClutchThermalState, addShaftGearbox, setShaftGearbox, removeShaftGearbox, getShaftGearboxState,
+  ShaftGearboxDescriptor, ShaftGearSelector, ShaftGearboxState, addShaftEngine, setShaftEngine,
+  removeShaftEngine, getShaftEngineState, ShaftEngineDescriptor, ShaftEngineCommand,
   ShaftEngineGovernor, ShaftEngineState, addTorqueConverter, removeTorqueConverter,
   getTorqueConverterState, evaluateTorqueConverter, TorqueConverterMap, TorqueConverterDescriptor,
   TorqueConverterFlow, TorqueConverterState, createWorld, drainEvents, * from ./world/observations,
@@ -2256,15 +2259,15 @@ The codebase is organized into the following modules:
   BoxSubscriptions, BoxIslandState, BoxBodyEvent, BoxSleepEvent, BoxShapeSlots, BoxSensorEvent,
   BoxSensorState, BoxSweepState, BoxWorldSettings, box2DContactHooks, box2DJointEvents,
   box3DJointEvents, Box3DJointEvent, Box3DJointThreshold, Box2DContactOptions, Box2DJointEvent,
-  Box2DJointThreshold, box3DContactHooks, Box3DContactOptions, ContactResponse, NscContactOptions,
-  NscJointOptions, BoxQuery, boxSceneQueries, createBoxQueryIndex, firstBoxHits, BoxSceneQueries,
-  BoxQueryIndex, BoxQueryBindings, BoxHitIdentity, BoxOverlapHit, BoxRayHit, BoxShapeHit,
-  BoxSceneOptions, BoxRayOptions, BoxCastOptions, BoxBodyQueries, BoxBodyHit, BoxBodyPlane,
-  BoxBodyTransform, BoxBodyOptions, BoxBodyCastOptions, BoxBodyMoverOptions, BoxShapeProxy,
-  BoxQueryShape, BoxQueryTag, getBoxBodyPose, BoxBodyFrame, BoxJointState, BoxJointSettings,
-  decodeBoxSnapshot, replayBoxRecording, * from ./ros2/messages, * from ./ros2/chrono,
-  * from ./ros2/rover, * from ./ros2/rover-drive, * from ./ros2/mcap, * from ./ros2/bridge,
-  * from ./ros2/lifecycle, * from ./ros2/velocity, * from ./pid, * from ./fmi
+  Box2DJointThreshold, box3DContactHooks, Box3DContactOptions, Box3DMixCallback, ContactResponse,
+  NscContactOptions, NscJointOptions, BoxQuery, boxSceneQueries, createBoxQueryIndex, firstBoxHits,
+  BoxSceneQueries, BoxQueryIndex, BoxQueryBindings, BoxHitIdentity, BoxOverlapHit, BoxRayHit,
+  BoxShapeHit, BoxSceneOptions, BoxRayOptions, BoxCastOptions, BoxBodyQueries, BoxBodyHit,
+  BoxBodyPlane, BoxBodyTransform, BoxBodyOptions, BoxBodyCastOptions, BoxBodyMoverOptions,
+  BoxShapeProxy, BoxQueryShape, BoxQueryTag, getBoxBodyPose, BoxBodyFrame, BoxJointState,
+  BoxJointSettings, decodeBoxSnapshot, replayBoxRecording, * from ./ros2/messages,
+  * from ./ros2/chrono, * from ./ros2/rover, * from ./ros2/rover-drive, * from ./ros2/mcap,
+  * from ./ros2/bridge, * from ./ros2/lifecycle, * from ./ros2/velocity, * from ./pid, * from ./fmi
   ```
 
 
@@ -6622,7 +6625,7 @@ The codebase is organized into the following modules:
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `World, InteractionGroups` |
+| `@danielsimonjr/physjs-core` | `BodyHandle, World, InteractionGroups` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -6632,16 +6635,20 @@ The codebase is organized into the following modules:
 | `../collision/proxy` | `pointProxy` | Import |
 | `../collision/narrowphase` | `proximity` | Import |
 | `../collision/pose` | `bodyPose` | Import |
-| `../dynamics/actions` | `applyImpulse, velocityAtPoint` | Import |
+| `../dynamics/actions` | `applyAngularImpulse, applyImpulse, velocityAtPoint` | Import |
 | `../dynamics/sample` | `worldInverseInertia` | Import |
 | `../world/handles` | `requireSlot, activeCollider` | Import |
 | `../world/bodies` | `getBodyType` | Import |
-| `../collision/vector` | `cross, sub, dot, scale, add, neg` | Import |
-| `./common` | `scalar` | Import |
+| `../world/storage` | `readColumn` | Import |
+| `../world/step` | `step` | Import |
+| `../collision/vector` | `cross, sub, dot, scale, add, neg, length` | Import |
+| `./common` | `fields, scalar` | Import |
 | `./fluid` | `sample, Fluid` | Import |
+| `./granular` | `grainMaterial, granularNormalForce, granularResistanceTorque, pairGranularMaterial, stepGranular, Granular` | Import |
 
 **Exports:**
-- Functions: `coupleFluid`
+- Interfaces: `GranularCouplingOptions`, `GranularBoundaryLoad`, `GranularCouplingReport`
+- Functions: `coupleFluid`, `coupleGranular`, `stepCoupledGranular`
 
 ---
 
@@ -6804,7 +6811,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/continuum/granular.ts` - granular module
+### `functions/src/continuum/granular.ts` - Evaluate normal repulsive + adhesive forces (N) for a granular contact.
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -6814,8 +6821,9 @@ The codebase is organized into the following modules:
 | `../collision/vector` | `AXES, add, sub, scale, dot, length, cross, neg` | Import |
 
 **Exports:**
-- Interfaces: `GranularOptions`, `Granular`
-- Functions: `createGranular`, `stepGranular`
+- Interfaces: `GranularMaterial`, `ResolvedGranularMaterial`, `GranularOptions`, `Granular`, `EffectiveGranularContact`
+- Types: `GranularContactModel`, `GranularCohesionModel`
+- Functions: `createGranular`, `grainMaterial`, `pairGranularMaterial`, `granularNormalForce`, `granularResistanceTorque`, `granularTimeStep`, `isUniformHookeGranular`, `stepGranular`
 
 ---
 
@@ -6864,7 +6872,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/continuum/index.ts` - Package entry point for @danielsimonjr/physjs (re-exports 154 symbols)
+### `functions/src/continuum/index.ts` - Package entry point for @danielsimonjr/physjs (re-exports 159 symbols)
 
 **External Dependencies:**
 | Package | Import |
@@ -6922,7 +6930,7 @@ The codebase is organized into the following modules:
 | `./wagner-frame` | `createWagnerFrame, createSparseWagnerFrame, WagnerFrame, SparseWagnerFrame, WagnerFrameOptions` | Import |
 | `./wagner-frame` | `*` | Re-export |
 | `./fluid` | `createFluid, stepFluid, fluidTimeStep, Fluid, FluidOptions, FluidBounds` | Re-export |
-| `./coupling` | `coupleFluid` | Re-export |
+| `./coupling` | `coupleFluid, coupleGranular, stepCoupledGranular, GranularCouplingOptions, GranularCouplingReport, GranularBoundaryLoad` | Re-export |
 | `./soft-mesh` | `*` | Re-export |
 | `./soft-body` | `*` | Re-export |
 | `./soft-particle-loads` | `*` | Re-export |
@@ -6968,10 +6976,11 @@ The codebase is organized into the following modules:
   * from ./thermal, * from ./electrostatic, * from ./thermoelastic, sparseStructureModes,
   SparseModeError, SparseModeOptions, SparseModeReport, * from ./warping-frame, * from ./wagner-frame,
   createFluid, stepFluid, fluidTimeStep, Fluid, FluidOptions, FluidBounds, coupleFluid,
-  * from ./soft-mesh, * from ./soft-body, * from ./soft-particle-loads, isSoftBodySleeping,
-  wakeSoftBody, softCellPlasticDeformation, setSoftElasticity, softCellResponse, SoftElasticity,
-  SoftElasticReport, SoftTear, softPieces, tearSoftEdges, cutSoftBody, softBlade, separateSoftPieces,
-  SoftPiece, fractureSoftCell, SoftFractureOptions, splitSoftCells, SoftCellSplit,
+  coupleGranular, stepCoupledGranular, GranularCouplingOptions, GranularCouplingReport,
+  GranularBoundaryLoad, * from ./soft-mesh, * from ./soft-body, * from ./soft-particle-loads,
+  isSoftBodySleeping, wakeSoftBody, softCellPlasticDeformation, setSoftElasticity, softCellResponse,
+  SoftElasticity, SoftElasticReport, SoftTear, softPieces, tearSoftEdges, cutSoftBody, softBlade,
+  separateSoftPieces, SoftPiece, fractureSoftCell, SoftFractureOptions, splitSoftCells, SoftCellSplit,
   setPendingSoftTears, getPendingSoftTears, SoftTearRequest, SoftRopeFractureOptions, splitSoftRope,
   SoftRopeSplit, * from ./soft-step, bindSoftSkin, refineSoftSurface, SoftSkin, SoftSkinOptions,
   DirectSkinOptions, updateSoftSkin, sampleSoftSkin, softSkinVertex, applySoftSkinImpulse,
@@ -9512,7 +9521,7 @@ The codebase is organized into the following modules:
 | File | Imports | Type |
 |------|---------|------|
 | `./fluid` | `Fluid` | Import (type-only) |
-| `./granular` | `Granular` | Import (type-only) |
+| `./granular` | `isUniformHookeGranular, Granular` | Import |
 | `./fluid-boundary` | `prepareCoupling, FluidCoupling, MarkerState` | Import |
 | `../world/step` | `step` | Import |
 | `./particle-shader` | `boundaryShader, particleShader` | Import |
@@ -10537,7 +10546,7 @@ The codebase is organized into the following modules:
 | `../collision/vector` | `add, cross, dot, length, scale, sub, unit` | Import |
 | `../dynamics/box-topology` | `editBoxConnection, removeBoxConnection` | Import |
 | `../world/storage` | `readColumn` | Import |
-| `./settings` | `param, stops, motor, servo, drives, angularLimits, frequency, sphericalDrive, sphericalLimits, steeringDrive, moverDrive, specialControls, vectorDrive, checkedSpringModel, checkedSpringJointSettings, checkedSpringSettings, JointSpring, MotorDrive, SphericalDrive, SphericalLimits, SteeringDrive` | Import |
+| `./settings` | `param, stops, motor, servo, drives, angularLimits, frequency, sphericalDrive, sphericalLimits, steeringDrive, moverDrive, specialControls, vectorDrive, checkedSpringModel, checkedSpringJointSettings, checkedSpringSettings, cylindricalAngularStops, cylindricalAngularMotor, cylindricalAngularServo, cylindricalAngularSpring, cylindricalRotaryControls, JointSpring, MotorDrive, SphericalDrive, SphericalLimits, SteeringDrive` | Import |
 | `./shaft-gearbox` | `removeShaftGearbox` | Import |
 | `./shaft-engine` | `removeShaftEngine` | Import |
 | `./torque-converter` | `removeTorqueConverter` | Import |
@@ -10559,10 +10568,12 @@ The codebase is organized into the following modules:
   addJoint, buildJointRecord, unlinkJoint, removeJoint, getJoint, updateHingeAngles, replaceJoint,
   isJointEnabled, setJointEnabled, setJointCollideConnected, setJointLockedAxes, setJointAxisMotor,
   setJointAxisLimits, getUniversalJointState, getJointAxisCoordinate, setJointMotor, setJointServo,
-  setJointSpring, setMotorDrive, getTransmissionState, getJointCoordinate, setMoverDrive,
-  setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles,
-  setWheelSuspension, setWheelSteering, setWheelSteeringLimits, getWheelState, setJointFrames,
-  getJointSeparation, setJointLimits, getJointReaction, removeBodyJoints, jointExcludes
+  setJointSpring, setMotorDrive, getTransmissionState, getJointCoordinate, setCylindricalAngularMotor,
+  setCylindricalAngularLimits, setCylindricalAngularServo, setCylindricalAngularSpring,
+  getCylindricalState, getScrewState, setMoverDrive, setPogoSpring, getPogoState, setSphericalDrive,
+  setSphericalLimits, getSphericalAngles, setWheelSuspension, setWheelSteering,
+  setWheelSteeringLimits, getWheelState, setJointFrames, getJointSeparation, setJointLimits,
+  getJointReaction, removeBodyJoints, jointExcludes
   ```
 
 
@@ -10721,7 +10732,9 @@ The codebase is organized into the following modules:
   ```text
   param, stops, motor, servo, vectorDrive, drives, angularLimits, frequency, sphericalDrive,
   sphericalLimits, steeringDrive, moverDrive, checkedSpringModel, springSettings,
-  checkedSpringJointSettings, checkedSpringSettings, specialControls
+  checkedSpringJointSettings, checkedSpringSettings, specialControls, cylindricalAngularStops,
+  cylindricalAngularMotor, cylindricalAngularServo, cylindricalAngularSpring,
+  cylindricalRotaryControls
   ```
 
 
@@ -11898,7 +11911,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/world/continuous.ts` - A triangular surface has no thickness. For a contact already carrying a
+### `functions/src/world/continuous.ts` - CCD strategy:
 
 **External Dependencies:**
 | Package | Import |
@@ -11918,22 +11931,25 @@ The codebase is organized into the following modules:
 | `../collision/dynamic-tree` | `createDynamicTree` | Import |
 | `../collision/broadphase` | `groupsMatch, aabbOverlap, treeMask` | Import |
 | `./targets` | `targetRotationAt` | Import |
-| `../collision/pose` | `bodyPose, colliderPose, pointToWorld, Pose` | Import |
+| `../collision/pose` | `bodyPose, colliderPose, makePose, pointToWorld, Pose` | Import |
 | `../collision/contacts` | `colliderProxy` | Import |
+| `../collision/proxy` | `shapeProxy` | Import |
 | `../collision/vector` | `add, length, scale, sub, neg, cross` | Import |
 | `../collision/pocket` | `trackPair` | Import |
 | `../collision/voxel-contact` | `hasVoxelLinks` | Import |
 | `../collision/surface-contact` | `contactFaces, acceptSurfaceContact` | Import |
 | `../collision/skin` | `contactPadding, pairSkin` | Import |
-| `../collision/narrowphase` | `Proximity` | Import (type-only) |
+| `../collision/narrowphase` | `proximity, Proximity` | Import |
 | `../collision/contact-simplex` | `sweepPass, SweepPass, ContactSimplexCache` | Import |
 | `../collision/sweep` | `sweep` | Import |
 | `../collision/rigid-sweep` | `rigidMotion, motionBounds, rigidSweep, sample, Motion` | Import |
-| `../dynamics/solver` | `recoveryPeriod` | Import |
+| `../dynamics/solver` | `pairKey, recoveryPeriod` | Import |
 | `../dynamics/sample` | `worldInverseInertia` | Import |
 | `../dynamics/integrators` | `positionModel` | Import |
-| `../collision/interaction` | `acceptsBodyTypes, filterPair, PairHooks` | Import |
+| `../collision/interaction` | `acceptsBodyTypes, filterPair, wantsTransitions, PairHooks` | Import |
 | `../joints/joints` | `jointExcludes` | Import |
+| `../box-continuous` | `deferredSweeps` | Import |
+| `./events` | `emit` | Import |
 | `./handles` | `requireSlot, activeCollider` | Import |
 | `./step` | `step` | Import |
 | `./snapshot` | `restore, snapshot` | Import |
@@ -12404,23 +12420,23 @@ The codebase is organized into the following modules:
 | `functions/src/box-recording` | 40 files | 6 files |
 | `functions/src/collision/contacts` | 19 files | 26 files |
 | `functions/src/collision/queries` | 26 files | 17 files |
+| `functions/src/world/step` | 23 files | 20 files |
 | `functions/src/collision/broadphase` | 10 files | 32 files |
 | `functions/src/continuum/spatial-linear` | 4 files | 38 files |
-| `functions/src/world/step` | 23 files | 19 files |
 | `functions/src/continuum/spatial-beam` | 28 files | 11 files |
 | `functions/src/world/planar` | 2 files | 37 files |
 | `functions/src/dynamics/sleep` | 3 files | 34 files |
 | `functions/src/continuum/solid` | 14 files | 18 files |
 | `functions/src/multibody/model` | 10 files | 22 files |
 | `functions/src/continuum/soft-step` | 28 files | 3 files |
+| `functions/src/world/continuous` | 27 files | 4 files |
 | `functions/src/box-snapshot` | 27 files | 3 files |
 | `functions/src/continuum/structure` | 8 files | 22 files |
 | `functions/src/continuum/ancf-cable` | 17 files | 12 files |
-| `functions/src/world/continuous` | 24 files | 4 files |
+| `functions/src/collision/proxy` | 4 files | 24 files |
 | `functions/src/world/mobility` | 10 files | 18 files |
 | `functions/src/articulated-track` | 19 files | 8 files |
 | `functions/src/box-contact-events` | 15 files | 12 files |
-| `functions/src/collision/proxy` | 4 files | 23 files |
 | `functions/src/continuum/soft-surface` | 19 files | 8 files |
 | `functions/src/joints/rows` | 22 files | 5 files |
 | `functions/src/multibody/scene` | 20 files | 7 files |
@@ -12431,9 +12447,9 @@ The codebase is organized into the following modules:
 <a id="circular-dependency-analysis"></a>
 ## Circular Dependency Analysis
 
-**25 cyclic components detected** (strongly connected components of the import graph):
+**26 cyclic components detected** (strongly connected components of the import graph):
 
-- **Runtime components**: 4 (47 files; require attention)
+- **Runtime components**: 5 (49 files; require attention)
 - **Type-only components**: 21 (284 files; a type-only import closes each cycle)
 
 ### Runtime Cyclic Components
@@ -12442,6 +12458,8 @@ Each component holds a cycle of runtime imports, and the cycle can cause issues.
 
 - functions/src/box-axis-impulse.ts -> functions/src/dynamics/solver.ts -> functions/src/dynamics/box-planar.ts -> functions/src/box-axis-impulse.ts
   - Members (35): `functions/src/box-axis-impulse.ts`, `functions/src/box-chain-recycling.ts`, `functions/src/box-contact-events.ts`, `functions/src/box-drive-impulse.ts`, `functions/src/box-filters.ts`, `functions/src/box-proxies.ts`, `functions/src/box-recycle.ts`, `functions/src/collision/broadphase.ts`, `functions/src/collision/compound-faces.ts`, `functions/src/collision/contacts.ts`, `functions/src/collision/query-bvh.ts`, `functions/src/collision/surface-contact.ts`, `functions/src/collision/voxel-contact.ts`, `functions/src/dynamics/box-planar.ts`, `functions/src/dynamics/box-spatial.ts`, `functions/src/dynamics/contact-response.ts`, `functions/src/dynamics/persistent-loads.ts`, `functions/src/dynamics/sample.ts`, `functions/src/dynamics/sleep.ts`, `functions/src/dynamics/solver.ts`, `functions/src/joints/clutch-thermal.ts`, `functions/src/joints/clutch.ts`, `functions/src/joints/joints.ts`, `functions/src/joints/planetary.ts`, `functions/src/joints/shaft-engine.ts`, `functions/src/joints/shaft-gearbox.ts`, `functions/src/joints/shafts.ts`, `functions/src/joints/torque-converter.ts`, `functions/src/joints/weld-pass.ts`, `functions/src/world/bodies.ts`, `functions/src/world/colliders.ts`, `functions/src/world/events.ts`, `functions/src/world/mass-frame.ts`, `functions/src/world/mobility.ts`, `functions/src/world/voxels.ts`
+- functions/src/box-continuous.ts -> functions/src/world/continuous.ts -> functions/src/box-continuous.ts
+  - Members (2): `functions/src/box-continuous.ts`, `functions/src/world/continuous.ts`
 - functions/src/continuum/soft-body.ts -> functions/src/continuum/soft-elastic.ts -> functions/src/continuum/soft-cluster-frame.ts -> functions/src/continuum/soft-cluster.ts -> functions/src/continuum/soft-body.ts
   - Members (5): `functions/src/continuum/soft-body.ts`, `functions/src/continuum/soft-cluster-frame.ts`, `functions/src/continuum/soft-cluster.ts`, `functions/src/continuum/soft-elastic.ts`, `functions/src/continuum/soft-plastic.ts`
 - functions/src/multibody/checkpoint.ts -> functions/src/multibody/integration.ts -> functions/src/scenario.ts -> functions/src/multibody/scenario.ts -> functions/src/multibody/checkpoint.ts
@@ -12731,20 +12749,20 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1199 |
+| Total Source Files | 1203 |
 | Subsystems | 13 |
-| Total Lines of Code | 290432 |
-| Total Exports | 4799 |
-| Total Re-exports | 1238 |
+| Total Lines of Code | 294239 |
+| Total Exports | 4839 |
+| Total Re-exports | 1250 |
 | Total Classes | 33 |
-| Total Interfaces | 1042 |
-| Total Functions | 2175 |
-| Total Type Guards | 19 |
+| Total Interfaces | 1048 |
+| Total Functions | 2194 |
+| Total Type Guards | 20 |
 | Total Enums | 0 |
-| Type-only Imports | 793 |
-| Runtime Cyclic Components | 4 |
+| Type-only Imports | 791 |
+| Runtime Cyclic Components | 5 |
 | Type-only Cyclic Components | 21 |
-| Files in Runtime Cycles | 47 |
+| Files in Runtime Cycles | 49 |
 | Files in Type-only Cycles | 284 |
 
 ---

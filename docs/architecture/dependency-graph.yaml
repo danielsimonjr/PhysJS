@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1200
+  totalFiles: 1202
   totalModules: 5
-  totalExports: 4826
+  totalExports: 4843
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -18847,6 +18847,12 @@ modules:
             - setJointAxisLimits
             - setJointMotor
             - setJointLimits
+            - setCylindricalAngularMotor
+            - setCylindricalAngularLimits
+            - setCylindricalAngularServo
+            - setCylindricalAngularSpring
+            - getCylindricalState
+            - getScrewState
             - setJointFrames
             - getJointSeparation
             - getJointReaction
@@ -21066,6 +21072,12 @@ modules:
         - setJointAxisLimits
         - setJointMotor
         - setJointLimits
+        - setCylindricalAngularMotor
+        - setCylindricalAngularLimits
+        - setCylindricalAngularServo
+        - setCylindricalAngularSpring
+        - getCylindricalState
+        - getScrewState
         - setJointFrames
         - getJointSeparation
         - getJointReaction
@@ -21653,6 +21665,11 @@ modules:
             - checkedSpringModel
             - checkedSpringJointSettings
             - checkedSpringSettings
+            - cylindricalAngularStops
+            - cylindricalAngularMotor
+            - cylindricalAngularServo
+            - cylindricalAngularSpring
+            - cylindricalRotaryControls
             - JointSpring
             - MotorDrive
             - SphericalDrive
@@ -21744,6 +21761,12 @@ modules:
         - setMotorDrive
         - getTransmissionState
         - getJointCoordinate
+        - setCylindricalAngularMotor
+        - setCylindricalAngularLimits
+        - setCylindricalAngularServo
+        - setCylindricalAngularSpring
+        - getCylindricalState
+        - getScrewState
         - setMoverDrive
         - setPogoSpring
         - getPogoState
@@ -22117,6 +22140,11 @@ modules:
         - checkedSpringJointSettings
         - checkedSpringSettings
         - specialControls
+        - cylindricalAngularStops
+        - cylindricalAngularMotor
+        - cylindricalAngularServo
+        - cylindricalAngularSpring
+        - cylindricalRotaryControls
     functions/src/joints/shaft-engine.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -29355,12 +29383,17 @@ modules:
           imports:
             - bodyPose
             - colliderPose
+            - makePose
             - pointToWorld
             - Pose
           typeOnly: false
         - file: functions/src/collision/contacts.ts
           imports:
             - colliderProxy
+          typeOnly: false
+        - file: functions/src/collision/proxy.ts
+          imports:
+            - shapeProxy
           typeOnly: false
         - file: functions/src/collision/vector.ts
           imports:
@@ -29391,8 +29424,9 @@ modules:
           typeOnly: false
         - file: functions/src/collision/narrowphase.ts
           imports:
+            - proximity
             - Proximity
-          typeOnly: true
+          typeOnly: false
         - file: functions/src/collision/contact-simplex.ts
           imports:
             - sweepPass
@@ -29413,6 +29447,7 @@ modules:
           typeOnly: false
         - file: functions/src/dynamics/solver.ts
           imports:
+            - pairKey
             - recoveryPeriod
           typeOnly: false
         - file: functions/src/dynamics/sample.ts
@@ -29427,11 +29462,20 @@ modules:
           imports:
             - acceptsBodyTypes
             - filterPair
+            - wantsTransitions
             - PairHooks
           typeOnly: false
         - file: functions/src/joints/joints.ts
           imports:
             - jointExcludes
+          typeOnly: false
+        - file: functions/src/box-continuous.ts
+          imports:
+            - deferredSweeps
+          typeOnly: false
+        - file: functions/src/world/events.ts
+          imports:
+            - emit
           typeOnly: false
         - file: functions/src/world/handles.ts
           imports:
@@ -35611,6 +35655,28 @@ modules:
             - SolverWorker
           typeOnly: false
       exports: []
+    functions/tests/continuous-sensors.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - ActiveEvents
+            - ActiveHooks
+            - addBody
+            - addCollider
+            - checksum
+            - createWorld
+            - drainEvents
+            - getPosition
+            - getSensorOverlaps
+            - setBodySolverOptions
+            - setKinematicTarget
+            - step
+            - stepContinuous
+          typeOnly: false
+      exports: []
     functions/tests/continuum.test.ts:
       externalDependencies:
         - bun:test
@@ -38126,6 +38192,39 @@ modules:
             - snapshot
             - restore
             - CombineRule
+          typeOnly: false
+      exports: []
+    functions/tests/mechanical-joints.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addJoint
+            - applyForce
+            - applyImpulse
+            - applyTorque
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - getAngularVelocity
+            - getCylindricalState
+            - getJointCoordinate
+            - getJointReaction
+            - getLinearVelocity
+            - getPosition
+            - getRotation
+            - getScrewState
+            - getTransmissionState
+            - restore
+            - setCylindricalAngularLimits
+            - setCylindricalAngularMotor
+            - setCylindricalAngularServo
+            - setCylindricalAngularSpring
+            - snapshot
+            - step
           typeOnly: false
       exports: []
     functions/tests/mobility.test.ts:
@@ -48645,33 +48744,33 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1200
-  totalSourceFiles: 1200
+  totalTypeScriptFiles: 1202
+  totalSourceFiles: 1202
   totalModules: 5
-  totalLinesOfCode: 292463
-  totalExports: 4826
+  totalLinesOfCode: 294161
+  totalExports: 4843
   entryRoots: 2
   reachableFiles: 484
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
-  runtimeCircularDeps: 4089
-  typeOnlyCircularDeps: 1000
-  totalTypeOnlyImports: 796
+  runtimeCircularDeps: 4090
+  typeOnlyCircularDeps: 904
+  totalTypeOnlyImports: 795
   noImporterFileCount: 6
   unusedExportsCount: 16
   circularDepsTruncated: true
-  runtimeCyclicComponents: 4
+  runtimeCyclicComponents: 5
   typeOnlyCyclicComponents: 21
-  runtimeFilesInCycles: 47
+  runtimeFilesInCycles: 49
   typeOnlyFilesInCycles: 283
   totalClasses: 33
   totalInterfaces: 1044
-  totalFunctions: 2179
+  totalFunctions: 2190
   totalTypeGuards: 20
   totalEnums: 0
   totalConstants: 160
-  totalReExports: 1255
+  totalReExports: 1261
 reachability:
   roots:
     - core/src/index.ts
@@ -48688,7 +48787,7 @@ reachability:
   testOnly: []
 warnings:
   - >-
-    find_cycles: simple-cycle enumeration hit its safety cap (found 1000 cycles / 2000001 backtracking steps) and
-    stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total.
-    This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
+    find_cycles: simple-cycle enumeration hit its safety cap (found 904 cycles / 2000001 backtracking steps) and stopped
+    early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This
+    repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
     enumeration became impractical.

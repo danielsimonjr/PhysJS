@@ -1,11 +1,11 @@
 {
-  "totalFiles": 1200,
+  "totalFiles": 1201,
   "byDisposition": {
     "reachable": 482,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 570,
+    "test": 571,
     "tool": 8,
     "config": 5,
     "bench": 0,
@@ -13,7 +13,7 @@
   },
   "byArea": {
     "src": 490,
-    "tests": 570,
+    "tests": 571,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1025
+    "@danielsimonjr/physjs": 1026
   },
   "files": [
     {
@@ -113,7 +113,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 339
+      "loc": 400
     },
     {
       "file": "core/src/catalog/materials.ts",
@@ -183,7 +183,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 470
+      "loc": 499
     },
     {
       "file": "core/src/types/numeric.ts",
@@ -3368,7 +3368,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 506
+      "loc": 512
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -3417,7 +3417,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1299
+      "loc": 1484
     },
     {
       "file": "functions/src/joints/mimic.ts",
@@ -3452,14 +3452,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1777
+      "loc": 1841
     },
     {
       "file": "functions/src/joints/settings.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 391
+      "loc": 499
     },
     {
       "file": "functions/src/joints/shaft-engine.ts",
@@ -3494,7 +3494,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 57
+      "loc": 68
     },
     {
       "file": "functions/src/joints/weld-pass.ts",
@@ -6316,6 +6316,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 95
+    },
+    {
+      "file": "functions/tests/mechanical-joints.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 443
     },
     {
       "file": "functions/tests/mobility.test.ts",

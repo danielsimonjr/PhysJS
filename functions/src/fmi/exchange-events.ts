@@ -6,7 +6,6 @@ import {
   COMBINE_RULES,
   MATERIAL_FIELDS,
   SOLVER_DEFAULTS,
-  type AxisLocks,
   type BodyHandle,
   type ColliderHandle,
   type ColliderRecord,
@@ -30,12 +29,14 @@ import { pseudoSolve } from '../multibody/loops';
 import type { LoadedScenario } from '../scenario';
 import { getBodyType, setAngularVelocity, setLinearVelocity, setPosition, setRotation } from '../world/bodies';
 
+type BodyLocks = NonNullable<World['locks']> extends Map<BodyHandle, infer L> ? L : never;
+
 export interface RigidBodyEntry {
   readonly body: BodyHandle;
   readonly slot: number;
   readonly offset: number;
   readonly dynamic: boolean;
-  readonly lock?: AxisLocks;
+  readonly lock?: BodyLocks | undefined;
 }
 
 interface ContactPairSpec {
@@ -44,8 +45,8 @@ interface ContactPairSpec {
   readonly handleB: ColliderHandle;
   readonly colliderA: ColliderRecord;
   readonly colliderB: ColliderRecord;
-  readonly entryA?: RigidBodyEntry;
-  readonly entryB?: RigidBodyEntry;
+  readonly entryA?: RigidBodyEntry | undefined;
+  readonly entryB?: RigidBodyEntry | undefined;
   readonly friction: number;
   readonly restitution: number;
   readonly polyhedral: boolean;
@@ -61,8 +62,8 @@ interface ContactMode {
 
 interface StopSpec {
   readonly joint: JointRecord;
-  readonly entryA?: RigidBodyEntry;
-  readonly entryB?: RigidBodyEntry;
+  readonly entryA?: RigidBodyEntry | undefined;
+  readonly entryB?: RigidBodyEntry | undefined;
   readonly kind: 'angle' | 'slide' | 'distance';
   readonly side: -1 | 1; // -1 lower (q >= lo), +1 upper (q <= hi)
   readonly limit: number;
@@ -71,8 +72,8 @@ interface StopSpec {
 
 interface RopeSpec {
   readonly joint: JointRecord;
-  readonly entryA?: RigidBodyEntry;
-  readonly entryB?: RigidBodyEntry;
+  readonly entryA?: RigidBodyEntry | undefined;
+  readonly entryB?: RigidBodyEntry | undefined;
   readonly maxLength: number;
   readonly stiffness: number;
   readonly damping: number;
@@ -80,20 +81,20 @@ interface RopeSpec {
 }
 
 interface ConstraintRow {
-  readonly a?: RigidBodyEntry;
-  readonly b?: RigidBodyEntry;
+  readonly a?: RigidBodyEntry | undefined;
+  readonly b?: RigidBodyEntry | undefined;
   readonly lin: [number, number, number];
   readonly angA: [number, number, number];
   readonly angB: [number, number, number];
   readonly bias: number;
   readonly kind: 'bilateral' | 'normal' | 'stick' | 'stop' | 'rope';
   readonly group: number; // pair/stop/rope index for reaction readback
-  readonly mu?: number;
-  readonly slipDir?: [number, number, number];
-  readonly rSurfA?: [number, number, number];
-  readonly rSurfB?: [number, number, number];
-  readonly gap?: number;
-  readonly restitution?: number;
+  readonly mu?: number | undefined;
+  readonly slipDir?: [number, number, number] | undefined;
+  readonly rSurfA?: [number, number, number] | undefined;
+  readonly rSurfB?: [number, number, number] | undefined;
+  readonly gap?: number | undefined;
+  readonly restitution?: number | undefined;
 }
 
 const SUPPORTED_JOINTS = new Set([
@@ -140,8 +141,8 @@ function combineProp(
   field: 'friction' | 'restitution'
 ): number {
   const def = MATERIAL_FIELDS[field];
-  const va = a.material[field] ?? def.default;
-  const vb = b.material[field] ?? def.default;
+  const va = a[field] ?? def.initial;
+  const vb = b[field] ?? def.initial;
   const ruleA = a.combine?.[field] ?? def.combine;
   const ruleB = b.combine?.[field] ?? def.combine;
   const rule =
@@ -173,8 +174,8 @@ function jointAngle(
   worldAxis: Vec
 ): number {
   if (dims === 2) {
-    const qa = poseA.rotation;
-    const qb = poseB.rotation;
+    const qa = Array.from(poseA.rotation);
+    const qb = Array.from(poseB.rotation);
     const rel = quaternionMultiply(
       quaternionConjugate([...joint.reference]),
       quaternionMultiply(quaternionConjugate(qa), qb)
@@ -183,7 +184,7 @@ function jointAngle(
   }
   const rel = quaternionMultiply(
     quaternionConjugate([...joint.reference]),
-    quaternionMultiply(quaternionConjugate(poseA.rotation), poseB.rotation)
+    quaternionMultiply(quaternionConjugate(Array.from(poseA.rotation)), Array.from(poseB.rotation))
   );
   const localAxis = joint.localAxisA;
   const sinHalf = rel[1]! * localAxis[0]! + rel[2]! * localAxis[1]! + rel[3]! * localAxis[2]!;
@@ -240,7 +241,7 @@ export function prepareRigidEvents(
   const stateStride = flat ? 6 : 13;
   const entryByBody = new Map<BodyHandle, RigidBodyEntry>(entries.map((e) => [e.body, e]));
 
-  if (base.solver.options?.contactForceModel === 'smc')
+  if (base.solver.options?.contactForceModel !== undefined)
     throw new TypeError('model exchange does not support compliant SMC contactForceModel');
 
   // Collect joints and validate compatibility

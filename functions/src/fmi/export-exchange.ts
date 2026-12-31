@@ -1,4 +1,4 @@
-import { BODY_TYPES, type BodyHandle, type World } from '@danielsimonjr/physjs-core';
+import { BODY_TYPES, type World } from '@danielsimonjr/physjs-core';
 import { quaternionMultiply } from '@danielsimonjr/mathts-functions';
 import { directionToLocal, directionToWorld, bodyPose } from '../collision/pose';
 import { cross, scale } from '../collision/vector';

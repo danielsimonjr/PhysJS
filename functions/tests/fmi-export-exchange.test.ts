@@ -168,7 +168,7 @@ it('refuses unsupported contact models, breakable joints and inconsistent initia
   const asset = s.assets[0]!;
   expect(() =>
     exportFmi3ModelExchange(
-      { ...s, world: { ...s.world, solver: { contactForceModel: 'smc' } } },
+      { ...s, world: { ...s.world, solver: { contactForceModel: 'hertz' } } },
       options(2)
     )
   ).toThrow('SMC');

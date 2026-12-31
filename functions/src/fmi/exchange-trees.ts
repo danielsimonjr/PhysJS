@@ -20,7 +20,7 @@ interface TreeStopSpec {
 const POS_CLEAR = 1e-11;
 const TOUCH_EPS = 1e-9;
 const VEL_EPS = 1e-9;
-const DUMMY_LOOP = Object.freeze({ stabilization: 0, impulse: [0] });
+const DUMMY_LOOP = Object.freeze({ stabilization: 0, impulse: new Float64Array(1) });
 
 function applyDrives(m: Multibody, efforts: Float64Array, out?: Float64Array) {
   const { position: q, velocity: v } = m;
@@ -90,7 +90,8 @@ export function exchangeTrees(
 ) {
   const reduced = scene.reduced;
   if (!reduced) return;
-  if (reduced.joints.length || reduced.shaftNetwork)
+  const reducedScene = reduced;
+  if (reducedScene.joints.length || reducedScene.shaftNetwork)
     throw new TypeError('model exchange does not support cross-mechanism constraints');
   let modeCount = 0;
   const entries = Array.from(reduced.mechanisms, ([id, entry], index) => {
@@ -183,7 +184,7 @@ export function exchangeTrees(
         return [id, { ...entry, multibody }] as const;
       })
     );
-    const read = linkMarkers({ ...scene, reduced: { ...reduced, mechanisms } });
+    const read = linkMarkers({ ...scene, reduced: { ...reducedScene, mechanisms } });
     const efforts = new Map<string, Float64Array>();
     return {
       read,

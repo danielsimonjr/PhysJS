@@ -61,7 +61,7 @@ import { roundedCoreMass, roundedMass } from '../collision/rounded-mass';
 import { validateShape } from '../collision/shapes';
 import { firstVertexMass, planarTriangle, fixedTensor, readMassOverride } from './collider-mass';
 import { authoredPlacement, inMassFrame, stageMassFrame, originPose } from './mass-frame';
-import { refreshDerived, writeMassProperties } from './bodies';
+import { refreshDerived, setRawInertia, writeMassProperties } from './bodies';
 import { requireSlot } from './handles';
 import { readParam, readValue, rejectUnknownKeys, requireRecord } from './validate';
 import { PLANAR_VIEWS, readWorldRotation, readWorldVector } from './planar';
@@ -630,6 +630,7 @@ function aggregate(
     if (mass === 0)
       writeMassProperties(world, slot, BODY_FIELDS.mass.initial[0]!, BODY_FIELDS.inertia.initial);
     else writeMassProperties(world, slot, mass, scalarOnly ? BODY_FIELDS.inertia.initial : inertia);
+    setRawInertia(world, body, undefined);
     refreshDerived(world, slot);
     if (!retainContacts) clearBodyImpulses(world, body);
   };
@@ -806,7 +807,8 @@ export function addCollider(
 
 function live(world: World, handle: ColliderHandle): ColliderRecord {
   const record = world.colliders.byHandle.get(handle);
-  if (!record) throw new RangeError(`collider handle ${handle} is not live in this world`);
+  if (!record)
+    throw new RangeError(`collider handle ${handle} is not a live collider in this world`);
   return record;
 }
 

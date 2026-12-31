@@ -452,6 +452,27 @@ export function setHeightfieldHoles(
   world.colliders.heightfields!.byHandle.set(handle, { ...nextBase, cellHandles, handles });
 }
 
+const materialKeys = Object.keys(MATERIAL_FIELDS) as (keyof HeightfieldMaterial)[];
+
+function mergeMaterial(
+  base: HeightfieldMaterial,
+  patch: Partial<HeightfieldMaterial>
+): HeightfieldMaterial {
+  const out: Record<string, number> = {};
+  for (const key of materialKeys) {
+    const val = key in patch ? patch[key] : base[key];
+    if (val !== undefined) out[key] = val;
+  }
+  return out as HeightfieldMaterial;
+}
+
+function materialsEqual(a: HeightfieldMaterial, b: HeightfieldMaterial): boolean {
+  for (const key of materialKeys) {
+    if (!Object.is(a[key], b[key])) return false;
+  }
+  return true;
+}
+
 /**
  * Update surface material coefficients for one heightfield cell (`col` in 2D, `[row, col]` in 3D)
  * or for the entire heightfield when `cell` is omitted. Persists across subsequent hole/height edits.
@@ -467,11 +488,30 @@ export function setHeightfieldMaterial(
   if (cell === undefined) {
     for (const h of old.handles) setColliderMaterial(world, h, patch);
     const nextSettings = { ...old.settings, ...patch };
-    const nextPalette = old.materials?.map((m) => ({ ...m, ...patch }));
+    let nextPalette: HeightfieldMaterial[] | undefined;
+    let nextIds: Uint32Array | undefined = old.materialIds;
+    if (old.materials !== undefined) {
+      nextPalette = [];
+      const remap = new Uint32Array(old.materials.length);
+      for (let i = 0; i < old.materials.length; i++) {
+        const merged = mergeMaterial(old.materials[i]!, patch);
+        let idx = nextPalette.findIndex((m) => materialsEqual(m, merged));
+        if (idx < 0) {
+          idx = nextPalette.length;
+          nextPalette.push(merged);
+        }
+        remap[i] = idx;
+      }
+      if (old.materialIds !== undefined) {
+        nextIds = new Uint32Array(old.materialIds.length);
+        for (let i = 0; i < old.materialIds.length; i++) nextIds[i] = remap[old.materialIds[i]!]!;
+      }
+    }
     world.colliders.heightfields!.byHandle.set(handle, {
       ...old,
       settings: nextSettings,
       ...(nextPalette !== undefined && { materials: nextPalette }),
+      ...(nextIds !== undefined && { materialIds: nextIds }),
     });
     return;
   }
@@ -505,13 +545,35 @@ export function setHeightfieldMaterial(
     if (h) setColliderMaterial(world, h as ColliderHandle, patch);
   }
 
+  const oldId = old.materialIds ? old.materialIds[cellIndex]! : 0;
+  const baseMat = old.materials?.[oldId] ?? {};
+  const nextMat = mergeMaterial(baseMat, patch);
+  if (materialsEqual(baseMat, nextMat)) return;
+
   const palette: HeightfieldMaterial[] = old.materials ? [...old.materials] : [{}];
   const ids = old.materialIds ? new Uint32Array(old.materialIds) : new Uint32Array(totalCells);
-  const baseMat = palette[ids[cellIndex]!] ?? {};
-  const nextMat = { ...baseMat, ...patch };
-  const matIdx = palette.length;
-  palette.push(nextMat);
-  ids[cellIndex] = matIdx;
+  let oldShared = false;
+  for (let i = 0; i < ids.length; i++) {
+    if (i !== cellIndex && ids[i] === oldId) {
+      oldShared = true;
+      break;
+    }
+  }
+  const matchIdx = palette.findIndex((m) => materialsEqual(m, nextMat));
+  if (matchIdx >= 0) {
+    ids[cellIndex] = matchIdx;
+    if (!oldShared && oldId !== matchIdx) {
+      palette.splice(oldId, 1);
+      for (let i = 0; i < ids.length; i++) {
+        if (ids[i]! > oldId) ids[i] = ids[i]! - 1;
+      }
+    }
+  } else if (!oldShared) {
+    palette[oldId] = nextMat;
+  } else {
+    ids[cellIndex] = palette.length;
+    palette.push(nextMat);
+  }
   world.colliders.heightfields!.byHandle.set(handle, {
     ...old,
     materials: palette,

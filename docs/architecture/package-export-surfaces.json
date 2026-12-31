@@ -860,6 +860,7 @@
       "boxQueryFilter",
       "boxSceneQueries",
       "captureDepth",
+      "castMover",
       "castRayOnShape",
       "castShapePair",
       "chain2d",

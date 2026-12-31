@@ -504,7 +504,7 @@ describe('incremental DynamicTree BVH for live scene queries', () => {
   it('finds a collider after a direct collisionGroups record write changes its mask', () => {
     function scene() {
       const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-      const handles: number[] = [];
+      const handles: ColliderHandle[] = [];
       for (let i = 0; i < 10; i++) {
         const body = addBody(world, { type: 'static', position: [i * 2, 0, 0] });
         handles.push(

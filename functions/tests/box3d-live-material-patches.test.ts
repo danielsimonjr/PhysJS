@@ -6,6 +6,7 @@ import {
   checksum,
   createWasmStepper,
   createWorld,
+  getCollider,
   getLinearVelocity,
   getPosition,
   restore,
@@ -229,11 +230,24 @@ describe('Live Box3D userMaterialId, custom mixing callbacks and rounded hull pa
     restore(clone, saved);
     expect(checksum(clone)).toBe(checksum(world));
 
-    // Resetting userMaterialId to 0 omits the property cleanly.
+    // Resetting userMaterialId to 0 clears and omits the property cleanly.
+    expect(getCollider(world, c)?.userMaterialId).toBe(77);
     setColliderMaterial(world, c, { userMaterialId: 0 });
+    expect(getCollider(world, c)?.userMaterialId).toBeUndefined();
+    expect(Object.prototype.hasOwnProperty.call(getCollider(world, c), 'userMaterialId')).toBe(
+      false
+    );
+    const baseline = createWorld({ dims: 3, gravity: [0, -9.81, 0] });
+    const baseFloor = addBody(baseline, { type: 'static', position: [0, -0.5, 0] });
+    addCollider(baseline, baseFloor, {
+      shape: { type: 'box', halfExtents: [5, 0.5, 5] },
+      density: 1,
+    });
+    expect(checksum(world)).toBe(checksum(baseline));
     const wasm = createWasmStepper();
     const saved2 = snapshot(world);
     restore(clone, saved2);
+    expect(getCollider(clone, c)?.userMaterialId).toBeUndefined();
     step(world, 1 / 60);
     wasm(clone, 1 / 60);
     expect(checksum(clone)).toBe(checksum(world));

@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1187,
+    "totalFiles": 1194,
     "totalModules": 5,
-    "totalExports": 4710
+    "totalExports": 4753
   },
   "modules": {
     "src": {
@@ -2248,6 +2248,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/query-bvh.ts",
+            "imports": [
+              "markQueryBodyDirty"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/contact-simplex.ts",
             "imports": [
               "SweepPass"
@@ -3287,6 +3294,20 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/query-bvh.ts",
+            "imports": [
+              "markQueryBodyDirty"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/handles.ts",
+            "imports": [
+              "packHandle"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "core/src/index.ts",
             "imports": [
               "BODY_FIELDS"
@@ -3526,8 +3547,6 @@
               "ContactManifold",
               "ContactPoint",
               "ConvexPolyhedronShape",
-              "RoundedBoxShape",
-              "RoundedConvexPolyhedronShape",
               "World"
             ],
             "typeOnly": false
@@ -3662,7 +3681,6 @@
           "Face",
           "meshCallbacks",
           "boxPatchMixer",
-          "Box3DMixCallback",
           "Box3DContactOptions",
           "box3DContactHooks"
         ]
@@ -7411,7 +7429,9 @@
           {
             "file": "functions/src/collision/pose.ts",
             "imports": [
+              "bodyPose",
               "colliderPose",
+              "composeColliderPose",
               "directionToLocal",
               "directionToWorld",
               "makePose"
@@ -7447,6 +7467,13 @@
             "imports": [
               "contactFaces",
               "acceptSurfaceContact"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/voxel-contact.ts",
+            "imports": [
+              "hasVoxelLinks"
             ],
             "typeOnly": false
           },
@@ -7503,6 +7530,18 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/query-bvh.ts",
+            "imports": [
+              "isFiniteAabb",
+              "mergeSortedHandles",
+              "queryTreeMask",
+              "syncQueryBvh",
+              "useLinearQuery",
+              "LiveQueryBvh"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/character-box.ts",
             "imports": [
               "boxFacePatch"
@@ -7521,6 +7560,8 @@
             "file": "functions/src/collision/query-filter.ts",
             "imports": [
               "candidates",
+              "passesFilter",
+              "prepareFilter",
               "QueryFilter"
             ],
             "typeOnly": false
@@ -7564,6 +7605,8 @@
           "OverlapVisit",
           "overlap",
           "visitOverlaps",
+          "BodyOverlapOptions",
+          "overlapBody",
           "MoverOptions",
           "MoverPlane",
           "characterContacts",
@@ -7587,6 +7630,67 @@
           "shapeCast",
           "shapeCastAll",
           "visitShapeHits"
+        ]
+      },
+      "functions/src/collision/query-bvh.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BODY_TYPES",
+              "Aabb",
+              "BodyHandle",
+              "ColliderHandle",
+              "ColliderRecord",
+              "World"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/handles.ts",
+            "imports": [
+              "activeCollider",
+              "slotOf"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/broadphase.ts",
+            "imports": [
+              "colliderAabb"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/dynamic-tree.ts",
+            "imports": [
+              "createDynamicTree",
+              "DynamicTree"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/half-space.ts",
+            "imports": [
+              "isHalfSpace"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "LiveQueryBvh",
+          "markPreFilteredScene",
+          "isPreFilteredScene",
+          "useLinearQuery",
+          "markQueryBodyDirty",
+          "markQueryColliderDirty",
+          "resetQueryBvh",
+          "isFiniteAabb",
+          "queryTreeMask",
+          "mergeSortedHandles",
+          "syncQueryBvh"
         ]
       },
       "functions/src/collision/query-filter.ts": {
@@ -7636,7 +7740,9 @@
           }
         ],
         "exports": [
-          "QueryFilter"
+          "QueryFilter",
+          "prepareFilter",
+          "passesFilter"
         ]
       },
       "functions/src/collision/query-index.ts": {
@@ -7675,6 +7781,7 @@
           {
             "file": "functions/src/world/planar.ts",
             "imports": [
+              "PLANAR_VIEWS",
               "readWorldRotation",
               "readWorldVector"
             ],
@@ -7692,6 +7799,8 @@
           {
             "file": "functions/src/collision/pose.ts",
             "imports": [
+              "bodyPose",
+              "composeColliderPose",
               "makePose"
             ],
             "typeOnly": false
@@ -7743,6 +7852,13 @@
             "file": "functions/src/collision/interaction.ts",
             "imports": [
               "checkedMask"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/query-bvh.ts",
+            "imports": [
+              "markPreFilteredScene"
             ],
             "typeOnly": false
           },
@@ -23291,6 +23407,20 @@
             "typeOnly": true
           },
           {
+            "file": "functions/src/collision/broadphase.ts",
+            "imports": [
+              "colliderAabb"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/contacts.ts",
+            "imports": [
+              "findContacts"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/pose.ts",
             "imports": [
               "bodyPose",
@@ -23311,7 +23441,8 @@
           {
             "file": "functions/src/collision/vector.ts",
             "imports": [
-              "add"
+              "add",
+              "scale"
             ],
             "typeOnly": false
           },
@@ -23347,6 +23478,8 @@
           }
         ],
         "exports": [
+          "DebugRenderMode",
+          "DebugRenderOptions",
           "DebugRenderBuffers",
           "renderLines"
         ]
@@ -23461,27 +23594,25 @@
             "file": "functions/src/debug-render.ts",
             "imports": [
               "renderLines",
-              "DebugRenderBuffers"
+              "DebugRenderBuffers",
+              "DebugRenderOptions"
             ],
             "typeOnly": false
           },
           {
-            "file": "functions/src/collision/query-filter.ts",
-            "imports": [
-              "QueryFilter"
-            ],
-            "typeOnly": true
-          },
-          {
             "file": "functions/src/debug-render.ts",
             "imports": [
-              "DebugRenderBuffers"
+              "DebugRenderMode",
+              "DebugRenderBuffers",
+              "DebugRenderOptions"
             ],
-            "typeOnly": true
+            "typeOnly": false
           }
         ],
         "exports": [
+          "DebugRenderMode",
           "DebugRenderBuffers",
+          "DebugRenderOptions",
           "RecordedFrame",
           "WorldRecording",
           "createRecording",
@@ -26776,7 +26907,8 @@
           {
             "file": "functions/src/collision/broadphase.ts",
             "imports": [
-              "colliderAabb"
+              "colliderAabb",
+              "resetBroadphaseTree"
             ],
             "typeOnly": false
           },
@@ -26809,6 +26941,7 @@
           {
             "file": "functions/src/collision/queries.ts",
             "imports": [
+              "BodyOverlapOptions",
               "CastOptions",
               "CastVisit",
               "FeatureProjection",
@@ -26835,6 +26968,7 @@
               "characterContacts",
               "collideMover",
               "overlap",
+              "overlapBody",
               "pointQuery",
               "projectPoint",
               "projectPointAndGetFeature",
@@ -26988,8 +27122,10 @@
               "setCollisionGroups",
               "setSolverGroups",
               "addCollider",
+              "applyMassFromShapes",
               "getCollider",
-              "removeCollider"
+              "removeCollider",
+              "MassUpdateOptions"
             ],
             "typeOnly": false
           },
@@ -27010,17 +27146,23 @@
               "getJointCoordinate",
               "getJointAxisCoordinate",
               "getUniversalJointState",
+              "isJointEnabled",
+              "setJointEnabled",
               "setJointCollideConnected",
               "setJointLockedAxes",
               "setJointAxisMotor",
               "setJointAxisLimits",
               "setJointMotor",
               "setJointLimits",
+              "setJointFrames",
+              "getJointSeparation",
               "getJointReaction",
               "getTransmissionState",
               "addJoint",
               "getJoint",
-              "removeJoint"
+              "removeJoint",
+              "JointFrameEdit",
+              "JointSeparation"
             ],
             "typeOnly": false
           },
@@ -27118,8 +27260,10 @@
             "imports": [
               "ActiveContact",
               "BodyMoveEvent",
+              "BodySensorOverlap",
               "RigidStepReport",
               "getBodyContacts",
+              "getBodySensorOverlaps",
               "getColliderContacts",
               "getSensorOverlaps",
               "querySensorOverlaps",
@@ -28140,6 +28284,8 @@
               "setGravity",
               "setDamping",
               "setGravityScale",
+              "getWorldSolverOptions",
+              "setWorldSolverOptions",
               "AxisLocks"
             ],
             "typeOnly": false
@@ -28246,6 +28392,8 @@
             "imports": [
               "DebugDrawCallbacks",
               "DebugRenderBuffers",
+              "DebugRenderMode",
+              "DebugRenderOptions",
               "DebugVector",
               "RecordedFrame",
               "WorldRecording",
@@ -29012,8 +29160,7 @@
             "file": "functions/src/box-patch.ts",
             "imports": [
               "box3DContactHooks",
-              "Box3DContactOptions",
-              "Box3DMixCallback"
+              "Box3DContactOptions"
             ],
             "typeOnly": false
           },
@@ -29397,6 +29544,7 @@
           "PACKAGE_NAME",
           "VERSION",
           "colliderAabb",
+          "resetBroadphaseTree",
           "findContacts",
           "ContactOptions",
           "createContactSimplexCache",
@@ -29454,8 +29602,10 @@
           "setCollisionGroups",
           "setSolverGroups",
           "addCollider",
+          "applyMassFromShapes",
           "getCollider",
           "removeCollider",
+          "MassUpdateOptions",
           "setMoverDrive",
           "setPogoSpring",
           "getPogoState",
@@ -29470,17 +29620,23 @@
           "getJointCoordinate",
           "getJointAxisCoordinate",
           "getUniversalJointState",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
           "setJointAxisLimits",
           "setJointMotor",
           "setJointLimits",
+          "setJointFrames",
+          "getJointSeparation",
           "getJointReaction",
           "getTransmissionState",
           "addJoint",
           "getJoint",
           "removeJoint",
+          "JointFrameEdit",
+          "JointSeparation",
           "addPlanetary",
           "removePlanetary",
           "getPlanetaryState",
@@ -29562,6 +29718,8 @@
           "setGravity",
           "setDamping",
           "setGravityScale",
+          "getWorldSolverOptions",
+          "setWorldSolverOptions",
           "AxisLocks",
           "setColliderShape",
           "getColliderPose",
@@ -29680,7 +29838,6 @@
           "Box2DJointThreshold",
           "box3DContactHooks",
           "Box3DContactOptions",
-          "Box3DMixCallback",
           "ContactResponse",
           "NscContactOptions",
           "NscJointOptions",
@@ -30120,6 +30277,7 @@
             "file": "core/src/index.ts",
             "imports": [
               "JOINT_TYPES",
+              "JointAxesMask",
               "BodyHandle",
               "JointAxis",
               "JointAxisMotor",
@@ -30150,6 +30308,7 @@
               "cross",
               "dot",
               "length",
+              "scale",
               "sub",
               "unit"
             ],
@@ -30186,6 +30345,8 @@
               "moverDrive",
               "specialControls",
               "vectorDrive",
+              "checkedSpringModel",
+              "checkedSpringJointSettings",
               "checkedSpringSettings",
               "JointSpring",
               "MotorDrive",
@@ -30242,7 +30403,8 @@
             "imports": [
               "sphereCoordinates",
               "wheelCoordinates",
-              "hingeAngle"
+              "hingeAngle",
+              "rotationError"
             ],
             "typeOnly": false
           },
@@ -30275,6 +30437,7 @@
           {
             "file": "functions/src/world/planar.ts",
             "imports": [
+              "readWorldRotation",
               "readWorldVector"
             ],
             "typeOnly": false
@@ -30297,6 +30460,8 @@
           "getJoint",
           "updateHingeAngles",
           "replaceJoint",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -30319,6 +30484,10 @@
           "setWheelSteering",
           "setWheelSteeringLimits",
           "getWheelState",
+          "JointFrameEdit",
+          "JointSeparation",
+          "setJointFrames",
+          "getJointSeparation",
           "setJointLimits",
           "getJointReaction",
           "removeBodyJoints",
@@ -30828,9 +30997,11 @@
           "sphericalLimits",
           "steeringDrive",
           "moverDrive",
+          "checkedSpringModel",
           "JointSpring",
           "MotorDrive",
           "springSettings",
+          "checkedSpringJointSettings",
           "checkedSpringSettings",
           "specialControls"
         ]
@@ -40606,6 +40777,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/query-bvh.ts",
+            "imports": [
+              "markQueryBodyDirty"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/world/handles.ts",
             "imports": [
               "packHandle",
@@ -41002,6 +41180,14 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/query-bvh.ts",
+            "imports": [
+              "markQueryBodyDirty",
+              "markQueryColliderDirty"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/pocket.ts",
             "imports": [
               "trackPair"
@@ -41189,6 +41375,7 @@
           "groups",
           "PrincipalCompound",
           "principalCompound",
+          "MassUpdateOptions",
           "addColliders",
           "addCollider",
           "removeColliders",
@@ -41208,6 +41395,7 @@
           "setAdditionalMass",
           "getAdditionalMass",
           "recomputeMass",
+          "applyMassFromShapes",
           "setMaterialRules",
           "setSurfaceVelocity",
           "setColliderMaterial",
@@ -41500,6 +41688,7 @@
           }
         ],
         "exports": [
+          "resolveSolverOptions",
           "createWorld"
         ]
       },
@@ -41731,6 +41920,13 @@
               "writeColumn"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/query-bvh.ts",
+            "imports": [
+              "markQueryBodyDirty"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
@@ -41755,10 +41951,27 @@
             "imports": [
               "BODY_TYPES",
               "BODY_FIELDS",
+              "SOLVER_DEFAULTS",
               "BodyHandle",
               "BodyTypeName",
               "NumericInput",
-              "World"
+              "SolverState",
+              "World",
+              "WorldOptions"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/broadphase.ts",
+            "imports": [
+              "resetBroadphaseTree"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/create-world.ts",
+            "imports": [
+              "resolveSolverOptions"
             ],
             "typeOnly": false
           },
@@ -41817,6 +42030,13 @@
               "wakeSlot"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/query-bvh.ts",
+            "imports": [
+              "markQueryBodyDirty"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
@@ -41832,6 +42052,8 @@
           "setMassProperties",
           "setDamping",
           "setGravityScale",
+          "getWorldSolverOptions",
+          "setWorldSolverOptions",
           "locksAt"
         ]
       },
@@ -41929,7 +42151,9 @@
           "ActiveContact",
           "getBodyContacts",
           "getColliderContacts",
+          "BodySensorOverlap",
           "getSensorOverlaps",
+          "getBodySensorOverlaps",
           "querySensorOverlaps"
         ]
       },
@@ -42083,6 +42307,13 @@
             "file": "functions/src/collision/roller-patch.ts",
             "imports": [
               "validateRollerPatches"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/query-bvh.ts",
+            "imports": [
+              "resetQueryBvh"
             ],
             "typeOnly": false
           }
@@ -44748,6 +44979,30 @@
               "snapshot",
               "velocityAtPoint",
               "restore"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/body-queries.test.ts": {
+        "externalDependencies": [
+          "vitest"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addColliders",
+              "createQueryIndex",
+              "createWorld",
+              "getBodySensorOverlaps",
+              "getPosition",
+              "overlapBody",
+              "step"
             ],
             "typeOnly": false
           }
@@ -48216,36 +48471,6 @@
         ],
         "exports": []
       },
-      "functions/tests/box3d-live-material-patches.test.ts": {
-        "externalDependencies": [
-          "bun:test"
-        ],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "functions/src/index.ts",
-            "imports": [
-              "addBody",
-              "addCollider",
-              "box3DContactHooks",
-              "checksum",
-              "createWasmStepper",
-              "createWorld",
-              "getLinearVelocity",
-              "getPosition",
-              "restore",
-              "setColliderMaterial",
-              "setContactRecycleDistance",
-              "snapshot",
-              "step",
-              "ColliderHandle",
-              "SolvedContact"
-            ],
-            "typeOnly": false
-          }
-        ],
-        "exports": []
-      },
       "functions/tests/box3d-live.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -48675,7 +48900,9 @@
               "createWorld",
               "checksum",
               "createWasmStepper",
+              "getLinearVelocity",
               "moveCharacter",
+              "moveCharacterAndPush",
               "step",
               "setKinematicOriginTarget"
             ],
@@ -49744,6 +49971,27 @@
         ],
         "exports": []
       },
+      "functions/tests/debug-render-modes.test.ts": {
+        "externalDependencies": [
+          "vitest"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addJoint",
+              "createWorld",
+              "debugRender",
+              "DebugRenderMode"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/debug-render.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -49813,6 +50061,34 @@
               "validateShape",
               "ColliderDescriptor",
               "ShapeDescriptor"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/deferred-mass.test.ts": {
+        "externalDependencies": [
+          "vitest"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addColliders",
+              "applyAngularImpulse",
+              "applyMassFromShapes",
+              "createWorld",
+              "getAngularVelocity",
+              "getBodyOriginPose",
+              "getMass",
+              "getPosition",
+              "removeCollider",
+              "removeColliders",
+              "setDensity"
             ],
             "typeOnly": false
           }
@@ -52152,6 +52428,83 @@
         ],
         "exports": []
       },
+      "functions/tests/joint-enable-and-spring.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addJoint",
+              "applyTorque",
+              "checksum",
+              "createScenario",
+              "createWasmStepper",
+              "createWorld",
+              "getJoint",
+              "getJointCoordinate",
+              "getJointReaction",
+              "getLinearVelocity",
+              "getPosition",
+              "isJointEnabled",
+              "isSleeping",
+              "restore",
+              "setJointEnabled",
+              "setJointSpring",
+              "sleepBody",
+              "snapshot",
+              "step",
+              "JointHandle"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/joint-frames.test.ts": {
+        "externalDependencies": [
+          "@danielsimonjr/mathts-functions",
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addJoint",
+              "box2DContactHooks",
+              "box3DContactHooks",
+              "checksum",
+              "createWasmStepper",
+              "createWorld",
+              "getJoint",
+              "getJointCoordinate",
+              "getJointSeparation",
+              "getPosition",
+              "getRotation",
+              "isSleeping",
+              "JointAxesMask",
+              "restore",
+              "setAngularVelocity",
+              "setJointFrames",
+              "setPosition",
+              "setRotation",
+              "sleepBody",
+              "snapshot",
+              "step",
+              "JointHandle"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/joint-springs.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -54162,6 +54515,70 @@
               "SolidOptions",
               "Structure",
               "SparseStructure"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
+      "functions/tests/query-bvh.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addChain",
+              "addCollider",
+              "addColliders",
+              "addTriangleMesh",
+              "addVoxelGrid",
+              "checksum",
+              "collideMover",
+              "createDynamicTree",
+              "createQueryIndex",
+              "createWasmStepper",
+              "createWorld",
+              "heightfield",
+              "moveCharacter",
+              "overlap",
+              "pointQuery",
+              "projectPoint",
+              "projectPointAndGetFeature",
+              "queryAabb",
+              "QueryFilterFlags",
+              "raycast",
+              "raycastAll",
+              "removeBody",
+              "removeCollider",
+              "restore",
+              "setBodyEnabled",
+              "setBodyOriginPose",
+              "setBodyType",
+              "setChainVertices",
+              "setColliderEnabled",
+              "setColliderShape",
+              "setCollisionGroups",
+              "setPosition",
+              "setRotation",
+              "setSensor",
+              "setTriangleMeshVertices",
+              "shapeCast",
+              "shapeCastAll",
+              "snapshot",
+              "step",
+              "stepContinuous",
+              "visitAabb",
+              "visitOverlaps",
+              "visitPointHits",
+              "visitRayHits",
+              "visitShapeHits",
+              "BodyHandle",
+              "ColliderHandle",
+              "QueryFilter"
             ],
             "typeOnly": false
           }
@@ -62205,6 +62622,39 @@
         ],
         "exports": []
       },
+      "functions/tests/world-solver-options.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "box2DContactHooks",
+              "box3DContactHooks",
+              "checksum",
+              "createWasmStepper",
+              "createWorld",
+              "drainEvents",
+              "findContacts",
+              "getLinearVelocity",
+              "getWorldSolverOptions",
+              "isSleeping",
+              "resetBroadphaseTree",
+              "restore",
+              "setWorldSolverOptions",
+              "sleepBody",
+              "snapshot",
+              "step"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/world.test.ts": {
         "externalDependencies": [
           "@danielsimonjr/mathts-functions",
@@ -65540,40 +65990,40 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1187,
-    "totalSourceFiles": 1187,
+    "totalTypeScriptFiles": 1194,
+    "totalSourceFiles": 1194,
     "totalModules": 5,
-    "totalLinesOfCode": 284226,
-    "totalExports": 4710,
+    "totalLinesOfCode": 287630,
+    "totalExports": 4753,
     "entryRoots": 2,
-    "reachableFiles": 482,
+    "reachableFiles": 483,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
-    "runtimeCircularDeps": 1767,
-    "typeOnlyCircularDeps": 1027,
-    "totalTypeOnlyImports": 795,
+    "runtimeCircularDeps": 3510,
+    "typeOnlyCircularDeps": 1018,
+    "totalTypeOnlyImports": 793,
     "noImporterFileCount": 6,
-    "unusedExportsCount": 15,
+    "unusedExportsCount": 16,
     "circularDepsTruncated": true,
     "runtimeCyclicComponents": 4,
     "typeOnlyCyclicComponents": 21,
-    "runtimeFilesInCycles": 45,
-    "typeOnlyFilesInCycles": 281,
+    "runtimeFilesInCycles": 46,
+    "typeOnlyFilesInCycles": 282,
     "totalClasses": 33,
-    "totalInterfaces": 1025,
-    "totalFunctions": 2128,
-    "totalTypeGuards": 16,
+    "totalInterfaces": 1032,
+    "totalFunctions": 2152,
+    "totalTypeGuards": 19,
     "totalEnums": 0,
-    "totalConstants": 159,
-    "totalReExports": 1216
+    "totalConstants": 160,
+    "totalReExports": 1228
   },
   "reachability": {
     "roots": [
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 482,
+    "reachableCount": 483,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",
@@ -65586,6 +66036,6 @@
     "testOnly": []
   },
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 1027 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 1018 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

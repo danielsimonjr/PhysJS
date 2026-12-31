@@ -1,9 +1,9 @@
-import { plasticEnergy } from './drucker-prager';
+import { plasticEnergy, type DruckerPragerHistory } from './drucker-prager';
 import type { ResolvedPlasticMaterial } from './plastic';
 import type { StructuralElement } from './structure';
 
 type Cell = Extract<StructuralElement, { type: 'tetra' | 'hexa' }>;
-type State = { equivalentPlasticStrain: number; deviatoricPlasticWork?: number };
+type State = DruckerPragerHistory;
 
 export interface PlasticAssembly {
   internal: Float64Array;

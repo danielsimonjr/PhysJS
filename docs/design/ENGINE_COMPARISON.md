@@ -746,7 +746,7 @@ Use `bun install --frozen-lockfile`, `bun run build`, `bun run typecheck`, `bun 
 | Joint toggling and implicit springs | [Controls](CONSTRAINTS.md#controls) | [Enable/disable and implicit springs](../../functions/tests/joint-enable-and-spring.test.ts) |
 | Live Box3D material callbacks and rounded hull patches | [Diagnostics](DIAGNOSTICS.md) | [Box3D material callbacks and rounded patches](../../functions/tests/box3d-live-material-patches.test.ts) |
 | Hertzian, cohesive, polydisperse DEM and rigid coupling | [Granular particles](CONTINUUM.md) | [Hertz, cohesion, rolling resistance and rigid coupling](../../functions/tests/granular.test.ts) |
-| Full symmetric 3x3 and singular inertia tensors | [Body controls](MOTION.md#body-controls) | [Full 3x3, singular and spin-only inertia](../../functions/tests/live-inertia-tensor.test.ts) |
+| Full symmetric 3x3 and singular inertia tensors | [Body controls](MOTION.md#body-controls) | [Full 3x3, singular, raw readback and spin-only inertia](../../functions/tests/live-inertia-tensor.test.ts) |
 | Chrono::Vehicle 10 JSON template importer | [Vehicle models](VEHICLE.md) | [Chrono vehicle JSON templates](../../functions/tests/chrono-vehicle.test.ts) |
 | ROS 2 service hosting and std_srvs codecs | [Hosting services](ROS2.md#hosting-services) | [Service host loopback and Jazzy CDR codecs](../../functions/tests/ros2-service-host.test.ts) |
 | Drucker–Prager cap hardening and tension cutoff | [Continuum plasticity](CONTINUUM.md) | [Flat/elliptical cap, corners and zero-dilation apex](../../functions/tests/drucker-prager-cap.test.ts) |

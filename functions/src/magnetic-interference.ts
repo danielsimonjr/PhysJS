@@ -228,8 +228,11 @@ export function applyMagneticInterference(
   let field = vector('local magnetic field', localField);
   if (interference.softIron !== undefined) {
     const rowMajor = readRowMajorMat3('softIron', interference.softIron);
-    const colMajor = mat3Transpose(new Array<number>(9), rowMajor);
-    field = mat3MulVec(new Array<number>(3), colMajor, field);
+    const colMajor = new Array<number>(9);
+    mat3Transpose(colMajor, rowMajor);
+    const distorted = new Array<number>(3);
+    mat3MulVec(distorted, colMajor, field);
+    field = distorted;
   }
   if (interference.hardIron !== undefined) {
     field = add(field, vector('hardIron', interference.hardIron));
@@ -260,11 +263,15 @@ export function compensateMagnetometer(
     const det = det3RowMajor(rowMajor);
     if (maxAbs === 0 || Math.abs(det) <= 1e-12 * maxAbs * maxAbs * maxAbs)
       throw new RangeError('singular softIron calibration matrix');
-    const colMajor = mat3Transpose(new Array<number>(9), rowMajor);
-    const invCol = mat3Inverse(new Array<number>(9), colMajor);
+    const colMajor = new Array<number>(9);
+    mat3Transpose(colMajor, rowMajor);
+    const invCol = new Array<number>(9);
+    mat3Inverse(invCol, colMajor);
     if (!invCol.every(Number.isFinite))
       throw new RangeError('singular softIron calibration matrix');
-    field = mat3MulVec(new Array<number>(3), invCol, field);
+    const corrected = new Array<number>(3);
+    mat3MulVec(corrected, invCol, field);
+    field = corrected;
   }
   return vector('compensated magnetic field', field);
 }

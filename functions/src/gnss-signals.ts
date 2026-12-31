@@ -14,7 +14,9 @@ import {
   type GnssSample,
 } from './navigation';
 
-const c = speedOfLight.toNumeric('m/s');
+const lightSpeed = speedOfLight.toNumeric('m/s');
+if (typeof lightSpeed !== 'number') throw new TypeError('Expected speed of light in m/s');
+const c: number = lightSpeed;
 if (typeof c !== 'number') throw new TypeError('Expected speed of light in m/s');
 
 // WGS84 gravitational parameter (m^3/s^2), Earth rotation rate (rad/s), mean Earth radius (m).

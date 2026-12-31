@@ -158,17 +158,20 @@ describe('getBodyAabb', () => {
       shape: { type: 'box', halfExtents: [2, 1, 0.5] },
       offset: [1, 0, 0], // world offset (0, 1, 0) -> center (1, 3, 3), rotated halfExtents [1, 2, 0.5]
       density: 1,
+      contributesMass: false,
     });
     const c2 = addCollider(world, body, {
       shape: { type: 'sphere', radius: 0.5 },
       offset: [0, -4, 0], // world offset (4, 0, 0) -> center (5, 2, 3)
       density: 1,
+      contributesMass: false,
     });
     const cDisabled = addCollider(world, body, {
       shape: { type: 'sphere', radius: 10 },
       offset: [50, 0, 0],
       enabled: false,
       density: 1,
+      contributesMass: false,
     });
 
     const a1 = colliderAabb(world, getCollider(world, c1)!);
@@ -278,8 +281,8 @@ describe('enriched worldCounters', () => {
     expect(worldCounters(world).islands).toBe(3);
     setJointEnabled(world, j, true);
 
-    // Touching contact between d2 and d3 merges them too (all 3 in 1 island).
-    const cSensor = addBody(world, { type: 'dynamic', position: [-10, 0] });
+    // Touching contact between d3 and dTouching merges them into one island.
+    const cSensor = addBody(world, { type: 'dynamic', position: [-10, 3] });
     addCollider(world, cSensor, {
       shape: { type: 'circle', radius: 0.5 },
       sensor: true,
@@ -292,7 +295,7 @@ describe('enriched worldCounters', () => {
     expect(worldCounters(world).islands).toBe(3);
 
     // Sensor overlap does NOT merge islands.
-    const dNearSensor = addBody(world, { type: 'dynamic', position: [-10.2, 0] });
+    const dNearSensor = addBody(world, { type: 'dynamic', position: [-10.2, 3] });
     addCollider(world, dNearSensor, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
     step(world, 1 / 60);
     expect(worldCounters(world).sensorPairs).toBe(1);

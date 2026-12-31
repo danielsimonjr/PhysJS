@@ -13,7 +13,7 @@ import {
 import { hullInnerRadius } from '../collision/hull';
 import { isHalfSpace } from '../collision/half-space';
 import { createDynamicTree } from '../collision/dynamic-tree';
-import { groupsMatch, aabbOverlap } from '../collision/broadphase';
+import { groupsMatch, aabbOverlap, treeMask } from '../collision/broadphase';
 import { targetRotationAt } from './targets';
 import { bodyPose, colliderPose, makePose, pointToWorld, type Pose } from '../collision/pose';
 import { colliderProxy } from '../collision/contacts';
@@ -294,14 +294,14 @@ export function firstImpact(
   if (tree)
     proxies.forEach((p, i) => {
       if (isHalfSpace(p.c.shape)) planes.push(i);
-      else tree.upsert(i, p.box, p.c.collisionGroups?.membership);
+      else tree.upsert(i, p.box, treeMask(p.c.collisionGroups, 'membership'));
     });
   let fraction = 1;
   for (let i = 0; i < proxies.length; i++) {
     const a = proxies[i]!;
     const hits = isHalfSpace(a.c.shape)
       ? undefined
-      : tree?.query(a.box, a.c.collisionGroups?.filter);
+      : tree?.query(a.box, treeMask(a.c.collisionGroups, 'filter'));
     if (hits && planes.length) {
       for (const j of planes) hits.push(j);
       hits.sort((x, y) => x - y);

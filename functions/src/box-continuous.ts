@@ -25,6 +25,7 @@ import { continuousImpact, type ContinuousOptions } from './world/continuous';
 import { activeCollider, requireSlot } from './world/handles';
 import { getAngularVelocity, getBodyType, getLinearVelocity } from './world/bodies';
 import { writeColumn } from './world/storage';
+import { markQueryBodyDirty } from './collision/query-bvh';
 import type { SweepPass } from './collision/contact-simplex';
 import type { SimplexWork } from './collision/simplex-cache';
 import { createDynamicTree } from './collision/dynamic-tree';
@@ -459,6 +460,7 @@ export function deferredSweeps(
             ? quaternionNormalize(quaternionMultiply(rotation.turn(fraction), [...start.rotation]))
             : quaternionSlerp([...start.rotation], [...end.rotation], fraction)
         );
+        markQueryBodyDirty(world, body);
       }
       if (!bullets)
         for (const h of movingTargets) {

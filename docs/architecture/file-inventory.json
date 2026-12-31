@@ -8296,7 +8296,7 @@
       "package": "(root)",
       "area": "tools",
       "disposition": "tool",
-      "loc": 746
+      "loc": 810
     },
     {
       "file": "tools/api-docs/site-symbol-page.mjs",

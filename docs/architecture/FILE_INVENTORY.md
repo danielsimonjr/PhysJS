@@ -1228,7 +1228,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tests/scientific.test.ts` | (root) | tests | test | 45 |
 | `tests/site.test.ts` | (root) | tests | test | 43 |
 | `tests/workspace.test.ts` | (root) | tests | test | 38 |
-| `tools/api-docs/render.mjs` | (root) | tools | tool | 746 |
+| `tools/api-docs/render.mjs` | (root) | tools | tool | 810 |
 | `tools/api-docs/site-symbol-page.mjs` | (root) | tools | tool | 188 |
 | `tools/api-docs/site-theme.mjs` | (root) | tools | tool | 29 |
 | `vitest.config.ts` | (root) | config | config | 14 |

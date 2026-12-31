@@ -1,19 +1,19 @@
 {
-  "totalFiles": 1207,
+  "totalFiles": 1210,
   "byDisposition": {
-    "reachable": 485,
+    "reachable": 487,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 574,
+    "test": 575,
     "tool": 8,
     "config": 5,
     "bench": 0,
     "example": 127
   },
   "byArea": {
-    "src": 493,
-    "tests": 574,
+    "src": 495,
+    "tests": 575,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1032
+    "@danielsimonjr/physjs": 1035
   },
   "files": [
     {
@@ -3795,7 +3795,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 841
+      "loc": 846
     },
     {
       "file": "functions/src/sensor-noise.ts",
@@ -4099,6 +4099,13 @@
       "loc": 312
     },
     {
+      "file": "functions/src/vehicle-multi-axle.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 345
+    },
+    {
       "file": "functions/src/vehicle-oil.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
@@ -4120,6 +4127,13 @@
       "loc": 462
     },
     {
+      "file": "functions/src/vehicle-rocker-bogie.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 423
+    },
+    {
       "file": "functions/src/vehicle-shafts.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
@@ -4131,7 +4145,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 106
+      "loc": 107
     },
     {
       "file": "functions/src/vehicle-steering.ts",
@@ -4152,7 +4166,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 663
+      "loc": 695
     },
     {
       "file": "functions/src/vehicle-telescope.ts",
@@ -4201,7 +4215,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1679
+      "loc": 1914
     },
     {
       "file": "functions/src/wasm-bytes.ts",
@@ -8080,6 +8094,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 337
+    },
+    {
+      "file": "functions/tests/vehicle-multi-axle.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 673
     },
     {
       "file": "functions/tests/vehicle-pitman.test.ts",

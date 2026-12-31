@@ -10119,6 +10119,7 @@
             "file": "./vehicle",
             "imports": [
               "createVehicle",
+              "MultiAxleVehicleOptions",
               "Vehicle",
               "VehicleOptions"
             ]
@@ -14130,6 +14131,40 @@
           "macPhersonState"
         ]
       },
+      "functions/src/vehicle-multi-axle.ts": {
+        "description": "vehicle-multi-axle module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "checkedSteeringMode",
+          "resolveVehicleAxles",
+          "validateMultiAxleSteering",
+          "computeWheelSteerAngles",
+          "computeLimitedSlipBiases"
+        ],
+        "interfaces": [
+          "VehicleAxleOptions",
+          "ResolvedVehicleAxle",
+          "AxleFallbackDefaults"
+        ],
+        "functions": [
+          "checkedSteeringMode",
+          "resolveVehicleAxles",
+          "validateMultiAxleSteering",
+          "computeWheelSteerAngles",
+          "computeLimitedSlipBiases"
+        ]
+      },
       "functions/src/vehicle-oil.ts": {
         "description": "End and interval-mean temperature increments for a scalar decay mode",
         "externalDependencies": [],
@@ -14326,6 +14361,140 @@
           "setPowertrainState",
           "previewPowertrain",
           "advancePowertrain"
+        ]
+      },
+      "functions/src/vehicle-rocker-bogie.ts": {
+        "description": "vehicle-rocker-bogie module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./collision/pose",
+            "imports": [
+              "bodyPose",
+              "directionToWorld",
+              "pointToWorld"
+            ]
+          },
+          {
+            "file": "./collision/vector",
+            "imports": [
+              "dot",
+              "scale",
+              "sub"
+            ]
+          },
+          {
+            "file": "./continuum/common",
+            "imports": [
+              "fields",
+              "scalar"
+            ]
+          },
+          {
+            "file": "./dynamics/actions",
+            "imports": [
+              "velocityAtPoint"
+            ]
+          },
+          {
+            "file": "./dynamics/pending-loads",
+            "imports": [
+              "PendingLoads"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./joints/joints",
+            "imports": [
+              "addJoint",
+              "getJoint",
+              "getJointCoordinate",
+              "getJointReaction"
+            ]
+          },
+          {
+            "file": "./world/bodies",
+            "imports": [
+              "addBody",
+              "getAngularVelocity",
+              "getBodyType",
+              "getMass",
+              "isBodyEnabled",
+              "removeBody",
+              "setBodyEnabled"
+            ]
+          },
+          {
+            "file": "./world/snapshot",
+            "imports": [
+              "restore",
+              "snapshot"
+            ]
+          },
+          {
+            "file": "./world/validate",
+            "imports": [
+              "readValue"
+            ]
+          },
+          {
+            "file": "./vehicle",
+            "imports": [
+              "Vehicle"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-multi-axle",
+            "imports": [
+              "ResolvedVehicleAxle"
+            ],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BodyHandle",
+              "JointHandle",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "checkedRockerBogie",
+          "mountRockerBogie",
+          "rockerBogieBodies",
+          "rockerBogieCornerMass",
+          "checkRockerBogie",
+          "applyRockerBogieDamping",
+          "setRockerBogieEnabled",
+          "detachRockerBogie",
+          "getVehicleRockerBogieState"
+        ],
+        "interfaces": [
+          "VehicleRockerBogieLinkOptions",
+          "VehicleRockerBogieOptions",
+          "CheckedRockerBogieLink",
+          "CheckedRockerBogie",
+          "VehicleRockerBogieSideHandles",
+          "VehicleRockerBogie",
+          "VehicleRockerBogieSideState",
+          "VehicleRockerBogieState"
+        ],
+        "functions": [
+          "checkedRockerBogie",
+          "mountRockerBogie",
+          "rockerBogieBodies",
+          "rockerBogieCornerMass",
+          "checkRockerBogie",
+          "applyRockerBogieDamping",
+          "setRockerBogieEnabled",
+          "detachRockerBogie",
+          "getVehicleRockerBogieState"
         ]
       },
       "functions/src/vehicle-shafts.ts": {
@@ -14926,6 +15095,21 @@
               "VehicleOptions"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./vehicle-multi-axle",
+            "imports": [
+              "ResolvedVehicleAxle"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./vehicle-rocker-bogie",
+            "imports": [
+              "checkRockerBogie",
+              "detachRockerBogie",
+              "setRockerBogieEnabled"
+            ]
           },
           {
             "file": "./world/bodies",
@@ -15623,6 +15807,7 @@
               "add",
               "cross",
               "dot",
+              "length",
               "neg",
               "scale",
               "sub",
@@ -15772,6 +15957,36 @@
             "file": "./vehicle-column",
             "imports": [
               "columnBodies"
+            ]
+          },
+          {
+            "file": "./vehicle-multi-axle",
+            "imports": [
+              "checkedSteeringMode",
+              "computeLimitedSlipBiases",
+              "computeWheelSteerAngles",
+              "resolveVehicleAxles",
+              "validateMultiAxleSteering",
+              "ResolvedVehicleAxle",
+              "VehicleAxleOptions",
+              "VehicleSteeringMode"
+            ]
+          },
+          {
+            "file": "./vehicle-rocker-bogie",
+            "imports": [
+              "applyRockerBogieDamping",
+              "checkedRockerBogie",
+              "getVehicleRockerBogieState",
+              "mountRockerBogie",
+              "rockerBogieBodies",
+              "rockerBogieCornerMass",
+              "VehicleRockerBogie",
+              "VehicleRockerBogieLinkOptions",
+              "VehicleRockerBogieOptions",
+              "VehicleRockerBogieSideHandles",
+              "VehicleRockerBogieSideState",
+              "VehicleRockerBogieState"
             ]
           },
           {
@@ -16182,6 +16397,15 @@
           "VehicleWishboneOptions",
           "VehicleWishbone",
           "VehicleWishboneState",
+          "getVehicleRockerBogieState",
+          "VehicleRockerBogie",
+          "VehicleRockerBogieLinkOptions",
+          "VehicleRockerBogieOptions",
+          "VehicleRockerBogieSideHandles",
+          "VehicleRockerBogieSideState",
+          "VehicleRockerBogieState",
+          "VehicleAxleOptions",
+          "VehicleSteeringMode",
           "getVehicleState",
           "setVehicleState",
           "createVehicle",
@@ -16281,7 +16505,8 @@
           "VehicleWheel",
           "VehicleTelemetry",
           "VehicleState",
-          "CVTVehicleOptions"
+          "CVTVehicleOptions",
+          "MultiAxleVehicleOptions"
         ],
         "functions": [
           "getVehicleState",
@@ -46457,6 +46682,7 @@
           "functions/src/vehicle-macpherson.ts",
           "functions/src/vehicle-oil.ts",
           "functions/src/vehicle-pitman.ts",
+          "functions/src/vehicle-rocker-bogie.ts",
           "functions/src/vehicle-shafts.ts",
           "functions/src/vehicle-spin.ts",
           "functions/src/vehicle-steering.ts",
@@ -46780,9 +47006,11 @@
         "functions/src/vehicle-housing.ts",
         "functions/src/vehicle-leaf.ts",
         "functions/src/vehicle-macpherson.ts",
+        "functions/src/vehicle-multi-axle.ts",
         "functions/src/vehicle-oil.ts",
         "functions/src/vehicle-pitman.ts",
         "functions/src/vehicle-powertrain.ts",
+        "functions/src/vehicle-rocker-bogie.ts",
         "functions/src/vehicle-shafts.ts",
         "functions/src/vehicle-spin.ts",
         "functions/src/vehicle-steering.ts",

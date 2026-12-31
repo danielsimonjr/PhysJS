@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1207
+  totalFiles: 1210
   totalModules: 5
-  totalExports: 4849
+  totalExports: 4885
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -20160,6 +20160,7 @@ modules:
             - HalfShaftOptions
             - MappedPowertrain
             - MappedPowertrainOptions
+            - MultiAxleVehicleOptions
             - PowertrainInput
             - PowertrainState
             - PowertrainTelemetry
@@ -20185,6 +20186,7 @@ modules:
             - VehicleAxleLink
             - VehicleAxleLinkOptions
             - VehicleAxleLinkState
+            - VehicleAxleOptions
             - VehicleAxles
             - VehicleCardan
             - VehicleCardanOptions
@@ -20202,6 +20204,12 @@ modules:
             - VehiclePitman
             - VehiclePitmanOptions
             - VehiclePitmanState
+            - VehicleRockerBogie
+            - VehicleRockerBogieLinkOptions
+            - VehicleRockerBogieOptions
+            - VehicleRockerBogieSideHandles
+            - VehicleRockerBogieSideState
+            - VehicleRockerBogieState
             - VehicleShaftDrive
             - VehicleShaftDriveOptions
             - VehicleShaftDriveState
@@ -20212,6 +20220,7 @@ modules:
             - VehicleSpinTransport
             - VehicleState
             - VehicleSteeringColumn
+            - VehicleSteeringMode
             - VehicleSteeringOptions
             - VehicleSteeringRack
             - VehicleSteeringRotor
@@ -20246,6 +20255,7 @@ modules:
             - createVehicle
             - detachVehicleSuspension
             - getVehicleAntiRollState
+            - getVehicleRockerBogieState
             - getVehicleState
             - getVehicleSteeringState
             - getVehicleSuspensionState
@@ -24857,6 +24867,7 @@ modules:
         - file: functions/src/vehicle.ts
           imports:
             - createVehicle
+            - MultiAxleVehicleOptions
             - Vehicle
             - VehicleOptions
           typeOnly: false
@@ -27446,6 +27457,25 @@ modules:
         - mountMacPherson
         - checkMacPherson
         - macPhersonState
+    functions/src/vehicle-multi-axle.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+          typeOnly: false
+      exports:
+        - VehicleSteeringMode
+        - VehicleAxleOptions
+        - ResolvedVehicleAxle
+        - AxleFallbackDefaults
+        - checkedSteeringMode
+        - resolveVehicleAxles
+        - validateMultiAxleSteering
+        - computeWheelSteerAngles
+        - computeLimitedSlipBiases
     functions/src/vehicle-oil.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -27571,6 +27601,93 @@ modules:
         - setPowertrainState
         - previewPowertrain
         - advancePowertrain
+    functions/src/vehicle-rocker-bogie.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - BodyHandle
+            - JointHandle
+            - World
+          typeOnly: true
+        - file: functions/src/collision/pose.ts
+          imports:
+            - bodyPose
+            - directionToWorld
+            - pointToWorld
+          typeOnly: false
+        - file: functions/src/collision/vector.ts
+          imports:
+            - dot
+            - scale
+            - sub
+          typeOnly: false
+        - file: functions/src/continuum/common.ts
+          imports:
+            - fields
+            - scalar
+          typeOnly: false
+        - file: functions/src/dynamics/actions.ts
+          imports:
+            - velocityAtPoint
+          typeOnly: false
+        - file: functions/src/dynamics/pending-loads.ts
+          imports:
+            - PendingLoads
+          typeOnly: true
+        - file: functions/src/joints/joints.ts
+          imports:
+            - addJoint
+            - getJoint
+            - getJointCoordinate
+            - getJointReaction
+          typeOnly: false
+        - file: functions/src/world/bodies.ts
+          imports:
+            - addBody
+            - getAngularVelocity
+            - getBodyType
+            - getMass
+            - isBodyEnabled
+            - removeBody
+            - setBodyEnabled
+          typeOnly: false
+        - file: functions/src/world/snapshot.ts
+          imports:
+            - restore
+            - snapshot
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+          typeOnly: false
+        - file: functions/src/vehicle.ts
+          imports:
+            - Vehicle
+          typeOnly: true
+        - file: functions/src/vehicle-multi-axle.ts
+          imports:
+            - ResolvedVehicleAxle
+          typeOnly: true
+      exports:
+        - VehicleRockerBogieLinkOptions
+        - VehicleRockerBogieOptions
+        - CheckedRockerBogieLink
+        - CheckedRockerBogie
+        - VehicleRockerBogieSideHandles
+        - VehicleRockerBogie
+        - VehicleRockerBogieSideState
+        - VehicleRockerBogieState
+        - checkedRockerBogie
+        - mountRockerBogie
+        - rockerBogieBodies
+        - rockerBogieCornerMass
+        - checkRockerBogie
+        - applyRockerBogieDamping
+        - setRockerBogieEnabled
+        - detachRockerBogie
+        - getVehicleRockerBogieState
     functions/src/vehicle-shafts.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -27986,6 +28103,16 @@ modules:
             - Vehicle
             - VehicleOptions
           typeOnly: true
+        - file: functions/src/vehicle-multi-axle.ts
+          imports:
+            - ResolvedVehicleAxle
+          typeOnly: true
+        - file: functions/src/vehicle-rocker-bogie.ts
+          imports:
+            - checkRockerBogie
+            - detachRockerBogie
+            - setRockerBogieEnabled
+          typeOnly: false
         - file: functions/src/world/bodies.ts
           imports:
             - addBody
@@ -28447,6 +28574,7 @@ modules:
             - add
             - cross
             - dot
+            - length
             - neg
             - scale
             - sub
@@ -28559,6 +28687,32 @@ modules:
         - file: functions/src/vehicle-column.ts
           imports:
             - columnBodies
+          typeOnly: false
+        - file: functions/src/vehicle-multi-axle.ts
+          imports:
+            - checkedSteeringMode
+            - computeLimitedSlipBiases
+            - computeWheelSteerAngles
+            - resolveVehicleAxles
+            - validateMultiAxleSteering
+            - ResolvedVehicleAxle
+            - VehicleAxleOptions
+            - VehicleSteeringMode
+          typeOnly: false
+        - file: functions/src/vehicle-rocker-bogie.ts
+          imports:
+            - applyRockerBogieDamping
+            - checkedRockerBogie
+            - getVehicleRockerBogieState
+            - mountRockerBogie
+            - rockerBogieBodies
+            - rockerBogieCornerMass
+            - VehicleRockerBogie
+            - VehicleRockerBogieLinkOptions
+            - VehicleRockerBogieOptions
+            - VehicleRockerBogieSideHandles
+            - VehicleRockerBogieSideState
+            - VehicleRockerBogieState
           typeOnly: false
         - file: functions/src/tires.ts
           imports:
@@ -28866,6 +29020,15 @@ modules:
         - VehicleWishboneOptions
         - VehicleWishbone
         - VehicleWishboneState
+        - getVehicleRockerBogieState
+        - VehicleRockerBogie
+        - VehicleRockerBogieLinkOptions
+        - VehicleRockerBogieOptions
+        - VehicleRockerBogieSideHandles
+        - VehicleRockerBogieSideState
+        - VehicleRockerBogieState
+        - VehicleAxleOptions
+        - VehicleSteeringMode
         - VehicleOptions
         - Vehicle
         - VehicleInput
@@ -28875,6 +29038,7 @@ modules:
         - getVehicleState
         - setVehicleState
         - CVTVehicleOptions
+        - MultiAxleVehicleOptions
         - createVehicle
         - applyVehicle
     functions/src/wasm-bytes.ts:
@@ -45193,6 +45357,40 @@ modules:
             - VehicleWheel
           typeOnly: false
       exports: []
+    functions/tests/vehicle-multi-axle.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - applyVehicle
+            - createVehicle
+            - createWorld
+            - detachVehicleSuspension
+            - getAngularVelocity
+            - getLinearVelocity
+            - getPosition
+            - getRotation
+            - getVehicleRockerBogieState
+            - getVehicleState
+            - loadScenario
+            - restoreScenario
+            - serializeScenario
+            - setVehicleEnabled
+            - setVehicleState
+            - snapshotScenario
+            - step
+            - MultiAxleVehicleOptions
+            - Scenario
+            - VehicleAxleOptions
+            - VehicleOptions
+            - VehicleRockerBogieOptions
+            - World
+          typeOnly: false
+      exports: []
     functions/tests/vehicle-pitman.test.ts:
       externalDependencies:
         - bun:test
@@ -48895,29 +49093,29 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1207
-  totalSourceFiles: 1207
+  totalTypeScriptFiles: 1210
+  totalSourceFiles: 1210
   totalModules: 5
-  totalLinesOfCode: 295877
-  totalExports: 4849
+  totalLinesOfCode: 297591
+  totalExports: 4885
   entryRoots: 2
-  reachableFiles: 487
+  reachableFiles: 489
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
   runtimeCircularDeps: 4090
   typeOnlyCircularDeps: 904
-  totalTypeOnlyImports: 799
+  totalTypeOnlyImports: 804
   noImporterFileCount: 6
-  unusedExportsCount: 25
+  unusedExportsCount: 28
   circularDepsTruncated: true
   runtimeCyclicComponents: 5
   typeOnlyCyclicComponents: 21
   runtimeFilesInCycles: 49
-  typeOnlyFilesInCycles: 283
+  typeOnlyFilesInCycles: 284
   totalClasses: 33
-  totalInterfaces: 1046
-  totalFunctions: 2198
+  totalInterfaces: 1058
+  totalFunctions: 2212
   totalTypeGuards: 20
   totalEnums: 0
   totalConstants: 161
@@ -48926,7 +49124,7 @@ reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 487
+  reachableCount: 489
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs

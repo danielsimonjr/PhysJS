@@ -7,9 +7,9 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 25,
+    "unusedExportCount": 28,
     "unreferencedAnywhereCount": 5,
-    "referencedInModuleCount": 20,
+    "referencedInModuleCount": 23,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 6
   },
@@ -75,6 +75,13 @@
     ],
     "functions/src/multibody/cable-pulley.ts": [
       "Wheel"
+    ],
+    "functions/src/vehicle-multi-axle.ts": [
+      "AxleFallbackDefaults"
+    ],
+    "functions/src/vehicle-rocker-bogie.ts": [
+      "CheckedRockerBogie",
+      "CheckedRockerBogieLink"
     ],
     "functions/src/world/planar.ts": [
       "PlanarViewFns"

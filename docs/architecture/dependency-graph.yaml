@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1194
+  totalFiles: 1195
   totalModules: 5
-  totalExports: 4753
+  totalExports: 4756
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -8991,8 +8991,11 @@ modules:
       exports:
         - DruckerPragerOptions
         - DruckerPragerResponse
+        - DruckerPragerHistory
         - readDruckerPrager
         - nonAssociated
+        - hasNonsymmetricTangent
+        - initialDruckerPragerHistory
         - plasticDilation
         - plasticEnergy
         - returnDruckerPrager
@@ -9090,7 +9093,8 @@ modules:
           typeOnly: false
         - file: functions/src/continuum/drucker-prager.ts
           imports:
-            - nonAssociated
+            - hasNonsymmetricTangent
+            - initialDruckerPragerHistory
             - plasticDilation
             - returnDruckerPrager
             - DruckerPragerResponse
@@ -10906,6 +10910,7 @@ modules:
         - file: functions/src/continuum/drucker-prager.ts
           imports:
             - plasticEnergy
+            - DruckerPragerHistory
           typeOnly: false
         - file: functions/src/continuum/plastic.ts
           imports:
@@ -10957,7 +10962,8 @@ modules:
           typeOnly: false
         - file: functions/src/continuum/drucker-prager.ts
           imports:
-            - nonAssociated
+            - hasNonsymmetricTangent
+            - initialDruckerPragerHistory
             - plasticDilation
             - plasticEnergy
             - readDruckerPrager
@@ -35757,6 +35763,31 @@ modules:
             - step
           typeOnly: false
       exports: []
+    functions/tests/drucker-prager-cap.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/continuum/index.ts
+          imports:
+            - createFinitePlastic
+            - createPlastic
+            - createSparseFinitePlastic
+            - createSparsePlastic
+            - finitePlasticResponse
+            - loadContinuum
+            - plasticResponse
+            - serializeContinuum
+            - solveFinitePlastic
+            - solvePlastic
+            - solveSparseFinitePlastic
+            - solveSparsePlastic
+            - sparseFinitePlasticResponse
+            - sparsePlasticResponse
+            - DruckerPragerOptions
+            - FinitePlasticOptions
+          typeOnly: false
+      exports: []
     functions/tests/drucker-prager.test.ts:
       externalDependencies:
         - bun:test
@@ -48196,11 +48227,11 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1194
-  totalSourceFiles: 1194
+  totalTypeScriptFiles: 1195
+  totalSourceFiles: 1195
   totalModules: 5
-  totalLinesOfCode: 287630
-  totalExports: 4753
+  totalLinesOfCode: 288341
+  totalExports: 4756
   entryRoots: 2
   reachableFiles: 483
   dormantFiles: 6
@@ -48210,15 +48241,15 @@ statistics:
   typeOnlyCircularDeps: 1018
   totalTypeOnlyImports: 793
   noImporterFileCount: 6
-  unusedExportsCount: 16
+  unusedExportsCount: 17
   circularDepsTruncated: true
   runtimeCyclicComponents: 4
   typeOnlyCyclicComponents: 21
   runtimeFilesInCycles: 46
   typeOnlyFilesInCycles: 282
   totalClasses: 33
-  totalInterfaces: 1032
-  totalFunctions: 2152
+  totalInterfaces: 1033
+  totalFunctions: 2154
   totalTypeGuards: 19
   totalEnums: 0
   totalConstants: 160

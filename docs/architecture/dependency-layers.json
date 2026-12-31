@@ -24884,17 +24884,22 @@
         "exports": [
           "readDruckerPrager",
           "nonAssociated",
+          "hasNonsymmetricTangent",
+          "initialDruckerPragerHistory",
           "plasticDilation",
           "plasticEnergy",
           "returnDruckerPrager"
         ],
         "interfaces": [
           "DruckerPragerOptions",
-          "DruckerPragerResponse"
+          "DruckerPragerResponse",
+          "DruckerPragerHistory"
         ],
         "functions": [
           "readDruckerPrager",
           "nonAssociated",
+          "hasNonsymmetricTangent",
+          "initialDruckerPragerHistory",
           "plasticDilation",
           "plasticEnergy",
           "returnDruckerPrager"
@@ -25052,7 +25057,8 @@
           {
             "file": "./drucker-prager",
             "imports": [
-              "nonAssociated",
+              "hasNonsymmetricTangent",
+              "initialDruckerPragerHistory",
               "plasticDilation",
               "returnDruckerPrager",
               "DruckerPragerResponse"
@@ -27097,7 +27103,8 @@
           {
             "file": "./drucker-prager",
             "imports": [
-              "plasticEnergy"
+              "plasticEnergy",
+              "DruckerPragerHistory"
             ]
           },
           {
@@ -27186,7 +27193,8 @@
           {
             "file": "./drucker-prager",
             "imports": [
-              "nonAssociated",
+              "hasNonsymmetricTangent",
+              "initialDruckerPragerHistory",
               "plasticDilation",
               "plasticEnergy",
               "readDruckerPrager",

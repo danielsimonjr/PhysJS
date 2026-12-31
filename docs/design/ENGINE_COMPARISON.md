@@ -743,6 +743,7 @@ Use `bun install --frozen-lockfile`, `bun run build`, `bun run typecheck`, `bun 
 | Standing character platform carry | [Kinematic platforms](MOTION.md#kinematic-platforms-and-stationary-recovery) | [Platform carry controls](../../functions/tests/character-platforms.test.ts) |
 | Live joint frame edits and separation gauges | [Controls](CONSTRAINTS.md#controls) | [Frame edits and separation](../../functions/tests/joint-frames.test.ts) |
 | Joint toggling and implicit springs | [Controls](CONSTRAINTS.md#controls) | [Enable/disable and implicit springs](../../functions/tests/joint-enable-and-spring.test.ts) |
+| Drucker–Prager cap hardening and tension cutoff | [Continuum plasticity](CONTINUUM.md) | [Flat/elliptical cap, corners and zero-dilation apex](../../functions/tests/drucker-prager-cap.test.ts) |
 | Diagnostics and deterministic restart | [Replay](DIAGNOSTICS.md) | [Playback](../../functions/tests/diagnostics.test.ts), [backend checks](../../functions/tests/wasm.test.ts) |
 
 ## Further validation

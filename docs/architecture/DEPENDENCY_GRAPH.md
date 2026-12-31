@@ -6589,8 +6589,8 @@ The codebase is organized into the following modules:
 | `./nonlinear` | `InvalidDeformation` | Import |
 
 **Exports:**
-- Interfaces: `DruckerPragerOptions`, `DruckerPragerResponse`
-- Functions: `readDruckerPrager`, `nonAssociated`, `plasticDilation`, `plasticEnergy`, `returnDruckerPrager`
+- Interfaces: `DruckerPragerOptions`, `DruckerPragerResponse`, `DruckerPragerHistory`
+- Functions: `readDruckerPrager`, `nonAssociated`, `hasNonsymmetricTangent`, `initialDruckerPragerHistory`, `plasticDilation`, `plasticEnergy`, `returnDruckerPrager`
 
 ---
 
@@ -6632,7 +6632,7 @@ The codebase is organized into the following modules:
 | `./solid` | `SolidSolveResult, SolidSolverOptions` | Import (type-only) |
 | `./sparse-solver` | `Triplets` | Import |
 | `./sparse-lu` | `solveSparseLU` | Import |
-| `./drucker-prager` | `nonAssociated, plasticDilation, returnDruckerPrager, DruckerPragerResponse` | Import |
+| `./drucker-prager` | `hasNonsymmetricTangent, initialDruckerPragerHistory, plasticDilation, returnDruckerPrager, DruckerPragerResponse` | Import |
 | `./hexahedron` | `checkHexaTrial` | Import |
 | `./structure` | `StructuralElement, TetraElement, QuadraticTetraElement, HexaElement` | Import (type-only) |
 | `./quadratic-tetra` | `checkQuadraticTrial` | Import |
@@ -7102,7 +7102,7 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
-| `./drucker-prager` | `plasticEnergy` | Import |
+| `./drucker-prager` | `plasticEnergy, DruckerPragerHistory` | Import |
 | `./plastic` | `ResolvedPlasticMaterial` | Import (type-only) |
 | `./structure` | `StructuralElement` | Import (type-only) |
 
@@ -7128,7 +7128,7 @@ The codebase is organized into the following modules:
 | `./sparse-solver` | `Triplets` | Import |
 | `./plastic-quadrature` | `initializeSites, integratePlastic, PlasticAssembly` | Import |
 | `./sparse-lu` | `solveSparseLU` | Import |
-| `./drucker-prager` | `nonAssociated, plasticDilation, plasticEnergy, readDruckerPrager, returnDruckerPrager, DruckerPragerOptions, DruckerPragerResponse` | Import |
+| `./drucker-prager` | `hasNonsymmetricTangent, initialDruckerPragerHistory, plasticDilation, plasticEnergy, readDruckerPrager, returnDruckerPrager, DruckerPragerOptions, DruckerPragerResponse` | Import |
 | `./drucker-prager` | `DruckerPragerOptions, DruckerPragerResponse` | Re-export (type-only) |
 | `./solid` | `SolidSolveResult, SolidSolverOptions, SparseSolidSolverOptions, SparseSolidSolveResult` | Import (type-only) |
 | `./structure` | `createStructure, createSparseStructure, StructuralElement, Structure, StructureNode, StructureOptions, TetraElement, HexaElement, QuadraticTetraElement, TrussElement` | Import |
@@ -12636,14 +12636,14 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1194 |
+| Total Source Files | 1195 |
 | Subsystems | 13 |
-| Total Lines of Code | 287630 |
-| Total Exports | 4753 |
+| Total Lines of Code | 288341 |
+| Total Exports | 4756 |
 | Total Re-exports | 1228 |
 | Total Classes | 33 |
-| Total Interfaces | 1032 |
-| Total Functions | 2152 |
+| Total Interfaces | 1033 |
+| Total Functions | 2154 |
 | Total Type Guards | 19 |
 | Total Enums | 0 |
 | Type-only Imports | 793 |

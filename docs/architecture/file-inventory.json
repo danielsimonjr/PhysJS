@@ -1,11 +1,11 @@
 {
-  "totalFiles": 1194,
+  "totalFiles": 1195,
   "byDisposition": {
     "reachable": 481,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 565,
+    "test": 566,
     "tool": 8,
     "config": 5,
     "bench": 0,
@@ -13,7 +13,7 @@
   },
   "byArea": {
     "src": 489,
-    "tests": 565,
+    "tests": 566,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1019
+    "@danielsimonjr/physjs": 1020
   },
   "files": [
     {
@@ -1863,7 +1863,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 572
+      "loc": 578
     },
     {
       "file": "functions/src/continuum/ancf-beam-element.ts",
@@ -2206,7 +2206,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 187
+      "loc": 558
     },
     {
       "file": "functions/src/continuum/electrostatic.ts",
@@ -2220,7 +2220,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 611
+      "loc": 642
     },
     {
       "file": "functions/src/continuum/fluid-boundary.ts",
@@ -2360,7 +2360,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 602
+      "loc": 628
     },
     {
       "file": "functions/src/continuum/probe-coupling.ts",
@@ -5770,6 +5770,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 79
+    },
+    {
+      "file": "functions/tests/drucker-prager-cap.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 277
     },
     {
       "file": "functions/tests/drucker-prager.test.ts",

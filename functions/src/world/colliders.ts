@@ -41,6 +41,7 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { isHalfSpace } from '../collision/half-space';
+import { invalidateTriangleEdges } from '../collision/triangle-edges';
 import { trackPair } from '../collision/pocket';
 import { acceptsBodyTypes, checkedMask } from '../collision/interaction';
 import { chainSettings } from '../collision/chain';
@@ -195,6 +196,10 @@ function faceted(type: ShapeDescriptor['type']) {
   );
 }
 
+function supportsInternalEdges(type: ShapeDescriptor['type']) {
+  return faceted(type) || type === 'triangle';
+}
+
 function buildRecord(
   world: World,
   descriptor: ColliderDescriptor,
@@ -222,8 +227,10 @@ function buildRecord(
     descriptor.fixInternalEdges === undefined
       ? false
       : flag('fixInternalEdges', descriptor.fixInternalEdges);
-  if (fixInternalEdges && !faceted(shape.type))
-    throw new RangeError('fixInternalEdges needs a box, rectangle, polygon or convex polyhedron');
+  if (fixInternalEdges && !supportsInternalEdges(shape.type))
+    throw new RangeError(
+      'fixInternalEdges needs a box, rectangle, polygon, convex polyhedron or triangle'
+    );
   const core = descriptor.massModel === 'core';
   const surface = SURFACES.has(shape.type) || (core && shape.type === 'roundedTriangle');
   // A moving plane is an ideal boundary on a finite carrier. Its area
@@ -724,6 +731,8 @@ export function addColliders(
     aggregate(world, body, records, new Set())();
   for (const other of wake) wakeBody(world, other);
   if (records.some((c) => c.enabled !== false && !c.sensor)) wakeBody(world, body);
+  if (records.some((c) => c.shape.type === 'triangle' && c.fixInternalEdges))
+    invalidateTriangleEdges(world, body);
   return records.map((c) => {
     const handle = world.colliders.next++ as ColliderHandle;
     world.colliders.byHandle.set(handle, c);
@@ -783,7 +792,10 @@ export function removeColliders(world: World, handles: readonly ColliderHandle[]
   for (const update of updates) update();
   if (removed.size) invalidateGeometry(world, (h) => removed.has(h));
   for (const h of removed) {
-    wakeDependents(world, h, live(world, h));
+    const rec = live(world, h);
+    wakeDependents(world, h, rec);
+    if (rec.shape.type === 'triangle' && rec.fixInternalEdges)
+      invalidateTriangleEdges(world, rec.body);
     world.colliders.byHandle.delete(h);
   }
 }
@@ -802,6 +814,8 @@ function replace(world: World, handle: ColliderHandle, patch: Partial<ColliderRe
       : [];
   wakeDependents(world, handle, record);
   world.colliders.byHandle.set(handle, next);
+  if (record.shape.type === 'triangle' && (record.fixInternalEdges || next.fixInternalEdges))
+    invalidateTriangleEdges(world, record.body);
   for (const other of wake) wakeBody(world, other);
   if (physical(next)) wakeBody(world, next.body);
   // A pair disabled and restored between solves must start cold. Retain
@@ -852,6 +866,8 @@ export function setColliderContactSkin(
   else next.contactSkin = skin;
   const wake = editWakeList(world, new Map([[handle, next]]));
   world.colliders.byHandle.set(handle, next);
+  if (record.shape.type === 'triangle' && record.fixInternalEdges)
+    invalidateTriangleEdges(world, record.body);
   for (const body of wake) wakeBody(world, body);
   invalidateGeometry(world, (h) => h === handle);
 }
@@ -897,6 +913,8 @@ function setPairMask(
   else next[field] = checkedMask(field, mask);
   const wake = editWakeList(world, new Map([[handle, next]]));
   world.colliders.byHandle.set(handle, next);
+  if (current.shape.type === 'triangle' && current.fixInternalEdges)
+    invalidateTriangleEdges(world, current.body);
   for (const body of wake) wakeBody(world, body);
   invalidateGeometry(world, (h) => h === handle);
 }
@@ -968,6 +986,7 @@ export function removeBodyColliders(world: World, body: BodyHandle): void {
       world.colliders.byHandle.delete(handle);
     }
   }
+  invalidateTriangleEdges(world, body);
 }
 
 /** Throws unless `shape`'s `SHAPES` row has the world's dimension. */
@@ -1147,10 +1166,11 @@ function editedRecord(
   if (geometry.density !== undefined && geometry.massOverride !== undefined)
     throw new RangeError('an edit must choose either density or massOverride');
   const segment = edit.shape?.type === 'segment2d';
+  const triangle = edit.shape?.type === 'triangle';
   const oneSided =
     geometry.oneSided !== undefined
       ? flag('oneSided', geometry.oneSided)
-      : segment
+      : segment || triangle
         ? previous.oneSided
         : undefined;
   // Stored ghost angles cannot reconstruct the neighbouring vertices. Never
@@ -1199,7 +1219,7 @@ function editedRecord(
       ...geometry,
       ...(geometry.fixInternalEdges === undefined &&
         previous.fixInternalEdges &&
-        faceted(edit.shape.type) && { fixInternalEdges: true }),
+        supportsInternalEdges(edit.shape.type) && { fixInternalEdges: true }),
       ...(massModel !== undefined && { massModel }),
       ...(massOverride !== undefined && { massOverride }),
       density: geometry.density === undefined ? previous.density : geometry.density,
@@ -1378,7 +1398,15 @@ function editColliderShapes(
   // All validation and geometric queries have finished. Tree leaves refresh
   // from the live records before the next candidate search.
   for (const update of updates) update();
-  for (const [h, c] of replacements) world.colliders.byHandle.set(h, c);
+  for (const [h, c] of replacements) {
+    const prev = world.colliders.byHandle.get(h);
+    world.colliders.byHandle.set(h, c);
+    if (
+      (prev?.shape.type === 'triangle' && prev.fixInternalEdges) ||
+      (c.shape.type === 'triangle' && c.fixInternalEdges)
+    )
+      invalidateTriangleEdges(world, c.body);
+  }
   for (const body of wake) wakeBody(world, body);
   // A native mass-only update preserves the local anchors and warm
   // impulses of unaffected contacts. A frame change invalidates anchors.

@@ -24,12 +24,12 @@ import {
 import { filterPair, type PairHooks } from './interaction';
 import { transport, getContactRecycleDistance } from './recycle';
 import { hasVoxelLinks } from './voxel-contact';
-import { contactFaces, acceptSurfaceContact } from './surface-contact';
+import { contactFaces, acceptSurfaceContact, resolveSurfaceContact } from './surface-contact';
 import { neg } from './vector';
 import { chainPatch } from './chain-patch';
 import { pairSkin, skinRoundoff } from './skin';
 import { sweepAndPrune, treePairs, type RetainedPairs } from './broadphase';
-import { manifoldPoints, proximity, witnessPoint } from './narrowphase';
+import { manifoldPoints, projectedTriangleManifold, proximity, witnessPoint } from './narrowphase';
 import { colliderPose, type Pose } from './pose';
 import { shapeProxy, type Proxy } from './proxy';
 import { pocketContact, trackPair } from './pocket';
@@ -218,11 +218,35 @@ export function testContact(
     )
       return;
     clipped = patch.points;
-  } else if (
-    !acceptSurfaceContact(a.record, A, near, true, b.record) ||
-    !acceptSurfaceContact(b.record, B, near, false, a.record)
-  )
-    return;
+  } else {
+    const decA = resolveSurfaceContact(a.record, A, near, true, b.record, true);
+    if (decA.action === 'reject') return;
+    const decB = resolveSurfaceContact(b.record, B, near, false, a.record, true);
+    if (decB.action === 'reject') return;
+    if (decA.action === 'project' || decB.action === 'project') {
+      const triangleIsA = decA.action === 'project';
+      normal = triangleIsA
+        ? [...decA.worldNormal]
+        : neg(
+            (
+              decB as {
+                readonly action: 'project';
+                readonly worldNormal: readonly [number, number, number];
+              }
+            ).worldNormal
+          );
+      const projected = projectedTriangleManifold(A, B, triangleIsA, normal, limit);
+      if (projected.length === 0) return;
+      const adjusted = { ...near, normal };
+      if (
+        !(triangleIsA
+          ? acceptSurfaceContact(b.record, B, adjusted, false, a.record)
+          : acceptSurfaceContact(a.record, A, adjusted, true, b.record))
+      )
+        return;
+      clipped = projected;
+    }
+  }
   // Keep the geometric witnesses for clipping, sensor tests and the
   // application point. Only the normal constraint uses effective penetration.
   const geometric = a.pointContact

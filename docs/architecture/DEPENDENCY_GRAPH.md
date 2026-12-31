@@ -43,7 +43,7 @@ The codebase is organized into the following modules:
 - **core/catalog**: 11 files
 - **core/types**: 9 files
 - **functions**: 126 files
-- **functions/collision**: 57 files
+- **functions/collision**: 58 files
 - **functions/continuum**: 167 files
 - **functions/dynamics**: 24 files
 - **functions/fmi**: 16 files
@@ -4264,12 +4264,12 @@ The codebase is organized into the following modules:
 | `./interaction` | `filterPair, PairHooks` | Import |
 | `./recycle` | `transport, getContactRecycleDistance` | Import |
 | `./voxel-contact` | `hasVoxelLinks` | Import |
-| `./surface-contact` | `contactFaces, acceptSurfaceContact` | Import |
+| `./surface-contact` | `contactFaces, acceptSurfaceContact, resolveSurfaceContact` | Import |
 | `./vector` | `neg` | Import |
 | `./chain-patch` | `chainPatch` | Import |
 | `./skin` | `pairSkin, skinRoundoff` | Import |
 | `./broadphase` | `sweepAndPrune, treePairs, RetainedPairs` | Import |
-| `./narrowphase` | `manifoldPoints, proximity, witnessPoint` | Import |
+| `./narrowphase` | `manifoldPoints, projectedTriangleManifold, proximity, witnessPoint` | Import |
 | `./pose` | `colliderPose, Pose` | Import |
 | `./proxy` | `shapeProxy, Proxy` | Import |
 | `./pocket` | `pocketContact, trackPair` | Import |
@@ -4571,7 +4571,7 @@ The codebase is organized into the following modules:
 
 **Exports:**
 - Interfaces: `Proximity`
-- Functions: `proximity`, `clip`, `witnessPoint`, `manifoldPoints`
+- Functions: `proximity`, `clip`, `witnessPoint`, `manifoldPoints`, `projectedTriangleManifold`
 
 ---
 
@@ -4763,6 +4763,7 @@ The codebase is organized into the following modules:
 | `./shapes` | `validateShape` | Import |
 | `./surface-contact` | `contactFaces, acceptSurfaceContact` | Import |
 | `./chain` | `acceptChainContact, acceptChainRay` | Import |
+| `./triangle-edges` | `acceptTriangleRay, resolveTriangleContact` | Import |
 | `./sweep` | `sweep` | Import |
 | `./rigid-sweep` | `rigidMotion, castMotion, rigidSweep` | Import |
 | `./sweep-target` | `sweepTarget` | Import |
@@ -5213,6 +5214,7 @@ The codebase is organized into the following modules:
 | `./compound-faces` | `compoundFaces, coversWitness, SurfaceRecord` | Import |
 | `./voxel-patch` | `coversVoxelPatch` | Import |
 | `./voxel-contact` | `voxelFaces, VoxelPoseAtImpact, VoxelSurfaces` | Import |
+| `./triangle-edges` | `resolveTriangleContact, triangleFaces, TriangleContactDecision, TriangleSurfaceRecord` | Import |
 | `./chain` | `acceptChainContact` | Import |
 | `./narrowphase` | `Proximity` | Import (type-only) |
 | `./pose` | `directionToLocal, pointToLocal` | Import |
@@ -5220,7 +5222,8 @@ The codebase is organized into the following modules:
 | `./vector` | `neg` | Import |
 
 **Exports:**
-- Functions: `contactFaces`, `acceptSurfaceContact`
+- Types: `ContactSurfaceRecord`
+- Functions: `contactFaces`, `resolveSurfaceContact`, `acceptSurfaceContact`
 
 ---
 
@@ -5302,9 +5305,31 @@ The codebase is organized into the following modules:
 | `./shapes` | `validateShape` | Import |
 
 **Exports:**
-- Interfaces: `ChainOptions`, `HeightfieldOptions`, `TriangleMeshBinding`
+- Interfaces: `ChainOptions`, `TriangleMeshOptions`, `HeightfieldOptions`, `TriangleMeshBinding`
 - Types: `SurfaceOptions`
 - Functions: `chain2d`, `triangleMesh`, `heightfield`, `setTerrainGeometry`, `addTriangleMesh`, `setTriangleMeshVertices`
+
+---
+
+### `functions/src/collision/triangle-edges.ts` - Shared-edge topology and Voronoi normal filtering for 3D triangle meshes and heightfields.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `COLLISION_DEFAULTS, BodyHandle, ColliderHandle, ColliderRecord, NumericInput, TriangleShape, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./narrowphase` | `Proximity` | Import (type-only) |
+| `./pose` | `directionToLocal, directionToWorld, makePose, pointToLocal, pointToWorld` | Import |
+| `./proxy` | `Proxy` | Import (type-only) |
+| `./vector` | `cross, dot, length, neg, sub, unit, Vec` | Import |
+
+**Exports:**
+- Interfaces: `TriangleEdgeNeighbor`, `TriangleEdgeData`
+- Types: `TriangleSurfaceRecord`, `TriangleContactDecision`
+- Functions: `invalidateTriangleEdges`, `triangleFaces`, `acceptTriangleRay`, `resolveTriangleContact`
 
 ---
 
@@ -11743,6 +11768,7 @@ The codebase is organized into the following modules:
 | File | Imports | Type |
 |------|---------|------|
 | `../collision/half-space` | `isHalfSpace` | Import |
+| `../collision/triangle-edges` | `invalidateTriangleEdges` | Import |
 | `../collision/pocket` | `trackPair` | Import |
 | `../collision/interaction` | `acceptsBodyTypes, checkedMask` | Import |
 | `../collision/chain` | `chainSettings` | Import |
@@ -12215,9 +12241,9 @@ The codebase is organized into the following modules:
 
 | File | Imports From | Exports To |
 |------|--------------|------------|
-| `functions/src/collision/vector` | 0 files | 229 files |
+| `functions/src/collision/vector` | 0 files | 230 files |
 | `functions/src/continuum/common` | 1 file | 185 files |
-| `functions/src/collision/pose` | 3 files | 118 files |
+| `functions/src/collision/pose` | 3 files | 119 files |
 | `functions/src/world/bodies` | 11 files | 107 files |
 | `functions/src/world/validate` | 0 files | 117 files |
 | `functions/src/index` | 109 files | 0 files |
@@ -12229,13 +12255,13 @@ The codebase is organized into the following modules:
 | `functions/src/vehicle` | 40 files | 15 files |
 | `functions/src/continuum/soft-body` | 19 files | 33 files |
 | `functions/src/scenario` | 37 files | 15 files |
-| `functions/src/world/colliders` | 24 files | 27 files |
+| `functions/src/world/colliders` | 25 files | 27 files |
 | `functions/src/dynamics/actions` | 10 files | 39 files |
 | `functions/src/box-recording` | 40 files | 6 files |
 | `functions/src/collision/contacts` | 19 files | 24 files |
 | `functions/src/continuum/spatial-linear` | 4 files | 38 files |
 | `functions/src/world/step` | 23 files | 19 files |
-| `functions/src/collision/queries` | 24 files | 16 files |
+| `functions/src/collision/queries` | 25 files | 16 files |
 | `functions/src/continuum/spatial-beam` | 28 files | 11 files |
 | `functions/src/world/planar` | 2 files | 36 files |
 | `functions/src/dynamics/sleep` | 3 files | 33 files |
@@ -12249,12 +12275,12 @@ The codebase is organized into the following modules:
 | `functions/src/world/continuous` | 24 files | 4 files |
 | `functions/src/articulated-track` | 19 files | 8 files |
 | `functions/src/box-contact-events` | 15 files | 12 files |
+| `functions/src/collision/proxy` | 4 files | 23 files |
 | `functions/src/continuum/soft-surface` | 19 files | 8 files |
 | `functions/src/multibody/scene` | 20 files | 7 files |
-| `functions/src/collision/proxy` | 4 files | 22 files |
 | `functions/src/continuum/soft-cluster` | 13 files | 13 files |
 | `functions/src/box-mass` | 12 files | 13 files |
-| `functions/src/collision/rigid-sweep` | 15 files | 10 files |
+| `functions/src/collision/narrowphase` | 5 files | 20 files |
 
 ---
 
@@ -12376,7 +12402,7 @@ graph TD
         N45[contact-simplex]
         N46[contacts]
         N47[cubic-motion]
-        N48[...47 more]
+        N48[...48 more]
     end
 
     subgraph Functions/continuum
@@ -12561,17 +12587,17 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1178 |
+| Total Source Files | 1185 |
 | Subsystems | 13 |
-| Total Lines of Code | 282047 |
-| Total Exports | 4695 |
+| Total Lines of Code | 284219 |
+| Total Exports | 4713 |
 | Total Re-exports | 1213 |
 | Total Classes | 33 |
-| Total Interfaces | 1022 |
-| Total Functions | 2121 |
+| Total Interfaces | 1025 |
+| Total Functions | 2132 |
 | Total Type Guards | 16 |
 | Total Enums | 0 |
-| Type-only Imports | 795 |
+| Type-only Imports | 797 |
 | Runtime Cyclic Components | 4 |
 | Type-only Cyclic Components | 21 |
 | Files in Runtime Cycles | 45 |

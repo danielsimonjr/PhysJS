@@ -30,6 +30,7 @@ import { copyShape, requireWorldShape } from '../world/colliders';
 import { validateShape } from './shapes';
 import { contactFaces, acceptSurfaceContact } from './surface-contact';
 import { acceptChainContact, acceptChainRay } from './chain';
+import { acceptTriangleRay, resolveTriangleContact } from './triangle-edges';
 import { sweep } from './sweep';
 import { rigidMotion, castMotion, rigidSweep } from './rigid-sweep';
 import { sweepTarget } from './sweep-target';
@@ -210,7 +211,8 @@ function scanRay(
     if (
       !result ||
       (filter?.skipInitial && result.hit.distance === 0) ||
-      !acceptChainRay(collider, result.localNormal)
+      !acceptChainRay(collider, result.localNormal) ||
+      !acceptTriangleRay(collider, result.localNormal)
     )
       continue;
     const clip = emit({ collider: handle, body: collider.body, ...result.hit }, span);
@@ -270,7 +272,10 @@ function* touching(
     if (
       near.separation <= 0 &&
       ((probe.core === 'point' && probe.radius === 0) ||
-        acceptChainContact(collider, target, near, false))
+        (acceptChainContact(collider, target, near, false) &&
+          (!collider.oneSided ||
+            collider.shape.type !== 'triangle' ||
+            resolveTriangleContact(collider, target, near, false, false).action === 'accept')))
     )
       yield entry;
   }
@@ -782,7 +787,10 @@ function scanShapes(
             hit.near,
             false
           )
-        : !acceptChainContact(c, hit.proxyB, hit.near, false)
+        : !acceptChainContact(c, hit.proxyB, hit.near, false) ||
+          (c.oneSided &&
+            c.shape.type === 'triangle' &&
+            resolveTriangleContact(c, hit.proxyB, hit.near, false, false).action !== 'accept')
     )
       continue;
     const { near, fraction, closing } = hit;

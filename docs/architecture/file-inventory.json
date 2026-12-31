@@ -1,11 +1,11 @@
 {
-  "totalFiles": 1201,
+  "totalFiles": 1203,
   "byDisposition": {
     "reachable": 483,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 570,
+    "test": 572,
     "tool": 8,
     "config": 5,
     "bench": 0,
@@ -13,7 +13,7 @@
   },
   "byArea": {
     "src": 491,
-    "tests": 570,
+    "tests": 572,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1026
+    "@danielsimonjr/physjs": 1028
   },
   "files": [
     {
@@ -113,7 +113,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 339
+      "loc": 400
     },
     {
       "file": "core/src/catalog/materials.ts",
@@ -183,7 +183,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 470
+      "loc": 499
     },
     {
       "file": "core/src/types/numeric.ts",
@@ -1205,7 +1205,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 484
+      "loc": 486
     },
     {
       "file": "functions/src/box-discovery.ts",
@@ -1527,7 +1527,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 853
+      "loc": 852
     },
     {
       "file": "functions/src/collision/decompose-volume.ts",
@@ -3375,7 +3375,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 506
+      "loc": 512
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -3424,7 +3424,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1299
+      "loc": 1484
     },
     {
       "file": "functions/src/joints/mimic.ts",
@@ -3459,14 +3459,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1777
+      "loc": 1841
     },
     {
       "file": "functions/src/joints/settings.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 391
+      "loc": 499
     },
     {
       "file": "functions/src/joints/shaft-engine.ts",
@@ -3501,7 +3501,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 57
+      "loc": 68
     },
     {
       "file": "functions/src/joints/weld-pass.ts",
@@ -4257,7 +4257,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 530
+      "loc": 1024
     },
     {
       "file": "functions/src/world/create-world.ts",
@@ -5681,6 +5681,13 @@
       "loc": 415
     },
     {
+      "file": "functions/tests/continuous-sensors.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 299
+    },
+    {
       "file": "functions/tests/continuum.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -6316,6 +6323,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 95
+    },
+    {
+      "file": "functions/tests/mechanical-joints.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 443
     },
     {
       "file": "functions/tests/mobility.test.ts",
@@ -8163,7 +8177,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 249
+      "loc": 272
     },
     {
       "file": "functions/tests/voxel-coupling.test.ts",
@@ -8434,6 +8448,6 @@
   ],
   "skippedLinks": [],
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 1000 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 904 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

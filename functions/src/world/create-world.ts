@@ -33,6 +33,11 @@ const SOLVER_KEYS = new Set([
   'sleeping',
   'contactStiffness',
   'contactDamping',
+  'contactForceModel',
+  'tangentialDisplacementModel',
+  'adhesionModel',
+  'characteristicImpactVelocity',
+  'characteristicRadius',
 ]);
 function solverOptions(input: WorldOptions['solver'] = {}) {
   requireRecord('solver', input);
@@ -57,6 +62,25 @@ function solverOptions(input: WorldOptions['solver'] = {}) {
     if (name === 'broadphase') {
       if (value !== 'sweep' && value !== 'tree')
         throw new RangeError('expected sweep or tree broadphase');
+      continue;
+    }
+    if (name === 'contactForceModel') {
+      if (value !== 'hertz' && value !== 'hooke' && value !== 'flores')
+        throw new RangeError('expected hertz, hooke or flores contactForceModel');
+      continue;
+    }
+    if (name === 'tangentialDisplacementModel') {
+      if (value !== 'none' && value !== 'oneStep' && value !== 'multiStep')
+        throw new RangeError('expected none, oneStep or multiStep tangentialDisplacementModel');
+      continue;
+    }
+    if (name === 'adhesionModel') {
+      if (value !== 'constant' && value !== 'dmt')
+        throw new RangeError('expected constant or dmt adhesionModel');
+      continue;
+    }
+    if (name === 'characteristicImpactVelocity' || name === 'characteristicRadius') {
+      readValue('solver.' + name, value, { components: 1, scalar: true, rule: 'positive' });
       continue;
     }
     if (name === 'contactStiffness') {

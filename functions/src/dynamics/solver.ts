@@ -71,6 +71,13 @@ import {
   totalResistance,
   type RollingBlock,
 } from './rolling';
+import {
+  evaluateSmc,
+  projectShear,
+  resolveSmcPair,
+  updateShearHistory,
+  type SmcTangentialModel,
+} from './smc';
 import { OrderedGraph } from './box-planar';
 import { currentFrame, isOrdered, projectAfterSolve } from './box-settings';
 import { NormalResponse, type ContactResponse } from './contact-response';
@@ -163,6 +170,14 @@ interface PointRows {
   rebound?: number;
   cone?: ConeMetric;
   nsc?: NscBlock;
+  smc?: {
+    readonly adhesionImpulse: number;
+    readonly kt: number;
+    readonly tangentialModel: SmcTangentialModel;
+    readonly projShear: readonly [number, number, number];
+    readonly belt: readonly [number, number];
+    readonly impactSpeed: number;
+  };
   frictionAfterMotion?: boolean;
   rollingAfterMotion?: boolean;
   centralPatch?: true;
@@ -746,6 +761,7 @@ export function prepareConstraints(
       : undefined;
   const incoming = coldStart ? world.solver.box3D?.footprints : world.solver.cache;
   const points: PointRows[] = [];
+  const cachedPoints: PointRows[] = [];
   const patches: {
     graphKey?: string;
     interleave: boolean;
@@ -781,12 +797,26 @@ export function prepareConstraints(
     const restitution = material(world, m, 'restitution', mix);
     const rolling = material(world, m, 'rollingFriction', mix);
     const spinning = material(world, m, 'spinningFriction', mix);
+    const colA = world.colliders.byHandle.get(m.colliderA)!;
+    const colB = world.colliders.byHandle.get(m.colliderB)!;
+    const smcPair =
+      !nsc && !relaxation
+        ? resolveSmcPair(
+            world,
+            colA,
+            colB,
+            a.inverseMass,
+            b.inverseMass,
+            restitution,
+            material(world, m, 'adhesion', mix)
+          )
+        : undefined;
     const primaryNormal = [...m.normal];
     const basis = tangents(primaryNormal);
     const localBelt = conveyor(world, m);
     const extra = mix?.relativeSurfaceVelocity;
     const belt = localBelt && extra ? add(localBelt, extra) : (localBelt ?? extra);
-    const prior = warmStart && !patch ? previous(m) : [];
+    const prior = (warmStart || smcPair) && !patch ? previous(m) : [];
     const priorByFace =
       (warmStart || coldStart) && patch && !patch.recycled && !(frame?.spatial && frame.index)
         ? new Map(Array.from(new Set(patch.sources), (source) => [source, previous(source)]))
@@ -858,6 +888,7 @@ export function prepareConstraints(
         approachSpeed = Math.max(0, -speed);
         if (nsc) return nscTarget(nsc, depth, dt, speed, restitution, deferCorrection);
         if (relaxation) return Math.min(0, depth / dt);
+        if (smcPair) return 0;
         if (stiffness !== undefined && depth >= 0)
           return (stiffness * depth) / (damping + dt * stiffness);
         if (depth < 0) return depth / dt;
@@ -883,21 +914,8 @@ export function prepareConstraints(
         contactArms ?? sample?.arms ?? held ?? arms?.[index]
       );
       if (sample) approachSpeed = sample.approachSpeed;
-      const compliant = relaxation
-        ? relaxation.prepare(
-            unilateral,
-            depth,
-            restitution,
-            approachSpeed,
-            restitutionThreshold,
-            fixed,
-            sample?.normal.impulse
-          )
-        : compliance > 0 && unilateral.mass > 0
-          ? { ...unilateral, mass: 1 / (1 / unilateral.mass + compliance), softness: compliance }
-          : unilateral;
       let warm: CachedImpulse | undefined;
-      if (warmStart || (footprints && patch)) {
+      if (warmStart || smcPair || (footprints && patch)) {
         const recycled = patch?.recycled?.[index];
         const current: CachedImpulse = {
           position: point.position,
@@ -931,6 +949,67 @@ export function prepareConstraints(
           );
         entries.push(current);
       }
+      const warmSmc = warm?.smc;
+      const belt1 = belt ? dot(belt, t1) : 0;
+      const belt2 = belt ? dot(belt, t2) : 0;
+      let compliant: Row;
+      let smcInfo: PointRows['smc'];
+      let smcSoftT = 0;
+      let smcTargetT1 = belt1;
+      let smcTargetT2 = belt2;
+      if (smcPair) {
+        if (depth > 0) {
+          const impactSpeed =
+            warmSmc && warmSmc.impactSpeed > 0 ? warmSmc.impactSpeed : approachSpeed;
+          const ev = evaluateSmc(smcPair, depth, impactSpeed);
+          const gn = ev.cn + dt * ev.sn;
+          const softN = gn > 0 ? 1 / (dt * gn) : 0;
+          const lowerN = -ev.adhesionForce * dt;
+          compliant = {
+            ...unilateral,
+            mass: unilateral.mass > 0 && gn > 0 ? 1 / (1 / unilateral.mass + softN) : 0,
+            softness: softN,
+            target: gn > 0 ? (ev.fnElastic - ev.adhesionForce) / gn : 0,
+            lower: lowerN,
+          };
+          const projShear: readonly [number, number, number] =
+            smcPair.tangentialModel === 'multiStep' && warmSmc?.shear
+              ? projectShear(warmSmc.shear, normal)
+              : [0, 0, 0];
+          if (smcPair.tangentialModel !== 'none') {
+            const gt = ev.ct + dt * ev.kt;
+            if (gt > 0) {
+              smcSoftT = 1 / (dt * gt);
+              smcTargetT1 = belt1 - (ev.kt / gt) * dot(projShear, t1);
+              smcTargetT2 = belt2 - (ev.kt / gt) * dot(projShear, t2);
+            }
+          }
+          smcInfo = {
+            adhesionImpulse: ev.adhesionForce * dt,
+            kt: ev.kt,
+            tangentialModel: smcPair.tangentialModel,
+            projShear,
+            belt: [belt1, belt2],
+            impactSpeed,
+          };
+        } else {
+          compliant = { ...unilateral, mass: 0, target: 0, lower: 0 };
+        }
+      } else {
+        compliant = relaxation
+          ? relaxation.prepare(
+              unilateral,
+              depth,
+              restitution,
+              approachSpeed,
+              restitutionThreshold,
+              fixed,
+              sample?.normal.impulse
+            )
+          : compliance > 0 && unilateral.mass > 0
+            ? { ...unilateral, mass: 1 / (1 / unilateral.mass + compliance), softness: compliance }
+            : unilateral;
+      }
       const resistance = pointResistance(
         world.dims,
         compliant,
@@ -946,36 +1025,42 @@ export function prepareConstraints(
       );
       const persisted = sample?.persisted ?? warm !== undefined;
       // A geometric match carries identity only. Never seed a cold frame
-      // from impulses, including angular resistance or central friction.
-      if (coldStart) warm = undefined;
+      // or an implicit SMC force law from previous impulses.
+      if (coldStart || smcPair) warm = undefined;
       matched?.push(warm);
+      const rawT1 = patchRow(
+        a,
+        b,
+        t1,
+        center ?? point.position,
+        () => smcTargetT1,
+        contactArms ?? held ?? centralArms ?? sample?.arms
+      );
+      const rawT2 = patchRow(
+        a,
+        b,
+        t2,
+        center ?? point.position,
+        () => smcTargetT2,
+        contactArms ?? held ?? centralArms ?? sample?.arms
+      );
+      const finishTangent = (row: Row): Row => {
+        if (smcPair && !smcInfo) return { ...row, mass: 0, target: 0 };
+        if (smcSoftT > 0 && row.mass > 0)
+          return { ...row, mass: 1 / (1 / row.mass + smcSoftT), softness: smcSoftT };
+        return row;
+      };
       const p: PointRows = {
         approachSpeed,
         persisted,
         ...((held || patch?.recycled) && { recycled: true as const }),
         ...(held ? { arms: held } : arms && { arms: arms[index]! }),
+        ...(smcInfo && { smc: smcInfo }),
         contact: roller ? { ...source, normal: roller.normal } : source,
         resistance,
         position: point.position,
         normal: compliant,
-        tangents: [
-          patchRow(
-            a,
-            b,
-            t1,
-            center ?? point.position,
-            () => (belt ? dot(belt, t1) : 0),
-            contactArms ?? held ?? centralArms ?? sample?.arms
-          ),
-          patchRow(
-            a,
-            b,
-            t2,
-            center ?? point.position,
-            () => (belt ? dot(belt, t2) : 0),
-            contactArms ?? held ?? centralArms ?? sample?.arms
-          ),
-        ],
+        tangents: [finishTangent(rawT1), finishTangent(rawT2)],
         friction,
       };
       if (patch) {
@@ -1086,11 +1171,13 @@ export function prepareConstraints(
             pairKey(source),
             indices.map((i) => entries[i]!)
           );
-        if (warmStart)
+        if (warmStart) {
           cache.set(
             pairKey(source),
             indices.map((i) => entries[i]!)
           );
+          cachedPoints.push(...indices.map((i) => rows[i]!));
+        }
       }
       patches.push({
         ...(patch.graphKey && { graphKey: patch.graphKey }),
@@ -1099,7 +1186,10 @@ export function prepareConstraints(
         rows,
         grouped,
       });
-    } else if (warmStart) cache.set(pairKey(m), entries);
+    } else if (warmStart || smcPair) {
+      cache.set(pairKey(m), entries);
+      cachedPoints.push(...rows);
+    }
     points.push(...rows);
   }
   for (const row of ordinary) applyImpulse(row, row.impulse);
@@ -1243,11 +1333,29 @@ export function prepareConstraints(
     let i = 0;
     for (const entries of cache.values()) {
       entries.forEach((entry, k) => {
-        const p = points[i++]!;
+        const p = cachedPoints[i++]!;
         const angular = cacheResistance(p, dt);
+        const smc = p.smc
+          ? {
+              shear: updateShearHistory(
+                p.smc.projShear,
+                p.tangents[0].linear,
+                p.tangents[1].linear,
+                rowSpeed(p.tangents[0]) - p.smc.belt[0],
+                rowSpeed(p.tangents[1]) - p.smc.belt[1],
+                dt,
+                p.smc.kt,
+                Math.hypot(p.tangents[0].impulse, p.tangents[1].impulse),
+                p.friction * Math.max(0, p.normal.impulse + p.smc.adhesionImpulse),
+                p.smc.tangentialModel
+              ),
+              impactSpeed: p.smc.impactSpeed,
+            }
+          : undefined;
         entries[k] = {
           ...entry,
           ...(angular && { angular }),
+          ...(smc && { smc }),
           normal: p.normal.impulse,
           tangent: [p.tangents[0].impulse, p.tangents[1].impulse],
         };
@@ -1426,11 +1534,13 @@ function solveTangents(p: PointRows) {
 
 /** Keep diagonal sliding inside the Coulomb disk for the current load. */
 function limitTangents(p: PointRows) {
-  const limit = p.friction * p.normal.impulse;
+  const load = Math.max(0, p.normal.impulse + (p.smc?.adhesionImpulse ?? 0));
+  const limit = p.friction * load;
   const norm = Math.hypot(p.tangents[0].impulse, p.tangents[1].impulse);
   if (norm > limit) {
+    const scale = limit > 0 ? limit / norm : 0;
     for (const t of p.tangents) {
-      const clipped = t.impulse * (limit / norm);
+      const clipped = t.impulse * scale;
       applyImpulse(t, clipped - t.impulse);
       t.impulse = clipped;
     }
@@ -1571,7 +1681,7 @@ function solveOrderedRows(rows: Row[], pair?: PairProjector) {
 }
 
 function simplePoint(p: PointRows) {
-  return !p.nsc && !p.cone && !p.centralPatch && !p.rolling && !p.resistance.length;
+  return !p.nsc && !p.cone && !p.smc && !p.centralPatch && !p.rolling && !p.resistance.length;
 }
 function finishPoint(p: PointRows) {
   if (!p.nsc && !p.cone && !p.frictionAfterMotion) solveTangents(p);
@@ -1658,7 +1768,7 @@ export function rigidSweeps({ joints, points }: SolverBatch, pair?: PairProjecto
             solveNsc(p.nsc, p.normal, p.tangents, p.friction, rowSpeed, applyImpulse)
           );
         else if (p.cone) solveCone(p, p.cone);
-        else project(p.normal, 0, Infinity);
+        else project(p.normal, p.normal.lower ?? 0, Infinity);
         finishPoint(p);
       }
     }

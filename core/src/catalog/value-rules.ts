@@ -7,7 +7,12 @@ import { deepFreeze } from './freeze';
 
 /** Name of a rule in {@link VALUE_RULES}. */
 export type ValueRule =
-  'finite' | 'nonNegative' | 'positive' | 'positiveOrInfinite' | 'unitInterval';
+  | 'finite'
+  | 'nonNegative'
+  | 'poisson'
+  | 'positive'
+  | 'positiveOrInfinite'
+  | 'unitInterval';
 
 /** A predicate on one number and the phrase an error uses for it. */
 export interface ValueRuleRecord {
@@ -23,6 +28,10 @@ export const VALUE_RULES: Readonly<Record<ValueRule, ValueRuleRecord>> = deepFre
   nonNegative: {
     test: (x: number) => Number.isFinite(x) && x >= 0,
     description: 'a finite number >= 0',
+  },
+  poisson: {
+    test: (x: number) => Number.isFinite(x) && x >= 0 && x < 0.5,
+    description: 'a finite number in [0, 0.5)',
   },
   positive: {
     test: (x: number) => Number.isFinite(x) && x > 0,

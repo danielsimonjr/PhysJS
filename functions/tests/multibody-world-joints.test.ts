@@ -173,7 +173,6 @@ describe('multibody-to-rigid-body world joints', () => {
         {
           id: 'arm',
           type: 'revolute',
-          axis: [0, 0, 1],
           mass: 1,
           inertia: [1, 1, 2],
         },

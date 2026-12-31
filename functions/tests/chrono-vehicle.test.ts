@@ -219,15 +219,15 @@ describe('importChronoVehicleJson', () => {
       density: 1,
       friction: 0.9,
     });
-    const body = addBody(world, { ...imported.chassis, position: [0, 0.9, 0] });
+    const body = addBody(world, { ...imported.chassis, position: [0, 0.55, 0] });
     const vehicle = createVehicle(world, body, imported.options);
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 60; i++) {
       applyVehicle(world, vehicle, { throttle: 0.5, steering: 0.08, brake: 0, gear: 1 }, 1 / 120);
       step(world, 1 / 120);
     }
     const pos = getPosition(world, body);
     expect(pos.every(Number.isFinite)).toBe(true);
-    expect(pos[2]!).toBeGreaterThan(0.01);
+    expect(pos[2]!).toBeGreaterThan(0.05);
   });
 
   it('resolves a Sedan FWD file-map with MacPhersonStrut, SemiTrailingArm, RackPinion and TMsimpleTire', () => {

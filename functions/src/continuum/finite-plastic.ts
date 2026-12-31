@@ -23,7 +23,8 @@ import type { SolidSolveResult, SolidSolverOptions } from './solid';
 import { Triplets } from './sparse-solver';
 import { solveSparseLU } from './sparse-lu';
 import {
-  nonAssociated,
+  hasNonsymmetricTangent,
+  initialDruckerPragerHistory,
   plasticDilation,
   returnDruckerPrager,
   type DruckerPragerResponse,
@@ -63,6 +64,12 @@ export interface FinitePlasticPointHistory {
   readonly equivalentPlasticStrain: number;
   /** Non-associated flow stores the accumulated q Δλ per reference volume in Pa. */
   readonly deviatoricPlasticWork?: number;
+  /** Accumulated compressive cap plastic volumetric compaction strain (>= 0). */
+  readonly capPlasticStrain?: number;
+  /** Accumulated elliptical cap plastic dissipation density in Pa. */
+  readonly capPlasticWork?: number;
+  /** Accumulated hydrostatic tension-cutoff plastic volumetric expansion strain (>= 0). */
+  readonly tensionPlasticStrain?: number;
 }
 
 /** History at the center and, for bricks and ten-node cells, all quadrature points. */
@@ -151,7 +158,7 @@ function initialize(
     throw new RangeError('Finite plasticity requires tetrahedra or hexahedra');
   const history = elements.map((e, i) =>
     initializeSites<FinitePlasticPointHistory>(e, () => ({
-      ...(nonAssociated(rest.materials[i]!) && { deviatoricPlasticWork: 0 }),
+      ...initialDruckerPragerHistory(rest.materials[i]!),
       inversePlasticMetric: [
         [1, 0, 0],
         [0, 1, 0],
@@ -247,7 +254,14 @@ function response(
   const bulk = lambda + (2 * mu) / 3;
   const { yieldStress: initial, hardening: h } = material;
   const old = scalar('equivalentPlasticStrain', prior.equivalentPlasticStrain, 'nonNegative');
-  const priorDilation = material.druckerPrager ? plasticDilation(material.druckerPrager, old) : 0;
+  const priorDilation = material.druckerPrager
+    ? plasticDilation(
+        material.druckerPrager,
+        old,
+        prior.capPlasticStrain,
+        prior.tensionPlasticStrain
+      )
+    : 0;
   const previous = metric(prior, priorDilation);
   const f = matrix();
   for (const i of axes)
@@ -295,7 +309,10 @@ function response(
       bulk,
       equivalent,
       bulk * trialVolume,
-      prior.deviatoricPlasticWork
+      prior.deviatoricPlasticWork,
+      prior.capPlasticStrain,
+      prior.tensionPlasticStrain,
+      prior.capPlasticWork
     );
   const increment =
     cone?.increment ??
@@ -313,7 +330,9 @@ function response(
   // exponential update is coaxial with the trial elastic left stretch.
   const inverseAxes = product(inverse, q);
   let next = previous;
-  if (increment) {
+  const plasticActive =
+    increment > 0 || (cone !== undefined && cone.diagnostic.branch !== 'elastic');
+  if (plasticActive) {
     next = spectral(
       inverseAxes,
       elastic.map((x) => Math.exp(2 * x))
@@ -342,6 +361,11 @@ function response(
     inversePlasticMetric: rows(next),
     ...(cone && { druckerPrager: cone.diagnostic }),
     ...(cone?.work !== undefined && { deviatoricPlasticWork: cone.work }),
+    ...(cone?.capPlasticStrain !== undefined && { capPlasticStrain: cone.capPlasticStrain }),
+    ...(cone?.capPlasticWork !== undefined && { capPlasticWork: cone.capPlasticWork }),
+    ...(cone?.tensionPlasticStrain !== undefined && {
+      tensionPlasticStrain: cone.tensionPlasticStrain,
+    }),
   };
   const energy = 0.5 * e.volume * tau.reduce((sum, t, i) => sum + t * elastic[i]!, 0);
   return {
@@ -381,9 +405,10 @@ function assembleElement(
     state.cone?.projection ?? (increment ? 3 * mu * (h / (3 * mu + h) - factor) : 0);
   const meanFromShear = state.cone?.meanFromShear ?? 0;
   const shearFromVolume = state.cone?.shearFromVolume ?? 0;
-  const normal = trial.map((x) =>
-    increment && state.cone?.diagnostic.branch !== 'apex' ? x / equivalent : 0
-  );
+  const activeShear = state.cone
+    ? state.cone.diagnostic.branch !== 'elastic' && factor > 0
+    : increment > 0;
+  const normal = trial.map((x) => (activeShear && equivalent > 0 ? x / equivalent : 0));
   const shear = matrix();
   for (const i of axes)
     for (const j of axes)
@@ -505,11 +530,17 @@ function pointHistory({
   inversePlasticMetric,
   equivalentPlasticStrain,
   deviatoricPlasticWork,
+  capPlasticStrain,
+  capPlasticWork,
+  tensionPlasticStrain,
 }: FinitePlasticPointHistory) {
   return {
     inversePlasticMetric,
     equivalentPlasticStrain,
     ...(deviatoricPlasticWork !== undefined && { deviatoricPlasticWork }),
+    ...(capPlasticStrain !== undefined && { capPlasticStrain }),
+    ...(capPlasticWork !== undefined && { capPlasticWork }),
+    ...(tensionPlasticStrain !== undefined && { tensionPlasticStrain }),
   };
 }
 function commit(s: Model, history: History) {
@@ -523,7 +554,7 @@ function law(s: Model) {
   return { initial: s.history, previousLoad: s.previousLoad, prescribed: s.prescribed };
 }
 function nonsymmetric(s: Model) {
-  return s.forceVolume === 'current' || s.materials.some(nonAssociated);
+  return s.forceVolume === 'current' || s.materials.some(hasNonsymmetricTangent);
 }
 // Neither current-volume weighting nor non-associated flow admit a scalar incremental potential.
 // Omit the energy criterion so Newton must reduce the equilibrium residual.

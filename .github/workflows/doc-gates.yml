@@ -1,0 +1,66 @@
+name: Doc Gates
+
+# Regenerates the architecture reports, which Git does not track, and checks the
+# Verification tables of the hand-written guides in docs/architecture against a fresh graph.
+# bun run docs:check runs repo-tools map, fills each "generated" verification value from the
+# fresh graph, and runs repo-tools check on copies of the guides. It exits non-zero on drift.
+# The regenerated reports are uploaded as the architecture-reports artifact.
+# This is the PhysJS version of the fourJS Doc Gates workflow (fourJS #1994).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: doc-gates-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  documentation:
+    name: Architecture docs
+    runs-on: ${{ github.event.pull_request.head.repo.full_name && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Regenerate and check the architecture documents
+        run: bun run docs:check
+
+      - name: Save the generated architecture reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: architecture-reports
+          path: |
+            docs/architecture/DEPENDENCY_GRAPH.md
+            docs/architecture/FILE_INVENTORY.md
+            docs/architecture/TEST_COVERAGE.md
+            docs/architecture/dependency-graph.json
+            docs/architecture/dependency-graph.yaml
+            docs/architecture/dependency-layers.json
+            docs/architecture/dependency-summary.compact.json
+            docs/architecture/duplicate-symbols.json
+            docs/architecture/duplicate-symbols.md
+            docs/architecture/file-inventory.json
+            docs/architecture/package-export-surfaces.json
+            docs/architecture/test-coverage.json
+            docs/architecture/unused-analysis.json
+            docs/architecture/unused-analysis.md
+          if-no-files-found: error
+          retention-days: 7

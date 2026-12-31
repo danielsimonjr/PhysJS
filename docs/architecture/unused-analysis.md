@@ -10,9 +10,9 @@
 - **Dormant files**: 6
   - **Orphaned (reachable from nothing)**: 6
   - **Test-only (only a test reaches them)**: 0
-- **Potentially unused exports**: 25
+- **Potentially unused exports**: 26
   - **Unreferenced anywhere**: 5
-  - **Referenced in their own module**: 20
+  - **Referenced in their own module**: 21
   - **Not classified**: 0
 
 ## Caveats
@@ -81,6 +81,7 @@ No other file imports these names, but their own module uses them.
 - `functions/src/dynamics/smc.ts`: `SmcAdhesionModel`, `SmcForceModel`, `SmcPairParams`, `SmcPointEvaluation`, `shapeCurvatureRadius`
 - `functions/src/joints/settings.ts`: `springSettings`
 - `functions/src/multibody/cable-pulley.ts`: `Wheel`
+- `functions/src/world/inertia.ts`: `ResolvedInertia`
 - `functions/src/world/planar.ts`: `PlanarViewFns`
 - `functions/src/world/validate.ts`: `ParamSchema`
 

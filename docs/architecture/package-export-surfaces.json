@@ -442,6 +442,7 @@
       "MATERIAL_FIELDS",
       "MAX_BODIES",
       "MagnetometerSample",
+      "MassPropertiesOptions",
       "MassUpdateOptions",
       "MaterialFieldName",
       "MaterialRules",

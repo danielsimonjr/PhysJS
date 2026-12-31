@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1207
+  totalFiles: 1209
   totalModules: 5
-  totalExports: 4849
+  totalExports: 4856
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -20018,6 +20018,7 @@ modules:
             - getAxisLocks
             - setAxisLocks
             - setMassProperties
+            - MassPropertiesOptions
             - setBodyType
             - sleepBody
             - setGravity
@@ -21273,6 +21274,7 @@ modules:
         - getAxisLocks
         - setAxisLocks
         - setMassProperties
+        - MassPropertiesOptions
         - setBodyType
         - sleepBody
         - setGravity
@@ -28971,6 +28973,10 @@ modules:
           imports:
             - constrainVelocity
           typeOnly: false
+        - file: functions/src/world/inertia.ts
+          imports:
+            - resolveInertia
+          typeOnly: false
         - file: functions/src/dynamics/sleep.ts
           imports:
             - wakeSlot
@@ -29443,6 +29449,7 @@ modules:
         - commitHeightfieldParts
         - validateVoxelTemplate
         - commitVoxelBoxes
+        - reframeBodyForMass
     functions/src/world/continuous.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -29748,6 +29755,21 @@ modules:
         - getParentHeightfield
         - getBodyHeightfields
         - removeHeightfield
+    functions/src/world/inertia.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - NumericInput
+            - World
+          typeOnly: true
+      exports:
+        - SingularInertiaPolicy
+        - ResolvedInertia
+        - readManualMass
+        - resolveInertia
     functions/src/world/island-step.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -29907,6 +29929,13 @@ modules:
           imports:
             - clearBodyImpulses
             - recomputeMass
+            - reframeBodyForMass
+          typeOnly: false
+        - file: functions/src/world/inertia.ts
+          imports:
+            - readManualMass
+            - resolveInertia
+            - SingularInertiaPolicy
           typeOnly: false
         - file: functions/src/world/handles.ts
           imports:
@@ -29915,7 +29944,6 @@ modules:
           typeOnly: false
         - file: functions/src/world/planar.ts
           imports:
-            - readWorldValue
             - readWorldVector
           typeOnly: false
         - file: functions/src/world/validate.ts
@@ -29942,6 +29970,7 @@ modules:
         - setGravity
         - sleepBody
         - setBodyType
+        - MassPropertiesOptions
         - setMassProperties
         - setDamping
         - setGravityScale
@@ -38208,6 +38237,39 @@ modules:
             - shellEnergy
             - shellResponse
             - ShellLayer
+          typeOnly: false
+      exports: []
+    functions/tests/live-inertia-tensor.test.ts:
+      externalDependencies:
+        - '@danielsimonjr/mathts-functions'
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addJoint
+            - applyAngularImpulse
+            - applyForce
+            - applyImpulse
+            - applyTorque
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - effectiveMassAtPoint
+            - getAngularVelocity
+            - getBodyMassFrame
+            - getBodyMassProperties
+            - getBodyOriginPose
+            - getJoint
+            - getLinearVelocity
+            - getPosition
+            - raycast
+            - restore
+            - setMassProperties
+            - snapshot
+            - step
           typeOnly: false
       exports: []
     functions/tests/materials.test.ts:
@@ -48895,38 +48957,38 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1207
-  totalSourceFiles: 1207
+  totalTypeScriptFiles: 1209
+  totalSourceFiles: 1209
   totalModules: 5
-  totalLinesOfCode: 295877
-  totalExports: 4849
+  totalLinesOfCode: 296547
+  totalExports: 4856
   entryRoots: 2
-  reachableFiles: 487
+  reachableFiles: 488
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
   runtimeCircularDeps: 4090
   typeOnlyCircularDeps: 904
-  totalTypeOnlyImports: 799
+  totalTypeOnlyImports: 800
   noImporterFileCount: 6
-  unusedExportsCount: 25
+  unusedExportsCount: 26
   circularDepsTruncated: true
   runtimeCyclicComponents: 5
   typeOnlyCyclicComponents: 21
   runtimeFilesInCycles: 49
   typeOnlyFilesInCycles: 283
   totalClasses: 33
-  totalInterfaces: 1046
-  totalFunctions: 2198
+  totalInterfaces: 1048
+  totalFunctions: 2201
   totalTypeGuards: 20
   totalEnums: 0
   totalConstants: 161
-  totalReExports: 1249
+  totalReExports: 1250
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 487
+  reachableCount: 488
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs

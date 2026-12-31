@@ -263,7 +263,7 @@ describe('userData on bodies, colliders and joints', () => {
         positions: [[0, 0.05, 0]],
       });
       const coupling = createFluidCoupling(world, fluid, [
-        { body, shape: { type: 'points', points: [[0, 0, 0]] } },
+        { body, markers: { type: 'points', points: [[0, 0, 0]] } },
       ]);
       stepCoupledFluid(coupling, 1e-5);
       expect(getBodyUserData(world, body)).toBe('paddle');
@@ -273,22 +273,19 @@ describe('userData on bodies, colliders and joints', () => {
     // 2. Multibody CCD TOI retry (multibody/scene.ts: restore(world, saved))
     {
       const world = createWorld({ dims: 3, gravity: [0, 0, 0] });
-      const ref = new HostRef('mb-slider');
-      const obj = { role: 'wall' };
-      const sliderBody = addBody(world, { type: 'static', position: [0, 0, 0], userData: ref });
-      const sliderCol = addCollider(world, sliderBody, {
-        shape: { type: 'sphere', radius: 0.2 },
+      const ref = new HostRef('mb-wall');
+      const obj = { role: 'wall-col' };
+      const wall = addBody(world, { type: 'static', position: [1, 0, 0], userData: ref });
+      const wallCol = addCollider(world, wall, {
+        shape: { type: 'box', halfExtents: [0.2, 1, 1] },
         density: 1,
         userData: obj,
       });
-      const wall = addBody(world, { type: 'static', position: [1, 0, 0], userData: 'wall-tag' });
-      addCollider(world, wall, { shape: { type: 'box', halfExtents: [0.2, 1, 1] }, density: 1 });
       const mb = createMultibody({
         dims: 3,
         links: [
           {
             id: 'slider',
-            parent: null,
             joint: { type: 'prismatic', axis: [1, 0, 0] },
             mass: 1,
             inertia: [1, 1, 1],
@@ -296,11 +293,14 @@ describe('userData on bodies, colliders and joints', () => {
           },
         ],
       });
-      const scene = createMultibodyScene(world, mb, new Map([['slider', [sliderCol]]]));
+      const scene = createMultibodyScene(
+        world,
+        mb,
+        new Map([['slider', [{ shape: { type: 'sphere', radius: 0.2 }, density: 1 }]]])
+      );
       stepMultibodyScenes([scene], 0.1, { continuous: true });
-      expect(getBodyUserData(world, sliderBody)).toBe(ref);
-      expect(getColliderUserData(world, sliderCol)).toBe(obj);
-      expect(getBodyUserData(world, wall)).toBe('wall-tag');
+      expect(getBodyUserData(world, wall)).toBe(ref);
+      expect(getColliderUserData(world, wallCol)).toBe(obj);
     }
 
     // 3. Deferred CCD rollback (world/continuous.ts: stepDeferred catch restore(world, initial))

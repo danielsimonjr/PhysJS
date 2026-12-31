@@ -1140,7 +1140,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/sweep-cache.test.ts` | @danielsimonjr/physjs | tests | test | 217 |
 | `functions/tests/tapered-beam.test.ts` | @danielsimonjr/physjs | tests | test | 406 |
 | `functions/tests/tensor.test.ts` | @danielsimonjr/physjs | tests | test | 50 |
-| `functions/tests/terrain-internal-edges.test.ts` | @danielsimonjr/physjs | tests | test | 585 |
+| `functions/tests/terrain-internal-edges.test.ts` | @danielsimonjr/physjs | tests | test | 731 |
 | `functions/tests/terrain.test.ts` | @danielsimonjr/physjs | tests | test | 162 |
 | `functions/tests/thermal-chrono.test.ts` | @danielsimonjr/physjs | tests | test | 129 |
 | `functions/tests/thermal-gearbox.test.ts` | @danielsimonjr/physjs | tests | test | 274 |

@@ -43371,6 +43371,7 @@ modules:
             - createScenario
             - createWasmStepper
             - createWorld
+            - drainEvents
             - findContacts
             - getCollider
             - getLinearVelocity
@@ -43397,6 +43398,15 @@ modules:
             - stepContinuous
             - triangleMesh
             - SolverWorker
+            - World
+          typeOnly: false
+        - file: functions/src/collision/contacts.ts
+          imports:
+            - planContacts
+          typeOnly: false
+        - file: functions/src/collision/surface-contact.ts
+          imports:
+            - contactFaces
           typeOnly: false
       exports: []
     functions/tests/terrain.test.ts:
@@ -48813,7 +48823,7 @@ statistics:
   totalTypeScriptFiles: 1205
   totalSourceFiles: 1205
   totalModules: 5
-  totalLinesOfCode: 294672
+  totalLinesOfCode: 294818
   totalExports: 4837
   entryRoots: 2
   reachableFiles: 486

@@ -2,18 +2,18 @@
   "metadata": {
     "totalSourceFiles": 492,
     "totalTestFiles": 559,
-    "testedCount": 344,
-    "untestedCount": 148,
-    "coveragePercent": "69.9",
+    "testedCount": 345,
+    "untestedCount": 147,
+    "coveragePercent": "70.1",
     "effectiveCoverage": {
       "policyLoaded": false,
       "activeFiles": 492,
-      "testedActive": 344,
-      "activeUntested": 148,
+      "testedActive": 345,
+      "activeUntested": 147,
       "excludedTotal": 0,
-      "percent": "69.9",
+      "percent": "70.1",
       "breakdown": {
-        "active_untested": 148
+        "active_untested": 147
       }
     }
   },
@@ -71,7 +71,6 @@
     "functions/src/collision/rounded.ts",
     "functions/src/collision/shape-kernels.ts",
     "functions/src/collision/skin.ts",
-    "functions/src/collision/surface-contact.ts",
     "functions/src/collision/surface-kernels.ts",
     "functions/src/collision/sweep-target.ts",
     "functions/src/collision/sweep.ts",
@@ -238,6 +237,7 @@
     "functions/src/collision/shape-pair.ts",
     "functions/src/collision/shapes.ts",
     "functions/src/collision/simplex-cache.ts",
+    "functions/src/collision/surface-contact.ts",
     "functions/src/collision/terrain.ts",
     "functions/src/collision/vector.ts",
     "functions/src/continuum/adaptive.ts",
@@ -21665,7 +21665,9 @@
       "tests/scientific.test.ts"
     ],
     "functions/src/collision/skin.ts": [],
-    "functions/src/collision/surface-contact.ts": [],
+    "functions/src/collision/surface-contact.ts": [
+      "functions/tests/terrain-internal-edges.test.ts"
+    ],
     "functions/src/collision/surface-kernels.ts": [],
     "functions/src/collision/sweep-target.ts": [],
     "functions/src/collision/sweep.ts": [],
@@ -289413,7 +289415,8 @@
       "functions/src/track-route.ts",
       "functions/src/track-idler.ts",
       "functions/src/track-band.ts",
-      "functions/src/track-arm.ts"
+      "functions/src/track-arm.ts",
+      "functions/src/collision/surface-contact.ts"
     ],
     "functions/tests/terrain.test.ts": [
       "functions/src/index.ts",
@@ -319017,10 +319020,6 @@
     },
     {
       "file": "functions/src/collision/skin.ts",
-      "category": null
-    },
-    {
-      "file": "functions/src/collision/surface-contact.ts",
       "category": null
     },
     {

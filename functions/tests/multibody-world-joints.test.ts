@@ -230,12 +230,13 @@ describe('multibody-to-rigid-body world joints', () => {
       anchorA: zero,
       anchorB: [1, 0, 0],
       maxLength: 2,
-      breakForce: 50,
+      breakForce: 10,
     });
-    // Still slack (length 1 < 2): load stays stationary.
+    // Still slack (length 1 < 2): load stays stationary and rope stays intact.
     stepMultibodyScene(sRope, 0.1, { iterations: 20 });
     expect(getLinearVelocity(wRope, load)[0]!).toBeCloseTo(0, 10);
-    // Advance until taut and pulling hard enough to break.
+    expect(getJoint(wRope, rope)).toBeDefined();
+    // Advance until taut (impulse = (2/3)*2 = 1.333 N*s => force = 13.33 N > breakForce 10 N).
     for (let i = 0; i < 6; i++) stepMultibodyScene(sRope, 0.1, { iterations: 20 });
     expect(getJoint(wRope, rope)).toBeUndefined();
   });

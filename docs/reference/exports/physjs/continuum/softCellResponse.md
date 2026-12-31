@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-elastic.ts:178`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/soft-elastic.ts#L178)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-elastic.ts:178`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-elastic.ts#L178)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function softCellResponse(s: SoftBody, index: number): { model: "corotational" |
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-elastic.ts#L178`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/soft-elastic.ts#L178)
+- Source [`functions/src/continuum/soft-elastic.ts#L178`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-elastic.ts#L178)
 
 <!-- END GENERATED -->

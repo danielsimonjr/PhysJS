@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-distance.ts:161`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/ancf-distance.ts#L161)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-distance.ts:161`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-distance.ts#L161)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function closestAncfCablePair(m: Model, first: readonly number[], second: readon
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-distance.ts#L161`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/ancf-distance.ts#L161)
+- Source [`functions/src/continuum/ancf-distance.ts#L161`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-distance.ts#L161)
 
 <!-- END GENERATED -->

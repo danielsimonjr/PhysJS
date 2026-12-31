@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/pid.ts:224`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/pid.ts#L224)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/pid.ts:224`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/pid.ts#L224)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function applyPidCorrection(world: World, controller: PidController, target: Pid
 - [Public API index](../../../API.md)
 - [PID Control category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/pid.ts#L224`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/pid.ts#L224)
+- Source [`functions/src/pid.ts#L224`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/pid.ts#L224)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-shell.ts:726`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/triangle-shell.ts#L726)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-shell.ts:726`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/triangle-shell.ts#L726)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function sparseTriangleShellModes(s: SparseTriangleShell, count: number, options
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/triangle-shell.ts#L726`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/triangle-shell.ts#L726)
+- Source [`functions/src/continuum/triangle-shell.ts#L726`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/triangle-shell.ts#L726)
 
 <!-- END GENERATED -->

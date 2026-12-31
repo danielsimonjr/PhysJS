@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:24`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/world/voxels.ts#L24)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:24`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/voxels.ts#L24)
 
 **Usage**
 
@@ -37,6 +37,6 @@ type VoxelData = readonly NumericInput[] | Int32Array | Float32Array | Float64Ar
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/voxels.ts#L24`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/world/voxels.ts#L24)
+- Source [`functions/src/world/voxels.ts#L24`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/voxels.ts#L24)
 
 <!-- END GENERATED -->

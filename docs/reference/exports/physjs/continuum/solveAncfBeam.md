@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-beam.ts:333`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/ancf-beam.ts#L333)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-beam.ts:333`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-beam.ts#L333)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function solveAncfBeam(s: AncfBeam, options?: SolidSolverOptions): SolidSolveRes
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-beam.ts#L333`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/ancf-beam.ts#L333)
+- Source [`functions/src/continuum/ancf-beam.ts#L333`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-beam.ts#L333)
 
 <!-- END GENERATED -->

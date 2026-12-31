@@ -1,7 +1,6 @@
 {
   "unverified": true,
   "details": [
-    "Source currently has no JSDoc comment; retained as Unverified per documentation policy.",
     "Verified from functions/src/continuum/wagner-frame.ts: rejects dense Wagner models with more than 256 nodes by throwing RangeError."
   ],
   "examples": [

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-pitman.ts:56`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/vehicle-pitman.ts#L56)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-pitman.ts:56`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-pitman.ts#L56)
 
 **Usage**
 
@@ -80,6 +80,6 @@ interface VehiclePitmanState
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-pitman.ts#L56`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/vehicle-pitman.ts#L56)
+- Source [`functions/src/vehicle-pitman.ts#L56`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-pitman.ts#L56)
 
 <!-- END GENERATED -->

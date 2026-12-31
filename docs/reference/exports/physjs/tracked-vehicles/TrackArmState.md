@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/track-arm.ts:48`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/track-arm.ts#L48)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/track-arm.ts:48`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-arm.ts#L48)
 
 **Usage**
 
@@ -60,6 +60,6 @@ interface TrackArmState
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/track-arm.ts#L48`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/track-arm.ts#L48)
+- Source [`functions/src/track-arm.ts#L48`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-arm.ts#L48)
 
 <!-- END GENERATED -->

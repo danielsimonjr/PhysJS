@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/poses.ts:54`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/poses.ts#L54)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/poses.ts:54`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/poses.ts#L54)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function uploadWebGL(gl: { ARRAY_BUFFER: number; bufferSubData(target: number, o
 - [Public API index](../../../API.md)
 - [Poses category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/poses.ts#L54`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/poses.ts#L54)
+- Source [`functions/src/poses.ts#L54`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/poses.ts#L54)
 
 <!-- END GENERATED -->

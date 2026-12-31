@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/dynamics/box-planar.ts:141`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/dynamics/box-planar.ts#L141)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/dynamics/box-planar.ts:141`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/box-planar.ts#L141)
 
 **Usage**
 
@@ -37,6 +37,6 @@ type Box3DJointEvent = Box2DJointEvent;
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/box-planar.ts#L141`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/dynamics/box-planar.ts#L141)
+- Source [`functions/src/dynamics/box-planar.ts#L141`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/box-planar.ts#L141)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/loads.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/dynamics/loads.ts#L35)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/loads.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/loads.ts#L35)
 
 **Usage**
 
@@ -63,6 +63,6 @@ Array.from(world.bodies.fields.force.slice(0, 2));
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/loads.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/dynamics/loads.ts#L35)
+- Source [`functions/src/dynamics/loads.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/loads.ts#L35)
 
 <!-- END GENERATED -->

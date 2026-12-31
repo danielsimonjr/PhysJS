@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/config.ts:83`](https://github.com/danielsimonjr/PhysJS/blob/main/core/src/config.ts#L83)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/config.ts:83`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/config.ts#L83)
 
 **Usage**
 
@@ -37,6 +37,6 @@ const SOLVER_DEFAULTS: SolverDefaults
 - [Public API index](../../../API.md)
 - [Core Configuration category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/config.ts#L83`](https://github.com/danielsimonjr/PhysJS/blob/main/core/src/config.ts#L83)
+- Source [`core/src/config.ts#L83`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/config.ts#L83)
 
 <!-- END GENERATED -->

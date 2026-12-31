@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/chrono-fiala.ts:222`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/chrono-fiala.ts#L222)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/chrono-fiala.ts:222`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/chrono-fiala.ts#L222)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function loadFialaTireJson(source: string): { radius: number; tire: ChronoFialaM
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/chrono-fiala.ts#L222`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/chrono-fiala.ts#L222)
+- Source [`functions/src/chrono-fiala.ts#L222`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/chrono-fiala.ts#L222)
 
 <!-- END GENERATED -->

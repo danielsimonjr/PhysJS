@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/acquisition.ts:137`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/acquisition.ts#L137)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/acquisition.ts:137`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/acquisition.ts#L137)
 
 **Usage**
 
@@ -48,6 +48,6 @@ interface SensorManager
 - [Public API index](../../../API.md)
 - [Acquisition category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/acquisition.ts#L137`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/acquisition.ts#L137)
+- Source [`functions/src/acquisition.ts#L137`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/acquisition.ts#L137)
 
 <!-- END GENERATED -->

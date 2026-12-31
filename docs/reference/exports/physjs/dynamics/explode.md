@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:110`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/dynamics/actions.ts#L110)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:110`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/actions.ts#L110)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function explode(world: World, center: NumericInput, radius: number, peakImpulse
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/actions.ts#L110`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/dynamics/actions.ts#L110)
+- Source [`functions/src/dynamics/actions.ts#L110`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/actions.ts#L110)
 
 <!-- END GENERATED -->

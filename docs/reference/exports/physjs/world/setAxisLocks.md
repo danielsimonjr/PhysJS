@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:36`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/world/mobility.ts#L36)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:36`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/mobility.ts#L36)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function setAxisLocks(world: World, body: BodyHandle, locks: AxisLocks): void
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/mobility.ts#L36`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/world/mobility.ts#L36)
+- Source [`functions/src/world/mobility.ts#L36`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/mobility.ts#L36)
 
 <!-- END GENERATED -->

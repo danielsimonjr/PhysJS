@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/joints.ts:556`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/joints/joints.ts#L556)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/joints.ts:556`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/joints.ts#L556)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function setJointSpring(world: World, handle: JointHandle, settings?: JointSprin
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/joints.ts#L556`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/joints/joints.ts#L556)
+- Source [`functions/src/joints/joints.ts#L556`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/joints.ts#L556)
 
 <!-- END GENERATED -->

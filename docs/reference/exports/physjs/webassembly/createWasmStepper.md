@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/wasm.ts:60`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/wasm.ts#L60)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/wasm.ts:60`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/wasm.ts#L60)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function createWasmStepper(options?: WasmOptions): WasmStepper
 - [Public API index](../../../API.md)
 - [WebAssembly category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/wasm.ts#L60`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/wasm.ts#L60)
+- Source [`functions/src/wasm.ts#L60`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/wasm.ts#L60)
 
 <!-- END GENERATED -->

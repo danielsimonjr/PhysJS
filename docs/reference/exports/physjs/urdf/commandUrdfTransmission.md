@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf-coupled.ts:180`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/urdf-coupled.ts#L180)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf-coupled.ts:180`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf-coupled.ts#L180)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function commandUrdfTransmission(robot: UrdfRobot, name: string, command?: UrdfT
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf-coupled.ts#L180`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/urdf-coupled.ts#L180)
+- Source [`functions/src/urdf-coupled.ts#L180`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf-coupled.ts#L180)
 
 <!-- END GENERATED -->

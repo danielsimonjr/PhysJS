@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/box-planar.ts:131`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/dynamics/box-planar.ts#L131)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/box-planar.ts:131`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/box-planar.ts#L131)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function box2DJointEvents(world: World, thresholds?: ReadonlyMap<JointHandle, Bo
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/box-planar.ts#L131`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/dynamics/box-planar.ts#L131)
+- Source [`functions/src/dynamics/box-planar.ts#L131`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/box-planar.ts#L131)
 
 <!-- END GENERATED -->

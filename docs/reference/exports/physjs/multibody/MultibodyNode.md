@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:154`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/multibody/model.ts#L154)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:154`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/model.ts#L154)
 
 **Usage**
 
@@ -70,6 +70,6 @@ interface MultibodyNode
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/model.ts#L154`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/multibody/model.ts#L154)
+- Source [`functions/src/multibody/model.ts#L154`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/model.ts#L154)
 
 <!-- END GENERATED -->

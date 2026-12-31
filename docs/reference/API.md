@@ -11,6 +11,8 @@ npm install @danielsimonjr/physjs
 bun add @danielsimonjr/physjs
 ```
 
+This reference documents `@danielsimonjr/physjs` 0.28.0 (from package.json).
+
 ## Acquisition
 
 - [`createSensorManager`](exports/physjs/acquisition/createSensorManager.md) (function) — Validate and copy stream configurations. The manager never advances the physics world.

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-body.ts:687`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/soft-body.ts#L687)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-body.ts:687`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-body.ts#L687)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function softEdgePlasticStrain(s: SoftBody, i: number): number
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-body.ts#L687`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/soft-body.ts#L687)
+- Source [`functions/src/continuum/soft-body.ts#L687`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/soft-body.ts#L687)
 
 <!-- END GENERATED -->

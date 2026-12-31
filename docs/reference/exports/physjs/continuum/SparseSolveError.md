@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/sparse-solver.ts:66`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/sparse-solver.ts#L66)
+**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/sparse-solver.ts:66`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/sparse-solver.ts#L66)
 
 **Usage**
 
@@ -51,6 +51,6 @@ new SparseSolveError(report: SparseSolveReport): SparseSolveError
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/sparse-solver.ts#L66`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/sparse-solver.ts#L66)
+- Source [`functions/src/continuum/sparse-solver.ts#L66`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/sparse-solver.ts#L66)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/adaptive.ts:132`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/adaptive.ts#L132)
+**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/adaptive.ts:132`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/adaptive.ts#L132)
 
 **Usage**
 
@@ -51,6 +51,6 @@ new AdaptiveStepError(report: AdaptiveStepReport, cause?: unknown): AdaptiveStep
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/adaptive.ts#L132`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/adaptive.ts#L132)
+- Source [`functions/src/continuum/adaptive.ts#L132`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/adaptive.ts#L132)
 
 <!-- END GENERATED -->

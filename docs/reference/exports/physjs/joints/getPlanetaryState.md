@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/planetary.ts:277`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/joints/planetary.ts#L277)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/planetary.ts:277`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/planetary.ts#L277)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function getPlanetaryState(world: World, id: string): PlanetaryState
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/planetary.ts#L277`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/joints/planetary.ts#L277)
+- Source [`functions/src/joints/planetary.ts#L277`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/planetary.ts#L277)
 
 <!-- END GENERATED -->

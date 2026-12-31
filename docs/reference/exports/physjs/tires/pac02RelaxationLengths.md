@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/pac02.ts:549`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/pac02.ts#L549)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/pac02.ts:549`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/pac02.ts#L549)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function pac02RelaxationLengths(tire: Pac02Model, radius: number, normalLoad: nu
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/pac02.ts#L549`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/pac02.ts#L549)
+- Source [`functions/src/pac02.ts#L549`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/pac02.ts#L549)
 
 <!-- END GENERATED -->

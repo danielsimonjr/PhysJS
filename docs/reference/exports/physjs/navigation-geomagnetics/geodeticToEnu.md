@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/navigation.ts:98`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/navigation.ts#L98)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/navigation.ts:98`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/navigation.ts#L98)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function geodeticToEnu(reference: GnssReference, point: GnssReference): number[]
 - [Public API index](../../../API.md)
 - [Navigation & Geomagnetics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/navigation.ts#L98`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/navigation.ts#L98)
+- Source [`functions/src/navigation.ts#L98`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/navigation.ts#L98)
 
 <!-- END GENERATED -->

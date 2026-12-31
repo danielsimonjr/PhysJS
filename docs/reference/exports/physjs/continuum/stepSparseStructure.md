@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/structure.ts:600`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/structure.ts#L600)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/structure.ts:600`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/structure.ts#L600)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function stepSparseStructure(s: SparseStructure, dt: number, method?: StructureI
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/structure.ts#L600`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/structure.ts#L600)
+- Source [`functions/src/continuum/structure.ts#L600`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/structure.ts#L600)
 
 <!-- END GENERATED -->

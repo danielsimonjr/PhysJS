@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulics.ts:458`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/hydraulics.ts#L458)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulics.ts:458`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulics.ts#L458)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function applyHydraulicActuator(world: World, attachment: HydraulicAttachment, o
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulics.ts#L458`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/hydraulics.ts#L458)
+- Source [`functions/src/hydraulics.ts#L458`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulics.ts#L458)
 
 <!-- END GENERATED -->

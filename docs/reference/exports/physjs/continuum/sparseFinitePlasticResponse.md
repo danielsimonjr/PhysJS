@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/finite-plastic.ts:495`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/finite-plastic.ts#L495)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/finite-plastic.ts:495`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/finite-plastic.ts#L495)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function sparseFinitePlasticResponse(s: SparseFinitePlastic, displacement?: Floa
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/finite-plastic.ts#L495`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/finite-plastic.ts#L495)
+- Source [`functions/src/continuum/finite-plastic.ts#L495`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/finite-plastic.ts#L495)
 
 <!-- END GENERATED -->

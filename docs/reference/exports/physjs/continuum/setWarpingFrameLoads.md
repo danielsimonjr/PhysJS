@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-frame.ts:634`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/warping-frame.ts#L634)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-frame.ts:634`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/warping-frame.ts#L634)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function setWarpingFrameLoads(frame: Model, element: number, loads: WarpingLineL
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/warping-frame.ts#L634`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/warping-frame.ts#L634)
+- Source [`functions/src/continuum/warping-frame.ts#L634`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/warping-frame.ts#L634)
 
 <!-- END GENERATED -->

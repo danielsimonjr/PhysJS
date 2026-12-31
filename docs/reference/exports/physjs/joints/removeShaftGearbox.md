@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/shaft-gearbox.ts:439`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/joints/shaft-gearbox.ts#L439)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/shaft-gearbox.ts:439`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/shaft-gearbox.ts#L439)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function removeShaftGearbox(world: World, id: string): void
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/shaft-gearbox.ts#L439`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/joints/shaft-gearbox.ts#L439)
+- Source [`functions/src/joints/shaft-gearbox.ts#L439`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/shaft-gearbox.ts#L439)
 
 <!-- END GENERATED -->

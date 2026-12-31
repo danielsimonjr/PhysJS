@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/thermoelastic.ts:114`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/thermoelastic.ts#L114)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/thermoelastic.ts:114`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/thermoelastic.ts#L114)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function stepThermoelastic(s: Mechanical, t: Field, dt: number, expansion: Therm
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/thermoelastic.ts#L114`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/thermoelastic.ts#L114)
+- Source [`functions/src/continuum/thermoelastic.ts#L114`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/thermoelastic.ts#L114)
 
 <!-- END GENERATED -->

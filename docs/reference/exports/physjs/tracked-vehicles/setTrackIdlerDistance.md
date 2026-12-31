@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/track-distance-idler.ts:275`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/track-distance-idler.ts#L275)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/track-distance-idler.ts:275`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-distance-idler.ts#L275)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function setTrackIdlerDistance(w: World, idler: TrackDistanceIdler, distance: nu
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/track-distance-idler.ts#L275`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/track-distance-idler.ts#L275)
+- Source [`functions/src/track-distance-idler.ts#L275`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/track-distance-idler.ts#L275)
 
 <!-- END GENERATED -->

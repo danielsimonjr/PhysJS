@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/wagner-frame.ts:110`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/wagner-frame.ts#L110)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/wagner-frame.ts:110`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/wagner-frame.ts#L110)
 
 **Usage**
 
@@ -24,7 +24,6 @@ import { createWagnerFrame } from '@danielsimonjr/physjs';
 
 ## Details
 
-- Source currently has no JSDoc comment; retained as Unverified per documentation policy.
 - Verified from functions/src/continuum/wagner-frame.ts: rejects dense Wagner models with more than 256 nodes by throwing RangeError.
 
 ## TypeScript Signatures
@@ -59,6 +58,6 @@ RangeError: Expected at most 256 nodes in a dense Wagner model
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/wagner-frame.ts#L110`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/wagner-frame.ts#L110)
+- Source [`functions/src/continuum/wagner-frame.ts#L110`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/wagner-frame.ts#L110)
 
 <!-- END GENERATED -->

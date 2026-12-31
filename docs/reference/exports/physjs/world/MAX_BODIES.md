@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`functions/src/world/handles.ts:12`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/world/handles.ts#L12)
+**Kind:** const · **Entry:** `.` · **Source:** [`functions/src/world/handles.ts:12`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/handles.ts#L12)
 
 **Usage**
 
@@ -37,6 +37,6 @@ const MAX_BODIES: number
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/handles.ts#L12`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/world/handles.ts#L12)
+- Source [`functions/src/world/handles.ts#L12`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/handles.ts#L12)
 
 <!-- END GENERATED -->

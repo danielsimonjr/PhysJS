@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-suspension.ts:617`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/vehicle-suspension.ts#L617)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-suspension.ts:617`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-suspension.ts#L617)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function setVehicleSteering(world: World, vehicle: Vehicle, input: number): void
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-suspension.ts#L617`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/vehicle-suspension.ts#L617)
+- Source [`functions/src/vehicle-suspension.ts#L617`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-suspension.ts#L617)
 
 <!-- END GENERATED -->

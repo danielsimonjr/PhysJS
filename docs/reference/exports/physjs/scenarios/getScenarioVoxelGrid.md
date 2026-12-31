@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:432`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/scenario.ts#L432)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:432`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario.ts#L432)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function getScenarioVoxelGrid(scene: LoadedScenario, instance: string, id: strin
 - [Public API index](../../../API.md)
 - [Scenarios category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/scenario.ts#L432`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/scenario.ts#L432)
+- Source [`functions/src/scenario.ts#L432`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario.ts#L432)
 
 <!-- END GENERATED -->

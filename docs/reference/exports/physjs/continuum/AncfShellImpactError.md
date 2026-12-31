@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell-impact.ts:85`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/ancf-shell-impact.ts#L85)
+**Kind:** class · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell-impact.ts:85`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-shell-impact.ts#L85)
 
 **Usage**
 
@@ -81,6 +81,6 @@ const err = new AncfShellImpactError('minimum-step', 4, 2, 0.005);
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-shell-impact.ts#L85`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/ancf-shell-impact.ts#L85)
+- Source [`functions/src/continuum/ancf-shell-impact.ts#L85`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-shell-impact.ts#L85)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:629`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/collision/queries.ts#L629)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:629`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/queries.ts#L629)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function projectPoint(world: World, point: NumericInput, filter?: ProjectionOpti
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/queries.ts#L629`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/collision/queries.ts#L629)
+- Source [`functions/src/collision/queries.ts#L629`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/queries.ts#L629)
 
 <!-- END GENERATED -->

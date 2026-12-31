@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/tires.ts:28`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/tires.ts#L28)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/tires.ts:28`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tires.ts#L28)
 
 **Usage**
 
@@ -52,6 +52,6 @@ type TireModel =
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tires.ts#L28`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/tires.ts#L28)
+- Source [`functions/src/tires.ts#L28`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tires.ts#L28)
 
 <!-- END GENERATED -->

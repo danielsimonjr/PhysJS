@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/finite-plastic.ts:45`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/finite-plastic.ts#L45)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/finite-plastic.ts:45`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/finite-plastic.ts#L45)
 
 **Usage**
 
@@ -37,6 +37,6 @@ type FinitePlasticForceVolume = 'reference' | 'current';
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/finite-plastic.ts#L45`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/finite-plastic.ts#L45)
+- Source [`functions/src/continuum/finite-plastic.ts#L45`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/finite-plastic.ts#L45)
 
 <!-- END GENERATED -->

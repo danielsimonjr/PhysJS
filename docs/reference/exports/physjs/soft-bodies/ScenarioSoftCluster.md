@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-cluster-scenario.ts:68`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/soft-cluster-scenario.ts#L68)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-cluster-scenario.ts:68`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-cluster-scenario.ts#L68)
 
 **Usage**
 
@@ -60,6 +60,6 @@ interface ScenarioSoftCluster
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-cluster-scenario.ts#L68`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/soft-cluster-scenario.ts#L68)
+- Source [`functions/src/soft-cluster-scenario.ts#L68`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soft-cluster-scenario.ts#L68)
 
 <!-- END GENERATED -->

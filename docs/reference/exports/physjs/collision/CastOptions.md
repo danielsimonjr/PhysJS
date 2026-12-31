@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:673`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/collision/queries.ts#L673)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:673`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/queries.ts#L673)
 
 **Usage**
 
@@ -76,6 +76,6 @@ interface CastOptions
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/queries.ts#L673`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/collision/queries.ts#L673)
+- Source [`functions/src/collision/queries.ts#L673`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/queries.ts#L673)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf.ts:680`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/urdf.ts#L680)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf.ts:680`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf.ts#L680)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function urdfLinkPose(robot: UrdfRobot, id: string): UrdfPose
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf.ts#L680`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/urdf.ts#L680)
+- Source [`functions/src/urdf.ts#L680`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf.ts#L680)
 
 <!-- END GENERATED -->

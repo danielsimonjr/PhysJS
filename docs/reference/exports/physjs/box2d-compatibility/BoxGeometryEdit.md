@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/box-geometry.ts:524`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/box-geometry.ts#L524)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/box-geometry.ts:524`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-geometry.ts#L524)
 
 **Usage**
 
@@ -39,6 +39,6 @@ type BoxGeometryEdit = BoxHostPosition & { readonly data: Uint8Array } & (
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-geometry.ts#L524`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/box-geometry.ts#L524)
+- Source [`functions/src/box-geometry.ts#L524`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-geometry.ts#L524)
 
 <!-- END GENERATED -->

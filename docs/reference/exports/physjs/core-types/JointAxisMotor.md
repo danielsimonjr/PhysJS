@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:11`](https://github.com/danielsimonjr/PhysJS/blob/main/core/src/types/joint.ts#L11)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:11`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/joint.ts#L11)
 
 **Usage**
 
@@ -52,6 +52,6 @@ interface JointAxisMotor
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/joint.ts#L11`](https://github.com/danielsimonjr/PhysJS/blob/main/core/src/types/joint.ts#L11)
+- Source [`core/src/types/joint.ts#L11`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/joint.ts#L11)
 
 <!-- END GENERATED -->

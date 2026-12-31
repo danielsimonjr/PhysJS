@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/urdf-coupled.ts:24`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/urdf-coupled.ts#L24)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/urdf-coupled.ts:24`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf-coupled.ts#L24)
 
 **Usage**
 
@@ -60,6 +60,6 @@ interface UrdfCoupledTransmission
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf-coupled.ts#L24`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/urdf-coupled.ts#L24)
+- Source [`functions/src/urdf-coupled.ts#L24`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf-coupled.ts#L24)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-suspension.ts:537`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/vehicle-suspension.ts#L537)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-suspension.ts:537`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-suspension.ts#L537)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function getVehicleAntiRollState(world: World, vehicle: Vehicle): VehicleAxles<V
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-suspension.ts#L537`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/vehicle-suspension.ts#L537)
+- Source [`functions/src/vehicle-suspension.ts#L537`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-suspension.ts#L537)
 
 <!-- END GENERATED -->

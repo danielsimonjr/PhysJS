@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:252`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/articulated-track.ts#L252)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:252`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/articulated-track.ts#L252)
 
 **Usage**
 
@@ -54,6 +54,6 @@ interface TrackPinState
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/articulated-track.ts#L252`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/articulated-track.ts#L252)
+- Source [`functions/src/articulated-track.ts#L252`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/articulated-track.ts#L252)
 
 <!-- END GENERATED -->

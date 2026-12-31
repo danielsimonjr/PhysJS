@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/urdf-motor.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/urdf-motor.ts#L10)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/urdf-motor.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf-motor.ts#L10)
 
 **Usage**
 
@@ -44,6 +44,6 @@ type UrdfMotorCommand = {
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf-motor.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/urdf-motor.ts#L10)
+- Source [`functions/src/urdf-motor.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf-motor.ts#L10)
 
 <!-- END GENERATED -->

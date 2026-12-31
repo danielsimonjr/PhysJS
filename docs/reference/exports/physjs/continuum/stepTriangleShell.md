@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-shell.ts:698`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/triangle-shell.ts#L698)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-shell.ts:698`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/triangle-shell.ts#L698)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function stepTriangleShell(s: TriangleShell, dt: number, options?: SolidSolverOp
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/triangle-shell.ts#L698`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/triangle-shell.ts#L698)
+- Source [`functions/src/continuum/triangle-shell.ts#L698`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/triangle-shell.ts#L698)
 
 <!-- END GENERATED -->

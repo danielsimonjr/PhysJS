@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/wagner-frame.ts:214`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/wagner-frame.ts#L214)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/wagner-frame.ts:214`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/wagner-frame.ts#L214)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function sparseWagnerFrameResponse(s: SparseWagnerFrame, u?: Float64Array<ArrayB
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/wagner-frame.ts#L214`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/wagner-frame.ts#L214)
+- Source [`functions/src/continuum/wagner-frame.ts#L214`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/wagner-frame.ts#L214)
 
 <!-- END GENERATED -->

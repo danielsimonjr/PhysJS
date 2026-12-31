@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:292`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/vehicle.ts#L292)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:292`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle.ts#L292)
 
 **Usage**
 
@@ -78,6 +78,6 @@ interface VehicleWheel
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle.ts#L292`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/vehicle.ts#L292)
+- Source [`functions/src/vehicle.ts#L292`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle.ts#L292)
 
 <!-- END GENERATED -->

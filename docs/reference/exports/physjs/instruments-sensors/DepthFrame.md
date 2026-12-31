@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/instruments.ts:278`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/instruments.ts#L278)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/instruments.ts:278`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/instruments.ts#L278)
 
 **Usage**
 
@@ -50,6 +50,6 @@ interface DepthFrame
 - [Public API index](../../../API.md)
 - [Instruments & Sensors category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/instruments.ts#L278`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/instruments.ts#L278)
+- Source [`functions/src/instruments.ts#L278`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/instruments.ts#L278)
 
 <!-- END GENERATED -->

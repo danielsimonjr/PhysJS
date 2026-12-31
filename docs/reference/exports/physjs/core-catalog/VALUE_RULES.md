@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/value-rules.ts:21`](https://github.com/danielsimonjr/PhysJS/blob/main/core/src/catalog/value-rules.ts#L21)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/value-rules.ts:21`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/value-rules.ts#L21)
 
 **Usage**
 
@@ -37,6 +37,6 @@ const VALUE_RULES: Readonly<Record<ValueRule, ValueRuleRecord>>
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/value-rules.ts#L21`](https://github.com/danielsimonjr/PhysJS/blob/main/core/src/catalog/value-rules.ts#L21)
+- Source [`core/src/catalog/value-rules.ts#L21`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/value-rules.ts#L21)
 
 <!-- END GENERATED -->

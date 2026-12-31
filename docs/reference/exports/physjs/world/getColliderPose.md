@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:1440`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/world/colliders.ts#L1440)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:1440`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/colliders.ts#L1440)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function getColliderPose(world: World, handle: ColliderHandle): { shape: ShapeDe
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/colliders.ts#L1440`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/world/colliders.ts#L1440)
+- Source [`functions/src/world/colliders.ts#L1440`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/colliders.ts#L1440)
 
 <!-- END GENERATED -->

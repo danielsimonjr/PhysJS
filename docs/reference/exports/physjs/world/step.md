@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/step.ts:94`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/world/step.ts#L94)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/step.ts:94`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/step.ts#L94)
 
 **Usage**
 
@@ -42,6 +42,6 @@ function step(world: World, dt: number, hooks?: StepHooks): void
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/step.ts#L94`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/world/step.ts#L94)
+- Source [`functions/src/world/step.ts#L94`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/step.ts#L94)
 
 <!-- END GENERATED -->

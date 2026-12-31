@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/integration.ts:153`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/multibody/integration.ts#L153)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/integration.ts:153`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/integration.ts#L153)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function multibodyContactFeedback(m: Multibody, bodies: ReadonlyMap<string, Body
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/integration.ts#L153`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/multibody/integration.ts#L153)
+- Source [`functions/src/multibody/integration.ts#L153`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/integration.ts#L153)
 
 <!-- END GENERATED -->

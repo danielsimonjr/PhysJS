@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/plastic.ts:586`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/plastic.ts#L586)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/plastic.ts:586`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/plastic.ts#L586)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function solveSparsePlastic(s: SparsePlastic, options?: SparsePlasticSolverOptio
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/plastic.ts#L586`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/plastic.ts#L586)
+- Source [`functions/src/continuum/plastic.ts#L586`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/plastic.ts#L586)
 
 <!-- END GENERATED -->

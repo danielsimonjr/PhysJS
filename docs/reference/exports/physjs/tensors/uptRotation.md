@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tensor.ts:84`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/tensor.ts#L84)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tensor.ts:84`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tensor.ts#L84)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function uptRotation(world: World, body: BodyHandle, origin?: NumericInput): { r
 - [Public API index](../../../API.md)
 - [Tensors category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tensor.ts#L84`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/tensor.ts#L84)
+- Source [`functions/src/tensor.ts#L84`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tensor.ts#L84)
 
 <!-- END GENERATED -->

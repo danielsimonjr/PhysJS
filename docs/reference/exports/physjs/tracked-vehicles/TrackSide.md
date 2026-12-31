@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/tracks.ts:90`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/tracks.ts#L90)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/tracks.ts:90`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tracks.ts#L90)
 
 **Usage**
 
@@ -37,6 +37,6 @@ type TrackSide = 'left' | 'right';
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tracks.ts#L90`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/tracks.ts#L90)
+- Source [`functions/src/tracks.ts#L90`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tracks.ts#L90)
 
 <!-- END GENERATED -->

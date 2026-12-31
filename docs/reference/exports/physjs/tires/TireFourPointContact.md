@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/tire-four-point.ts:29`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/tire-four-point.ts#L29)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/tire-four-point.ts:29`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tire-four-point.ts#L29)
 
 **Usage**
 
@@ -54,6 +54,6 @@ interface TireFourPointContact
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tire-four-point.ts#L29`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/tire-four-point.ts#L29)
+- Source [`functions/src/tire-four-point.ts#L29`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tire-four-point.ts#L29)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tires.ts:272`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/tires.ts#L272)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tires.ts:272`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tires.ts#L272)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function stepTMeasyTire(tire: TMeasyModel, input: TireInput, bristles: readonly 
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tires.ts#L272`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/tires.ts#L272)
+- Source [`functions/src/tires.ts#L272`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/tires.ts#L272)
 
 <!-- END GENERATED -->

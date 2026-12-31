@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:106`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/diagnostics.ts#L106)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/diagnostics.ts:106`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/diagnostics.ts#L106)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function seekTime(world: World, recording: WorldRecording, time: number): Record
 - [Public API index](../../../API.md)
 - [Diagnostics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/diagnostics.ts#L106`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/diagnostics.ts#L106)
+- Source [`functions/src/diagnostics.ts#L106`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/diagnostics.ts#L106)
 
 <!-- END GENERATED -->

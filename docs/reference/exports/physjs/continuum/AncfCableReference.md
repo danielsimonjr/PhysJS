@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-cable.ts:105`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/ancf-cable.ts#L105)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-cable.ts:105`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-cable.ts#L105)
 
 **Usage**
 
@@ -37,6 +37,6 @@ type AncfCableReference = 'straight' | 'initial-strain' | 'chrono-10';
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-cable.ts#L105`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/continuum/ancf-cable.ts#L105)
+- Source [`functions/src/continuum/ancf-cable.ts#L105`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/ancf-cable.ts#L105)
 
 <!-- END GENERATED -->

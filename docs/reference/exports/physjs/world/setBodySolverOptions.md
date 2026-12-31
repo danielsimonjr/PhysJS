@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/body-solver.ts:41`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/world/body-solver.ts#L41)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/body-solver.ts:41`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/body-solver.ts#L41)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function setBodySolverOptions(world: World, body: BodyHandle, options: BodySolve
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/body-solver.ts#L41`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/world/body-solver.ts#L41)
+- Source [`functions/src/world/body-solver.ts#L41`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/body-solver.ts#L41)
 
 <!-- END GENERATED -->

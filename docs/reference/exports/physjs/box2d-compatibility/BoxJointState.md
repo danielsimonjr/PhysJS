@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-joint-image.ts:15`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/box-joint-image.ts#L15)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-joint-image.ts:15`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-joint-image.ts#L15)
 
 **Usage**
 
@@ -70,6 +70,6 @@ interface BoxJointState
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-joint-image.ts#L15`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/box-joint-image.ts#L15)
+- Source [`functions/src/box-joint-image.ts#L15`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-joint-image.ts#L15)
 
 <!-- END GENERATED -->

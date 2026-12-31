@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-mass.ts:141`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/box-mass.ts#L141)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-mass.ts:141`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-mass.ts#L141)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function getBoxBodyPose(world: World, body: BodyHandle, frames: ReadonlyMap<Body
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-mass.ts#L141`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/box-mass.ts#L141)
+- Source [`functions/src/box-mass.ts#L141`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-mass.ts#L141)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/joints/shaft-gearbox.ts:426`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/joints/shaft-gearbox.ts#L426)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/joints/shaft-gearbox.ts:426`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/shaft-gearbox.ts#L426)
 
 **Usage**
 
@@ -37,6 +37,6 @@ type ShaftGearboxState = ReturnType<typeof gearboxState>;
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/shaft-gearbox.ts#L426`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/joints/shaft-gearbox.ts#L426)
+- Source [`functions/src/joints/shaft-gearbox.ts#L426`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/shaft-gearbox.ts#L426)
 
 <!-- END GENERATED -->

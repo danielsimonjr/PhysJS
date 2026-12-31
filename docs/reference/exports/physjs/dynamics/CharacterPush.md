@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/controller.ts:344`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/dynamics/controller.ts#L344)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/controller.ts:344`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/controller.ts#L344)
 
 **Usage**
 
@@ -48,6 +48,6 @@ interface CharacterPush
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/controller.ts#L344`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/dynamics/controller.ts#L344)
+- Source [`functions/src/dynamics/controller.ts#L344`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/controller.ts#L344)
 
 <!-- END GENERATED -->

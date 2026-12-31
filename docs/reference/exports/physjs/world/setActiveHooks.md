@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:880`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/world/colliders.ts#L880)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:880`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/colliders.ts#L880)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function setActiveHooks(world: World, handle: ColliderHandle, mask: number | und
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/colliders.ts#L880`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/world/colliders.ts#L880)
+- Source [`functions/src/world/colliders.ts#L880`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/colliders.ts#L880)
 
 <!-- END GENERATED -->

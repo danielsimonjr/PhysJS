@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:452`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/vehicle.ts#L452)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:452`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle.ts#L452)
 
 **Usage**
 
@@ -38,6 +38,6 @@ function createVehicle(world: World, chassis: BodyHandle, options: VehicleOption
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle.ts#L452`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/vehicle.ts#L452)
+- Source [`functions/src/vehicle.ts#L452`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle.ts#L452)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/ik.ts:82`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/multibody/ik.ts#L82)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/ik.ts:82`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/ik.ts#L82)
 
 **Usage**
 
@@ -37,6 +37,6 @@ function inverseKinematics(m: Multibody, targets: readonly MultibodyTarget[], op
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/ik.ts#L82`](https://github.com/danielsimonjr/PhysJS/blob/main/functions/src/multibody/ik.ts#L82)
+- Source [`functions/src/multibody/ik.ts#L82`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/ik.ts#L82)
 
 <!-- END GENERATED -->

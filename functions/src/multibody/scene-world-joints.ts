@@ -87,7 +87,7 @@ export function collectBridgeJoints(
     checkPorts(world.joints.shaftEngines);
     checkPorts(world.joints.shaftGearboxes);
     for (const other of world.joints.byHandle.values()) {
-      if (other.enabled !== false && other.mimic && bridge.has(other.mimic.source)) {
+      if (other.enabled !== false && other.mimic && bridge.has(other.mimic.joint)) {
         throw new RangeError('cannot attach a mimic source joint to a mapped link');
       }
     }

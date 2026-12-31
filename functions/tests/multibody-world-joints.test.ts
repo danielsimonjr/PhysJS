@@ -640,7 +640,7 @@ describe('multibody-to-rigid-body world joints', () => {
         axis: [0, 0, 1],
       });
       const rec = w.joints.byHandle.get(follower)!;
-      w.joints.byHandle.set(follower, { ...rec, mimic: { source: src, multiplier: 1, offset: 0 } });
+      w.joints.byHandle.set(follower, { ...rec, mimic: { joint: src, multiplier: 1, offset: 0 } });
       expect(() => stepMultibodyScene(scene, 0.01)).toThrow(RangeError);
     }
 

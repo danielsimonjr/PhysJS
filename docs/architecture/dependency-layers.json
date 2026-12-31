@@ -7174,11 +7174,15 @@
               "setJointAxisLimits",
               "setJointMotor",
               "setJointLimits",
+              "setJointFrames",
+              "getJointSeparation",
               "getJointReaction",
               "getTransmissionState",
               "addJoint",
               "getJoint",
-              "removeJoint"
+              "removeJoint",
+              "JointFrameEdit",
+              "JointSeparation"
             ],
             "reExport": true
           },
@@ -8343,11 +8347,15 @@
           "setJointAxisLimits",
           "setJointMotor",
           "setJointLimits",
+          "setJointFrames",
+          "getJointSeparation",
           "getJointReaction",
           "getTransmissionState",
           "addJoint",
           "getJoint",
           "removeJoint",
+          "JointFrameEdit",
+          "JointSeparation",
           "addPlanetary",
           "removePlanetary",
           "getPlanetaryState",
@@ -8753,11 +8761,15 @@
           "setJointAxisLimits",
           "setJointMotor",
           "setJointLimits",
+          "setJointFrames",
+          "getJointSeparation",
           "getJointReaction",
           "getTransmissionState",
           "addJoint",
           "getJoint",
           "removeJoint",
+          "JointFrameEdit",
+          "JointSeparation",
           "addPlanetary",
           "removePlanetary",
           "getPlanetaryState",
@@ -38679,7 +38691,9 @@
             "package": "@danielsimonjr/mathts-functions",
             "imports": [
               "quaternionConjugate",
-              "quaternionMultiply"
+              "quaternionMultiply",
+              "quaternionNormalize",
+              "quaternionRotate"
             ]
           }
         ],
@@ -38702,6 +38716,7 @@
               "cross",
               "dot",
               "length",
+              "scale",
               "sub",
               "unit"
             ]
@@ -38784,7 +38799,8 @@
             "imports": [
               "sphereCoordinates",
               "wheelCoordinates",
-              "hingeAngle"
+              "hingeAngle",
+              "rotationError"
             ]
           },
           {
@@ -38813,6 +38829,7 @@
           {
             "file": "../world/planar",
             "imports": [
+              "readWorldRotation",
               "readWorldVector"
             ]
           },
@@ -38831,6 +38848,7 @@
             "directory": "core",
             "imports": [
               "JOINT_TYPES",
+              "JointAxesMask",
               "BodyHandle",
               "JointAxis",
               "JointAxisMotor",
@@ -38873,10 +38891,16 @@
           "setWheelSteering",
           "setWheelSteeringLimits",
           "getWheelState",
+          "setJointFrames",
+          "getJointSeparation",
           "setJointLimits",
           "getJointReaction",
           "removeBodyJoints",
           "jointExcludes"
+        ],
+        "interfaces": [
+          "JointFrameEdit",
+          "JointSeparation"
         ],
         "functions": [
           "addJoint",
@@ -38908,6 +38932,8 @@
           "setWheelSteering",
           "setWheelSteeringLimits",
           "getWheelState",
+          "setJointFrames",
+          "getJointSeparation",
           "setJointLimits",
           "getJointReaction",
           "removeBodyJoints",

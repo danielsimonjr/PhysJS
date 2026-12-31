@@ -5,6 +5,8 @@ import {
   addJoint,
   applyForce,
   applyTorque,
+  box3DContactHooks,
+  checksum,
   colliderHandles,
   createWorld,
   getAngularVelocity,
@@ -34,6 +36,7 @@ import {
   setJointUserData,
   snapshot,
   step,
+  stepContinuous,
   type BodyHandle,
   type ColliderHandle,
   type JointHandle,
@@ -111,9 +114,72 @@ describe('userData on bodies, colliders and joints', () => {
     // Reused body slot starts with undefined userData.
     const reused = addBody(world, { type: 'dynamic', mass: 1 });
     expect(getBodyUserData(world, reused)).toBeUndefined();
-    expect(world.bodies.userData).toBeUndefined();
-    expect(world.colliders.userData).toBeUndefined();
-    expect(world.joints.userData).toBeUndefined();
+  });
+
+  it('handles null, nested null, bigints, functions and class instances across snapshot, checksum, transactional step and stepContinuous', () => {
+    class HostNode {
+      constructor(public readonly name: string) {}
+    }
+    const fn = () => 42;
+    const node = new HostNode('mesh-1');
+    const nestedNull = { parent: null, id: 7n };
+    const values: readonly unknown[] = [null, nestedNull, fn, 1n, -9007199254740993n, node];
+
+    for (const target of ['body', 'collider', 'joint'] as const) {
+      for (const value of values) {
+        const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });
+        const a = addBody(world, { type: 'dynamic', mass: 1, position: [0, 2, 0] });
+        const b = addBody(world, { type: 'static', position: [0, 0, 0] });
+        const c = addCollider(world, a, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });
+        addCollider(world, b, { shape: { type: 'box', halfExtents: [5, 0.5, 5] }, density: 1 });
+        const j = addJoint(world, {
+          type: 'distance',
+          bodyA: a,
+          bodyB: b,
+          anchorA: [0, 0, 0],
+          anchorB: [0, 0, 0],
+        });
+
+        const set = (v: unknown) => {
+          if (target === 'body') setBodyUserData(world, a, v);
+          else if (target === 'collider') setColliderUserData(world, c, v);
+          else setJointUserData(world, j, v);
+        };
+        const get = (w = world) =>
+          target === 'body'
+            ? getBodyUserData(w, a)
+            : target === 'collider'
+              ? getColliderUserData(w, c)
+              : getJointUserData(w, j);
+
+        set(value);
+        expect(get()).toBe(value);
+
+        // snapshot, restore and checksum must never throw.
+        const saved = snapshot(world);
+        const hash = checksum(world);
+        expect(hash).toMatch(/^[0-9a-f]{8}$/);
+        const copy = createWorld({ dims: 3, gravity: [0, -9.81, 0] });
+        restore(copy, saved);
+        if (typeof value === 'function' || value instanceof HostNode) {
+          expect(get(copy)).toBeUndefined();
+        } else {
+          expect(get(copy)).toEqual(value);
+        }
+
+        // Plain step, transactional substep (Box3D substeps > 1) and stepContinuous all succeed
+        // and preserve exact live references and prototypes.
+        step(world, 1 / 60);
+        expect(get()).toBe(value);
+
+        step(world, 1 / 60, box3DContactHooks(world, { substeps: 2 }));
+        expect(get()).toBe(value);
+        if (value instanceof HostNode) expect(get()).toBeInstanceOf(HostNode);
+
+        stepContinuous(world, 1 / 60);
+        expect(get()).toBe(value);
+      }
+    }
   });
 });
 

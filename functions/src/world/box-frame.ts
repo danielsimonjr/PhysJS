@@ -13,6 +13,7 @@ import { framedResponse, boxSubsteps, isOrdered, pendingTorque } from '../dynami
 import type { BoxDriveData } from '../dynamics/box-planar';
 import { currentBoxInertia } from '../box-inertia';
 import { updateSleep } from '../dynamics/sleep';
+import { jointLinks } from '../joints/rows';
 import {
   normalizedRotation,
   cachedConstraintInertia,
@@ -250,7 +251,10 @@ export class BoxFrame {
       world.solver.box2D = { ...world.solver.box2D!, step: this.step, history: this.history };
     if (world.solver.options?.warmStart === false) world.solver.cache.clear();
     queueContactReports(world, [...this.anchors.values()], dt);
-    updateSleep(world, dt);
+    updateSleep(world, dt, undefined, [
+      ...new Set([...this.anchors.values()].map((a) => a.contact)),
+      ...jointLinks(world),
+    ]);
     return () => {
       if (hooks.postSolve) for (const point of this.results) hooks.postSolve(point);
       if (this.summary) hooks.profile?.(this.summary);

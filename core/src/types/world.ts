@@ -40,8 +40,6 @@ export interface BodyStore {
   additionalMass?: Map<BodyHandle, number | ColliderMassProperties>;
   /** Paused bodies retain their slots and component state. */
   disabled?: Map<BodyHandle, true>;
-  /** Application metadata keyed by generation-tagged body handle. */
-  userData?: Map<BodyHandle, unknown>;
   /** Slots allocated in every column. */
   capacity: number;
   /** Slots ever handed out: the high-water mark that `step` scans. */

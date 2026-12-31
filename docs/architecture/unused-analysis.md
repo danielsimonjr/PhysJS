@@ -10,9 +10,9 @@
 - **Dormant files**: 6
   - **Orphaned (reachable from nothing)**: 6
   - **Test-only (only a test reaches them)**: 0
-- **Potentially unused exports**: 15
+- **Potentially unused exports**: 17
   - **Unreferenced anywhere**: 4
-  - **Referenced in their own module**: 11
+  - **Referenced in their own module**: 13
   - **Not classified**: 0
 
 ## Caveats
@@ -77,6 +77,7 @@ No other file imports these names, but their own module uses them.
 - `functions/src/joints/settings.ts`: `springSettings`
 - `functions/src/multibody/cable-pulley.ts`: `Wheel`
 - `functions/src/world/planar.ts`: `PlanarViewFns`
+- `functions/src/world/user-data.ts`: `UserDataKind`, `isSnapshotable`
 - `functions/src/world/validate.ts`: `ParamSchema`
 
 ## Exports not classified

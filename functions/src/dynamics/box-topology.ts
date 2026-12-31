@@ -136,16 +136,22 @@ export function editBoxConnection(
 ) {
   const graph = world.solver.box2D ?? world.solver.box3D;
   if (!graph && !old) return;
+  const active = joint.enabled !== false;
+  const wasActive = old ? old.enabled !== false : false;
+  if (graph && wasActive && !active) unlink(graph, handle);
   if (
     graph &&
-    !old &&
+    active &&
+    !wasActive &&
     !world.bodies.disabled?.has(joint.bodyA) &&
     !world.bodies.disabled?.has(joint.bodyB)
   )
     (graph.insertions ??= []).push(handle);
-  if (graph && old && !old.collideConnected && joint.collideConnected)
+  const excludes = active && !joint.collideConnected;
+  const excluded = wasActive && !old!.collideConnected;
+  if (graph && excluded && !excludes)
     (graph.rediscover ??= new Map()).set(movedEndpoint(world, joint.bodyA, joint.bodyB), true);
-  if (joint.collideConnected || (old ? !old.collideConnected : world.dims === 3)) return;
+  if (!excludes || (old ? excluded : world.dims === 3)) return;
   const { bodyA, bodyB } = joint;
   const records = world.colliders.byHandle;
   const match = (a: ColliderHandle, b: ColliderHandle) => {

@@ -50,7 +50,7 @@ The codebase is organized into the following modules:
 - **functions/joints**: 17 files
 - **functions/multibody**: 20 files
 - **functions/ros2**: 11 files
-- **functions/world**: 22 files
+- **functions/world**: 24 files
 
 ---
 
@@ -1797,17 +1797,20 @@ The codebase is organized into the following modules:
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `./collision/broadphase` | `colliderAabb` | Import |
+| `./collision/contacts` | `findContacts` | Import |
 | `./collision/pose` | `bodyPose, colliderPose, directionToWorld, pointToWorld` | Import |
 | `./collision/query-filter` | `candidates, QueryFilter` | Import |
-| `./collision/vector` | `add` | Import |
+| `./collision/vector` | `add, scale` | Import |
 | `./dynamics/sleep` | `isSleeping` | Import |
 | `./world/bodies` | `getBodyType, isBodyEnabled` | Import |
 | `./world/handles` | `activeCollider, packHandle` | Import |
 | `./world/mass-frame` | `originPose` | Import |
 
 **Exports:**
-- Interfaces: `DebugRenderBuffers`
+- Interfaces: `DebugRenderOptions`, `DebugRenderBuffers`
 - Functions: `renderLines`
+- Constants: `DebugRenderMode`
 
 ---
 
@@ -1837,9 +1840,8 @@ The codebase is organized into the following modules:
 | `./world/handles` | `packHandle, activeCollider` | Import |
 | `./world/snapshot` | `snapshot, restore` | Import |
 | `./world/step` | `step` | Import |
-| `./debug-render` | `renderLines, DebugRenderBuffers` | Import |
-| `./collision/query-filter` | `QueryFilter` | Import (type-only) |
-| `./debug-render` | `DebugRenderBuffers` | Re-export (type-only) |
+| `./debug-render` | `renderLines, DebugRenderBuffers, DebugRenderOptions` | Import |
+| `./debug-render` | `DebugRenderMode, DebugRenderBuffers, DebugRenderOptions` | Re-export |
 
 **Exports:**
 - Interfaces: `RecordedFrame`, `WorldRecording`, `DebugDrawCallbacks`
@@ -1851,7 +1853,7 @@ The codebase is organized into the following modules:
   debugRender
   ```
 
-- Re-exports: `DebugRenderBuffers`
+- Re-exports: `DebugRenderMode`, `DebugRenderBuffers`, `DebugRenderOptions`
 
 ---
 
@@ -2039,7 +2041,7 @@ The codebase is organized into the following modules:
 | File | Imports | Type |
 |------|---------|------|
 | `./collision/dynamic-tree` | `*` | Re-export |
-| `./collision/broadphase` | `colliderAabb` | Re-export |
+| `./collision/broadphase` | `colliderAabb, resetBroadphaseTree` | Re-export |
 | `./collision/contacts` | `findContacts` | Re-export |
 | `./collision/contacts` | `ContactOptions` | Re-export (type-only) |
 | `./collision/contact-simplex` | `createContactSimplexCache, getContactSimplexStats, setContactSimplexCaching, isContactSimplexCachingEnabled, ContactSimplexStats, ContactSimplexCache` | Re-export |
@@ -2051,10 +2053,11 @@ The codebase is organized into the following modules:
 | `./dynamics/persistent-loads` | `setPersistentLoad, addPersistentLoad, clearPersistentLoad, getPersistentLoad, PersistentLoad` | Re-export |
 | `./dynamics/loads` | `LoadAdder` | Re-export (type-only) |
 | `./dynamics/sleep` | `isSleeping, wakeBody` | Re-export |
+| `./world/wake` | `wakeTouching, WakeTouchingOptions` | Re-export |
 | `./world/bodies` | `addBody, bodyCount, getAngularVelocity, getBodyType, getBodyUserData, getLinearVelocity, getMass, getPosition, getRotation, hasBody, isBodyEnabled, setBodyEnabled, setBodyUserData, removeBody, setAngularVelocity, setLinearVelocity, setPosition, setRotation` | Re-export |
 | `./world/bodies` | `FieldGetter, FieldSetter` | Re-export (type-only) |
-| `./world/colliders` | `addColliders, removeColliders, setColliderEnabled, setSensor, setActiveCollisionTypes, setActiveEvents, setActiveHooks, setCollisionGroups, setSolverGroups, addCollider, colliderHandles, getBodyColliders, getCollider, getColliderUserData, setColliderUserData, removeCollider` | Re-export |
-| `./joints/joints` | `setMoverDrive, setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles, setWheelSuspension, setWheelSteeringLimits, getWheelState, setJointSpring, setMotorDrive, getJointCoordinate, getJointAxisCoordinate, getUniversalJointState, setJointCollideConnected, setJointLockedAxes, setJointAxisMotor, setJointAxisLimits, setJointMotor, setJointLimits, getJointReaction, getTransmissionState, addJoint, getBodyJoints, getJoint, getJointUserData, jointHandles, setJointUserData, removeJoint` | Re-export |
+| `./world/colliders` | `addColliders, removeColliders, setColliderEnabled, setSensor, setActiveCollisionTypes, setActiveEvents, setActiveHooks, setCollisionGroups, setSolverGroups, addCollider, colliderHandles, getBodyColliders, applyMassFromShapes, getCollider, getColliderUserData, setColliderUserData, removeCollider, MassUpdateOptions` | Re-export |
+| `./joints/joints` | `setMoverDrive, setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles, setWheelSuspension, setWheelSteeringLimits, getWheelState, setJointSpring, setMotorDrive, getJointCoordinate, getJointAxisCoordinate, getUniversalJointState, isJointEnabled, setJointEnabled, setJointCollideConnected, setJointLockedAxes, setJointAxisMotor, setJointAxisLimits, setJointMotor, setJointLimits, setJointFrames, getJointSeparation, getJointReaction, getTransmissionState, addJoint, getBodyJoints, getJoint, getJointUserData, jointHandles, setJointUserData, removeJoint, JointFrameEdit, JointSeparation` | Re-export |
 | `./joints/planetary` | `addPlanetary, removePlanetary, getPlanetaryState, PlanetaryDescriptor, PlanetaryMesh, PlanetaryMeshState, PlanetaryState` | Re-export |
 | `./joints/clutch` | `addClutch, removeClutch, setClutch, getClutchState, ClutchDescriptor, ClutchSettings, ClutchState` | Re-export |
 | `./joints/clutch-thermal` | `ClutchThermalOptions, ClutchThermalState` | Re-export (type-only) |
@@ -2085,7 +2088,7 @@ The codebase is organized into the following modules:
 | `./dynamics/solver` | `ContactMaterial, JointResponse, SolvedContact, StepHooks, StepProfile` | Re-export (type-only) |
 | `./world/mass-frame` | `getBodyMassFrame, getBodyOriginPose, getColliderPlacement, setBodyOriginPose` | Re-export |
 | `./world/colliders` | `principalCompound, PrincipalCompound` | Re-export |
-| `./world/mobility` | `getAxisLocks, setAxisLocks, setMassProperties, setBodyType, sleepBody, getGravity, setGravity, getDamping, setDamping, getGravityScale, setGravityScale, AxisLocks` | Re-export |
+| `./world/mobility` | `getAxisLocks, setAxisLocks, setMassProperties, setBodyType, sleepBody, getGravity, setGravity, getDamping, setDamping, getGravityScale, setGravityScale, getWorldSolverOptions, setWorldSolverOptions, AxisLocks` | Re-export |
 | `./world/colliders` | `setColliderShape, getColliderPose, setColliderPoses, ColliderPoseEdit, setColliderShapes, ColliderShapeEdit, setColliderMaterial, getColliderContactSkin, setColliderContactSkin, setColliderEventThresholds, setSurfaceVelocity, setMaterialRules, setDensity, getAdditionalMass, setAdditionalMass, setColliderMass` | Re-export |
 | `./collision/terrain` | `*` | Re-export |
 | `./collision/decomposition` | `*` | Re-export |
@@ -2175,30 +2178,32 @@ The codebase is organized into the following modules:
   ContactPoint, IntegratorName, JointAxis, JointAxisControl, JointAxisControls, JointAxisMotor,
   JointDescriptor, JointHandle, JointRecord, JointTypeName, NumericInput, NumericOutput, PairEvent,
   ContactForceEvent, HitEvent, PhysicsEvent, RayHit, ShapeDescriptor, SolverDefaults, SphereShape,
-  World, WorldOptions, * from ./collision/dynamic-tree, colliderAabb, findContacts, ContactOptions,
-  createContactSimplexCache, getContactSimplexStats, setContactSimplexCaching,
-  isContactSimplexCachingEnabled, ContactSimplexStats, ContactSimplexCache,
+  World, WorldOptions, * from ./collision/dynamic-tree, colliderAabb, resetBroadphaseTree,
+  findContacts, ContactOptions, createContactSimplexCache, getContactSimplexStats,
+  setContactSimplexCaching, isContactSimplexCachingEnabled, ContactSimplexStats, ContactSimplexCache,
   * from ./collision/queries, * from ./collision/shape-pair, solvePlanes, clipVector, CollisionPlane,
   SolvedPlane, PlaneSolverResult, roundedPolygon, roundedTriangle, roundedConvexHull, validateShape,
   applyForce, applyTorque, getForce, getTorque, resetForces, resetTorques, setPersistentLoad,
   addPersistentLoad, clearPersistentLoad, getPersistentLoad, PersistentLoad, LoadAdder, isSleeping,
-  wakeBody, addBody, bodyCount, getAngularVelocity, getBodyType, getBodyUserData, getLinearVelocity,
-  getMass, getPosition, getRotation, hasBody, isBodyEnabled, setBodyEnabled, setBodyUserData,
-  removeBody, setAngularVelocity, setLinearVelocity, setPosition, setRotation, FieldGetter,
-  FieldSetter, addColliders, removeColliders, setColliderEnabled, setSensor, setActiveCollisionTypes,
-  setActiveEvents, setActiveHooks, setCollisionGroups, setSolverGroups, addCollider, colliderHandles,
-  getBodyColliders, getCollider, getColliderUserData, setColliderUserData, removeCollider,
-  setMoverDrive, setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits,
-  getSphericalAngles, setWheelSuspension, setWheelSteeringLimits, getWheelState, setJointSpring,
-  setMotorDrive, getJointCoordinate, getJointAxisCoordinate, getUniversalJointState,
+  wakeBody, wakeTouching, WakeTouchingOptions, addBody, bodyCount, getAngularVelocity, getBodyType,
+  getBodyUserData, getLinearVelocity, getMass, getPosition, getRotation, hasBody, isBodyEnabled,
+  setBodyEnabled, setBodyUserData, removeBody, setAngularVelocity, setLinearVelocity, setPosition,
+  setRotation, FieldGetter, FieldSetter, addColliders, removeColliders, setColliderEnabled, setSensor,
+  setActiveCollisionTypes, setActiveEvents, setActiveHooks, setCollisionGroups, setSolverGroups,
+  addCollider, colliderHandles, getBodyColliders, applyMassFromShapes, getCollider,
+  getColliderUserData, setColliderUserData, removeCollider, MassUpdateOptions, setMoverDrive,
+  setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles,
+  setWheelSuspension, setWheelSteeringLimits, getWheelState, setJointSpring, setMotorDrive,
+  getJointCoordinate, getJointAxisCoordinate, getUniversalJointState, isJointEnabled, setJointEnabled,
   setJointCollideConnected, setJointLockedAxes, setJointAxisMotor, setJointAxisLimits, setJointMotor,
-  setJointLimits, getJointReaction, getTransmissionState, addJoint, getBodyJoints, getJoint,
-  getJointUserData, jointHandles, setJointUserData, removeJoint, addPlanetary, removePlanetary,
-  getPlanetaryState, PlanetaryDescriptor, PlanetaryMesh, PlanetaryMeshState, PlanetaryState,
-  addClutch, removeClutch, setClutch, getClutchState, ClutchDescriptor, ClutchSettings, ClutchState,
-  ClutchThermalOptions, ClutchThermalState, addShaftGearbox, setShaftGearbox, removeShaftGearbox,
-  getShaftGearboxState, ShaftGearboxDescriptor, ShaftGearSelector, ShaftGearboxState, addShaftEngine,
-  setShaftEngine, removeShaftEngine, getShaftEngineState, ShaftEngineDescriptor, ShaftEngineCommand,
+  setJointLimits, setJointFrames, getJointSeparation, getJointReaction, getTransmissionState,
+  addJoint, getBodyJoints, getJoint, getJointUserData, jointHandles, setJointUserData, removeJoint,
+  JointFrameEdit, JointSeparation, addPlanetary, removePlanetary, getPlanetaryState,
+  PlanetaryDescriptor, PlanetaryMesh, PlanetaryMeshState, PlanetaryState, addClutch, removeClutch,
+  setClutch, getClutchState, ClutchDescriptor, ClutchSettings, ClutchState, ClutchThermalOptions,
+  ClutchThermalState, addShaftGearbox, setShaftGearbox, removeShaftGearbox, getShaftGearboxState,
+  ShaftGearboxDescriptor, ShaftGearSelector, ShaftGearboxState, addShaftEngine, setShaftEngine,
+  removeShaftEngine, getShaftEngineState, ShaftEngineDescriptor, ShaftEngineCommand,
   ShaftEngineGovernor, ShaftEngineState, addTorqueConverter, removeTorqueConverter,
   getTorqueConverterState, evaluateTorqueConverter, TorqueConverterMap, TorqueConverterDescriptor,
   TorqueConverterFlow, TorqueConverterState, createWorld, drainEvents, * from ./world/observations,
@@ -2211,42 +2216,43 @@ The codebase is organized into the following modules:
   * from ./world/body-solver, ContactMaterial, JointResponse, SolvedContact, StepHooks, StepProfile,
   getBodyMassFrame, getBodyOriginPose, getColliderPlacement, setBodyOriginPose, principalCompound,
   PrincipalCompound, getAxisLocks, setAxisLocks, setMassProperties, setBodyType, sleepBody,
-  getGravity, setGravity, getDamping, setDamping, getGravityScale, setGravityScale, AxisLocks,
-  setColliderShape, getColliderPose, setColliderPoses, ColliderPoseEdit, setColliderShapes,
-  ColliderShapeEdit, setColliderMaterial, getColliderContactSkin, setColliderContactSkin,
-  setColliderEventThresholds, setSurfaceVelocity, setMaterialRules, setDensity, getAdditionalMass,
-  setAdditionalMass, setColliderMass, * from ./collision/terrain, * from ./collision/decomposition,
-  * from ./world/chains, * from ./world/voxels, * from ./diagnostics, * from ./vehicle,
-  * from ./shell-tire, setJointServo, setWheelSteering, * from ./instruments, enuToGeodetic,
-  geodeticToEnu, readGnss, readMagnetometer, GnssReference, GnssSample, MagnetometerSample,
-  * from ./geomagnetic, * from ./acquisition, * from ./urdf, createQueryIndex, QueryIndex,
-  * from ./multibody, SphericalDrive, SphericalLimits, SteeringDrive, JointSpring, MotorDrive,
-  solveIslandJob, IslandJob, IslandResult, * from ./world/parallel, * from ./soil, * from ./tracks,
-  * from ./hydraulics, * from ./hydraulic-step, pac02NormalForce, pac89NormalForce, tmeasyNormalForce,
-  tmsimpleNormalForce, TMeasyCurve, TMeasyModel, TMsimpleCurve, TMsimpleModel, loadFialaTireJson,
-  chronoFialaNormalForce, ChronoFialaModel, loadPac02Tir, Pac02TirOptions, pac02RelaxationLengths,
-  Pac02Model, Pac02Coefficient, Pac89Model, estimateTMsimpleTire, TMsimpleEstimateOptions,
-  sampleTireSinglePoint, TireSinglePointContact, sampleTireFourPoint, TireFourPointContact,
-  TireFourPointOptions, TireFourPointSample, sampleTireEnvelope, sampleTireTread, TireTreadOptions,
-  TireTreadSample, TireEnvelopeContact, TireEnvelopeOptions, evaluateTire, stepPac02Tire,
-  stepPac89Tire, stepTMeasyTire, stepTMsimpleTire, TireModel, TireInput, TireForces,
-  * from ./continuum/webgpu, setContactRecycleDistance, getContactRecycleDistance,
-  setBodyContactRecycling, isBodyContactRecyclingEnabled, BoxGeometryEdit, BoxSurface, BoxMixCallback,
-  BoxMaterialEdit, inspectBoxRecording, replayBoxCommands, BoxContinuousImpact, BoxContactImpulse,
-  BoxReplayOptions, BoxProxy, BoxProxyState, boxContactFilter, boxQueryFilter, BoxShapeFilter,
-  BoxQueryFilter, BoxFilterShape, BoxCustomFilter, BoxHitEvent, BoxContactEvent, BoxContactState,
-  BoxSubscriptions, BoxIslandState, BoxBodyEvent, BoxSleepEvent, BoxShapeSlots, BoxSensorEvent,
-  BoxSensorState, BoxSweepState, BoxWorldSettings, box2DContactHooks, box2DJointEvents,
-  box3DJointEvents, Box3DJointEvent, Box3DJointThreshold, Box2DContactOptions, Box2DJointEvent,
-  Box2DJointThreshold, box3DContactHooks, Box3DContactOptions, ContactResponse, NscContactOptions,
-  NscJointOptions, BoxQuery, boxSceneQueries, createBoxQueryIndex, firstBoxHits, BoxSceneQueries,
-  BoxQueryIndex, BoxQueryBindings, BoxHitIdentity, BoxOverlapHit, BoxRayHit, BoxShapeHit,
-  BoxSceneOptions, BoxRayOptions, BoxCastOptions, BoxBodyQueries, BoxBodyHit, BoxBodyPlane,
-  BoxBodyTransform, BoxBodyOptions, BoxBodyCastOptions, BoxBodyMoverOptions, BoxShapeProxy,
-  BoxQueryShape, BoxQueryTag, getBoxBodyPose, BoxBodyFrame, BoxJointState, BoxJointSettings,
-  decodeBoxSnapshot, replayBoxRecording, * from ./ros2/messages, * from ./ros2/chrono,
-  * from ./ros2/rover, * from ./ros2/rover-drive, * from ./ros2/mcap, * from ./ros2/bridge,
-  * from ./ros2/lifecycle, * from ./ros2/velocity, * from ./pid, * from ./fmi
+  getGravity, setGravity, getDamping, setDamping, getGravityScale, setGravityScale,
+  getWorldSolverOptions, setWorldSolverOptions, AxisLocks, setColliderShape, getColliderPose,
+  setColliderPoses, ColliderPoseEdit, setColliderShapes, ColliderShapeEdit, setColliderMaterial,
+  getColliderContactSkin, setColliderContactSkin, setColliderEventThresholds, setSurfaceVelocity,
+  setMaterialRules, setDensity, getAdditionalMass, setAdditionalMass, setColliderMass,
+  * from ./collision/terrain, * from ./collision/decomposition, * from ./world/chains,
+  * from ./world/voxels, * from ./diagnostics, * from ./vehicle, * from ./shell-tire, setJointServo,
+  setWheelSteering, * from ./instruments, enuToGeodetic, geodeticToEnu, readGnss, readMagnetometer,
+  GnssReference, GnssSample, MagnetometerSample, * from ./geomagnetic, * from ./acquisition,
+  * from ./urdf, createQueryIndex, QueryIndex, * from ./multibody, SphericalDrive, SphericalLimits,
+  SteeringDrive, JointSpring, MotorDrive, solveIslandJob, IslandJob, IslandResult,
+  * from ./world/parallel, * from ./soil, * from ./tracks, * from ./hydraulics,
+  * from ./hydraulic-step, pac02NormalForce, pac89NormalForce, tmeasyNormalForce, tmsimpleNormalForce,
+  TMeasyCurve, TMeasyModel, TMsimpleCurve, TMsimpleModel, loadFialaTireJson, chronoFialaNormalForce,
+  ChronoFialaModel, loadPac02Tir, Pac02TirOptions, pac02RelaxationLengths, Pac02Model,
+  Pac02Coefficient, Pac89Model, estimateTMsimpleTire, TMsimpleEstimateOptions, sampleTireSinglePoint,
+  TireSinglePointContact, sampleTireFourPoint, TireFourPointContact, TireFourPointOptions,
+  TireFourPointSample, sampleTireEnvelope, sampleTireTread, TireTreadOptions, TireTreadSample,
+  TireEnvelopeContact, TireEnvelopeOptions, evaluateTire, stepPac02Tire, stepPac89Tire,
+  stepTMeasyTire, stepTMsimpleTire, TireModel, TireInput, TireForces, * from ./continuum/webgpu,
+  setContactRecycleDistance, getContactRecycleDistance, setBodyContactRecycling,
+  isBodyContactRecyclingEnabled, BoxGeometryEdit, BoxSurface, BoxMixCallback, BoxMaterialEdit,
+  inspectBoxRecording, replayBoxCommands, BoxContinuousImpact, BoxContactImpulse, BoxReplayOptions,
+  BoxProxy, BoxProxyState, boxContactFilter, boxQueryFilter, BoxShapeFilter, BoxQueryFilter,
+  BoxFilterShape, BoxCustomFilter, BoxHitEvent, BoxContactEvent, BoxContactState, BoxSubscriptions,
+  BoxIslandState, BoxBodyEvent, BoxSleepEvent, BoxShapeSlots, BoxSensorEvent, BoxSensorState,
+  BoxSweepState, BoxWorldSettings, box2DContactHooks, box2DJointEvents, box3DJointEvents,
+  Box3DJointEvent, Box3DJointThreshold, Box2DContactOptions, Box2DJointEvent, Box2DJointThreshold,
+  box3DContactHooks, Box3DContactOptions, ContactResponse, NscContactOptions, NscJointOptions,
+  BoxQuery, boxSceneQueries, createBoxQueryIndex, firstBoxHits, BoxSceneQueries, BoxQueryIndex,
+  BoxQueryBindings, BoxHitIdentity, BoxOverlapHit, BoxRayHit, BoxShapeHit, BoxSceneOptions,
+  BoxRayOptions, BoxCastOptions, BoxBodyQueries, BoxBodyHit, BoxBodyPlane, BoxBodyTransform,
+  BoxBodyOptions, BoxBodyCastOptions, BoxBodyMoverOptions, BoxShapeProxy, BoxQueryShape, BoxQueryTag,
+  getBoxBodyPose, BoxBodyFrame, BoxJointState, BoxJointSettings, decodeBoxSnapshot,
+  replayBoxRecording, * from ./ros2/messages, * from ./ros2/chrono, * from ./ros2/rover,
+  * from ./ros2/rover-drive, * from ./ros2/mcap, * from ./ros2/bridge, * from ./ros2/lifecycle,
+  * from ./ros2/velocity, * from ./pid, * from ./fmi
   ```
 
 
@@ -4759,7 +4765,7 @@ The codebase is organized into the following modules:
 | `./half-space` | `halfSpaceBounds, isHalfSpace, planeAt, sharedSpace, touchesPlane` | Import |
 | `./shape-kernels` | `kernelOf` | Import |
 | `./narrowphase` | `proximity, manifoldPoints` | Import |
-| `./pose` | `colliderPose, directionToLocal, directionToWorld, makePose` | Import |
+| `./pose` | `bodyPose, colliderPose, composeColliderPose, directionToLocal, directionToWorld, makePose` | Import |
 | `./proxy` | `pointProxy, shapeProxy, Proxy` | Import |
 | `../world/colliders` | `copyShape, requireWorldShape` | Import |
 | `./shapes` | `validateShape` | Import |
@@ -4781,17 +4787,18 @@ The codebase is organized into the following modules:
 - Interfaces:
 
   ```text
-  RayOptions, SceneRayHit, RayCastHit, CastVisit, OverlapVisit, MoverOptions, MoverPlane,
-  PointProjection, ProjectionOptions, FeatureProjection, ShapeHit, ShapeCastHit, CastOptions
+  RayOptions, SceneRayHit, RayCastHit, CastVisit, OverlapVisit, BodyOverlapOptions, MoverOptions,
+  MoverPlane, PointProjection, ProjectionOptions, FeatureProjection, ShapeHit, ShapeCastHit,
+  CastOptions, MoverCastOptions, MoverCastResult
   ```
 
 - Types: `OverlapVisitor`
 - Functions:
 
   ```text
-  raycast, raycastAll, visitRayHits, overlap, visitOverlaps, characterContacts,
+  raycast, raycastAll, visitRayHits, overlap, visitOverlaps, overlapBody, characterContacts,
   characterContactPatches, collideMover, pointQuery, visitPointHits, queryAabb, visitAabb,
-  projectPointAndGetFeature, projectPoint, shapeCast, shapeCastAll, visitShapeHits
+  projectPointAndGetFeature, projectPoint, castMover, shapeCast, shapeCastAll, visitShapeHits
   ```
 
 - Re-exports: `SurfaceRayOptions`, `SurfaceRayHit`, `ShapeFeature`, `SurfaceProjection`, `QueryFilter`
@@ -4830,11 +4837,12 @@ The codebase is organized into the following modules:
 |------|---------|------|
 | `../world/handles` | `activeCollider` | Import |
 | `../world/colliders` | `copyShape, requireWorldShape` | Import |
-| `../world/planar` | `readWorldRotation, readWorldVector` | Import |
+| `../world/planar` | `PLANAR_VIEWS, readWorldRotation, readWorldVector` | Import |
 | `./broadphase` | `aabbOverlap, colliderAabb, poseAabb` | Import |
-| `./pose` | `makePose` | Import |
+| `./pose` | `bodyPose, composeColliderPose, makePose` | Import |
 | `./rigid-sweep` | `castMotion` | Import |
 | `./half-space` | `halfSpaceBounds, isHalfSpace` | Import |
+| `./planes` | `moverSlop` | Import |
 | `./shape-kernels` | `kernelOf` | Import |
 | `./shapes` | `validateShape` | Import |
 | `./local-ray` | `normalizeRay` | Import |
@@ -9892,7 +9900,7 @@ The codebase is organized into the following modules:
 | File | Imports | Type |
 |------|---------|------|
 | `../world/events` | `emit` | Import |
-| `../world/handles` | `packHandle, requireSlot, disabledSlot` | Import |
+| `../world/handles` | `packHandle, requireSlot, slotOf, disabledSlot` | Import |
 | `../collision/vector` | `length` | Import |
 
 **Exports:**
@@ -10420,46 +10428,48 @@ The codebase is organized into the following modules:
 **External Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionMultiply` |
+| `@danielsimonjr/mathts-functions` | `quaternionConjugate, quaternionMultiply, quaternionNormalize, quaternionRotate` |
 
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `JOINT_TYPES, BodyHandle, JointAxis, JointAxisMotor, JointDescriptor, JointHandle, JointRecord, JointTypeRecord, NumericInput, World` |
+| `@danielsimonjr/physjs-core` | `JOINT_TYPES, JointAxesMask, BodyHandle, JointAxis, JointAxisMotor, JointDescriptor, JointHandle, JointRecord, JointTypeRecord, NumericInput, World` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
 | `../collision/pose` | `bodyPose, directionToLocal, pointToLocal, pointToWorld, directionToWorld` | Import |
-| `../collision/vector` | `add, cross, dot, length, sub, unit` | Import |
+| `../collision/vector` | `add, cross, dot, length, scale, sub, unit` | Import |
 | `../dynamics/box-topology` | `editBoxConnection, removeBoxConnection` | Import |
 | `../world/storage` | `readColumn` | Import |
-| `./settings` | `param, stops, motor, servo, drives, angularLimits, frequency, sphericalDrive, sphericalLimits, steeringDrive, moverDrive, specialControls, vectorDrive, checkedSpringSettings, JointSpring, MotorDrive, SphericalDrive, SphericalLimits, SteeringDrive` | Import |
+| `./settings` | `param, stops, motor, servo, drives, angularLimits, frequency, sphericalDrive, sphericalLimits, steeringDrive, moverDrive, specialControls, vectorDrive, checkedSpringModel, checkedSpringJointSettings, checkedSpringSettings, JointSpring, MotorDrive, SphericalDrive, SphericalLimits, SteeringDrive` | Import |
 | `./shaft-gearbox` | `removeShaftGearbox` | Import |
 | `./shaft-engine` | `removeShaftEngine` | Import |
 | `./torque-converter` | `removeTorqueConverter` | Import |
 | `./clutch` | `removeClutch` | Import |
 | `./planetary` | `removePlanetary` | Import |
 | `./transmission` | `transmissionGeometry` | Import |
-| `./coordinates` | `sphereCoordinates, wheelCoordinates, hingeAngle` | Import |
+| `./coordinates` | `sphereCoordinates, wheelCoordinates, hingeAngle, rotationError` | Import |
 | `./axes` | `angularAxes, axisGeometry, checkedControls, checkedMask, checkAxis, secondary` | Import |
 | `../dynamics/sleep` | `wakeSlot` | Import |
 | `../world/handles` | `requireSlot` | Import |
-| `../world/planar` | `readWorldVector` | Import |
+| `../world/user-data` | `deleteUserData, getUserData, setUserData` | Import |
+| `../world/planar` | `readWorldRotation, readWorldVector` | Import |
 | `../world/validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
 
 **Exports:**
+- Interfaces: `JointFrameEdit`, `JointSeparation`
 - Functions:
 
   ```text
   addJoint, jointHandles, getBodyJoints, getJointUserData, setJointUserData, buildJointRecord,
-  unlinkJoint, removeJoint, getJoint, updateHingeAngles, replaceJoint, setJointCollideConnected,
-  setJointLockedAxes, setJointAxisMotor, setJointAxisLimits, getUniversalJointState,
-  getJointAxisCoordinate, setJointMotor, setJointServo, setJointSpring, setMotorDrive,
-  getTransmissionState, getJointCoordinate, setMoverDrive, setPogoSpring, getPogoState,
-  setSphericalDrive, setSphericalLimits, getSphericalAngles, setWheelSuspension, setWheelSteering,
-  setWheelSteeringLimits, getWheelState, setJointLimits, getJointReaction, removeBodyJoints,
-  jointExcludes
+  unlinkJoint, removeJoint, getJoint, updateHingeAngles, replaceJoint, isJointEnabled,
+  setJointEnabled, setJointCollideConnected, setJointLockedAxes, setJointAxisMotor,
+  setJointAxisLimits, getUniversalJointState, getJointAxisCoordinate, setJointMotor, setJointServo,
+  setJointSpring, setMotorDrive, getTransmissionState, getJointCoordinate, setMoverDrive,
+  setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles,
+  setWheelSuspension, setWheelSteering, setWheelSteeringLimits, getWheelState, setJointFrames,
+  getJointSeparation, setJointLimits, getJointReaction, removeBodyJoints, jointExcludes
   ```
 
 
@@ -10617,7 +10627,8 @@ The codebase is organized into the following modules:
 
   ```text
   param, stops, motor, servo, vectorDrive, drives, angularLimits, frequency, sphericalDrive,
-  sphericalLimits, steeringDrive, moverDrive, springSettings, checkedSpringSettings, specialControls
+  sphericalLimits, steeringDrive, moverDrive, checkedSpringModel, springSettings,
+  checkedSpringJointSettings, checkedSpringSettings, specialControls
   ```
 
 
@@ -11608,6 +11619,7 @@ The codebase is organized into the following modules:
 | `./voxels` | `detachVoxelNeighbors` | Import |
 | `./colliders` | `refreshBodyCollisions, removeBodyColliders` | Import |
 | `./handles` | `packHandle, requireSlot, slotOf` | Import |
+| `./user-data` | `deleteUserData, getUserData, setUserData` | Import |
 | `./storage` | `FIELD_NAMES, allocateSlot, readColumn, releaseSlot, writeColumn` | Import |
 | `./planar` | `isPlanar, PLANAR_VIEWS, readWorldValue` | Import |
 | `./validate` | `rejectUnknownKeys, requireRecord` | Import |
@@ -11668,6 +11680,7 @@ The codebase is organized into the following modules:
 | `../dynamics/box-planar` | `BoxDriveData` | Import (type-only) |
 | `../box-inertia` | `currentBoxInertia` | Import |
 | `../dynamics/sleep` | `updateSleep` | Import |
+| `../joints/rows` | `jointLinks` | Import |
 | `../dynamics/solver` | `normalizedRotation, cachedConstraintInertia, retainedContactAnchor, retainedContactPatch, ContactMaterial, SolverBatch, StepHooks, SolvedContact, StepProfile` | Import |
 | `./handles` | `requireSlot` | Import |
 | `./island-step` | `targetsAt` | Import |
@@ -11766,13 +11779,14 @@ The codebase is organized into the following modules:
 | `./mass-frame` | `authoredPlacement, inMassFrame, stageMassFrame, originPose` | Import |
 | `./bodies` | `refreshDerived, writeMassProperties` | Import |
 | `./handles` | `requireSlot` | Import |
+| `./user-data` | `deleteUserData, getUserData, setUserData` | Import |
 | `./validate` | `readParam, readValue, rejectUnknownKeys, requireRecord` | Import |
 | `./planar` | `PLANAR_VIEWS, readWorldRotation, readWorldVector` | Import |
 | `../dynamics/sleep` | `wakeBody` | Import |
 | `../collision/vector` | `length, add, sub` | Import |
 
 **Exports:**
-- Interfaces: `PrincipalCompound`, `ColliderPoseEdit`
+- Interfaces: `PrincipalCompound`, `MassUpdateOptions`, `ColliderPoseEdit`
 - Types: `ColliderShapeEdit`
 - Functions:
 
@@ -11782,10 +11796,10 @@ The codebase is organized into the following modules:
   removeCollider, getColliderContactSkin, setColliderContactSkin, setColliderEnabled, setSensor,
   setActiveCollisionTypes, setActiveHooks, setActiveEvents, setCollisionGroups, setSolverGroups,
   getCollider, removeBodyColliders, requireWorldShape, setAdditionalMass, getAdditionalMass,
-  recomputeMass, setMaterialRules, setSurfaceVelocity, setColliderMaterial, readMaterial, setDensity,
-  setColliderMass, setColliderShapes, reframeBoxColliders, clearBodyImpulses, clearContactImpulses,
-  refreshBodyCollisions, getColliderPose, setColliderPoses, setColliderShape, commitChainSegments,
-  validateVoxelTemplate, commitVoxelBoxes
+  recomputeMass, applyMassFromShapes, setMaterialRules, setSurfaceVelocity, setColliderMaterial,
+  readMaterial, setDensity, setColliderMass, setColliderShapes, reframeBoxColliders,
+  clearBodyImpulses, clearContactImpulses, refreshBodyCollisions, getColliderPose, setColliderPoses,
+  setColliderShape, commitChainSegments, validateVoxelTemplate, commitVoxelBoxes
   ```
 
 
@@ -11830,6 +11844,7 @@ The codebase is organized into the following modules:
 | `./handles` | `requireSlot, activeCollider` | Import |
 | `./step` | `step` | Import |
 | `./snapshot` | `restore, snapshot` | Import |
+| `./user-data` | `captureLiveUserData, reattachLiveUserData` | Import |
 
 **Exports:**
 - Interfaces: `ContinuousImpact`, `ContinuousOptions`
@@ -11858,7 +11873,7 @@ The codebase is organized into the following modules:
 | `./validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
 
 **Exports:**
-- Functions: `createWorld`
+- Functions: `resolveSolverOptions`, `createWorld`
 
 ---
 
@@ -11952,16 +11967,18 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/world/mobility.ts` - mobility module
+### `functions/src/world/mobility.ts` - Update world-level solver, threshold and sleep settings atomically at runtime.
 
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `BODY_TYPES, BODY_FIELDS, BodyHandle, BodyTypeName, NumericInput, World` |
+| `@danielsimonjr/physjs-core` | `BODY_TYPES, BODY_FIELDS, SOLVER_DEFAULTS, BodyHandle, BodyTypeName, NumericInput, SolverState, World, WorldOptions` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
+| `../collision/broadphase` | `resetBroadphaseTree` | Import |
+| `./create-world` | `resolveSolverOptions` | Import |
 | `./events` | `emit` | Import |
 | `./bodies` | `getBodyType, refreshDerived, writeMassProperties` | Import |
 | `./colliders` | `clearBodyImpulses, recomputeMass` | Import |
@@ -11977,7 +11994,7 @@ The codebase is organized into the following modules:
   ```text
   setAxisLocks, installAxisLocks, getAxisLocks, constrainVelocity, projectLockedVelocity, getGravity,
   setGravity, sleepBody, setBodyType, setMassProperties, getDamping, setDamping, getGravityScale,
-  setGravityScale, locksAt
+  setGravityScale, getWorldSolverOptions, setWorldSolverOptions, locksAt
   ```
 
 
@@ -12004,8 +12021,8 @@ The codebase is organized into the following modules:
 | `./step` | `step` | Import |
 
 **Exports:**
-- Interfaces: `BodyMoveEvent`, `RigidStepReport`, `ActiveContact`
-- Functions: `stepWithReports`, `getBodyContacts`, `getColliderContacts`, `getSensorOverlaps`, `querySensorOverlaps`
+- Interfaces: `BodyMoveEvent`, `RigidStepReport`, `ActiveContact`, `BodySensorOverlap`
+- Functions: `stepWithReports`, `getBodyContacts`, `getColliderContacts`, `getSensorOverlaps`, `getBodySensorOverlaps`, `querySensorOverlaps`
 
 ---
 
@@ -12071,6 +12088,7 @@ The codebase is organized into the following modules:
 | File | Imports | Type |
 |------|---------|------|
 | `../collision/roller-patch` | `validateRollerPatches` | Import |
+| `./user-data` | `restoreUserData, snapshotUserData, WorldUserData` | Import |
 
 **Exports:**
 - Functions: `snapshot`, `restore`, `checksum`, `encodeEnvelope`, `decodeEnvelope`
@@ -12170,6 +12188,20 @@ The codebase is organized into the following modules:
 
 ---
 
+### `functions/src/world/user-data.ts` - Host-side opaque metadata storage (`userData`) for bodies, colliders and joints.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BodyHandle, ColliderHandle, JointHandle, World` |
+
+**Exports:**
+- Interfaces: `WorldUserData`
+- Types: `UserDataKind`
+- Functions: `getUserData`, `setUserData`, `deleteUserData`, `isSnapshotable`, `snapshotUserData`, `restoreUserData`, `captureLiveUserData`, `reattachLiveUserData`
+
+---
+
 ### `functions/src/world/validate.ts` - Input checks shared by every PhysJS entry point. Schemas come from the core
 
 **Workspace Dependencies:**
@@ -12214,6 +12246,28 @@ The codebase is organized into the following modules:
 
 ---
 
+### `functions/src/world/wake.ts` - Waking connected bodies across touching contacts and joints.
+
+**Workspace Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/physjs-core` | `BODY_TYPES, SOLVER_DEFAULTS, BodyHandle, ContactManifold, World` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `../collision/contacts` | `findContacts` | Import |
+| `../dynamics/sleep` | `isSleeping, wakeBody` | Import |
+| `../joints/rows` | `jointLinks` | Import |
+| `./handles` | `disabledSlot, requireSlot, slotOf` | Import |
+| `./validate` | `rejectUnknownKeys, requireRecord` | Import |
+
+**Exports:**
+- Interfaces: `WakeTouchingOptions`
+- Functions: `wakeTouching`
+
+---
+
 <a id="dependency-matrix"></a>
 ## Dependency Matrix
 
@@ -12224,43 +12278,43 @@ The codebase is organized into the following modules:
 | `functions/src/collision/vector` | 0 files | 229 files |
 | `functions/src/continuum/common` | 1 file | 185 files |
 | `functions/src/collision/pose` | 3 files | 118 files |
-| `functions/src/world/bodies` | 11 files | 107 files |
-| `functions/src/world/validate` | 0 files | 117 files |
-| `functions/src/index` | 109 files | 0 files |
-| `functions/src/world/handles` | 0 files | 81 files |
+| `functions/src/world/bodies` | 12 files | 107 files |
+| `functions/src/world/validate` | 0 files | 118 files |
+| `functions/src/index` | 110 files | 0 files |
+| `functions/src/world/handles` | 0 files | 82 files |
 | `functions/src/dynamics/solver` | 17 files | 52 files |
-| `functions/src/joints/joints` | 17 files | 44 files |
+| `functions/src/joints/joints` | 18 files | 44 files |
 | `functions/src/continuum/nonlinear` | 4 files | 56 files |
 | `functions/src/continuum/index` | 55 files | 1 file |
 | `functions/src/vehicle` | 40 files | 15 files |
 | `functions/src/continuum/soft-body` | 19 files | 33 files |
 | `functions/src/scenario` | 37 files | 15 files |
-| `functions/src/world/colliders` | 24 files | 27 files |
+| `functions/src/world/colliders` | 25 files | 27 files |
 | `functions/src/dynamics/actions` | 10 files | 39 files |
 | `functions/src/box-recording` | 40 files | 6 files |
-| `functions/src/collision/contacts` | 19 files | 24 files |
+| `functions/src/collision/contacts` | 19 files | 26 files |
 | `functions/src/continuum/spatial-linear` | 4 files | 38 files |
 | `functions/src/world/step` | 23 files | 19 files |
 | `functions/src/collision/queries` | 24 files | 16 files |
 | `functions/src/continuum/spatial-beam` | 28 files | 11 files |
 | `functions/src/world/planar` | 2 files | 36 files |
-| `functions/src/dynamics/sleep` | 3 files | 33 files |
-| `functions/src/collision/broadphase` | 10 files | 25 files |
+| `functions/src/collision/broadphase` | 10 files | 27 files |
+| `functions/src/dynamics/sleep` | 3 files | 34 files |
 | `functions/src/continuum/solid` | 14 files | 18 files |
 | `functions/src/multibody/model` | 10 files | 22 files |
 | `functions/src/continuum/soft-step` | 28 files | 3 files |
 | `functions/src/continuum/structure` | 8 files | 22 files |
 | `functions/src/box-snapshot` | 26 files | 3 files |
 | `functions/src/continuum/ancf-cable` | 17 files | 12 files |
-| `functions/src/world/continuous` | 24 files | 4 files |
+| `functions/src/world/continuous` | 25 files | 4 files |
 | `functions/src/articulated-track` | 19 files | 8 files |
 | `functions/src/box-contact-events` | 15 files | 12 files |
 | `functions/src/continuum/soft-surface` | 19 files | 8 files |
+| `functions/src/joints/rows` | 22 files | 5 files |
 | `functions/src/multibody/scene` | 20 files | 7 files |
+| `functions/src/world/mobility` | 9 files | 18 files |
 | `functions/src/collision/proxy` | 4 files | 22 files |
 | `functions/src/continuum/soft-cluster` | 13 files | 13 files |
-| `functions/src/box-mass` | 12 files | 13 files |
-| `functions/src/collision/rigid-sweep` | 15 files | 10 files |
 
 ---
 
@@ -12480,7 +12534,7 @@ graph TD
         N122[create-world]
         N123[events]
         N124[handles]
-        N125[...12 more]
+        N125[...14 more]
     end
 
     N7 --> N11
@@ -12567,17 +12621,17 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1184 |
+| Total Source Files | 1194 |
 | Subsystems | 13 |
-| Total Lines of Code | 283489 |
-| Total Exports | 4735 |
-| Total Re-exports | 1230 |
+| Total Lines of Code | 286671 |
+| Total Exports | 4784 |
+| Total Re-exports | 1245 |
 | Total Classes | 33 |
-| Total Interfaces | 1022 |
-| Total Functions | 2139 |
-| Total Type Guards | 16 |
+| Total Interfaces | 1032 |
+| Total Functions | 2161 |
+| Total Type Guards | 18 |
 | Total Enums | 0 |
-| Type-only Imports | 795 |
+| Type-only Imports | 794 |
 | Runtime Cyclic Components | 4 |
 | Type-only Cyclic Components | 21 |
 | Files in Runtime Cycles | 45 |

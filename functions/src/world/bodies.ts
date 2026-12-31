@@ -26,6 +26,7 @@ import { removeBodyJoints } from '../joints/joints';
 import { detachVoxelNeighbors } from './voxels';
 import { refreshBodyCollisions, removeBodyColliders } from './colliders';
 import { packHandle, requireSlot, slotOf } from './handles';
+import { deleteUserData, getUserData, setUserData } from './user-data';
 import { FIELD_NAMES, allocateSlot, readColumn, releaseSlot, writeColumn } from './storage';
 import { isPlanar, PLANAR_VIEWS, readWorldValue } from './planar';
 import { rejectUnknownKeys, requireRecord } from './validate';
@@ -154,25 +155,20 @@ export function addBody(world: World, descriptor: BodyDescriptor): BodyHandle {
   if (descriptor.massFrame === 'automatic')
     (store.massFrames ??= new Map()).set(h, { position: [0, 0, 0], rotation: [1, 0, 0, 0] });
   if (descriptor.enabled === false) (store.disabled ??= new Map()).set(h, true);
-  if (descriptor.userData !== undefined) (store.userData ??= new Map()).set(h, descriptor.userData);
+  if (descriptor.userData !== undefined) setUserData(world, 'bodies', h, descriptor.userData);
   return h;
 }
 
 /** Read the application metadata associated with a live body, or `undefined`. */
 export function getBodyUserData(world: World, body: BodyHandle): unknown {
   requireSlot(world.bodies, body);
-  return world.bodies.userData?.get(body);
+  return getUserData(world, 'bodies', body);
 }
 
 /** Set or clear (`undefined`) the application metadata associated with a live body. */
 export function setBodyUserData(world: World, body: BodyHandle, value: unknown): void {
   requireSlot(world.bodies, body);
-  if (value === undefined) {
-    const map = world.bodies.userData;
-    if (map?.delete(body) && !map.size) delete world.bodies.userData;
-    return;
-  }
-  (world.bodies.userData ??= new Map()).set(body, value);
+  setUserData(world, 'bodies', body, value);
 }
 
 function forgetDisabled(world: World, h: BodyHandle) {
@@ -239,8 +235,7 @@ export function removeBody(world: World, handle: BodyHandle): void {
   if (extra?.delete(handle) && !extra.size) delete world.bodies.additionalMass;
   const loads = world.bodies.persistentLoads;
   if (loads?.delete(handle) && !loads.size) delete world.bodies.persistentLoads;
-  const userData = world.bodies.userData;
-  if (userData?.delete(handle) && !userData.size) delete world.bodies.userData;
+  deleteUserData(world, 'bodies', handle);
   world.solver.freshContacts?.delete(handle);
   world.solver.bodyOptions?.delete(handle);
   removeBodyColliders(world, handle);

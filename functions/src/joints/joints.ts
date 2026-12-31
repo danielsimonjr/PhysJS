@@ -5,9 +5,15 @@
  * body's frame, with the bodies' relative rotation as the reference.
  */
 
-import { quaternionConjugate, quaternionMultiply } from '@danielsimonjr/mathts-functions';
+import {
+  quaternionConjugate,
+  quaternionMultiply,
+  quaternionNormalize,
+  quaternionRotate,
+} from '@danielsimonjr/mathts-functions';
 import {
   JOINT_TYPES,
+  JointAxesMask,
   type BodyHandle,
   type JointAxis,
   type JointAxisMotor,
@@ -25,7 +31,7 @@ import {
   pointToWorld,
   directionToWorld,
 } from '../collision/pose';
-import { add, cross, dot, length, sub, unit } from '../collision/vector';
+import { add, cross, dot, length, scale, sub, unit } from '../collision/vector';
 import { editBoxConnection, removeBoxConnection } from '../dynamics/box-topology';
 import { readColumn } from '../world/storage';
 import {
@@ -42,6 +48,8 @@ import {
   moverDrive,
   specialControls,
   vectorDrive,
+  checkedSpringModel,
+  checkedSpringJointSettings,
   checkedSpringSettings,
   type JointSpring,
   type MotorDrive,
@@ -55,7 +63,7 @@ import { removeTorqueConverter } from './torque-converter';
 import { removeClutch } from './clutch';
 import { removePlanetary } from './planetary';
 import { transmissionGeometry } from './transmission';
-import { sphereCoordinates, wheelCoordinates, hingeAngle } from './coordinates';
+import { sphereCoordinates, wheelCoordinates, hingeAngle, rotationError } from './coordinates';
 import {
   angularAxes,
   axisGeometry,
@@ -66,7 +74,8 @@ import {
 } from './axes';
 import { wakeSlot } from '../dynamics/sleep';
 import { requireSlot } from '../world/handles';
-import { readWorldVector } from '../world/planar';
+import { deleteUserData, getUserData, setUserData } from '../world/user-data';
+import { readWorldRotation, readWorldVector } from '../world/planar';
 import { readValue, rejectUnknownKeys, requireRecord } from '../world/validate';
 
 const SHARED_KEYS = [
@@ -76,6 +85,7 @@ const SHARED_KEYS = [
   'anchorA',
   'anchorB',
   'collideConnected',
+  'enabled',
   'breakForce',
   'breakTorque',
   'userData',
@@ -88,6 +98,7 @@ const BY_NAME = new Map<string, { row: JointTypeRecord; keys: ReadonlySet<string
       keys: new Set([
         ...SHARED_KEYS,
         ...Object.keys(row.params),
+        ...(row.linear === 'spring' ? ['springModel'] : []),
         ...(row.axisControls ? ['axisControls', 'continuousAxis'] : []),
         ...(row.drive === 'angular' ? ['continuousAngle'] : []),
       ]),
@@ -124,8 +135,7 @@ export function addJoint(world: World, descriptor: JointDescriptor): JointHandle
   const record = buildJointRecord(world, descriptor);
   const handle = world.joints.next++ as JointHandle;
   replaceJoint(world, handle, record);
-  if (descriptor.userData !== undefined)
-    (world.joints.userData ??= new Map()).set(handle, descriptor.userData);
+  if (descriptor.userData !== undefined) setUserData(world, 'joints', handle, descriptor.userData);
   return handle;
 }
 
@@ -147,18 +157,13 @@ export function getBodyJoints(world: World, body: BodyHandle): JointHandle[] {
 /** Read the application metadata associated with a live joint, or `undefined`. */
 export function getJointUserData(world: World, handle: JointHandle): unknown {
   liveJoint(world, handle);
-  return world.joints.userData?.get(handle);
+  return getUserData(world, 'joints', handle);
 }
 
 /** Set or clear (`undefined`) the application metadata associated with a live joint. */
 export function setJointUserData(world: World, handle: JointHandle, value: unknown): void {
   liveJoint(world, handle);
-  if (value === undefined) {
-    const map = world.joints.userData;
-    if (map?.delete(handle) && !map.size) delete world.joints.userData;
-    return;
-  }
-  (world.joints.userData ??= new Map()).set(handle, value);
+  setUserData(world, 'joints', handle, value);
 }
 
 /** Validate the descriptor without creating a new handle or waking either body. */
@@ -187,6 +192,12 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
   if (typeof collideConnected !== 'boolean') {
     throw new TypeError('collideConnected must be a boolean');
   }
+  const enabled = descriptor.enabled ?? true;
+  if (typeof enabled !== 'boolean') {
+    throw new TypeError('enabled must be a boolean');
+  }
+  const springModel =
+    row.linear === 'spring' ? checkedSpringModel(descriptor.springModel) : undefined;
   if (descriptor.continuousAngle !== undefined && typeof descriptor.continuousAngle !== 'boolean')
     throw new TypeError('continuousAngle must be a boolean');
   const { continuousAxis } = descriptor;
@@ -258,6 +269,8 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
     localAxisB: axisB ? triple(directionToLocal(poseB, axisB)) : [0, 0, 0],
     reference: [reference[0]!, reference[1]!, reference[2]!, reference[3]!],
     collideConnected,
+    ...(!enabled && { enabled: false }),
+    ...(springModel && springModel !== 'explicit' && { springModel }),
     stiffness: param(row, descriptor, 'stiffness')?.[0] ?? 0,
     damping: param(row, descriptor, 'damping')?.[0] ?? 0,
     restLength:
@@ -349,8 +362,7 @@ export function unlinkJoint(world: World, handle: JointHandle) {
     throw new RangeError(`joint handle ${handle} is not live in this world`);
   removeBoxConnection(world, handle, record);
   world.joints.byHandle.delete(handle);
-  const map = world.joints.userData;
-  if (map?.delete(handle) && !map.size) delete world.joints.userData;
+  deleteUserData(world, 'joints', handle);
   detachCouplings(world);
   return record;
 }
@@ -398,6 +410,7 @@ function settledBushing(world: World, joint: JointRecord) {
 export function updateHingeAngles(world: World): void {
   for (const [id, joint] of world.joints.byHandle) {
     if (
+      joint.enabled === false ||
       (joint.unwrappedAngle === undefined && !joint.bushing) ||
       world.bodies.disabled?.has(joint.bodyA) ||
       world.bodies.disabled?.has(joint.bodyB)
@@ -436,6 +449,20 @@ export function replaceJoint(world: World, handle: JointHandle, joint: JointReco
   if (!wake) return;
   wakeSlot(world, requireSlot(world.bodies, joint.bodyA));
   wakeSlot(world, requireSlot(world.bodies, joint.bodyB));
+}
+
+/** Whether a live joint currently participates in stepping and pair exclusion. */
+export function isJointEnabled(world: World, handle: JointHandle): boolean {
+  return liveJoint(world, handle).enabled !== false;
+}
+
+/** Enable or disable a joint without removing its handle or drive configuration. */
+export function setJointEnabled(world: World, handle: JointHandle, enabled: boolean): void {
+  const joint = liveJoint(world, handle);
+  if (typeof enabled !== 'boolean') throw new TypeError('enabled must be a boolean');
+  if ((joint.enabled !== false) === enabled) return;
+  const { enabled: _prev, reaction: _last, ...rest } = joint;
+  replaceJoint(world, handle, enabled ? rest : { ...rest, enabled: false });
 }
 
 /** Allow or suppress contacts between the connected bodies. A different
@@ -589,23 +616,34 @@ export function setJointServo(
   });
 }
 
-/** Replace the axial or frame springs, preserving any independent velocity drive. */
+/** Replace the axial, frame or spring-joint settings, preserving any independent velocity drive. */
 export function setJointSpring(
   world: World,
   handle: JointHandle,
   settings: JointSpring = {}
 ): void {
-  const {
-    axisSpring: _axis,
-    angularSpring: _angular,
-    linearSpring: _linear,
-    ...joint
-  } = liveJoint(world, handle);
-  const options = checkedSpringSettings(
-    BY_NAME.get(joint.type)!.row,
-    settings,
-    joint.unwrappedAngle !== undefined
-  );
+  const current = liveJoint(world, handle);
+  const { row } = BY_NAME.get(current.type)!;
+  if (row.linear === 'spring') {
+    const parsed = checkedSpringJointSettings(row, settings);
+    const { springModel: _oldModel, ...base } = current;
+    const nextModel =
+      parsed.springModel === undefined
+        ? current.springModel
+        : parsed.springModel === 'explicit'
+          ? undefined
+          : parsed.springModel;
+    replaceJoint(world, handle, {
+      ...base,
+      ...(parsed.stiffness !== undefined && { stiffness: parsed.stiffness }),
+      ...(parsed.damping !== undefined && { damping: parsed.damping }),
+      ...(parsed.restLength !== undefined && { restLength: parsed.restLength }),
+      ...(nextModel !== undefined && { springModel: nextModel }),
+    });
+    return;
+  }
+  const { axisSpring: _axis, angularSpring: _angular, linearSpring: _linear, ...joint } = current;
+  const options = checkedSpringSettings(row, settings, joint.unwrappedAngle !== undefined);
   replaceJoint(world, handle, {
     ...joint,
     ...options,
@@ -858,6 +896,370 @@ export function getWheelState(world: World, handle: JointHandle) {
   return { travel, steeringAngle, spinSpeed: dot(relative, axle) };
 }
 
+/** Updates to a joint's anchor points, axes or relative reference orientation. */
+export interface JointFrameEdit {
+  /** Whether supplied vectors and orientations are in world space or authored body-local space. Default 'world'. */
+  readonly space?: 'world' | 'local';
+  /** New anchor on body A, metres. */
+  readonly anchorA?: NumericInput;
+  /** New anchor on body B, metres. */
+  readonly anchorB?: NumericInput;
+  /** New primary joint axis on body A (and body B unless universal). */
+  readonly axis?: NumericInput;
+  /** New secondary axis (body A Y-axis for generic, or body B journal axis for universal). */
+  readonly secondaryAxis?: NumericInput;
+  /** New wheel spin axle (3D wheel only, perpendicular to axis). */
+  readonly axle?: NumericInput;
+  /**
+   * Relative rest orientation (`[angle]` in 2D, `[w, x, y, z]` in 3D).
+   * In `'world'` space this is the desired world orientation of B relative to A's current pose;
+   * in `'local'` space it is the authored relative rotation `conj(qA) * qB`.
+   */
+  readonly reference?: NumericInput;
+}
+
+/** Instantaneous linear (m) and angular (rad) constraint separation of a joint. */
+export interface JointSeparation {
+  /** Linear constraint error in metres (>= 0). */
+  readonly linear: number;
+  /** Angular constraint error in radians (>= 0). */
+  readonly angular: number;
+}
+
+const FRAME_EDIT_KEYS: ReadonlySet<string> = new Set([
+  'space',
+  'anchorA',
+  'anchorB',
+  'axis',
+  'secondaryAxis',
+  'axle',
+  'reference',
+]);
+
+const LINEAR_AXES: readonly (readonly [JointAxis, number])[] = [
+  ['LinX', JointAxesMask.LinX],
+  ['LinY', JointAxesMask.LinY],
+  ['LinZ', JointAxesMask.LinZ],
+];
+const ANGULAR_AXES: readonly (readonly [JointAxis, number])[] = [
+  ['AngX', JointAxesMask.AngX],
+  ['AngY', JointAxesMask.AngY],
+  ['AngZ', JointAxesMask.AngZ],
+];
+
+const quad = (q: readonly number[]): [number, number, number, number] => [
+  q[0]!,
+  q[1]!,
+  q[2]!,
+  q[3]!,
+];
+
+const qNorm = (q: readonly number[]): number[] => {
+  if (!(Math.hypot(q[0]!, q[1]!, q[2]!, q[3]!) > 0))
+    throw new RangeError('reference rotation must be nonzero');
+  return quaternionNormalize([...q]);
+};
+
+const qProd = (a: readonly number[], b: readonly number[]): number[] =>
+  quaternionNormalize(quaternionMultiply([...a], [...b]));
+
+/**
+ * Updates a joint's anchors, axes or relative reference orientation in place,
+ * keeping its handle, warm-start/graph assignment and settings intact, and
+ * wakes both connected bodies.
+ */
+export function setJointFrames(world: World, handle: JointHandle, edit: JointFrameEdit): void {
+  const joint = liveJoint(world, handle);
+  const raw: unknown = edit;
+  requireRecord('joint frame edit', raw);
+  rejectUnknownKeys('joint frame edit', raw, FRAME_EDIT_KEYS);
+  const {
+    space = 'world',
+    anchorA,
+    anchorB,
+    axis,
+    secondaryAxis,
+    axle: editAxle,
+    reference: editRef,
+  } = edit;
+  if (space !== 'world' && space !== 'local')
+    throw new RangeError("space must be 'world' or 'local'");
+  if (
+    anchorA === undefined &&
+    anchorB === undefined &&
+    axis === undefined &&
+    secondaryAxis === undefined &&
+    editAxle === undefined &&
+    editRef === undefined
+  )
+    return;
+
+  const { row } = BY_NAME.get(joint.type)!;
+  const poseA = bodyPose(world, joint.bodyA);
+  const poseB = bodyPose(world, joint.bodyB);
+  const frameA = world.bodies.massFrames?.get(joint.bodyA);
+  const frameB = world.bodies.massFrames?.get(joint.bodyB);
+
+  const toSolverPoint = (
+    frame: { position: number[]; rotation: number[] } | undefined,
+    p: readonly number[]
+  ): [number, number, number] => {
+    if (!frame) return triple(p);
+    return triple(
+      quaternionRotate(quaternionConjugate([...frame.rotation]), sub(p, frame.position))
+    );
+  };
+  const toSolverDir = (
+    frame: { position: number[]; rotation: number[] } | undefined,
+    d: readonly number[]
+  ): [number, number, number] => {
+    if (!frame) return triple(d);
+    return triple(quaternionRotate(quaternionConjugate([...frame.rotation]), [...d]));
+  };
+
+  let localAnchorA = joint.localAnchorA;
+  let localAnchorB = joint.localAnchorB;
+  if (anchorA !== undefined) {
+    const v = readWorldVector(world, 'anchorA', anchorA);
+    localAnchorA = space === 'world' ? triple(pointToLocal(poseA, v)) : toSolverPoint(frameA, v);
+  }
+  if (anchorB !== undefined) {
+    const v = readWorldVector(world, 'anchorB', anchorB);
+    localAnchorB = space === 'world' ? triple(pointToLocal(poseB, v)) : toSolverPoint(frameB, v);
+  }
+
+  let reference = joint.reference;
+  if (editRef !== undefined) {
+    const q = qNorm(readWorldRotation(world, 'reference', editRef));
+    if (space === 'world') {
+      reference = quad(qProd(quaternionConjugate(poseA.rotation), q));
+    } else {
+      let r = q;
+      if (frameA) r = qProd(quaternionConjugate(frameA.rotation), r);
+      if (frameB) r = qProd(r, frameB.rotation);
+      reference = quad(r);
+    }
+  }
+
+  let localAxisA = joint.localAxisA;
+  let localAxisB = joint.localAxisB;
+  let localSecondaryA = joint.localSecondaryA;
+  let axle = joint.axle;
+
+  if (axis !== undefined) {
+    if (row.linear === 'transmission' && world.dims === 2)
+      throw new RangeError('planar shafts use the fixed +Z axis');
+    if (!row.params.axis && row.angular !== 'hinge')
+      throw new RangeError(`${row.name} joint has no axis`);
+    const axisUnit = unit(readWorldVector(world, 'axis', axis));
+    if (!axisUnit) throw new RangeError(`${row.name}.axis must not be the zero vector`);
+    if (space === 'world') {
+      localAxisA = triple(directionToLocal(poseA, axisUnit));
+      if (row.angular !== 'universal') {
+        if (editRef !== undefined) {
+          localAxisB = triple(
+            quaternionRotate(quaternionConjugate([...reference]), [...localAxisA])
+          );
+        } else {
+          localAxisB = triple(directionToLocal(poseB, axisUnit));
+          if (
+            (row.angular === 'hinge' || row.angular === 'spherical') &&
+            dot(quaternionRotate([...reference], [...localAxisB]), localAxisA) < 1 - 1e-12
+          ) {
+            reference = quad(qProd(quaternionConjugate(poseA.rotation), poseB.rotation));
+          }
+        }
+      }
+    } else {
+      localAxisA = toSolverDir(frameA, axisUnit);
+      if (row.angular !== 'universal')
+        localAxisB = triple(quaternionRotate(quaternionConjugate([...reference]), [...localAxisA]));
+    }
+  } else if (editRef !== undefined && (row.angular === 'hinge' || row.angular === 'spherical')) {
+    localAxisB = triple(quaternionRotate(quaternionConjugate([...reference]), [...localAxisA]));
+  }
+
+  if (secondaryAxis !== undefined) {
+    if (row.angular !== 'universal' && row.linear !== 'generic')
+      throw new RangeError(`${row.name} joint has no secondaryAxis`);
+    if (space === 'world') {
+      const worldAxisA = directionToWorld(poseA, localAxisA);
+      const sec = secondary(world, worldAxisA, secondaryAxis);
+      if (row.angular === 'universal') localAxisB = triple(directionToLocal(poseB, sec));
+      else localSecondaryA = directionToLocal(poseA, sec);
+    } else {
+      const secRaw = unit(readWorldVector(world, 'secondaryAxis', secondaryAxis));
+      if (!secRaw) throw new RangeError('secondaryAxis must not be the zero vector');
+      if (row.angular === 'universal') {
+        const solverB = toSolverDir(frameB, secRaw);
+        const worldAxisA = directionToWorld(poseA, localAxisA);
+        const worldAxisB = directionToWorld(poseB, solverB);
+        if (Math.abs(dot(worldAxisA, worldAxisB)) > 1e-9)
+          throw new RangeError('secondaryAxis must be perpendicular to axis');
+        localAxisB = solverB;
+      } else {
+        const solverSec = toSolverDir(frameA, secRaw);
+        if (Math.abs(dot(localAxisA, solverSec)) > 1e-9)
+          throw new RangeError('secondaryAxis must be perpendicular to axis');
+        localSecondaryA = solverSec;
+      }
+    }
+  } else if (axis !== undefined && row.linear === 'generic') {
+    const worldAxisA = directionToWorld(poseA, localAxisA);
+    localSecondaryA = directionToLocal(poseA, secondary(world, worldAxisA, undefined));
+  }
+
+  if (editAxle !== undefined) {
+    if (!axle) throw new RangeError('axle requires a 3D wheel');
+    const axleUnit = unit(readWorldVector(world, 'axle', editAxle));
+    if (!axleUnit) throw new RangeError('axle must be nonzero and perpendicular to axis');
+    if (space === 'world') {
+      const worldAxisA = directionToWorld(poseA, localAxisA);
+      if (Math.abs(dot(worldAxisA, axleUnit)) > 1e-9)
+        throw new RangeError('axle must be nonzero and perpendicular to axis');
+      const aLocal = directionToLocal(poseA, axleUnit);
+      if (editRef !== undefined) {
+        const bLocal = quaternionRotate(quaternionConjugate([...reference]), [...aLocal]);
+        axle = { ...axle, a: aLocal, b: bLocal };
+      } else {
+        const bLocal = directionToLocal(poseB, axleUnit);
+        axle = { ...axle, a: aLocal, b: bLocal };
+        if (dot(quaternionRotate([...reference], [...bLocal]), aLocal) < 1 - 1e-12) {
+          reference = quad(qProd(quaternionConjugate(poseA.rotation), poseB.rotation));
+        }
+      }
+    } else {
+      const aLocal = toSolverDir(frameA, axleUnit);
+      if (Math.abs(dot(localAxisA, aLocal)) > 1e-9)
+        throw new RangeError('axle must be nonzero and perpendicular to axis');
+      const bLocal = quaternionRotate(quaternionConjugate([...reference]), [...aLocal]);
+      axle = { ...axle, a: aLocal, b: bLocal };
+    }
+  } else if (axle) {
+    if (axis !== undefined && Math.abs(dot(localAxisA, axle.a)) > 1e-9)
+      throw new RangeError('axle must be nonzero and perpendicular to axis');
+    if (editRef !== undefined) {
+      axle = { ...axle, b: quaternionRotate(quaternionConjugate([...reference]), [...axle.a]) };
+    }
+  }
+
+  const { reaction: _last, ...rest } = joint;
+  let next: JointRecord = {
+    ...rest,
+    localAnchorA,
+    localAnchorB,
+    localAxisA,
+    localAxisB,
+    reference,
+    ...(localSecondaryA !== undefined && { localSecondaryA }),
+    ...(axle !== undefined && { axle }),
+  };
+  if (next.transmission && !transmissionGeometry(next, poseA, poseB))
+    throw new RangeError('shaft centres must be distinct and coplanar with a valid tangent');
+  if (next.unwrappedAngle !== undefined) {
+    const angle = next.continuousAxis
+      ? axisGeometry(next, poseA, poseB, next.continuousAxis).position
+      : hingeAngle(next, poseA, poseB, directionToWorld(poseA, next.localAxisA));
+    next = { ...next, unwrappedAngle: angle };
+  }
+  replaceJoint(world, handle, next);
+}
+
+/**
+ * Instantaneous linear (m) and angular (rad) constraint separation of a joint.
+ * Returns zero on free, slack or in-range degrees of freedom.
+ */
+export function getJointSeparation(world: World, handle: JointHandle): JointSeparation {
+  const joint = liveJoint(world, handle);
+  const { row } = BY_NAME.get(joint.type)!;
+  const a = bodyPose(world, joint.bodyA);
+  const b = bodyPose(world, joint.bodyB);
+  const d = sub(pointToWorld(b, joint.localAnchorB), pointToWorld(a, joint.localAnchorA));
+  const excess = (v: number, lo: number, hi: number) => Math.max(0, lo - v, v - hi);
+  const stop = (v: number) => (joint.limits ? excess(v, joint.limits[0], joint.limits[1]) : 0);
+
+  let linear = 0;
+  if (row.linear === 'locked' || row.linear === 'motor') {
+    linear = length(d);
+  } else if (row.linear === 'distance') {
+    const dist = length(d);
+    linear = joint.limits
+      ? excess(dist, joint.limits[0], joint.limits[1])
+      : Math.abs(dist - joint.restLength);
+  } else if (row.linear === 'rope') {
+    linear = Math.max(0, length(d) - joint.restLength);
+  } else if (row.linear === 'spring') {
+    linear = Math.abs(length(d) - joint.restLength);
+  } else if (row.linear === 'slider') {
+    const axis = directionToWorld(a, joint.localAxisA);
+    const axial = dot(d, axis);
+    const perp = length(sub(d, scale(axis, axial)));
+    linear = Math.hypot(perp, stop(axial));
+  } else if (row.linear === 'pogo') {
+    linear = Math.abs(dot(directionToWorld(b, joint.localAxisB), d) - joint.restLength);
+  } else if (row.linear === 'generic') {
+    const mask = joint.lockedAxes ?? 0;
+    let sumSq = 0;
+    for (const [name, bit] of LINEAR_AXES) {
+      if (world.dims === 2 && name === 'LinZ') continue;
+      const locked = (mask & bit) !== 0;
+      const limits = joint.axisControls?.[name]?.limits;
+      if (!locked && !limits) continue;
+      const pos = axisGeometry(joint, a, b, name).position;
+      const err = locked ? pos : excess(pos, Number(limits![0]), Number(limits![1]));
+      sumSq += err * err;
+    }
+    linear = Math.sqrt(sumSq);
+  }
+
+  let angular = 0;
+  if (row.angular === 'locked' || row.angular === 'motor') {
+    const q = rotationError(joint, a, b);
+    angular = 2 * Math.atan2(Math.hypot(q[1]!, q[2]!, q[3]!), Math.abs(q[0]!));
+  } else if (row.angular === 'hinge') {
+    const axisA = directionToWorld(a, joint.localAxisA);
+    const axisB = directionToWorld(b, joint.localAxisB);
+    const tilt = world.dims === 3 ? Math.atan2(length(cross(axisA, axisB)), dot(axisA, axisB)) : 0;
+    const axialStop = row.drive === 'angular' ? stop(hingeAngle(joint, a, b, axisA)) : 0;
+    angular = Math.hypot(tilt, axialStop);
+  } else if (row.angular === 'universal') {
+    const axisA = directionToWorld(a, joint.localAxisA);
+    const axisB = directionToWorld(b, joint.localAxisB);
+    angular = Math.abs(Math.atan2(-dot(axisA, axisB), length(cross(axisA, axisB))));
+  } else if (row.angular === 'spherical') {
+    if (world.dims === 3) {
+      const { coneAngle, twistAngle } = sphereCoordinates(joint, a, b);
+      const cone = joint.coneAngle !== undefined ? Math.max(0, coneAngle - joint.coneAngle) : 0;
+      const twistViol = joint.twistLimits
+        ? excess(twistAngle, joint.twistLimits[0], joint.twistLimits[1])
+        : 0;
+      angular = Math.hypot(cone, twistViol);
+    }
+  } else if (row.angular === 'axle' && joint.axle) {
+    const { axis, axle: axleB, steeringAngle } = wheelCoordinates(joint, a, b);
+    const tilt = Math.abs(Math.asin(Math.max(-1, Math.min(1, dot(axis, axleB)))));
+    const steer = joint.axle.steeringLimits
+      ? excess(steeringAngle, joint.axle.steeringLimits[0], joint.axle.steeringLimits[1])
+      : 0;
+    angular = Math.hypot(tilt, steer);
+  } else if (row.angular === 'generic') {
+    const mask = joint.lockedAxes ?? 0;
+    let sumSq = 0;
+    for (const [name, bit] of ANGULAR_AXES) {
+      if (world.dims === 2 && name !== 'AngZ') continue;
+      const locked = (mask & bit) !== 0;
+      const limits = joint.axisControls?.[name]?.limits;
+      if (!locked && !limits) continue;
+      const pos = axisGeometry(joint, a, b, name).position;
+      const err = locked ? pos : excess(pos, Number(limits![0]), Number(limits![1]));
+      sumSq += err * err;
+    }
+    angular = Math.sqrt(sumSq);
+  }
+
+  return { linear, angular };
+}
+
 /** Change travel or angular bounds, or omit the limits to remove both stops. */
 export function setJointLimits(world: World, handle: JointHandle, limits?: NumericInput): void {
   const joint = liveJoint(world, handle);
@@ -911,17 +1313,16 @@ export function removeBodyJoints(world: World, body: BodyHandle): void {
     if (joint.bodyA === body || joint.bodyB === body) {
       removeBoxConnection(world, handle, joint, true);
       world.joints.byHandle.delete(handle);
-      const map = world.joints.userData;
-      if (map?.delete(handle) && !map.size) delete world.joints.userData;
+      deleteUserData(world, 'joints', handle);
     }
   }
   detachCouplings(world);
 }
 
-/** Whether a joint without `collideConnected` links the two bodies. */
+/** Whether an enabled joint without `collideConnected` links the two bodies. */
 export function jointExcludes(world: World, a: BodyHandle, b: BodyHandle): boolean {
   for (const joint of world.joints.byHandle.values()) {
-    if (joint.collideConnected) continue;
+    if (joint.enabled === false || joint.collideConnected) continue;
     if ((joint.bodyA === a && joint.bodyB === b) || (joint.bodyA === b && joint.bodyB === a)) {
       return true;
     }

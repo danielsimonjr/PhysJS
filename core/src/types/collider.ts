@@ -235,6 +235,4 @@ export interface ColliderStore {
   next: number;
   /** Live colliders. */
   readonly byHandle: Map<ColliderHandle, ColliderRecord>;
-  /** Application metadata keyed by collider handle. */
-  userData?: Map<ColliderHandle, unknown>;
 }

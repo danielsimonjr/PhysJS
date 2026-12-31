@@ -235,6 +235,7 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
 
     // Works inside coupled stepFmiWorld and matches direct stepScenarioHydraulics
     const host = createWorld({ dims: 3 });
+    host.time = session.time;
     stepFmiWorld(host, dt, [
       { session, inputs: { 'cyl.command': 0.6, 'rail.command': 0.3 }, bodies: [] },
     ]);

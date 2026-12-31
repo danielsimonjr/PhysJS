@@ -1,4 +1,5 @@
 import { pairKey } from './dynamics/solver';
+import { groupsEqual } from './collision/broadphase';
 import { initialShapeSlots } from './box-chain-slots';
 import type { BoxIslandState } from './box-islands';
 import type { BoxSensorState, BoxSweepState } from './box-sensors';
@@ -1107,10 +1108,7 @@ function restoreChains(
     const handles = getChainSegments(world, chain);
     for (const [i, s] of list.entries()) {
       const handle = handles[i]!;
-      if (
-        s.collisionGroups.membership !== first.collisionGroups.membership ||
-        s.collisionGroups.filter !== first.collisionGroups.filter
-      )
+      if (!groupsEqual(s.collisionGroups, first.collisionGroups))
         setCollisionGroups(world, handle, s.collisionGroups);
       if (s.hitSpeedThreshold !== undefined)
         setColliderEventThresholds(world, handle, { hitSpeedThreshold: s.hitSpeedThreshold });

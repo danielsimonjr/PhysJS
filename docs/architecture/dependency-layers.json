@@ -353,10 +353,14 @@
               "ChainCornerPolicy",
               "ChainHandle",
               "ChainRecord",
+              "HeightfieldHandle",
+              "HeightfieldMaterial",
+              "HeightfieldRecord",
               "VoxelBlock",
               "VoxelGridHandle",
               "VoxelGridRecord",
               "VoxelSettings",
+              "GroupMask",
               "InteractionGroups",
               "MaterialRules",
               "ColliderStore"
@@ -537,10 +541,14 @@
           "ChainCornerPolicy",
           "ChainHandle",
           "ChainRecord",
+          "HeightfieldHandle",
+          "HeightfieldMaterial",
+          "HeightfieldRecord",
           "VoxelBlock",
           "VoxelGridHandle",
           "VoxelGridRecord",
           "VoxelSettings",
+          "GroupMask",
           "InteractionGroups",
           "MaterialRules",
           "ColliderStore",
@@ -665,10 +673,14 @@
           "ChainCornerPolicy",
           "ChainHandle",
           "ChainRecord",
+          "HeightfieldHandle",
+          "HeightfieldMaterial",
+          "HeightfieldRecord",
           "VoxelBlock",
           "VoxelGridHandle",
           "VoxelGridRecord",
           "VoxelSettings",
+          "GroupMask",
           "InteractionGroups",
           "MaterialRules",
           "ColliderStore",
@@ -1054,7 +1066,7 @@
         ]
       },
       "core/src/types/collider.ts": {
-        "description": "Type definitions (9 interfaces, 6 type aliases)",
+        "description": "Two-way collision or solver filter. Each mask may be an unsigned 32-bit `number`",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -1096,6 +1108,7 @@
           "ContactEventThresholds",
           "ColliderMassProperties",
           "ColliderDescriptor",
+          "HeightfieldRecord",
           "VoxelGridRecord",
           "VoxelBlock",
           "ColliderRecord",
@@ -2576,6 +2589,12 @@
             ]
           },
           {
+            "file": "./collision/query-bvh",
+            "imports": [
+              "markQueryBodyDirty"
+            ]
+          },
+          {
             "file": "./collision/contact-simplex",
             "imports": [
               "SweepPass"
@@ -2996,6 +3015,12 @@
               "QueryFilter"
             ],
             "typeOnly": true
+          },
+          {
+            "file": "./collision/broadphase",
+            "imports": [
+              "groupsEqual"
+            ]
           },
           {
             "file": "./world/colliders",
@@ -3722,6 +3747,18 @@
             ]
           },
           {
+            "file": "./collision/query-bvh",
+            "imports": [
+              "markQueryBodyDirty"
+            ]
+          },
+          {
+            "file": "./world/handles",
+            "imports": [
+              "packHandle"
+            ]
+          },
+          {
             "file": "./world/planar",
             "imports": [
               "readWorldValue"
@@ -4123,6 +4160,8 @@
               "ContactManifold",
               "ContactPoint",
               "ConvexPolyhedronShape",
+              "RoundedBoxShape",
+              "RoundedConvexPolyhedronShape",
               "World"
             ]
           }
@@ -5503,6 +5542,12 @@
             "file": "./dynamics/solver",
             "imports": [
               "pairKey"
+            ]
+          },
+          {
+            "file": "./collision/broadphase",
+            "imports": [
+              "groupsEqual"
             ]
           },
           {
@@ -7378,11 +7423,21 @@
               "setJointAxisLimits",
               "setJointMotor",
               "setJointLimits",
+              "setCylindricalAngularMotor",
+              "setCylindricalAngularLimits",
+              "setCylindricalAngularServo",
+              "setCylindricalAngularSpring",
+              "getCylindricalState",
+              "getScrewState",
+              "setJointFrames",
+              "getJointSeparation",
               "getJointReaction",
               "getTransmissionState",
               "addJoint",
               "getJoint",
-              "removeJoint"
+              "removeJoint",
+              "JointFrameEdit",
+              "JointSeparation"
             ],
             "reExport": true
           },
@@ -7707,6 +7762,13 @@
           },
           {
             "file": "./world/chains",
+            "imports": [
+              "*"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./world/heightfields",
             "imports": [
               "*"
             ],
@@ -8119,7 +8181,8 @@
             "file": "./box-patch",
             "imports": [
               "box3DContactHooks",
-              "Box3DContactOptions"
+              "Box3DContactOptions",
+              "Box3DMixCallback"
             ],
             "reExport": true
           },
@@ -8358,10 +8421,14 @@
               "ChainCornerPolicy",
               "ChainHandle",
               "ChainRecord",
+              "HeightfieldHandle",
+              "HeightfieldMaterial",
+              "HeightfieldRecord",
               "VoxelBlock",
               "VoxelGridHandle",
               "VoxelGridRecord",
               "VoxelSettings",
+              "GroupMask",
               "InteractionGroups",
               "CollisionCoreName",
               "CollisionDefaults",
@@ -8452,10 +8519,14 @@
           "ChainCornerPolicy",
           "ChainHandle",
           "ChainRecord",
+          "HeightfieldHandle",
+          "HeightfieldMaterial",
+          "HeightfieldRecord",
           "VoxelBlock",
           "VoxelGridHandle",
           "VoxelGridRecord",
           "VoxelSettings",
+          "GroupMask",
           "InteractionGroups",
           "CollisionCoreName",
           "CollisionDefaults",
@@ -8569,11 +8640,21 @@
           "setJointAxisLimits",
           "setJointMotor",
           "setJointLimits",
+          "setCylindricalAngularMotor",
+          "setCylindricalAngularLimits",
+          "setCylindricalAngularServo",
+          "setCylindricalAngularSpring",
+          "getCylindricalState",
+          "getScrewState",
+          "setJointFrames",
+          "getJointSeparation",
           "getJointReaction",
           "getTransmissionState",
           "addJoint",
           "getJoint",
           "removeJoint",
+          "JointFrameEdit",
+          "JointSeparation",
           "addPlanetary",
           "removePlanetary",
           "getPlanetaryState",
@@ -8782,6 +8863,7 @@
           "Box2DJointThreshold",
           "box3DContactHooks",
           "Box3DContactOptions",
+          "Box3DMixCallback",
           "ContactResponse",
           "NscContactOptions",
           "NscJointOptions",
@@ -8877,10 +8959,14 @@
           "ChainCornerPolicy",
           "ChainHandle",
           "ChainRecord",
+          "HeightfieldHandle",
+          "HeightfieldMaterial",
+          "HeightfieldRecord",
           "VoxelBlock",
           "VoxelGridHandle",
           "VoxelGridRecord",
           "VoxelSettings",
+          "GroupMask",
           "InteractionGroups",
           "CollisionCoreName",
           "CollisionDefaults",
@@ -8995,11 +9081,21 @@
           "setJointAxisLimits",
           "setJointMotor",
           "setJointLimits",
+          "setCylindricalAngularMotor",
+          "setCylindricalAngularLimits",
+          "setCylindricalAngularServo",
+          "setCylindricalAngularSpring",
+          "getCylindricalState",
+          "getScrewState",
+          "setJointFrames",
+          "getJointSeparation",
           "getJointReaction",
           "getTransmissionState",
           "addJoint",
           "getJoint",
           "removeJoint",
+          "JointFrameEdit",
+          "JointSeparation",
           "addPlanetary",
           "removePlanetary",
           "getPlanetaryState",
@@ -9114,6 +9210,7 @@
           "* from ./collision/terrain",
           "* from ./collision/decomposition",
           "* from ./world/chains",
+          "* from ./world/heightfields",
           "* from ./world/voxels",
           "* from ./diagnostics",
           "* from ./vehicle",
@@ -9237,6 +9334,7 @@
           "Box2DJointThreshold",
           "box3DContactHooks",
           "Box3DContactOptions",
+          "Box3DMixCallback",
           "ContactResponse",
           "NscContactOptions",
           "NscJointOptions",
@@ -16714,6 +16812,7 @@
               "ColliderHandle",
               "BodyHandle",
               "ColliderRecord",
+              "GroupMask",
               "InteractionGroups",
               "World"
             ]
@@ -16721,6 +16820,8 @@
         ],
         "exports": [
           "aabbOverlap",
+          "treeMask",
+          "groupsEqual",
           "groupsMatch",
           "poseAabb",
           "colliderAabb",
@@ -16734,6 +16835,8 @@
           "RetainedPairs"
         ],
         "functions": [
+          "treeMask",
+          "groupsEqual",
           "groupsMatch",
           "poseAabb",
           "colliderAabb",
@@ -16912,6 +17015,12 @@
         ],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./broadphase",
+            "imports": [
+              "groupsEqual"
+            ]
+          },
           {
             "file": "./pose",
             "imports": [
@@ -17409,7 +17518,7 @@
         ]
       },
       "functions/src/collision/dynamic-tree.ts": {
-        "description": "dynamic-tree module",
+        "description": "Nearer-child-first ray traversal supporting finite or infinite maxDistance.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [],
@@ -18564,6 +18673,12 @@
             ]
           },
           {
+            "file": "./voxel-contact",
+            "imports": [
+              "hasVoxelLinks"
+            ]
+          },
+          {
             "file": "./chain",
             "imports": [
               "acceptChainContact",
@@ -18610,6 +18725,17 @@
             ]
           },
           {
+            "file": "./query-bvh",
+            "imports": [
+              "isFiniteAabb",
+              "mergeSortedHandles",
+              "queryTreeMask",
+              "syncQueryBvh",
+              "useLinearQuery",
+              "LiveQueryBvh"
+            ]
+          },
+          {
             "file": "./character-box",
             "imports": [
               "boxFacePatch"
@@ -18628,6 +18754,8 @@
             "file": "./query-filter",
             "imports": [
               "candidates",
+              "passesFilter",
+              "prepareFilter",
               "QueryFilter"
             ]
           },
@@ -18750,8 +18878,84 @@
           "visitShapeHits"
         ]
       },
+      "functions/src/collision/query-bvh.ts": {
+        "description": "Lazy, incrementally synchronized DynamicTree BVH for live scene queries.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/handles",
+            "imports": [
+              "activeCollider",
+              "slotOf"
+            ]
+          },
+          {
+            "file": "./broadphase",
+            "imports": [
+              "colliderAabb",
+              "treeMask"
+            ]
+          },
+          {
+            "file": "./dynamic-tree",
+            "imports": [
+              "createDynamicTree",
+              "DynamicTree"
+            ]
+          },
+          {
+            "file": "./half-space",
+            "imports": [
+              "isHalfSpace"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BODY_TYPES",
+              "Aabb",
+              "BodyHandle",
+              "ColliderHandle",
+              "ColliderRecord",
+              "InteractionGroups",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "markPreFilteredScene",
+          "isPreFilteredScene",
+          "useLinearQuery",
+          "markQueryBodyDirty",
+          "markQueryColliderDirty",
+          "resetQueryBvh",
+          "isFiniteAabb",
+          "queryTreeMask",
+          "mergeSortedHandles",
+          "syncQueryBvh"
+        ],
+        "interfaces": [
+          "LiveQueryBvh"
+        ],
+        "functions": [
+          "markPreFilteredScene",
+          "isPreFilteredScene",
+          "useLinearQuery",
+          "markQueryBodyDirty",
+          "markQueryColliderDirty",
+          "resetQueryBvh",
+          "isFiniteAabb",
+          "queryTreeMask",
+          "mergeSortedHandles",
+          "syncQueryBvh"
+        ]
+      },
       "functions/src/collision/query-filter.ts": {
-        "description": "Type definitions (1 interfaces, 0 type aliases)",
+        "description": "query-filter module",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -18795,9 +18999,16 @@
             ]
           }
         ],
-        "exports": [],
+        "exports": [
+          "prepareFilter",
+          "passesFilter"
+        ],
         "interfaces": [
           "QueryFilter"
+        ],
+        "functions": [
+          "prepareFilter",
+          "passesFilter"
         ]
       },
       "functions/src/collision/query-index.ts": {
@@ -18883,6 +19094,12 @@
             "file": "./interaction",
             "imports": [
               "checkedMask"
+            ]
+          },
+          {
+            "file": "./query-bvh",
+            "imports": [
+              "markPreFilteredScene"
             ]
           },
           {
@@ -20259,7 +20476,7 @@
         ]
       },
       "functions/src/collision/terrain.ts": {
-        "description": "Replace an ordered set of triangle or segment geometries on one body.",
+        "description": "Construct 2D terrain segments from a 1D height sample array along +x.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -20275,6 +20492,7 @@
             "imports": [
               "addColliders",
               "getCollider",
+              "readMaterial",
               "setColliderShapes",
               "ColliderShapeEdit"
             ]
@@ -20297,10 +20515,12 @@
             "package": "@danielsimonjr/physjs-core",
             "directory": "core",
             "imports": [
+              "COLLISION_DEFAULTS",
               "BodyHandle",
               "ChainCornerPolicy",
               "ColliderDescriptor",
               "ColliderHandle",
+              "HeightfieldMaterial",
               "NumericInput",
               "World"
             ]
@@ -20309,6 +20529,7 @@
         "exports": [
           "chain2d",
           "triangleMesh",
+          "heightfield2d",
           "heightfield",
           "setTerrainGeometry",
           "addTriangleMesh",
@@ -20317,11 +20538,13 @@
         "interfaces": [
           "ChainOptions",
           "HeightfieldOptions",
+          "Heightfield2dOptions",
           "TriangleMeshBinding"
         ],
         "functions": [
           "chain2d",
           "triangleMesh",
+          "heightfield2d",
           "heightfield",
           "setTerrainGeometry",
           "addTriangleMesh",
@@ -24861,6 +25084,7 @@
           {
             "file": "../dynamics/actions",
             "imports": [
+              "applyAngularImpulse",
               "applyImpulse",
               "velocityAtPoint"
             ]
@@ -24885,6 +25109,18 @@
             ]
           },
           {
+            "file": "../world/storage",
+            "imports": [
+              "readColumn"
+            ]
+          },
+          {
+            "file": "../world/step",
+            "imports": [
+              "step"
+            ]
+          },
+          {
             "file": "../collision/vector",
             "imports": [
               "cross",
@@ -24892,12 +25128,14 @@
               "dot",
               "scale",
               "add",
-              "neg"
+              "neg",
+              "length"
             ]
           },
           {
             "file": "./common",
             "imports": [
+              "fields",
               "scalar"
             ]
           },
@@ -24907,6 +25145,17 @@
               "sample",
               "Fluid"
             ]
+          },
+          {
+            "file": "./granular",
+            "imports": [
+              "grainMaterial",
+              "granularNormalForce",
+              "granularResistanceTorque",
+              "pairGranularMaterial",
+              "stepGranular",
+              "Granular"
+            ]
           }
         ],
         "workspaceDependencies": [
@@ -24914,16 +25163,26 @@
             "package": "@danielsimonjr/physjs-core",
             "directory": "core",
             "imports": [
+              "BodyHandle",
               "World",
               "InteractionGroups"
             ]
           }
         ],
         "exports": [
-          "coupleFluid"
+          "coupleFluid",
+          "coupleGranular",
+          "stepCoupledGranular"
+        ],
+        "interfaces": [
+          "GranularCouplingOptions",
+          "GranularBoundaryLoad",
+          "GranularCouplingReport"
         ],
         "functions": [
-          "coupleFluid"
+          "coupleFluid",
+          "coupleGranular",
+          "stepCoupledGranular"
         ]
       },
       "functions/src/continuum/drucker-prager.ts": {
@@ -25542,7 +25801,7 @@
         ]
       },
       "functions/src/continuum/granular.ts": {
-        "description": "granular module",
+        "description": "Evaluate normal repulsive + adhesive forces (N) for a granular contact.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -25579,14 +25838,29 @@
         "workspaceDependencies": [],
         "exports": [
           "createGranular",
+          "grainMaterial",
+          "pairGranularMaterial",
+          "granularNormalForce",
+          "granularResistanceTorque",
+          "granularTimeStep",
+          "isUniformHookeGranular",
           "stepGranular"
         ],
         "interfaces": [
+          "GranularMaterial",
+          "ResolvedGranularMaterial",
           "GranularOptions",
-          "Granular"
+          "Granular",
+          "EffectiveGranularContact"
         ],
         "functions": [
           "createGranular",
+          "grainMaterial",
+          "pairGranularMaterial",
+          "granularNormalForce",
+          "granularResistanceTorque",
+          "granularTimeStep",
+          "isUniformHookeGranular",
           "stepGranular"
         ]
       },
@@ -25725,7 +25999,7 @@
         ]
       },
       "functions/src/continuum/index.ts": {
-        "description": "Package entry point for @danielsimonjr/physjs (re-exports 154 symbols)",
+        "description": "Package entry point for @danielsimonjr/physjs (re-exports 159 symbols)",
         "externalDependencies": [
           {
             "package": "yaml",
@@ -26157,7 +26431,12 @@
           {
             "file": "./coupling",
             "imports": [
-              "coupleFluid"
+              "coupleFluid",
+              "coupleGranular",
+              "stepCoupledGranular",
+              "GranularCouplingOptions",
+              "GranularCouplingReport",
+              "GranularBoundaryLoad"
             ],
             "reExport": true
           },
@@ -26454,6 +26733,11 @@
           "FluidOptions",
           "FluidBounds",
           "coupleFluid",
+          "coupleGranular",
+          "stepCoupledGranular",
+          "GranularCouplingOptions",
+          "GranularCouplingReport",
+          "GranularBoundaryLoad",
           "createContinuum",
           "loadContinuum",
           "serializeContinuum",
@@ -26608,6 +26892,11 @@
           "FluidOptions",
           "FluidBounds",
           "coupleFluid",
+          "coupleGranular",
+          "stepCoupledGranular",
+          "GranularCouplingOptions",
+          "GranularCouplingReport",
+          "GranularBoundaryLoad",
           "* from ./soft-mesh",
           "* from ./soft-body",
           "* from ./soft-particle-loads",
@@ -35664,9 +35953,9 @@
           {
             "file": "./granular",
             "imports": [
+              "isUniformHookeGranular",
               "Granular"
-            ],
-            "typeOnly": true
+            ]
           },
           {
             "file": "./fluid-boundary",
@@ -38949,7 +39238,9 @@
             "package": "@danielsimonjr/mathts-functions",
             "imports": [
               "quaternionConjugate",
-              "quaternionMultiply"
+              "quaternionMultiply",
+              "quaternionNormalize",
+              "quaternionRotate"
             ]
           }
         ],
@@ -38972,6 +39263,7 @@
               "cross",
               "dot",
               "length",
+              "scale",
               "sub",
               "unit"
             ]
@@ -39008,6 +39300,11 @@
               "checkedSpringModel",
               "checkedSpringJointSettings",
               "checkedSpringSettings",
+              "cylindricalAngularStops",
+              "cylindricalAngularMotor",
+              "cylindricalAngularServo",
+              "cylindricalAngularSpring",
+              "cylindricalRotaryControls",
               "JointSpring",
               "MotorDrive",
               "SphericalDrive",
@@ -39056,7 +39353,8 @@
             "imports": [
               "sphereCoordinates",
               "wheelCoordinates",
-              "hingeAngle"
+              "hingeAngle",
+              "rotationError"
             ]
           },
           {
@@ -39085,6 +39383,7 @@
           {
             "file": "../world/planar",
             "imports": [
+              "readWorldRotation",
               "readWorldVector"
             ]
           },
@@ -39103,6 +39402,7 @@
             "directory": "core",
             "imports": [
               "JOINT_TYPES",
+              "JointAxesMask",
               "BodyHandle",
               "JointAxis",
               "JointAxisMotor",
@@ -39137,6 +39437,12 @@
           "setMotorDrive",
           "getTransmissionState",
           "getJointCoordinate",
+          "setCylindricalAngularMotor",
+          "setCylindricalAngularLimits",
+          "setCylindricalAngularServo",
+          "setCylindricalAngularSpring",
+          "getCylindricalState",
+          "getScrewState",
           "setMoverDrive",
           "setPogoSpring",
           "getPogoState",
@@ -39147,10 +39453,16 @@
           "setWheelSteering",
           "setWheelSteeringLimits",
           "getWheelState",
+          "setJointFrames",
+          "getJointSeparation",
           "setJointLimits",
           "getJointReaction",
           "removeBodyJoints",
           "jointExcludes"
+        ],
+        "interfaces": [
+          "JointFrameEdit",
+          "JointSeparation"
         ],
         "functions": [
           "addJoint",
@@ -39174,6 +39486,12 @@
           "setMotorDrive",
           "getTransmissionState",
           "getJointCoordinate",
+          "setCylindricalAngularMotor",
+          "setCylindricalAngularLimits",
+          "setCylindricalAngularServo",
+          "setCylindricalAngularSpring",
+          "getCylindricalState",
+          "getScrewState",
           "setMoverDrive",
           "setPogoSpring",
           "getPogoState",
@@ -39184,6 +39502,8 @@
           "setWheelSteering",
           "setWheelSteeringLimits",
           "getWheelState",
+          "setJointFrames",
+          "getJointSeparation",
           "setJointLimits",
           "getJointReaction",
           "removeBodyJoints",
@@ -39716,7 +40036,12 @@
           "springSettings",
           "checkedSpringJointSettings",
           "checkedSpringSettings",
-          "specialControls"
+          "specialControls",
+          "cylindricalAngularStops",
+          "cylindricalAngularMotor",
+          "cylindricalAngularServo",
+          "cylindricalAngularSpring",
+          "cylindricalRotaryControls"
         ],
         "functions": [
           "param",
@@ -39735,7 +40060,12 @@
           "springSettings",
           "checkedSpringJointSettings",
           "checkedSpringSettings",
-          "specialControls"
+          "specialControls",
+          "cylindricalAngularStops",
+          "cylindricalAngularMotor",
+          "cylindricalAngularServo",
+          "cylindricalAngularSpring",
+          "cylindricalRotaryControls"
         ]
       },
       "functions/src/joints/shaft-engine.ts": {
@@ -43248,6 +43578,12 @@
             ]
           },
           {
+            "file": "../collision/query-bvh",
+            "imports": [
+              "markQueryBodyDirty"
+            ]
+          },
+          {
             "file": "./handles",
             "imports": [
               "packHandle",
@@ -43703,6 +44039,13 @@
             ]
           },
           {
+            "file": "../collision/query-bvh",
+            "imports": [
+              "markQueryBodyDirty",
+              "markQueryColliderDirty"
+            ]
+          },
+          {
             "file": "../collision/pocket",
             "imports": [
               "trackPair"
@@ -43739,7 +44082,8 @@
             "file": "../collision/broadphase",
             "imports": [
               "contactAabb",
-              "groupsMatch"
+              "groupsMatch",
+              "treeMask"
             ]
           },
           {
@@ -43877,6 +44221,7 @@
               "MaterialFieldName",
               "BodyHandle",
               "ChainHandle",
+              "HeightfieldHandle",
               "ColliderDescriptor",
               "ColliderMassProperties",
               "ContactEventThresholds",
@@ -43928,6 +44273,7 @@
           "setColliderPoses",
           "setColliderShape",
           "commitChainSegments",
+          "commitHeightfieldParts",
           "validateVoxelTemplate",
           "commitVoxelBoxes"
         ],
@@ -43976,12 +44322,13 @@
           "setColliderPoses",
           "setColliderShape",
           "commitChainSegments",
+          "commitHeightfieldParts",
           "validateVoxelTemplate",
           "commitVoxelBoxes"
         ]
       },
       "functions/src/world/continuous.ts": {
-        "description": "A triangular surface has no thickness. For a contact already carrying a",
+        "description": "CCD strategy:",
         "externalDependencies": [
           {
             "package": "@danielsimonjr/mathts-functions",
@@ -44016,7 +44363,8 @@
             "file": "../collision/broadphase",
             "imports": [
               "groupsMatch",
-              "aabbOverlap"
+              "aabbOverlap",
+              "treeMask"
             ]
           },
           {
@@ -44030,6 +44378,7 @@
             "imports": [
               "bodyPose",
               "colliderPose",
+              "makePose",
               "pointToWorld",
               "Pose"
             ]
@@ -44038,6 +44387,12 @@
             "file": "../collision/contacts",
             "imports": [
               "colliderProxy"
+            ]
+          },
+          {
+            "file": "../collision/proxy",
+            "imports": [
+              "shapeProxy"
             ]
           },
           {
@@ -44080,9 +44435,9 @@
           {
             "file": "../collision/narrowphase",
             "imports": [
+              "proximity",
               "Proximity"
-            ],
-            "typeOnly": true
+            ]
           },
           {
             "file": "../collision/contact-simplex",
@@ -44111,6 +44466,7 @@
           {
             "file": "../dynamics/solver",
             "imports": [
+              "pairKey",
               "recoveryPeriod"
             ]
           },
@@ -44131,6 +44487,7 @@
             "imports": [
               "acceptsBodyTypes",
               "filterPair",
+              "wantsTransitions",
               "PairHooks"
             ]
           },
@@ -44138,6 +44495,18 @@
             "file": "../joints/joints",
             "imports": [
               "jointExcludes"
+            ]
+          },
+          {
+            "file": "../box-continuous",
+            "imports": [
+              "deferredSweeps"
+            ]
+          },
+          {
+            "file": "./events",
+            "imports": [
+              "emit"
             ]
           },
           {
@@ -44346,6 +44715,100 @@
           "GENERATION_LIMIT"
         ]
       },
+      "functions/src/world/heightfields.ts": {
+        "description": "Live editable 2D and 3D heightfields attached to a body.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/chain",
+            "imports": [
+              "checkCornerPolicy"
+            ]
+          },
+          {
+            "file": "../collision/shapes",
+            "imports": [
+              "validateShape"
+            ]
+          },
+          {
+            "file": "../collision/terrain",
+            "imports": [
+              "Heightfield2dOptions",
+              "HeightfieldOptions",
+              "SurfaceOptions",
+              "TerrainMaterial"
+            ],
+            "typeOnly": true
+          },
+          {
+            "file": "./colliders",
+            "imports": [
+              "commitHeightfieldParts",
+              "getCollider",
+              "readMaterial",
+              "setColliderMaterial"
+            ]
+          },
+          {
+            "file": "./handles",
+            "imports": [
+              "requireSlot"
+            ]
+          },
+          {
+            "file": "./validate",
+            "imports": [
+              "readValue",
+              "rejectUnknownKeys",
+              "requireRecord"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "COLLISION_DEFAULTS",
+              "MATERIAL_FIELDS",
+              "BodyHandle",
+              "ColliderDescriptor",
+              "ColliderHandle",
+              "HeightfieldHandle",
+              "HeightfieldMaterial",
+              "HeightfieldRecord",
+              "NumericInput",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "addHeightfield",
+          "setHeightfieldHeights",
+          "setHeightfieldHoles",
+          "setHeightfieldMaterial",
+          "getHeightfield",
+          "hasHeightfield",
+          "getHeightfieldColliders",
+          "getParentHeightfield",
+          "getBodyHeightfields",
+          "removeHeightfield"
+        ],
+        "functions": [
+          "addHeightfield",
+          "setHeightfieldHeights",
+          "setHeightfieldHoles",
+          "setHeightfieldMaterial",
+          "getHeightfield",
+          "hasHeightfield",
+          "getHeightfieldColliders",
+          "getParentHeightfield",
+          "getBodyHeightfields",
+          "removeHeightfield"
+        ]
+      },
       "functions/src/world/island-step.ts": {
         "description": "island-step module",
         "externalDependencies": [],
@@ -44495,6 +44958,12 @@
             "imports": [
               "writeColumn"
             ]
+          },
+          {
+            "file": "../collision/query-bvh",
+            "imports": [
+              "markQueryBodyDirty"
+            ]
           }
         ],
         "workspaceDependencies": [
@@ -44601,6 +45070,12 @@
             "file": "../dynamics/sleep",
             "imports": [
               "wakeSlot"
+            ]
+          },
+          {
+            "file": "../collision/query-bvh",
+            "imports": [
+              "markQueryBodyDirty"
             ]
           }
         ],
@@ -44922,6 +45397,12 @@
             "file": "../collision/roller-patch",
             "imports": [
               "validateRollerPatches"
+            ]
+          },
+          {
+            "file": "../collision/query-bvh",
+            "imports": [
+              "resetQueryBvh"
             ]
           }
         ],
@@ -45362,6 +45843,12 @@
             ]
           },
           {
+            "file": "../collision/broadphase",
+            "imports": [
+              "groupsEqual"
+            ]
+          },
+          {
             "file": "./mass-frame",
             "imports": [
               "originPose"
@@ -45532,7 +46019,9 @@
           "functions/src/box-proxies.ts",
           "functions/src/box-recycle.ts",
           "functions/src/collision/broadphase.ts",
+          "functions/src/collision/compound-faces.ts",
           "functions/src/collision/contacts.ts",
+          "functions/src/collision/query-bvh.ts",
           "functions/src/collision/surface-contact.ts",
           "functions/src/collision/voxel-contact.ts",
           "functions/src/dynamics/box-planar.ts",
@@ -45563,6 +46052,17 @@
           "functions/src/dynamics/solver.ts",
           "functions/src/dynamics/box-planar.ts",
           "functions/src/box-axis-impulse.ts"
+        ]
+      },
+      {
+        "members": [
+          "functions/src/box-continuous.ts",
+          "functions/src/world/continuous.ts"
+        ],
+        "cycle": [
+          "functions/src/box-continuous.ts",
+          "functions/src/world/continuous.ts",
+          "functions/src/box-continuous.ts"
         ]
       },
       {
@@ -45665,11 +46165,13 @@
           "functions/src/collision/box-cylinder.ts",
           "functions/src/collision/box-plane.ts",
           "functions/src/collision/broadphase.ts",
+          "functions/src/collision/compound-faces.ts",
           "functions/src/collision/contact-simplex.ts",
           "functions/src/collision/contacts.ts",
           "functions/src/collision/cubic-motion.ts",
           "functions/src/collision/pocket.ts",
           "functions/src/collision/queries.ts",
+          "functions/src/collision/query-bvh.ts",
           "functions/src/collision/query-filter.ts",
           "functions/src/collision/query-index.ts",
           "functions/src/collision/rigid-sweep.ts",
@@ -46300,6 +46802,7 @@
         "functions/src/collision/projection.ts",
         "functions/src/collision/proxy.ts",
         "functions/src/collision/queries.ts",
+        "functions/src/collision/query-bvh.ts",
         "functions/src/collision/query-filter.ts",
         "functions/src/collision/query-index.ts",
         "functions/src/collision/recycle.ts",
@@ -46625,6 +47128,7 @@
         "functions/src/world/create-world.ts",
         "functions/src/world/events.ts",
         "functions/src/world/handles.ts",
+        "functions/src/world/heightfields.ts",
         "functions/src/world/island-step.ts",
         "functions/src/world/mass-frame.ts",
         "functions/src/world/mobility.ts",

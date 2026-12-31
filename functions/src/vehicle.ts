@@ -64,6 +64,7 @@ import {
   checkedSteeringMode,
   computeLimitedSlipBiases,
   computeWheelSteerAngles,
+  legacySteerAngles,
   resolveVehicleAxles,
   validateMultiAxleSteering,
   type ResolvedVehicleAxle,
@@ -787,13 +788,14 @@ export function createVehicle(
         shaftDrive.longitudinalCount ?? 0,
         options.wheelInertia!
       );
+    const soilShear = options.soilShear === undefined ? undefined : checkedShear(options.soilShear);
     const rockerBogie = checkedRb && mountRockerBogie(world, chassis, axles, checkedRb);
     return Object.freeze({
       chassis,
       ...(shaftDrive && { shaftDrive }),
       options: Object.freeze({
         ...options,
-        ...(options.soilShear !== undefined && { soilShear: checkedShear(options.soilShear) }),
+        ...(soilShear && { soilShear }),
         gears,
         torqueCurve,
         ...(powertrain && { automatic: powertrain.options.automatic }),
@@ -1107,6 +1109,13 @@ function inertialWheels(
               model,
               side: i % 2 ? 'right' : 'left',
               options: o,
+              spring: {
+                radius: wheelRadius,
+                restLength: wheelRestLength,
+                stiffness: wheelStiffness,
+                damping: wheelDamping,
+              },
+              ...(rbWheel && { carrier: { tireDamping: o.rockerBogie?.tireDamping ?? 0 } }),
               center: hub ?? add(mount, scale(down, wheelRestLength)),
               axle,
               down,
@@ -1545,7 +1554,7 @@ function inertialWheels(
       if (longitudinal) loads.add(chassis, [0, 0, 0], longitudinal.transportTorque);
       loads.add(chassis, [0, 0, 0], drive.transportTorque);
     }
-    for (const { report, reaction, couple, loadedBody } of solved) {
+    for (const [i, { report, reaction, couple, loadedBody }] of solved.entries()) {
       if (report.contact) {
         const { hit, force } = report.contact;
         const patches = report.tread?.strips ?? [{ force, couple, envelope: report.envelope }];
@@ -1567,7 +1576,12 @@ function inertialWheels(
           }
         }
       }
-      loads.add(loadedBody, report.soil?.force ?? [0, 0, 0], reaction);
+      const { rbWheel, hub } = hubs[i]!;
+      if (rbWheel && report.soil) {
+        // The arm centre is not the hub, so the force keeps its lever arm.
+        loads.atPoint(loadedBody, report.soil.force, hub!);
+        loads.add(loadedBody, [0, 0, 0], reaction);
+      } else loads.add(loadedBody, report.soil?.force ?? [0, 0, 0], reaction);
     }
     applyRockerBogieDamping(world, vehicle, loads);
     flywheelReaction(loads);
@@ -1682,23 +1696,18 @@ export function applyVehicle(
   const { axles } = resolveVehicleAxles(o);
   const wheelCount = axles.length * 2;
   const pose = bodyPose(world, chassis);
-  const steerAngles = computeWheelSteerAngles(
-    axles,
-    o.maxSteer,
-    steering,
-    steeringMode,
-    o.steeringCenterZ
-  );
+  const legacySteering =
+    o.axles === undefined &&
+    !o.rearSteerRatio &&
+    o.steeringCenterZ === undefined &&
+    steeringMode === 'ackermann';
+  const steerAnglesFor = (command: number) =>
+    legacySteering
+      ? legacySteerAngles(o.wheelbase!, o.track, o.maxSteer, command)
+      : computeWheelSteerAngles(axles, o.maxSteer, command, steeringMode, o.steeringCenterZ);
+  const steerAngles = steerAnglesFor(steering);
   const endSteerAngles =
-    input.nextSteering === undefined
-      ? undefined
-      : computeWheelSteerAngles(
-          axles,
-          o.maxSteer,
-          input.nextSteering,
-          steeringMode,
-          o.steeringCenterZ
-        );
+    input.nextSteering === undefined ? undefined : steerAnglesFor(input.nextSteering);
   const wheels: WheelCommand[] = Array.from({ length: wheelCount }, (_, i) => {
     const axle = axles[Math.floor(i / 2)]!;
     const x = ((i % 2 === 0 ? -1 : 1) * axle.track) / 2;
@@ -1774,7 +1783,9 @@ export function applyVehicle(
       ratio: shaftDrive.gearbox.ratio,
     };
   }
-  const meanRadius = axles.reduce((sum, a) => sum + a.radius * a.driveShare, 0);
+  // A weighted sum of one radius can round away from it.
+  const meanRadius =
+    o.axles === undefined ? o.radius : axles.reduce((sum, a) => sum + a.radius * a.driveShare, 0);
   const road = vehicle.state
     ? wheels.reduce((speed, w, i) => speed + vehicle.state!.wheelSpeeds[i]! * w.radius * w.share, 0)
     : wheels.reduce((speed, w) => speed + w.speed * w.share, 0);

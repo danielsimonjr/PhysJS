@@ -291,6 +291,26 @@ export function validateMultiAxleSteering(
   }
 }
 
+/**
+ * Two-axle Ackermann angles without rear steering. The floating-point operations
+ * match the four-wheel controller, so existing vehicles replay unchanged.
+ */
+export function legacySteerAngles(
+  wheelbase: number,
+  track: number,
+  maxSteer: number,
+  steering: number
+): number[] {
+  const curvature = Math.tan(maxSteer * steering) / wheelbase;
+  const x = track / 2;
+  return [
+    Math.atan2(wheelbase * curvature, 1 - -x * curvature),
+    Math.atan2(wheelbase * curvature, 1 - x * curvature),
+    0,
+    0,
+  ];
+}
+
 /** Compute per-wheel steering angles (radians, positive toward +X) for all 2N wheels. */
 export function computeWheelSteerAngles(
   axles: readonly ResolvedVehicleAxle[],

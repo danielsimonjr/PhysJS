@@ -75,7 +75,7 @@ describe('body vector transforms and local-point velocity', () => {
     // 90 deg rotation around Y: (1, 0, 0) -> (0, 0, -1), (0, 0, 1) -> (1, 0, 0)
     const half = Math.PI / 4;
     const body = addBody(world, {
-      type: 'kinematicPosition',
+      type: 'kinematic-position',
       position: [100, 200, 300],
       rotation: [Math.cos(half), 0, Math.sin(half), 0],
     });
@@ -171,8 +171,8 @@ describe('getBodyAabb', () => {
       density: 1,
     });
 
-    const a1 = colliderAabb(world, getCollider(world, c1));
-    const a2 = colliderAabb(world, getCollider(world, c2));
+    const a1 = colliderAabb(world, getCollider(world, c1)!);
+    const a2 = colliderAabb(world, getCollider(world, c2)!);
     const union = getBodyAabb(world, body);
     expect(union).toBeDefined();
     expect(union!.min[0]).toBeCloseTo(Math.min(a1.min[0], a2.min[0]), 12);
@@ -202,7 +202,7 @@ describe('getBodyAabb', () => {
     // Enabling the large collider changes the body AABB.
     setColliderEnabled(world, cDisabled, true);
     const large = getBodyAabb(world, body);
-    expect(large).toEqual(colliderAabb(world, getCollider(world, cDisabled)));
+    expect(large).toEqual(colliderAabb(world, getCollider(world, cDisabled)!));
 
     expect(() => getBodyAabb(world, body, -0.1)).toThrow();
     expect(() => getBodyAabb(world, body, Number.NaN)).toThrow();
@@ -235,8 +235,8 @@ describe('enriched worldCounters', () => {
     const world = createWorld({ dims: 2, gravity: [0, 0] });
     const floor = addBody(world, { type: 'static', position: [0, -1] });
     addCollider(world, floor, { shape: { type: 'rectangle', halfExtents: [20, 0.5] }, density: 1 });
-    addBody(world, { type: 'kinematicPosition', position: [10, 0] });
-    addBody(world, { type: 'kinematicVelocity', position: [12, 0] });
+    addBody(world, { type: 'kinematic-position', position: [10, 0] });
+    addBody(world, { type: 'kinematic-velocity', position: [12, 0] });
 
     const d1 = addBody(world, { type: 'dynamic', position: [-4, 0] });
     const d2 = addBody(world, { type: 'dynamic', position: [0, 0] });
@@ -260,7 +260,7 @@ describe('enriched worldCounters', () => {
     });
 
     // A filter joint does NOT couple islands.
-    addJoint(world, { type: 'filter', bodyA: d1, bodyB: d2 });
+    addJoint(world, { type: 'filter', bodyA: d1, bodyB: d2, anchorA: [0, 0] });
     expect(worldCounters(world).islands).toBe(3);
 
     // An enabled physical joint merges d1 and d2 into one island.
@@ -268,7 +268,8 @@ describe('enriched worldCounters', () => {
       type: 'distance',
       bodyA: d1,
       bodyB: d2,
-      length: 4,
+      anchorA: [0, 0],
+      anchorB: [0, 0],
     });
     expect(worldCounters(world).islands).toBe(2);
 
@@ -302,27 +303,25 @@ describe('enriched worldCounters', () => {
     const world2 = createWorld({ dims: 2, gravity: [0, 0], solver: { broadphase: 'tree' } });
     const host2 = addBody(world2, { type: 'static' });
 
-    const chain = addChain(world2, host2, {
-      vertices: [
-        [0, 0],
-        [2, 0],
-        [4, 1],
-      ],
-      density: 1,
-    });
-    const hf = addHeightfield(world2, host2, {
-      heights: [0, 1, 0],
-      spacing: [1],
+    const chain = addChain(world2, host2, [
+      [0, 0],
+      [2, 0],
+      [4, 1],
+    ]);
+    const hf = addHeightfield(world2, host2, [0, 1, 0], {
+      spacing: 1,
       origin: [10, 0],
     });
-    const vg = addVoxelGrid(world2, host2, {
-      voxelSize: [1, 1],
-      cells: [
+    const vg = addVoxelGrid(
+      world2,
+      host2,
+      [
         [0, 0],
         [1, 0],
       ],
-      settings: { density: 1 },
-    });
+      [1, 1],
+      { density: 1 }
+    );
 
     // Add enough bodies to trigger the live query BVH (>= 8 colliders) and tree height > 0.
     for (let i = 0; i < 6; i++) {

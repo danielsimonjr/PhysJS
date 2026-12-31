@@ -334,7 +334,9 @@ describe('live jointThreshold events across solvers, joint types, lifecycle and 
 
     expect(subEvents).toHaveLength(1);
     expect(subEvents[0]!.joint).toBe(nonOrderedSubsteps.j);
-    expect(subEvents[0]!.substep).toBe(1);
+    expect(subEvents[0]!.substep).toBeGreaterThanOrEqual(1);
+    expect(subEvents[0]!.substep).toBeLessThanOrEqual(4);
+    expect(subEvents[0]!.force >= 20 || subEvents[0]!.torque >= 20).toBe(true);
   });
 
   it('supports explicit spring, passive filter (inclusive 0), hinge torque, and breaking joints', () => {

@@ -14,7 +14,7 @@ import {
   type World,
 } from '@danielsimonjr/physjs-core';
 import { emit } from '../world/events';
-import { packHandle, requireSlot, disabledSlot } from '../world/handles';
+import { packHandle, requireSlot, slotOf, disabledSlot } from '../world/handles';
 import { length } from '../collision/vector';
 
 const LINEAR = BODY_FIELDS.linearVelocity.components;
@@ -73,13 +73,23 @@ export function wakeTouched(
   }
 }
 
-/** Advances the sleep timers after a step of `dt` and puts resting bodies to sleep. */
-export function updateSleep(world: World, dt: number, managed?: ReadonlySet<number>): void {
+/**
+ * Advances the sleep timers after a step of `dt` and puts resting islands to
+ * sleep. Connected dynamic bodies (through active contacts or non-filter
+ * joints) fall asleep together only when every member in the island is ready.
+ */
+export function updateSleep(
+  world: World,
+  dt: number,
+  managed?: ReadonlySet<number>,
+  links?: readonly Pick<ContactManifold, 'bodyA' | 'bodyB'>[]
+): void {
   if (world.solver.options?.sleeping === false) return;
   const { sleepLinearSpeed, sleepAngularSpeed, sleepTime } =
     world.solver.options ?? SOLVER_DEFAULTS;
   const store = world.bodies;
   const { fields } = store;
+  const ready = new Map<number, boolean>();
   for (let slot = 0; slot < store.size; slot++) {
     if (
       managed?.has(slot) ||
@@ -92,6 +102,7 @@ export function updateSleep(world: World, dt: number, managed?: ReadonlySet<numb
     const local = world.solver.bodyOptions?.get(handleOf(world, slot));
     if (local?.canSleep === false) {
       fields.sleepTimer[slot] = 0;
+      ready.set(slot, false);
       continue;
     }
     const v = Array.from(fields.linearVelocity.subarray(slot * LINEAR, (slot + 1) * LINEAR));
@@ -101,10 +112,49 @@ export function updateSleep(world: World, dt: number, managed?: ReadonlySet<numb
       length(w) > (local?.sleepAngularSpeed ?? sleepAngularSpeed)
     ) {
       fields.sleepTimer[slot] = 0;
+      ready.set(slot, false);
       continue;
     }
     fields.sleepTimer[slot] = fields.sleepTimer[slot]! + dt;
-    if (fields.sleepTimer[slot]! < (local?.sleepTime ?? sleepTime)) continue;
+    ready.set(slot, fields.sleepTimer[slot]! >= (local?.sleepTime ?? sleepTime));
+  }
+  if (ready.size === 0) return;
+
+  const parent = new Map<number, number>();
+  for (const slot of ready.keys()) parent.set(slot, slot);
+  const root = (slot: number): number => {
+    while (parent.get(slot) !== slot) {
+      const next = parent.get(parent.get(slot)!)!;
+      parent.set(slot, next);
+      slot = next;
+    }
+    return slot;
+  };
+  const connect = (bodyA: BodyHandle, bodyB: BodyHandle) => {
+    const a = slotOf(store, bodyA);
+    const b = slotOf(store, bodyB);
+    if (a < 0 || b < 0 || !ready.has(a) || !ready.has(b)) return;
+    const ra = root(a);
+    const rb = root(b);
+    if (ra !== rb) parent.set(ra, rb);
+  };
+  if (links) {
+    for (const link of links) connect(link.bodyA, link.bodyB);
+  } else {
+    for (const [key, pair] of world.solver.touching) {
+      if (!key.startsWith('sensor:')) connect(pair.bodyA, pair.bodyB);
+    }
+  }
+
+  const islandReady = new Map<number, boolean>();
+  for (const [slot, slotReady] of ready) {
+    const r = root(slot);
+    if (!slotReady) islandReady.set(r, false);
+    else if (!islandReady.has(r)) islandReady.set(r, true);
+  }
+
+  for (let slot = 0; slot < store.size; slot++) {
+    if (!ready.has(slot) || islandReady.get(root(slot)) !== true) continue;
     fields.asleep[slot] = 1;
     fields.linearVelocity.fill(0, slot * LINEAR, (slot + 1) * LINEAR);
     fields.angularVelocity.fill(0, slot * ANGULAR, (slot + 1) * ANGULAR);

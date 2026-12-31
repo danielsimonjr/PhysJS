@@ -146,6 +146,7 @@ export {
 } from './dynamics/persistent-loads';
 export type { LoadAdder } from './dynamics/loads';
 export { isSleeping, wakeBody } from './dynamics/sleep';
+export { wakeTouching, type WakeTouchingOptions } from './world/wake';
 export {
   addBody,
   bodyCount,

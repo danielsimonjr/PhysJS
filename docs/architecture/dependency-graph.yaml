@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1178
+  totalFiles: 1184
   totalModules: 5
-  totalExports: 4695
+  totalExports: 4707
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -18417,6 +18417,7 @@ modules:
         - file: functions/src/collision/broadphase.ts
           imports:
             - colliderAabb
+            - resetBroadphaseTree
           typeOnly: false
         - file: functions/src/collision/contacts.ts
           imports:
@@ -19631,6 +19632,8 @@ modules:
             - setGravity
             - setDamping
             - setGravityScale
+            - getWorldSolverOptions
+            - setWorldSolverOptions
             - AxisLocks
           typeOnly: false
         - file: functions/src/world/colliders.ts
@@ -20680,6 +20683,7 @@ modules:
         - PACKAGE_NAME
         - VERSION
         - colliderAabb
+        - resetBroadphaseTree
         - findContacts
         - ContactOptions
         - createContactSimplexCache
@@ -20843,6 +20847,8 @@ modules:
         - setGravity
         - setDamping
         - setGravityScale
+        - getWorldSolverOptions
+        - setWorldSolverOptions
         - AxisLocks
         - setColliderShape
         - getColliderPose
@@ -29127,6 +29133,7 @@ modules:
             - requireRecord
           typeOnly: false
       exports:
+        - resolveSolverOptions
         - createWorld
     functions/src/world/events.ts:
       externalDependencies: []
@@ -29300,10 +29307,21 @@ modules:
           imports:
             - BODY_TYPES
             - BODY_FIELDS
+            - SOLVER_DEFAULTS
             - BodyHandle
             - BodyTypeName
             - NumericInput
+            - SolverState
             - World
+            - WorldOptions
+          typeOnly: false
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - resetBroadphaseTree
+          typeOnly: false
+        - file: functions/src/world/create-world.ts
+          imports:
+            - resolveSolverOptions
           typeOnly: false
         - file: functions/src/world/events.ts
           imports:
@@ -29353,6 +29371,8 @@ modules:
         - setMassProperties
         - setDamping
         - setGravityScale
+        - getWorldSolverOptions
+        - setWorldSolverOptions
         - locksAt
     functions/src/world/observations.ts:
       externalDependencies: []
@@ -29917,9 +29937,12 @@ modules:
     functions/tests/active-collision.test.ts:
       externalDependencies:
         - bun:test
-      nodeDependencies:
-        - node:worker_threads
+      nodeDependencies: []
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - ActiveCollisionTypes
@@ -31445,9 +31468,12 @@ modules:
     functions/tests/body-ccd.test.ts:
       externalDependencies:
         - bun:test
-      nodeDependencies:
-        - node:worker_threads
+      nodeDependencies: []
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - addBody
@@ -31473,9 +31499,12 @@ modules:
     functions/tests/body-enabled.test.ts:
       externalDependencies:
         - bun:test
-      nodeDependencies:
-        - node:worker_threads
+      nodeDependencies: []
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - addBody
@@ -31548,8 +31577,11 @@ modules:
         - bun:test
       nodeDependencies:
         - node:fs
-        - node:worker_threads
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - addBody
@@ -34245,8 +34277,11 @@ modules:
         - bun:test
       nodeDependencies:
         - node:fs
-        - node:worker_threads
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - addBody
@@ -34940,8 +34975,11 @@ modules:
         - bun:test
       nodeDependencies:
         - node:fs
-        - node:worker_threads
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - createWorld
@@ -35799,6 +35837,13 @@ modules:
         - model
         - damped
         - read
+    functions/tests/fixtures/island-pool.ts:
+      externalDependencies: []
+      nodeDependencies:
+        - node:worker_threads
+      internalDependencies: []
+      exports:
+        - withIslandWorkers
     functions/tests/fixtures/island-worker.ts:
       externalDependencies: []
       nodeDependencies:
@@ -38168,9 +38213,12 @@ modules:
     functions/tests/pair-workers.test.ts:
       externalDependencies:
         - bun:test
-      nodeDependencies:
-        - node:worker_threads
+      nodeDependencies: []
       internalDependencies:
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
+          typeOnly: false
         - file: functions/src/index.ts
           imports:
             - ActiveHooks
@@ -38887,8 +38935,7 @@ modules:
     functions/tests/reference-events.test.ts:
       externalDependencies:
         - bun:test
-      nodeDependencies:
-        - node:worker_threads
+      nodeDependencies: []
       internalDependencies:
         - file: functions/src/index.ts
           imports:
@@ -38906,6 +38953,10 @@ modules:
             - setSensor
             - snapshot
             - step
+          typeOnly: false
+        - file: functions/tests/fixtures/island-pool.ts
+          imports:
+            - withIslandWorkers
           typeOnly: false
       exports: []
     functions/tests/reference-fea.test.ts:
@@ -45142,6 +45193,33 @@ modules:
             - ShapeDescriptor
           typeOnly: false
       exports: []
+    functions/tests/world-solver-options.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - box2DContactHooks
+            - box3DContactHooks
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - drainEvents
+            - findContacts
+            - getLinearVelocity
+            - getWorldSolverOptions
+            - isSleeping
+            - resetBroadphaseTree
+            - restore
+            - setWorldSolverOptions
+            - sleepBody
+            - snapshot
+            - step
+          typeOnly: false
+      exports: []
     functions/tests/world.test.ts:
       externalDependencies:
         - '@danielsimonjr/mathts-functions'
@@ -47617,6 +47695,15 @@ modules:
         - node:util
       internalDependencies: []
       exports: []
+    scripts/test-functions.mjs:
+      externalDependencies: []
+      nodeDependencies:
+        - node:child_process
+        - node:fs
+        - node:path
+        - node:url
+      internalDependencies: []
+      exports: []
     scripts/verify-published.mjs:
       externalDependencies: []
       nodeDependencies:
@@ -47625,19 +47712,56 @@ modules:
         - node:path
       internalDependencies: []
       exports: []
+    tools/api-docs/render.mjs:
+      externalDependencies: []
+      nodeDependencies:
+        - node:fs
+        - node:path
+        - node:url
+      internalDependencies:
+        - file: tools/api-docs/site-symbol-page.mjs
+          imports:
+            - escapeHtml
+            - renderExample
+            - renderSymbolPage
+          typeOnly: false
+        - file: tools/api-docs/site-theme.mjs
+          imports:
+            - THEME_CSS
+          typeOnly: false
+      exports:
+        - renderAll
+    tools/api-docs/site-symbol-page.mjs:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: tools/api-docs/site-theme.mjs
+          imports:
+            - THEME_CSS
+          typeOnly: false
+      exports:
+        - escapeHtml
+        - renderExample
+        - renderSymbolPage
+    tools/api-docs/site-theme.mjs:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1178
-  totalSourceFiles: 1178
+  totalTypeScriptFiles: 1184
+  totalSourceFiles: 1184
   totalModules: 5
-  totalLinesOfCode: 282047
-  totalExports: 4695
+  totalLinesOfCode: 283359
+  totalExports: 4707
   entryRoots: 2
   reachableFiles: 481
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
-  runtimeCircularDeps: 1767
-  typeOnlyCircularDeps: 799
+  runtimeCircularDeps: 1950
+  typeOnlyCircularDeps: 796
   totalTypeOnlyImports: 795
   noImporterFileCount: 6
   unusedExportsCount: 15
@@ -47648,11 +47772,11 @@ statistics:
   typeOnlyFilesInCycles: 281
   totalClasses: 33
   totalInterfaces: 1022
-  totalFunctions: 2121
+  totalFunctions: 2129
   totalTypeGuards: 16
   totalEnums: 0
-  totalConstants: 158
-  totalReExports: 1213
+  totalConstants: 159
+  totalReExports: 1216
 reachability:
   roots:
     - core/src/index.ts
@@ -47669,7 +47793,7 @@ reachability:
   testOnly: []
 warnings:
   - >-
-    find_cycles: simple-cycle enumeration hit its safety cap (found 799 cycles / 2000001 backtracking steps) and stopped
+    find_cycles: simple-cycle enumeration hit its safety cap (found 796 cycles / 2000001 backtracking steps) and stopped
     early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This
     repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
     enumeration became impractical.

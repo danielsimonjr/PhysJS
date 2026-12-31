@@ -1,27 +1,27 @@
 {
-  "totalFiles": 1178,
+  "totalFiles": 1184,
   "byDisposition": {
     "reachable": 479,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 555,
-    "tool": 4,
+    "test": 557,
+    "tool": 8,
     "config": 5,
     "bench": 0,
     "example": 127
   },
   "byArea": {
     "src": 487,
-    "tests": 555,
+    "tests": 557,
     "config": 5,
     "examples": 127,
-    "tools": 4
+    "tools": 8
   },
   "byPackage": {
-    "(root)": 144,
+    "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1007
+    "@danielsimonjr/physjs": 1009
   },
   "files": [
     {
@@ -204,7 +204,7 @@
       "package": "@danielsimonjr/physjs-core",
       "area": "src",
       "disposition": "reachable",
-      "loc": 225
+      "loc": 229
     },
     {
       "file": "core/src/types/world.ts",
@@ -1317,7 +1317,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1251
+      "loc": 1259
     },
     {
       "file": "functions/src/box-proxies.ts",
@@ -3039,7 +3039,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 752
+      "loc": 763
     },
     {
       "file": "functions/src/dynamics/box-settings.ts",
@@ -3361,7 +3361,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 490
+      "loc": 492
     },
     {
       "file": "functions/src/instrument-options.ts",
@@ -4250,14 +4250,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 133
+      "loc": 147
     },
     {
       "file": "functions/src/world/events.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 152
+      "loc": 153
     },
     {
       "file": "functions/src/world/handles.ts",
@@ -4285,7 +4285,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 204
+      "loc": 245
     },
     {
       "file": "functions/src/world/observations.ts",
@@ -4362,7 +4362,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 596
+      "loc": 590
     },
     {
       "file": "functions/tests/adaptive-panel.test.ts",
@@ -4740,14 +4740,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 214
+      "loc": 208
     },
     {
       "file": "functions/tests/body-enabled.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 309
+      "loc": 303
     },
     {
       "file": "functions/tests/body-inertia.test.ts",
@@ -4761,7 +4761,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 219
+      "loc": 213
     },
     {
       "file": "functions/tests/box-admission.test.ts",
@@ -5454,7 +5454,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 417
+      "loc": 411
     },
     {
       "file": "functions/tests/chain-scenarios.test.ts",
@@ -5622,7 +5622,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 560
+      "loc": 554
     },
     {
       "file": "functions/tests/contact-skin.test.ts",
@@ -5847,6 +5847,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 85
+    },
+    {
+      "file": "functions/tests/fixtures/island-pool.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 36
     },
     {
       "file": "functions/tests/fixtures/island-worker.ts",
@@ -6427,7 +6434,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 89
+      "loc": 83
     },
     {
       "file": "functions/tests/parallel.test.ts",
@@ -6630,7 +6637,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 164
+      "loc": 159
     },
     {
       "file": "functions/tests/reference-fea.test.ts",
@@ -8159,6 +8166,13 @@
       "loc": 139
     },
     {
+      "file": "functions/tests/world-solver-options.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 162
+    },
+    {
       "file": "functions/tests/world.test.ts",
       "package": "@danielsimonjr/physjs",
       "area": "tests",
@@ -8199,6 +8213,13 @@
       "area": "tools",
       "disposition": "tool",
       "loc": 30
+    },
+    {
+      "file": "scripts/test-functions.mjs",
+      "package": "(root)",
+      "area": "tools",
+      "disposition": "tool",
+      "loc": 53
     },
     {
       "file": "scripts/verify-published.mjs",
@@ -8264,6 +8285,27 @@
       "loc": 38
     },
     {
+      "file": "tools/api-docs/render.mjs",
+      "package": "(root)",
+      "area": "tools",
+      "disposition": "tool",
+      "loc": 810
+    },
+    {
+      "file": "tools/api-docs/site-symbol-page.mjs",
+      "package": "(root)",
+      "area": "tools",
+      "disposition": "tool",
+      "loc": 188
+    },
+    {
+      "file": "tools/api-docs/site-theme.mjs",
+      "package": "(root)",
+      "area": "tools",
+      "disposition": "tool",
+      "loc": 29
+    },
+    {
       "file": "vitest.config.ts",
       "package": "(root)",
       "area": "config",
@@ -8273,6 +8315,6 @@
   ],
   "skippedLinks": [],
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 799 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 796 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

@@ -462,8 +462,8 @@ export function beginStep(
     if (deferLocks) applyLocks();
     // Box3D applies its frame-wide rotation limit after constraint impulses.
     if (spatial) clampSpin();
-    if (hooks?.maxLinearSpeed !== undefined) {
-      const cap = hooks.maxLinearSpeed;
+    const cap = hooks?.maxLinearSpeed ?? world.solver.options?.maxLinearSpeed;
+    if (cap !== undefined) {
       const v = store.fields.linearVelocity;
       for (const [slot] of integrating(world)) {
         const i = slot * 3;

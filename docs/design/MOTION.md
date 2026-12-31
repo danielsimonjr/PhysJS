@@ -9,7 +9,7 @@ Use SI units and right-handed axes. World vectors have two components in a plana
 - `setAxisLocks(w, b, { translation: [false, true], rotation: true })` restricts a planar body to horizontal motion. See [world-axis locks](#world-axis-locks) for individual 3D rotation controls.
 - `setBodyType` derives mass from attached shapes when returning to dynamic motion. Use `setMassProperties` after the switch for a body without mass-bearing shapes. Changes to contributing shapes replace manual mass properties. `setDensity` updates one shape and validates the resulting compound.
 - `setKinematicTarget` moves a position-driven body during the next step. Velocities follow the position difference and shortest rotation, then reset at the destination. Pending targets survive snapshots.
-- `sleepBody`, `wakeBody`, `setGravity`, `setGravityScale` and `setDamping` control rest and response at runtime.
+- `sleepBody`, `wakeBody`, `setGravity`, `setGravityScale` and `setDamping` control rest and response at runtime. `getWorldSolverOptions` and `setWorldSolverOptions` read and update world solver settings (`sleeping`, `warmStart`, `restitutionThreshold`, `hitSpeedThreshold`, `maxLinearSpeed`, `iterations`, `broadphase`, etc.) atomically at runtime, and `resetBroadphaseTree` rebuilds a tree broadphase on demand.
 
 ### Targets in the authored frame
 

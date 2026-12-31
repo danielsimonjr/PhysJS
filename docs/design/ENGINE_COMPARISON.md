@@ -739,6 +739,7 @@ Use `bun install --frozen-lockfile`, `bun run build`, `bun run typecheck`, `bun 
 | Pose transport and graphics | [Native WebRTC and WebGL2 readback](SCIENTIFIC_ENGINE.md#native-pose-transfer-check) | [Buffer, channel and sequence checks](../../functions/tests/poses.test.ts) |
 | UPT and Physlib | [Lean elaboration](TENSOR.md#independent-lean-check), [rotation and numerical checks](TENSOR.md#spin-and-orbital-motion) | [Mechanics and conditional theorem generation](../../functions/tests/tensor.test.ts) |
 | WebGPU particle simulation | [Numerical precision and limits](WEBGPU_PARTICLES.md) | [Device comparison](../../examples/webgpu-particles.mjs), [host tests](../../functions/tests/webgpu.test.ts) |
+| Runtime world solver settings | [Body controls](MOTION.md#body-controls) | [Live solver options and broadphase reset](../../functions/tests/world-solver-options.test.ts) |
 | Diagnostics and deterministic restart | [Replay](DIAGNOSTICS.md) | [Playback](../../functions/tests/diagnostics.test.ts), [backend checks](../../functions/tests/wasm.test.ts) |
 
 ## Further validation

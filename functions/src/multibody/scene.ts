@@ -349,7 +349,7 @@ function advanceOnce(
       m.velocity,
       m.motorEffort,
       m.limitImpulse,
-      ...(m.loops ?? []).flatMap((l) => [l.impulse, l.force]),
+      ...(m.loops ?? []).flatMap((l) => [l.impulse, l.force, l.angularImpulse, l.torque]),
       ...(m.mimics ?? []).flatMap((l) => [l.impulse, l.force]),
       ...(m.clutches ?? []).flatMap((l) => [
         l.impulse,

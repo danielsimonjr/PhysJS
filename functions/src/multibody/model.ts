@@ -1,4 +1,11 @@
 import {
+  quaternionConjugate,
+  quaternionFromAxisAngle,
+  quaternionMultiply,
+  quaternionNormalize,
+  quaternionRotate,
+} from '@danielsimonjr/mathts-functions';
+import {
   JOINT_TYPES,
   type JointTypeName,
   type PlanetaryRecord,
@@ -106,23 +113,28 @@ export interface MultibodyBase {
   readonly angularVelocity?: NumericInput;
 }
 
-/** A bilateral constraint between two link points or a link point and the world. */
+/** A bilateral constraint between two links or a link and the world. */
 export interface MultibodyLoop {
   readonly id: string;
-  readonly type: 'point' | 'distance';
+  readonly type:
+    'point' | 'distance' | 'angular' | 'fixed' | 'revolute' | 'prismatic' | 'cylindrical';
   readonly linkA: string;
-  /** Leave out to fix anchorB in the world frame. */
+  /** Leave out to constrain against the world frame. */
   readonly linkB?: string;
-  /** Offsets in each link's COM frame, defaulting to the origin. */
+  /** Offsets in each link's COM frame, defaulting to the origin. Disallowed for angular loops. */
   readonly anchorA?: NumericInput;
   readonly anchorB?: NumericInput;
   /** Positive separation in metres, required only for distance loops. */
   readonly length?: number;
+  /** Axis in link A's local frame (+Z for revolute, +X for prismatic and cylindrical). */
+  readonly axis?: NumericInput;
+  /** Zero-displacement orientation of B in A's local frame, [w,x,y,z]. Captured by default. */
+  readonly referenceRotation?: NumericInput;
   /** Fraction of closure error to remove per substep, in [0,1]. Defaults to 0.25. */
   readonly stabilization?: number;
 }
 
-/** Compiled loop and the last step's world reaction on endpoint B. */
+/** Compiled loop and the last step's world reactions on endpoint B. */
 export interface MultibodyClosure {
   readonly id: string;
   readonly type: MultibodyLoop['type'];
@@ -131,9 +143,13 @@ export interface MultibodyClosure {
   readonly anchorA: number[];
   readonly anchorB: number[];
   readonly length: number;
+  readonly axis?: number[];
+  readonly reference?: number[];
   readonly stabilization: number;
   readonly impulse: Float64Array;
   readonly force: Float64Array;
+  readonly angularImpulse: Float64Array;
+  readonly torque: Float64Array;
 }
 
 /** Description of a linked multibody system. */
@@ -288,9 +304,59 @@ function sphericalState(link: MultibodyLink, axis: number[], q: number[]) {
   };
 }
 
+const LOOP_TYPES = new Set<MultibodyLoop['type']>([
+  'point',
+  'distance',
+  'angular',
+  'fixed',
+  'revolute',
+  'prismatic',
+  'cylindrical',
+]);
+const ORIENTED_LOOPS = new Set<MultibodyLoop['type']>([
+  'angular',
+  'fixed',
+  'revolute',
+  'prismatic',
+  'cylindrical',
+]);
+const AXIAL_LOOPS = new Set<MultibodyLoop['type']>(['revolute', 'prismatic', 'cylindrical']);
+
+function initialRotations(
+  links: readonly MultibodyNode[],
+  position: readonly number[]
+): number[][] {
+  const rotations: number[][] = [];
+  for (const link of links) {
+    if (link.floating) {
+      rotations.push(checkedRotation(position.slice(link.qIndex + 3, link.qIndex + 7)));
+      continue;
+    }
+    const parentRot = link.parent < 0 ? [1, 0, 0, 0] : rotations[link.parent]!;
+    const rest = quaternionMultiply(parentRot, link.rotation);
+    if (link.spherical) {
+      const q = checkedRotation(position.slice(link.qIndex, link.qIndex + 4));
+      rotations.push(
+        quaternionNormalize(quaternionMultiply(parentRot, quaternionMultiply(q, link.rotation)))
+      );
+    } else if (link.rotary) {
+      const axis = quaternionRotate(parentRot, link.axis);
+      rotations.push(
+        quaternionNormalize(
+          quaternionMultiply(quaternionFromAxisAngle(axis, position[link.qIndex]!), rest)
+        )
+      );
+    } else {
+      rotations.push(quaternionNormalize(rest));
+    }
+  }
+  return rotations;
+}
+
 function compileLoops(
   input: readonly MultibodyLoop[],
-  ids: ReadonlyMap<string, number>
+  ids: ReadonlyMap<string, number>,
+  rotations: readonly number[][]
 ): MultibodyClosure[] {
   if (!Array.isArray(input)) throw new TypeError('expected an array of loops');
   const names = new Set<string>();
@@ -303,6 +369,8 @@ function compileLoops(
       'anchorA',
       'anchorB',
       'length',
+      'axis',
+      'referenceRotation',
       'stabilization',
     ]);
     if (typeof loop.id !== 'string' || !loop.id.trim() || names.has(loop.id))
@@ -312,7 +380,7 @@ function compileLoops(
       b = loop.linkB === undefined ? -1 : ids.get(loop.linkB);
     if (a === undefined || b === undefined || a === b)
       throw new RangeError('expected distinct existing loop endpoints');
-    return compileClosure(loop, a, b);
+    return compileClosure(loop, a, b, false, rotations[a], b < 0 ? [1, 0, 0, 0] : rotations[b]);
   });
 }
 
@@ -321,12 +389,47 @@ export function compileClosure(
   loop: MultibodyLoop,
   a: number,
   b: number,
-  allowZeroLength = false
+  allowZeroLength = false,
+  rotationA?: readonly number[],
+  rotationB?: readonly number[]
 ): MultibodyClosure {
-  if (loop.type !== 'point' && loop.type !== 'distance')
-    throw new TypeError('expected a point or distance loop');
-  if (loop.type === 'point' && loop.length !== undefined)
-    throw new TypeError('point loops have no length');
+  if (!LOOP_TYPES.has(loop.type))
+    throw new TypeError(
+      'expected a point, distance, angular, fixed, revolute, prismatic or cylindrical loop'
+    );
+  const oriented = ORIENTED_LOOPS.has(loop.type);
+  const axial = AXIAL_LOOPS.has(loop.type);
+  if (loop.type !== 'distance' && loop.length !== undefined)
+    throw new TypeError('only distance loops accept length');
+  if (!oriented && loop.referenceRotation !== undefined)
+    throw new TypeError('unexpected referenceRotation on ' + loop.type + ' loop');
+  if (!axial && loop.axis !== undefined)
+    throw new TypeError('unexpected axis on ' + loop.type + ' loop');
+  if (loop.type === 'angular' && (loop.anchorA !== undefined || loop.anchorB !== undefined))
+    throw new TypeError('angular loops have no anchors');
+  let axis: number[] | undefined;
+  if (axial) {
+    axis =
+      loop.axis === undefined
+        ? loop.type === 'revolute'
+          ? [0, 0, 1]
+          : [1, 0, 0]
+        : unit(vector('axis', loop.axis));
+    if (!axis || !axis.every(Number.isFinite) || !axis.some((x) => x !== 0))
+      throw new RangeError('invalid loop axis');
+  }
+  let reference: number[] | undefined;
+  if (oriented) {
+    reference =
+      loop.referenceRotation !== undefined
+        ? checkedRotation(loop.referenceRotation)
+        : checkedRotation(
+            quaternionMultiply(
+              quaternionConjugate((rotationA ?? [1, 0, 0, 0]) as number[]),
+              (rotationB ?? [1, 0, 0, 0]) as number[]
+            )
+          );
+  }
   return {
     id: loop.id,
     type: loop.type,
@@ -335,15 +438,19 @@ export function compileClosure(
     anchorA: optionalVector('anchorA', loop.anchorA),
     anchorB: optionalVector('anchorB', loop.anchorB),
     length:
-      loop.type === 'point'
-        ? 0
-        : scalar('length', loop.length, allowZeroLength ? 'nonNegative' : 'positive'),
+      loop.type === 'distance'
+        ? scalar('length', loop.length, allowZeroLength ? 'nonNegative' : 'positive')
+        : 0,
+    ...(axis !== undefined && { axis }),
+    ...(reference !== undefined && { reference }),
     stabilization:
       loop.stabilization === undefined
         ? 0.25
         : scalar('stabilization', loop.stabilization, 'unitInterval'),
     impulse: new Float64Array(3),
     force: new Float64Array(3),
+    angularImpulse: new Float64Array(3),
+    torque: new Float64Array(3),
   };
 }
 
@@ -567,7 +674,10 @@ export function createMultibody(descriptor: MultibodyDescriptor): Multibody {
     shaftEngines,
     shaftGearboxes,
   } = compileShafts(descriptor, resolveShaft);
-  const loops = descriptor.loops === undefined ? [] : compileLoops(descriptor.loops, indices);
+  const loops =
+    descriptor.loops === undefined
+      ? []
+      : compileLoops(descriptor.loops, indices, initialRotations(links, position));
   return {
     links,
     ...(loops.length > 0 && { loops }),

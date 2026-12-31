@@ -248,7 +248,12 @@ export function reducedCheckpoint(
       bodies,
       root,
       gravity: m.gravity,
-      loops: m.loops?.map(reaction),
+      loops: m.loops?.map((l) => {
+        const { angularImpulse, torque, ...spec } = reaction(l);
+        array(angularImpulse);
+        array(torque);
+        return spec;
+      }),
       mimics: m.mimics?.map(reaction),
       ...devices(m),
     };

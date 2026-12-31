@@ -11,6 +11,8 @@ import {
   stepMultibody,
   createMultibodyScene,
   stepMultibodyScene,
+  snapshotMultibodyScenes,
+  restoreMultibodyScenes,
   createWorld,
   addBody,
   addCollider,
@@ -312,4 +314,315 @@ it('matches independently measured Chrono four-bar COM motion after a gravity re
       expect(error).toBeLessThan(0.0016);
     }
   }
+});
+
+describe('extended multibody loop closure families', () => {
+  it('locks orientation while allowing free translation in an angular loop', () => {
+    const m = createMultibody({
+      gravity,
+      floatingBase: { id: 'body', mass: 2, inertia: [1, 2, 3] },
+      links: [],
+      loops: [{ id: 'orient', type: 'angular', linkA: 'body' }],
+    });
+    near(forwardDynamics(m, [6, -4, 2, 5, -3, 7]), [3, -2, 1, 0, 0, 0]);
+    stepMultibody(m, 0.01, [6, -4, 2, 5, -3, 7]);
+    near(m.velocity, [0.03, -0.02, 0.01, 0, 0, 0]);
+    const st = multibodyLoopState(m, 'orient');
+    expect(st.error).toBe(0);
+    expect(st.speed).toBe(0);
+    expect(st.angularError).toBeCloseTo(0, 10);
+    expect(st.angularSpeed).toBeCloseTo(0, 10);
+    near(st.force, [0, 0, 0]);
+    near(st.torque, [5, -3, 7]);
+    near(st.angularImpulse, [0.05, -0.03, 0.07]);
+
+    // Stabilization reduces an initial orientation error by the requested fraction.
+    const angle = 0.2;
+    const mErr = createMultibody({
+      gravity,
+      floatingBase: {
+        id: 'body',
+        mass: 2,
+        inertia: [1, 1, 1],
+        rotation: [Math.cos(angle / 2), 0, 0, Math.sin(angle / 2)],
+      },
+      links: [],
+      loops: [
+        {
+          id: 'orient',
+          type: 'angular',
+          linkA: 'body',
+          referenceRotation: [1, 0, 0, 0],
+          stabilization: 0.5,
+        },
+      ],
+    });
+    expect(multibodyLoopState(mErr, 'orient').angularError).toBeCloseTo(angle, 10);
+    for (let i = 0; i < 4; i++) {
+      stepMultibody(mErr, 0.05);
+      expect(multibodyLoopState(mErr, 'orient').angularError).toBeCloseTo(
+        angle * 0.5 ** (i + 1),
+        6
+      );
+    }
+  });
+
+  it('welds links with exact parallel-axis inertia and off-center force/torque reactions in a fixed loop', () => {
+    // 1. Floating body at [-1, 0, 0] welded to the world at [0, 0, 0].
+    // External load F=[0, 4, 0] at COM [-1, 0, 0] plus couple tau=[0, 0, 2] has total moment
+    // [-1, 0, 0] x [0, 4, 0] + [0, 0, 2] = [0, 0, -2] about the weld at [0, 0, 0].
+    const mWorld = createMultibody({
+      gravity,
+      floatingBase: { id: 'a', mass: 2, inertia: [1, 1, 1], position: [-1, 0, 0] },
+      links: [],
+      loops: [
+        {
+          id: 'weld',
+          type: 'fixed',
+          linkA: 'a',
+          anchorA: [1, 0, 0],
+          anchorB: [0, 0, 0],
+        },
+      ],
+    });
+    near(forwardDynamics(mWorld, [0, 4, 0, 0, 0, 2]), [0, 0, 0, 0, 0, 0]);
+    stepMultibody(mWorld, 0.01, [0, 4, 0, 0, 0, 2]);
+    const stWorld = multibodyLoopState(mWorld, 'weld');
+    expect(stWorld.error).toBeCloseTo(0, 10);
+    expect(stWorld.angularError).toBeCloseTo(0, 10);
+    near(stWorld.force, [0, 4, 0]);
+    near(stWorld.torque, [0, 0, -2]);
+
+    // 2. Link-to-link weld: floating base 'a' at [-1,0,0] + spherical child 'b' at [+1,0,0].
+    // Combined Z inertia about midpoint [0,0,0] is I_a + I_b + m_a*1^2 + m_b*1^2 = 6.
+    const m = createMultibody({
+      gravity,
+      floatingBase: { id: 'a', mass: 2, inertia: [1, 1, 1], position: [-1, 0, 0] },
+      links: [
+        {
+          id: 'b',
+          parent: 'a',
+          type: 'spherical',
+          origin: [2, 0, 0],
+          mass: 2,
+          inertia: [1, 1, 1],
+        },
+      ],
+      loops: [
+        {
+          id: 'weld',
+          type: 'fixed',
+          linkA: 'a',
+          linkB: 'b',
+          anchorA: [1, 0, 0],
+          anchorB: [-1, 0, 0],
+        },
+      ],
+    });
+    near(forwardDynamics(m, [0, 0, 0, 0, 0, 6, 0, 0, 0]), [0, -1, 0, 0, 0, 1, 0, 0, 0]);
+    stepMultibody(m, 0.01, [0, 0, 0, 0, 0, 6, 0, 0, 0]);
+    const st = multibodyLoopState(m, 'weld');
+    expect(st.error).toBeCloseTo(0, 10);
+    expect(st.angularError).toBeCloseTo(0, 10);
+    // Spherical joint carries the linear transfer; weld carries pure angular couple I_b * alpha = 1 N m.
+    near(st.force, [0, 0, 0], 6);
+    near(st.torque, [0, 0, 1], 6);
+  });
+
+  it('captures rotating-axis precession bias and free axial spin in a revolute loop', () => {
+    // Heavy turntable rotates about Z at omegaA = 2 rad/s; floating rotor B is hinged to A
+    // about A local +X axis and spins at +3 rad/s relative to A (omegaB = [3, 0, 2]).
+    // Exact constraint acceleration of B: alphaB = omegaA x (omega_rel) = [0, 0, 2] x [3, 0, 0] = [0, 6, 0].
+    const m = createMultibody({
+      gravity,
+      floatingBase: { id: 'rotor', mass: 2, inertia: [1, 1, 1], angularVelocity: [3, 0, 2] },
+      links: [
+        {
+          id: 'turntable',
+          type: 'hinge',
+          axis: [0, 0, 1],
+          mass: 1e9,
+          inertia: [1e9, 1e9, 1e9],
+          speed: 2,
+        },
+      ],
+      loops: [
+        { id: 'hinge', type: 'revolute', linkA: 'turntable', linkB: 'rotor', axis: [1, 0, 0] },
+      ],
+    });
+    const acc = forwardDynamics(m, [0, 0, 0, 5, 0, 0, 0]);
+    // Linear accel = 0; axial X angular accel = 5 / I_x = 5; Y precession accel = +6; Z accel = 0.
+    near(acc.subarray(0, 6), [0, 0, 0, 5, 6, 0], 5);
+
+    // At rest, axial torque accelerates freely (zero axial reaction) while transverse torque is blocked.
+    const mRest = createMultibody({
+      gravity,
+      floatingBase: { id: 'rotor', mass: 2, inertia: [2, 2, 2] },
+      links: [],
+      loops: [{ id: 'hinge', type: 'revolute', linkA: 'rotor', axis: [1, 0, 0] }],
+    });
+    near(forwardDynamics(mRest, [1, 2, 3, 4, 5, 6]), [0, 0, 0, 2, 0, 0]);
+    stepMultibody(mRest, 0.01, [1, 2, 3, 4, 5, 6]);
+    const st = multibodyLoopState(mRest, 'hinge');
+    near(st.force, [1, 2, 3]);
+    near(st.torque, [0, 5, 6]);
+  });
+
+  it('captures Coriolis acceleration on a rotating rail in a prismatic loop', () => {
+    // Heavy rotating arm spins about Z at omega = 2 rad/s; floating collar slides outward along
+    // arm's +X rail at r = 1 m, dr/dt = 3 m/s -> vB = [3, 2, 0], omegaB = [0, 0, 2].
+    // With zero radial load, aB_x = 0 (dr'' = r*omega^2) and aB_y = 2*dr*omega = +12 m/s^2 (Coriolis).
+    const m = createMultibody({
+      gravity,
+      floatingBase: {
+        id: 'collar',
+        mass: 2,
+        inertia: [1, 1, 1],
+        position: [1, 0, 0],
+        linearVelocity: [3, 2, 0],
+        angularVelocity: [0, 0, 2],
+      },
+      links: [
+        {
+          id: 'rail',
+          type: 'hinge',
+          axis: [0, 0, 1],
+          mass: 1e9,
+          inertia: [1e9, 1e9, 1e9],
+          speed: 2,
+        },
+      ],
+      loops: [{ id: 'slide', type: 'prismatic', linkA: 'rail', linkB: 'collar', axis: [1, 0, 0] }],
+    });
+    const acc = forwardDynamics(m, [0, 0, 0, 0, 0, 0, 0]);
+    near(acc.subarray(0, 6), [0, 12, 0, 0, 0, 0], 5);
+
+    // Static rail along +X: force along X accelerates collar freely; Y/Z force & all torques resisted.
+    const mStatic = createMultibody({
+      gravity,
+      floatingBase: { id: 'collar', mass: 2, inertia: [1, 1, 1] },
+      links: [],
+      loops: [{ id: 'slide', type: 'prismatic', linkA: 'collar', axis: [1, 0, 0] }],
+    });
+    near(forwardDynamics(mStatic, [6, 4, -2, 3, -1, 5]), [3, 0, 0, 0, 0, 0]);
+    stepMultibody(mStatic, 0.01, [6, 4, -2, 3, -1, 5]);
+    const st = multibodyLoopState(mStatic, 'slide');
+    near(st.force, [0, 4, -2]);
+    near(st.torque, [3, -1, 5]);
+  });
+
+  it('allows coupled axial translation and spin with Coriolis and precession bias in a cylindrical loop', () => {
+    const m = createMultibody({
+      gravity,
+      floatingBase: {
+        id: 'piston',
+        mass: 2,
+        inertia: [1, 1, 1],
+        position: [1, 0, 0],
+        linearVelocity: [3, 2, 0],
+        angularVelocity: [4, 0, 2],
+      },
+      links: [
+        {
+          id: 'barrel',
+          type: 'hinge',
+          axis: [0, 0, 1],
+          mass: 1e9,
+          inertia: [1e9, 1e9, 1e9],
+          speed: 2,
+        },
+      ],
+      loops: [
+        { id: 'cyl', type: 'cylindrical', linkA: 'barrel', linkB: 'piston', axis: [1, 0, 0] },
+      ],
+    });
+    // Axial force +6 N -> a_x = 3; Coriolis -> a_y = 2*3*2 = 12; axial torque +5 -> alpha_x = 5;
+    // precession -> alpha_y = 2*4 = 8; transverse Z accel and Z angular accel = 0.
+    const acc = forwardDynamics(m, [6, 0, 0, 5, 0, 0, 0]);
+    near(acc.subarray(0, 6), [3, 12, 0, 5, 8, 0], 5);
+
+    stepMultibody(m, 0.005, [6, 0, 0, 5, 0, 0, 0]);
+    const st = multibodyLoopState(m, 'cyl');
+    expect(st.error).toBeLessThan(1e-3);
+    expect(st.angularError).toBeLessThan(1e-3);
+    expect(Math.abs(st.force[1]!)).toBeGreaterThan(20);
+    expect(Math.abs(st.torque[1]!)).toBeGreaterThan(5);
+  });
+
+  it('tracks angular loop errors in IK and preserves angular reactions across scene checkpoints', () => {
+    // IK with a fixed world loop on a floating body converges both position and rotation.
+    const mIk = createMultibody({
+      gravity,
+      floatingBase: {
+        id: 'tool',
+        mass: 1,
+        inertia: [1, 1, 1],
+        position: [0.2, -0.1, 0],
+        rotation: [Math.cos(0.15), 0, 0, Math.sin(0.15)],
+      },
+      links: [],
+      loops: [{ id: 'orient', type: 'angular', linkA: 'tool', referenceRotation: [1, 0, 0, 0] }],
+    });
+    const fit = inverseKinematics(mIk, [{ id: 'tool', position: [1, 2, 0] }], { tolerance: 1e-7 });
+    expect(fit.converged).toBe(true);
+    expect(fit.positionError).toBeLessThan(1e-7);
+    expect(fit.rotationError).toBeLessThan(1e-7);
+    near(fit.position.subarray(0, 3), [1, 2, 0], 6);
+    near(fit.position.subarray(3, 7), [1, 0, 0, 0], 6);
+
+    // Conflicting rotation target against angular loop must report rotationError > tolerance.
+    const conflict = inverseKinematics(
+      mIk,
+      [{ id: 'tool', rotation: [Math.cos(0.4), 0, 0, Math.sin(0.4)] }],
+      { tolerance: 1e-5 }
+    );
+    expect(conflict.converged).toBe(false);
+    expect(conflict.rotationError).toBeGreaterThan(0.1);
+
+    // Scene impact + checkpoint round-trip preserves loop angularImpulse and torque.
+    const world = createWorld({ dims: 3, gravity });
+    const mScene = createMultibody({
+      gravity,
+      floatingBase: { id: 'body', mass: 2, inertia: [1, 1, 1] },
+      links: [],
+      loops: [{ id: 'orient', type: 'angular', linkA: 'body' }],
+    });
+    const box = {
+      shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] },
+      density: 1,
+      contributesMass: false,
+      restitution: 1,
+      friction: 0,
+    } as const;
+    const scene = createMultibodyScene(world, mScene, new Map([['body', [box]]]));
+    stepMultibodyScene(scene, 0.01, { efforts: [2, 0, 0, 0, 0, 4] });
+    const before = multibodyLoopState(mScene, 'orient');
+    near(before.torque, [0, 0, 4]);
+    const saved = snapshotMultibodyScenes([scene]);
+
+    stepMultibodyScene(scene, 0.01, { efforts: [0, 0, 0, 0, 0, 0] });
+    near(multibodyLoopState(mScene, 'orient').torque, [0, 0, 0]);
+    restoreMultibodyScenes([scene], saved);
+    const restored = multibodyLoopState(mScene, 'orient');
+    near(restored.torque, before.torque, 12);
+    near(restored.angularImpulse, before.angularImpulse, 12);
+  });
+
+  it('validates extended loop descriptors strictly', () => {
+    const base = { gravity, links: [slider, other] };
+    for (const loops of [
+      [{ id: 'bad', type: 'point', linkA: 'a', axis: [0, 0, 1] }],
+      [{ id: 'bad', type: 'distance', linkA: 'a', length: 1, referenceRotation: [1, 0, 0, 0] }],
+      [{ id: 'bad', type: 'fixed', linkA: 'a', axis: [1, 0, 0] }],
+      [{ id: 'bad', type: 'angular', linkA: 'a', axis: [1, 0, 0] }],
+      [{ id: 'bad', type: 'angular', linkA: 'a', anchorA: [1, 0, 0] }],
+      [{ id: 'bad', type: 'angular', linkA: 'a', anchorB: [1, 0, 0] }],
+      [{ id: 'bad', type: 'revolute', linkA: 'a', length: 1 }],
+      [{ id: 'bad', type: 'revolute', linkA: 'a', axis: [0, 0, 0] }],
+      [{ id: 'bad', type: 'prismatic', linkA: 'a', axis: [NaN, 0, 0] }],
+      [{ id: 'bad', type: 'cylindrical', linkA: 'a', referenceRotation: [0, 0, 0, 0] }],
+    ] as unknown as MultibodyLoop[][]) {
+      expect(() => createMultibody({ ...base, loops })).toThrow();
+    }
+  });
 });

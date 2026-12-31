@@ -24,12 +24,13 @@ import {
 import { filterPair, type PairHooks } from './interaction';
 import { transport, getContactRecycleDistance } from './recycle';
 import { hasVoxelLinks } from './voxel-contact';
-import { contactFaces, acceptSurfaceContact } from './surface-contact';
+import { contactFaces, acceptSurfaceContact, resolveSurfaceContact } from './surface-contact';
+import type { TriangleEdgePass } from './triangle-edges';
 import { neg } from './vector';
 import { chainPatch } from './chain-patch';
 import { pairSkin, skinRoundoff } from './skin';
 import { sweepAndPrune, treePairs, type RetainedPairs } from './broadphase';
-import { manifoldPoints, proximity, witnessPoint } from './narrowphase';
+import { manifoldPoints, projectedTriangleManifold, proximity, witnessPoint } from './narrowphase';
 import { colliderPose, type Pose } from './pose';
 import { shapeProxy, type Proxy } from './proxy';
 import { pocketContact, trackPair } from './pocket';
@@ -218,11 +219,35 @@ export function testContact(
     )
       return;
     clipped = patch.points;
-  } else if (
-    !acceptSurfaceContact(a.record, A, near, true, b.record) ||
-    !acceptSurfaceContact(b.record, B, near, false, a.record)
-  )
-    return;
+  } else {
+    const decA = resolveSurfaceContact(a.record, A, near, true, b.record, true, B);
+    if (decA.action === 'reject') return;
+    const decB = resolveSurfaceContact(b.record, B, near, false, a.record, true, A);
+    if (decB.action === 'reject') return;
+    if (decA.action === 'project' || decB.action === 'project') {
+      const triangleIsA = decA.action === 'project';
+      normal = triangleIsA
+        ? [...decA.worldNormal]
+        : neg(
+            (
+              decB as {
+                readonly action: 'project';
+                readonly worldNormal: readonly [number, number, number];
+              }
+            ).worldNormal
+          );
+      const projected = projectedTriangleManifold(A, B, triangleIsA, normal, limit);
+      if (projected.length === 0) return;
+      const adjusted = { ...near, normal };
+      if (
+        !(triangleIsA
+          ? acceptSurfaceContact(b.record, B, adjusted, false, a.record)
+          : acceptSurfaceContact(a.record, A, adjusted, true, b.record))
+      )
+        return;
+      clipped = projected;
+    }
+  }
   // Keep the geometric witnesses for clipping, sensor tests and the
   // application point. Only the normal constraint uses effective penetration.
   const geometric = a.pointContact
@@ -376,6 +401,7 @@ export function planContacts(
       (!excluded ||
         (!excluded.has(byHandle.get(a)!.body) && !excluded.has(byHandle.get(b)!.body))));
   const inputs = new Map<ColliderHandle, ContactShape>();
+  const pass: TriangleEdgePass = new Set();
   function input(handle: ColliderHandle) {
     let shape = inputs.get(handle);
     if (!shape) {
@@ -383,13 +409,38 @@ export function planContacts(
       const prediction = predict && world.solver.bodyOptions?.get(record.body)?.softCcdPrediction;
       shape = {
         handle,
-        record: record.fixInternalEdges ? contactFaces(world, record) : record,
+        record:
+          record.fixInternalEdges && record.shape.type !== 'triangle'
+            ? contactFaces(world, record)
+            : record,
         pose: colliderPose(world, record),
         ...(prediction && { prediction }),
       };
       inputs.set(handle, shape);
     }
     return shape;
+  }
+  // Triangles get their edge data on the first solid pair, because sensor pairs do not use it.
+  // Solid pairs share one annotated shape, so a worker job clones it only once.
+  const edged = new Map<ColliderHandle, ContactShape>();
+  function withEdges(shape: ContactShape, other: ContactShape): ContactShape {
+    const { handle, record } = shape;
+    if (
+      record.shape.type !== 'triangle' ||
+      !record.fixInternalEdges ||
+      record.sensor ||
+      other.record.sensor
+    )
+      return shape;
+    let surface = edged.get(handle);
+    if (!surface) {
+      surface = {
+        ...shape,
+        record: contactFaces(world, record, undefined, undefined, undefined, pass),
+      };
+      edged.set(handle, surface);
+    }
+    return surface;
   }
   function forPair(shape: ContactShape, other: ContactShape): ContactShape {
     if (!hasVoxelLinks(world, shape.record)) {
@@ -399,7 +450,7 @@ export function planContacts(
         boxPlanePair(shape.record, other.record)
       )
         return envelopeBox(shape, other, boxPlaneEnvelope);
-      return shape;
+      return withEdges(shape, other);
     }
     return { ...shape, record: contactFaces(world, shape.record, other.record) };
   }

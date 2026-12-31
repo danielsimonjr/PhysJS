@@ -54,7 +54,7 @@ const sharedOptionKeys = [
 ] as const;
 
 const options2dKeys = new Set([...sharedOptionKeys, 'oneSided', 'cornerPolicy']);
-const options3dKeys = new Set([...sharedOptionKeys, 'clockwise']);
+const options3dKeys = new Set([...sharedOptionKeys, 'clockwise', 'fixInternalEdges']);
 
 function live(world: World, handle: HeightfieldHandle): HeightfieldRecord {
   const hf = world.colliders.heightfields?.byHandle.get(handle);

@@ -325,14 +325,15 @@ function coordinateRows(
   coordinate: number,
   dt: number,
   correction: number,
-  row: Row
+  row: Row,
+  angular = false
 ) {
   const spring = joint.axisSpring;
   const rows: Row[] = joint.travelStops ? travelRows(joint.travelStops, coordinate, dt, row) : [];
   if (spring) {
     let error = coordinate - (joint.type === 'distance' ? joint.restLength : spring.target);
     if (
-      MODES.get(joint.type)!.drive === 'angular' &&
+      (angular || MODES.get(joint.type)!.drive === 'angular') &&
       !joint.limits &&
       joint.unwrappedAngle === undefined
     )
@@ -613,10 +614,17 @@ const LINEAR_ROWS: Readonly<Record<LinearMode, RowsFn>> = {
   pogo: (joint, a, b, dt) => pogoRows(joint, a, b, dt),
   motor: (joint, a, b, dt, correction) => frameRows(joint, a, b, dt, correction, false, false),
   locked: (joint, a, b, dt, correction) => frameRows(joint, a, b, dt, correction, false, true),
-  transmission: (joint, a, b) => {
+  transmission: (joint, a, b, dt, correction) => {
     const geometry = transmissionGeometry(joint, a, b);
     if (!geometry) return [];
-    const { pointA, pointB, direction } = geometry;
+    const { centerA, centerB, pointA, pointB, direction } = geometry;
+    let targetSpeed = 0;
+    if (joint.transmission?.kind === 'rackPinion') {
+      const axis = rotate(a.rotation, joint.localAxisA);
+      const s = dot(direction, sub(centerB, centerA)) - joint.restLength;
+      const angle = hingeAngle(joint, a, b, axis);
+      targetSpeed = (-correction * (s + joint.transmission.pitchRadius * angle)) / dt;
+    }
     return [
       makeRow(
         a,
@@ -624,7 +632,7 @@ const LINEAR_ROWS: Readonly<Record<LinearMode, RowsFn>> = {
         direction,
         cross(sub(pointA, a.position), direction),
         cross(sub(pointB, b.position), direction),
-        () => 0
+        () => targetSpeed
       ),
     ];
   },
@@ -649,6 +657,35 @@ const LINEAR_ROWS: Readonly<Record<LinearMode, RowsFn>> = {
         ...stopRows(joint.limits, coordinate, dt, correction, along)
       );
     } else rows.push(...coordinateRows(joint, coordinate, dt, correction, along));
+    return rows;
+  },
+  plane: (joint, a, b, dt, correction) => {
+    const [pA, pB] = anchors(joint, a, b);
+    const normal = rotate(a.rotation, joint.localAxisA);
+    const delta = sub(pB, pA);
+    return [pointRow(a, b, normal, pB, () => (-correction * dot(normal, delta)) / dt)];
+  },
+  screw: (joint, a, b, dt, correction) => {
+    const [pA, pB] = anchors(joint, a, b);
+    const axis = rotate(a.rotation, joint.localAxisA);
+    const delta = sub(pB, pA);
+    const rows = tangents(axis).map((t) =>
+      pointRow(a, b, t, pB, () => (-correction * dot(delta, t)) / dt)
+    );
+    const tau = joint.pitch! / (2 * Math.PI);
+    const theta = hingeAngle(joint, a, b, axis);
+    const s = dot(axis, delta) - joint.restLength;
+    const couple = scale(axis, tau);
+    rows.push(
+      makeRow(
+        a,
+        b,
+        axis,
+        sub(cross(sub(pB, a.position), axis), couple),
+        sub(cross(sub(pB, b.position), axis), couple),
+        () => (-correction * (s - tau * theta)) / dt
+      )
+    );
     return rows;
   },
   spring: () => [],
@@ -857,7 +894,20 @@ const ANGULAR_ROWS: Readonly<Record<AngularMode, RowsFn>> = {
       const angle =
         joint.limits || joint.servo || joint.axisSpring ? hingeAngle(joint, a, b, axisA) : 0;
       const axisRow = angularRow(a, b, axisA, 0);
-      rows.push(...coordinateRows(joint, angle, dt, correction, axisRow));
+      rows.push(...coordinateRows(joint, angle, dt, correction, axisRow, true));
+    } else if (MODES.get(joint.type)!.drive === 'cylindrical' && joint.rotary) {
+      const r = joint.rotary;
+      const angle = r.limits || r.servo || r.spring ? hingeAngle(joint, a, b, axisA) : 0;
+      const axisRow = angularRow(a, b, axisA, 0);
+      const { motor: _m, servo: _s, limits: _l, axisSpring: _a, ...base } = joint;
+      const view: JointRecord = {
+        ...base,
+        ...(r.motor ? { motor: r.motor } : {}),
+        ...(r.servo ? { servo: r.servo } : {}),
+        ...(r.limits ? { limits: r.limits } : {}),
+        ...(r.spring ? { axisSpring: r.spring } : {}),
+      };
+      rows.push(...coordinateRows(view, angle, dt, correction, axisRow, true));
     }
     return rows;
   },
@@ -1565,15 +1615,26 @@ function jointRows(
           }
         : scheduled;
       const force = sum(linear, 'force');
-      // The pitch point is offset from the output shaft anchor. Report
-      // the equivalent wrench there, including the moment of this force.
+      // The pitch point or helical row can contribute a pure couple at anchor B.
+      const helical =
+        joint.type === 'screw' && linear.length >= 3
+          ? sub(
+              scale(linear[2]!.angularB, linear[2]!.impulse / dt),
+              cross(
+                rotate(b.rotation, joint.localAnchorB),
+                scale(linear[2]!.linear, linear[2]!.impulse / dt)
+              )
+            )
+          : undefined;
       const torque =
         joint.transmission && linear.length
           ? sub(
               scale(linear[0]!.angularB, linear[0]!.impulse / dt),
               cross(rotate(b.rotation, joint.localAnchorB), force)
             )
-          : sum(angular, 'torque');
+          : helical
+            ? add(sum(angular, 'torque'), helical)
+            : sum(angular, 'torque');
       // A planetary and one or more followers may share this bearing.
       // Keep their reaction channels separate while summing the total wrench.
       let totalForce = force,
@@ -1648,6 +1709,9 @@ export function applySpringLoads(world: World): void {
     // A deliberately slow motor can move below the sleep speed.
     if (
       (joint.motor && joint.motor.speed !== 0 && joint.motor.maxEffort > 0) ||
+      (joint.rotary?.motor && joint.rotary.motor.speed !== 0 && joint.rotary.motor.maxEffort > 0) ||
+      joint.rotary?.servo ||
+      joint.rotary?.spring?.hertz ||
       (joint.axisControls && Object.values(joint.axisControls).some((c) => c.motor?.maxEffort)) ||
       joint.mover ||
       (joint.idlerRamp && joint.idlerRamp.elapsed < joint.idlerRamp.duration) ||

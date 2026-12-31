@@ -43,6 +43,11 @@ import {
   specialControls,
   vectorDrive,
   checkedSpringSettings,
+  cylindricalAngularStops as cylindricalAngularLimits,
+  cylindricalAngularMotor,
+  cylindricalAngularServo,
+  cylindricalAngularSpring,
+  cylindricalRotaryControls,
   type JointSpring,
   type MotorDrive,
   type SphericalDrive,
@@ -88,7 +93,7 @@ const BY_NAME = new Map<string, { row: JointTypeRecord; keys: ReadonlySet<string
         ...SHARED_KEYS,
         ...Object.keys(row.params),
         ...(row.axisControls ? ['axisControls', 'continuousAxis'] : []),
-        ...(row.drive === 'angular' ? ['continuousAngle'] : []),
+        ...(row.drive === 'angular' || row.drive === 'cylindrical' ? ['continuousAngle'] : []),
       ]),
     },
   ])
@@ -186,8 +191,18 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
   }
   if (row.angular === 'universal' && descriptor.secondaryAxis === undefined)
     throw new RangeError('universal joint requires secondaryAxis');
+  let rackAxis: number[] | undefined;
+  if (row.name === 'rackPinion') {
+    rackAxis = unit(readWorldVector(world, 'rackPinion.rackAxis', descriptor.rackAxis!));
+    if (!rackAxis || Math.abs(dot(axis!, rackAxis)) > 1e-6)
+      throw new RangeError('rackAxis must be nonzero and perpendicular to axis');
+  }
+  const pitch = row.name === 'screw' ? param(row, descriptor, 'pitch')![0]! : undefined;
+  if (pitch !== undefined && pitch === 0) throw new RangeError('screw.pitch must be nonzero');
   const axisB =
-    row.angular === 'universal' ? secondary(world, axis!, descriptor.secondaryAxis) : axis;
+    row.angular === 'universal'
+      ? secondary(world, axis!, descriptor.secondaryAxis)
+      : (rackAxis ?? axis);
   let axle: number[] | undefined;
   if (row.drive === 'wheel') {
     if (world.dims === 2) {
@@ -227,9 +242,12 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
     damping: param(row, descriptor, 'damping')?.[0] ?? 0,
     restLength:
       param(row, descriptor, row.linear === 'rope' ? 'maxLength' : 'restLength')?.[0] ??
-      (row.drive === 'wheel' || row.linear === 'pogo'
+      (row.drive === 'wheel' || row.linear === 'pogo' || row.linear === 'screw'
         ? dot(axis!, sub(anchorB, anchorA))
-        : length(sub(anchorB, anchorA))),
+        : row.name === 'rackPinion'
+          ? dot(rackAxis!, sub(anchorB, anchorA))
+          : length(sub(anchorB, anchorA))),
+    ...(pitch !== undefined ? { pitch } : {}),
     ...(row.name === 'pulley'
       ? {
           transmission: {
@@ -240,8 +258,16 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
         }
       : row.name === 'gear'
         ? { transmission: { kind: 'gear' as const, ratio: param(row, descriptor, 'ratio')![0]! } }
-        : {}),
+        : row.name === 'rackPinion'
+          ? {
+              transmission: {
+                kind: 'rackPinion' as const,
+                pitchRadius: param(row, descriptor, 'pitchRadius')![0]!,
+              },
+            }
+          : {}),
     ...controls,
+    ...cylindricalRotaryControls(row, descriptor),
     ...(row.linear === 'generic'
       ? {
           lockedAxes,
@@ -256,7 +282,12 @@ export function buildJointRecord(world: World, descriptor: JointDescriptor): Joi
       : checkedControls(world, row.name, lockedAxes, descriptor.axisControls, continuousAxis)),
     ...breaking(descriptor),
     ...(continuousAxis && { continuousAxis }),
-    ...(descriptor.continuousAngle || continuousAxis ? { unwrappedAngle: 0 } : {}),
+    ...(descriptor.continuousAngle ||
+    continuousAxis ||
+    row.name === 'screw' ||
+    row.name === 'rackPinion'
+      ? { unwrappedAngle: 0 }
+      : {}),
     ...stops(row, descriptor.limits, descriptor.continuousAngle),
     ...drives(world, row, descriptor),
     ...(descriptor.maxTorque === undefined
@@ -654,6 +685,160 @@ export function getJointCoordinate(
   return {
     position: length(offset),
     speed: direction ? dot(relative, direction) : length(relative),
+  };
+}
+
+/** Update the rotary velocity motor on a `cylindrical` joint, or omit both arguments to disengage. */
+export function setCylindricalAngularMotor(
+  world: World,
+  handle: JointHandle,
+  speed?: number,
+  maxTorque?: number
+): void {
+  const joint = liveJoint(world, handle);
+  if (joint.type !== 'cylindrical') throw new RangeError('expected a cylindrical joint');
+  const { row } = BY_NAME.get(joint.type)!;
+  const { motor: _oldM, servo: _oldS, ...restRotary } = joint.rotary ?? {};
+  const nextRotary = { ...restRotary, ...cylindricalAngularMotor(row, speed, maxTorque) };
+  const { rotary: _prev, ...rest } = joint;
+  replaceJoint(
+    world,
+    handle,
+    Object.keys(nextRotary).length ? { ...rest, rotary: nextRotary } : rest
+  );
+}
+
+/** Update or clear the rotary angle limits on a `cylindrical` joint. */
+export function setCylindricalAngularLimits(
+  world: World,
+  handle: JointHandle,
+  limits?: NumericInput
+): void {
+  const joint = liveJoint(world, handle);
+  if (joint.type !== 'cylindrical') throw new RangeError('expected a cylindrical joint');
+  const { row } = BY_NAME.get(joint.type)!;
+  const { limits: _oldL, ...restRotary } = joint.rotary ?? {};
+  const nextRotary = {
+    ...restRotary,
+    ...cylindricalAngularLimits(row, limits, joint.unwrappedAngle !== undefined),
+  };
+  const { rotary: _prev, ...rest } = joint;
+  replaceJoint(
+    world,
+    handle,
+    Object.keys(nextRotary).length ? { ...rest, rotary: nextRotary } : rest
+  );
+}
+
+/** Set a torque-limited rotary position servo on a `cylindrical` joint. */
+export function setCylindricalAngularServo(
+  world: World,
+  handle: JointHandle,
+  target: number,
+  stiffness: number,
+  damping: number,
+  maxTorque: number
+): void {
+  const joint = liveJoint(world, handle);
+  if (joint.type !== 'cylindrical') throw new RangeError('expected a cylindrical joint');
+  const { row } = BY_NAME.get(joint.type)!;
+  const { motor: _oldM, servo: _oldS, ...restRotary } = joint.rotary ?? {};
+  const nextRotary = {
+    ...restRotary,
+    ...cylindricalAngularServo(
+      row,
+      target,
+      stiffness,
+      damping,
+      maxTorque,
+      joint.unwrappedAngle !== undefined
+    ),
+  };
+  replaceJoint(world, handle, { ...joint, rotary: nextRotary });
+}
+
+/** Set or clear the rotary frequency spring on a `cylindrical` joint. */
+export function setCylindricalAngularSpring(
+  world: World,
+  handle: JointHandle,
+  settings: Pick<JointDescriptor, 'angularHertz' | 'angularDampingRatio' | 'targetAngle'> = {}
+): void {
+  const joint = liveJoint(world, handle);
+  if (joint.type !== 'cylindrical') throw new RangeError('expected a cylindrical joint');
+  const { row } = BY_NAME.get(joint.type)!;
+  const { spring: _oldSp, ...restRotary } = joint.rotary ?? {};
+  const nextRotary = {
+    ...restRotary,
+    ...cylindricalAngularSpring(row, settings, joint.unwrappedAngle !== undefined),
+  };
+  const { rotary: _prev, ...rest } = joint;
+  replaceJoint(
+    world,
+    handle,
+    Object.keys(nextRotary).length ? { ...rest, rotary: nextRotary } : rest
+  );
+}
+
+/** Current axial translation/speed (m, m/s) and rotation angle/speed (rad, rad/s) of a `cylindrical` joint. */
+export function getCylindricalState(
+  world: World,
+  handle: JointHandle
+): { translation: number; linearSpeed: number; angle: number; angularSpeed: number } {
+  const joint = liveJoint(world, handle);
+  if (joint.type !== 'cylindrical') throw new RangeError('expected a cylindrical joint');
+  const a = bodyPose(world, joint.bodyA);
+  const b = bodyPose(world, joint.bodyB);
+  const read = (body: BodyHandle, field: 'linearVelocity' | 'angularVelocity') =>
+    readColumn(world.bodies, field, requireSlot(world.bodies, body), [0, 0, 0]);
+  const wa = read(joint.bodyA, 'angularVelocity');
+  const wb = read(joint.bodyB, 'angularVelocity');
+  const axis = directionToWorld(a, joint.localAxisA);
+  const ra = directionToWorld(a, joint.localAnchorA);
+  const rb = directionToWorld(b, joint.localAnchorB);
+  const offset = sub(add(b.position, rb), add(a.position, ra));
+  const va = add(read(joint.bodyA, 'linearVelocity'), cross(wa, ra));
+  const vb = add(read(joint.bodyB, 'linearVelocity'), cross(wb, rb));
+  const relative = sub(vb, va);
+  return {
+    translation: dot(offset, axis),
+    linearSpeed: dot(relative, axis) + dot(offset, cross(wa, axis)),
+    angle: hingeAngle(joint, a, b, axis),
+    angularSpeed: dot(sub(wb, wa), axis),
+  };
+}
+
+/** Current helical translation/speed (m, m/s), unwrapped angle/speed (rad, rad/s) and pitch (m/rev) of a `screw` joint. */
+export function getScrewState(
+  world: World,
+  handle: JointHandle
+): {
+  translation: number;
+  linearSpeed: number;
+  angle: number;
+  angularSpeed: number;
+  pitch: number;
+} {
+  const joint = liveJoint(world, handle);
+  if (joint.type !== 'screw') throw new RangeError('expected a screw joint');
+  const a = bodyPose(world, joint.bodyA);
+  const b = bodyPose(world, joint.bodyB);
+  const read = (body: BodyHandle, field: 'linearVelocity' | 'angularVelocity') =>
+    readColumn(world.bodies, field, requireSlot(world.bodies, body), [0, 0, 0]);
+  const wa = read(joint.bodyA, 'angularVelocity');
+  const wb = read(joint.bodyB, 'angularVelocity');
+  const axis = directionToWorld(a, joint.localAxisA);
+  const ra = directionToWorld(a, joint.localAnchorA);
+  const rb = directionToWorld(b, joint.localAnchorB);
+  const offset = sub(add(b.position, rb), add(a.position, ra));
+  const va = add(read(joint.bodyA, 'linearVelocity'), cross(wa, ra));
+  const vb = add(read(joint.bodyB, 'linearVelocity'), cross(wb, rb));
+  const relative = sub(vb, va);
+  return {
+    translation: dot(offset, axis) - joint.restLength,
+    linearSpeed: dot(relative, axis) + dot(offset, cross(wa, axis)),
+    angle: hingeAngle(joint, a, b, axis),
+    angularSpeed: dot(sub(wb, wa), axis),
+    pitch: joint.pitch!,
   };
 }
 

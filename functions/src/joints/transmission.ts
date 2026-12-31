@@ -24,9 +24,15 @@ export function transmissionGeometry(joint: ShaftMount, a: Frame, b: Frame) {
   const drive = joint.transmission!;
   const axis = rotate(a.rotation, joint.localAxisA);
   const other = rotate(b.rotation, joint.localAxisB);
-  if (length(sub(axis, other)) > 1e-6) return;
   const centerA = add(a.position, rotate(a.rotation, joint.localAnchorA));
   const centerB = add(b.position, rotate(b.rotation, joint.localAnchorB));
+  if (drive.kind === 'rackPinion') {
+    if (Math.abs(dot(axis, other)) > 1e-6) return;
+    // Pinion spin +omega around `axis` drives the rack at +R * omega along `other`.
+    const pitch = add(centerA, scale(cross(other, axis), drive.pitchRadius));
+    return { centerA, centerB, pointA: pitch, pointB: [...pitch], direction: other };
+  }
+  if (length(sub(axis, other)) > 1e-6) return;
   const delta = sub(centerB, centerA);
   const axial = dot(delta, axis);
   const span = sub(delta, scale(axis, axial));

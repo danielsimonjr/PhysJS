@@ -660,11 +660,12 @@ describe('event-bearing FMI 3.0 Model Exchange export', () => {
     expect(s.real('b.pos.x')).toBe(endX);
     expect(s.real('b.pos.y')).toBe(endY);
 
-    // Reset replays identically from t = 0
+    // Reset replays bit-identically from t = 0 with the same communication schedule
     s.terminate();
     inst.reset();
     const s2 = startFmi3ModelExchange(mb.description, inst, { maxStep: 0.005 });
-    s2.advance(1.0);
+    s2.advance(0.2);
+    s2.advance(0.8);
     expect(inst.getFmuState!()).toEqual(endState);
     s2.terminate();
   });

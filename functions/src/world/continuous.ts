@@ -22,6 +22,7 @@ import { add, length, scale, sub, neg, cross } from '../collision/vector';
 import { trackPair } from '../collision/pocket';
 import { hasVoxelLinks } from '../collision/voxel-contact';
 import { contactFaces, acceptSurfaceContact } from '../collision/surface-contact';
+import type { TriangleEdgePass } from '../collision/triangle-edges';
 import { contactPadding, pairSkin } from '../collision/skin';
 import { proximity, type Proximity } from '../collision/narrowphase';
 import { sweepPass, type SweepPass, type ContactSimplexCache } from '../collision/contact-simplex';
@@ -296,6 +297,7 @@ export function firstImpact(
       if (isHalfSpace(p.c.shape)) planes.push(i);
       else tree.upsert(i, p.box, treeMask(p.c.collisionGroups, 'membership'));
     });
+  const pass: TriangleEdgePass = new Set();
   let fraction = 1;
   for (let i = 0; i < proxies.length; i++) {
     const a = proxies[i]!;
@@ -340,12 +342,17 @@ export function firstImpact(
         hasVoxelLinks(world, a.c) || hasVoxelLinks(world, b.c) ? poseAt(hit.fraction) : undefined;
       if (
         !acceptSurfaceContact(
-          contactFaces(world, a.c, b.c, atImpact),
+          contactFaces(world, a.c, b.c, atImpact, undefined, pass),
           hit.proxyA,
           hit.near,
           true
         ) ||
-        !acceptSurfaceContact(contactFaces(world, b.c, a.c, atImpact), hit.proxyB, hit.near, false)
+        !acceptSurfaceContact(
+          contactFaces(world, b.c, a.c, atImpact, undefined, pass),
+          hit.proxyB,
+          hit.near,
+          false
+        )
       )
         continue;
       // With a zero detection margin a small, strictly positive gap has
@@ -522,9 +529,10 @@ function sweepSliceSensors(
         ? rigidSweep(a.motion, b.motion, 0, 1)
         : sweep(a.c.shape, a.motion.pose, delta, shapeProxy(b.c.shape, b.motion.pose), 0, 1);
       if (!hit) continue;
+      const { proxyA: pA, proxyB: pB, near } = hit;
       if (
-        !acceptSurfaceContact(contactFaces(world, a.c, b.c), hit.proxyA, hit.near, true, b.c) ||
-        !acceptSurfaceContact(contactFaces(world, b.c, a.c), hit.proxyB, hit.near, false, a.c)
+        !acceptSurfaceContact(contactFaces(world, a.c, b.c), pA, near, true, b.c, pB) ||
+        !acceptSurfaceContact(contactFaces(world, b.c, a.c), pB, near, false, a.c, pA)
       )
         continue;
       const [ha, hb] = a.handle < b.handle ? [a.handle, b.handle] : [b.handle, a.handle];
@@ -557,8 +565,8 @@ function endSensorOverlaps(
       const near = proximity(pA, pB);
       if (near.separation > 0) continue;
       if (
-        !acceptSurfaceContact(contactFaces(world, ca, cb), pA, near, true, cb) ||
-        !acceptSurfaceContact(contactFaces(world, cb, ca), pB, near, false, ca)
+        !acceptSurfaceContact(contactFaces(world, ca, cb), pA, near, true, cb, pB) ||
+        !acceptSurfaceContact(contactFaces(world, cb, ca), pB, near, false, ca, pA)
       )
         continue;
       const [lo, hi] = ha < hb ? [ha, hb] : [hb, ha];

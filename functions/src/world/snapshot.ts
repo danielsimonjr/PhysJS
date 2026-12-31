@@ -11,6 +11,7 @@
 import { BODY_FIELDS, type World } from '@danielsimonjr/physjs-core';
 import { validateRollerPatches } from '../collision/roller-patch';
 import { restoreUserData, snapshotUserData, type WorldUserData } from './user-data';
+import { resetQueryBvh } from '../collision/query-bvh';
 
 const MAGIC = 'PHYSJS-SNAPSHOT';
 /** Snapshot format version; bump it when the encoding or the world shape changes. */
@@ -29,7 +30,6 @@ const TAGS = [
   'Uint32Array',
   'Uint8Array',
   'bigint',
-  'null',
 ] as const;
 type Tag = (typeof TAGS)[number];
 const TAG = Object.fromEntries(TAGS.map((tag, i) => [tag, i])) as Record<Tag, number>;
@@ -166,7 +166,6 @@ function write(w: Writer, value: unknown): void {
   if (typeof value === 'bigint') return w.bigint(value);
   if (typeof value === 'string') return w.string(value);
   if (value === undefined) return w.u8(TAG.undefined);
-  if (value === null) return w.u8(TAG.null);
   if (typeof value === 'boolean') {
     w.u8(TAG.boolean);
     return w.u8(value ? 1 : 0);
@@ -216,8 +215,6 @@ function read(r: Reader): unknown {
   switch (tag) {
     case 'undefined':
       return undefined;
-    case 'null':
-      return null;
     case 'number':
       return r.f64();
     case 'bigint': {
@@ -319,6 +316,7 @@ export function restore(world: World, data: ArrayBuffer | Uint8Array): void {
   delete world.locks;
   Object.assign(world, state);
   restoreUserData(world, savedUserData);
+  resetQueryBvh(world);
 }
 
 /** 32-bit FNV-1a of the world's snapshot, as 8 hex digits. Equal worlds give equal checksums. */

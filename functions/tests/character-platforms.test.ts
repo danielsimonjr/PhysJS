@@ -6,7 +6,9 @@ import {
   createWorld,
   checksum,
   createWasmStepper,
+  getLinearVelocity,
   moveCharacter,
+  moveCharacterAndPush,
   step,
   setKinematicOriginTarget,
 } from '../src/index';
@@ -156,3 +158,163 @@ for (const [label, advance] of [
       expect(blocked.hits.map((x) => x.body)).toEqual([platform, wall]);
     }
   );
+
+it('carries a standing or horizontally moving character on 2D and 3D kinematic platforms when carryStanding is true', () => {
+  for (const dims of [2, 3] as const) {
+    const flat = dims === 2;
+    const v = (x: number, y: number, z = 0) => [x, y, z].slice(0, dims);
+    const shape = flat
+      ? ({ type: 'circle', radius: 0.5 } as const)
+      : ({ type: 'sphere', radius: 0.5 } as const);
+    const w = createWorld({ dims, gravity: v(0, 0) });
+    const platform = addBody(w, {
+      type: 'kinematic-velocity',
+      position: v(0, -0.25),
+      linearVelocity: v(2, 0),
+    });
+    addCollider(w, platform, {
+      density: 1,
+      shape: flat
+        ? { type: 'rectangle', halfExtents: [4, 0.25] }
+        : { type: 'box', halfExtents: [4, 0.25, 4] },
+    });
+
+    const from = v(0, 0.51);
+    const before = checksum(w);
+    // Default (carryStanding omitted / false) preserves Rapier 0.21 zero-displacement behavior.
+    const defaultStanding = moveCharacter(w, shape, from, v(0, 0), { skin: 0.01, platformDt: 0.1 });
+    expect(defaultStanding.translation[0]).toBe(0);
+
+    // carryStanding: true carries a standing character with zero input displacement.
+    const carried = moveCharacter(w, shape, from, v(0, 0), {
+      skin: 0.01,
+      platformDt: 0.1,
+      carryStanding: true,
+    });
+    expect(carried.translation[0]).toBeCloseTo(0.2, 10);
+    expect(carried.translation[1]).toBeCloseTo(0, 10);
+    expect(carried.grounded).toBe(true);
+    expect(carried.supported).toBe(true);
+    expect(carried.hits).toHaveLength(0);
+    expect(checksum(w)).toBe(before);
+
+    // Counter-walking cancels platform motion cleanly.
+    const counter = moveCharacter(w, shape, from, v(-0.2, 0), {
+      skin: 0.01,
+      platformDt: 0.1,
+      carryStanding: true,
+    });
+    expect(counter.translation[0]).toBeCloseTo(0, 10);
+
+    // Jumping detaches cleanly without horizontal carry.
+    const jumped = moveCharacter(w, shape, from, v(0, 0.1), {
+      skin: 0.01,
+      platformDt: 0.1,
+      carryStanding: true,
+    });
+    expect(jumped.translation[0]).toBe(0);
+    expect(jumped.translation[1]).toBeCloseTo(0.1, 10);
+
+    // Falling across a groundPrediction gap still sweeps downward onto the platform.
+    const falling = moveCharacter(w, shape, v(0, 0.55), v(0, -0.2), {
+      skin: 0.01,
+      groundPrediction: 0.05,
+      platformDt: 0.1,
+      carryStanding: true,
+    });
+    expect(falling.translation[1]).toBeCloseTo(-0.04, 6);
+    expect(falling.grounded).toBe(true);
+  }
+
+  // Rotating, rising, descending platforms, wall blocking, pushing, and option validation.
+  const wSpin = createWorld({ dims: 2, gravity: [0, 0] });
+  const spinner = addBody(wSpin, {
+    type: 'kinematic-velocity',
+    position: [0, -0.25],
+    angularVelocity: [1],
+  });
+  addCollider(wSpin, spinner, {
+    density: 1,
+    shape: { type: 'rectangle', halfExtents: [4, 0.25] },
+  });
+  const spinMove = moveCharacter(wSpin, ball, [1, 0.51], [0, 0], {
+    skin: 0.01,
+    platformDt: 0.1,
+    carryStanding: true,
+  });
+  // Point [1, 0] relative to pivot [0, -0.25] is r = [1, 0.25]; w x r = [-0.25, 1] -> *0.1 = [-0.025, 0.1].
+  expect(spinMove.translation[0]).toBeCloseTo(-0.025, 6);
+  expect(spinMove.translation[1]).toBeCloseTo(0.1, 6);
+
+  const wRise = createWorld({ dims: 2, gravity: [0, 0] });
+  const riser = addBody(wRise, {
+    type: 'kinematic-velocity',
+    position: [0, -0.25],
+    linearVelocity: [1, 0.5],
+  });
+  addCollider(wRise, riser, {
+    density: 1,
+    shape: { type: 'rectangle', halfExtents: [4, 0.25] },
+  });
+  const riseMove = moveCharacter(wRise, ball, [0, 0.51], [0, 0], {
+    skin: 0.01,
+    platformDt: 0.1,
+    carryStanding: true,
+  });
+  expect(riseMove.translation[0]).toBeCloseTo(0.1, 10);
+  expect(riseMove.translation[1]).toBeCloseTo(0.05, 10);
+  expect(riseMove.hits).toHaveLength(0);
+
+  const wDrop = createWorld({ dims: 2, gravity: [0, 0] });
+  const dropper = addBody(wDrop, {
+    type: 'kinematic-velocity',
+    position: [0, -0.25],
+    linearVelocity: [1, -0.5],
+  });
+  addCollider(wDrop, dropper, {
+    density: 1,
+    shape: { type: 'rectangle', halfExtents: [4, 0.25] },
+  });
+  const dropMove = moveCharacter(wDrop, ball, [0, 0.51], [0, 0], {
+    skin: 0.01,
+    platformDt: 0.1,
+    carryStanding: true,
+  });
+  expect(dropMove.translation[0]).toBeCloseTo(0.1, 10);
+  expect(dropMove.translation[1]).toBeCloseTo(0, 10);
+  expect(dropMove.hits).toHaveLength(0);
+
+  // Wall blocking and dynamic pushing along carried path.
+  const wPush = createWorld({ dims: 2, gravity: [0, 0] });
+  const belt = addBody(wPush, {
+    type: 'kinematic-velocity',
+    position: [0, -0.25],
+    linearVelocity: [2, 0],
+  });
+  addCollider(wPush, belt, {
+    density: 1,
+    shape: { type: 'rectangle', halfExtents: [4, 0.25] },
+  });
+  const crate = addBody(wPush, { type: 'dynamic', position: [0.85, 0.51] });
+  addCollider(wPush, crate, {
+    density: 1,
+    shape: { type: 'rectangle', halfExtents: [0.25, 0.25] },
+  });
+  const pushed = moveCharacterAndPush(wPush, ball, [0, 0.51], [0, 0], {
+    skin: 0.01,
+    platformDt: 0.1,
+    carryStanding: true,
+    dt: 0.1,
+    mass: 1,
+  });
+  expect(pushed.translation[0]).toBeCloseTo(0.09, 5);
+  expect(pushed.hits.map((h) => h.body)).toEqual([crate]);
+  expect(getLinearVelocity(wPush, crate)[0]!).toBeGreaterThan(0);
+
+  // Option validation.
+  expect(() =>
+    moveCharacter(wPush, ball, [0, 0.51], [0, 0], {
+      carryStanding: 1 as unknown as boolean,
+    })
+  ).toThrow('character options');
+});

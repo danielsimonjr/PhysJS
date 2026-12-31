@@ -43,7 +43,8 @@ export function motor(
   maxEffort: number | undefined
 ) {
   if (speed === undefined && maxEffort === undefined) return {};
-  const name = row.drive === 'linear' ? 'maxMotorForce' : 'maxMotorTorque';
+  const name =
+    row.drive === 'linear' || row.drive === 'cylindrical' ? 'maxMotorForce' : 'maxMotorTorque';
   readValue('motorSpeed', speed, row.params.motorSpeed!);
   readValue(name, maxEffort, row.params[name]!);
   return { motor: { speed: speed!, maxEffort: maxEffort! } };
@@ -105,7 +106,8 @@ export function drives(world: World, row: JointTypeRecord, d: JointDescriptor) {
     return v;
   }
   if (!row.drive) return {};
-  const cap = row.drive === 'linear' ? d.maxMotorForce : d.maxMotorTorque;
+  const cap =
+    row.drive === 'linear' || row.drive === 'cylindrical' ? d.maxMotorForce : d.maxMotorTorque;
   if (
     d.motorTarget !== undefined ||
     d.motorStiffness !== undefined ||
@@ -337,16 +339,16 @@ export function checkedSpringSettings(
     throw new RangeError('setJointSpring does not apply to ' + row.name);
   const raw: unknown = input;
   requireRecord('spring settings', raw);
-  rejectUnknownKeys(
-    'spring settings',
-    raw,
-    new Set(
-      springKeys.filter(
-        (key) =>
-          key !== 'stiffness' && key !== 'damping' && key !== 'springModel' && row.params[key]
-      )
-    )
-  );
+  const allowed =
+    row.drive === 'cylindrical'
+      ? new Set(['hertz', 'dampingRatio', 'targetTranslation'])
+      : new Set(
+          springKeys.filter(
+            (key) =>
+              key !== 'stiffness' && key !== 'damping' && key !== 'springModel' && row.params[key]
+          )
+        );
+  rejectUnknownKeys('spring settings', raw, allowed);
   const restLength = param(row, input, 'restLength')?.[0];
   return {
     ...springSettings(row, input, continuous),
@@ -388,4 +390,110 @@ export function specialControls(row: JointTypeRecord, world: World, d: JointDesc
     if (suspension) return { suspension };
   }
   return {};
+}
+
+/** Validate cylindrical rotary stops. */
+export function cylindricalAngularStops(
+  row: JointTypeRecord,
+  values: NumericInput | undefined,
+  continuous = false
+) {
+  if (values === undefined) return {};
+  const [lower, upper] = readValue('angularLimits', values, row.params.angularLimits!) as [
+    number,
+    number,
+  ];
+  if (lower > upper) throw new RangeError('lower joint limit must not exceed upper limit');
+  if (!continuous && (lower <= -Math.PI || upper >= Math.PI))
+    throw new RangeError('angular limits must be strictly between -pi and pi');
+  return { limits: [lower, upper] as const };
+}
+
+/** Validate cylindrical rotary motor command. */
+export function cylindricalAngularMotor(
+  row: JointTypeRecord,
+  speed: number | undefined,
+  maxTorque: number | undefined
+) {
+  if (speed === undefined && maxTorque === undefined) return {};
+  readValue('angularMotorSpeed', speed, row.params.angularMotorSpeed!);
+  readValue('maxMotorTorque', maxTorque, row.params.maxMotorTorque!);
+  return { motor: { speed: speed!, maxEffort: maxTorque! } };
+}
+
+/** Validate cylindrical rotary servo command. */
+export function cylindricalAngularServo(
+  row: JointTypeRecord,
+  target: number,
+  stiffness: number,
+  damping: number,
+  maxTorque: number,
+  continuous = false
+) {
+  readValue('angularMotorTarget', target, row.params.angularMotorTarget!);
+  readValue('angularMotorStiffness', stiffness, row.params.angularMotorStiffness!);
+  readValue('angularMotorDamping', damping, row.params.angularMotorDamping!);
+  if (stiffness === 0 && damping === 0)
+    throw new RangeError('zero stiffness requires positive damping');
+  readValue('maxMotorTorque', maxTorque, row.params.maxMotorTorque!);
+  if (!continuous && Math.abs(target) >= Math.PI)
+    throw new RangeError('angular target must lie between -pi and pi');
+  return { servo: { target, stiffness, damping, maxEffort: maxTorque } };
+}
+
+const cylindricalSpringKeys = new Set(['angularHertz', 'angularDampingRatio', 'targetAngle']);
+
+/** Validate cylindrical rotary spring settings. */
+export function cylindricalAngularSpring(
+  row: JointTypeRecord,
+  input: Pick<JointDescriptor, 'angularHertz' | 'angularDampingRatio' | 'targetAngle'>,
+  continuous = false
+) {
+  requireRecord('cylindrical angular spring', input);
+  rejectUnknownKeys('cylindrical angular spring', input, cylindricalSpringKeys);
+  const spec = frequency(row, input, 'angular');
+  const target = param(row, input, 'targetAngle')?.[0];
+  if (!spec) {
+    if (target !== undefined) throw new TypeError('targetAngle requires angularHertz');
+    return {};
+  }
+  if (!continuous && target !== undefined && Math.abs(target) >= Math.PI)
+    throw new RangeError('targetAngle must lie between -pi and pi');
+  return { spring: { ...spec, target: target ?? 0 } };
+}
+
+/** Extract optional rotary controls from a `cylindrical` joint descriptor. */
+export function cylindricalRotaryControls(row: JointTypeRecord, d: JointDescriptor) {
+  if (row.drive !== 'cylindrical') return {};
+  const continuous = d.continuousAngle ?? false;
+  const limits = cylindricalAngularStops(row, d.angularLimits, continuous);
+  let drivePart: Record<string, unknown> = {};
+  if (
+    d.angularMotorTarget !== undefined ||
+    d.angularMotorStiffness !== undefined ||
+    d.angularMotorDamping !== undefined
+  ) {
+    if (d.angularMotorSpeed !== undefined) throw new TypeError('choose one motor mode');
+    drivePart = cylindricalAngularServo(
+      row,
+      d.angularMotorTarget!,
+      d.angularMotorStiffness!,
+      d.angularMotorDamping === undefined ? 0 : d.angularMotorDamping,
+      d.maxMotorTorque!,
+      continuous
+    );
+  } else {
+    drivePart = cylindricalAngularMotor(row, d.angularMotorSpeed, d.maxMotorTorque);
+  }
+  const spring = cylindricalAngularSpring(
+    row,
+    {
+      ...(d.angularHertz !== undefined && { angularHertz: d.angularHertz }),
+      ...(d.angularDampingRatio !== undefined && { angularDampingRatio: d.angularDampingRatio }),
+      ...(d.targetAngle !== undefined && { targetAngle: d.targetAngle }),
+    },
+    continuous
+  );
+  const rotary = { ...limits, ...drivePart, ...spring };
+  return Object.keys(rotary).length ? { rotary } : {};
 }

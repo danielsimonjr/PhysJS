@@ -74,10 +74,14 @@ export type {
   ChainCornerPolicy,
   ChainHandle,
   ChainRecord,
+  HeightfieldHandle,
+  HeightfieldMaterial,
+  HeightfieldRecord,
   VoxelBlock,
   VoxelGridHandle,
   VoxelGridRecord,
   VoxelSettings,
+  GroupMask,
   InteractionGroups,
   CollisionCoreName,
   CollisionDefaults,
@@ -218,6 +222,12 @@ export {
   setJointAxisLimits,
   setJointMotor,
   setJointLimits,
+  setCylindricalAngularMotor,
+  setCylindricalAngularLimits,
+  setCylindricalAngularServo,
+  setCylindricalAngularSpring,
+  getCylindricalState,
+  getScrewState,
   setJointFrames,
   getJointSeparation,
   getJointReaction,
@@ -358,6 +368,7 @@ export {
 export * from './collision/terrain';
 export * from './collision/decomposition';
 export * from './world/chains';
+export * from './world/heightfields';
 export * from './world/voxels';
 export * from './diagnostics';
 export * from './vehicle';
@@ -475,7 +486,7 @@ export {
   type Box2DJointEvent,
   type Box2DJointThreshold,
 } from './dynamics/box-planar';
-export { box3DContactHooks, type Box3DContactOptions } from './box-patch';
+export { box3DContactHooks, type Box3DContactOptions, type Box3DMixCallback } from './box-patch';
 export type { ContactResponse } from './dynamics/contact-response';
 export type { NscContactOptions, NscJointOptions } from './dynamics/nsc';
 export type { BoxQuery } from './box-queries';

@@ -18,6 +18,7 @@ import { packHandle, requireSlot } from './handles';
 import { readWorldValue, readWorldVector } from './planar';
 import { readValue, rejectUnknownKeys, requireRecord } from './validate';
 import { wakeSlot } from '../dynamics/sleep';
+import { markQueryBodyDirty } from '../collision/query-bvh';
 
 /** Restrictions on body motion by axis. */
 export interface AxisLocks {
@@ -167,6 +168,7 @@ export function setBodyType(world: World, body: BodyHandle, type: BodyTypeName):
     fields.linearVelocity.fill(0, 3 * slot, 3 * slot + 3);
     fields.angularVelocity.fill(0, 3 * slot, 3 * slot + 3);
   }
+  markQueryBodyDirty(world, body);
   wakeSlot(world, slot);
 }
 

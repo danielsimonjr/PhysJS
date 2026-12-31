@@ -113,12 +113,78 @@ export function isSnapshotable(value: unknown, seen = new Set<unknown>()): boole
   }
 }
 
+const NULL_KEY = '__physjs_userdata_null__';
+const ESCAPE_KEY = '__physjs_userdata_escape__';
+
+function encodeSnapshotValue(value: unknown): unknown {
+  if (value === null) return { [NULL_KEY]: true };
+  if (
+    value === undefined ||
+    typeof value !== 'object' ||
+    value instanceof Float64Array ||
+    value instanceof Uint32Array ||
+    value instanceof Uint8Array
+  )
+    return value;
+  if (Array.isArray(value)) return value.map(encodeSnapshotValue);
+  if (value instanceof Map) {
+    const out = new Map<unknown, unknown>();
+    for (const [k, v] of value) out.set(encodeSnapshotValue(k), encodeSnapshotValue(v));
+    return out;
+  }
+  const fields = value as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  let needsEscape = false;
+  for (const key of Object.keys(fields)) {
+    if (key === NULL_KEY || key === ESCAPE_KEY) needsEscape = true;
+    out[key] = encodeSnapshotValue(fields[key]);
+  }
+  return needsEscape ? { [ESCAPE_KEY]: out } : out;
+}
+
+function decodeSnapshotValue(value: unknown): unknown {
+  if (
+    value === undefined ||
+    value === null ||
+    typeof value !== 'object' ||
+    value instanceof Float64Array ||
+    value instanceof Uint32Array ||
+    value instanceof Uint8Array
+  )
+    return value;
+  if (Array.isArray(value)) return value.map(decodeSnapshotValue);
+  if (value instanceof Map) {
+    const out = new Map<unknown, unknown>();
+    for (const [k, v] of value) out.set(decodeSnapshotValue(k), decodeSnapshotValue(v));
+    return out;
+  }
+  const fields = value as Record<string, unknown>;
+  const keys = Object.keys(fields);
+  if (keys.length === 1 && keys[0] === NULL_KEY && fields[NULL_KEY] === true) return null;
+  if (keys.length === 1 && keys[0] === ESCAPE_KEY && typeof fields[ESCAPE_KEY] === 'object') {
+    const inner = fields[ESCAPE_KEY] as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(inner)) out[key] = decodeSnapshotValue(inner[key]);
+    return out;
+  }
+  const out: Record<string, unknown> = {};
+  for (const key of keys) out[key] = decodeSnapshotValue(fields[key]);
+  return out;
+}
+
 function filterMap<H>(map: Map<H, unknown> | undefined): Map<H, unknown> | undefined {
   if (!map?.size) return undefined;
   let out: Map<H, unknown> | undefined;
   for (const [k, v] of map) {
-    if (isSnapshotable(v)) (out ??= new Map()).set(k, v);
+    if (isSnapshotable(v)) (out ??= new Map()).set(k, encodeSnapshotValue(v));
   }
+  return out;
+}
+
+function decodeMap<H>(map: Map<H, unknown> | undefined): Map<H, unknown> | undefined {
+  if (!map?.size) return undefined;
+  const out = new Map<H, unknown>();
+  for (const [k, v] of map) out.set(k, decodeSnapshotValue(v));
   return out;
 }
 
@@ -144,9 +210,12 @@ export function restoreUserData(world: World, data: WorldUserData | undefined): 
     return;
   }
   const next: WorldUserData = {};
-  if (data.bodies?.size) next.bodies = new Map(data.bodies);
-  if (data.colliders?.size) next.colliders = new Map(data.colliders);
-  if (data.joints?.size) next.joints = new Map(data.joints);
+  const bodies = decodeMap(data.bodies);
+  const colliders = decodeMap(data.colliders);
+  const joints = decodeMap(data.joints);
+  if (bodies) next.bodies = bodies;
+  if (colliders) next.colliders = colliders;
+  if (joints) next.joints = joints;
   STORE.set(world, next);
 }
 
@@ -163,5 +232,13 @@ export function captureLiveUserData(world: World): WorldUserData | undefined {
 
 /** Re-attach previously captured live `userData` onto `world`. */
 export function reattachLiveUserData(world: World, saved: WorldUserData | undefined): void {
-  restoreUserData(world, saved);
+  if (!saved || (!saved.bodies?.size && !saved.colliders?.size && !saved.joints?.size)) {
+    STORE.delete(world);
+    return;
+  }
+  const next: WorldUserData = {};
+  if (saved.bodies?.size) next.bodies = new Map(saved.bodies);
+  if (saved.colliders?.size) next.colliders = new Map(saved.colliders);
+  if (saved.joints?.size) next.joints = new Map(saved.joints);
+  STORE.set(world, next);
 }

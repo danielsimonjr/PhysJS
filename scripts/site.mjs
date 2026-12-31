@@ -133,6 +133,7 @@ export function writeSite(outputDir, site) {
 <h1>${escape(site.name)}</h1>
 <p class="pitch">${escape(site.pitch)}</p>
 <div class="links"><a class="button" href="api/">Browse API reference</a><a href="#start">Quick start</a></div>
+<p><a href="reference/">API reference</a></p>
 <div class="features">
 ${site.features
   .map(([title, detail]) => `<section><h2>${escape(title)}</h2><p>${escape(detail)}</p></section>`)

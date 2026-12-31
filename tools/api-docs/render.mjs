@@ -5,14 +5,14 @@
  *   node tools/api-docs/render.mjs [--repo=<dir>] [--out=<dir>] [--check]
  *
  * Defaults: --repo is the repository that contains this folder (two levels up from
- * tools/api-docs), --out is <repo>/site. Uses only Node built-ins: no npm install and no
+ * tools/api-docs), --out is <repo>/site/reference. --out is the reference root. Uses only Node built-ins: no npm install and no
  * dependency on the private api-docs-gen repository.
  *
  * Output (relative to --out):
- *   index.html                                   landing page with search, from docs/reference/exports/index.md
- *   api/index.html and API.html                  searchable API index, from docs/reference/API.md
- *   reference/exports/<entry>/<category>/index.html   category pages
- *   reference/exports/<entry>/<category>/<name>.html  one page per export
+ *   index.html                                   reference home page with search, from docs/reference/exports/index.md
+ *   api/index.html                               searchable API index, from docs/reference/API.md
+ *   exports/<entry>/<category>/index.html   category pages
+ *   exports/<entry>/<category>/<name>.html  one page per export
  *
  * --check renders in memory and reports missing, stale or extra HTML files without writing.
  */
@@ -34,7 +34,7 @@ if (args.help) {
   process.exit(0);
 }
 const REPO = resolve(args.repo ? String(args.repo) : join(HERE, '..', '..'));
-const OUT = resolve(args.out ? String(args.out) : join(REPO, 'site'));
+const OUT = resolve(args.out ? String(args.out) : join(REPO, 'site', 'reference'));
 const CHECK = args.check === true;
 const REF_DIR = join(REPO, 'docs', 'reference');
 const EXPORTS_DIR = join(REF_DIR, 'exports');
@@ -55,7 +55,7 @@ function walk(dir, base = dir, acc = []) {
 function outFor(mdRel) {
   if (mdRel === 'exports/index.md') return 'index.html';
   if (mdRel === 'API.md') return 'api/index.html';
-  if (mdRel.startsWith('exports/')) return 'reference/' + mdRel.replace(/\.md$/, '.html');
+  if (mdRel.startsWith('exports/')) return mdRel.replace(/\.md$/, '.html');
   return null;
 }
 
@@ -316,7 +316,7 @@ function renderCategory(md, mdRel, outRel, siteName) {
     body.push(renderBlocks([t], resolveLink));
   }
   const crumbHtml = crumb ? '<p class="crumb">' + inline(crumb.text, resolveLink) + '</p>' : '';
-  return indexShell({ title: title + ' — ' + siteName + ' Reference', toRoot: '../../../../', body: crumbHtml + '<section class="hero"><h1>' + escapeHtml(title) + '</h1></section>' + body.join('\n'), siteName, script: SEARCH_SCRIPT });
+  return indexShell({ title: title + ' — ' + siteName + ' Reference', toRoot: '../../../', body: crumbHtml + '<section class="hero"><h1>' + escapeHtml(title) + '</h1></section>' + body.join('\n'), siteName, script: SEARCH_SCRIPT });
 }
 
 /** One export page, laid out like a MathTS symbol page. */
@@ -468,7 +468,6 @@ export function renderAll() {
     if (mdRel === 'exports/index.md') files.set(outRel, renderLanding(md, mdRel, outRel, siteName));
     else if (mdRel === 'API.md') {
       files.set('api/index.html', renderApiIndex(md, mdRel, 'api/index.html', siteName, '../'));
-      files.set('API.html', renderApiIndex(md, mdRel, 'API.html', siteName, './'));
     } else if (base === 'index.md') files.set(outRel, renderCategory(md, mdRel, outRel, siteName));
     else files.set(outRel, renderSymbol(md, mdRel, outRel, siteName));
   }
@@ -477,7 +476,7 @@ export function renderAll() {
 
 function main() {
   const files = renderAll();
-  const managed = ['index.html', 'API.html', 'api/index.html'];
+  const managed = ['index.html', 'api/index.html'];
   const existing = [];
   const collect = (dir) => {
     if (!existsSync(dir)) return;
@@ -488,7 +487,7 @@ function main() {
     }
   };
   for (const f of managed) if (existsSync(join(OUT, f))) existing.push(f);
-  collect(join(OUT, 'reference'));
+  collect(join(OUT, 'exports'));
 
   const missing = [], stale = [], extra = [];
   for (const [rel, content] of files) {

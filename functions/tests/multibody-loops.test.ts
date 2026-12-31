@@ -585,7 +585,7 @@ describe('extended multibody loop closure families', () => {
     const acc = forwardDynamics(m, [0, 6, 0, 5, 0, 0]);
     near(acc.subarray(1, 6), [1.5, 12, 5, 8, 0], 5);
 
-    stepMultibody(m, 0.005, [0, 6, 0, 5, 0, 0]);
+    for (let i = 0; i < 5; i++) stepMultibody(m, 0.005, [0, 6, 0, 5, 0, 0]);
     const st = multibodyLoopState(m, 'cyl');
     expect(st.error).toBeLessThan(1e-3);
     expect(st.angularError).toBeLessThan(1e-3);

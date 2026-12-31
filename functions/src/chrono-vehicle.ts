@@ -200,6 +200,27 @@ function normalizeShaftCurve(pairs: readonly Pair[], loss: boolean): Pair[] {
   return nonNeg;
 }
 
+function normalizeConverterCurve(pairs: readonly Pair[], isTorqueRatio: boolean): Pair[] {
+  const clipped = pairs.filter(([x]) => x >= 0 && x <= 1).map(([x, y]) => [x, y] as Pair);
+  if (clipped.length === 0)
+    return isTorqueRatio
+      ? [
+          [0, 2.0],
+          [0.85, 1.0],
+          [1.0, 1.0],
+        ]
+      : [
+          [0, 6],
+          [0.85, 6],
+          [1.0, 20],
+        ];
+  if (clipped[0]![0] > 0) clipped.unshift([0, clipped[0]![1]]);
+  const last = clipped[clipped.length - 1]!;
+  if (last[0] < 1) clipped.push([1, isTorqueRatio ? 1 : last[1]]);
+  else if (isTorqueRatio && last[1] !== 1) clipped[clipped.length - 1] = [1, 1];
+  return clipped;
+}
+
 function splitAxlePair(
   value: ChronoAxlePair<ChronoJsonSource> | undefined
 ): { readonly front?: ChronoJsonSource; readonly rear?: ChronoJsonSource } {
@@ -1289,22 +1310,26 @@ export function importChronoVehicleJson(
     } else if (tmpl === 'AutomaticTransmissionShafts' || tmpl === 'ManualTransmissionShafts') {
       useShaftDrive = true;
       const tc = recordAt(transDoc, 'Torque Converter') ?? {};
-      const capFactor =
+      const capFactor = normalizeConverterCurve(
         tc['Capacity Factor Map'] !== undefined
           ? readCurvePairs('Capacity Factor Map', tc['Capacity Factor Map'], 1)
-          : ([
+          : [
               [0, 6],
               [0.85, 6],
-              [0.98, 20],
-            ] as Pair[]);
-      const trMap =
+              [1.0, 20],
+            ],
+        false
+      );
+      const trMap = normalizeConverterCurve(
         tc['Torque Ratio Map'] !== undefined
           ? readCurvePairs('Torque Ratio Map', tc['Torque Ratio Map'], 1)
-          : ([
+          : [
               [0, 2.0],
               [0.85, 1.0],
               [1.0, 1.0],
-            ] as Pair[]);
+            ],
+        true
+      );
       const shiftBands =
         Array.isArray(shiftRaw) && shiftRaw.length === gears.length
           ? shiftRaw.map((row) => readValue('Shift Points', row, { components: 2, rule: 'positive' }))
@@ -1336,7 +1361,7 @@ export function importChronoVehicleJson(
         capacityFactor: [
           [0, 6],
           [0.85, 6],
-          [0.98, 20],
+          [1.0, 20],
         ],
         torqueRatio: [
           [0, 2.0],

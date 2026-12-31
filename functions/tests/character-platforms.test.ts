@@ -300,14 +300,13 @@ it('carries a standing or horizontally moving character on 2D and 3D kinematic p
     density: 1,
     shape: { type: 'rectangle', halfExtents: [0.25, 0.25] },
   });
-  const pushed = moveCharacterAndPush(
-    wPush,
-    ball,
-    [0, 0.51],
-    [0, 0],
-    { skin: 0.01, platformDt: 0.1, carryStanding: true },
-    { dt: 0.1, mass: 1 }
-  );
+  const pushed = moveCharacterAndPush(wPush, ball, [0, 0.51], [0, 0], {
+    skin: 0.01,
+    platformDt: 0.1,
+    carryStanding: true,
+    dt: 0.1,
+    mass: 1,
+  });
   expect(pushed.translation[0]).toBeCloseTo(0.09, 5);
   expect(pushed.hits.map((h) => h.body)).toEqual([crate]);
   expect(getLinearVelocity(wPush, crate)[0]!).toBeGreaterThan(0);

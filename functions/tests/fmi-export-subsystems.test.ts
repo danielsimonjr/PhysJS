@@ -358,7 +358,6 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
           id: 'ball',
           mesh: { type: 'sphere', center: [0, 1.5, 0], radius: 0.3, subdivisions: 0 },
           mass: 2,
-          stiffness: 200,
         },
       ],
     };

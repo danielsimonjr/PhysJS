@@ -16,11 +16,11 @@ import {
   type ColliderHandle,
   type BodyHandle,
   type ColliderRecord,
-  type GroupMask,
   type InteractionGroups,
   type World,
 } from '@danielsimonjr/physjs-core';
 import { createDynamicTree, aabbOverlap, type DynamicTree } from './dynamic-tree';
+import { FULL_MASK, groupsEqual } from './group-masks';
 import { acceptsBodyTypes } from './interaction';
 import { jointExcludes } from '../joints/joints';
 import { requireSlot, activeCollider } from '../world/handles';
@@ -31,9 +31,7 @@ import { kernelOf } from './shape-kernels';
 import { dot, neg } from './vector';
 import { colliderPose, type Pose } from './pose';
 
-export { aabbOverlap };
-
-const FULL_MASK = 0xffffffffffffffffn;
+export { aabbOverlap, groupsEqual };
 
 /** Fold a 32-bit or 64-bit mask into a DynamicTree uint32 bitmask, setting bit 31
  * whenever `groupIndex > 0` so positive-group pairs are never pruned by the BVH. */
@@ -45,21 +43,6 @@ export function treeMask(
   const raw = g[field];
   const folded = typeof raw === 'bigint' ? Number((raw | (raw >> 32n)) & 0xffffffffn) : raw;
   return ((g.groupIndex ?? 0) > 0 ? folded | 0x80000000 : folded) >>> 0;
-}
-
-const sameMask = (x: GroupMask | undefined, y: GroupMask | undefined) => {
-  if (x === y) return true;
-  if (typeof x === 'bigint' || typeof y === 'bigint') {
-    return (x === undefined ? FULL_MASK : BigInt(x)) === (y === undefined ? FULL_MASK : BigInt(y));
-  }
-  return (x === undefined ? FULL_MASK : BigInt(x)) === (y === undefined ? FULL_MASK : BigInt(y));
-};
-
-/** Whether two optional interaction group descriptors are functionally identical. */
-export function groupsEqual(a?: InteractionGroups, b?: InteractionGroups): boolean {
-  if (a === b) return true;
-  if ((a?.groupIndex ?? 0) !== (b?.groupIndex ?? 0)) return false;
-  return sameMask(a?.membership, b?.membership) && sameMask(a?.filter, b?.filter);
 }
 
 /** Two-way mask and signed-group test used by collision detection, the solver and scene queries. */

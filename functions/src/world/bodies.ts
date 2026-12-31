@@ -173,8 +173,23 @@ export function addBody(world: World, descriptor: BodyDescriptor): BodyHandle {
   if (initialFrame) (store.massFrames ??= new Map()).set(h, initialFrame);
   else if (descriptor.massFrame === 'automatic')
     (store.massFrames ??= new Map()).set(h, { position: [0, 0, 0], rotation: [1, 0, 0, 0] });
+  if (resolvedTensor?.rawTensor && row.dynamic) setRawInertia(world, h, resolvedTensor.rawTensor);
   if (descriptor.enabled === false) (store.disabled ??= new Map()).set(h, true);
   return h;
+}
+
+/** Store or clear the raw symmetrized 3x3 inertia tensor for readback. */
+export function setRawInertia(
+  world: World,
+  body: BodyHandle,
+  tensor: readonly number[] | undefined
+): void {
+  if (tensor !== undefined) {
+    (world.bodies.rawInertia ??= new Map()).set(body, [...tensor]);
+  } else {
+    const map = world.bodies.rawInertia;
+    if (map?.delete(body) && !map.size) delete world.bodies.rawInertia;
+  }
 }
 
 function forgetDisabled(world: World, h: BodyHandle) {
@@ -240,6 +255,7 @@ export function removeBody(world: World, handle: BodyHandle): void {
   world.locks?.delete(handle);
   const extra = world.bodies.additionalMass;
   if (extra?.delete(handle) && !extra.size) delete world.bodies.additionalMass;
+  setRawInertia(world, handle, undefined);
   const loads = world.bodies.persistentLoads;
   if (loads?.delete(handle) && !loads.size) delete world.bodies.persistentLoads;
   world.solver.freshContacts?.delete(handle);

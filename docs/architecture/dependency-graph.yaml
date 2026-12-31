@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1195
+  totalFiles: 1198
   totalModules: 5
-  totalExports: 4755
+  totalExports: 4783
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -357,10 +357,14 @@ modules:
             - ChainCornerPolicy
             - ChainHandle
             - ChainRecord
+            - HeightfieldHandle
+            - HeightfieldMaterial
+            - HeightfieldRecord
             - VoxelBlock
             - VoxelGridHandle
             - VoxelGridRecord
             - VoxelSettings
+            - GroupMask
             - InteractionGroups
             - MaterialRules
             - ColliderStore
@@ -508,10 +512,14 @@ modules:
         - ChainCornerPolicy
         - ChainHandle
         - ChainRecord
+        - HeightfieldHandle
+        - HeightfieldMaterial
+        - HeightfieldRecord
         - VoxelBlock
         - VoxelGridHandle
         - VoxelGridRecord
         - VoxelSettings
+        - GroupMask
         - InteractionGroups
         - MaterialRules
         - ColliderStore
@@ -612,12 +620,16 @@ modules:
         - ChainHandle
         - ChainCornerPolicy
         - ChainRecord
+        - GroupMask
         - InteractionGroups
         - MaterialRules
         - ContactEventThresholds
         - ColliderMassProperties
         - ColliderDescriptor
         - VoxelGridHandle
+        - HeightfieldHandle
+        - HeightfieldMaterial
+        - HeightfieldRecord
         - VoxelSettings
         - VoxelGridRecord
         - VoxelBlock
@@ -1840,6 +1852,10 @@ modules:
           imports:
             - QueryFilter
           typeOnly: true
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - groupsEqual
+          typeOnly: false
         - file: functions/src/world/colliders.ts
           imports:
             - setCollisionGroups
@@ -3393,6 +3409,10 @@ modules:
           imports:
             - pairKey
           typeOnly: false
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - groupsEqual
+          typeOnly: false
         - file: functions/src/box-chain-slots.ts
           imports:
             - initialShapeSlots
@@ -3886,6 +3906,7 @@ modules:
             - ColliderHandle
             - BodyHandle
             - ColliderRecord
+            - GroupMask
             - InteractionGroups
             - World
           typeOnly: false
@@ -3939,6 +3960,8 @@ modules:
           typeOnly: false
       exports:
         - aabbOverlap
+        - treeMask
+        - groupsEqual
         - groupsMatch
         - poseAabb
         - colliderAabb
@@ -4054,6 +4077,10 @@ modules:
             - ColliderHandle
             - World
           typeOnly: true
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - groupsEqual
+          typeOnly: false
         - file: functions/src/collision/pose.ts
           imports:
             - makePose
@@ -5184,6 +5211,7 @@ modules:
             - BodyHandle
             - ColliderHandle
             - ColliderRecord
+            - InteractionGroups
             - World
           typeOnly: false
         - file: functions/src/world/handles.ts
@@ -5194,6 +5222,7 @@ modules:
         - file: functions/src/collision/broadphase.ts
           imports:
             - colliderAabb
+            - treeMask
           typeOnly: false
         - file: functions/src/collision/dynamic-tree.ts
           imports:
@@ -6136,13 +6165,15 @@ modules:
       internalDependencies:
         - file: core/src/index.ts
           imports:
+            - COLLISION_DEFAULTS
             - BodyHandle
             - ChainCornerPolicy
             - ColliderDescriptor
             - ColliderHandle
+            - HeightfieldMaterial
             - NumericInput
             - World
-          typeOnly: true
+          typeOnly: false
         - file: functions/src/world/validate.ts
           imports:
             - readValue
@@ -6152,6 +6183,7 @@ modules:
           imports:
             - addColliders
             - getCollider
+            - readMaterial
             - setColliderShapes
             - ColliderShapeEdit
           typeOnly: false
@@ -6166,9 +6198,12 @@ modules:
       exports:
         - SurfaceOptions
         - ChainOptions
+        - TerrainMaterial
         - HeightfieldOptions
+        - Heightfield2dOptions
         - chain2d
         - triangleMesh
+        - heightfield2d
         - heightfield
         - setTerrainGeometry
         - TriangleMeshBinding
@@ -18482,10 +18517,14 @@ modules:
             - ChainCornerPolicy
             - ChainHandle
             - ChainRecord
+            - HeightfieldHandle
+            - HeightfieldMaterial
+            - HeightfieldRecord
             - VoxelBlock
             - VoxelGridHandle
             - VoxelGridRecord
             - VoxelSettings
+            - GroupMask
             - InteractionGroups
             - CollisionCoreName
             - CollisionDefaults
@@ -19784,12 +19823,15 @@ modules:
         - file: functions/src/collision/terrain.ts
           imports:
             - ChainOptions
+            - Heightfield2dOptions
             - HeightfieldOptions
             - SurfaceOptions
+            - TerrainMaterial
             - TriangleMeshBinding
             - addTriangleMesh
             - chain2d
             - heightfield
+            - heightfield2d
             - setTerrainGeometry
             - setTriangleMeshVertices
             - triangleMesh
@@ -19821,6 +19863,19 @@ modules:
             - setChainMaterial
             - setChainVertices
             - spliceChainVertices
+          typeOnly: false
+        - file: functions/src/world/heightfields.ts
+          imports:
+            - addHeightfield
+            - getBodyHeightfields
+            - getHeightfield
+            - getHeightfieldColliders
+            - getParentHeightfield
+            - hasHeightfield
+            - removeHeightfield
+            - setHeightfieldHeights
+            - setHeightfieldHoles
+            - setHeightfieldMaterial
           typeOnly: false
         - file: functions/src/world/voxels.ts
           imports:
@@ -20779,10 +20834,14 @@ modules:
         - ChainCornerPolicy
         - ChainHandle
         - ChainRecord
+        - HeightfieldHandle
+        - HeightfieldMaterial
+        - HeightfieldRecord
         - VoxelBlock
         - VoxelGridHandle
         - VoxelGridRecord
         - VoxelSettings
+        - GroupMask
         - InteractionGroups
         - CollisionCoreName
         - CollisionDefaults
@@ -28951,6 +29010,7 @@ modules:
             - MaterialFieldName
             - BodyHandle
             - ChainHandle
+            - HeightfieldHandle
             - ColliderDescriptor
             - ColliderMassProperties
             - ContactEventThresholds
@@ -28996,6 +29056,7 @@ modules:
           imports:
             - contactAabb
             - groupsMatch
+            - treeMask
           typeOnly: false
         - file: functions/src/collision/dynamic-tree.ts
           imports:
@@ -29125,6 +29186,7 @@ modules:
         - setColliderPoses
         - setColliderShape
         - commitChainSegments
+        - commitHeightfieldParts
         - validateVoxelTemplate
         - commitVoxelBoxes
     functions/src/world/continuous.ts:
@@ -29160,6 +29222,7 @@ modules:
           imports:
             - groupsMatch
             - aabbOverlap
+            - treeMask
           typeOnly: false
         - file: functions/src/world/targets.ts
           imports:
@@ -29351,6 +29414,66 @@ modules:
         - requireSlot
         - disabledSlot
         - activeCollider
+    functions/src/world/heightfields.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - COLLISION_DEFAULTS
+            - MATERIAL_FIELDS
+            - BodyHandle
+            - ColliderDescriptor
+            - ColliderHandle
+            - HeightfieldHandle
+            - HeightfieldMaterial
+            - HeightfieldRecord
+            - NumericInput
+            - World
+          typeOnly: false
+        - file: functions/src/collision/chain.ts
+          imports:
+            - checkCornerPolicy
+          typeOnly: false
+        - file: functions/src/collision/shapes.ts
+          imports:
+            - validateShape
+          typeOnly: false
+        - file: functions/src/collision/terrain.ts
+          imports:
+            - Heightfield2dOptions
+            - HeightfieldOptions
+            - SurfaceOptions
+            - TerrainMaterial
+          typeOnly: true
+        - file: functions/src/world/colliders.ts
+          imports:
+            - commitHeightfieldParts
+            - getCollider
+            - readMaterial
+            - setColliderMaterial
+          typeOnly: false
+        - file: functions/src/world/handles.ts
+          imports:
+            - requireSlot
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+            - rejectUnknownKeys
+            - requireRecord
+          typeOnly: false
+      exports:
+        - addHeightfield
+        - setHeightfieldHeights
+        - setHeightfieldHoles
+        - setHeightfieldMaterial
+        - getHeightfield
+        - hasHeightfield
+        - getHeightfieldColliders
+        - getParentHeightfield
+        - getBodyHeightfields
+        - removeHeightfield
     functions/src/world/island-step.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -30001,6 +30124,10 @@ modules:
           imports:
             - commitVoxelBoxes
             - validateVoxelTemplate
+          typeOnly: false
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - groupsEqual
           typeOnly: false
         - file: functions/src/world/mass-frame.ts
           imports:
@@ -36929,6 +37056,46 @@ modules:
             - ShapeDescriptor
           typeOnly: false
       exports: []
+    functions/tests/heightfield.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addColliders
+            - addHeightfield
+            - box3DContactHooks
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - getBodyHeightfields
+            - getCollider
+            - getHeightfield
+            - getHeightfieldColliders
+            - getLinearVelocity
+            - getParentHeightfield
+            - getPosition
+            - hasHeightfield
+            - heightfield
+            - heightfield2d
+            - isSleeping
+            - raycast
+            - removeBody
+            - removeCollider
+            - removeHeightfield
+            - restore
+            - setColliderShape
+            - setHeightfieldHeights
+            - setHeightfieldHoles
+            - setHeightfieldMaterial
+            - sleepBody
+            - snapshot
+            - step
+          typeOnly: false
+      exports: []
     functions/tests/hexa-curvature.test.ts:
       externalDependencies:
         - bun:test
@@ -37360,6 +37527,40 @@ modules:
             - readImu
             - scanLidar
             - scanRadar
+          typeOnly: false
+      exports: []
+    functions/tests/interaction-groups.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - boxQueryFilter
+            - addCollider
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - drainEvents
+            - getLinearVelocity
+            - getPosition
+            - isSleeping
+            - overlap
+            - pointQuery
+            - queryAabb
+            - raycast
+            - restore
+            - setCollisionGroups
+            - setSolverGroups
+            - shapeCast
+            - snapshot
+            - step
+            - stepContinuous
+          typeOnly: false
+        - file: functions/src/collision/broadphase.ts
+          imports:
+            - '*'
           typeOnly: false
       exports: []
     functions/tests/interactions.test.ts:
@@ -48226,38 +48427,38 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1195
-  totalSourceFiles: 1195
+  totalTypeScriptFiles: 1198
+  totalSourceFiles: 1198
   totalModules: 5
-  totalLinesOfCode: 288052
-  totalExports: 4755
+  totalLinesOfCode: 289761
+  totalExports: 4783
   entryRoots: 2
-  reachableFiles: 483
+  reachableFiles: 484
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
-  runtimeCircularDeps: 3510
-  typeOnlyCircularDeps: 1018
+  runtimeCircularDeps: 4089
+  typeOnlyCircularDeps: 1000
   totalTypeOnlyImports: 793
   noImporterFileCount: 6
   unusedExportsCount: 16
   circularDepsTruncated: true
   runtimeCyclicComponents: 4
   typeOnlyCyclicComponents: 21
-  runtimeFilesInCycles: 46
-  typeOnlyFilesInCycles: 282
+  runtimeFilesInCycles: 47
+  typeOnlyFilesInCycles: 283
   totalClasses: 33
-  totalInterfaces: 1032
-  totalFunctions: 2152
+  totalInterfaces: 1034
+  totalFunctions: 2166
   totalTypeGuards: 19
   totalEnums: 0
   totalConstants: 160
-  totalReExports: 1229
+  totalReExports: 1238
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 483
+  reachableCount: 484
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs
@@ -48269,7 +48470,7 @@ reachability:
   testOnly: []
 warnings:
   - >-
-    find_cycles: simple-cycle enumeration hit its safety cap (found 1018 cycles / 2000001 backtracking steps) and
+    find_cycles: simple-cycle enumeration hit its safety cap (found 1000 cycles / 2000001 backtracking steps) and
     stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total.
     This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle
     enumeration became impractical.

@@ -9,10 +9,11 @@ import {
   type BodyHandle,
   type ColliderHandle,
   type ColliderRecord,
+  type InteractionGroups,
   type World,
 } from '@danielsimonjr/physjs-core';
 import { activeCollider, slotOf } from '../world/handles';
-import { colliderAabb } from './broadphase';
+import { colliderAabb, treeMask } from './broadphase';
 import { createDynamicTree, type DynamicTree } from './dynamic-tree';
 import { isHalfSpace } from './half-space';
 
@@ -93,10 +94,8 @@ export function isFiniteAabb(box: Aabb): boolean {
 }
 
 /** Conservative uint32 mask for DynamicTree pruning from a QueryFilter's `groups`. */
-export function queryTreeMask(filter?: { readonly groups?: { readonly filter: number } }): number {
-  const f = filter?.groups?.filter;
-  if (f === undefined) return 0xffffffff;
-  return Number.isInteger(f) && f >= 0 && f <= 0xffffffff ? f : 0xffffffff;
+export function queryTreeMask(filter?: { readonly groups?: InteractionGroups }): number {
+  return treeMask(filter?.groups, 'filter') ?? 0xffffffff;
 }
 
 function isMovingBody(world: World, body: BodyHandle): number {
@@ -193,7 +192,11 @@ function indexCollider(
     return;
   }
   if (state.planes.delete(handle)) state.planesSorted = undefined;
-  state.tree.upsert(handle, colliderAabb(world, c, 0), c.collisionGroups?.membership ?? 0xffffffff);
+  state.tree.upsert(
+    handle,
+    colliderAabb(world, c, 0),
+    treeMask(c.collisionGroups, 'membership') ?? 0xffffffff
+  );
 }
 
 function buildState(world: World): QueryBvhState {

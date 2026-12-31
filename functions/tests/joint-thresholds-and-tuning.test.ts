@@ -452,7 +452,7 @@ describe('live jointThreshold events across solvers, joint types, lifecycle and 
         {
           id: 'box',
           body: { type: 'dynamic', mass: 2 },
-          colliders: [{ shape: { type: 'cuboid', halfExtents: [0.5, 0.5, 0.5] }, density: 1 }],
+          colliders: [{ shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 }],
         },
         {
           id: 'anchor',

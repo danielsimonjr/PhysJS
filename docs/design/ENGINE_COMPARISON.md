@@ -744,6 +744,7 @@ Use `bun install --frozen-lockfile`, `bun run build`, `bun run typecheck`, `bun 
 | Standing character platform carry | [Kinematic platforms](MOTION.md#kinematic-platforms-and-stationary-recovery) | [Platform carry controls](../../functions/tests/character-platforms.test.ts) |
 | Live joint frame edits and separation gauges | [Controls](CONSTRAINTS.md#controls) | [Frame edits and separation](../../functions/tests/joint-frames.test.ts) |
 | Joint toggling and implicit springs | [Controls](CONSTRAINTS.md#controls) | [Enable/disable and implicit springs](../../functions/tests/joint-enable-and-spring.test.ts) |
+| Surface-area explosions | [Body controls](MOTION.md#body-controls) | [Projected-area surface blasts](../../functions/tests/surface-explosion.test.ts) |
 | Live Box3D material callbacks and rounded hull patches | [Diagnostics](DIAGNOSTICS.md) | [Box3D material callbacks and rounded patches](../../functions/tests/box3d-live-material-patches.test.ts) |
 | Hertzian, cohesive, polydisperse DEM and rigid coupling | [Granular particles](CONTINUUM.md) | [Hertz, cohesion, rolling resistance and rigid coupling](../../functions/tests/granular.test.ts) |
 | Full symmetric 3x3 and singular inertia tensors | [Body controls](MOTION.md#body-controls) | [Full 3x3, singular, raw readback and spin-only inertia](../../functions/tests/live-inertia-tensor.test.ts) |

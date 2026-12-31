@@ -131,6 +131,8 @@ export {
   type PlaneSolverResult,
 } from './collision/planes';
 export {
+  convexPolygon,
+  convexHull,
   roundedPolygon,
   roundedTriangle,
   roundedConvexHull,

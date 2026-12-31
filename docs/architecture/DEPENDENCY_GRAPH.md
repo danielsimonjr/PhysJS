@@ -2046,7 +2046,7 @@ The codebase is organized into the following modules:
 | `./collision/queries` | `*` | Re-export |
 | `./collision/shape-pair` | `*` | Re-export |
 | `./collision/planes` | `solvePlanes, clipVector, CollisionPlane, SolvedPlane, PlaneSolverResult` | Re-export |
-| `./collision/shapes` | `roundedPolygon, roundedTriangle, roundedConvexHull, validateShape` | Re-export |
+| `./collision/shapes` | `convexPolygon, convexHull, roundedPolygon, roundedTriangle, roundedConvexHull, validateShape` | Re-export |
 | `./dynamics/loads` | `applyForce, applyTorque` | Re-export |
 | `./dynamics/persistent-loads` | `setPersistentLoad, addPersistentLoad, clearPersistentLoad, getPersistentLoad, PersistentLoad` | Re-export |
 | `./dynamics/loads` | `LoadAdder` | Re-export (type-only) |
@@ -2179,28 +2179,29 @@ The codebase is organized into the following modules:
   createContactSimplexCache, getContactSimplexStats, setContactSimplexCaching,
   isContactSimplexCachingEnabled, ContactSimplexStats, ContactSimplexCache,
   * from ./collision/queries, * from ./collision/shape-pair, solvePlanes, clipVector, CollisionPlane,
-  SolvedPlane, PlaneSolverResult, roundedPolygon, roundedTriangle, roundedConvexHull, validateShape,
-  applyForce, applyTorque, setPersistentLoad, addPersistentLoad, clearPersistentLoad,
-  getPersistentLoad, PersistentLoad, LoadAdder, isSleeping, wakeBody, addBody, bodyCount,
-  getAngularVelocity, getBodyType, getLinearVelocity, getMass, getPosition, getRotation, hasBody,
-  isBodyEnabled, setBodyEnabled, removeBody, setAngularVelocity, setLinearVelocity, setPosition,
-  setRotation, FieldGetter, FieldSetter, addColliders, removeColliders, setColliderEnabled, setSensor,
-  setActiveCollisionTypes, setActiveEvents, setActiveHooks, setCollisionGroups, setSolverGroups,
-  addCollider, getCollider, removeCollider, setMoverDrive, setPogoSpring, getPogoState,
-  setSphericalDrive, setSphericalLimits, getSphericalAngles, setWheelSuspension,
-  setWheelSteeringLimits, getWheelState, setJointSpring, setMotorDrive, getJointCoordinate,
-  getJointAxisCoordinate, getUniversalJointState, setJointCollideConnected, setJointLockedAxes,
-  setJointAxisMotor, setJointAxisLimits, setJointMotor, setJointLimits, getJointReaction,
-  getTransmissionState, addJoint, getJoint, removeJoint, addPlanetary, removePlanetary,
-  getPlanetaryState, PlanetaryDescriptor, PlanetaryMesh, PlanetaryMeshState, PlanetaryState,
-  addClutch, removeClutch, setClutch, getClutchState, ClutchDescriptor, ClutchSettings, ClutchState,
-  ClutchThermalOptions, ClutchThermalState, addShaftGearbox, setShaftGearbox, removeShaftGearbox,
-  getShaftGearboxState, ShaftGearboxDescriptor, ShaftGearSelector, ShaftGearboxState, addShaftEngine,
-  setShaftEngine, removeShaftEngine, getShaftEngineState, ShaftEngineDescriptor, ShaftEngineCommand,
-  ShaftEngineGovernor, ShaftEngineState, addTorqueConverter, removeTorqueConverter,
-  getTorqueConverterState, evaluateTorqueConverter, TorqueConverterMap, TorqueConverterDescriptor,
-  TorqueConverterFlow, TorqueConverterState, createWorld, drainEvents, * from ./world/observations,
-  MAX_BODIES, SNAPSHOT_FORMAT, checksum, restore, snapshot, step, * from ./poses, * from ./scenario,
+  SolvedPlane, PlaneSolverResult, convexPolygon, convexHull, roundedPolygon, roundedTriangle,
+  roundedConvexHull, validateShape, applyForce, applyTorque, setPersistentLoad, addPersistentLoad,
+  clearPersistentLoad, getPersistentLoad, PersistentLoad, LoadAdder, isSleeping, wakeBody, addBody,
+  bodyCount, getAngularVelocity, getBodyType, getLinearVelocity, getMass, getPosition, getRotation,
+  hasBody, isBodyEnabled, setBodyEnabled, removeBody, setAngularVelocity, setLinearVelocity,
+  setPosition, setRotation, FieldGetter, FieldSetter, addColliders, removeColliders,
+  setColliderEnabled, setSensor, setActiveCollisionTypes, setActiveEvents, setActiveHooks,
+  setCollisionGroups, setSolverGroups, addCollider, getCollider, removeCollider, setMoverDrive,
+  setPogoSpring, getPogoState, setSphericalDrive, setSphericalLimits, getSphericalAngles,
+  setWheelSuspension, setWheelSteeringLimits, getWheelState, setJointSpring, setMotorDrive,
+  getJointCoordinate, getJointAxisCoordinate, getUniversalJointState, setJointCollideConnected,
+  setJointLockedAxes, setJointAxisMotor, setJointAxisLimits, setJointMotor, setJointLimits,
+  getJointReaction, getTransmissionState, addJoint, getJoint, removeJoint, addPlanetary,
+  removePlanetary, getPlanetaryState, PlanetaryDescriptor, PlanetaryMesh, PlanetaryMeshState,
+  PlanetaryState, addClutch, removeClutch, setClutch, getClutchState, ClutchDescriptor,
+  ClutchSettings, ClutchState, ClutchThermalOptions, ClutchThermalState, addShaftGearbox,
+  setShaftGearbox, removeShaftGearbox, getShaftGearboxState, ShaftGearboxDescriptor,
+  ShaftGearSelector, ShaftGearboxState, addShaftEngine, setShaftEngine, removeShaftEngine,
+  getShaftEngineState, ShaftEngineDescriptor, ShaftEngineCommand, ShaftEngineGovernor,
+  ShaftEngineState, addTorqueConverter, removeTorqueConverter, getTorqueConverterState,
+  evaluateTorqueConverter, TorqueConverterMap, TorqueConverterDescriptor, TorqueConverterFlow,
+  TorqueConverterState, createWorld, drainEvents, * from ./world/observations, MAX_BODIES,
+  SNAPSHOT_FORMAT, checksum, restore, snapshot, step, * from ./poses, * from ./scenario,
   * from ./scenario-snapshot, * from ./tensor, createWasmStepper, WasmOptions, WasmStepper,
   frustumHull, * from ./dynamics/actions, * from ./dynamics/mass-properties, applyWind, WindLoad,
   WindOptions, setKinematicTarget, getNextBodyOriginPose, setKinematicOriginTarget,
@@ -5150,21 +5151,26 @@ The codebase is organized into the following modules:
 
 ### `functions/src/collision/shapes.ts` - Checks a shape against its `SHAPES` row: a known type, exactly that row's
 
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `convexHull2D, convexHull3D, massProperties` |
+
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `SHAPES, ShapeDescriptor, ShapeRecord, RoundedPolygonShape, RoundedTriangleShape, RoundedConvexPolyhedronShape` |
+| `@danielsimonjr/physjs-core` | `SHAPES, ConvexPolyhedronShape, NumericInput, PolygonShape, ShapeDescriptor, ShapeRecord, RoundedPolygonShape, RoundedTriangleShape, RoundedConvexPolyhedronShape` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
 |------|---------|------|
-| `../world/validate` | `readParam, rejectUnknownKeys, requireRecord` | Import |
+| `../world/validate` | `readParam, readValue, rejectUnknownKeys, requireRecord` | Import |
 | `./rounded-hull-mass` | `roundedHullMass` | Import |
 | `./rounded-mass` | `polygonMass` | Import |
 | `./shape-kernels` | `kernelOf` | Import |
 
 **Exports:**
-- Functions: `validateShape`, `roundedPolygon`, `roundedTriangle`, `roundedConvexHull`
+- Functions: `validateShape`, `roundedPolygon`, `roundedTriangle`, `roundedConvexHull`, `convexPolygon`, `convexHull`
 
 ---
 
@@ -12561,14 +12567,14 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1178 |
+| Total Source Files | 1184 |
 | Subsystems | 13 |
-| Total Lines of Code | 282047 |
-| Total Exports | 4695 |
-| Total Re-exports | 1213 |
+| Total Lines of Code | 283414 |
+| Total Exports | 4705 |
+| Total Re-exports | 1215 |
 | Total Classes | 33 |
 | Total Interfaces | 1022 |
-| Total Functions | 2121 |
+| Total Functions | 2128 |
 | Total Type Guards | 16 |
 | Total Enums | 0 |
 | Type-only Imports | 795 |

@@ -673,6 +673,8 @@ export interface ShapeCastHit extends ShapeHit {
 export interface CastOptions extends QueryFilter {
   /** Skip time-zero hits, including touches and penetrations. */
   readonly skipInitial?: boolean;
+  /** Return an initial touch or penetration even when stationary or separating. Default true. */
+  readonly stopAtPenetration?: boolean;
   /** Prescribed offsets from the constant-rate path. Exclusive with tangents and endRotation. */
   readonly trajectory?: import('./prescribed-motion').MotionTrajectory;
   /** Optional Hermite pivot and rotation-vector derivatives over normalized time. */
@@ -748,6 +750,9 @@ function scanShapes(
   emit?: (hit: ShapeCastHit) => number
 ) {
   checkSkipInitial(options.skipInitial);
+  if (options.stopAtPenetration !== undefined && typeof options.stopAtPenetration !== 'boolean')
+    throw new TypeError('stopAtPenetration must be boolean');
+  const ignoreSeparating = Boolean(options.slide || options.stopAtPenetration === false);
   const { motion, box, skin } = castMotion(world, shape, origin, displacement, options);
   const { shape: local, pose, move: v } = motion;
   const slop = options.linearSlop;
@@ -769,7 +774,7 @@ function scanShapes(
             rigidMotion(c.shape, colliderPose(world, c), [0, 0, 0]),
             target,
             limit,
-            options.slide,
+            ignoreSeparating,
             slop === undefined ? undefined : slop * 0.25
           )
         : sweep(local, pose, v, colliderProxy(world, c), target, limit, undefined, cast);
@@ -786,7 +791,7 @@ function scanShapes(
     )
       continue;
     const { near, fraction, closing } = hit;
-    if (fraction === 0 && (options.skipInitial || (options.slide && closing <= tolerance)))
+    if (fraction === 0 && (options.skipInitial || (ignoreSeparating && closing <= tolerance)))
       continue;
     if (best && fraction === best.fraction && handle > best.collider) continue;
     const normal = neg(near.normal);

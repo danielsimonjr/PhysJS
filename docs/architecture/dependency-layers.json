@@ -7060,6 +7060,8 @@
           {
             "file": "./collision/shapes",
             "imports": [
+              "convexPolygon",
+              "convexHull",
               "roundedPolygon",
               "roundedTriangle",
               "roundedConvexHull",
@@ -8279,6 +8281,8 @@
           "CollisionPlane",
           "SolvedPlane",
           "PlaneSolverResult",
+          "convexPolygon",
+          "convexHull",
           "roundedPolygon",
           "roundedTriangle",
           "roundedConvexHull",
@@ -8689,6 +8693,8 @@
           "CollisionPlane",
           "SolvedPlane",
           "PlaneSolverResult",
+          "convexPolygon",
+          "convexHull",
           "roundedPolygon",
           "roundedTriangle",
           "roundedConvexHull",
@@ -19639,13 +19645,23 @@
       },
       "functions/src/collision/shapes.ts": {
         "description": "Checks a shape against its `SHAPES` row: a known type, exactly that row's",
-        "externalDependencies": [],
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "convexHull2D",
+              "convexHull3D",
+              "massProperties"
+            ]
+          }
+        ],
         "nodeDependencies": [],
         "internalDependencies": [
           {
             "file": "../world/validate",
             "imports": [
               "readParam",
+              "readValue",
               "rejectUnknownKeys",
               "requireRecord"
             ]
@@ -19675,6 +19691,9 @@
             "directory": "core",
             "imports": [
               "SHAPES",
+              "ConvexPolyhedronShape",
+              "NumericInput",
+              "PolygonShape",
               "ShapeDescriptor",
               "ShapeRecord",
               "RoundedPolygonShape",
@@ -19687,13 +19706,17 @@
           "validateShape",
           "roundedPolygon",
           "roundedTriangle",
-          "roundedConvexHull"
+          "roundedConvexHull",
+          "convexPolygon",
+          "convexHull"
         ],
         "functions": [
           "validateShape",
           "roundedPolygon",
           "roundedTriangle",
-          "roundedConvexHull"
+          "roundedConvexHull",
+          "convexPolygon",
+          "convexHull"
         ]
       },
       "functions/src/collision/simplex-cache.ts": {

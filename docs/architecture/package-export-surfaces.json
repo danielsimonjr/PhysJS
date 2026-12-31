@@ -883,6 +883,8 @@
       "commandUrdfMotor",
       "commandUrdfTransmission",
       "convexDecomposition",
+      "convexHull",
+      "convexPolygon",
       "cosseratDampingResponse",
       "cosseratFiberProperties",
       "cosseratFiberSectionResponse",

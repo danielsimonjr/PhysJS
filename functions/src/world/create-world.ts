@@ -33,13 +33,22 @@ const SOLVER_KEYS = new Set([
   'sleeping',
   'contactStiffness',
   'contactDamping',
+  'maxLinearSpeed',
+  'hitSpeedThreshold',
 ]);
-function solverOptions(input: WorldOptions['solver'] = {}) {
-  requireRecord('solver', input);
-  rejectUnknownKeys('solver', input, SOLVER_KEYS);
-  if (input.contactDamping !== undefined && input.contactStiffness === undefined)
-    throw new RangeError('contactDamping requires contactStiffness');
+
+/** Validate and resolve world solver options against `SOLVER_DEFAULTS`. */
+export function resolveSolverOptions(input: WorldOptions['solver'] = {}) {
+  const raw: unknown = input;
+  requireRecord('solver', raw);
+  rejectUnknownKeys('solver', raw, SOLVER_KEYS);
+  const cleaned: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(input)) {
+    if (value !== undefined) cleaned[name] = value;
+  }
+  if (cleaned.contactDamping !== undefined && cleaned.contactStiffness === undefined)
+    throw new RangeError('contactDamping requires contactStiffness');
+  for (const [name, value] of Object.entries(cleaned)) {
     if (
       name === 'warmStart' ||
       name === 'sleeping' ||
@@ -59,7 +68,7 @@ function solverOptions(input: WorldOptions['solver'] = {}) {
         throw new RangeError('expected sweep or tree broadphase');
       continue;
     }
-    if (name === 'contactStiffness') {
+    if (name === 'contactStiffness' || name === 'maxLinearSpeed') {
       readValue(name, value, { components: 1, scalar: true, rule: 'positive' });
       continue;
     }
@@ -71,7 +80,12 @@ function solverOptions(input: WorldOptions['solver'] = {}) {
     const rule = name === 'baumgarte' || name === 'jointBaumgarte' ? 'unitInterval' : 'nonNegative';
     readValue('solver.' + name, value, { components: 1, scalar: true, rule });
   }
-  return { ...SOLVER_DEFAULTS, warmStart: true, sleeping: true, ...input };
+  return {
+    ...SOLVER_DEFAULTS,
+    warmStart: true,
+    sleeping: true,
+    ...(cleaned as WorldOptions['solver']),
+  };
 }
 
 /** MathTS standard gravity along `-WORLD_DEFAULTS.up`, m/s^2. */
@@ -116,7 +130,7 @@ export function createWorld(options: WorldOptions): World {
       `initialBodyCapacity must be an integer from 1 to ${MAX_BODIES}; got ${capacity}`
     );
   }
-  const settings = solverOptions(options.solver);
+  const settings = resolveSolverOptions(options.solver);
   return {
     dims,
     gravity: Float64Array.from(gravity),

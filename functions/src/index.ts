@@ -111,7 +111,7 @@ export const PACKAGE_NAME = '@danielsimonjr/physjs';
 export const VERSION: string = __PKG_VERSION__;
 
 export * from './collision/dynamic-tree';
-export { colliderAabb } from './collision/broadphase';
+export { colliderAabb, resetBroadphaseTree } from './collision/broadphase';
 export { findContacts } from './collision/contacts';
 export type { ContactOptions } from './collision/contacts';
 export {
@@ -178,8 +178,10 @@ export {
   setCollisionGroups,
   setSolverGroups,
   addCollider,
+  applyMassFromShapes,
   getCollider,
   removeCollider,
+  type MassUpdateOptions,
 } from './world/colliders';
 export {
   setMoverDrive,
@@ -196,17 +198,23 @@ export {
   getJointCoordinate,
   getJointAxisCoordinate,
   getUniversalJointState,
+  isJointEnabled,
+  setJointEnabled,
   setJointCollideConnected,
   setJointLockedAxes,
   setJointAxisMotor,
   setJointAxisLimits,
   setJointMotor,
   setJointLimits,
+  setJointFrames,
+  getJointSeparation,
   getJointReaction,
   getTransmissionState,
   addJoint,
   getJoint,
   removeJoint,
+  type JointFrameEdit,
+  type JointSeparation,
 } from './joints/joints';
 export {
   addPlanetary,
@@ -306,6 +314,8 @@ export {
   setGravity,
   setDamping,
   setGravityScale,
+  getWorldSolverOptions,
+  setWorldSolverOptions,
   type AxisLocks,
 } from './world/mobility';
 export {

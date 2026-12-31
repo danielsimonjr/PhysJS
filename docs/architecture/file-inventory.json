@@ -1,19 +1,19 @@
 {
-  "totalFiles": 1199,
+  "totalFiles": 1201,
   "byDisposition": {
-    "reachable": 482,
+    "reachable": 483,
     "build-entry": 2,
     "test-only": 0,
     "orphan": 6,
-    "test": 569,
+    "test": 570,
     "tool": 8,
     "config": 5,
     "bench": 0,
     "example": 127
   },
   "byArea": {
-    "src": 490,
-    "tests": 569,
+    "src": 491,
+    "tests": 570,
     "config": 5,
     "examples": 127,
     "tools": 8
@@ -21,7 +21,7 @@
   "byPackage": {
     "(root)": 148,
     "@danielsimonjr/physjs-core": 27,
-    "@danielsimonjr/physjs": 1024
+    "@danielsimonjr/physjs": 1026
   },
   "files": [
     {
@@ -1523,6 +1523,13 @@
       "loc": 172
     },
     {
+      "file": "functions/src/collision/decompose-vhacd.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 853
+    },
+    {
       "file": "functions/src/collision/decompose-volume.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
@@ -1534,7 +1541,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 260
+      "loc": 354
     },
     {
       "file": "functions/src/collision/dynamic-tree.ts",
@@ -8150,6 +8157,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 155
+    },
+    {
+      "file": "functions/tests/vhacd.test.ts",
+      "package": "@danielsimonjr/physjs",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 249
     },
     {
       "file": "functions/tests/voxel-coupling.test.ts",

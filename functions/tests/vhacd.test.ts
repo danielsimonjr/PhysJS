@@ -94,9 +94,24 @@ function makeOpenTray() {
     [3, 2, 1.5],
   ];
   const indices = [
-    0, 1, 2, 0, 2, 3, // floor
-    0, 3, 5, 0, 5, 4, // left wall
-    1, 6, 7, 1, 7, 2, // right wall
+    0,
+    1,
+    2,
+    0,
+    2,
+    3, // floor
+    0,
+    3,
+    5,
+    0,
+    5,
+    4, // left wall
+    1,
+    6,
+    7,
+    1,
+    7,
+    2, // right wall
   ];
   return { vertices, indices };
 }
@@ -227,11 +242,19 @@ describe('V-HACD fitted convex hull decomposition', () => {
     const second = decomposeMesh(wedge.vertices, wedge.indices, opts);
     expect(second).toEqual(first);
 
-    expect(() => decomposeMesh(wedge.vertices, wedge.indices, { mode: 'bogus' as never })).toThrow();
-    expect(() => decomposeMesh(wedge.vertices, wedge.indices, { mode: 'exact', resolution: 8 })).toThrow();
+    expect(() =>
+      decomposeMesh(wedge.vertices, wedge.indices, { mode: 'bogus' as never })
+    ).toThrow();
+    expect(() =>
+      decomposeMesh(wedge.vertices, wedge.indices, { mode: 'exact', resolution: 8 })
+    ).toThrow();
     expect(() => decomposeMesh(wedge.vertices, wedge.indices, { mode: 'voxels' })).toThrow();
     expect(() =>
-      decomposeMesh(wedge.vertices, wedge.indices, { mode: 'voxels', resolution: 8, concavity: 0.1 })
+      decomposeMesh(wedge.vertices, wedge.indices, {
+        mode: 'voxels',
+        resolution: 8,
+        concavity: 0.1,
+      })
     ).toThrow();
     expect(() => decomposeMesh(wedge.vertices, wedge.indices, { concavity: -0.1 })).toThrow();
     expect(() => decomposeMesh(wedge.vertices, wedge.indices, { concavity: 1.5 })).toThrow();

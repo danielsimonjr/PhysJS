@@ -17188,6 +17188,43 @@
           "EPS"
         ]
       },
+      "functions/src/collision/decompose-vhacd.ts": {
+        "description": "Volumetric Hierarchical Approximate Convex Decomposition (V-HACD) over a",
+        "externalDependencies": [
+          {
+            "package": "@danielsimonjr/mathts-functions",
+            "imports": [
+              "convexHull3D"
+            ]
+          }
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./decompose-planar",
+            "imports": [
+              "EPS"
+            ]
+          },
+          {
+            "file": "./decompose-volume",
+            "imports": [
+              "closedMesh",
+              "sampleMesh"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "vhacdMesh"
+        ],
+        "interfaces": [
+          "VhacdOptions"
+        ],
+        "functions": [
+          "vhacdMesh"
+        ]
+      },
       "functions/src/collision/decompose-volume.ts": {
         "description": "decompose-volume module",
         "externalDependencies": [],
@@ -17223,7 +17260,7 @@
         ]
       },
       "functions/src/collision/decomposition.ts": {
-        "description": "decomposition module",
+        "description": "Decomposition strategy:",
         "externalDependencies": [
           {
             "package": "@danielsimonjr/mathts-functions",
@@ -17258,6 +17295,13 @@
             ]
           },
           {
+            "file": "./decompose-vhacd",
+            "imports": [
+              "vhacdMesh",
+              "VhacdFillMode"
+            ]
+          },
+          {
             "file": "./shapes",
             "imports": [
               "validateShape"
@@ -17283,6 +17327,7 @@
           }
         ],
         "exports": [
+          "VhacdFillMode",
           "decomposePolygon",
           "decomposeMesh",
           "convexDecomposition"
@@ -46502,6 +46547,7 @@
         "functions/src/collision/contacts.ts",
         "functions/src/collision/cubic-motion.ts",
         "functions/src/collision/decompose-planar.ts",
+        "functions/src/collision/decompose-vhacd.ts",
         "functions/src/collision/decompose-volume.ts",
         "functions/src/collision/decomposition.ts",
         "functions/src/collision/dynamic-tree.ts",

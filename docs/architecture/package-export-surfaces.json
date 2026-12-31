@@ -768,6 +768,7 @@
       "VehicleWishbone",
       "VehicleWishboneOptions",
       "VehicleWishboneState",
+      "VhacdFillMode",
       "VoxelBlock",
       "VoxelGridHandle",
       "VoxelGridRecord",

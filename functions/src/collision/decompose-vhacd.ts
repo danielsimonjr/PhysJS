@@ -466,13 +466,11 @@ export function vhacdMesh(
   max: Point,
   options: VhacdOptions
 ): { parts: Point[][]; measure: number } {
-  const { voxels: allVoxels, counts, widths } = voxelize(
-    points,
-    indices,
-    max,
-    options.resolution,
-    options.fillMode
-  );
+  const {
+    voxels: allVoxels,
+    counts,
+    widths,
+  } = voxelize(points, indices, max, options.resolution, options.fillMode);
   const [nx, ny, nz] = counts;
   const [dx, dy, dz] = widths;
   const cellVolume = dx * dy * dz;
@@ -492,7 +490,9 @@ export function vhacdMesh(
     return [i, j, k];
   };
 
-  const boundsOf = (list: Int32Array): { min: [number, number, number]; max: [number, number, number] } => {
+  const boundsOf = (
+    list: Int32Array
+  ): { min: [number, number, number]; max: [number, number, number] } => {
     let minX = nx,
       minY = ny,
       minZ = nz;
@@ -562,8 +562,7 @@ export function vhacdMesh(
             let occ = 0;
             for (let oz = -1; oz <= 0; oz++)
               for (let oy = -1; oy <= 0; oy++)
-                for (let ox = -1; ox <= 0; ox++)
-                  if (isOccupied(ci + ox, cj + oy, ck + oz)) occ++;
+                for (let ox = -1; ox <= 0; ox++) if (isOccupied(ci + ox, cj + oy, ck + oz)) occ++;
             if (occ === 1) cornerPts.push([ci * dx, cj * dy, ck * dz]);
           }
         }

@@ -43,7 +43,7 @@ The codebase is organized into the following modules:
 - **core/catalog**: 11 files
 - **core/types**: 9 files
 - **functions**: 126 files
-- **functions/collision**: 58 files
+- **functions/collision**: 59 files
 - **functions/continuum**: 167 files
 - **functions/dynamics**: 24 files
 - **functions/fmi**: 16 files
@@ -4347,6 +4347,26 @@ The codebase is organized into the following modules:
 
 ---
 
+### `functions/src/collision/decompose-vhacd.ts` - Volumetric Hierarchical Approximate Convex Decomposition (V-HACD) over a
+
+**External Dependencies:**
+| Package | Import |
+|---------|--------|
+| `@danielsimonjr/mathts-functions` | `convexHull3D` |
+
+**Internal Dependencies:**
+| File | Imports | Type |
+|------|---------|------|
+| `./decompose-planar` | `EPS` | Import |
+| `./decompose-volume` | `closedMesh, sampleMesh` | Import |
+
+**Exports:**
+- Interfaces: `VhacdOptions`
+- Types: `VhacdFillMode`
+- Functions: `vhacdMesh`
+
+---
+
 ### `functions/src/collision/decompose-volume.ts` - decompose-volume module
 
 **Internal Dependencies:**
@@ -4360,7 +4380,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/collision/decomposition.ts` - decomposition module
+### `functions/src/collision/decomposition.ts` - Decomposition strategy:
 
 **External Dependencies:**
 | Package | Import |
@@ -4378,6 +4398,7 @@ The codebase is organized into the following modules:
 | `../world/validate` | `readValue, rejectUnknownKeys, requireRecord` | Import |
 | `./decompose-planar` | `EPS, partitionLoops` | Import |
 | `./decompose-volume` | `closedMesh, partitionMesh, sampleMesh` | Import |
+| `./decompose-vhacd` | `vhacdMesh, VhacdFillMode` | Import |
 | `./shapes` | `validateShape` | Import |
 | `./terrain` | `SurfaceOptions` | Import (type-only) |
 
@@ -12506,7 +12527,7 @@ graph TD
         N45[contact-simplex]
         N46[contacts]
         N47[cubic-motion]
-        N48[...48 more]
+        N48[...49 more]
     end
 
     subgraph Functions/continuum
@@ -12691,14 +12712,14 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1199 |
+| Total Source Files | 1201 |
 | Subsystems | 13 |
-| Total Lines of Code | 291443 |
-| Total Exports | 4804 |
+| Total Lines of Code | 292639 |
+| Total Exports | 4808 |
 | Total Re-exports | 1243 |
 | Total Classes | 33 |
-| Total Interfaces | 1040 |
-| Total Functions | 2174 |
+| Total Interfaces | 1041 |
+| Total Functions | 2175 |
 | Total Type Guards | 20 |
 | Total Enums | 0 |
 | Type-only Imports | 792 |

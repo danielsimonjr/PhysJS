@@ -4,6 +4,7 @@ import { quaternionNormalize, quaternionRotate } from '@danielsimonjr/mathts-fun
 import {
   addBody,
   addCollider,
+  addColliders,
   castBody,
   castBodyAll,
   checksum,
@@ -39,16 +40,18 @@ describe('live body-level queries on World and QueryIndex', () => {
         type: 'dynamic',
         position: dims === 2 ? [0, 0] : [0, 0, 0],
       });
-      const back = addCollider(w, mover, {
-        shape: dims === 2 ? { type: 'circle', radius: 0.5 } : { type: 'sphere', radius: 0.5 },
-        offset: dims === 2 ? [-1, 0] : [-1, 0, 0],
-        density: 1,
-      });
-      const front = addCollider(w, mover, {
-        shape: dims === 2 ? { type: 'circle', radius: 0.5 } : { type: 'sphere', radius: 0.5 },
-        offset: dims === 2 ? [1, 0] : [1, 0, 0],
-        density: 1,
-      });
+      const [back, front] = addColliders(w, mover, [
+        {
+          shape: dims === 2 ? { type: 'circle', radius: 0.5 } : { type: 'sphere', radius: 0.5 },
+          offset: dims === 2 ? [-1, 0] : [-1, 0, 0],
+          density: 1,
+        },
+        {
+          shape: dims === 2 ? { type: 'circle', radius: 0.5 } : { type: 'sphere', radius: 0.5 },
+          offset: dims === 2 ? [1, 0] : [1, 0, 0],
+          density: 1,
+        },
+      ]);
       const wallA = addCollider(
         w,
         addBody(w, { type: 'static', position: dims === 2 ? [5, 0] : [5, 0, 0] }),
@@ -78,7 +81,7 @@ describe('live body-level queries on World and QueryIndex', () => {
 
       // Front sphere at x = 1 + 0.5 = 1.5 hits wallA left face at x = 4.5 -> travel 3.0 -> fraction 0.3
       const hit = castBody(w, mover, disp)!;
-      expect(hit.sourceCollider).toBe(front);
+      expect(hit.sourceCollider).toBe(front!);
       expect(hit.collider).toBe(wallA);
       expect(hit.fraction).toBeCloseTo(0.3, 6);
       expect(idx.castBody(mover, disp)).toEqual(hit);
@@ -86,32 +89,32 @@ describe('live body-level queries on World and QueryIndex', () => {
       // castBodyAll collects every part-obstacle pair sorted by fraction
       const all = castBodyAll(w, mover, disp);
       expect(all.map((h) => [h.sourceCollider, h.collider])).toEqual([
-        [front, wallA],
-        [back, wallA],
-        [front, wallB],
-        [back, wallB],
+        [front!, wallA],
+        [back!, wallA],
+        [front!, wallB],
+        [back!, wallB],
       ]);
       expect(all[1]!.fraction).toBeCloseTo(0.5, 6);
       expect(idx.castBodyAll(mover, disp)).toEqual(all);
 
       // Hypothetical position override shifts the sweep without mutating world or waking body
       const shifted = castBody(w, mover, disp, { position: dims === 2 ? [1, 0] : [1, 0, 0] })!;
-      expect(shifted.sourceCollider).toBe(front);
+      expect(shifted.sourceCollider).toBe(front!);
       expect(shifted.fraction).toBeCloseTo(0.2, 6);
       expect(idx.castBody(mover, disp, { position: dims === 2 ? [1, 0] : [1, 0, 0] })).toEqual(
         shifted
       );
 
       // Disabling front collider causes back collider to hit first at fraction 0.5
-      setColliderEnabled(w, front, false);
+      setColliderEnabled(w, front!, false);
       const backOnly = castBody(w, mover, disp)!;
-      expect(backOnly.sourceCollider).toBe(back);
+      expect(backOnly.sourceCollider).toBe(back!);
       expect(backOnly.fraction).toBeCloseTo(0.5, 6);
       // Captured index still reflects pre-disable state until refresh
-      expect(idx.castBody(mover, disp)!.sourceCollider).toBe(front);
+      expect(idx.castBody(mover, disp)!.sourceCollider).toBe(front!);
       idx.refresh();
-      expect(idx.castBody(mover, disp)!.sourceCollider).toBe(back);
-      setColliderEnabled(w, front, true);
+      expect(idx.castBody(mover, disp)!.sourceCollider).toBe(back!);
+      setColliderEnabled(w, front!, true);
 
       // Never wakes body or mutates solver/world state
       expect(isSleeping(w, mover)).toBe(true);
@@ -121,11 +124,12 @@ describe('live body-level queries on World and QueryIndex', () => {
 
   it('supports rotating castBody around the body pivot and endRotation on off-center parts', () => {
     const w = createWorld({ dims: 3, gravity: [0, 0, 0] });
-    const arm = addBody(w, { type: 'dynamic', position: [0, 0, 0] });
+    const arm = addBody(w, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], position: [0, 0, 0] });
     const tip = addCollider(w, arm, {
       shape: { type: 'sphere', radius: 0.25 },
       offset: [2, 0, 0],
       density: 1,
+      contributesMass: false,
     });
     const post = addCollider(w, addBody(w, { type: 'static', position: [0, 2, 0] }), {
       shape: { type: 'sphere', radius: 0.25 },
@@ -270,8 +274,9 @@ describe('live body-level queries on World and QueryIndex', () => {
 
     for (let pi = 0; pi < Math.min(3, poses.length); pi++) {
       const pose = poses[pi]!;
-      const position = pose.slice(0, 3);
-      const q = quaternionNormalize(pose.slice(3, 7));
+      const poseId = String(pose[0]!);
+      const position = pose.slice(1, 4);
+      const q = quaternionNormalize(pose.slice(4));
       const worldPoint = (local: readonly number[]) =>
         quaternionRotate([...q], [...local]).map((x, k) => x + position[k]!);
       const worldDir = (local: readonly number[]) => quaternionRotate([...q], [...local]);
@@ -281,7 +286,7 @@ describe('live body-level queries on World and QueryIndex', () => {
         const translation = worldDir([0, p[3]!, 0]);
         const maxFraction = p[4]!;
         const refRay = reference.find(
-          (r) => r[0] === '4' && r[1] === String(pi) && r[2] === 'R' && r[3] === String(k)
+          (r) => r[0] === poseId && r[1] === String(k) && r[2] === '0'
         )!;
         const rHit = raycastBody(
           world,
@@ -295,7 +300,7 @@ describe('live body-level queries on World and QueryIndex', () => {
             bodyFrame: 'origin',
           }
         );
-        expect(!!rHit).toBe(refRay[4] === '1');
+        expect(!!rHit).toBe(refRay[3] === '1');
         if (rHit) {
           expect(rHit.distance / Math.abs(p[3]!)).toBeCloseTo(Number(refRay[6]), 5);
           expect(
@@ -308,7 +313,7 @@ describe('live body-level queries on World and QueryIndex', () => {
         }
 
         const refSphere = reference.find(
-          (r) => r[0] === '4' && r[1] === String(pi) && r[2] === 'S' && r[3] === String(k)
+          (r) => r[0] === poseId && r[1] === String(k) && r[2] === '1'
         )!;
         const sHit = shapeCastBody(world, body!, ball, origin, translation, {
           maxFraction,
@@ -319,17 +324,17 @@ describe('live body-level queries on World and QueryIndex', () => {
           bodyRotation: q,
           bodyFrame: 'origin',
         });
-        expect(!!sHit).toBe(refSphere[4] === '1');
+        expect(!!sHit).toBe(refSphere[3] === '1');
         if (sHit) expect(sHit.fraction).toBeCloseTo(Number(refSphere[6]), 5);
       }
 
       for (const [mIdx, m] of moverPaths.entries()) {
         const origin = worldPoint(m.slice(0, 3));
         const cap = m[3]!;
-        // Match reference mover row index in body-transform.txt (skipping mask-filtered indices 3)
+        // Match reference mover row index in body-transform.txt (skipping mask-filtered index 3)
         const refIdx = mIdx < 3 ? mIdx : mIdx + 1;
         const refMover = reference.find(
-          (r) => r[0] === '4' && r[1] === String(pi) && r[2] === 'M' && r[3] === String(refIdx)
+          (r) => r[0] === poseId && r[1] === String(refIdx) && r[2] === '4'
         )!;
         const planes = collideMoverBody(world, body!, capsule, origin, {
           rotation: q,
@@ -338,7 +343,7 @@ describe('live body-level queries on World and QueryIndex', () => {
           bodyRotation: q,
           bodyFrame: 'origin',
         });
-        expect(planes.length).toBe(Number(refMover[4]));
+        expect(planes.length).toBe(Number(refMover[3]));
         expect(
           idx.collideMoverBody(body!, capsule, origin, {
             rotation: q,

@@ -26,7 +26,6 @@ import {
   raycastAll,
   restore,
   serializeScenario,
-  setBodyCcd,
   setColliderShape,
   setTerrainGeometry,
   shapeCast,
@@ -480,7 +479,6 @@ describe('3D segment shape', () => {
       position: [0, 2, 0],
       linearVelocity: [0, -100, 0],
     });
-    setBodyCcd(wCcd, bullet, true);
     addCollider(wCcd, bullet, { shape: { type: 'sphere', radius: 0.25 }, density: 1 });
     expect(stepContinuous(wCcd, 0.05)).toBeGreaterThan(1);
     expect(getPosition(wCcd, bullet)[1]!).toBeGreaterThanOrEqual(0.2);

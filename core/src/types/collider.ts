@@ -55,7 +55,7 @@ export interface ContactEventThresholds {
 interface InteractionSettings extends ContactEventThresholds {
   /** Optional combination rule per coefficient. */
   readonly combine?: MaterialRules;
-  /** For segment2d only. The front faces right when travelling from vertex 0 to vertex 1. */
+  /** For segment2d (front faces right of v0->v1) and triangle (front faces (v1-v0)x(v2-v0)). */
   readonly oneSided?: boolean;
   /** Discrete one-sided chain contacts. 'box2d' allows both segments to report a corner. */
   readonly cornerPolicy?: ChainCornerPolicy;
@@ -110,7 +110,7 @@ export interface ColliderMassProperties {
 
 /** What `addCollider` takes. */
 export interface ColliderDescriptor extends InteractionSettings {
-  /** Suppress internal contact normals between opted-in, faceted parts of this body. */
+  /** Suppress internal contact normals between opted-in faceted or triangle parts of this body. */
   readonly fixInternalEdges?: boolean;
   /** Rounded shapes include the border by default. A planar triangle may instead
    * use the polar moment of the core about its first vertex. */

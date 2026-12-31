@@ -642,7 +642,7 @@ With the option enabled on the earlier 0.4 rad/s turntable, both engines reused 
 
 ### One-sided chains
 
-An ordered edge faces to the **right** as you travel from its first vertex to its second. For example, `[[4, 0], [0, 0], [-4, 0]]` supports a body above the floor. A counterclockwise loop faces outward. Reversing the vertices reverses the active side. Contacts, overlaps, ray and shape casts and continuous collision detection observe this winding. Point queries, nearest-point projection and broadphase bounds remain geometric.
+An ordered edge faces to the **right** as you travel from its first vertex to its second. For example, `[[4, 0], [0, 0], [-4, 0]]` supports a body above the floor. A counterclockwise loop faces outward. Reversing the vertices reverses the active side. Solid contacts, solid continuous collision detection, and scene queries (overlaps, rays, shape casts) observe this winding; live sensor overlaps and `stepContinuous({ sweepSensors: true })` swept sensor crossings evaluate one-sided 2-D chains and heightfields two-sided. Point queries, nearest-point projection and broadphase bounds remain geometric.
 
 Use `addChain` for a live one-sided chain owned by a body. Pass at least two body-local vertices for an open chain or three for a loop. A loop closes automatically, so omit the repeated start vertex. An open chain can have `ghostBefore` and `ghostAfter` neighbours beyond its endpoints in body coordinates. Use the actual adjoining points from the next section of terrain when joining multiple open chains. Omitting a neighbour leaves that end exposed. A loop computes both neighbours automatically.
 

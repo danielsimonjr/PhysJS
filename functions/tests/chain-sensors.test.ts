@@ -23,11 +23,13 @@ import {
   replayBoxRecording,
   restore,
   seekFrame,
+  setBodySolverOptions,
   setPosition,
   setSensor,
   shapeCast,
   snapshot,
   step,
+  stepContinuous,
   stepWithReports,
 } from '../src/index';
 
@@ -109,10 +111,10 @@ describe('two-sided chain sensor detection on live worlds', () => {
     }
   });
 
-  it('detects sensor chains against solid visitors on both sides and at convex/concave corners', () => {
+  it('detects sensor chains against solid visitors on both sides (interior back side and exterior front side)', () => {
     const w = createWorld({ dims: 2, gravity: [0, 0], solver: { broadphase: 'tree' } });
     const frame = addBody(w, { type: 'static' });
-    // Closed CCW square: front normals point inward; exterior is the back side.
+    // Closed CCW square: right-hand normals point outward, so the interior is the back side.
     const loop = addChain(
       w,
       frame,
@@ -126,20 +128,72 @@ describe('two-sided chain sensor detection on live worlds', () => {
     );
     const segs = getChainSegments(w, loop);
     expect(segs).toHaveLength(4);
-    const visitor = addBody(w, { type: 'dynamic', position: [1.1, 1.1] });
-    const ball = addCollider(w, visitor, {
+    const backVisitor = addBody(w, { type: 'dynamic', position: [0.9, 0.9] });
+    const backBall = addCollider(w, backVisitor, {
+      shape: { type: 'circle', radius: 0.25 },
+      density: 1,
+    });
+    const frontVisitor = addBody(w, { type: 'dynamic', position: [1.1, -1.1] });
+    const frontBall = addCollider(w, frontVisitor, {
       shape: { type: 'circle', radius: 0.25 },
       density: 1,
     });
 
-    // Exterior corner (back side of two adjacent segments) triggers both segments.
+    // Interior corner (back side of two adjacent segments) and exterior corner (front side) both trigger.
     const report = stepWithReports(w, 0.01);
-    const begun = report.events
-      .flatMap((e) => (e.type === 'sensorBegin' ? [e.colliderA] : []))
+    const begunBack = report.events
+      .flatMap((e) => (e.type === 'sensorBegin' && e.colliderB === backBall ? [e.colliderA] : []))
       .sort((a, b) => a - b);
-    expect(begun).toEqual([segs[0]!, segs[1]!]);
-    expect(getBodySensorOverlaps(w, visitor).map((o) => o.sensor)).toEqual([segs[0]!, segs[1]!]);
-    expect(findContacts(w).filter((m) => m.colliderB === ball)).toHaveLength(2);
+    expect(begunBack).toEqual([segs[0]!, segs[1]!]);
+    expect(getBodySensorOverlaps(w, backVisitor).map((o) => o.sensor)).toEqual([
+      segs[0]!,
+      segs[1]!,
+    ]);
+    expect(findContacts(w).filter((m) => m.colliderB === backBall)).toHaveLength(2);
+
+    const begunFront = report.events
+      .flatMap((e) => (e.type === 'sensorBegin' && e.colliderB === frontBall ? [e.colliderA] : []))
+      .sort((a, b) => a - b);
+    expect(begunFront).toEqual([segs[0]!, segs[3]!]);
+    expect(findContacts(w).filter((m) => m.colliderB === frontBall)).toHaveLength(2);
+  });
+
+  it('detects back-side swept crossings of one-sided sensor chains across default and deferred CCD modes', () => {
+    for (const opts of [
+      { sweepSensors: true } as const,
+      { mode: 'deferred', sweepSensors: true } as const,
+      { mode: 'deferred', toiRefinement: 'box', sweepSensors: true } as const,
+    ]) {
+      const w = createWorld({ dims: 2, gravity: [0, 0], solver: { broadphase: 'tree' } });
+      const wall = addBody(w, { type: 'static' });
+      // Right-hand normal of [4, 0] -> [-4, 0] points +Y, so y < 0 is the back side.
+      const chain = addChain(
+        w,
+        wall,
+        [
+          [4, 0],
+          [0, 0],
+          [-4, 0],
+        ],
+        { sensor: true, cornerPolicy: 'box2d' }
+      );
+      const segs = getChainSegments(w, chain);
+      const bullet = addBody(w, {
+        type: 'dynamic',
+        position: [2, -0.5],
+        linearVelocity: [0, 120],
+      });
+      setBodySolverOptions(w, bullet, { ccdEnabled: true });
+      addCollider(w, bullet, { shape: { type: 'circle', radius: 0.1 }, density: 1 });
+      stepContinuous(w, 1 / 60, opts);
+      const events = drainEvents(w);
+      const begins = events.filter((e) => e.type === 'sensorBegin');
+      const ends = events.filter((e) => e.type === 'sensorEnd');
+      expect(begins).toHaveLength(1);
+      expect(ends).toHaveLength(1);
+      expect(begins[0]!.colliderA).toBe(segs[0]);
+      expect(ends[0]!.colliderA).toBe(segs[0]);
+    }
   });
 
   it('keeps solid-vs-solid contacts and scene queries strictly one-sided on the same chain', () => {

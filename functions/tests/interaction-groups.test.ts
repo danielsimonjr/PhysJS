@@ -238,7 +238,7 @@ describe('InteractionGroups 64-bit bigint masks and signed groupIndex', () => {
     expect(pointQuery(world, [0.8, 0, 0], { groups: highMask })).toContain(cb);
     expect(queryAabb(world, [0.5, -1, -1], [1.5, 1, 1], { groups: wrongHigh })).toEqual([]);
 
-    // Live setCollisionGroups wakes sleeping neighbors across positive groupIndex.
+    // Activating a collider with matching positive groupIndex wakes sleeping neighbors via sleepers DynamicTree.
     const w2 = createWorld({
       dims: 3,
       gravity: [0, 0, 0],
@@ -248,19 +248,27 @@ describe('InteractionGroups 64-bit bigint masks and signed groupIndex', () => {
     const cs = addCollider(w2, sleeper, {
       shape: { type: 'sphere', radius: 0.5 },
       density: 1,
+      contactSkin: 0.01,
       collisionGroups: { membership: 0n, filter: 0n, groupIndex: 11 },
     });
     for (let i = 0; i < 60; i++) step(w2, 1 / 60);
     expect(isSleeping(w2, sleeper)).toBe(true);
     const probe = addBody(w2, { type: 'static', position: [0.5, 0, 0] });
-    const cp = addCollider(w2, probe, {
+    addCollider(w2, probe, {
       shape: { type: 'sphere', radius: 0.5 },
       density: 1,
+      contactSkin: 0.01,
       collisionGroups: { membership: 0n, filter: 0n, groupIndex: 12 },
     });
     expect(isSleeping(w2, sleeper)).toBe(true);
-    setCollisionGroups(w2, cp, { membership: 0n, filter: 0n, groupIndex: 11 });
+    const cp = addCollider(w2, probe, {
+      shape: { type: 'sphere', radius: 0.5 },
+      density: 1,
+      contactSkin: 0.01,
+      collisionGroups: { membership: 0n, filter: 0n, groupIndex: 11 },
+    });
     expect(isSleeping(w2, sleeper)).toBe(false);
+    setCollisionGroups(w2, cp, { membership: 1n << 45n, filter: 1n << 45n });
     setSolverGroups(w2, cs, { membership: 1n << 45n, filter: 1n << 45n });
   });
 

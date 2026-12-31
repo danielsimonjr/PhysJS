@@ -4772,7 +4772,7 @@ The codebase is organized into the following modules:
 | `./sweep-target` | `sweepTarget` | Import |
 | `./vector` | `add, cross, scale, length, neg, sub, unit` | Import |
 | `./planes` | `moverSlop, CollisionPlane` | Import |
-| `./query-bvh` | `isFiniteAabb, isPreFilteredScene, mergeSortedHandles, queryTreeMask, syncQueryBvh, LiveQueryBvh` | Import |
+| `./query-bvh` | `isFiniteAabb, mergeSortedHandles, queryTreeMask, syncQueryBvh, useLinearQuery, LiveQueryBvh` | Import |
 | `./character-box` | `boxFacePatch` | Import |
 | `./projection` | `ShapeFeature, SurfaceProjection` | Re-export (type-only) |
 | `./query-filter` | `candidates, passesFilter, prepareFilter, QueryFilter` | Import |
@@ -4821,8 +4821,8 @@ The codebase is organized into the following modules:
 - Functions:
 
   ```text
-  markPreFilteredScene, isPreFilteredScene, markQueryBodyDirty, markQueryColliderDirty, resetQueryBvh,
-  isFiniteAabb, queryTreeMask, mergeSortedHandles, syncQueryBvh
+  markPreFilteredScene, isPreFilteredScene, useLinearQuery, markQueryBodyDirty,
+  markQueryColliderDirty, resetQueryBvh, isFiniteAabb, queryTreeMask, mergeSortedHandles, syncQueryBvh
   ```
 
 
@@ -12602,12 +12602,12 @@ graph TD
 |----------|-------|
 | Total Source Files | 1185 |
 | Subsystems | 13 |
-| Total Lines of Code | 284418 |
-| Total Exports | 4713 |
+| Total Lines of Code | 284452 |
+| Total Exports | 4714 |
 | Total Re-exports | 1213 |
 | Total Classes | 33 |
 | Total Interfaces | 1023 |
-| Total Functions | 2137 |
+| Total Functions | 2138 |
 | Total Type Guards | 18 |
 | Total Enums | 0 |
 | Type-only Imports | 795 |

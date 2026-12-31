@@ -281,8 +281,8 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/collision/prescribed-motion.ts` | @danielsimonjr/physjs | src | reachable | 188 |
 | `functions/src/collision/projection.ts` | @danielsimonjr/physjs | src | reachable | 304 |
 | `functions/src/collision/proxy.ts` | @danielsimonjr/physjs | src | reachable | 113 |
-| `functions/src/collision/queries.ts` | @danielsimonjr/physjs | src | reachable | 1134 |
-| `functions/src/collision/query-bvh.ts` | @danielsimonjr/physjs | src | reachable | 310 |
+| `functions/src/collision/queries.ts` | @danielsimonjr/physjs | src | reachable | 1140 |
+| `functions/src/collision/query-bvh.ts` | @danielsimonjr/physjs | src | reachable | 318 |
 | `functions/src/collision/query-filter.ts` | @danielsimonjr/physjs | src | reachable | 68 |
 | `functions/src/collision/query-index.ts` | @danielsimonjr/physjs | src | reachable | 332 |
 | `functions/src/collision/recycle.ts` | @danielsimonjr/physjs | src | reachable | 125 |
@@ -986,7 +986,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/quadratic-plastic.test.ts` | @danielsimonjr/physjs | tests | test | 424 |
 | `functions/tests/quadratic-tetra-chrono.test.ts` | @danielsimonjr/physjs | tests | test | 135 |
 | `functions/tests/quadratic-tetra.test.ts` | @danielsimonjr/physjs | tests | test | 438 |
-| `functions/tests/query-bvh.test.ts` | @danielsimonjr/physjs | tests | test | 466 |
+| `functions/tests/query-bvh.test.ts` | @danielsimonjr/physjs | tests | test | 486 |
 | `functions/tests/query-index.test.ts` | @danielsimonjr/physjs | tests | test | 133 |
 | `functions/tests/ray-vehicle-interior.test.ts` | @danielsimonjr/physjs | tests | test | 199 |
 | `functions/tests/ray-vehicle-locks.test.ts` | @danielsimonjr/physjs | tests | test | 160 |

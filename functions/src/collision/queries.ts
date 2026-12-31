@@ -38,10 +38,10 @@ import { add, cross, scale, length, neg, sub, unit } from './vector';
 import { moverSlop, type CollisionPlane } from './planes';
 import {
   isFiniteAabb,
-  isPreFilteredScene,
   mergeSortedHandles,
   queryTreeMask,
   syncQueryBvh,
+  useLinearQuery,
   type LiveQueryBvh,
 } from './query-bvh';
 
@@ -181,7 +181,7 @@ export function raycast(
       limit = distance;
     }
   }
-  if (isPreFilteredScene(world)) {
+  if (useLinearQuery(world)) {
     for (const [handle, collider] of world.colliders.byHandle) {
       if (!passesFilter(world, handle, collider, flt, flags)) continue;
       if (rayAabb(o, d, colliderAabb(world, collider), limit) === undefined) continue;
@@ -319,7 +319,7 @@ function scanRay(
   let limit = span;
   const flt = filter ?? {};
   const flags = prepareFilter(flt);
-  if (isPreFilteredScene(world)) {
+  if (useLinearQuery(world)) {
     for (const [handle, collider] of candidates(world, flt)) {
       if (rayAabb(o, d, colliderAabb(world, collider), limit) === undefined) continue;
       const result = rayOnPose(collider.shape, colliderPose(world, collider), o, d, limit, filter);
@@ -403,7 +403,7 @@ function* touching(
 ) {
   const flt = filter ?? {};
   const flags = prepareFilter(flt);
-  if (isPreFilteredScene(world) || !isFiniteAabb(box)) {
+  if (useLinearQuery(world) || !isFiniteAabb(box)) {
     for (const entry of candidates(world, flt)) {
       const collider = entry[1];
       if (!aabbOverlap(colliderAabb(world, collider), box)) continue;
@@ -524,7 +524,7 @@ function* moverContacts(
 ) {
   const flags = prepareFilter(options);
   const neighbours: NeighbourCache = { byBody: new Map() };
-  if (isPreFilteredScene(world) || !isFiniteAabb(box)) {
+  if (useLinearQuery(world) || !isFiniteAabb(box)) {
     for (const [collider, c] of candidates(world, options)) {
       if (!aabbOverlap(box, colliderAabb(world, c))) continue;
       const target = colliderProxy(world, c);
@@ -789,7 +789,7 @@ function* inBounds(world: World, min: NumericInput, max: NumericInput, filter?: 
   if (box.min.some((x, k) => x > box.max[k]!)) throw new RangeError('min must not exceed max');
   const flt = filter ?? {};
   const flags = prepareFilter(flt);
-  if (isPreFilteredScene(world)) {
+  if (useLinearQuery(world)) {
     for (const entry of candidates(world, flt)) {
       const c = entry[1];
       if (
@@ -847,7 +847,7 @@ export function projectPointAndGetFeature(
     )
       best = { ...hit, collider: handle, body: c.body };
   }
-  if (isPreFilteredScene(world)) {
+  if (useLinearQuery(world)) {
     for (const [handle, c] of world.colliders.byHandle) consider(handle, c);
     return best;
   }
@@ -899,7 +899,7 @@ export function projectPoint(
       normal: triple(inside ? [0, 0, 0] : neg(near.normal)),
     };
   }
-  if (isPreFilteredScene(world)) {
+  if (useLinearQuery(world)) {
     for (const [handle, c] of world.colliders.byHandle) consider(handle, c);
     return best;
   }
@@ -1090,8 +1090,10 @@ function scanShapes(
     }
   }
 
-  if (isPreFilteredScene(world) || !isFiniteAabb(box)) {
+  if (useLinearQuery(world) || !isFiniteAabb(box)) {
     for (const [handle, c] of candidates(world, options)) {
+      if (isHalfSpace(local) && isHalfSpace(c.shape))
+        throw new RangeError('cannot cast one half-space against another');
       if (!aabbOverlap(box, colliderAabb(world, c))) continue;
       testCandidate(handle, c, undefined);
       if (stopped) break;

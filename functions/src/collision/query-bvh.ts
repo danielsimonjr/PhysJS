@@ -49,9 +49,17 @@ export function markPreFilteredScene(world: World): World {
   return world;
 }
 
+/** Minimum collider count before allocating/maintaining the live query BVH. */
+const BVH_MIN_COLLIDERS = 8;
+
 /** True when `world` is a transient pre-filtered scene created by `QueryIndex`. */
 export function isPreFilteredScene(world: World): boolean {
   return preFilteredScenes.has(world);
+}
+
+/** True when direct linear scanning is cheaper than (or required over) the live BVH. */
+export function useLinearQuery(world: World): boolean {
+  return preFilteredScenes.has(world) || world.colliders.byHandle.size < BVH_MIN_COLLIDERS;
 }
 
 /** Notify the live query BVH (if already built) that a body's pose, type, or enabled flag changed. */

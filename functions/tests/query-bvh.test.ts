@@ -279,6 +279,11 @@ describe('incremental DynamicTree BVH for live scene queries', () => {
 
   it('synchronizes incrementally across all live world, body, collider, terrain and restore edits', () => {
     const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+    // Populate distant sentinels so the scene stays above the BVH activation threshold.
+    for (let i = 0; i < 10; i++) {
+      const s = addBody(world, { type: 'static', position: [1000 + i * 5, 0, 0] });
+      addCollider(world, s, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });
+    }
     const boxBody = addBody(world, {
       type: 'static',
       position: [0, 0, 0],
@@ -383,6 +388,10 @@ describe('incremental DynamicTree BVH for live scene queries', () => {
 
     // 2D chain vertex edit sync.
     const w2 = createWorld({ dims: 2 });
+    for (let i = 0; i < 10; i++) {
+      const s = addBody(w2, { type: 'static', position: [1000 + i * 5, 0] });
+      addCollider(w2, s, { shape: { type: 'circle', radius: 0.5 }, density: 1 });
+    }
     const cb = addBody(w2, { type: 'static' });
     const ch = addChain(w2, cb, [
       [2, 0],

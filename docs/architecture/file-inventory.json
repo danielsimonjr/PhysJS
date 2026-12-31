@@ -1667,14 +1667,14 @@
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1134
+      "loc": 1140
     },
     {
       "file": "functions/src/collision/query-bvh.ts",
       "package": "@danielsimonjr/physjs",
       "area": "src",
       "disposition": "reachable",
-      "loc": 310
+      "loc": 318
     },
     {
       "file": "functions/src/collision/query-filter.ts",
@@ -6602,7 +6602,7 @@
       "package": "@danielsimonjr/physjs",
       "area": "tests",
       "disposition": "test",
-      "loc": 466
+      "loc": 486
     },
     {
       "file": "functions/tests/query-index.test.ts",

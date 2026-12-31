@@ -18384,10 +18384,10 @@
             "file": "./query-bvh",
             "imports": [
               "isFiniteAabb",
-              "isPreFilteredScene",
               "mergeSortedHandles",
               "queryTreeMask",
               "syncQueryBvh",
+              "useLinearQuery",
               "LiveQueryBvh"
             ]
           },
@@ -18576,6 +18576,7 @@
         "exports": [
           "markPreFilteredScene",
           "isPreFilteredScene",
+          "useLinearQuery",
           "markQueryBodyDirty",
           "markQueryColliderDirty",
           "resetQueryBvh",
@@ -18590,6 +18591,7 @@
         "functions": [
           "markPreFilteredScene",
           "isPreFilteredScene",
+          "useLinearQuery",
           "markQueryBodyDirty",
           "markQueryColliderDirty",
           "resetQueryBvh",

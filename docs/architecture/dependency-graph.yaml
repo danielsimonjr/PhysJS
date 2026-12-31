@@ -4,7 +4,7 @@ metadata:
   language: typescript
   totalFiles: 1185
   totalModules: 5
-  totalExports: 4713
+  totalExports: 4714
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -5092,10 +5092,10 @@ modules:
         - file: functions/src/collision/query-bvh.ts
           imports:
             - isFiniteAabb
-            - isPreFilteredScene
             - mergeSortedHandles
             - queryTreeMask
             - syncQueryBvh
+            - useLinearQuery
             - LiveQueryBvh
           typeOnly: false
         - file: functions/src/collision/character-box.ts
@@ -5198,6 +5198,7 @@ modules:
         - LiveQueryBvh
         - markPreFilteredScene
         - isPreFilteredScene
+        - useLinearQuery
         - markQueryBodyDirty
         - markQueryColliderDirty
         - resetQueryBvh
@@ -47860,8 +47861,8 @@ statistics:
   totalTypeScriptFiles: 1185
   totalSourceFiles: 1185
   totalModules: 5
-  totalLinesOfCode: 284418
-  totalExports: 4713
+  totalLinesOfCode: 284452
+  totalExports: 4714
   entryRoots: 2
   reachableFiles: 482
   dormantFiles: 6
@@ -47871,7 +47872,7 @@ statistics:
   typeOnlyCircularDeps: 781
   totalTypeOnlyImports: 795
   noImporterFileCount: 6
-  unusedExportsCount: 15
+  unusedExportsCount: 16
   circularDepsTruncated: true
   runtimeCyclicComponents: 4
   typeOnlyCyclicComponents: 21
@@ -47879,7 +47880,7 @@ statistics:
   typeOnlyFilesInCycles: 282
   totalClasses: 33
   totalInterfaces: 1023
-  totalFunctions: 2137
+  totalFunctions: 2138
   totalTypeGuards: 18
   totalEnums: 0
   totalConstants: 159

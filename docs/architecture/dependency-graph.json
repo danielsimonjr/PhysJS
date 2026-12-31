@@ -5,7 +5,7 @@
     "language": "typescript",
     "totalFiles": 1185,
     "totalModules": 5,
-    "totalExports": 4713
+    "totalExports": 4714
   },
   "modules": {
     "src": {
@@ -7531,10 +7531,10 @@
             "file": "functions/src/collision/query-bvh.ts",
             "imports": [
               "isFiniteAabb",
-              "isPreFilteredScene",
               "mergeSortedHandles",
               "queryTreeMask",
               "syncQueryBvh",
+              "useLinearQuery",
               "LiveQueryBvh"
             ],
             "typeOnly": false
@@ -7676,6 +7676,7 @@
           "LiveQueryBvh",
           "markPreFilteredScene",
           "isPreFilteredScene",
+          "useLinearQuery",
           "markQueryBodyDirty",
           "markQueryColliderDirty",
           "resetQueryBvh",
@@ -65567,8 +65568,8 @@
     "totalTypeScriptFiles": 1185,
     "totalSourceFiles": 1185,
     "totalModules": 5,
-    "totalLinesOfCode": 284418,
-    "totalExports": 4713,
+    "totalLinesOfCode": 284452,
+    "totalExports": 4714,
     "entryRoots": 2,
     "reachableFiles": 482,
     "dormantFiles": 6,
@@ -65578,7 +65579,7 @@
     "typeOnlyCircularDeps": 781,
     "totalTypeOnlyImports": 795,
     "noImporterFileCount": 6,
-    "unusedExportsCount": 15,
+    "unusedExportsCount": 16,
     "circularDepsTruncated": true,
     "runtimeCyclicComponents": 4,
     "typeOnlyCyclicComponents": 21,
@@ -65586,7 +65587,7 @@
     "typeOnlyFilesInCycles": 282,
     "totalClasses": 33,
     "totalInterfaces": 1023,
-    "totalFunctions": 2137,
+    "totalFunctions": 2138,
     "totalTypeGuards": 18,
     "totalEnums": 0,
     "totalConstants": 159,

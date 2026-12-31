@@ -10,6 +10,7 @@
 
 import { BODY_FIELDS, type World } from '@danielsimonjr/physjs-core';
 import { validateRollerPatches } from '../collision/roller-patch';
+import { resetQueryBvh } from '../collision/query-bvh';
 
 const MAGIC = 'PHYSJS-SNAPSHOT';
 /** Snapshot format version; bump it when the encoding or the world shape changes. */
@@ -286,6 +287,7 @@ export function restore(world: World, data: ArrayBuffer | Uint8Array): void {
   delete world.targets;
   delete world.locks;
   Object.assign(world, state);
+  resetQueryBvh(world);
 }
 
 /** 32-bit FNV-1a of the world's snapshot, as 8 hex digits. Equal worlds give equal checksums. */

@@ -2576,6 +2576,12 @@
             ]
           },
           {
+            "file": "./collision/query-bvh",
+            "imports": [
+              "markQueryBodyDirty"
+            ]
+          },
+          {
             "file": "./collision/contact-simplex",
             "imports": [
               "SweepPass"
@@ -3719,6 +3725,18 @@
             "imports": [
               "add",
               "sub"
+            ]
+          },
+          {
+            "file": "./collision/query-bvh",
+            "imports": [
+              "markQueryBodyDirty"
+            ]
+          },
+          {
+            "file": "./world/handles",
+            "imports": [
+              "packHandle"
             ]
           },
           {
@@ -17158,7 +17176,7 @@
         ]
       },
       "functions/src/collision/dynamic-tree.ts": {
-        "description": "dynamic-tree module",
+        "description": "Nearer-child-first ray traversal supporting finite or infinite maxDistance.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [],
@@ -18311,6 +18329,12 @@
             ]
           },
           {
+            "file": "./voxel-contact",
+            "imports": [
+              "hasVoxelLinks"
+            ]
+          },
+          {
             "file": "./chain",
             "imports": [
               "acceptChainContact",
@@ -18357,6 +18381,17 @@
             ]
           },
           {
+            "file": "./query-bvh",
+            "imports": [
+              "isFiniteAabb",
+              "isPreFilteredScene",
+              "mergeSortedHandles",
+              "queryTreeMask",
+              "syncQueryBvh",
+              "LiveQueryBvh"
+            ]
+          },
+          {
             "file": "./character-box",
             "imports": [
               "boxFacePatch"
@@ -18375,6 +18410,8 @@
             "file": "./query-filter",
             "imports": [
               "candidates",
+              "passesFilter",
+              "prepareFilter",
               "QueryFilter"
             ]
           },
@@ -18490,8 +18527,80 @@
           "visitShapeHits"
         ]
       },
+      "functions/src/collision/query-bvh.ts": {
+        "description": "Lazy, incrementally synchronized DynamicTree BVH for live scene queries.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../world/handles",
+            "imports": [
+              "activeCollider",
+              "slotOf"
+            ]
+          },
+          {
+            "file": "./broadphase",
+            "imports": [
+              "colliderAabb"
+            ]
+          },
+          {
+            "file": "./dynamic-tree",
+            "imports": [
+              "createDynamicTree",
+              "DynamicTree"
+            ]
+          },
+          {
+            "file": "./half-space",
+            "imports": [
+              "isHalfSpace"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "BODY_TYPES",
+              "Aabb",
+              "BodyHandle",
+              "ColliderHandle",
+              "ColliderRecord",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "markPreFilteredScene",
+          "isPreFilteredScene",
+          "markQueryBodyDirty",
+          "markQueryColliderDirty",
+          "resetQueryBvh",
+          "isFiniteAabb",
+          "queryTreeMask",
+          "mergeSortedHandles",
+          "syncQueryBvh"
+        ],
+        "interfaces": [
+          "LiveQueryBvh"
+        ],
+        "functions": [
+          "markPreFilteredScene",
+          "isPreFilteredScene",
+          "markQueryBodyDirty",
+          "markQueryColliderDirty",
+          "resetQueryBvh",
+          "isFiniteAabb",
+          "queryTreeMask",
+          "mergeSortedHandles",
+          "syncQueryBvh"
+        ]
+      },
       "functions/src/collision/query-filter.ts": {
-        "description": "Type definitions (1 interfaces, 0 type aliases)",
+        "description": "query-filter module",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -18535,9 +18644,16 @@
             ]
           }
         ],
-        "exports": [],
+        "exports": [
+          "prepareFilter",
+          "passesFilter"
+        ],
         "interfaces": [
           "QueryFilter"
+        ],
+        "functions": [
+          "prepareFilter",
+          "passesFilter"
         ]
       },
       "functions/src/collision/query-index.ts": {
@@ -18614,6 +18730,12 @@
             "file": "./interaction",
             "imports": [
               "checkedMask"
+            ]
+          },
+          {
+            "file": "./query-bvh",
+            "imports": [
+              "markPreFilteredScene"
             ]
           },
           {
@@ -42968,6 +43090,12 @@
             ]
           },
           {
+            "file": "../collision/query-bvh",
+            "imports": [
+              "markQueryBodyDirty"
+            ]
+          },
+          {
             "file": "./handles",
             "imports": [
               "packHandle",
@@ -43414,6 +43542,13 @@
             "file": "../collision/half-space",
             "imports": [
               "isHalfSpace"
+            ]
+          },
+          {
+            "file": "../collision/query-bvh",
+            "imports": [
+              "markQueryBodyDirty",
+              "markQueryColliderDirty"
             ]
           },
           {
@@ -44204,6 +44339,12 @@
             "imports": [
               "writeColumn"
             ]
+          },
+          {
+            "file": "../collision/query-bvh",
+            "imports": [
+              "markQueryBodyDirty"
+            ]
           }
         ],
         "workspaceDependencies": [
@@ -44298,6 +44439,12 @@
             "file": "../dynamics/sleep",
             "imports": [
               "wakeSlot"
+            ]
+          },
+          {
+            "file": "../collision/query-bvh",
+            "imports": [
+              "markQueryBodyDirty"
             ]
           }
         ],
@@ -44609,6 +44756,12 @@
             "file": "../collision/roller-patch",
             "imports": [
               "validateRollerPatches"
+            ]
+          },
+          {
+            "file": "../collision/query-bvh",
+            "imports": [
+              "resetQueryBvh"
             ]
           }
         ],
@@ -45157,6 +45310,7 @@
           "functions/src/box-recycle.ts",
           "functions/src/collision/broadphase.ts",
           "functions/src/collision/contacts.ts",
+          "functions/src/collision/query-bvh.ts",
           "functions/src/collision/surface-contact.ts",
           "functions/src/collision/voxel-contact.ts",
           "functions/src/dynamics/box-planar.ts",
@@ -45294,6 +45448,7 @@
           "functions/src/collision/cubic-motion.ts",
           "functions/src/collision/pocket.ts",
           "functions/src/collision/queries.ts",
+          "functions/src/collision/query-bvh.ts",
           "functions/src/collision/query-filter.ts",
           "functions/src/collision/query-index.ts",
           "functions/src/collision/rigid-sweep.ts",
@@ -45923,6 +46078,7 @@
         "functions/src/collision/projection.ts",
         "functions/src/collision/proxy.ts",
         "functions/src/collision/queries.ts",
+        "functions/src/collision/query-bvh.ts",
         "functions/src/collision/query-filter.ts",
         "functions/src/collision/query-index.ts",
         "functions/src/collision/recycle.ts",

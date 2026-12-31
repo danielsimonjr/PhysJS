@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1178,
+    "totalFiles": 1185,
     "totalModules": 5,
-    "totalExports": 4695
+    "totalExports": 4713
   },
   "modules": {
     "src": {
@@ -2248,6 +2248,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/query-bvh.ts",
+            "imports": [
+              "markQueryBodyDirty"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/contact-simplex.ts",
             "imports": [
               "SweepPass"
@@ -3283,6 +3290,20 @@
             "imports": [
               "add",
               "sub"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/query-bvh.ts",
+            "imports": [
+              "markQueryBodyDirty"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/handles.ts",
+            "imports": [
+              "packHandle"
             ],
             "typeOnly": false
           },
@@ -7448,6 +7469,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/voxel-contact.ts",
+            "imports": [
+              "hasVoxelLinks"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/chain.ts",
             "imports": [
               "acceptChainContact",
@@ -7500,6 +7528,18 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/query-bvh.ts",
+            "imports": [
+              "isFiniteAabb",
+              "isPreFilteredScene",
+              "mergeSortedHandles",
+              "queryTreeMask",
+              "syncQueryBvh",
+              "LiveQueryBvh"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/character-box.ts",
             "imports": [
               "boxFacePatch"
@@ -7518,6 +7558,8 @@
             "file": "functions/src/collision/query-filter.ts",
             "imports": [
               "candidates",
+              "passesFilter",
+              "prepareFilter",
               "QueryFilter"
             ],
             "typeOnly": false
@@ -7583,6 +7625,66 @@
           "visitShapeHits"
         ]
       },
+      "functions/src/collision/query-bvh.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "core/src/index.ts",
+            "imports": [
+              "BODY_TYPES",
+              "Aabb",
+              "BodyHandle",
+              "ColliderHandle",
+              "ColliderRecord",
+              "World"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/handles.ts",
+            "imports": [
+              "activeCollider",
+              "slotOf"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/broadphase.ts",
+            "imports": [
+              "colliderAabb"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/dynamic-tree.ts",
+            "imports": [
+              "createDynamicTree",
+              "DynamicTree"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/half-space.ts",
+            "imports": [
+              "isHalfSpace"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "LiveQueryBvh",
+          "markPreFilteredScene",
+          "isPreFilteredScene",
+          "markQueryBodyDirty",
+          "markQueryColliderDirty",
+          "resetQueryBvh",
+          "isFiniteAabb",
+          "queryTreeMask",
+          "mergeSortedHandles",
+          "syncQueryBvh"
+        ]
+      },
       "functions/src/collision/query-filter.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -7630,7 +7732,9 @@
           }
         ],
         "exports": [
-          "QueryFilter"
+          "QueryFilter",
+          "prepareFilter",
+          "passesFilter"
         ]
       },
       "functions/src/collision/query-index.ts": {
@@ -7730,6 +7834,13 @@
             "file": "functions/src/collision/interaction.ts",
             "imports": [
               "checkedMask"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/query-bvh.ts",
+            "imports": [
+              "markPreFilteredScene"
             ],
             "typeOnly": false
           },
@@ -40577,6 +40688,13 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/collision/query-bvh.ts",
+            "imports": [
+              "markQueryBodyDirty"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/world/handles.ts",
             "imports": [
               "packHandle",
@@ -40962,6 +41080,14 @@
             "file": "functions/src/collision/half-space.ts",
             "imports": [
               "isHalfSpace"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/query-bvh.ts",
+            "imports": [
+              "markQueryBodyDirty",
+              "markQueryColliderDirty"
             ],
             "typeOnly": false
           },
@@ -41695,6 +41821,13 @@
               "writeColumn"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/query-bvh.ts",
+            "imports": [
+              "markQueryBodyDirty"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
@@ -41779,6 +41912,13 @@
             "file": "functions/src/dynamics/sleep.ts",
             "imports": [
               "wakeSlot"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/query-bvh.ts",
+            "imports": [
+              "markQueryBodyDirty"
             ],
             "typeOnly": false
           }
@@ -42047,6 +42187,13 @@
             "file": "functions/src/collision/roller-patch.ts",
             "imports": [
               "validateRollerPatches"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/collision/query-bvh.ts",
+            "imports": [
+              "resetQueryBvh"
             ],
             "typeOnly": false
           }
@@ -42612,10 +42759,15 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -44525,10 +44677,15 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -44560,10 +44717,15 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -44648,10 +44810,16 @@
           "bun:test"
         ],
         "nodeDependencies": [
-          "node:fs",
-          "node:worker_threads"
+          "node:fs"
         ],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -48291,10 +48459,16 @@
           "bun:test"
         ],
         "nodeDependencies": [
-          "node:fs",
-          "node:worker_threads"
+          "node:fs"
         ],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -49162,10 +49336,16 @@
           "bun:test"
         ],
         "nodeDependencies": [
-          "node:fs",
-          "node:worker_threads"
+          "node:fs"
         ],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -50266,6 +50446,16 @@
           "model",
           "damped",
           "read"
+        ]
+      },
+      "functions/tests/fixtures/island-pool.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:worker_threads"
+        ],
+        "internalDependencies": [],
+        "exports": [
+          "withIslandWorkers"
         ]
       },
       "functions/tests/fixtures/island-worker.ts": {
@@ -53218,10 +53408,15 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -53933,6 +54128,70 @@
         ],
         "exports": []
       },
+      "functions/tests/query-bvh.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addChain",
+              "addCollider",
+              "addColliders",
+              "addTriangleMesh",
+              "addVoxelGrid",
+              "checksum",
+              "collideMover",
+              "createDynamicTree",
+              "createQueryIndex",
+              "createWasmStepper",
+              "createWorld",
+              "heightfield",
+              "moveCharacter",
+              "overlap",
+              "pointQuery",
+              "projectPoint",
+              "projectPointAndGetFeature",
+              "queryAabb",
+              "QueryFilterFlags",
+              "raycast",
+              "raycastAll",
+              "removeBody",
+              "removeCollider",
+              "restore",
+              "setBodyEnabled",
+              "setBodyOriginPose",
+              "setBodyType",
+              "setChainVertices",
+              "setColliderEnabled",
+              "setColliderShape",
+              "setCollisionGroups",
+              "setPosition",
+              "setRotation",
+              "setSensor",
+              "setTriangleMeshVertices",
+              "shapeCast",
+              "shapeCastAll",
+              "snapshot",
+              "step",
+              "stepContinuous",
+              "visitAabb",
+              "visitOverlaps",
+              "visitPointHits",
+              "visitRayHits",
+              "visitShapeHits",
+              "BodyHandle",
+              "ColliderHandle",
+              "QueryFilter"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/query-index.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -54131,9 +54390,7 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
           {
             "file": "functions/src/index.ts",
@@ -54152,6 +54409,13 @@
               "setSensor",
               "snapshot",
               "step"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
             ],
             "typeOnly": false
           }
@@ -65221,6 +65485,17 @@
         "internalDependencies": [],
         "exports": []
       },
+      "scripts/test-functions.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:child_process",
+          "node:fs",
+          "node:path",
+          "node:url"
+        ],
+        "internalDependencies": [],
+        "exports": []
+      },
       "scripts/verify-published.mjs": {
         "externalDependencies": [],
         "nodeDependencies": [
@@ -65230,36 +65505,91 @@
         ],
         "internalDependencies": [],
         "exports": []
+      },
+      "tools/api-docs/render.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:fs",
+          "node:path",
+          "node:url"
+        ],
+        "internalDependencies": [
+          {
+            "file": "tools/api-docs/site-symbol-page.mjs",
+            "imports": [
+              "escapeHtml",
+              "renderExample",
+              "renderSymbolPage"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "tools/api-docs/site-theme.mjs",
+            "imports": [
+              "THEME_CSS"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "renderAll"
+        ]
+      },
+      "tools/api-docs/site-symbol-page.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tools/api-docs/site-theme.mjs",
+            "imports": [
+              "THEME_CSS"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "escapeHtml",
+          "renderExample",
+          "renderSymbolPage"
+        ]
+      },
+      "tools/api-docs/site-theme.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": [
+          "THEME_CSS"
+        ]
       }
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1178,
-    "totalSourceFiles": 1178,
+    "totalTypeScriptFiles": 1185,
+    "totalSourceFiles": 1185,
     "totalModules": 5,
-    "totalLinesOfCode": 282047,
-    "totalExports": 4695,
+    "totalLinesOfCode": 284418,
+    "totalExports": 4713,
     "entryRoots": 2,
-    "reachableFiles": 481,
+    "reachableFiles": 482,
     "dormantFiles": 6,
     "orphanedFiles": 6,
     "testOnlyFiles": 0,
-    "runtimeCircularDeps": 1767,
-    "typeOnlyCircularDeps": 799,
+    "runtimeCircularDeps": 3327,
+    "typeOnlyCircularDeps": 781,
     "totalTypeOnlyImports": 795,
     "noImporterFileCount": 6,
     "unusedExportsCount": 15,
     "circularDepsTruncated": true,
     "runtimeCyclicComponents": 4,
     "typeOnlyCyclicComponents": 21,
-    "runtimeFilesInCycles": 45,
-    "typeOnlyFilesInCycles": 281,
+    "runtimeFilesInCycles": 46,
+    "typeOnlyFilesInCycles": 282,
     "totalClasses": 33,
-    "totalInterfaces": 1022,
-    "totalFunctions": 2121,
-    "totalTypeGuards": 16,
+    "totalInterfaces": 1023,
+    "totalFunctions": 2137,
+    "totalTypeGuards": 18,
     "totalEnums": 0,
-    "totalConstants": 158,
+    "totalConstants": 159,
     "totalReExports": 1213
   },
   "reachability": {
@@ -65267,7 +65597,7 @@
       "core/src/index.ts",
       "functions/src/index.ts"
     ],
-    "reachableCount": 481,
+    "reachableCount": 482,
     "dormantCount": 6,
     "orphaned": [
       "assembly/bench-constraints.mjs",
@@ -65280,6 +65610,6 @@
     "testOnly": []
   },
   "warnings": [
-    "find_cycles: simple-cycle enumeration hit its safety cap (found 799 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
+    "find_cycles: simple-cycle enumeration hit its safety cap (found 781 cycles / 2000001 backtracking steps) and stopped early -- the returned cycle count is a FLOOR (at least this many simple cycles exist), not an exact total. This repo's internal-dependency graph has a strongly-connected component dense enough that exhaustive simple-cycle enumeration became impractical."
   ]
 }

@@ -20,6 +20,7 @@ import { kernelOf } from './shape-kernels';
 import { validateShape } from './shapes';
 import { normalizeRay } from './local-ray';
 import { checkedMask } from './interaction';
+import { markPreFilteredScene } from './query-bvh';
 import * as queries from './queries';
 
 type Indexed<F> = F extends (world: World, ...args: infer A) => infer R ? (...args: A) => R : never;
@@ -192,7 +193,7 @@ export function queryCapture(world: World) {
     handles.sort((a, b) => a - b);
     const byHandle = new Map<ColliderHandle, ColliderRecord>();
     for (const h of handles) byHandle.set(h, scene.colliders.byHandle.get(h)!);
-    return { ...scene, colliders: { ...scene.colliders, byHandle } };
+    return markPreFilteredScene({ ...scene, colliders: { ...scene.colliders, byHandle } });
   }
   const around = (bounds: Aabb) => select((box) => aabbOverlap(box, bounds));
   function atPoint(point: NumericInput) {
@@ -218,7 +219,10 @@ export function queryCapture(world: World) {
       Math.hypot(...p.map((x, k) => Math.max(0, box.min[k]! - x, x - box.max[k]!)));
     let best: T | undefined;
     const byHandle = new Map<ColliderHandle, ColliderRecord>();
-    const leafScene = { ...scene, colliders: { ...scene.colliders, byHandle } };
+    const leafScene = markPreFilteredScene({
+      ...scene,
+      colliders: { ...scene.colliders, byHandle },
+    });
     function visit(node: Node, bound: number) {
       if (best && bound > best.distance + COLLISION_DEFAULTS.tolerance) return;
       if ('handle' in node) {

@@ -37,6 +37,34 @@ export interface DynamicTree<T extends number = number> {
   /** All intersected boxes in fraction order. The translation is the full displacement. */
   cast(box: Aabb, translation: readonly number[], mask?: number): TreeHit<T>[];
   raycast(origin: readonly number[], translation: readonly number[], mask?: number): TreeHit<T>[];
+  /**
+   * Nearer-child-first ray traversal supporting finite or infinite maxDistance.
+   * `visitor(id, entryDistance)` returns the updated upper-bound distance (`<= 0` stops).
+   */
+  visitRay(
+    origin: readonly number[],
+    direction: readonly number[],
+    maxDistance: number,
+    visitor: (id: T, entryDistance: number) => number,
+    mask?: number
+  ): void;
+  /** Intersected leaf IDs in ascending order along a finite or infinite ray. */
+  queryRay(
+    origin: readonly number[],
+    direction: readonly number[],
+    maxDistance: number,
+    mask?: number
+  ): T[];
+  /**
+   * Nearer-child-first branch-and-bound nearest-point traversal.
+   * `visitor(id, boxDistance)` returns the updated upper-bound distance.
+   */
+  visitNearest(
+    point: readonly number[],
+    visitor: (id: T, boxDistance: number) => number,
+    mask?: number,
+    tolerance?: number
+  ): void;
   /** Rebuild the hierarchy from exact bounds and reset excess padding. */
   rebuild(): void;
   stats(): { height: number; nodes: number; areaRatio: number; maxBalance: number };
@@ -123,6 +151,39 @@ function entry(box: Aabb, d: readonly number[], fixed: Aabb) {
     }
   }
   return lo;
+}
+
+/** Distance at which a ray (origin + t * direction, 0 <= t <= limit) enters `box`, or Infinity. */
+function rayEntry(
+  origin: readonly number[],
+  direction: readonly number[],
+  box: Aabb,
+  limit: number
+): number {
+  let lo = 0;
+  let hi = limit;
+  for (let k = 0; k < 3; k++) {
+    const o = origin[k]!;
+    const d = direction[k]!;
+    if (d === 0) {
+      if (o < box.min[k]! || o > box.max[k]!) return Infinity;
+    } else {
+      const t1 = (box.min[k]! - o) / d;
+      const t2 = (box.max[k]! - o) / d;
+      lo = Math.max(lo, t1 < t2 ? t1 : t2);
+      hi = Math.min(hi, t1 < t2 ? t2 : t1);
+      if (lo > hi) return Infinity;
+    }
+  }
+  return lo;
+}
+
+/** Euclidean distance from `point` to `box` (0 when inside). */
+function pointBoxDistance(point: readonly number[], box: Aabb): number {
+  const dx = Math.max(0, box.min[0]! - point[0]!, point[0]! - box.max[0]!);
+  const dy = Math.max(0, box.min[1]! - point[1]!, point[1]! - box.max[1]!);
+  const dz = Math.max(0, box.min[2]! - point[2]!, point[2]! - box.max[2]!);
+  return Math.hypot(dx, dy, dz);
 }
 
 /** Create a dynamic AABB tree for world-space bounds. Use z=0 in the plane. */
@@ -249,6 +310,97 @@ export function createDynamicTree<T extends number = number>(padding = 0): Dynam
     const p = origin as Triple;
     return cast({ min: p, max: p }, translation, mask);
   }
+  function visitRay(
+    origin: readonly number[],
+    direction: readonly number[],
+    maxDistance: number,
+    visitor: (id: T, entryDistance: number) => number,
+    mask = all
+  ) {
+    triple(origin);
+    triple(direction);
+    if (Number.isNaN(maxDistance) || maxDistance < 0)
+      throw new RangeError('expected nonnegative maxDistance');
+    validMask(mask);
+    if (!root) return;
+    let limit = maxDistance;
+    function walk(node: Node<T>) {
+      if (!(node.mask & mask)) return;
+      if ('id' in node) {
+        const t = rayEntry(origin, direction, node.exact, limit);
+        if (t <= limit) {
+          const next = visitor(node.id, t);
+          if (next < limit) limit = next;
+        }
+        return;
+      }
+      const { left, right } = node;
+      const dL = left.mask & mask ? rayEntry(origin, direction, left.box, limit) : Infinity;
+      const dR = right.mask & mask ? rayEntry(origin, direction, right.box, limit) : Infinity;
+      if (dL <= dR) {
+        if (dL <= limit) walk(left);
+        if (dR <= limit) walk(right);
+      } else {
+        if (dR <= limit) walk(right);
+        if (dL <= limit) walk(left);
+      }
+    }
+    if (rayEntry(origin, direction, root.box, limit) <= limit) walk(root);
+  }
+  function queryRay(
+    origin: readonly number[],
+    direction: readonly number[],
+    maxDistance: number,
+    mask = all
+  ) {
+    triple(origin);
+    triple(direction);
+    if (Number.isNaN(maxDistance) || maxDistance < 0)
+      throw new RangeError('expected nonnegative maxDistance');
+    const result: T[] = [];
+    visit(
+      mask,
+      (b) => rayEntry(origin, direction, b, maxDistance) <= maxDistance,
+      (leaf) => {
+        if (rayEntry(origin, direction, leaf.exact, maxDistance) <= maxDistance)
+          result.push(leaf.id);
+      }
+    );
+    return result.sort((a, b) => a - b);
+  }
+  function visitNearest(
+    point: readonly number[],
+    visitor: (id: T, boxDistance: number) => number,
+    mask = all,
+    tolerance = 0
+  ) {
+    triple(point);
+    validMask(mask);
+    if (!root) return;
+    let limit = Infinity;
+    function walk(node: Node<T>, bound: number) {
+      if (!(node.mask & mask) || bound > limit + tolerance) return;
+      if ('id' in node) {
+        const exactDist = pointBoxDistance(point, node.exact);
+        if (exactDist <= limit + tolerance) {
+          const next = visitor(node.id, exactDist);
+          if (next < limit) limit = next;
+        }
+        return;
+      }
+      const { left, right } = node;
+      const dL = left.mask & mask ? pointBoxDistance(point, left.box) : Infinity;
+      const dR = right.mask & mask ? pointBoxDistance(point, right.box) : Infinity;
+      if (dL <= dR) {
+        if (dL <= limit + tolerance) walk(left, dL);
+        if (dR <= limit + tolerance) walk(right, dR);
+      } else {
+        if (dR <= limit + tolerance) walk(right, dR);
+        if (dL <= limit + tolerance) walk(left, dL);
+      }
+    }
+    walk(root, pointBoxDistance(point, root.box));
+  }
   function rebuild() {
     function build(items: Leaf<T>[]): Node<T> {
       if (items.length === 1) {
@@ -294,6 +446,9 @@ export function createDynamicTree<T extends number = number>(padding = 0): Dynam
     query,
     cast,
     raycast,
+    visitRay,
+    queryRay,
+    visitNearest,
     rebuild,
     stats,
   };

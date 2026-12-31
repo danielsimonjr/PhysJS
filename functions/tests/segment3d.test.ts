@@ -385,7 +385,11 @@ describe('3D segment shape', () => {
       // rejected by the broadphase / BVH AABB slab test before the kernel tolerance applies.
       const obliqueOrigin: [number, number, number] = [0, 4, 1];
       const obliqueDir: [number, number, number] = [0, -3, -1];
-      const shapeHit = castRayOnShape({ shape: seg, position: [0, 1, 0] }, obliqueOrigin, obliqueDir);
+      const shapeHit = castRayOnShape(
+        { shape: seg, position: [0, 1, 0] },
+        obliqueOrigin,
+        obliqueDir
+      );
       expect(shapeHit).toBeDefined();
       const obliqueHit = raycast(w, obliqueOrigin, obliqueDir, 10, { features: true });
       expect(obliqueHit?.collider).toBe(h);

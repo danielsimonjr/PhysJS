@@ -13,9 +13,10 @@ import { resetBroadphaseTree } from '../collision/broadphase';
 import { resolveSolverOptions } from './create-world';
 import { emit } from './events';
 import { getBodyType, refreshDerived, writeMassProperties } from './bodies';
-import { clearBodyImpulses, recomputeMass } from './colliders';
+import { clearBodyImpulses, recomputeMass, reframeBodyForMass } from './colliders';
+import { readManualMass, resolveInertia, type SingularInertiaPolicy } from './inertia';
 import { packHandle, requireSlot } from './handles';
-import { readWorldValue, readWorldVector } from './planar';
+import { readWorldVector } from './planar';
 import { readValue, rejectUnknownKeys, requireRecord } from './validate';
 import { wakeSlot } from '../dynamics/sleep';
 import { markQueryBodyDirty } from '../collision/query-bvh';
@@ -172,18 +173,69 @@ export function setBodyType(world: World, body: BodyHandle, type: BodyTypeName):
   wakeSlot(world, slot);
 }
 
-/** Override collider-derived values until the next mass-bearing collider edit. */
+/** Optional manual mass-frame and singular-inertia settings for {@link setMassProperties}. */
+export interface MassPropertiesOptions {
+  /** Centre of mass in the authored body frame (metres). Defaults to current frame centre. */
+  readonly centerOfMass?: NumericInput;
+  /** How rank-deficient 3x3 or zero-diagonal tensors are inverted. Default `'pseudoinverse'`. */
+  readonly singular?: SingularInertiaPolicy;
+}
+
+const MASS_OPTIONS_KEYS: ReadonlySet<string> = new Set(['centerOfMass', 'singular']);
+
+/**
+ * Override collider-derived mass and inertia until the next mass-bearing collider edit.
+ *
+ * Accepts `mass === 0` or `Infinity` for spin-only dynamic bodies (`inverseMass === 0`),
+ * diagonal principal moments (including `0` or `Infinity` entries for locked/singular axes),
+ * and full symmetric positive-semidefinite 3x3 inertia tensors (9 row-major entries in 3D),
+ * which are diagonalized into principal moments and the body's mass frame.
+ */
 export function setMassProperties(
   world: World,
   body: BodyHandle,
   mass: number,
-  inertia: NumericInput
+  inertia: NumericInput,
+  options?: MassPropertiesOptions
 ): void {
   const slot = requireSlot(world.bodies, body);
-  readValue('mass', mass, BODY_FIELDS.mass);
-  const moments = readWorldValue(world, 'inertia', inertia, BODY_FIELDS.inertia, 'moment');
-  if (!writeMassProperties(world, slot, mass, moments))
+  if (options !== undefined) {
+    const raw: unknown = options;
+    requireRecord('mass properties options', raw);
+    rejectUnknownKeys('mass properties options', raw, MASS_OPTIONS_KEYS);
+  }
+  const storedMass = readManualMass(mass);
+  const resolved = resolveInertia(world, inertia, options?.singular);
+  const centerOfMass =
+    options?.centerOfMass !== undefined
+      ? readWorldVector(world, 'centerOfMass', options.centerOfMass)
+      : undefined;
+  if (!BODY_TYPES[world.bodies.typeIndex[slot]!]!.dynamic)
     throw new RangeError('expected dynamic body');
+
+  const needsReframe = resolved.isMatrix || centerOfMass !== undefined;
+  let commitFrame: (() => void) | undefined;
+  if (needsReframe) {
+    const current = world.bodies.massFrames?.get(body);
+    const targetFrame = {
+      position: centerOfMass ?? (current ? [...current.position] : [0, 0, 0]),
+      rotation: resolved.isMatrix
+        ? [...resolved.rotation]
+        : current
+          ? [...current.rotation]
+          : [1, 0, 0, 0],
+    };
+    const isIdentity =
+      targetFrame.position.every((x) => x === 0) &&
+      targetFrame.rotation[0] === 1 &&
+      targetFrame.rotation[1] === 0 &&
+      targetFrame.rotation[2] === 0 &&
+      targetFrame.rotation[3] === 0;
+    if (current || !isIdentity) commitFrame = reframeBodyForMass(world, body, targetFrame);
+  }
+
+  commitFrame?.();
+  writeMassProperties(world, slot, storedMass, resolved.inertia);
   refreshDerived(world, slot);
   clearBodyImpulses(world, body);
   wakeSlot(world, slot);

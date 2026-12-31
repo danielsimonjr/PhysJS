@@ -736,8 +736,13 @@ function parseSteering(
     const revolute = vec3('Revolute', pitmanRec['Location Revolute'] ?? [0.18, 0.25, 0]);
     const lever = Math.max(0.05, dist3(universal, revolute));
     const width = Math.max(0.1, 2 * Math.abs(universal[1]));
-    const maxAngle = readAngle(doc, ['Maximum Angle (deg)', 'Maximum Angle'], 0.65);
-    const maxSteer = Math.min(0.75, Math.max(0.1, maxAngle));
+    const maxSectorAngle = readAngle(doc, ['Maximum Angle (deg)', 'Maximum Angle'], 0.65);
+    const armLever = Math.max(0.05, Math.hypot(arm[0], arm[2]));
+    const maxLinkTravel = lever * Math.sin(Math.min(Math.PI / 2 - 0.05, Math.abs(maxSectorAngle)));
+    const maxSteer = Math.min(
+      0.7,
+      Math.max(0.1, 0.85 * Math.asin(Math.min(0.85, maxLinkTravel / armLever)))
+    );
     const pitman: VehiclePitmanOptions = {
       lever,
       width,

@@ -651,7 +651,33 @@ const LINEAR_ROWS: Readonly<Record<LinearMode, RowsFn>> = {
     } else rows.push(...coordinateRows(joint, coordinate, dt, correction, along));
     return rows;
   },
-  spring: () => [],
+  spring: (joint, a, b, dt) => {
+    if (!joint.springModel) return [];
+    const [pA, pB] = anchors(joint, a, b);
+    const delta = sub(pB, pA);
+    const n = unit(delta);
+    if (!n) return [];
+    const along = makeRow(
+      a,
+      b,
+      n,
+      cross(sub(pA, a.position), n),
+      cross(sub(pB, b.position), n),
+      () => 0
+    );
+    if (!along.mass) return [];
+    const scaleMass = joint.springModel === 'acceleration' ? along.mass : 1;
+    return suspension(
+      {
+        stiffness: joint.stiffness * scaleMass,
+        damping: joint.damping * scaleMass,
+        restLength: joint.restLength,
+      },
+      length(delta),
+      dt,
+      along
+    );
+  },
   free: () => [],
 };
 
@@ -909,6 +935,7 @@ function coordinateAxis(joint: JointRecord, bodyOf: (h: BodyHandle) => SolverBod
 function activeSource(world: World, joint: JointRecord) {
   const source = joint.mimic && world.joints.byHandle.get(joint.mimic.joint);
   return source &&
+    source.enabled !== false &&
     !world.bodies.disabled?.has(source.bodyA) &&
     !world.bodies.disabled?.has(source.bodyB)
     ? source
@@ -950,6 +977,7 @@ export function prepareJointRows(
   for (const [handle, joint] of world.joints.byHandle) {
     const linearized = joint.pinBushing?.integration === 'linearized';
     if (
+      joint.enabled === false ||
       (!joint.servo?.sampled && !linearized) ||
       world.bodies.disabled?.has(joint.bodyA) ||
       world.bodies.disabled?.has(joint.bodyB)
@@ -1267,10 +1295,14 @@ function jointRows(
     });
   }
   for (const [handle, joint] of world.joints.byHandle) {
-    if (world.bodies.disabled?.has(joint.bodyA) || world.bodies.disabled?.has(joint.bodyB))
+    if (
+      joint.enabled === false ||
+      world.bodies.disabled?.has(joint.bodyA) ||
+      world.bodies.disabled?.has(joint.bodyB)
+    )
       continue;
     const modes = MODES.get(joint.type)!;
-    if (modes.linear === 'spring') continue;
+    if (modes.linear === 'spring' && !joint.springModel) continue;
     const tuning: (WeldResponse & OrderedResponse) | undefined = response?.get(handle);
     const ordered = tuning?.[orderedJoint];
     if (joint.type === 'filter' && !ordered) continue;
@@ -1643,7 +1675,11 @@ export function applySpringLoads(world: World): void {
   const { fields } = world.bodies;
   const LINEAR = BODY_FIELDS.force.components;
   for (const [handle, joint] of world.joints.byHandle) {
-    if (world.bodies.disabled?.has(joint.bodyA) || world.bodies.disabled?.has(joint.bodyB))
+    if (
+      joint.enabled === false ||
+      world.bodies.disabled?.has(joint.bodyA) ||
+      world.bodies.disabled?.has(joint.bodyB)
+    )
       continue;
     // A deliberately slow motor can move below the sleep speed.
     if (
@@ -1659,7 +1695,7 @@ export function applySpringLoads(world: World): void {
       wakeSlot(world, requireSlot(world.bodies, joint.bodyA));
       wakeSlot(world, requireSlot(world.bodies, joint.bodyB));
     }
-    if (MODES.get(joint.type)!.linear !== 'spring') continue;
+    if (MODES.get(joint.type)!.linear !== 'spring' || joint.springModel) continue;
     const slotA = requireSlot(world.bodies, joint.bodyA);
     const slotB = requireSlot(world.bodies, joint.bodyB);
     const body = (slot: number): SolverBody => {
@@ -1714,6 +1750,7 @@ export const jointLinks = (world: World) => {
   const links = [...world.joints.byHandle.values()]
     .filter(
       (j) =>
+        j.enabled !== false &&
         j.type !== 'filter' &&
         !world.bodies.disabled?.has(j.bodyA) &&
         !world.bodies.disabled?.has(j.bodyB)

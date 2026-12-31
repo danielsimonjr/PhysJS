@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1178,
+    "totalFiles": 1184,
     "totalModules": 5,
-    "totalExports": 4695
+    "totalExports": 4707
   },
   "modules": {
     "src": {
@@ -26985,6 +26985,8 @@
               "getJointCoordinate",
               "getJointAxisCoordinate",
               "getUniversalJointState",
+              "isJointEnabled",
+              "setJointEnabled",
               "setJointCollideConnected",
               "setJointLockedAxes",
               "setJointAxisMotor",
@@ -29442,6 +29444,8 @@
           "getJointCoordinate",
           "getJointAxisCoordinate",
           "getUniversalJointState",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -30157,6 +30161,8 @@
               "moverDrive",
               "specialControls",
               "vectorDrive",
+              "checkedSpringModel",
+              "checkedSpringJointSettings",
               "checkedSpringSettings",
               "JointSpring",
               "MotorDrive",
@@ -30268,6 +30274,8 @@
           "getJoint",
           "updateHingeAngles",
           "replaceJoint",
+          "isJointEnabled",
+          "setJointEnabled",
           "setJointCollideConnected",
           "setJointLockedAxes",
           "setJointAxisMotor",
@@ -30799,9 +30807,11 @@
           "sphericalLimits",
           "steeringDrive",
           "moverDrive",
+          "checkedSpringModel",
           "JointSpring",
           "MotorDrive",
           "springSettings",
+          "checkedSpringJointSettings",
           "checkedSpringSettings",
           "specialControls"
         ]
@@ -42612,10 +42622,15 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -44525,10 +44540,15 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -44560,10 +44580,15 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -44648,10 +44673,16 @@
           "bun:test"
         ],
         "nodeDependencies": [
-          "node:fs",
-          "node:worker_threads"
+          "node:fs"
         ],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -48291,10 +48322,16 @@
           "bun:test"
         ],
         "nodeDependencies": [
-          "node:fs",
-          "node:worker_threads"
+          "node:fs"
         ],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -49162,10 +49199,16 @@
           "bun:test"
         ],
         "nodeDependencies": [
-          "node:fs",
-          "node:worker_threads"
+          "node:fs"
         ],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -50266,6 +50309,16 @@
           "model",
           "damped",
           "read"
+        ]
+      },
+      "functions/tests/fixtures/island-pool.ts": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:worker_threads"
+        ],
+        "internalDependencies": [],
+        "exports": [
+          "withIslandWorkers"
         ]
       },
       "functions/tests/fixtures/island-worker.ts": {
@@ -51922,6 +51975,40 @@
         ],
         "exports": []
       },
+      "functions/tests/joint-enable-and-spring.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "addJoint",
+              "checksum",
+              "createWasmStepper",
+              "createWorld",
+              "getJoint",
+              "getJointReaction",
+              "getLinearVelocity",
+              "getPosition",
+              "isJointEnabled",
+              "isSleeping",
+              "restore",
+              "setJointEnabled",
+              "setJointSpring",
+              "sleepBody",
+              "snapshot",
+              "step",
+              "JointHandle"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/joint-springs.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -53218,10 +53305,15 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
+            ],
+            "typeOnly": false
+          },
           {
             "file": "functions/src/index.ts",
             "imports": [
@@ -54131,9 +54223,7 @@
         "externalDependencies": [
           "bun:test"
         ],
-        "nodeDependencies": [
-          "node:worker_threads"
-        ],
+        "nodeDependencies": [],
         "internalDependencies": [
           {
             "file": "functions/src/index.ts",
@@ -54152,6 +54242,13 @@
               "setSensor",
               "snapshot",
               "step"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/tests/fixtures/island-pool.ts",
+            "imports": [
+              "withIslandWorkers"
             ],
             "typeOnly": false
           }
@@ -65221,6 +65318,17 @@
         "internalDependencies": [],
         "exports": []
       },
+      "scripts/test-functions.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:child_process",
+          "node:fs",
+          "node:path",
+          "node:url"
+        ],
+        "internalDependencies": [],
+        "exports": []
+      },
       "scripts/verify-published.mjs": {
         "externalDependencies": [],
         "nodeDependencies": [
@@ -65230,15 +65338,70 @@
         ],
         "internalDependencies": [],
         "exports": []
+      },
+      "tools/api-docs/render.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [
+          "node:fs",
+          "node:path",
+          "node:url"
+        ],
+        "internalDependencies": [
+          {
+            "file": "tools/api-docs/site-symbol-page.mjs",
+            "imports": [
+              "escapeHtml",
+              "renderExample",
+              "renderSymbolPage"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "tools/api-docs/site-theme.mjs",
+            "imports": [
+              "THEME_CSS"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "renderAll"
+        ]
+      },
+      "tools/api-docs/site-symbol-page.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "tools/api-docs/site-theme.mjs",
+            "imports": [
+              "THEME_CSS"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": [
+          "escapeHtml",
+          "renderExample",
+          "renderSymbolPage"
+        ]
+      },
+      "tools/api-docs/site-theme.mjs": {
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "exports": [
+          "THEME_CSS"
+        ]
       }
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1178,
-    "totalSourceFiles": 1178,
+    "totalTypeScriptFiles": 1184,
+    "totalSourceFiles": 1184,
     "totalModules": 5,
-    "totalLinesOfCode": 282047,
-    "totalExports": 4695,
+    "totalLinesOfCode": 283491,
+    "totalExports": 4707,
     "entryRoots": 2,
     "reachableFiles": 481,
     "dormantFiles": 6,
@@ -65256,11 +65419,11 @@
     "typeOnlyFilesInCycles": 281,
     "totalClasses": 33,
     "totalInterfaces": 1022,
-    "totalFunctions": 2121,
-    "totalTypeGuards": 16,
+    "totalFunctions": 2130,
+    "totalTypeGuards": 17,
     "totalEnums": 0,
-    "totalConstants": 158,
-    "totalReExports": 1213
+    "totalConstants": 159,
+    "totalReExports": 1215
   },
   "reachability": {
     "roots": [

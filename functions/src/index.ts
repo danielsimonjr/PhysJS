@@ -194,6 +194,8 @@ export {
   getJointCoordinate,
   getJointAxisCoordinate,
   getUniversalJointState,
+  isJointEnabled,
+  setJointEnabled,
   setJointCollideConnected,
   setJointLockedAxes,
   setJointAxisMotor,

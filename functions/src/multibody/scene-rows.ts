@@ -199,7 +199,7 @@ export function compileRule(
       linkB: d.linkB,
       ...(d.anchorA !== undefined && { anchorA: d.anchorA }),
       ...(d.anchorB !== undefined && { anchorB: d.anchorB }),
-      ...(radial && { length: d.maxLength ?? d.length }),
+      ...((d.maxLength ?? d.length) !== undefined && { length: d.maxLength ?? d.length }),
       ...(d.stabilization !== undefined && { stabilization: d.stabilization }),
     },
     i,

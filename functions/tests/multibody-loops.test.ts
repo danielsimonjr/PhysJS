@@ -424,18 +424,18 @@ describe('extended multibody loop closure families', () => {
     const st = multibodyLoopState(m, 'weld');
     expect(st.error).toBeCloseTo(0, 10);
     expect(st.angularError).toBeCloseTo(0, 10);
-    // Spherical joint carries the linear transfer; weld carries pure angular couple I_b * alpha = 1 N m.
-    near(st.force, [0, 0, 0], 6);
-    near(st.torque, [0, 0, 1], 6);
+    // At anchorB = [-1, 0, 0], both linear Y and angular Z rows constrain b's spherical Z spin
+    // (-F_y + tau_z = I_b * alpha = 1); minimum-norm SVD splits it evenly: F_y = -0.5, tau_z = +0.5.
+    near(st.force, [0, -0.5, 0], 6);
+    near(st.torque, [0, 0, 0.5], 6);
   });
 
   it('captures rotating-axis precession bias and free axial spin in a revolute loop', () => {
-    // Heavy turntable rotates about Z at omegaA = 2 rad/s; floating rotor B is hinged to A
-    // about A local +X axis and spins at +3 rad/s relative to A (omegaB = [3, 0, 2]).
-    // Exact constraint acceleration of B: alphaB = omegaA x (omega_rel) = [0, 0, 2] x [3, 0, 0] = [0, 6, 0].
+    // Ground-rooted turntable rotates about Z at omegaA = 2 rad/s; independent ground-rooted
+    // spherical rotor B is hinged to A about A local +X and spins at +3 rad/s relative to A
+    // (omegaB = [3, 0, 2]). Exact constraint acceleration: alphaB_y = (omegaA x omega_rel)_y = +6.
     const m = createMultibody({
       gravity,
-      floatingBase: { id: 'rotor', mass: 2, inertia: [1, 1, 1], angularVelocity: [3, 0, 2] },
       links: [
         {
           id: 'turntable',
@@ -445,14 +445,21 @@ describe('extended multibody loop closure families', () => {
           inertia: [1e9, 1e9, 1e9],
           speed: 2,
         },
+        {
+          id: 'rotor',
+          type: 'spherical',
+          mass: 2,
+          inertia: [1, 1, 1],
+          angularVelocity: [3, 0, 2],
+        },
       ],
       loops: [
         { id: 'hinge', type: 'revolute', linkA: 'turntable', linkB: 'rotor', axis: [1, 0, 0] },
       ],
     });
-    const acc = forwardDynamics(m, [0, 0, 0, 5, 0, 0, 0]);
-    // Linear accel = 0; axial X angular accel = 5 / I_x = 5; Y precession accel = +6; Z accel = 0.
-    near(acc.subarray(0, 6), [0, 0, 0, 5, 6, 0], 5);
+    // DOFs: [turntable_z, rotor_wx, rotor_wy, rotor_wz]. Axial X torque +5 -> alpha_x = 5/1 = 5.
+    const acc = forwardDynamics(m, [0, 5, 0, 0]);
+    near(acc.subarray(1, 4), [5, 6, 0], 5);
 
     // At rest, axial torque accelerates freely (zero axial reaction) while transverse torque is blocked.
     const mRest = createMultibody({
@@ -469,19 +476,11 @@ describe('extended multibody loop closure families', () => {
   });
 
   it('captures Coriolis acceleration on a rotating rail in a prismatic loop', () => {
-    // Heavy rotating arm spins about Z at omega = 2 rad/s; floating collar slides outward along
-    // arm's +X rail at r = 1 m, dr/dt = 3 m/s -> vB = [3, 2, 0], omegaB = [0, 0, 2].
+    // Ground-rooted arm spins about Z at omega = 2 rad/s; independent 2D+3D collar branch
+    // slides outward along arm's +X rail at r = 1 m, dr/dt = 3 m/s -> vB = [3, 2, 0], omegaB = [0, 0, 2].
     // With zero radial load, aB_x = 0 (dr'' = r*omega^2) and aB_y = 2*dr*omega = +12 m/s^2 (Coriolis).
     const m = createMultibody({
       gravity,
-      floatingBase: {
-        id: 'collar',
-        mass: 2,
-        inertia: [1, 1, 1],
-        position: [1, 0, 0],
-        linearVelocity: [3, 2, 0],
-        angularVelocity: [0, 0, 2],
-      },
       links: [
         {
           id: 'rail',
@@ -491,11 +490,38 @@ describe('extended multibody loop closure families', () => {
           inertia: [1e9, 1e9, 1e9],
           speed: 2,
         },
+        {
+          id: 'px',
+          type: 'prismatic',
+          axis: [1, 0, 0],
+          mass: 1,
+          inertia: [1, 1, 1],
+          coordinate: 1,
+          speed: 3,
+        },
+        {
+          id: 'py',
+          parent: 'px',
+          type: 'prismatic',
+          axis: [0, 1, 0],
+          mass: 1,
+          inertia: [1, 1, 1],
+          speed: 2,
+        },
+        {
+          id: 'collar',
+          parent: 'py',
+          type: 'spherical',
+          mass: 2,
+          inertia: [1, 1, 1],
+          angularVelocity: [0, 0, 2],
+        },
       ],
       loops: [{ id: 'slide', type: 'prismatic', linkA: 'rail', linkB: 'collar', axis: [1, 0, 0] }],
     });
-    const acc = forwardDynamics(m, [0, 0, 0, 0, 0, 0, 0]);
-    near(acc.subarray(0, 6), [0, 12, 0, 0, 0, 0], 5);
+    // DOFs: [rail_z, px, py, collar_wx, collar_wy, collar_wz].
+    const acc = forwardDynamics(m, [0, 0, 0, 0, 0, 0]);
+    near(acc.subarray(1, 6), [0, 12, 0, 0, 0], 5);
 
     // Static rail along +X: force along X accelerates collar freely; Y/Z force & all torques resisted.
     const mStatic = createMultibody({
@@ -514,14 +540,6 @@ describe('extended multibody loop closure families', () => {
   it('allows coupled axial translation and spin with Coriolis and precession bias in a cylindrical loop', () => {
     const m = createMultibody({
       gravity,
-      floatingBase: {
-        id: 'piston',
-        mass: 2,
-        inertia: [1, 1, 1],
-        position: [1, 0, 0],
-        linearVelocity: [3, 2, 0],
-        angularVelocity: [4, 0, 2],
-      },
       links: [
         {
           id: 'barrel',
@@ -531,17 +549,43 @@ describe('extended multibody loop closure families', () => {
           inertia: [1e9, 1e9, 1e9],
           speed: 2,
         },
+        {
+          id: 'px',
+          type: 'prismatic',
+          axis: [1, 0, 0],
+          mass: 1,
+          inertia: [1, 1, 1],
+          coordinate: 1,
+          speed: 3,
+        },
+        {
+          id: 'py',
+          parent: 'px',
+          type: 'prismatic',
+          axis: [0, 1, 0],
+          mass: 1,
+          inertia: [1, 1, 1],
+          speed: 2,
+        },
+        {
+          id: 'piston',
+          parent: 'py',
+          type: 'spherical',
+          mass: 2,
+          inertia: [1, 1, 1],
+          angularVelocity: [4, 0, 2],
+        },
       ],
       loops: [
         { id: 'cyl', type: 'cylindrical', linkA: 'barrel', linkB: 'piston', axis: [1, 0, 0] },
       ],
     });
-    // Axial force +6 N -> a_x = 3; Coriolis -> a_y = 2*3*2 = 12; axial torque +5 -> alpha_x = 5;
-    // precession -> alpha_y = 2*4 = 8; transverse Z accel and Z angular accel = 0.
-    const acc = forwardDynamics(m, [6, 0, 0, 5, 0, 0, 0]);
-    near(acc.subarray(0, 6), [3, 12, 0, 5, 8, 0], 5);
+    // Total X mass (px + py + piston) = 4, so axial force +6 N -> a_x = 1.5; Coriolis -> a_y = 2*3*2 = 12;
+    // axial torque +5 on piston (I_x=1) -> alpha_x = 5; precession -> alpha_y = 2*4 = 8; alpha_z = 0.
+    const acc = forwardDynamics(m, [0, 6, 0, 5, 0, 0]);
+    near(acc.subarray(1, 6), [1.5, 12, 5, 8, 0], 5);
 
-    stepMultibody(m, 0.005, [6, 0, 0, 5, 0, 0, 0]);
+    stepMultibody(m, 0.005, [0, 6, 0, 5, 0, 0]);
     const st = multibodyLoopState(m, 'cyl');
     expect(st.error).toBeLessThan(1e-3);
     expect(st.angularError).toBeLessThan(1e-3);

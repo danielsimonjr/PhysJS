@@ -102,6 +102,7 @@ describe('VALUE_RULES', () => {
   const cases: [keyof typeof VALUE_RULES, number[], number[]][] = [
     ['finite', [0, -1, 2.5], [NaN, Infinity, -Infinity]],
     ['nonNegative', [0, 3], [-1e-300, NaN, Infinity]],
+    ['poisson', [0, 0.3, 0.499], [-0.1, 0.5, 1, NaN, Infinity]],
     ['positive', [1e-300, 7], [0, -1, NaN, Infinity]],
     ['positiveOrInfinite', [1e-300, Infinity], [0, -1, NaN, -Infinity]],
   ];

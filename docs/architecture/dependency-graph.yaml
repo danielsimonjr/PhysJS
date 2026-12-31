@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1194
+  totalFiles: 1196
   totalModules: 5
-  totalExports: 4753
+  totalExports: 4776
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -357,6 +357,9 @@ modules:
             - ChainCornerPolicy
             - ChainHandle
             - ChainRecord
+            - HeightfieldHandle
+            - HeightfieldMaterial
+            - HeightfieldRecord
             - VoxelBlock
             - VoxelGridHandle
             - VoxelGridRecord
@@ -508,6 +511,9 @@ modules:
         - ChainCornerPolicy
         - ChainHandle
         - ChainRecord
+        - HeightfieldHandle
+        - HeightfieldMaterial
+        - HeightfieldRecord
         - VoxelBlock
         - VoxelGridHandle
         - VoxelGridRecord
@@ -618,6 +624,9 @@ modules:
         - ColliderMassProperties
         - ColliderDescriptor
         - VoxelGridHandle
+        - HeightfieldHandle
+        - HeightfieldMaterial
+        - HeightfieldRecord
         - VoxelSettings
         - VoxelGridRecord
         - VoxelBlock
@@ -6133,13 +6142,15 @@ modules:
       internalDependencies:
         - file: core/src/index.ts
           imports:
+            - COLLISION_DEFAULTS
             - BodyHandle
             - ChainCornerPolicy
             - ColliderDescriptor
             - ColliderHandle
+            - HeightfieldMaterial
             - NumericInput
             - World
-          typeOnly: true
+          typeOnly: false
         - file: functions/src/world/validate.ts
           imports:
             - readValue
@@ -6149,6 +6160,7 @@ modules:
           imports:
             - addColliders
             - getCollider
+            - readMaterial
             - setColliderShapes
             - ColliderShapeEdit
           typeOnly: false
@@ -6163,9 +6175,12 @@ modules:
       exports:
         - SurfaceOptions
         - ChainOptions
+        - TerrainMaterial
         - HeightfieldOptions
+        - Heightfield2dOptions
         - chain2d
         - triangleMesh
+        - heightfield2d
         - heightfield
         - setTerrainGeometry
         - TriangleMeshBinding
@@ -18479,6 +18494,9 @@ modules:
             - ChainCornerPolicy
             - ChainHandle
             - ChainRecord
+            - HeightfieldHandle
+            - HeightfieldMaterial
+            - HeightfieldRecord
             - VoxelBlock
             - VoxelGridHandle
             - VoxelGridRecord
@@ -19781,12 +19799,15 @@ modules:
         - file: functions/src/collision/terrain.ts
           imports:
             - ChainOptions
+            - Heightfield2dOptions
             - HeightfieldOptions
             - SurfaceOptions
+            - TerrainMaterial
             - TriangleMeshBinding
             - addTriangleMesh
             - chain2d
             - heightfield
+            - heightfield2d
             - setTerrainGeometry
             - setTriangleMeshVertices
             - triangleMesh
@@ -19818,6 +19839,19 @@ modules:
             - setChainMaterial
             - setChainVertices
             - spliceChainVertices
+          typeOnly: false
+        - file: functions/src/world/heightfields.ts
+          imports:
+            - addHeightfield
+            - getBodyHeightfields
+            - getHeightfield
+            - getHeightfieldColliders
+            - getParentHeightfield
+            - hasHeightfield
+            - removeHeightfield
+            - setHeightfieldHeights
+            - setHeightfieldHoles
+            - setHeightfieldMaterial
           typeOnly: false
         - file: functions/src/world/voxels.ts
           imports:
@@ -20775,6 +20809,9 @@ modules:
         - ChainCornerPolicy
         - ChainHandle
         - ChainRecord
+        - HeightfieldHandle
+        - HeightfieldMaterial
+        - HeightfieldRecord
         - VoxelBlock
         - VoxelGridHandle
         - VoxelGridRecord
@@ -28946,6 +28983,7 @@ modules:
             - MaterialFieldName
             - BodyHandle
             - ChainHandle
+            - HeightfieldHandle
             - ColliderDescriptor
             - ColliderMassProperties
             - ContactEventThresholds
@@ -29120,6 +29158,7 @@ modules:
         - setColliderPoses
         - setColliderShape
         - commitChainSegments
+        - commitHeightfieldParts
         - validateVoxelTemplate
         - commitVoxelBoxes
     functions/src/world/continuous.ts:
@@ -29346,6 +29385,66 @@ modules:
         - requireSlot
         - disabledSlot
         - activeCollider
+    functions/src/world/heightfields.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: core/src/index.ts
+          imports:
+            - COLLISION_DEFAULTS
+            - MATERIAL_FIELDS
+            - BodyHandle
+            - ColliderDescriptor
+            - ColliderHandle
+            - HeightfieldHandle
+            - HeightfieldMaterial
+            - HeightfieldRecord
+            - NumericInput
+            - World
+          typeOnly: false
+        - file: functions/src/collision/chain.ts
+          imports:
+            - checkCornerPolicy
+          typeOnly: false
+        - file: functions/src/collision/shapes.ts
+          imports:
+            - validateShape
+          typeOnly: false
+        - file: functions/src/collision/terrain.ts
+          imports:
+            - Heightfield2dOptions
+            - HeightfieldOptions
+            - SurfaceOptions
+            - TerrainMaterial
+          typeOnly: true
+        - file: functions/src/world/colliders.ts
+          imports:
+            - commitHeightfieldParts
+            - getCollider
+            - readMaterial
+            - setColliderMaterial
+          typeOnly: false
+        - file: functions/src/world/handles.ts
+          imports:
+            - requireSlot
+          typeOnly: false
+        - file: functions/src/world/validate.ts
+          imports:
+            - readValue
+            - rejectUnknownKeys
+            - requireRecord
+          typeOnly: false
+      exports:
+        - addHeightfield
+        - setHeightfieldHeights
+        - setHeightfieldHoles
+        - setHeightfieldMaterial
+        - getHeightfield
+        - hasHeightfield
+        - getHeightfieldColliders
+        - getParentHeightfield
+        - getBodyHeightfields
+        - removeHeightfield
     functions/src/world/island-step.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -36897,6 +36996,46 @@ modules:
             - runPhysicsJob
             - SolverWorker
             - ShapeDescriptor
+          typeOnly: false
+      exports: []
+    functions/tests/heightfield.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - addColliders
+            - addHeightfield
+            - box3DContactHooks
+            - checksum
+            - createWasmStepper
+            - createWorld
+            - getBodyHeightfields
+            - getCollider
+            - getHeightfield
+            - getHeightfieldColliders
+            - getLinearVelocity
+            - getParentHeightfield
+            - getPosition
+            - hasHeightfield
+            - heightfield
+            - heightfield2d
+            - isSleeping
+            - raycast
+            - removeBody
+            - removeCollider
+            - removeHeightfield
+            - restore
+            - setColliderShape
+            - setHeightfieldHeights
+            - setHeightfieldHoles
+            - setHeightfieldMaterial
+            - sleepBody
+            - snapshot
+            - step
           typeOnly: false
       exports: []
     functions/tests/hexa-curvature.test.ts:
@@ -48196,13 +48335,13 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1194
-  totalSourceFiles: 1194
+  totalTypeScriptFiles: 1196
+  totalSourceFiles: 1196
   totalModules: 5
-  totalLinesOfCode: 287630
-  totalExports: 4753
+  totalLinesOfCode: 288873
+  totalExports: 4776
   entryRoots: 2
-  reachableFiles: 483
+  reachableFiles: 484
   dormantFiles: 6
   orphanedFiles: 6
   testOnlyFiles: 0
@@ -48217,17 +48356,17 @@ statistics:
   runtimeFilesInCycles: 46
   typeOnlyFilesInCycles: 282
   totalClasses: 33
-  totalInterfaces: 1032
-  totalFunctions: 2152
+  totalInterfaces: 1034
+  totalFunctions: 2164
   totalTypeGuards: 19
   totalEnums: 0
   totalConstants: 160
-  totalReExports: 1228
+  totalReExports: 1235
 reachability:
   roots:
     - core/src/index.ts
     - functions/src/index.ts
-  reachableCount: 483
+  reachableCount: 484
   dormantCount: 6
   orphaned:
     - assembly/bench-constraints.mjs

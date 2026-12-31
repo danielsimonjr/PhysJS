@@ -206,7 +206,8 @@ export function bodyPartCastOptions(
   let endRotation: NumericInput | undefined;
   if (options.endRotation !== undefined) {
     const bodyEnd = bodyEndSolverRotation(world, body, options.endRotation, options.frame);
-    const partEnd = quaternionNormalize(quaternionMultiply(bodyEnd, [...collider.rotation]));
+    const localRot = collider.rotation ?? BODY_FIELDS.rotation.initial;
+    const partEnd = quaternionNormalize(quaternionMultiply(bodyEnd, [...localRot]));
     endRotation = world.dims === 2 ? PLANAR_VIEWS.angle.project(partEnd) : partEnd;
   }
   const userPredicate = options.predicate;

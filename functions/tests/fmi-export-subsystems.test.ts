@@ -176,31 +176,17 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
           anchorA: [0, 0, 0],
           anchorB: [0, 0, 0],
           options: {
-            pistonArea: 0.01,
-            rodArea: 0.006,
-            deadVolumePiston: 0.001,
-            deadVolumeRod: 0.001,
-            minStroke: 0.2,
-            maxStroke: 2.0,
-            bulkModulus: 1.4e9,
-            supplyPressure: 1.5e7,
-            tankPressure: 1e5,
-            flowCoefficient: 1e-6,
-            spoolTimeConstant: 0.02,
+            supply: 12e6,
+            tank: 1e5,
           },
-          state: { pistonPressure: 2e6, rodPressure: 2e6, spool: 0 },
+          state: { spool: 0, pressures: [3.3e6, 4.4e6] },
         },
       ],
       hydraulicRail: {
         options: {
           volume: 0.01,
-          bulkModulus: 1.4e9,
-          supplyPressure: 1.8e7,
-          tankPressure: 1e5,
-          flowCoefficient: 2e-6,
-          spoolTimeConstant: 0.01,
         },
-        state: { pressure: 1.2e7, spool: 0 },
+        state: { pressure: 1e7, spool: 0 },
       },
     };
 
@@ -221,9 +207,9 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
     const dt = 0.005;
 
     // Initial state reads live pressures and stroke before stepping
-    expect(session.real('cyl.stroke')).toBeCloseTo(1, 10);
-    expect(session.real('cyl.pressure.piston')).toBeCloseTo(2e6, 5);
-    expect(session.real('rail.pressure')).toBeCloseTo(1.2e7, 5);
+    expect(session.real('cyl.stroke')).toBeCloseTo(0, 10);
+    expect(session.real('cyl.pressure.piston')).toBeCloseTo(3.3e6, 5);
+    expect(session.real('rail.pressure')).toBeCloseTo(1e7, 5);
 
     for (let i = 0; i < 8; i++) {
       session.advance(dt, { 'cyl.command': 0.8, 'rail.command': 0.5 });
@@ -232,7 +218,7 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
 
     const directRamX = getPosition(direct.world, direct.bodies.get('ram')!)[0]!;
     expect(session.real('ram.pos.x')).toBeCloseTo(directRamX, 11);
-    expect(session.real('cyl.stroke')).toBeCloseTo(directRamX, 11);
+    expect(session.real('cyl.stroke')).toBeCloseTo(directRamX - 1, 11);
     expect(session.real('cyl.force')).toBeGreaterThan(0);
     expect(session.real('rail.pressure')).toBeGreaterThan(1e5);
 
@@ -246,7 +232,7 @@ describe('FMI 3.0 co-simulation export for vehicles, hydraulics, soil, fluid and
     // Works inside coupled stepFmiWorld
     const host = createWorld({ dims: 3 });
     stepFmiWorld(host, dt, [{ session, inputs: { 'cyl.command': 0.6, 'rail.command': 0.3 }, bodies: [] }]);
-    expect(session.real('cyl.stroke')).toBeGreaterThan(directRamX);
+    expect(session.real('cyl.stroke')).toBeGreaterThan(directRamX - 1);
   });
 
   it('exports ray vehicle, SCM soil with probes, SPH fluid coupling and soft bodies', () => {

@@ -444,7 +444,7 @@ export function buildSubsystemPlan(
               ...(locksSpec.rear?.lockingTorque !== undefined && {
                 rear: addVar(variables, starts, `${name}.diffLock.rear`, 'input', 'Float64', '1', 0),
               }),
-              ...(locksSpec.center?.lockingTorque !== undefined && {
+              ...(locksSpec.centerLockingTorque !== undefined && {
                 center: addVar(
                   variables,
                   starts,
@@ -518,7 +518,7 @@ export function buildSubsystemPlan(
           kind: 'wheeled',
           name,
           id: port.controller,
-          soilId: port.soil,
+          ...(port.soil !== undefined && { soilId: port.soil }),
           wheelCount,
           inertial,
           throttle,
@@ -526,9 +526,9 @@ export function buildSubsystemPlan(
           steering,
           gear,
           autoGear,
-          clutch,
-          ignition,
-          starter,
+          ...(clutch !== undefined && { clutch }),
+          ...(ignition !== undefined && { ignition }),
+          ...(starter !== undefined && { starter }),
           ...(diffLocks && Object.keys(diffLocks).length > 0 && { diffLocks }),
           rpm,
           engineTorque,
@@ -616,13 +616,13 @@ export function buildSubsystemPlan(
           brake,
           leftBrake,
           rightBrake,
-          gyration,
-          gear,
-          autoGear,
+          ...(gyration !== undefined && { gyration }),
+          ...(gear !== undefined && { gear }),
+          ...(autoGear !== undefined && { autoGear }),
           sides,
-          rpm,
-          engineTorque,
-          ratio,
+          ...(rpm !== undefined && { rpm }),
+          ...(engineTorque !== undefined && { engineTorque }),
+          ...(ratio !== undefined && { ratio }),
         });
         signature.push(['tracked', name, port.controller, !!v.options.driveline, !!v.powertrain]);
       } else {
@@ -718,7 +718,7 @@ export function buildSubsystemPlan(
         'Pa'
       );
       const throttlePressure =
-        hyd.state.throttlePressure !== undefined
+        hyd.state.pressures.length > 2
           ? addVar(variables, starts, `${name}.pressure.throttle`, 'output', 'Float64', 'Pa')
           : undefined;
       bindings.push({
@@ -732,7 +732,7 @@ export function buildSubsystemPlan(
         spool,
         pistonPressure,
         rodPressure,
-        throttlePressure,
+        ...(throttlePressure !== undefined && { throttlePressure }),
       });
       signature.push(['hydraulic', name, port.hydraulic, throttlePressure !== undefined]);
     } else if ('rail' in port) {
@@ -754,7 +754,7 @@ export function buildSubsystemPlan(
             'input',
             'Float64',
             '1',
-            m.setting ?? 1
+            m.options.setting ?? 1
           ),
           torque: addVar(
             variables,
@@ -977,10 +977,10 @@ export function sampleSubsystems(
       out[b.speed] = motion.speed;
       if (rep) out[b.force] = rep.force;
       out[b.spool] = hyd.state.spool;
-      out[b.pistonPressure] = hyd.state.pistonPressure;
-      out[b.rodPressure] = hyd.state.rodPressure;
+      out[b.pistonPressure] = hyd.state.pressures[0]!;
+      out[b.rodPressure] = hyd.state.pressures[1]!;
       if (b.throttlePressure !== undefined)
-        out[b.throttlePressure] = hyd.state.throttlePressure ?? 0;
+        out[b.throttlePressure] = hyd.state.pressures[2] ?? 0;
     } else if (b.kind === 'rail') {
       const rail = scene.hydraulicRail!;
       out[b.pressure] = reports?.rail?.pressure ?? rail.state.pressure;

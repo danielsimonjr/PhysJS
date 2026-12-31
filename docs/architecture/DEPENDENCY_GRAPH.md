@@ -6520,7 +6520,7 @@ The codebase is organized into the following modules:
 **Workspace Dependencies:**
 | Package | Import |
 |---------|--------|
-| `@danielsimonjr/physjs-core` | `World, InteractionGroups` |
+| `@danielsimonjr/physjs-core` | `BodyHandle, World, InteractionGroups` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -6530,16 +6530,20 @@ The codebase is organized into the following modules:
 | `../collision/proxy` | `pointProxy` | Import |
 | `../collision/narrowphase` | `proximity` | Import |
 | `../collision/pose` | `bodyPose` | Import |
-| `../dynamics/actions` | `applyImpulse, velocityAtPoint` | Import |
+| `../dynamics/actions` | `applyAngularImpulse, applyImpulse, velocityAtPoint` | Import |
 | `../dynamics/sample` | `worldInverseInertia` | Import |
 | `../world/handles` | `requireSlot, activeCollider` | Import |
 | `../world/bodies` | `getBodyType` | Import |
-| `../collision/vector` | `cross, sub, dot, scale, add, neg` | Import |
-| `./common` | `scalar` | Import |
+| `../world/storage` | `readColumn` | Import |
+| `../world/step` | `step` | Import |
+| `../collision/vector` | `cross, sub, dot, scale, add, neg, length` | Import |
+| `./common` | `fields, scalar` | Import |
 | `./fluid` | `sample, Fluid` | Import |
+| `./granular` | `grainMaterial, granularNormalForce, granularResistanceTorque, pairGranularMaterial, stepGranular, Granular` | Import |
 
 **Exports:**
-- Functions: `coupleFluid`
+- Interfaces: `GranularCouplingOptions`, `GranularBoundaryLoad`, `GranularCouplingReport`
+- Functions: `coupleFluid`, `coupleGranular`, `stepCoupledGranular`
 
 ---
 
@@ -6702,7 +6706,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/continuum/granular.ts` - granular module
+### `functions/src/continuum/granular.ts` - Evaluate normal repulsive + adhesive forces (N) for a granular contact.
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -6712,8 +6716,9 @@ The codebase is organized into the following modules:
 | `../collision/vector` | `AXES, add, sub, scale, dot, length, cross, neg` | Import |
 
 **Exports:**
-- Interfaces: `GranularOptions`, `Granular`
-- Functions: `createGranular`, `stepGranular`
+- Interfaces: `GranularMaterial`, `ResolvedGranularMaterial`, `GranularOptions`, `Granular`, `EffectiveGranularContact`
+- Types: `GranularContactModel`, `GranularCohesionModel`
+- Functions: `createGranular`, `grainMaterial`, `pairGranularMaterial`, `granularNormalForce`, `granularResistanceTorque`, `granularTimeStep`, `isUniformHookeGranular`, `stepGranular`
 
 ---
 
@@ -6762,7 +6767,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `functions/src/continuum/index.ts` - Package entry point for @danielsimonjr/physjs (re-exports 154 symbols)
+### `functions/src/continuum/index.ts` - Package entry point for @danielsimonjr/physjs (re-exports 159 symbols)
 
 **External Dependencies:**
 | Package | Import |
@@ -6820,7 +6825,7 @@ The codebase is organized into the following modules:
 | `./wagner-frame` | `createWagnerFrame, createSparseWagnerFrame, WagnerFrame, SparseWagnerFrame, WagnerFrameOptions` | Import |
 | `./wagner-frame` | `*` | Re-export |
 | `./fluid` | `createFluid, stepFluid, fluidTimeStep, Fluid, FluidOptions, FluidBounds` | Re-export |
-| `./coupling` | `coupleFluid` | Re-export |
+| `./coupling` | `coupleFluid, coupleGranular, stepCoupledGranular, GranularCouplingOptions, GranularCouplingReport, GranularBoundaryLoad` | Re-export |
 | `./soft-mesh` | `*` | Re-export |
 | `./soft-body` | `*` | Re-export |
 | `./soft-particle-loads` | `*` | Re-export |
@@ -6866,10 +6871,11 @@ The codebase is organized into the following modules:
   * from ./thermal, * from ./electrostatic, * from ./thermoelastic, sparseStructureModes,
   SparseModeError, SparseModeOptions, SparseModeReport, * from ./warping-frame, * from ./wagner-frame,
   createFluid, stepFluid, fluidTimeStep, Fluid, FluidOptions, FluidBounds, coupleFluid,
-  * from ./soft-mesh, * from ./soft-body, * from ./soft-particle-loads, isSoftBodySleeping,
-  wakeSoftBody, softCellPlasticDeformation, setSoftElasticity, softCellResponse, SoftElasticity,
-  SoftElasticReport, SoftTear, softPieces, tearSoftEdges, cutSoftBody, softBlade, separateSoftPieces,
-  SoftPiece, fractureSoftCell, SoftFractureOptions, splitSoftCells, SoftCellSplit,
+  coupleGranular, stepCoupledGranular, GranularCouplingOptions, GranularCouplingReport,
+  GranularBoundaryLoad, * from ./soft-mesh, * from ./soft-body, * from ./soft-particle-loads,
+  isSoftBodySleeping, wakeSoftBody, softCellPlasticDeformation, setSoftElasticity, softCellResponse,
+  SoftElasticity, SoftElasticReport, SoftTear, softPieces, tearSoftEdges, cutSoftBody, softBlade,
+  separateSoftPieces, SoftPiece, fractureSoftCell, SoftFractureOptions, splitSoftCells, SoftCellSplit,
   setPendingSoftTears, getPendingSoftTears, SoftTearRequest, SoftRopeFractureOptions, splitSoftRope,
   SoftRopeSplit, * from ./soft-step, bindSoftSkin, refineSoftSurface, SoftSkin, SoftSkinOptions,
   DirectSkinOptions, updateSoftSkin, sampleSoftSkin, softSkinVertex, applySoftSkinImpulse,
@@ -9410,7 +9416,7 @@ The codebase is organized into the following modules:
 | File | Imports | Type |
 |------|---------|------|
 | `./fluid` | `Fluid` | Import (type-only) |
-| `./granular` | `Granular` | Import (type-only) |
+| `./granular` | `isUniformHookeGranular, Granular` | Import |
 | `./fluid-boundary` | `prepareCoupling, FluidCoupling, MarkerState` | Import |
 | `../world/step` | `step` | Import |
 | `./particle-shader` | `boundaryShader, particleShader` | Import |
@@ -12263,8 +12269,8 @@ The codebase is organized into the following modules:
 | `functions/src/dynamics/actions` | 10 files | 39 files |
 | `functions/src/box-recording` | 40 files | 6 files |
 | `functions/src/collision/contacts` | 19 files | 25 files |
+| `functions/src/world/step` | 23 files | 20 files |
 | `functions/src/continuum/spatial-linear` | 4 files | 38 files |
-| `functions/src/world/step` | 23 files | 19 files |
 | `functions/src/collision/queries` | 24 files | 16 files |
 | `functions/src/continuum/spatial-beam` | 28 files | 11 files |
 | `functions/src/world/planar` | 2 files | 36 files |
@@ -12591,17 +12597,17 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1187 |
+| Total Source Files | 1188 |
 | Subsystems | 13 |
-| Total Lines of Code | 284065 |
-| Total Exports | 4714 |
-| Total Re-exports | 1218 |
+| Total Lines of Code | 285547 |
+| Total Exports | 4735 |
+| Total Re-exports | 1223 |
 | Total Classes | 33 |
-| Total Interfaces | 1025 |
-| Total Functions | 2131 |
-| Total Type Guards | 16 |
+| Total Interfaces | 1031 |
+| Total Functions | 2139 |
+| Total Type Guards | 17 |
 | Total Enums | 0 |
-| Type-only Imports | 795 |
+| Type-only Imports | 794 |
 | Runtime Cyclic Components | 4 |
 | Type-only Cyclic Components | 21 |
 | Files in Runtime Cycles | 45 |

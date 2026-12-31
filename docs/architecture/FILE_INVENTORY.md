@@ -8,7 +8,7 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 1187
+**Total files**: 1188
 
 ## Disposition counts
 
@@ -18,12 +18,12 @@ This report lists each source file that the map census finds, with a disposition
 | `build-entry` | 2 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
 | `test-only` | 0 | A `src`-area file that only a test reaches. |
 | `orphan` | 6 | A `src`-area file that nothing reaches. Delete it, or wire it to a root. |
-| `test` | 559 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file. |
+| `test` | 560 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file. |
 | `tool` | 8 | A file in a `tools/` or `scripts/` folder outside `src/`. |
 | `config` | 5 | A `*.config.*` file of TypeScript or JavaScript. |
 | `example` | 127 | A file in `examples/` or `docs/`. |
 | `bench` | 0 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file. |
-| **Total** | **1187** | |
+| **Total** | **1188** | |
 
 ## Per-area counts
 
@@ -32,7 +32,7 @@ This report lists each source file that the map census finds, with a disposition
 | `config` | 5 |
 | `examples` | 127 |
 | `src` | 488 |
-| `tests` | 559 |
+| `tests` | 560 |
 | `tools` | 8 |
 
 ## Per-package counts
@@ -40,7 +40,7 @@ This report lists each source file that the map census finds, with a disposition
 | Package | Files |
 | --- | --: |
 | `(root)` | 148 |
-| `@danielsimonjr/physjs` | 1012 |
+| `@danielsimonjr/physjs` | 1013 |
 | `@danielsimonjr/physjs-core` | 27 |
 
 ## All files
@@ -356,7 +356,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/continuum/cosserat-fiber.ts` | @danielsimonjr/physjs | src | reachable | 506 |
 | `functions/src/continuum/cosserat-matrix.ts` | @danielsimonjr/physjs | src | reachable | 227 |
 | `functions/src/continuum/cosserat.ts` | @danielsimonjr/physjs | src | reachable | 366 |
-| `functions/src/continuum/coupling.ts` | @danielsimonjr/physjs | src | reachable | 91 |
+| `functions/src/continuum/coupling.ts` | @danielsimonjr/physjs | src | reachable | 478 |
 | `functions/src/continuum/drucker-prager.ts` | @danielsimonjr/physjs | src | reachable | 187 |
 | `functions/src/continuum/electrostatic.ts` | @danielsimonjr/physjs | src | reachable | 485 |
 | `functions/src/continuum/finite-plastic.ts` | @danielsimonjr/physjs | src | reachable | 611 |
@@ -364,10 +364,10 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/continuum/fluid-markers.ts` | @danielsimonjr/physjs | src | reachable | 181 |
 | `functions/src/continuum/fluid.ts` | @danielsimonjr/physjs | src | reachable | 213 |
 | `functions/src/continuum/frame.ts` | @danielsimonjr/physjs | src | reachable | 327 |
-| `functions/src/continuum/granular.ts` | @danielsimonjr/physjs | src | reachable | 170 |
+| `functions/src/continuum/granular.ts` | @danielsimonjr/physjs | src | reachable | 720 |
 | `functions/src/continuum/hexa-enhancement.ts` | @danielsimonjr/physjs | src | reachable | 195 |
 | `functions/src/continuum/hexahedron.ts` | @danielsimonjr/physjs | src | reachable | 428 |
-| `functions/src/continuum/index.ts` | @danielsimonjr/physjs | src | reachable | 460 |
+| `functions/src/continuum/index.ts` | @danielsimonjr/physjs | src | reachable | 467 |
 | `functions/src/continuum/laminate.ts` | @danielsimonjr/physjs | src | reachable | 215 |
 | `functions/src/continuum/linear-tetra.ts` | @danielsimonjr/physjs | src | reachable | 14 |
 | `functions/src/continuum/linear.ts` | @danielsimonjr/physjs | src | reachable | 122 |
@@ -473,7 +473,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/src/continuum/warping-fpm.ts` | @danielsimonjr/physjs | src | reachable | 244 |
 | `functions/src/continuum/warping-frame.ts` | @danielsimonjr/physjs | src | reachable | 832 |
 | `functions/src/continuum/warping-taper.ts` | @danielsimonjr/physjs | src | reachable | 108 |
-| `functions/src/continuum/webgpu.ts` | @danielsimonjr/physjs | src | reachable | 385 |
+| `functions/src/continuum/webgpu.ts` | @danielsimonjr/physjs | src | reachable | 389 |
 | `functions/src/debug-render.ts` | @danielsimonjr/physjs | src | reachable | 243 |
 | `functions/src/diagnostics.ts` | @danielsimonjr/physjs | src | reachable | 474 |
 | `functions/src/dynamics/actions.ts` | @danielsimonjr/physjs | src | reachable | 184 |
@@ -907,6 +907,7 @@ This report lists each source file that the map census finds, with a disposition
 | `functions/tests/geomagnetic.test.ts` | @danielsimonjr/physjs | tests | test | 158 |
 | `functions/tests/geometry-edits.test.ts` | @danielsimonjr/physjs | tests | test | 435 |
 | `functions/tests/gjk-edge.test.ts` | @danielsimonjr/physjs | tests | test | 70 |
+| `functions/tests/granular.test.ts` | @danielsimonjr/physjs | tests | test | 534 |
 | `functions/tests/green-fiber.test.ts` | @danielsimonjr/physjs | tests | test | 363 |
 | `functions/tests/gyroscopic-euler.test.ts` | @danielsimonjr/physjs | tests | test | 104 |
 | `functions/tests/half-space-mass.test.ts` | @danielsimonjr/physjs | tests | test | 142 |

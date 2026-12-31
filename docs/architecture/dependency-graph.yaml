@@ -2,9 +2,9 @@ metadata:
   name: physjs
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 1187
+  totalFiles: 1188
   totalModules: 5
-  totalExports: 4714
+  totalExports: 4735
 modules:
   src:
     assembly/bench-constraints.mjs:
@@ -8830,6 +8830,7 @@ modules:
       internalDependencies:
         - file: core/src/index.ts
           imports:
+            - BodyHandle
             - World
             - InteractionGroups
           typeOnly: true
@@ -8856,6 +8857,7 @@ modules:
           typeOnly: false
         - file: functions/src/dynamics/actions.ts
           imports:
+            - applyAngularImpulse
             - applyImpulse
             - velocityAtPoint
           typeOnly: false
@@ -8872,6 +8874,14 @@ modules:
           imports:
             - getBodyType
           typeOnly: false
+        - file: functions/src/world/storage.ts
+          imports:
+            - readColumn
+          typeOnly: false
+        - file: functions/src/world/step.ts
+          imports:
+            - step
+          typeOnly: false
         - file: functions/src/collision/vector.ts
           imports:
             - cross
@@ -8880,9 +8890,11 @@ modules:
             - scale
             - add
             - neg
+            - length
           typeOnly: false
         - file: functions/src/continuum/common.ts
           imports:
+            - fields
             - scalar
           typeOnly: false
         - file: functions/src/continuum/fluid.ts
@@ -8890,8 +8902,22 @@ modules:
             - sample
             - Fluid
           typeOnly: false
+        - file: functions/src/continuum/granular.ts
+          imports:
+            - grainMaterial
+            - granularNormalForce
+            - granularResistanceTorque
+            - pairGranularMaterial
+            - stepGranular
+            - Granular
+          typeOnly: false
       exports:
         - coupleFluid
+        - GranularCouplingOptions
+        - GranularBoundaryLoad
+        - GranularCouplingReport
+        - coupleGranular
+        - stepCoupledGranular
     functions/src/continuum/drucker-prager.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -9303,9 +9329,20 @@ modules:
             - neg
           typeOnly: false
       exports:
+        - GranularContactModel
+        - GranularCohesionModel
+        - GranularMaterial
+        - ResolvedGranularMaterial
         - GranularOptions
         - Granular
         - createGranular
+        - grainMaterial
+        - EffectiveGranularContact
+        - pairGranularMaterial
+        - granularNormalForce
+        - granularResistanceTorque
+        - granularTimeStep
+        - isUniformHookeGranular
         - stepGranular
     functions/src/continuum/hexa-enhancement.ts:
       externalDependencies:
@@ -9952,9 +9989,20 @@ modules:
           typeOnly: false
         - file: functions/src/continuum/granular.ts
           imports:
+            - EffectiveGranularContact
             - Granular
+            - GranularCohesionModel
+            - GranularContactModel
+            - GranularMaterial
             - GranularOptions
+            - ResolvedGranularMaterial
             - createGranular
+            - grainMaterial
+            - granularNormalForce
+            - granularResistanceTorque
+            - granularTimeStep
+            - isUniformHookeGranular
+            - pairGranularMaterial
             - stepGranular
           typeOnly: false
         - file: functions/src/continuum/peridynamics.ts
@@ -10212,6 +10260,11 @@ modules:
         - file: functions/src/continuum/coupling.ts
           imports:
             - coupleFluid
+            - coupleGranular
+            - stepCoupledGranular
+            - GranularCouplingOptions
+            - GranularCouplingReport
+            - GranularBoundaryLoad
           typeOnly: false
         - file: functions/src/continuum/soft-mesh.ts
           imports:
@@ -10484,6 +10537,11 @@ modules:
         - FluidOptions
         - FluidBounds
         - coupleFluid
+        - coupleGranular
+        - stepCoupledGranular
+        - GranularCouplingOptions
+        - GranularCouplingReport
+        - GranularBoundaryLoad
         - Continuum
         - ContinuumScenario
         - createContinuum
@@ -15967,8 +16025,9 @@ modules:
           typeOnly: true
         - file: functions/src/continuum/granular.ts
           imports:
+            - isUniformHookeGranular
             - Granular
-          typeOnly: true
+          typeOnly: false
         - file: functions/src/continuum/fluid-boundary.ts
           imports:
             - prepareCoupling
@@ -18947,6 +19006,7 @@ modules:
             - DistributedInertia
             - DruckerPragerOptions
             - DruckerPragerResponse
+            - EffectiveGranularContact
             - Electrostatic
             - ElectrostaticElectrode
             - ElectrostaticElement
@@ -18984,6 +19044,12 @@ modules:
             - FrameNode
             - FrameOptions
             - Granular
+            - GranularBoundaryLoad
+            - GranularCohesionModel
+            - GranularContactModel
+            - GranularCouplingOptions
+            - GranularCouplingReport
+            - GranularMaterial
             - GranularOptions
             - HexaCurvature
             - HexaElement
@@ -19016,6 +19082,7 @@ modules:
             - QuadraticTetraElement
             - ReissnerReferenceFrame
             - ReissnerResponse
+            - ResolvedGranularMaterial
             - ResolvedPlasticMaterial
             - SectorialTaper
             - Shell
@@ -19280,6 +19347,7 @@ modules:
             - cosseratFiberSectionResponse
             - cosseratSectionResponse
             - coupleFluid
+            - coupleGranular
             - createAncfBeam
             - createAncfBrick
             - createAncfCable
@@ -19345,6 +19413,10 @@ modules:
             - getSoftClusterJointState
             - getSoftClusterProxy
             - getSoftClusterShapeMatching
+            - grainMaterial
+            - granularNormalForce
+            - granularResistanceTorque
+            - granularTimeStep
             - hexaCurvature
             - hexaFaceForces
             - hexaPoint
@@ -19357,8 +19429,10 @@ modules:
             - isSoftParticleDamaged
             - isSoftParticleOnSurface
             - isSoftVolumePreservationEnabled
+            - isUniformHookeGranular
             - loadContinuum
             - mooneyRivlin
+            - pairGranularMaterial
             - peridynamicResponse
             - peridynamicTimeStep
             - planarBeamResponse
@@ -19515,6 +19589,7 @@ modules:
             - stepCoupledAncfCable
             - stepCoupledAncfShell
             - stepCoupledFluid
+            - stepCoupledGranular
             - stepCoupledShell
             - stepFinitePlastic
             - stepFluid
@@ -36550,6 +36625,33 @@ modules:
             - Vec
           typeOnly: false
       exports: []
+    functions/tests/granular.test.ts:
+      externalDependencies:
+        - bun:test
+      nodeDependencies: []
+      internalDependencies:
+        - file: functions/src/index.ts
+          imports:
+            - addBody
+            - addCollider
+            - checksum
+            - coupleGranular
+            - createGranular
+            - createWorld
+            - getAngularVelocity
+            - getLinearVelocity
+            - getPosition
+            - granularTimeStep
+            - loadContinuum
+            - restore
+            - serializeContinuum
+            - setMassProperties
+            - snapshot
+            - stepCoupledGranular
+            - stepGranular
+            - Granular
+          typeOnly: false
+      exports: []
     functions/tests/green-fiber.test.ts:
       externalDependencies:
         - bun:test
@@ -47860,11 +47962,11 @@ modules:
       exports:
         - THEME_CSS
 statistics:
-  totalTypeScriptFiles: 1187
-  totalSourceFiles: 1187
+  totalTypeScriptFiles: 1188
+  totalSourceFiles: 1188
   totalModules: 5
-  totalLinesOfCode: 284065
-  totalExports: 4714
+  totalLinesOfCode: 285547
+  totalExports: 4735
   entryRoots: 2
   reachableFiles: 482
   dormantFiles: 6
@@ -47872,7 +47974,7 @@ statistics:
   testOnlyFiles: 0
   runtimeCircularDeps: 1950
   typeOnlyCircularDeps: 1024
-  totalTypeOnlyImports: 795
+  totalTypeOnlyImports: 794
   noImporterFileCount: 6
   unusedExportsCount: 15
   circularDepsTruncated: true
@@ -47881,12 +47983,12 @@ statistics:
   runtimeFilesInCycles: 45
   typeOnlyFilesInCycles: 281
   totalClasses: 33
-  totalInterfaces: 1025
-  totalFunctions: 2131
-  totalTypeGuards: 16
+  totalInterfaces: 1031
+  totalFunctions: 2139
+  totalTypeGuards: 17
   totalEnums: 0
   totalConstants: 159
-  totalReExports: 1218
+  totalReExports: 1223
 reachability:
   roots:
     - core/src/index.ts

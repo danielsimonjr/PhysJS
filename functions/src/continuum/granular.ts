@@ -181,8 +181,7 @@ function resolveMaterial(
         : contactModel === 'hertz'
           ? scalar('young', input.young)
           : 0;
-  const density =
-    input.density !== undefined ? scalar('density', input.density) : base?.density;
+  const density = input.density !== undefined ? scalar('density', input.density) : base?.density;
   return {
     stiffness,
     damping:
@@ -416,7 +415,9 @@ export function pairGranularMaterial(
     };
   }
   const stiffness =
-    a.stiffness > 0 && b.stiffness > 0 ? (2 * a.stiffness * b.stiffness) / (a.stiffness + b.stiffness) : 0;
+    a.stiffness > 0 && b.stiffness > 0
+      ? (2 * a.stiffness * b.stiffness) / (a.stiffness + b.stiffness)
+      : 0;
   const damping = 0.5 * (a.damping + b.damping);
   const invE =
     (a.young > 0 ? (1 - a.poisson * a.poisson) / a.young : 0) +
@@ -504,10 +505,7 @@ export function granularResistanceTorque(
     ty = 0,
     tz = 0;
   if (rollingFriction > 0 && rollMag > 0) {
-    const cap = Math.min(
-      rollingFriction * effectiveRadius * load,
-      rollMag / (dt * inverseInertia)
-    );
+    const cap = Math.min(rollingFriction * effectiveRadius * load, rollMag / (dt * inverseInertia));
     const factor = -cap / rollMag;
     tx += rollVec[0]! * factor;
     ty += rollVec[1]! * factor;
@@ -537,7 +535,8 @@ export function granularTimeStep(s: Granular): number {
     if (s.contactModel === 'hertz') {
       const rho = m / ((4 / 3) * Math.PI * r ** 3);
       const shear = mat.young / (2 * (1 + mat.poisson));
-      const rayleigh = (0.2 * Math.PI * r * Math.sqrt(rho / shear)) / (0.1631 * mat.poisson + 0.8766);
+      const rayleigh =
+        (0.2 * Math.PI * r * Math.sqrt(rho / shear)) / (0.1631 * mat.poisson + 0.8766);
       if (rayleigh < dt) dt = rayleigh;
     } else {
       const hooke = 0.1 * Math.PI * Math.sqrt(m / (2 * mat.stiffness));
@@ -609,9 +608,7 @@ function advance(s: Granular, dt: number): void {
     const wi = triple(w, i);
     const wj = pair ? triple(w, j) : undefined;
     const surfaceI = add(triple(v, i), cross(wi, leverI));
-    const relative = pair
-      ? sub(surfaceI, add(triple(v, j), cross(wj!, leverJ!)))
-      : surfaceI;
+    const relative = pair ? sub(surfaceI, add(triple(v, j), cross(wj!, leverJ!))) : surfaceI;
     const speed = dot(normal, relative);
 
     const effectiveRadius = pair ? (ri * rj) / (ri + rj) : ri;
@@ -629,8 +626,7 @@ function advance(s: Granular, dt: number): void {
     const slip = sub(relative, scale(normal, speed));
     const tangent = length(slip);
     // Coulomb cap with a one-step sticking impulse for small relative speeds.
-    const inverse =
-      1 / mi + (armI * armI) / Ii + (pair ? 1 / mj + (armJ * armJ) / Ij : 0);
+    const inverse = 1 / mi + (armI * armI) / Ii + (pair ? 1 / mj + (armJ * armJ) / Ij : 0);
     const drag =
       tangent === 0 || load <= 0
         ? 0

@@ -3,9 +3,9 @@
     "name": "physjs",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 1187,
+    "totalFiles": 1188,
     "totalModules": 5,
-    "totalExports": 4714
+    "totalExports": 4735
   },
   "modules": {
     "src": {
@@ -13080,6 +13080,7 @@
           {
             "file": "core/src/index.ts",
             "imports": [
+              "BodyHandle",
               "World",
               "InteractionGroups"
             ],
@@ -13124,6 +13125,7 @@
           {
             "file": "functions/src/dynamics/actions.ts",
             "imports": [
+              "applyAngularImpulse",
               "applyImpulse",
               "velocityAtPoint"
             ],
@@ -13152,6 +13154,20 @@
             "typeOnly": false
           },
           {
+            "file": "functions/src/world/storage.ts",
+            "imports": [
+              "readColumn"
+            ],
+            "typeOnly": false
+          },
+          {
+            "file": "functions/src/world/step.ts",
+            "imports": [
+              "step"
+            ],
+            "typeOnly": false
+          },
+          {
             "file": "functions/src/collision/vector.ts",
             "imports": [
               "cross",
@@ -13159,13 +13175,15 @@
               "dot",
               "scale",
               "add",
-              "neg"
+              "neg",
+              "length"
             ],
             "typeOnly": false
           },
           {
             "file": "functions/src/continuum/common.ts",
             "imports": [
+              "fields",
               "scalar"
             ],
             "typeOnly": false
@@ -13177,10 +13195,27 @@
               "Fluid"
             ],
             "typeOnly": false
+          },
+          {
+            "file": "functions/src/continuum/granular.ts",
+            "imports": [
+              "grainMaterial",
+              "granularNormalForce",
+              "granularResistanceTorque",
+              "pairGranularMaterial",
+              "stepGranular",
+              "Granular"
+            ],
+            "typeOnly": false
           }
         ],
         "exports": [
-          "coupleFluid"
+          "coupleFluid",
+          "GranularCouplingOptions",
+          "GranularBoundaryLoad",
+          "GranularCouplingReport",
+          "coupleGranular",
+          "stepCoupledGranular"
         ]
       },
       "functions/src/continuum/drucker-prager.ts": {
@@ -13766,9 +13801,20 @@
           }
         ],
         "exports": [
+          "GranularContactModel",
+          "GranularCohesionModel",
+          "GranularMaterial",
+          "ResolvedGranularMaterial",
           "GranularOptions",
           "Granular",
           "createGranular",
+          "grainMaterial",
+          "EffectiveGranularContact",
+          "pairGranularMaterial",
+          "granularNormalForce",
+          "granularResistanceTorque",
+          "granularTimeStep",
+          "isUniformHookeGranular",
           "stepGranular"
         ]
       },
@@ -14546,9 +14592,20 @@
           {
             "file": "functions/src/continuum/granular.ts",
             "imports": [
+              "EffectiveGranularContact",
               "Granular",
+              "GranularCohesionModel",
+              "GranularContactModel",
+              "GranularMaterial",
               "GranularOptions",
+              "ResolvedGranularMaterial",
               "createGranular",
+              "grainMaterial",
+              "granularNormalForce",
+              "granularResistanceTorque",
+              "granularTimeStep",
+              "isUniformHookeGranular",
+              "pairGranularMaterial",
               "stepGranular"
             ],
             "typeOnly": false
@@ -14853,7 +14910,12 @@
           {
             "file": "functions/src/continuum/coupling.ts",
             "imports": [
-              "coupleFluid"
+              "coupleFluid",
+              "coupleGranular",
+              "stepCoupledGranular",
+              "GranularCouplingOptions",
+              "GranularCouplingReport",
+              "GranularBoundaryLoad"
             ],
             "typeOnly": false
           },
@@ -15207,6 +15269,11 @@
           "FluidOptions",
           "FluidBounds",
           "coupleFluid",
+          "coupleGranular",
+          "stepCoupledGranular",
+          "GranularCouplingOptions",
+          "GranularCouplingReport",
+          "GranularBoundaryLoad",
           "Continuum",
           "ContinuumScenario",
           "createContinuum",
@@ -23232,9 +23299,10 @@
           {
             "file": "functions/src/continuum/granular.ts",
             "imports": [
+              "isUniformHookeGranular",
               "Granular"
             ],
-            "typeOnly": true
+            "typeOnly": false
           },
           {
             "file": "functions/src/continuum/fluid-boundary.ts",
@@ -27413,6 +27481,7 @@
               "DistributedInertia",
               "DruckerPragerOptions",
               "DruckerPragerResponse",
+              "EffectiveGranularContact",
               "Electrostatic",
               "ElectrostaticElectrode",
               "ElectrostaticElement",
@@ -27450,6 +27519,12 @@
               "FrameNode",
               "FrameOptions",
               "Granular",
+              "GranularBoundaryLoad",
+              "GranularCohesionModel",
+              "GranularContactModel",
+              "GranularCouplingOptions",
+              "GranularCouplingReport",
+              "GranularMaterial",
               "GranularOptions",
               "HexaCurvature",
               "HexaElement",
@@ -27482,6 +27557,7 @@
               "QuadraticTetraElement",
               "ReissnerReferenceFrame",
               "ReissnerResponse",
+              "ResolvedGranularMaterial",
               "ResolvedPlasticMaterial",
               "SectorialTaper",
               "Shell",
@@ -27746,6 +27822,7 @@
               "cosseratFiberSectionResponse",
               "cosseratSectionResponse",
               "coupleFluid",
+              "coupleGranular",
               "createAncfBeam",
               "createAncfBrick",
               "createAncfCable",
@@ -27811,6 +27888,10 @@
               "getSoftClusterJointState",
               "getSoftClusterProxy",
               "getSoftClusterShapeMatching",
+              "grainMaterial",
+              "granularNormalForce",
+              "granularResistanceTorque",
+              "granularTimeStep",
               "hexaCurvature",
               "hexaFaceForces",
               "hexaPoint",
@@ -27823,8 +27904,10 @@
               "isSoftParticleDamaged",
               "isSoftParticleOnSurface",
               "isSoftVolumePreservationEnabled",
+              "isUniformHookeGranular",
               "loadContinuum",
               "mooneyRivlin",
+              "pairGranularMaterial",
               "peridynamicResponse",
               "peridynamicTimeStep",
               "planarBeamResponse",
@@ -27981,6 +28064,7 @@
               "stepCoupledAncfCable",
               "stepCoupledAncfShell",
               "stepCoupledFluid",
+              "stepCoupledGranular",
               "stepCoupledShell",
               "stepFinitePlastic",
               "stepFluid",
@@ -51260,6 +51344,39 @@
         ],
         "exports": []
       },
+      "functions/tests/granular.test.ts": {
+        "externalDependencies": [
+          "bun:test"
+        ],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "functions/src/index.ts",
+            "imports": [
+              "addBody",
+              "addCollider",
+              "checksum",
+              "coupleGranular",
+              "createGranular",
+              "createWorld",
+              "getAngularVelocity",
+              "getLinearVelocity",
+              "getPosition",
+              "granularTimeStep",
+              "loadContinuum",
+              "restore",
+              "serializeContinuum",
+              "setMassProperties",
+              "snapshot",
+              "stepCoupledGranular",
+              "stepGranular",
+              "Granular"
+            ],
+            "typeOnly": false
+          }
+        ],
+        "exports": []
+      },
       "functions/tests/green-fiber.test.ts": {
         "externalDependencies": [
           "bun:test"
@@ -65564,11 +65681,11 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 1187,
-    "totalSourceFiles": 1187,
+    "totalTypeScriptFiles": 1188,
+    "totalSourceFiles": 1188,
     "totalModules": 5,
-    "totalLinesOfCode": 284065,
-    "totalExports": 4714,
+    "totalLinesOfCode": 285547,
+    "totalExports": 4735,
     "entryRoots": 2,
     "reachableFiles": 482,
     "dormantFiles": 6,
@@ -65576,7 +65693,7 @@
     "testOnlyFiles": 0,
     "runtimeCircularDeps": 1950,
     "typeOnlyCircularDeps": 1024,
-    "totalTypeOnlyImports": 795,
+    "totalTypeOnlyImports": 794,
     "noImporterFileCount": 6,
     "unusedExportsCount": 15,
     "circularDepsTruncated": true,
@@ -65585,12 +65702,12 @@
     "runtimeFilesInCycles": 45,
     "typeOnlyFilesInCycles": 281,
     "totalClasses": 33,
-    "totalInterfaces": 1025,
-    "totalFunctions": 2131,
-    "totalTypeGuards": 16,
+    "totalInterfaces": 1031,
+    "totalFunctions": 2139,
+    "totalTypeGuards": 17,
     "totalEnums": 0,
     "totalConstants": 159,
-    "totalReExports": 1218
+    "totalReExports": 1223
   },
   "reachability": {
     "roots": [

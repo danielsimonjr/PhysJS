@@ -192,7 +192,11 @@ function coupleGranularInternal(
   const count = x.length / 3;
   const groups = options?.groups;
 
-  const accumulateLoad = (body: BodyHandle, impulse: readonly number[], torqueImpulse: readonly number[]) => {
+  const accumulateLoad = (
+    body: BodyHandle,
+    impulse: readonly number[],
+    torqueImpulse: readonly number[]
+  ) => {
     if (!recordLoads || !dt) return;
     let entry = recordLoads.get(body);
     if (!entry) {
@@ -227,22 +231,18 @@ function coupleGranularInternal(
     const freeAlong = (dir: readonly number[]) =>
       !dynamic
         ? 0
-        : (lock
-            ? dir.reduce((sum, d, k) => sum + (lock.translation[k] ? 0 : d * d), 0)
-            : 1) * invMassBody;
+        : (lock ? dir.reduce((sum, d, k) => sum + (lock.translation[k] ? 0 : d * d), 0) : 1) *
+          invMassBody;
     const rotInvAlong = (axis: readonly number[]) =>
       dynamic ? dot(axis, worldInverseInertia(body.rotation, inverse, axis, lock?.rotation)) : 0;
 
     for (let i = 0; i < count; i++) {
       const r = radii[i]!;
       const mat = grainMaterial(granular, i);
-      const pad = r + (mode === 'penalty' && granular.cohesionModel !== 'none' ? mat.cohesionRange : 0);
+      const pad =
+        r + (mode === 'penalty' && granular.cohesionModel !== 'none' ? mat.cohesionRange : 0);
       const offset = 3 * i;
-      if (
-        box.min.some(
-          (lo, d) => x[offset + d]! < lo - pad || x[offset + d]! > box.max[d]! + pad
-        )
-      )
+      if (box.min.some((lo, d) => x[offset + d]! < lo - pad || x[offset + d]! > box.max[d]! + pad))
         continue;
 
       const center = Array.from(x.subarray(offset, offset + 3));
@@ -316,10 +316,7 @@ function coupleGranularInternal(
           const armGrainT = cross(leverGrain, tDir);
           const armBodyT = cross(leverBody, tDir);
           const effInvT =
-            1 / mi +
-            dot(armGrainT, armGrainT) / Ii +
-            freeAlong(tDir) +
-            rotInvAlong(armBodyT);
+            1 / mi + dot(armGrainT, armGrainT) / Ii + freeAlong(tDir) + rotInvAlong(armBodyT);
           const jMag = Math.min(mu * jn, slipMag / effInvT);
           jt = scale(tDir, -jMag);
         }
@@ -381,10 +378,7 @@ function coupleGranularInternal(
         const armGrainT = cross(leverGrain, tDir);
         const armBodyT = cross(leverBody, tDir);
         const effInvT =
-          1 / mi +
-          dot(armGrainT, armGrainT) / Ii +
-          freeAlong(tDir) +
-          rotInvAlong(armBodyT);
+          1 / mi + dot(armGrainT, armGrainT) / Ii + freeAlong(tDir) + rotInvAlong(armBodyT);
         const fMag = Math.min(mu * load, slipMag / (dt! * effInvT));
         ft = scale(tDir, -fMag);
       }

@@ -64,7 +64,8 @@ export function withMaterialMix(
   base: StepHooks | undefined,
   options: MaterialMixOptions = {}
 ): StepHooks {
-  requireRecord('materialMix options', options);
+  // Widened so the runtime guard does not erase the declared option types.
+  requireRecord('materialMix options', options as unknown);
   rejectUnknownKeys('materialMix options', options, mixOptionKeys);
   const { frictionCallback, restitutionCallback, tangentSpeeds } = options;
   if (frictionCallback !== undefined && typeof frictionCallback !== 'function')

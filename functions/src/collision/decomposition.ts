@@ -297,19 +297,20 @@ export function decomposeMesh(
     throw new RangeError('resolution must be an integer in [1, 512]');
   const frame = normalize(rows(vertices, 3), indices, 3);
   if (resolvedMode === 'vhacd') {
-    const checkUnit = (name: string, value: number) => {
+    const checkUnit = (name: string, value: unknown): number => {
       if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1)
         throw new RangeError(`${name} must be a finite number in [0, 1]`);
       return value;
     };
-    const checkStep = (name: string, value: number) => {
+    const checkStep = (name: string, value: unknown): number => {
       if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 16)
         throw new RangeError(`${name} must be an integer in [1, 16]`);
       return value;
     };
-    const resolvedFill: VhacdFillMode = fillMode ?? 'flood';
-    if (resolvedFill !== 'flood' && resolvedFill !== 'surface' && resolvedFill !== 'raycast')
+    const rawFill: unknown = fillMode ?? 'flood';
+    if (rawFill !== 'flood' && rawFill !== 'surface' && rawFill !== 'raycast')
       throw new RangeError('fillMode must be "flood", "surface", or "raycast"');
+    const resolvedFill: VhacdFillMode = rawFill;
     if (
       maxVerticesPerHull !== undefined &&
       (typeof maxVerticesPerHull !== 'number' ||

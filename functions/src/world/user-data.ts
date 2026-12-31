@@ -208,7 +208,9 @@ function decodeSnapshotValue(value: unknown): unknown {
   return out;
 }
 
-function filterMap<H extends number>(map: Map<H, unknown> | undefined): Map<H, unknown> | undefined {
+function filterMap<H extends number>(
+  map: Map<H, unknown> | undefined
+): Map<H, unknown> | undefined {
   if (!map?.size) return undefined;
   let out: Map<H, unknown> | undefined;
   const entries = [...map.entries()].sort((a, b) => a[0] - b[0]);

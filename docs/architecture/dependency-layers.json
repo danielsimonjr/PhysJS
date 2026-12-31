@@ -37306,6 +37306,7 @@
         ],
         "exports": [
           "rollingLength",
+          "contactLoad",
           "pointResistance",
           "rollingBlock",
           "seedResistance",
@@ -37318,6 +37319,7 @@
         ],
         "functions": [
           "rollingLength",
+          "contactLoad",
           "pointResistance",
           "rollingBlock",
           "seedResistance",
@@ -37434,6 +37436,53 @@
           "updateSleep",
           "isSleeping",
           "wakeBody"
+        ]
+      },
+      "functions/src/dynamics/smc.ts": {
+        "description": "Per-collider Chrono Smooth Contact (SMC) material laws:",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../collision/vector",
+            "imports": [
+              "add",
+              "dot",
+              "length",
+              "scale",
+              "sub",
+              "Vec"
+            ]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "ColliderRecord",
+              "ShapeDescriptor",
+              "World"
+            ]
+          }
+        ],
+        "exports": [
+          "shapeCurvatureRadius",
+          "resolveSmcPair",
+          "evaluateSmc",
+          "projectShear",
+          "updateShearHistory"
+        ],
+        "interfaces": [
+          "SmcPairParams",
+          "SmcPointEvaluation"
+        ],
+        "functions": [
+          "shapeCurvatureRadius",
+          "resolveSmcPair",
+          "evaluateSmc",
+          "projectShear",
+          "updateShearHistory"
         ]
       },
       "functions/src/dynamics/solver.ts": {
@@ -37566,7 +37615,18 @@
               "sweepResistance",
               "cacheResistance",
               "totalResistance",
+              "contactLoad",
               "RollingBlock"
+            ]
+          },
+          {
+            "file": "./smc",
+            "imports": [
+              "evaluateSmc",
+              "projectShear",
+              "resolveSmcPair",
+              "updateShearHistory",
+              "SmcTangentialModel"
             ]
           },
           {
@@ -46990,6 +47050,7 @@
         "functions/src/dynamics/rolling.ts",
         "functions/src/dynamics/sample.ts",
         "functions/src/dynamics/sleep.ts",
+        "functions/src/dynamics/smc.ts",
         "functions/src/dynamics/solver.ts",
         "functions/src/dynamics/web-block.ts"
       ]

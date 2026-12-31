@@ -18276,7 +18276,9 @@
           {
             "file": "./pose",
             "imports": [
+              "bodyPose",
               "colliderPose",
+              "composeColliderPose",
               "directionToLocal",
               "directionToWorld",
               "makePose"
@@ -18435,6 +18437,7 @@
           "visitRayHits",
           "overlap",
           "visitOverlaps",
+          "overlapBody",
           "characterContacts",
           "characterContactPatches",
           "collideMover",
@@ -18461,6 +18464,7 @@
           "RayCastHit",
           "CastVisit",
           "OverlapVisit",
+          "BodyOverlapOptions",
           "MoverOptions",
           "MoverPlane",
           "PointProjection",
@@ -18476,6 +18480,7 @@
           "visitRayHits",
           "overlap",
           "visitOverlaps",
+          "overlapBody",
           "characterContacts",
           "characterContactPatches",
           "collideMover",
@@ -18576,6 +18581,8 @@
           {
             "file": "./pose",
             "imports": [
+              "bodyPose",
+              "composeColliderPose",
               "makePose"
             ]
           },
@@ -18636,6 +18643,13 @@
               "NumericInput",
               "ShapeDescriptor",
               "World"
+            ]
+          },
+          {
+            "package": "@danielsimonjr/physjs-core",
+            "directory": "core",
+            "imports": [
+              "PLANAR_VIEWS"
             ]
           }
         ],
@@ -44434,18 +44448,21 @@
           "getBodyContacts",
           "getColliderContacts",
           "getSensorOverlaps",
+          "getBodySensorOverlaps",
           "querySensorOverlaps"
         ],
         "interfaces": [
           "BodyMoveEvent",
           "RigidStepReport",
-          "ActiveContact"
+          "ActiveContact",
+          "BodySensorOverlap"
         ],
         "functions": [
           "stepWithReports",
           "getBodyContacts",
           "getColliderContacts",
           "getSensorOverlaps",
+          "getBodySensorOverlaps",
           "querySensorOverlaps"
         ]
       },

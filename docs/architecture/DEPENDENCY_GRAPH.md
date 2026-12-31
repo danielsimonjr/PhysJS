@@ -4757,7 +4757,7 @@ The codebase is organized into the following modules:
 | `./half-space` | `halfSpaceBounds, isHalfSpace, planeAt, sharedSpace, touchesPlane` | Import |
 | `./shape-kernels` | `kernelOf` | Import |
 | `./narrowphase` | `proximity, manifoldPoints` | Import |
-| `./pose` | `colliderPose, directionToLocal, directionToWorld, makePose` | Import |
+| `./pose` | `bodyPose, colliderPose, composeColliderPose, directionToLocal, directionToWorld, makePose` | Import |
 | `./proxy` | `pointProxy, shapeProxy, Proxy` | Import |
 | `../world/colliders` | `copyShape, requireWorldShape` | Import |
 | `./shapes` | `validateShape` | Import |
@@ -4779,15 +4779,16 @@ The codebase is organized into the following modules:
 - Interfaces:
 
   ```text
-  RayOptions, SceneRayHit, RayCastHit, CastVisit, OverlapVisit, MoverOptions, MoverPlane,
-  PointProjection, ProjectionOptions, FeatureProjection, ShapeHit, ShapeCastHit, CastOptions
+  RayOptions, SceneRayHit, RayCastHit, CastVisit, OverlapVisit, BodyOverlapOptions, MoverOptions,
+  MoverPlane, PointProjection, ProjectionOptions, FeatureProjection, ShapeHit, ShapeCastHit,
+  CastOptions
   ```
 
 - Types: `OverlapVisitor`
 - Functions:
 
   ```text
-  raycast, raycastAll, visitRayHits, overlap, visitOverlaps, characterContacts,
+  raycast, raycastAll, visitRayHits, overlap, visitOverlaps, overlapBody, characterContacts,
   characterContactPatches, collideMover, pointQuery, visitPointHits, queryAabb, visitAabb,
   projectPointAndGetFeature, projectPoint, shapeCast, shapeCastAll, visitShapeHits
   ```
@@ -4822,6 +4823,7 @@ The codebase is organized into the following modules:
 | Package | Import |
 |---------|--------|
 | `@danielsimonjr/physjs-core` | `BODY_FIELDS, COLLISION_DEFAULTS, Aabb, ColliderHandle, ColliderRecord, NumericInput, ShapeDescriptor, World` |
+| `@danielsimonjr/physjs-core` | `PLANAR_VIEWS` |
 
 **Internal Dependencies:**
 | File | Imports | Type |
@@ -4830,7 +4832,7 @@ The codebase is organized into the following modules:
 | `../world/colliders` | `copyShape, requireWorldShape` | Import |
 | `../world/planar` | `readWorldRotation, readWorldVector` | Import |
 | `./broadphase` | `aabbOverlap, colliderAabb, poseAabb` | Import |
-| `./pose` | `makePose` | Import |
+| `./pose` | `bodyPose, composeColliderPose, makePose` | Import |
 | `./rigid-sweep` | `castMotion` | Import |
 | `./half-space` | `halfSpaceBounds, isHalfSpace` | Import |
 | `./shape-kernels` | `kernelOf` | Import |
@@ -11998,8 +12000,8 @@ The codebase is organized into the following modules:
 | `./step` | `step` | Import |
 
 **Exports:**
-- Interfaces: `BodyMoveEvent`, `RigidStepReport`, `ActiveContact`
-- Functions: `stepWithReports`, `getBodyContacts`, `getColliderContacts`, `getSensorOverlaps`, `querySensorOverlaps`
+- Interfaces: `BodyMoveEvent`, `RigidStepReport`, `ActiveContact`, `BodySensorOverlap`
+- Functions: `stepWithReports`, `getBodyContacts`, `getColliderContacts`, `getSensorOverlaps`, `getBodySensorOverlaps`, `querySensorOverlaps`
 
 ---
 
@@ -12561,14 +12563,14 @@ graph TD
 
 | Category | Count |
 |----------|-------|
-| Total Source Files | 1178 |
+| Total Source Files | 1184 |
 | Subsystems | 13 |
-| Total Lines of Code | 282047 |
-| Total Exports | 4695 |
+| Total Lines of Code | 283363 |
+| Total Exports | 4705 |
 | Total Re-exports | 1213 |
 | Total Classes | 33 |
-| Total Interfaces | 1022 |
-| Total Functions | 2121 |
+| Total Interfaces | 1024 |
+| Total Functions | 2128 |
 | Total Type Guards | 16 |
 | Total Enums | 0 |
 | Type-only Imports | 795 |

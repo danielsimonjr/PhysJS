@@ -24,7 +24,14 @@ import { colliderProxy } from './contacts';
 import { halfSpaceBounds, isHalfSpace, planeAt, sharedSpace, touchesPlane } from './half-space';
 import { kernelOf } from './shape-kernels';
 import { proximity, manifoldPoints } from './narrowphase';
-import { colliderPose, directionToLocal, directionToWorld, makePose } from './pose';
+import {
+  bodyPose,
+  colliderPose,
+  composeColliderPose,
+  directionToLocal,
+  directionToWorld,
+  makePose,
+} from './pose';
 import { pointProxy, shapeProxy, type Proxy } from './proxy';
 import { copyShape, requireWorldShape } from '../world/colliders';
 import { validateShape } from './shapes';
@@ -328,6 +335,55 @@ export function visitOverlaps(
 ): OverlapVisit {
   const { probe, box } = placedShape(world, shape, position, rotation);
   return visit(touching(world, probe, box, filter), visitor);
+}
+
+/** Optional hypothetical body transform and filter for `overlapBody`. */
+export interface BodyOverlapOptions extends QueryFilter {
+  /** Hypothetical world position to test the body at (defaults to the body's current position). */
+  readonly position?: NumericInput;
+  /** Hypothetical world orientation to test the body at (defaults to the body's current rotation). */
+  readonly rotation?: NumericInput;
+}
+
+/**
+ * Colliders overlapping any enabled collider attached to `body`, tested at its
+ * current pose or an optional hypothetical `position` / `rotation`, in handle
+ * order. Never mutates or wakes `body` and always excludes `body`'s own shapes.
+ */
+export function overlapBody(
+  world: World,
+  body: BodyHandle,
+  options: BodyOverlapOptions = {}
+): ColliderHandle[] {
+  const current = bodyPose(world, body);
+  const parent =
+    options.position === undefined && options.rotation === undefined
+      ? current
+      : makePose(
+          options.position === undefined
+            ? current.position
+            : readWorldVector(world, 'position', options.position),
+          options.rotation === undefined
+            ? current.rotation
+            : readWorldRotation(world, 'rotation', options.rotation)
+        );
+  const userPredicate = options.predicate;
+  const filter: QueryFilter = {
+    ...options,
+    predicate: (handle, record) =>
+      record.body !== body && (userPredicate === undefined || userPredicate(handle, record)),
+  };
+  const hits = new Set<ColliderHandle>();
+  for (const [, collider] of world.colliders.byHandle) {
+    if (collider.body !== body || collider.enabled === false) continue;
+    const pose = composeColliderPose(parent, collider);
+    const box = isHalfSpace(collider.shape)
+      ? halfSpaceBounds(collider.shape, pose, 0)
+      : poseAabb(pose, kernelOf(collider.shape).halfExtents(collider.shape), 0);
+    const probe = shapeProxy(collider.shape, pose);
+    for (const [handle] of touching(world, probe, box, filter)) hits.add(handle);
+  }
+  return Array.from(hits).sort((a, b) => a - b);
 }
 
 /** Initial orientation and query settings for a moving shape. */

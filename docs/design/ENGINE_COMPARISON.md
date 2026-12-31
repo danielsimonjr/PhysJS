@@ -592,7 +592,7 @@ Use `bun install --frozen-lockfile`, `bun run build`, `bun run typecheck`, `bun 
 | Impact response | [Reference settings and results](REFERENCE_IMPACT.md) | [External captures](../../functions/tests/fixtures/head-on.json), [comparison](../../functions/tests/reference-impact.test.ts) |
 | Friction and spin during impact | [Contact laws](REFERENCE_IMPACT.md#oblique-impact-with-sticking-and-sliding) | [Oblique captures](../../functions/tests/fixtures/oblique.json), [comparison](../../functions/tests/reference-oblique.test.ts) |
 | Rigid body movement and pair inspection | [Notifications and sensor timing](COLLIDERS.md#body-motion-and-pair-inspection) | [Native movement traces](../../functions/tests/fixtures/box-body-moves.json), [event and visitor checks](../../functions/tests/observations.test.ts), [parallel reports](../../functions/tests/parallel.test.ts) |
-| Mover collision planes | [Query, projection and clipping](MOTION.md#mover-collision-planes) | [Native solver and scene samples](../../functions/tests/fixtures/mover.json), [push limits, sweeps and velocity flags](../../functions/tests/mover-planes.test.ts) |
+| Mover collision planes | [Query, cast, projection and clipping](MOTION.md#mover-collision-planes) | [Native solver and scene samples](../../functions/tests/fixtures/mover.json), [push limits, sweeps and velocity flags](../../functions/tests/mover-planes.test.ts), [mover casts](../../functions/tests/cast-mover.test.ts) |
 | Impacts and contact forces | [Event comparisons](COLLIDERS.md#impact-comparisons) | [Rapier forces, Box speeds and multipoint patches](../../functions/tests/reference-events.test.ts) |
 | Angular axis locks and contact between mechanisms | [Body controls](MOTION.md), [coupling](MULTIBODY.md#contacts-between-mechanisms) | [Locked impulses](../../functions/tests/angular-locks.test.ts), [two-mechanism impact](../../functions/tests/multibody-scenes.test.ts) |
 | Incremental broadphase and rounded solids | [Tree and timings](QUERY_INDEX.md#dynamic-broadphase), [shapes](COLLIDERS.md) | [Tree queries and sweeps](../../functions/tests/dynamic-tree.test.ts), [mass, rays and rounded contact](../../functions/tests/rounded.test.ts) |
@@ -739,7 +739,7 @@ Use `bun install --frozen-lockfile`, `bun run build`, `bun run typecheck`, `bun 
 | Pose transport and graphics | [Native WebRTC and WebGL2 readback](SCIENTIFIC_ENGINE.md#native-pose-transfer-check) | [Buffer, channel and sequence checks](../../functions/tests/poses.test.ts) |
 | UPT and Physlib | [Lean elaboration](TENSOR.md#independent-lean-check), [rotation and numerical checks](TENSOR.md#spin-and-orbital-motion) | [Mechanics and conditional theorem generation](../../functions/tests/tensor.test.ts) |
 | WebGPU particle simulation | [Numerical precision and limits](WEBGPU_PARTICLES.md) | [Device comparison](../../examples/webgpu-particles.mjs), [host tests](../../functions/tests/webgpu.test.ts) |
-| Runtime world solver settings | [Body controls](MOTION.md#body-controls) | [Live solver options and broadphase reset](../../functions/tests/world-solver-options.test.ts) |
+| Live island sleep and touching wakes | [Body controls](MOTION.md#body-controls) | [Island sleep and wakeTouching](../../functions/tests/island-sleep.test.ts) |
 | Diagnostics and deterministic restart | [Replay](DIAGNOSTICS.md) | [Playback](../../functions/tests/diagnostics.test.ts), [backend checks](../../functions/tests/wasm.test.ts) |
 
 ## Further validation

@@ -1,0 +1,47 @@
+{
+  "usage": "seekFrame(world, recording, index)",
+  "definition": "`seekFrame(world, recording, index)` restores `world` to the retained snapshot at original frame `index` via `restore` and returns that `RecordedFrame`.",
+  "details": [
+    "`index` is the original monotonic frame index assigned when the frame was recorded (not necessarily the array offset in `recording.frames` once earlier frames have been evicted).",
+    "If `index` is not a safe integer or falls outside the currently retained range (`[frames[0].index, frames.at(-1).index]`), `RangeError: frame outside retained history` is thrown without modifying `world`.",
+    "Restoration mutates `world` in place via `restore(world, frame.state)`, restoring exact body poses, velocities, handles, solver caches, events, and clock counters (`time`, `steps`). Only use trusted recordings."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, checksum, createRecording, createWorld, getPosition, recordStep, seekFrame } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Step a falling body 3 times, then rewind to frame `0` and verify the exact initial position and world checksum are restored.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, position: [0, 5] });\nconst h0 = checksum(world);\nconst rec = createRecording(world);\nrecordStep(world, rec, 0.1);\nrecordStep(world, rec, 0.1);\nrecordStep(world, rec, 0.1);\nconst y3 = getPosition(world, body)[1];\nconst f0 = seekFrame(world, rec, 0);\nconst y0 = getPosition(world, body)[1];\nassert.ok(y3 < 5);\nassert.equal(f0.index, 0);\nassert.equal(y0, 5);\nassert.equal(world.steps, 0);\nassert.equal(checksum(world), h0);\nconsole.log(f0.index, y0, checksum(world) === h0);",
+      "executed": true,
+      "output": "0 5 true"
+    },
+    {
+      "section": "Scope",
+      "description": "After ring-buffer eviction (`capacity = 2`), seeking still addresses retained frames by their original index (`2`, `3`).",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst rec = createRecording(world, 2);\nrecordStep(world, rec, 0.01);\nrecordStep(world, rec, 0.01);\nrecordStep(world, rec, 0.01);\nconst f2 = seekFrame(world, rec, 2);\nassert.equal(f2.index, 2);\nassert.equal(world.steps, 2);\nassert.ok(Math.abs(world.time - 0.02) < 1e-12);\nconsole.log(f2.index, world.steps, world.time);",
+      "executed": true,
+      "output": "2 2 0.02"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Seeking back and forth between retained frames is deterministic and reproduces identical checksums.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\naddBody(world, { type: 'dynamic', mass: 1, position: [0, 2] });\nconst rec = createRecording(world);\nrecordStep(world, rec, 0.05);\nconst h1 = checksum(world);\nrecordStep(world, rec, 0.05);\nseekFrame(world, rec, 0);\nseekFrame(world, rec, 1);\nassert.equal(checksum(world), h1);\nassert.equal(world.steps, 1);\nconsole.log(world.steps, checksum(world) === h1);",
+      "executed": true,
+      "output": "1 true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Requesting an evicted, future, or non-integer frame index throws `RangeError: frame outside retained history`.",
+      "input": "const world = createWorld({ dims: 2 });\nconst rec = createRecording(world, 2);\nrecordStep(world, rec, 0.01);\nrecordStep(world, rec, 0.01);\nconst errOf = (idx) => { try { seekFrame(world, rec, idx); return 'ok'; } catch (e) { return e.name + ': ' + e.message; } };\nconst e1 = errOf(0);\nconst e2 = errOf(9);\nconst e3 = errOf(1.5);\nassert.equal(e1, 'RangeError: frame outside retained history');\nassert.equal(e2, 'RangeError: frame outside retained history');\nassert.equal(e3, 'RangeError: frame outside retained history');\nconsole.log(e1);",
+      "executed": true,
+      "output": "RangeError: frame outside retained history"
+    }
+  ],
+  "seeAlsoText": "See [`seekTime`](seekTime.md) to seek by simulation time, [`replay`](replay.md) to iterate across a range of frames, [`createRecording`](createRecording.md), and [`restore`](restore.md).",
+  "seeAlso": [
+    "seekTime",
+    "replay",
+    "createRecording",
+    "restore"
+  ]
+}

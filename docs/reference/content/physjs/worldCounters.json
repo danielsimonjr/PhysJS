@@ -1,0 +1,47 @@
+{
+  "usage": "worldCounters(world)",
+  "definition": "`worldCounters(world)` returns a read-only `WorldCounters` snapshot summarizing storage, body/collider/joint topology, island counts, previous-step contact and cache counts, and BVH tree heights without running collision detection or mutating `world`.",
+  "details": [
+    "Reports clock and body counts: `time` (s), `steps`, `bodies` (live bodies), `bodyCapacity`, `static`, `kinematic`, `dynamic`, `awake` (enabled dynamic bodies with `asleep === 0`), `sleeping` (all live bodies with `asleep !== 0`), `disabled` (all live disabled bodies), and `islands` (connected components of enabled dynamic bodies linked by non-sensor touching pairs and enabled non-`'filter'` joints).",
+    "Reports geometry and constraint counts: `colliders`, `enabled` (active colliders whose collider and owning body are both enabled), `sensors`, `chains`, `heightfields`, `voxelGrids`, and `joints`.",
+    "Reports previous-step solver and diagnostics state: `touchingPairs` (solid pairs in `world.solver.touching`), `sensorPairs` (`sensor:` entries in `world.solver.touching`), `cachedPoints` (sum of warm-start cached rows across `world.solver.cache`), `queuedEvents` (`world.events.length`), `broadphaseTreeHeight`, and `queryTreeHeight`.",
+    "Pure read-only inspection: it does not run broadphase or narrowphase detection, so `touchingPairs`, `sensorPairs`, and `cachedPoints` reflect the last completed `step`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, addJoint, createWorld, setBodyEnabled, step, worldCounters } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect body, collider, and joint counters on a small 2-D world before and after stepping.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst ground = addBody(world, { type: 'static', position: [0, 0] });\naddCollider(world, ground, { shape: { type: 'rectangle', halfExtents: [5, 0.5] }, density: 1 });\nconst box = addBody(world, { type: 'dynamic', mass: 1, position: [0, 0.9] });\naddCollider(world, box, { shape: { type: 'rectangle', halfExtents: [0.5, 0.5] }, density: 1 });\nconst before = worldCounters(world);\nstep(world, 0.02);\nconst after = worldCounters(world);\nassert.equal(before.bodies, 2);\nassert.equal(before.static, 1);\nassert.equal(before.dynamic, 1);\nassert.equal(before.colliders, 2);\nassert.equal(before.touchingPairs, 0);\nassert.equal(after.steps, 1);\nassert.equal(after.touchingPairs, 1);\nassert.equal(after.cachedPoints, 2);\nconsole.log(before.bodies, after.steps, after.touchingPairs, after.cachedPoints);",
+      "executed": true,
+      "output": "2 1 1 2"
+    },
+    {
+      "section": "Scope",
+      "description": "Track `islands`, `disabled`, `sensors`, and `joints`: joining two enabled dynamic bodies merges them into one island while disabling a body excludes it from `awake` and `islands`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1, position: [0, 0] });\nconst b = addBody(world, { type: 'dynamic', mass: 1, position: [2, 0] });\nconst c = addBody(world, { type: 'dynamic', mass: 1, position: [5, 0] });\naddCollider(world, a, { shape: { type: 'circle', radius: 0.5 }, density: 1, sensor: true });\naddJoint(world, { type: 'distance', bodyA: a, bodyB: b, anchorA: [0, 0], anchorB: [2, 0], restLength: 2 });\nsetBodyEnabled(world, c, false);\nconst counts = worldCounters(world);\nassert.equal(counts.dynamic, 3);\nassert.equal(counts.disabled, 1);\nassert.equal(counts.awake, 2);\nassert.equal(counts.islands, 1);\nassert.equal(counts.sensors, 1);\nassert.equal(counts.joints, 1);\nconsole.log(counts.dynamic, counts.disabled, counts.awake, counts.islands, counts.sensors);",
+      "executed": true,
+      "output": "3 1 2 1 1"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`filter` joints do not merge dynamic islands, and `worldCounters` returns an empty zeroed topology on a fresh world.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst empty = worldCounters(world);\nconst a = addBody(world, { type: 'dynamic', mass: 1, position: [0, 0, 0] });\nconst b = addBody(world, { type: 'dynamic', mass: 1, position: [3, 0, 0] });\naddJoint(world, { type: 'filter', bodyA: a, bodyB: b, anchorA: [0, 0, 0], anchorB: [3, 0, 0] });\nconst withFilter = worldCounters(world);\nassert.equal(empty.bodies, 0);\nassert.equal(empty.islands, 0);\nassert.equal(withFilter.joints, 1);\nassert.equal(withFilter.islands, 2);\nconsole.log(empty.bodies, withFilter.joints, withFilter.islands);",
+      "executed": true,
+      "output": "0 1 2"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`worldCounters` does not run collision detection: overlapping bodies added without calling `step` still report `touchingPairs === 0` and `sensorPairs === 0`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'dynamic', mass: 1, position: [0, 0] });\nconst b = addBody(world, { type: 'static', position: [0, 0] });\naddCollider(world, a, { shape: { type: 'circle', radius: 1 }, density: 1 });\naddCollider(world, b, { shape: { type: 'circle', radius: 1 }, density: 1, sensor: true });\nconst pre = worldCounters(world);\nstep(world, 0.01);\nconst post = worldCounters(world);\nassert.equal(pre.touchingPairs, 0);\nassert.equal(pre.sensorPairs, 0);\nassert.equal(post.sensorPairs, 1);\nconsole.log(pre.sensorPairs, post.sensorPairs);",
+      "executed": true,
+      "output": "0 1"
+    }
+  ],
+  "seeAlsoText": "See [`debugDraw`](debugDraw.md) and [`debugRender`](debugRender.md) for visual scene diagnostics, and [`step`](step.md).",
+  "seeAlso": [
+    "debugDraw",
+    "debugRender",
+    "step"
+  ]
+}

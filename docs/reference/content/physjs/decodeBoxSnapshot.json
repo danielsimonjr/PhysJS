@@ -1,0 +1,50 @@
+{
+  "usage": "decodeBoxSnapshot(source, options?)",
+  "definition": "`decodeBoxSnapshot(source, options?)` imports the initial 64-bit native image and geometry registry of a trusted B2RC 3.13 or B3RC 2.2 recording into a fresh PhysJS world and returns all decoded native bindings for `replayBoxCommands`.",
+  "details": [
+    "`source` is a `Uint8Array` (including a Node `Buffer` or `subarray` view) or an `ArrayBuffer`. Header checks match `inspectBoxRecording`; in addition, the snapshot must carry the 64-bit pointer marker (`data[17] === 8` in 2-D, `data[8] === 8` in 3-D) with `snapshotBytes >= 16` (`RangeError: expected a 64-bit Box snapshot`), and the command stream must start with a StateHash record (opcode `0xf1`, 12-byte payload; `RangeError: missing initial Box state hash`) carrying a nonzero one-based native world slot (`RangeError: invalid native world ID`).",
+    "All replay options (`cornerPolicy`, `weldSolver`, `constraintOrder`, `contactSubscriptions`, `contactCallbacks`, `contactRecycling`, `sensorTiming`, `sensorCallbacks`, `sensorMissReplay`, `sweepOrder`, `sweepCallbacks`, `toiRefinement`, `sleepOrder`, `motionLockTiming`, `wheelReplay`, `distanceReplay`, `reportJointReactions`, `reportHitEvents`, `reportContactEvents`) are validated before restoring the image. `pairDiscovery` is not validated here; `replayBoxCommands` rejects an invalid value. `integrator` is checked up front only for ordered replay, which requires semi-implicit Euler. Errors thrown during image restoration are wrapped as `RangeError: Box snapshot: <message>` with `cause`.",
+    "The returned `world` has `world.dims` matching the recording (`2` or `3`), starts at `world.time === 0` and `world.steps === 0` (the native step counter is recorded in `config.stepIndex` as a `bigint`), and carries the recorded gravity (m/s²) and solver settings.",
+    "The returned object carries the native bindings and settings (`bodies`, `shapes`, `shapeParts`, `chains`, `joints`, `jointState`, `bodyFrames`, `pendingMass`, `inactiveGravityScales`, `pendingWorldInertia`, `shapeFilters`, `surfaces`, `subscriptions`, `explosionScales`, `fastRotation`, `safetyFactors`, `continuous`, `hitSpeedThreshold`, `config`) plus mode-dependent checkpoints (`contactState`, `sweepState`, `sensorState`, `shapeSlots`, `proxyState`) and echoes of enabled options.",
+    "The returned object can be passed directly as `options` to `replayBoxCommands(source, initial.world, initial)`; `decodeBoxSnapshot` never advances `initial.world`, and `replayBoxCommands` clones it so `initial.world` remains untouched. Only decode trusted recordings."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { readFileSync } from 'node:fs';\nimport { checksum, decodeBoxSnapshot, getBodyType, getCollider, getLinearVelocity, inspectBoxRecording, isSleeping, replayBoxCommands, replayBoxRecording } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Decode a populated B2RC recording into a fresh 2-D world at `time = 0`, `steps = 0` and inspect its restored bodies, collider material, and `config`.",
+      "input": "const data = readFileSync('functions/tests/fixtures/populated.b2rec');\nconst initial = decodeBoxSnapshot(data);\nconst sensor = initial.bodies.get(25769869313n);\nconst asleep = initial.bodies.get(21474902017n);\nconst ball = getCollider(initial.world, initial.shapes.get(12884967426n));\nassert.equal(initial.world.dims, 2);\nassert.equal(initial.world.steps, 0);\nassert.equal(initial.world.time, 0);\nassert.equal(initial.bodies.size, 6);\nassert.equal(initial.shapes.size, 7);\nassert.equal(initial.config.stepIndex, 1n);\nassert.deepEqual(initial.config.gravity, [0, -3]);\nassert.equal(getBodyType(initial.world, sensor), 'kinematic-velocity');\nassert.ok(Math.abs(getLinearVelocity(initial.world, sensor)[1] - 0.5) < 1e-12);\nassert.equal(isSleeping(initial.world, asleep), true);\nassert.equal(ball.density, 2);\nassert.equal(ball.friction, 0.375);\nassert.equal(ball.restitution, 0.5);\nconsole.log(initial.bodies.size, initial.shapes.size, initial.config.stepIndex.toString(), ball.friction);",
+      "executed": true,
+      "output": "6 7 1 0.375"
+    },
+    {
+      "section": "Scope",
+      "description": "Decode from a `subarray` window and request ordered creation-time admission checkpoints (`contactState.filterFrame === 0`).",
+      "input": "const data = readFileSync('functions/tests/fixtures/admission-0.b2rec');\nconst padded = new Uint8Array(data.length + 20);\npadded.set(data, 11);\nconst ordered = decodeBoxSnapshot(padded.subarray(11, -9), {\n  constraintOrder: 'box',\n  contactSubscriptions: 'creation',\n  contactCallbacks: 'box',\n  reportContactEvents: true,\n});\nassert.equal(ordered.constraintOrder, 'box');\nassert.equal(ordered.contactSubscriptions, 'creation');\nassert.equal(ordered.contactCallbacks, 'box');\nassert.equal(ordered.reportContactEvents, true);\nassert.equal(ordered.contactState.filterFrame, 0);\nconsole.log(ordered.constraintOrder, ordered.contactCallbacks, ordered.contactState.filterFrame);",
+      "executed": true,
+      "output": "box box 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Passing the decoded object to `replayBoxCommands` leaves `initial.world` untouched and matches `replayBoxRecording` bit-for-bit.",
+      "input": "const data = readFileSync('functions/tests/fixtures/populated.b2rec');\nconst initial = decodeBoxSnapshot(data);\nconst startHash = checksum(initial.world);\nconst staged = replayBoxCommands(data, initial.world, initial);\nconst direct = replayBoxRecording(data);\nassert.equal(checksum(initial.world), startHash);\nassert.equal(initial.world.steps, 0);\nassert.equal(staged.history.frames.length, 6);\nassert.equal(checksum(staged.world), checksum(direct.world));\nconsole.log(initial.world.steps, staged.history.frames.length, checksum(staged.world) === checksum(direct.world));",
+      "executed": true,
+      "output": "0 6 true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Invalid options, non-64-bit snapshots, and missing initial state hashes throw `RangeError` before any body imports.",
+      "input": "const data = readFileSync('functions/tests/fixtures/capture.b2rec');\nconst errOf = (fn) => { try { fn(); return 'ok'; } catch (e) { return e.name + ': ' + e.message; } };\nconst bit32 = new Uint8Array(data); bit32[17] = 4;\nconst noHash = data.subarray(0, 32 + inspectBoxRecording(data).snapshotBytes);\nconst errs = [\n  errOf(() => decodeBoxSnapshot(data, { constraintOrder: 'box', integrator: 'angular-momentum' })),\n  errOf(() => decodeBoxSnapshot(data, { contactCallbacks: 'box' })),\n  errOf(() => decodeBoxSnapshot(bit32)),\n  errOf(() => decodeBoxSnapshot(noHash)),\n];\nassert.deepEqual(errs, [\n  'RangeError: Box rotation integration requires semi-implicit Euler',\n  'RangeError: Box contact callbacks require ordered constraints and creation-time subscriptions',\n  'RangeError: expected a 64-bit Box snapshot',\n  'RangeError: missing initial Box state hash',\n]);\nconsole.log(errs.length);",
+      "executed": true,
+      "output": "4"
+    }
+  ],
+  "seeAlsoText": "See [`inspectBoxRecording`](inspectBoxRecording.md) for framing inspection without decoding, [`replayBoxCommands`](replayBoxCommands.md) to execute the command stream over the decoded world, [`replayBoxRecording`](replayBoxRecording.md) for the combined one-call pipeline, [`BoxReplayOptions`](BoxReplayOptions.md), and [`checksum`](checksum.md).",
+  "seeAlso": [
+    "inspectBoxRecording",
+    "replayBoxCommands",
+    "replayBoxRecording",
+    "BoxReplayOptions",
+    "checksum"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "usage": "createRecording(world, capacity?)",
+  "definition": "`createRecording(world, capacity?)` creates a bounded `WorldRecording` timeline initialized with the current state of `world` as frame `0`.",
+  "details": [
+    "`capacity` defaults to `600` frames and must be a positive safe integer (`Number.isSafeInteger(capacity) && capacity > 0`); otherwise `RangeError: capacity must be a positive safe integer` is thrown.",
+    "The returned `WorldRecording` records `{ dims: world.dims, integrator: world.integrator, capacity, frames }` where `frames` starts with a single `RecordedFrame` (`{ index: 0, time: world.time, steps: world.steps, state }`) captured via `recordFrame` (`snapshot(world)`).",
+    "Subsequent `recordFrame` / `recordStep` calls append frames and evict the oldest frame once `frames.length > capacity`, while remaining frames keep their original monotonic `index` values.",
+    "Treat `frame.state` (`ArrayBuffer`) as read-only and only restore trusted local recordings via `seekFrame`, `seekTime`, or `replay`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createRecording, createWorld, recordStep } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Create a recording with default capacity (`600`) and inspect initial frame `0`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst rec = createRecording(world);\nassert.equal(rec.dims, 3);\nassert.equal(rec.integrator, world.integrator);\nassert.equal(rec.capacity, 600);\nassert.equal(rec.frames.length, 1);\nassert.equal(rec.frames[0].index, 0);\nassert.equal(rec.frames[0].time, 0);\nassert.equal(rec.frames[0].steps, 0);\nassert.ok(rec.frames[0].state instanceof ArrayBuffer);\nconsole.log(rec.capacity, rec.frames.length, rec.frames[0].index);",
+      "executed": true,
+      "output": "600 1 0"
+    },
+    {
+      "section": "Scope",
+      "description": "A small `capacity` bounds retained history while preserving original frame indices after eviction.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst rec = createRecording(world, 2);\nrecordStep(world, rec, 0.01);\nrecordStep(world, rec, 0.01);\nassert.equal(rec.frames.length, 2);\nassert.deepEqual(rec.frames.map((f) => f.index), [1, 2]);\nconsole.log(rec.frames.map((f) => f.index));",
+      "executed": true,
+      "output": "[1,2]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Starting a recording on an already-stepped world captures its current `time` and `steps` at frame index `0`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst first = createRecording(world, 5);\nrecordStep(world, first, 0.05);\nconst second = createRecording(world, 5);\nassert.equal(second.frames[0].index, 0);\nassert.equal(second.frames[0].steps, 1);\nassert.ok(Math.abs(second.frames[0].time - 0.05) < 1e-12);\nconsole.log(second.frames[0].index, second.frames[0].steps, second.frames[0].time);",
+      "executed": true,
+      "output": "0 1 0.05"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Zero, negative, non-integer, or non-finite capacities throw `RangeError`.",
+      "input": "const world = createWorld({ dims: 2 });\nconst errOf = (c) => { try { createRecording(world, c); return 'ok'; } catch (e) { return e.name + ': ' + e.message; } };\nconst e1 = errOf(0);\nconst e2 = errOf(-3);\nconst e3 = errOf(1.5);\nassert.equal(errOf(Infinity), 'RangeError: capacity must be a positive safe integer');\nassert.equal(e1, 'RangeError: capacity must be a positive safe integer');\nassert.equal(e2, 'RangeError: capacity must be a positive safe integer');\nassert.equal(e3, 'RangeError: capacity must be a positive safe integer');\nconsole.log(e1);",
+      "executed": true,
+      "output": "RangeError: capacity must be a positive safe integer"
+    }
+  ],
+  "seeAlsoText": "See [`recordFrame`](recordFrame.md) and [`recordStep`](recordStep.md) to append frames, [`seekFrame`](seekFrame.md), [`seekTime`](seekTime.md), and [`replay`](replay.md) to restore recorded states, and [`WorldRecording`](WorldRecording.md).",
+  "seeAlso": [
+    "recordFrame",
+    "recordStep",
+    "seekFrame",
+    "seekTime",
+    "replay",
+    "WorldRecording"
+  ]
+}

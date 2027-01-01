@@ -1,0 +1,48 @@
+{
+  "usage": "recordStep(world, recording, dt, advance?)",
+  "definition": "`recordStep(world, recording, dt, advance?)` validates that `world` can append to `recording`, advances `world` by `dt` seconds via `advance` (defaulting to `step`), and appends the resulting snapshot via `recordFrame`.",
+  "details": [
+    "Checks recording compatibility (`dims`, `integrator`, and monotonic `time`/`steps`) before invoking `advance`, so an incompatible or rewound world throws `RangeError` without stepping `world`.",
+    "`dt` is the time step in seconds passed to `advance(world, dt)`. `advance` defaults to PhysJS's `step` function and can be replaced with any compatible stepper such as `createWasmStepper()` or a wrapper passing `StepHooks`.",
+    "After `advance` completes, calls `recordFrame(world, recording)` and returns the newly appended `RecordedFrame`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createRecording, createWorld, getPosition, recordStep, seekFrame, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Advance a falling body by 3 steps of `0.05` s each and verify the recorded frame times and step counts.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, position: [0, 10] });\nconst rec = createRecording(world);\nfor (let i = 0; i < 3; i++) recordStep(world, rec, 0.05);\nconst last = rec.frames.at(-1);\nconst y = getPosition(world, body)[1];\nassert.equal(rec.frames.length, 4);\nassert.equal(last.index, 3);\nassert.equal(last.steps, 3);\nassert.ok(Math.abs(last.time - 0.15) < 1e-12);\nassert.ok(y < 10);\nconsole.log(last.index, last.steps, last.time.toFixed(2));",
+      "executed": true,
+      "output": "3 3 0.15"
+    },
+    {
+      "section": "Scope",
+      "description": "Supply a custom `advance` callback (for example splitting into two half-steps per recorded frame).",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst rec = createRecording(world);\nconst frame = recordStep(world, rec, 0.04, (w, dt) => {\n  step(w, dt / 2);\n  step(w, dt / 2);\n});\nassert.equal(frame.index, 1);\nassert.equal(frame.steps, 2);\nassert.ok(Math.abs(frame.time - 0.04) < 1e-12);\nconsole.log(frame.index, frame.steps, frame.time);",
+      "executed": true,
+      "output": "1 2 0.04"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Pre-step validation prevents `advance` from running when the recording was rewound.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst rec = createRecording(world);\nrecordStep(world, rec, 0.02);\nseekFrame(world, rec, 0);\nlet called = 0;\nlet err = '';\ntry {\n  recordStep(world, rec, 0.02, (w, dt) => { called++; step(w, dt); });\n} catch (e) {\n  err = e.name + ': ' + e.message;\n}\nassert.equal(called, 0);\nassert.equal(world.steps, 0);\nassert.equal(err, 'RangeError: cannot append after rewind; start a new recording');\nconsole.log(called, world.steps, err);",
+      "executed": true,
+      "output": "0 0 RangeError: cannot append after rewind; start a new recording"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a world with mismatched `dims` or `integrator` throws `RangeError: incompatible recording` before advancing.",
+      "input": "const w2 = createWorld({ dims: 2 });\nconst w3 = createWorld({ dims: 3 });\nconst rec = createRecording(w2);\nlet err = '';\ntry { recordStep(w3, rec, 0.01); } catch (e) { err = e.name + ': ' + e.message; }\nassert.equal(w3.steps, 0);\nassert.equal(err, 'RangeError: incompatible recording');\nconsole.log(w3.steps, err);",
+      "executed": true,
+      "output": "0 RangeError: incompatible recording"
+    }
+  ],
+  "seeAlsoText": "See [`createRecording`](createRecording.md), [`recordFrame`](recordFrame.md), [`seekFrame`](seekFrame.md), [`step`](step.md), and [`createWasmStepper`](createWasmStepper.md).",
+  "seeAlso": [
+    "createRecording",
+    "recordFrame",
+    "seekFrame",
+    "step",
+    "createWasmStepper"
+  ]
+}

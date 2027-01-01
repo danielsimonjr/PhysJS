@@ -1,0 +1,49 @@
+{
+  "usage": "recordFrame(world, recording)",
+  "definition": "`recordFrame(world, recording)` appends an exact binary snapshot of `world` (including handles, solver caches, events, and queued loads) to `recording`, evicting the oldest frame when `capacity` is exceeded, and returns the new `RecordedFrame`.",
+  "details": [
+    "`world.dims` and `world.integrator` must match `recording.dims` and `recording.integrator`; otherwise `RangeError: incompatible recording` is thrown.",
+    "Time and step counters must be monotonically non-decreasing relative to the newest retained frame: if `world.time < last.time || world.steps < last.steps` (for example after rewinding with `seekFrame` or `seekTime`), `RangeError: cannot append after rewind; start a new recording` is thrown.",
+    "The appended frame receives `index = (last?.index ?? -1) + 1`, `time = world.time` (s), `steps = world.steps`, and `state = snapshot(world)`.",
+    "If `recording.frames.length > recording.capacity`, the oldest frame is removed with `frames.shift()`, preserving original `index` values on all retained frames."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createRecording, createWorld, recordFrame, seekFrame, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Step a world manually and capture a frame with `recordFrame`, verifying its incremented `index`, `time`, and `steps`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\naddBody(world, { type: 'dynamic', mass: 1, position: [0, 5] });\nconst rec = createRecording(world);\nstep(world, 0.02);\nconst frame = recordFrame(world, rec);\nassert.equal(frame.index, 1);\nassert.equal(frame.steps, 1);\nassert.ok(Math.abs(frame.time - 0.02) < 1e-12);\nassert.equal(rec.frames.length, 2);\nconsole.log(frame.index, frame.steps, frame.time);",
+      "executed": true,
+      "output": "1 1 0.02"
+    },
+    {
+      "section": "Scope",
+      "description": "Multiple `recordFrame` calls at the same simulation time are permitted and evict old frames past `capacity`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst rec = createRecording(world, 2);\nconst f1 = recordFrame(world, rec);\nconst f2 = recordFrame(world, rec);\nassert.equal(f1.index, 1);\nassert.equal(f2.index, 2);\nassert.equal(rec.frames.length, 2);\nassert.deepEqual(rec.frames.map((f) => f.index), [1, 2]);\nconsole.log(rec.frames.map((f) => f.index));",
+      "executed": true,
+      "output": "[1,2]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Each `RecordedFrame.state` is an independent `ArrayBuffer` snapshot of `world` at capture time.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -10] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, position: [0, 1] });\nconst rec = createRecording(world);\nstep(world, 0.1);\nconst f1 = recordFrame(world, rec);\nassert.notEqual(f1.state, rec.frames[0].state);\nassert.ok(f1.state.byteLength > 0);\nassert.ok(rec.frames[0].time < f1.time);\nassert.equal(f1.index, 1);\nassert.ok(Math.abs(f1.time - 0.1) < 1e-12);\nconsole.log(f1.state !== rec.frames[0].state, f1.index, f1.time);",
+      "executed": true,
+      "output": "true 1 0.1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Appending after rewinding or with a mismatched world throws `RangeError`.",
+      "input": "const w2 = createWorld({ dims: 2, gravity: [0, -10] });\nconst w3 = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst rec = createRecording(w2);\nstep(w2, 0.05);\nrecordFrame(w2, rec);\nseekFrame(w2, rec, 0);\nconst errOf = (fn) => { try { fn(); return 'ok'; } catch (e) { return e.name + ': ' + e.message; } };\nconst e1 = errOf(() => recordFrame(w2, rec));\nconst e2 = errOf(() => recordFrame(w3, rec));\nassert.equal(e1, 'RangeError: cannot append after rewind; start a new recording');\nassert.equal(e2, 'RangeError: incompatible recording');\nconsole.log(e1, '|', e2);",
+      "executed": true,
+      "output": "RangeError: cannot append after rewind; start a new recording | RangeError: incompatible recording"
+    }
+  ],
+  "seeAlsoText": "See [`createRecording`](createRecording.md) to initialize a recording, [`recordStep`](recordStep.md) to advance and record in one call, [`seekFrame`](seekFrame.md) to restore a frame, and [`snapshot`](snapshot.md).",
+  "seeAlso": [
+    "createRecording",
+    "recordStep",
+    "seekFrame",
+    "snapshot",
+    "RecordedFrame"
+  ]
+}

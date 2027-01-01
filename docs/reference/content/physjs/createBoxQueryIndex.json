@@ -1,0 +1,51 @@
+{
+  "usage": "createBoxQueryIndex(world, bindings)",
+  "definition": "`createBoxQueryIndex(world, bindings)` captures a snapshot of `world` and its native Box bindings into a frozen BVH-accelerated query index exposing all `boxSceneQueries` methods plus `revision`, `steps`, `time`, `size`, and `refresh(next?)`.",
+  "details": [
+    "At construction, `createBoxQueryIndex` deep-clones `{ shapeFilters, surfaces, bodyFrames }` via `structuredClone`, validates every binding against `world`, and captures the world's bodies and colliders through `queryCapture(world)` into a balanced BVH (keeping unbounded half-spaces in a separate flat list).",
+    "`revision` starts at `1` and increments by `1` on each successful `refresh`. `steps` and `time` (in s) reflect the captured world clock, and `size` is the count of captured enabled colliders.",
+    "Because both geometry and bindings are captured, subsequent body removals, simulation steps, or mutations to the caller's binding maps do not affect queries until `refresh(next?)` is called.",
+    "`refresh(next?)` clones and validates `next` (defaulting to the last accepted source bindings) before refreshing the underlying `QueryIndex`. If validation fails, it throws `RangeError` and leaves `revision`, `size`, and the previous capture intact.",
+    "Query semantics (`raycast`, `raycastAll`, `shapeCast`, `shapeCastAll`, `overlap`, `pointQuery`, `queryAabb`, and 3-D-only `bodyAt`) match `boxSceneQueries`: 64-bit mask filtering via `boxQueryFilter`, `firstBoxHits` grouping unless `perCollider: true`, `0.005` m default sweep `linearSlop`, and `fraction = distance / maxDistance` for finite ray limits."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createBoxQueryIndex, createWorld, removeBody, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Create a captured query index over two circles and read its counters (`revision`, `steps`, `time`, `size`) and a closest ray hit with bound material identity.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst add = (x) => {\n  const body = addBody(world, { type: 'static', position: [x, 0] });\n  return addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n};\nadd(0);\nconst far = add(10);\nconst index = createBoxQueryIndex(world, {\n  shapeFilters: new Map(),\n  surfaces: new Map([[far, { userMaterialId: 1000n }]]),\n});\nconst hit = index.raycast([0, 0], [1, 0], 20);\nassert.equal(index.revision, 1);\nassert.equal(index.steps, 0);\nassert.equal(index.time, 0);\nassert.equal(index.size, 2);\nassert.equal(hit.collider, far);\nassert.ok(Math.abs(hit.distance - 9.5) < 1e-12);\nassert.ok(Math.abs(hit.fraction - 0.475) < 1e-12);\nassert.equal(hit.userMaterialId, 1000n);\nconsole.log(index.revision, index.size, hit.distance, hit.userMaterialId.toString());",
+      "executed": true,
+      "output": "1 2 9.5 1000"
+    },
+    {
+      "section": "Scope",
+      "description": "Overlap, point, and AABB queries run against the captured tree on a frozen index object.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst add = (x) => {\n  const body = addBody(world, { type: 'static', position: [x, 0] });\n  return addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n};\nadd(0);\nadd(10);\nconst index = createBoxQueryIndex(world, { shapeFilters: new Map(), surfaces: new Map() });\nconst ov = index.overlap({ type: 'circle', radius: 0.5 }, [10, 0]);\nconst pt = index.pointQuery([0, 0]);\nconst aabb = index.queryAabb([-0.6, -0.6], [0.6, 0.6]);\nassert.equal(Object.isFrozen(index), true);\nassert.equal(ov.length, 1);\nassert.equal(pt.length, 1);\nassert.equal(aabb.length, 1);\nconsole.log(Object.isFrozen(index), ov.length, pt.length, aabb.length);",
+      "executed": true,
+      "output": "true 1 1 1"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Stepping the world, removing bodies, or editing the source maps does not change captured queries until `refresh()` runs.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst add = (x) => {\n  const body = addBody(world, { type: 'static', position: [x, 0] });\n  return addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n};\nadd(0);\nconst far = add(10);\nconst surfaces = new Map([[far, { userMaterialId: 1000n }]]);\nconst index = createBoxQueryIndex(world, { shapeFilters: new Map(), surfaces });\nconst hitBefore = index.raycast([5, 0], [1, 0]);\nstep(world, 0.01);\nstep(world, 0.01);\nsurfaces.set(far, { userMaterialId: 2000n });\nassert.equal(index.steps, 0);\nassert.equal(index.time, 0);\nassert.equal(index.raycast([5, 0], [1, 0]).userMaterialId, 1000n);\nindex.refresh();\nassert.equal(index.revision, 2);\nassert.equal(index.steps, 2);\nassert.ok(Math.abs(index.time - 0.02) < 1e-12);\nassert.equal(index.raycast([5, 0], [1, 0]).userMaterialId, 2000n);\nremoveBody(world, hitBefore.body);\nassert.equal(index.size, 2);\nindex.refresh({ shapeFilters: new Map(), surfaces: new Map() });\nassert.equal(index.revision, 3);\nassert.equal(index.size, 1);\nassert.equal(index.raycast([5, 0], [1, 0]), undefined);\nconsole.log(index.revision, index.steps, index.time, index.size);",
+      "executed": true,
+      "output": "3 2 0.02 1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A failed `refresh` with invalid bindings throws `RangeError` atomically, preserving the previous capture and `revision`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst add = (x) => {\n  const body = addBody(world, { type: 'static', position: [x, 0] });\n  return addCollider(world, body, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n};\nadd(0);\nconst far = add(10);\nconst index = createBoxQueryIndex(world, {\n  shapeFilters: new Map(),\n  surfaces: new Map([[far, { userMaterialId: 1000n }]]),\n});\nlet err = '';\ntry {\n  index.refresh({ shapeFilters: new Map(), surfaces: new Map([[far, { userMaterialId: -1n }]]) });\n} catch (e) {\n  err = e.name + ': ' + e.message;\n}\nconst after = index.raycast([0, 0], [1, 0]);\nassert.equal(err, 'RangeError: invalid Box surface identity');\nassert.equal(index.revision, 1);\nassert.equal(after.userMaterialId, 1000n);\nconsole.log(err, '|', index.revision, after.userMaterialId.toString());",
+      "executed": true,
+      "output": "RangeError: invalid Box surface identity | 1 1000"
+    }
+  ],
+  "seeAlsoText": "See [`boxSceneQueries`](boxSceneQueries.md) for the live-view counterpart, [`createQueryIndex`](createQueryIndex.md) for plain PhysJS worlds, [`firstBoxHits`](firstBoxHits.md), [`boxQueryFilter`](boxQueryFilter.md), [`decodeBoxSnapshot`](decodeBoxSnapshot.md), and [`replayBoxRecording`](replayBoxRecording.md).",
+  "seeAlso": [
+    "boxSceneQueries",
+    "createQueryIndex",
+    "firstBoxHits",
+    "boxQueryFilter",
+    "decodeBoxSnapshot",
+    "replayBoxRecording"
+  ]
+}

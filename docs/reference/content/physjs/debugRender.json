@@ -1,0 +1,48 @@
+{
+  "usage": "debugRender(world, options?)",
+  "definition": "`debugRender(world, options?)` packs world-space wireframe line segments and per-vertex RGBA colors for the selected layers of `world` into `{ vertices: Float32Array, colors: Float32Array }` without modifying `world`.",
+  "details": [
+    "`options` extends `QueryFilter` (`flags`, `excludeBody`, `excludeCollider`, `excludeSensors`, `groups`, `types`, `predicate`) with an optional `mode` bitmask from `DebugRenderMode` (`NONE`, `RIGID_BODY_AXES`, `COLLIDER_SHAPES`, `JOINTS`, `COLLIDER_AABBS`, `CONTACTS`, `DEFAULT`, `ALL`).",
+    "`mode` defaults to `DebugRenderMode.DEFAULT` (`RIGID_BODY_AXES | COLLIDER_SHAPES | JOINTS`). A non-number `mode` throws `TypeError: mode must be a number`; a negative, non-safe-integer, or unknown-bit mask throws `RangeError: invalid DebugRenderMode mask`.",
+    "Vertex packing matches `world.dims`: each line segment appends `2 * world.dims` floats to `vertices` (`[x0, y0, x1, y1]` in 2-D or `[x0, y0, z0, x1, y1, z1]` in 3-D, in metres) and `8` floats (`[r, g, b, 1, r, g, b, 1]`) to `colors`, so `vertices.length / (2 * world.dims) === colors.length / 8`.",
+    "Unlike `debugDraw`, disabled bodies and disabled colliders remain rendered (desaturated to mid-range grey `(max(rgb) + min(rgb)) * 0.5`), and sleeping items are dimmed to `0.2 * rgb`. `COLLIDER_AABBS` skips any collider whose AABB is not finite, such as an unbounded `halfSpace`/`halfSpace2d`.",
+    "Query filter predicates are evaluated once per collider; rejecting a collider also hides its owning body's axes and connected joints while leaving other accepted colliders visible."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, DebugRenderMode, debugRender, setColliderEnabled } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Render default wireframe layers (`RIGID_BODY_AXES | COLLIDER_SHAPES | JOINTS`) of a 2-D rectangle body and verify packed vertex and color buffer counts.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, position: [0, 0] });\naddCollider(world, body, { shape: { type: 'rectangle', halfExtents: [1, 0.5] }, density: 1 });\nconst buffers = debugRender(world);\nconst segments = buffers.vertices.length / (2 * world.dims);\nassert.equal(buffers.vertices instanceof Float32Array, true);\nassert.equal(buffers.colors instanceof Float32Array, true);\nassert.equal(segments, 6);\nassert.equal(buffers.colors.length, segments * 8);\nconsole.log(segments, buffers.vertices.length, buffers.colors.length);",
+      "executed": true,
+      "output": "6 24 48"
+    },
+    {
+      "section": "Scope",
+      "description": "Select individual `DebugRenderMode` layers (`COLLIDER_AABBS`, `CONTACTS`, `NONE`) in 3-D and inspect segment counts.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static', position: [0, 0, 0] });\nconst b = addBody(world, { type: 'dynamic', mass: 1, position: [0.5, 0, 0] });\naddCollider(world, a, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\naddCollider(world, b, { shape: { type: 'box', halfExtents: [0.5, 0.5, 0.5] }, density: 1 });\nconst none = debugRender(world, { mode: DebugRenderMode.NONE });\nconst aabbs = debugRender(world, { mode: DebugRenderMode.COLLIDER_AABBS });\nconst contacts = debugRender(world, { mode: DebugRenderMode.CONTACTS });\nconst aabbSegs = aabbs.vertices.length / 6;\nconst contactSegs = contacts.vertices.length / 6;\nassert.equal(none.vertices.length, 0);\nassert.equal(none.colors.length, 0);\nassert.equal(aabbSegs, 24);\nassert.ok(contactSegs >= 2);\nconsole.log(none.vertices.length, aabbSegs, contactSegs > 0);",
+      "executed": true,
+      "output": "0 24 true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Disabled colliders remain visible in `debugRender` with grey RGB channels (`r === g === b`), and `excludeBody` filters out a body's geometry.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst col = addCollider(world, body, { shape: { type: 'rectangle', halfExtents: [1, 1] }, density: 1 });\nsetColliderEnabled(world, col, false);\nconst grey = debugRender(world, { mode: DebugRenderMode.COLLIDER_SHAPES });\nconst excluded = debugRender(world, { mode: DebugRenderMode.COLLIDER_SHAPES, excludeBody: body });\nconst isGrey = grey.colors[0] === grey.colors[1] && grey.colors[1] === grey.colors[2] && grey.colors[3] === 1;\nassert.equal(grey.vertices.length, 16);\nassert.equal(isGrey, true);\nassert.equal(excluded.vertices.length, 0);\nconsole.log(grey.vertices.length, isGrey, excluded.vertices.length);",
+      "executed": true,
+      "output": "16 true 0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-number `mode` throws `TypeError`, and unknown or negative bitmask values throw `RangeError`.",
+      "input": "const world = createWorld({ dims: 2 });\nconst errOf = (mode) => { try { debugRender(world, { mode }); return 'ok'; } catch (e) { return e.name + ': ' + e.message; } };\nconst e1 = errOf('all');\nconst e2 = errOf(-1);\nconst e3 = errOf(1 << 10);\nassert.equal(e1, 'TypeError: mode must be a number');\nassert.equal(e2, 'RangeError: invalid DebugRenderMode mask');\nassert.equal(e3, 'RangeError: invalid DebugRenderMode mask');\nconsole.log(e1, '|', e2);",
+      "executed": true,
+      "output": "TypeError: mode must be a number | RangeError: invalid DebugRenderMode mask"
+    }
+  ],
+  "seeAlsoText": "See [`debugDraw`](debugDraw.md) for callback-based rendering, [`DebugRenderBuffers`](DebugRenderBuffers.md) for the output buffer structure, and [`worldCounters`](worldCounters.md).",
+  "seeAlso": [
+    "debugDraw",
+    "DebugRenderBuffers",
+    "worldCounters"
+  ]
+}

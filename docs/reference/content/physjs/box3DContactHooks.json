@@ -1,0 +1,63 @@
+{
+  "usage": "box3DContactHooks(world, options?)",
+  "definition": "`box3DContactHooks(world, options?)` builds a `StepHooks` object for 3-D sequential contact solving that merges each registered triangle mesh into one Box3D-style contact patch per step and optionally schedules whole joints and contacts in a persistent Box3D graph.",
+  "details": [
+    "Requires a 3-D world whose `solver.options.frictionModel` is not `'cone'`; otherwise throws `RangeError: expected a 3D sequential contact solver`.",
+    "Configures `contactResponse` with `hertz` (default `30` Hz), `dampingRatio` (default `10`), `maxSpeed` (default `3` m/s), `frictionAfterMotion: true`, `restitutionIterations: 1`, `propagate: false`, and `substeps` (default `1`, positive safe integer) internal solves per discrete contact update. Out-of-range contact response fields throw `RangeError: invalid contact response`; invalid substep counts throw `RangeError: invalid Box3D substep count`.",
+    "`meshes` groups live triangle colliders into meshes; each group must be a nonempty array of distinct live `triangle` colliders on a single body. A non-array `meshes` throws `TypeError: expected mesh groups`, an empty or non-array group throws `RangeError: expected a nonempty mesh`, and any duplicate, missing, non-triangle, or cross-body handle throws `RangeError: expected distinct live mesh triangles on one body`. Rebuild the hooks after adding or removing mesh members; vertex edits via `setTriangleMeshVertices` preserve membership.",
+    "`orderedJoints` (default `false`, boolean) schedules whole joints and contacts in a persistent Box3D graph across `substeps` passes so `box3DJointEvents` can report solved joint loads. `maxLinearSpeed` (optional finite number `> 0`, in m/s) caps body linear speed after each substep (`RangeError: invalid maximum linear speed` otherwise).",
+    "`movingSupports` (default `false`), `recycleSolids` (default `false`), `oneSided` (default `false`), and `identifyEdges` (default `true`) control moving-mesh patch transport, bounded two-body hull/sphere/capsule patch recycling, back-face triangle culling in the solve, and shared-sphere / near-flat edge resolution. Any non-boolean value for these switches or `orderedJoints` throws a `TypeError`.",
+    "`frictionCallback` and `restitutionCallback` accept optional `Box3DMixCallback` functions `(valueA, materialIdA, valueB, materialIdB) => number` for custom mixing on live pairs and mesh patches; a non-function value throws `TypeError`.",
+    "With `orderedJoints: true`, shaft couplings (planetaries, clutches, torque converters), unsupported joint types and mimic joints throw `RangeError`; with `orderedJoints: true` or `substeps > 1`, per-body additional solver or PGS iterations also throw `RangeError`.",
+    "Validation runs at hook construction before any step executes, leaving `world` unmodified if an error is thrown."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, addJoint, addTriangleMesh, box3DContactHooks, box3DJointEvents, checksum, createWorld, getLinearVelocity, setAxisLocks, setSurfaceVelocity, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Register a two-triangle floor mesh and step a dynamic box onto it, verifying the 4-point patched contact footprint.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst floor = addBody(w, { type: 'static' });\nconst mesh = addTriangleMesh(w, floor, [[-1, 0, -1], [-1, 0, 1], [1, 0, -1], [1, 0, 1]], [0, 1, 2, 2, 1, 3]);\nconst box = addBody(w, { type: 'dynamic', mass: 1, position: [0, 0.205, 0], linearVelocity: [0, -1, 0] });\naddCollider(w, box, { density: 1000, shape: { type: 'box', halfExtents: [0.4, 0.2, 0.325] } });\nconst hooks = box3DContactHooks(w, { meshes: [mesh.handles] });\nconst solved = [];\nstep(w, 0.01, { ...hooks, postSolve: (p) => solved.push(p) });\nassert.equal(solved.length, 4);\nconsole.log(solved.length);",
+      "executed": true,
+      "output": "4"
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Two coplanar mesh triangles with distinct conveyor speeds mix into one patch that drives the box at the corner-weighted mean speed of 0.3 m/s.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(w, { type: 'dynamic', mass: 1, position: [-0.15, 0.205, 0], linearVelocity: [0, -2, 0] });\nconst ground = addBody(w, { type: 'static' });\nconst mesh = addTriangleMesh(w, ground, [[-1, 0, -1], [-1, 0, 1], [1, 0, -1], [1, 0, 1]], [0, 1, 2, 2, 1, 3], { friction: 1 });\naddCollider(w, body, { density: 1, friction: 1, shape: { type: 'box', halfExtents: [0.4, 0.2, 0.325] } });\nsetAxisLocks(w, body, { rotation: true });\nsetSurfaceVelocity(w, mesh.handles[0], [0.2, 0, 0]);\nsetSurfaceVelocity(w, mesh.handles[1], [0.6, 0, 0]);\nconst hooks = box3DContactHooks(w, { meshes: [mesh.handles] });\nstep(w, 0.01, hooks);\nconst vx = getLinearVelocity(w, body)[0];\nassert.ok(Math.abs(vx - 0.3) < 1e-6);\nconsole.log(vx.toFixed(4));",
+      "executed": true,
+      "output": "0.3000"
+    },
+    {
+      "section": "Scope",
+      "description": "With `orderedJoints: true`, whole joints are scheduled in the Box3D graph and reported by `box3DJointEvents`, whereas `orderedJoints: false` yields 0 joint events.",
+      "input": "const w = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { sleeping: false, warmStart: true, contactRecycleDistance: 0.05, contactMargin: 0.05 } });\nconst bodies = [0, 1, 2, 3].map((i) =>\n  addBody(w, { type: i ? 'dynamic' : 'static', mass: 1, position: [i, 0, 0], linearVelocity: [i === 2 ? -4 : i === 3 ? -5 : 0, 0, 0] })\n);\nfor (const b of bodies) addCollider(w, b, { shape: { type: 'sphere', radius: 0.5 }, density: 1, friction: 0 });\nconst joint = addJoint(w, { type: 'fixed', bodyA: bodies[0], bodyB: bodies[1], anchorA: [1, 0, 0] });\naddJoint(w, { type: 'distance', bodyA: bodies[2], bodyB: bodies[3], anchorA: [2, 0, 0], anchorB: [3, 0, 0], restLength: 1 });\nstep(w, 0.01, box3DContactHooks(w, { orderedJoints: false }));\nconst plainCount = box3DJointEvents(w).length;\nstep(w, 0.01, box3DContactHooks(w, { orderedJoints: true }));\nconst events = box3DJointEvents(w);\nconst labels = events.map((e) => (e.joint === joint ? 'fixed' : 'distance'));\nassert.equal(plainCount, 0);\nassert.equal(events.length, 2);\nassert.deepEqual(labels, ['fixed', 'distance']);\nconsole.log(plainCount, labels.join(','));",
+      "executed": true,
+      "output": "0 fixed,distance"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Default contact response fields (`hertz = 30`, `dampingRatio = 10`, `maxSpeed = 3`) are returned on the hook object, and an invalid option throws without modifying `world`.",
+      "input": "const w = createWorld({ dims: 3 });\naddBody(w, { type: 'static' });\nconst hooks = box3DContactHooks(w, { maxLinearSpeed: 50 });\nassert.equal(hooks.contactResponse.hertz, 30);\nassert.equal(hooks.contactResponse.dampingRatio, 10);\nassert.equal(hooks.contactResponse.maxSpeed, 3);\nassert.equal(hooks.maxLinearSpeed, 50);\nconst before = checksum(w);\nlet outcome = '';\ntry {\n  box3DContactHooks(w, { maxSpeed: NaN });\n} catch (e) {\n  outcome = e.name + ': ' + e.message;\n}\nconst unchanged = checksum(w) === before;\nassert.equal(outcome, 'RangeError: invalid contact response');\nassert.equal(unchanged, true);\nconsole.log(hooks.contactResponse.hertz, hooks.maxLinearSpeed, outcome, unchanged);",
+      "executed": true,
+      "output": "30 50 RangeError: invalid contact response true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "2-D worlds, empty/duplicate/non-triangle meshes, and non-boolean or non-function options are rejected at construction.",
+      "input": "const w2 = createWorld({ dims: 2 });\nconst w3 = createWorld({ dims: 3 });\nconst floor = addBody(w3, { type: 'static' });\nconst mesh = addTriangleMesh(w3, floor, [[-1, 0, -1], [-1, 0, 1], [1, 0, -1], [1, 0, 1]], [0, 1, 2, 2, 1, 3]);\nconst [first] = mesh.handles;\nconst probe = addBody(w3, { type: 'dynamic' });\nconst sphere = addCollider(w3, probe, { density: 1, shape: { type: 'sphere', radius: 0.5 } });\nconst errOf = (fn) => { try { fn(); return 'ok'; } catch (e) { return e.name + ': ' + e.message; } };\nconst errs = [\n  errOf(() => box3DContactHooks(w2)),\n  errOf(() => box3DContactHooks(w3, { meshes: [[]] })),\n  errOf(() => box3DContactHooks(w3, { meshes: [[first], [first]] })),\n  errOf(() => box3DContactHooks(w3, { meshes: [[first, sphere]] })),\n  errOf(() => box3DContactHooks(w3, { identifyEdges: 0 })),\n  errOf(() => box3DContactHooks(w3, { frictionCallback: 1 })),\n];\nassert.deepEqual(errs, [\n  'RangeError: expected a 3D sequential contact solver',\n  'RangeError: expected a nonempty mesh',\n  'RangeError: expected distinct live mesh triangles on one body',\n  'RangeError: expected distinct live mesh triangles on one body',\n  'TypeError: expected a boolean edge setting',\n  'TypeError: expected a function frictionCallback',\n]);\nconsole.log(errs.length);",
+      "executed": true,
+      "output": "6"
+    }
+  ],
+  "seeAlsoText": "See [`addTriangleMesh`](addTriangleMesh.md) and [`setTriangleMeshVertices`](setTriangleMeshVertices.md) for mesh setup and edits, [`setSurfaceVelocity`](setSurfaceVelocity.md) for conveyor surfaces, [`Box3DContactOptions`](Box3DContactOptions.md) for the option fields, [`box3DJointEvents`](box3DJointEvents.md) for `orderedJoints` diagnostics, [`box2DContactHooks`](box2DContactHooks.md) for the 2-D analogue, [`setContactRecycleDistance`](setContactRecycleDistance.md) for recycling thresholds, and [`step`](step.md) to execute the hooks.",
+  "seeAlso": [
+    "addTriangleMesh",
+    "setTriangleMeshVertices",
+    "setSurfaceVelocity",
+    "box3DJointEvents",
+    "box2DContactHooks",
+    "setContactRecycleDistance",
+    "step",
+    "Box3DContactOptions"
+  ]
+}

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-joint-image.ts:15`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-joint-image.ts#L15)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-joint-image.ts:15`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/box-joint-image.ts#L15)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Joint state in a box image.
 import type { BoxJointState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface BoxJointState
@@ -33,7 +35,7 @@ interface BoxJointState
 <a id="member-settings"></a>
 - `readonly settings?: BoxJointSettings` — *Unverified: no doc comment*
 <a id="member-nativereaction"></a>
-- `readonly nativeReaction?: { readonly force: readonly number[]; readonly torque: readonly number[]; readonly linearSeparation?: number; readonly angularSeparation?: number; readonly motorForce?: number; readonly motorTorque?...` — Signed world vectors using Box2D 3.2.0 and Box3D 0.1.0 getter conventions. Planar vectors have two force and one torque component.
+- `readonly nativeReaction?: { readonly force: readonly number[]; readonly torque: readonly number[]; readonly linearSeparation?: number; readonly angularSeparation?: number; readonly motorForce?: number; readonly motorTorque?: number; readonly springForce?: number; }` — Signed world vectors using Box2D 3.2.0 and Box3D 0.1.0 getter conventions. Planar vectors have two force and one torque component.
 <a id="member-bearingframes"></a>
 - `readonly bearingFrames?: readonly number[]` — Ordered Box3D diagnostic state. Prepared world joint frames for the two bearings.
 <a id="member-weldimpulses"></a>
@@ -63,13 +65,13 @@ interface BoxJointState
 
 ## See Also
 
-[`BoxJointSettings`](BoxJointSettings.md) · [`applyWind`](applyWind.md) · [`box3DContactHooks`](box3DContactHooks.md) · [`Box3DContactOptions`](Box3DContactOptions.md) · [`BoxBodyCastOptions`](BoxBodyCastOptions.md) · [`BoxBodyEvent`](BoxBodyEvent.md)
+[`BoxJointSettings`](BoxJointSettings.md) · [`applyWind`](applyWind.md) · [`box3DContactHooks`](box3DContactHooks.md) · [`Box3DContactOptions`](Box3DContactOptions.md) · [`Box3DMixCallback`](Box3DMixCallback.md) · [`BoxBodyCastOptions`](BoxBodyCastOptions.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-joint-image.ts#L15`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-joint-image.ts#L15)
+- Source [`functions/src/box-joint-image.ts#L15`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/box-joint-image.ts#L15)
 
 <!-- END GENERATED -->

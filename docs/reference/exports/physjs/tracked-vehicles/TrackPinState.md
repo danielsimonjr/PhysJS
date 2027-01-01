@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:252`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/articulated-track.ts#L252)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/articulated-track.ts:252`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/articulated-track.ts#L252)
 
 **Usage**
 
@@ -22,7 +22,9 @@ State of a joint between track links.
 import type { TrackPinState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface TrackPinState
@@ -37,7 +39,7 @@ interface TrackPinState
 <a id="member-tension"></a>
 - `readonly tension?: number` — Signed pull on the preceding link along its local −Z, in N (double-pin and band).
 <a id="member-bushing"></a>
-- `readonly bushing?: { readonly integration: "implicit" | "linearized"; readonly force: readonly number[]; readonly torque: readonly number[]; readonly displacement: readonly number[]; readonly velocity: readonly numbe...` — Current deformation and loss of a connected compliant bearing.
+- `readonly bushing?: { readonly integration: "implicit" | "linearized"; readonly force: readonly number[]; readonly torque: readonly number[]; readonly displacement: readonly number[]; readonly velocity: readonly number[]; readonly tilt: number; readonly tiltSpeed: number; readonly elasticEnergy: number; readonly dampingPower: number; }` — Current deformation and loss of a connected compliant bearing.
 <a id="member-bending"></a>
 - `readonly bending?: { readonly integration: "implicit" | "sampled"; readonly deflection: number; readonly speed: number; readonly torque: number; readonly elasticEnergy: number; readonly dampingPower: number; }` — Live bending state for a connected torsion pin.
 <a id="member-force"></a>
@@ -54,6 +56,6 @@ interface TrackPinState
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/articulated-track.ts#L252`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/articulated-track.ts#L252)
+- Source [`functions/src/articulated-track.ts#L252`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/articulated-track.ts#L252)
 
 <!-- END GENERATED -->

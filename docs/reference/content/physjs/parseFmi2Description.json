@@ -1,0 +1,49 @@
+{
+  "usage": "parseFmi2Description(root, mode?)",
+  "definition": "`parseFmi2Description(root, mode?)` normalizes an FMI 2.0 `fmiModelDescription` XML element tree into a frozen `Fmi2Description` for `startFmi2` and `startFmi2ModelExchange`.",
+  "details": [
+    "`root` is an `FmiXmlNode` tree supplied by the caller's XML parser; no files are read and no code is loaded. `root.nodeName` must be `'fmiModelDescription'` with `fmiVersion === '2.0'` (`TypeError('expected an FMI 2.0 model description element')`).",
+    "`mode` defaults to `'CoSimulation'` and accepts `'CoSimulation'` or `'ModelExchange'` (`TypeError('invalid FMI 2 interface')` otherwise). The matching `<CoSimulation>` or `<ModelExchange>` element supplies `modelIdentifier` (must match `/^[a-zA-Z_]\\w*$/`), state flags, and derivative capabilities.",
+    "Each `<ScalarVariable>` child of `<ModelVariables>` is normalized to a frozen record with `array: false`. The single non-`Annotations` child type element maps `Real` to `'Float64'`, `Integer` and `Enumeration` to `'Int32'`, `Boolean` to `'Boolean'`, and `String` to `'String'`. `causality` defaults to `'local'`, `variability` defaults to `'continuous'` for `Float64` and `'discrete'` otherwise, and `initial` and `unit` default to `null`.",
+    "`guid` populates both `guid` and `instantiationToken`. `eventIndicators` is parsed from the required `numberOfEventIndicators` root attribute. `canSerializeFMUstate` requires `canGetAndSetFMUstate` (`TypeError('serialized FMI state requires get and set state')`). `variableStep` is always `true` in `'ModelExchange'` and read from `canHandleVariableCommunicationStepSize` in `'CoSimulation'`. `maxOutputDerivativeOrder` is included only for `'CoSimulation'`; `needsCompletedStep` is `true` for `'ModelExchange'` unless `completedIntegratorStepNotNeeded` is `'true'`/`'1'`.",
+    "In `'ModelExchange'` mode, `<ModelStructure>` is required; each `<Unknown index=\"...\">` under `<Derivatives>` selects a 1-based `<ScalarVariable>` whose `<Real derivative=\"...\">` 1-based index resolves a continuous `Float64` state variable. State names are frozen into `continuousStates` in `<ModelStructure>` order."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { parseFmi2Description } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Parse an FMI 2.0 ModelExchange description and inspect the resolved continuous state list and flags.",
+      "input": "const n = (nodeName, attrs = {}, childNodes = []) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst root = n('fmiModelDescription', { fmiVersion: '2.0', guid: 'abc', modelName: 'Trial', numberOfEventIndicators: '0' }, [\n  n('ModelExchange', { modelIdentifier: 'Trial' }),\n  n('ModelVariables', {}, [\n    n('ScalarVariable', { name: 'x', valueReference: '1' }, [n('Real')]),\n    n('ScalarVariable', { name: 'der(x)', valueReference: '2' }, [n('Real', { derivative: '1' })]),\n  ]),\n  n('ModelStructure', {}, [n('Derivatives', {}, [n('Unknown', { index: '2' })])]),\n]);\nconst model = parseFmi2Description(root, 'ModelExchange');\nassert.equal(model.mode, 'ModelExchange');\nassert.deepEqual(model.continuousStates, ['x']);\nassert.equal(model.eventIndicators, 0);\nassert.equal(model.needsCompletedStep, true);\nassert.equal(model.variableStep, true);\nconsole.log(model.mode, model.continuousStates.join(','), model.eventIndicators, model.needsCompletedStep);",
+      "executed": true,
+      "output": "ModelExchange x 0 true"
+    },
+    {
+      "section": "Scope",
+      "description": "Parse a CoSimulation description (default mode) and verify type normalization (`Real -> Float64`, `Integer -> Int32`) and capability flags.",
+      "input": "const n = (nodeName, attrs = {}, childNodes = []) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst root = n('fmiModelDescription', { fmiVersion: '2.0', guid: 'g1', modelName: 'Osc', numberOfEventIndicators: '2' }, [\n  n('CoSimulation', { modelIdentifier: 'Osc', canHandleVariableCommunicationStepSize: 'true', canGetAndSetFMUstate: 'true', canSerializeFMUstate: '1', maxOutputDerivativeOrder: '3' }),\n  n('ModelVariables', {}, [\n    n('ScalarVariable', { name: 'pos', valueReference: '1', causality: 'output' }, [n('Real', { unit: 'm' })]),\n    n('ScalarVariable', { name: 'count', valueReference: '2', causality: 'output' }, [n('Integer')]),\n  ]),\n]);\nconst model = parseFmi2Description(root);\nassert.equal(model.mode, 'CoSimulation');\nassert.equal(model.guid, model.instantiationToken);\nassert.equal(model.serializedState, true);\nassert.equal(model.maxOutputDerivativeOrder, 3);\nassert.equal(model.variables[0].type, 'Float64');\nassert.equal(model.variables[1].type, 'Int32');\nconsole.log(model.variables[0].type, model.variables[1].type, model.maxOutputDerivativeOrder, model.eventIndicators);",
+      "executed": true,
+      "output": "Float64 Int32 3 2"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "State ordering in `continuousStates` follows `<ModelStructure><Derivatives>` order rather than `<ModelVariables>` order, and the returned object and records are frozen.",
+      "input": "const n = (nodeName, attrs = {}, childNodes = []) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst sv = (name, ref, deriv) => n('ScalarVariable', { name, valueReference: String(ref) }, [n('Real', deriv ? { derivative: deriv } : {})]);\nconst root = n('fmiModelDescription', { fmiVersion: '2.0', guid: 'g', modelName: 'M', numberOfEventIndicators: '0' }, [\n  n('ModelExchange', { modelIdentifier: 'M' }),\n  n('ModelVariables', {}, [sv('x', 1), sv('der(x)', 2, '1'), sv('y', 3), sv('der(y)', 4, '3')]),\n  n('ModelStructure', {}, [n('Derivatives', {}, [n('Unknown', { index: '4' }), n('Unknown', { index: '2' })])]),\n]);\nconst model = parseFmi2Description(root, 'ModelExchange');\nassert.deepEqual(model.continuousStates, ['y', 'x']);\nassert.equal(Object.isFrozen(model), true);\nassert.equal(Object.isFrozen(model.variables[0]), true);\nconsole.log(JSON.stringify(model.continuousStates), Object.isFrozen(model));",
+      "executed": true,
+      "output": "[\"y\",\"x\"] true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Wrong `fmiVersion`, unsupported mode, duplicate variable names, or serialized state without get/set state throw `TypeError`.",
+      "input": "const n = (nodeName, attrs = {}, childNodes = []) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst mk = (attrs, coAttrs, vars) => n('fmiModelDescription', attrs, [n('CoSimulation', coAttrs), n('ModelVariables', {}, vars)]);\nconst errs = [];\nfor (const fn of [\n  () => parseFmi2Description(mk({ fmiVersion: '3.0', guid: 'g', modelName: 'M', numberOfEventIndicators: '0' }, { modelIdentifier: 'M' }, [])),\n  () => parseFmi2Description(mk({ fmiVersion: '2.0', guid: 'g', modelName: 'M', numberOfEventIndicators: '0' }, { modelIdentifier: 'M' }, []), 'ScheduledExecution'),\n  () => parseFmi2Description(mk({ fmiVersion: '2.0', guid: 'g', modelName: 'M', numberOfEventIndicators: '0' }, { modelIdentifier: 'M', canSerializeFMUstate: 'true' }, [])),\n]) {\n  try { fn(); } catch (e) { errs.push(e.name + ': ' + e.message); }\n}\nassert.deepEqual(errs, [\n  'TypeError: expected an FMI 2.0 model description element',\n  'TypeError: invalid FMI 2 interface',\n  'TypeError: serialized FMI state requires get and set state',\n]);\nconsole.log(errs.length, errs[2]);",
+      "executed": true,
+      "output": "3 TypeError: serialized FMI state requires get and set state"
+    }
+  ],
+  "seeAlsoText": "See [`startFmi2`](startFmi2.md) and [`startFmi2ModelExchange`](startFmi2ModelExchange.md) to run the parsed FMI 2.0 description, and [`parseFmi3Description`](parseFmi3Description.md) and [`parseFmi3ModelExchangeDescription`](parseFmi3ModelExchangeDescription.md) for FMI 3.0.",
+  "seeAlso": [
+    "startFmi2",
+    "startFmi2ModelExchange",
+    "parseFmi3Description",
+    "parseFmi3ModelExchangeDescription"
+  ]
+}

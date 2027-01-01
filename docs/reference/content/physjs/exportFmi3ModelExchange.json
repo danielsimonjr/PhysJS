@@ -1,0 +1,49 @@
+{
+  "usage": "exportFmi3ModelExchange(scenario, options)",
+  "definition": "`exportFmi3ModelExchange(scenario, options)` compiles smooth, independent rigid bodies and reduced tree mechanisms into a host-owned FMI 3.0 Model Exchange FMU returning `{ description, modelDescriptionXml, instantiate }`.",
+  "details": [
+    "Requires a standalone rigid or reduced scenario (subsystems raise `TypeError('FMI export requires a standalone rigid or reduced scenario')`) with no joints, no axis locks, and at most one body carrying colliders (`TypeError('model exchange requires independent bodies without locks, joints or collision pairs')`), plus at least one moving body or reduced link (`TypeError('expected at least one moving body or link')`). Static bodies are skipped; disabled or `kinematic-position` bodies throw `TypeError`, and dynamic bodies require positive principal inertia moments (`RangeError`).",
+    "Reduced mechanisms reject cross-mechanism constraints or shaft networks (`TypeError`), joint stops, backlash mimics, shaft engines/gearboxes/clutches/torque converters, meshing/bearing planetaries, and cone/twist-limited spherical joints (`TypeError`), as well as initially inconsistent loop closures or planetaries (`RangeError`).",
+    "Each moving rigid body contributes 6 continuous states in 2-D (`state<k>.x`, `.y`, `.angle` in rad, `.vx`, `.vy`, `.wz`) or 13 in 3-D (`state<k>.x`, `.y`, `.z`, scalar-first unit quaternion `.qw`, `.qx`, `.qy`, `.qz` with half-angle radians convention, `.vx`, `.vy`, `.vz`, `.wx`, `.wy`, `.wz`), paired with contiguous `rate<k>.*` variables. Reduced mechanisms append `stateTree<i>.link<j>` states (`.angle`/`.omega`, `.distance`/`.speed`, or `.qw .qx .qy .qz` with `.wx .wy .wz` plus `.x .y .z`/`.vx .vy .vz` for floating bases).",
+    "Derivative evaluation is stage-pure (depends only on supplied `(time, x, inputs)`): in 3-D `dq/dt = 0.5 * ([0, w] * q)` retains the host quaternion norm for off-manifold Runge-Kutta stages, includes damping and world gyroscopic torque when `world.integrator !== 'semi-implicit-euler'`, and applies held marker wrenches via `applyForceAtPoint` + `applyTorque`.",
+    "`description` sets `mode: 'ModelExchange'`, `variableStep: true`, `eventIndicators: 0`, `needsCompletedStep: false`, and appends `'-ME'` to `instantiationToken`. `instantiate()` enforces the FMI 3.0 phase machine (`new`, `initializing`, `event`, `continuous`, `ended`) and supports `'ME1:'`-prefixed `getFmuState`/`setFmuState` serialization. Pair with `startFmi3ModelExchange`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { exportFmi3ModelExchange, exportFmi3Scenario, startFmi3ModelExchange } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Export a 2-D dynamic body as Model Exchange, inspect its 6 continuous states, and integrate free fall plus a held 4 N force and 2 N.m torque via `startFmi3ModelExchange`.",
+      "input": "const model = exportFmi3ModelExchange(\n  {\n    version: 1,\n    world: { dims: 2, gravity: [0, -9.8] },\n    assets: [{ id: 'load', body: { type: 'dynamic', mass: 2, inertia: [4] } }],\n    instances: [{ id: 'wheel', asset: 'load' }],\n  },\n  { modelIdentifier: 'Spinner', ports: [{ name: 'rim', body: 'wheel', loads: true }] }\n);\nconst session = startFmi3ModelExchange(model.description, model.instantiate(), { maxStep: 0.005 });\nsession.advance(0.05);\nconst y1 = session.real('rim.pos.y');\nsession.advance(0.05, { 'rim.force.x': 4, 'rim.torque.z': 2 });\nconst vx = session.real('rim.pos_dt.x');\nassert.equal(model.description.mode, 'ModelExchange');\nassert.equal(model.description.continuousStateCount, 6);\nassert.ok(Math.abs(y1 - (-0.01225)) < 1e-6);\nassert.ok(Math.abs(vx - 0.1) < 1e-6);\nconsole.log(model.description.continuousStateCount, y1.toFixed(5), vx.toFixed(4));",
+      "executed": true,
+      "output": "6 -0.01225 0.1000"
+    },
+    {
+      "section": "Scope",
+      "description": "In 3-D, a dynamic body contributes 13 states (including scalar-first `qw..qz`) while static bodies are skipped; reduced mechanisms expose their joint coordinates and velocities.",
+      "input": "const rigid3 = exportFmi3ModelExchange(\n  {\n    version: 1,\n    world: { dims: 3, gravity: [0, 0, 0] },\n    assets: [\n      { id: 'load', body: { type: 'dynamic', mass: 2, inertia: [2, 3, 4] } },\n      { id: 'anchor', body: { type: 'static' } },\n    ],\n    instances: [{ id: 'pin', asset: 'anchor' }, { id: 'wheel', asset: 'load' }],\n  },\n  { modelIdentifier: 'Spinner3', ports: [{ name: 'rim', body: 'wheel', loads: true }] }\n);\nconst tree = exportFmi3ModelExchange(\n  {\n    version: 1,\n    world: { dims: 3, gravity: [0, -9.81, 0] },\n    assets: [],\n    instances: [],\n    reduced: {\n      mechanisms: [{\n        id: 'rig',\n        model: {\n          links: [\n            { id: 'cart', type: 'prismatic', axis: [1, 0, 0], mass: 3, inertia: [1, 1, 1] },\n            { id: 'bob', type: 'revolute', parent: 'cart', mass: 2, inertia: [0.3, 0.3, 0.3], center: [0, -0.6, 0] },\n          ],\n        },\n      }],\n    },\n  },\n  { modelIdentifier: 'Cart', ports: [{ name: 'rail', mechanism: 'rig', link: 'cart' }] }\n);\nassert.equal(rigid3.description.continuousStateCount, 13);\nassert.equal(tree.description.continuousStateCount, 4);\nassert.deepEqual(tree.description.continuousStates, ['stateTree1.link1.distance', 'stateTree1.link2.angle', 'stateTree1.link1.speed', 'stateTree1.link2.omega']);\nconsole.log(rigid3.description.continuousStateCount, tree.description.continuousStateCount);",
+      "executed": true,
+      "output": "13 4"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Derivative probes are stage-pure, and serialized `'ME1:'` checkpoints transfer time, phase, and inputs between instances while rejecting co-simulation state bytes.",
+      "input": "const scene = {\n  version: 1,\n  world: { dims: 2, gravity: [0, -9.8] },\n  assets: [{ id: 'load', body: { type: 'dynamic', mass: 2, inertia: [4] } }],\n  instances: [{ id: 'wheel', asset: 'load' }],\n};\nconst opts = { modelIdentifier: 'Spinner', ports: [{ name: 'rim', body: 'wheel', loads: true }] };\nconst me = exportFmi3ModelExchange(scene, opts);\nconst u1 = me.instantiate();\nu1.enterInitializationMode(undefined, 1, undefined);\nu1.exitInitializationMode();\nconst fx = me.description.variables.find((v) => v.name === 'rim.force.x').reference;\nu1.setFloat64(Uint32Array.of(fx), Float64Array.of(5));\nconst u2 = me.instantiate();\nu2.setFmuState(u1.getFmuState());\nconst foreign = exportFmi3Scenario(scene, opts).instantiate().getFmuState();\nlet badMsg = '';\ntry { u1.setFmuState(foreign); } catch (e) { badMsg = e.name + ': ' + e.message; }\nassert.equal(u2.getFloat64(Uint32Array.of(fx))[0], 5);\nassert.equal(u2.getFloat64(Uint32Array.of(0))[0], 1);\nassert.equal(badMsg, 'RangeError: incompatible model exchange state');\nconsole.log(u2.getFloat64(Uint32Array.of(fx))[0], badMsg);",
+      "executed": true,
+      "output": "5 RangeError: incompatible model exchange state"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Axis locks, static-only worlds, reduced joint limits, and wrong phase transitions throw before mutating state.",
+      "input": "const errs = [];\nfor (const fn of [\n  () => exportFmi3ModelExchange({ version: 1, world: { dims: 2, gravity: [0, 0] }, assets: [{ id: 'a', body: { type: 'dynamic', mass: 1, inertia: [1] }, axisLocks: { translation: [false, true] } }], instances: [{ id: 'b', asset: 'a' }] }, { modelIdentifier: 'M', ports: [{ name: 'p', body: 'b' }] }),\n  () => exportFmi3ModelExchange({ version: 1, world: { dims: 3, gravity: [0, 0, 0] }, assets: [{ id: 's', body: { type: 'static' } }], instances: [{ id: 'w', asset: 's' }] }, { modelIdentifier: 'M', ports: [{ name: 'p', body: 'w' }] }),\n  () => exportFmi3ModelExchange({ version: 1, world: { dims: 3, gravity: [0, 0, 0] }, assets: [], instances: [], reduced: { mechanisms: [{ id: 'r', model: { links: [{ id: 'a', type: 'revolute', mass: 1, inertia: [1, 1, 1], limits: [-1, 1] }] } }] } }, { modelIdentifier: 'M', ports: [{ name: 'p', mechanism: 'r', link: 'a' }] }),\n]) {\n  try { fn(); } catch (e) { errs.push(e.name + ': ' + e.message); }\n}\nassert.deepEqual(errs, [\n  'TypeError: model exchange requires independent bodies without locks, joints or collision pairs',\n  'TypeError: expected at least one moving body or link',\n  'TypeError: model exchange cannot advance joint stops, backlash or shaft devices',\n]);\nconsole.log(errs.length, errs[1]);",
+      "executed": true,
+      "output": "3 TypeError: expected at least one moving body or link"
+    }
+  ],
+  "seeAlsoText": "See [`startFmi3ModelExchange`](startFmi3ModelExchange.md) to integrate the exported FMU, [`exportFmi3Scenario`](exportFmi3Scenario.md) for the CoSimulation export sibling, and [`parseFmi3ModelExchangeDescription`](parseFmi3ModelExchangeDescription.md) for parsing Model Exchange XML.",
+  "seeAlso": [
+    "startFmi3ModelExchange",
+    "exportFmi3Scenario",
+    "parseFmi3ModelExchangeDescription",
+    "readChronoFmiMovingFrame"
+  ]
+}

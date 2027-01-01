@@ -1,0 +1,48 @@
+{
+  "usage": "readChronoFmiMovingFrame(session, name)",
+  "definition": "`readChronoFmiMovingFrame(session, name)` reads the 14 scalar pose and derivative variables of a Chrono `ChFrameMoving` port from `session` and converts the parent-space quaternion derivative `rot_dt` into a world angular velocity in rad/s.",
+  "details": [
+    "Reads through `session.real(key)`: first calls `readChronoFmiFrame(session, name)` for `<name>.pos.x|y|z` (m) and `<name>.rot.e0..e3` (dimensionless scalar-first unit quaternion `[w, x, y, z]`), then reads `<name>.pos_dt.x|y|z` (m/s) and `<name>.rot_dt.e0..e3` (1/s).",
+    "Computes `pure = quaternionMultiply(rot_dt, quaternionConjugate(rotation))`. The scalar component must satisfy `|pure[0]| <= 1e-6 * max(1, ||rot_dt||)`; otherwise `RangeError('FMI rotation derivative must be tangent to the unit quaternion')` is thrown. World angular velocity is `2 * pure.slice(1)` in rad/s — the exact inverse of `chronoFmiFrameValues`'s `q_dot = 0.5 * ([0, w] * q)`.",
+    "Always returns three-dimensional `position`, `linearVelocity`, and `angularVelocity`, and a 4-component normalized scalar-first unit quaternion `rotation` (`[cos(theta/2), sin(theta/2) * axis]` in radians) with sign preserved.",
+    "Validation errors: `TypeError('invalid FMI field name')` for an invalid `name`, `RangeError('non-finite FMI frame component')` when a custom reader returns a missing, `NaN` or `±Infinity` value (an FMI session's `real` throws first, with `RangeError('unknown FMI variable <name>')` or `RangeError('non-finite FMI output <name>')`), `RangeError('expected a unit FMI frame rotation')` for a non-unit quaternion, and `RangeError('FMI rotation derivative must be tangent to the unit quaternion')` for a non-tangent derivative."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { chronoFmiFrameValues, exportFmi3Scenario, readChronoFmiMovingFrame, startFmi3, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Decode a moving frame packed by `chronoFmiFrameValues`, recovering both linear velocity and angular velocity.",
+      "input": "const values = chronoFmiFrameValues('hub', {\n  position: [1, 2, 3],\n  rotation: [0.5, 0.5, 0.5, 0.5],\n  linearVelocity: [4, 0, 0],\n  angularVelocity: [1, 2, 3],\n});\nconst frame = readChronoFmiMovingFrame({ real: (key) => values[key] }, 'hub');\nassert.deepEqual(frame.position, [1, 2, 3]);\nassert.deepEqual(frame.rotation, [0.5, 0.5, 0.5, 0.5]);\nassert.deepEqual(frame.linearVelocity, [4, 0, 0]);\nassert.deepEqual(frame.angularVelocity, [1, 2, 3]);\nconsole.log(JSON.stringify(frame.linearVelocity), JSON.stringify(frame.angularVelocity));",
+      "executed": true,
+      "output": "[4,0,0] [1,2,3]"
+    },
+    {
+      "section": "Scope",
+      "description": "Read a moving frame directly from an exported FMI 3 co-simulation session after applying 6 N and 9 N.m for 0.1 s to a body of mass 2 kg and inertia 3 kg.m^2.",
+      "input": "const model = exportFmi3Scenario(\n  {\n    version: 1,\n    world: { dims: 2, gravity: [0, 0] },\n    assets: [{ id: 'load', body: { type: 'dynamic', mass: 2, inertia: [3] } }],\n    instances: [{ id: 'wheel', asset: 'load' }],\n  },\n  { modelIdentifier: 'TestModel', ports: [{ name: 'hub', body: 'wheel', loads: true }] }\n);\nconst session = startFmi3(model.description, model.instantiate(step));\nsession.advance(0.1, { 'hub.force.y': 6, 'hub.torque.z': 9 });\nconst frame = readChronoFmiMovingFrame(session, 'hub');\nassert.ok(Math.abs(frame.linearVelocity[1] - 0.3) < 1e-12);\nassert.ok(Math.abs(frame.angularVelocity[2] - 0.3) < 1e-12);\nconsole.log(frame.linearVelocity[1].toFixed(2), frame.angularVelocity[2].toFixed(2));",
+      "executed": true,
+      "output": "0.30 0.30"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`readChronoFmiMovingFrame` is the exact inverse of `chronoFmiFrameValues`, preserving negative quaternion sign.",
+      "input": "const input = {\n  position: [1, 2, 3],\n  rotation: [-1, 0, 0, 0],\n  linearVelocity: [0, 0, 0],\n  angularVelocity: [0, 0, 2],\n};\nconst packed = chronoFmiFrameValues('hub', input);\nconst back = readChronoFmiMovingFrame({ real: (key) => packed[key] }, 'hub');\nassert.deepEqual(back, input);\nconsole.log(JSON.stringify(back.rotation), JSON.stringify(back.angularVelocity));",
+      "executed": true,
+      "output": "[-1,0,0,0] [0,0,2]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Missing velocity keys or a quaternion derivative not tangent to the unit quaternion throws `RangeError`.",
+      "input": "const stationary = chronoFmiFrameValues('a', { position: [1, 2, 3], rotation: [-1, 0, 0, 0] });\nconst errs = [];\ntry {\n  readChronoFmiMovingFrame({ real: (key) => stationary[key] }, 'a');\n} catch (err) {\n  errs.push(err.name + ': ' + err.message);\n}\nconst bad = { ...stationary, 'a.rot_dt.e0': 1 };\ntry {\n  readChronoFmiMovingFrame({ real: (key) => bad[key] ?? 0 }, 'a');\n} catch (err) {\n  errs.push(err.name + ': ' + err.message);\n}\nassert.deepEqual(errs, [\n  'RangeError: non-finite FMI frame component',\n  'RangeError: FMI rotation derivative must be tangent to the unit quaternion',\n]);\nconsole.log(errs.length, errs[1]);",
+      "executed": true,
+      "output": "2 RangeError: FMI rotation derivative must be tangent to the unit quaternion"
+    }
+  ],
+  "seeAlsoText": "See [`chronoFmiFrameValues`](chronoFmiFrameValues.md) for the inverse packer, [`readChronoFmiFrame`](readChronoFmiFrame.md) for pose-only reads, and [`fmiBodyFrame`](fmiBodyFrame.md) to sample a world body.",
+  "seeAlso": [
+    "chronoFmiFrameValues",
+    "readChronoFmiFrame",
+    "fmiBodyFrame",
+    "chronoFmiQuaternion"
+  ]
+}

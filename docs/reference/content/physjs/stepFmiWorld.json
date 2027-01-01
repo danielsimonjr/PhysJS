@@ -1,0 +1,48 @@
+{
+  "usage": "stepFmiWorld(world, dt, links, advance?)",
+  "definition": "`stepFmiWorld(world, dt, links, advance?)` is the FMI-version-neutral export alias of `stepFmi3World`, advancing coupled FMI 2.0 or FMI 3.0 sessions and stepping `world` atomically over one communication interval `dt`.",
+  "details": [
+    "`stepFmiWorld === stepFmi3World` (re-exported from `functions/src/fmi/coupling.ts`). All validation rules, port mappings, rollback semantics, and return shapes are identical.",
+    "Accepts sessions produced by `startFmi3`, `startFmi2`, `startFmi3ModelExchange`, and `startFmi2ModelExchange`, provided every session has `canRestore === true` and `session.time` matches `world.time` within floating-point rounding.",
+    "Each `Fmi3BodyPort` can expose `position`, `rotation` (scalar-first `[w, x, y, z]` unit quaternion in 3-D, `[angle]` in radians in 2-D), `linearVelocity`, `angularVelocity`, or `chronoFrame`, and apply `force` (N) and `torque` (N.m) to enabled `'dynamic'` bodies.",
+    "All stepping runs on a clone of `world` after snapshotting every session; any FMU or stepper error restores every already-advanced session and leaves `world` untouched."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, checksum, createWorld, getLinearVelocity, parseFmi2Description, parseFmi3Description, startFmi2, startFmi3, stepFmi3World, stepFmiWorld } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Step a coupled FMI 3.0 damping loop with `stepFmiWorld` and verify the force report and updated body velocity.",
+      "input": "const nod = (n, a = {}, c = []) => ({ nodeName: n, nodeType: 1, childNodes: c, getAttribute: (k) => a[k] ?? null });\nconst desc = parseFmi3Description(nod('fmiModelDescription', { fmiVersion: '3.0', modelName: 'Damp', instantiationToken: 't' }, [\n  nod('CoSimulation', { modelIdentifier: 'Damp', canHandleVariableCommunicationStepSize: 'true', canGetAndSetFMUState: 'true', canSerializeFMUState: 'true' }),\n  nod('ModelVariables', {}, [\n    nod('Float64', { name: 'f', causality: 'output', valueReference: '1' }),\n    nod('Float64', { name: 'u', causality: 'input', valueReference: '2' }),\n  ]),\n]));\nconst d = Float64Array.of(0, 0);\nconst ok = () => 'ok';\nconst unit = { enterInitializationMode: ok, exitInitializationMode: ok, terminate: ok, reset: ok, getFloat64: (r) => Float64Array.of(d[r[0] - 1]), setFloat64: (r, x) => { d[r[0] - 1] = x[0]; return 'ok'; }, getFmuState: () => new Uint8Array(d.slice().buffer), setFmuState: (b) => { d.set(new Float64Array(b.slice().buffer)); return 'ok'; }, doStep: (t, h) => { d[0] = -2 * d[1]; return { lastSuccessfulTime: t + h, eventHandlingNeeded: false, terminateSimulation: false, earlyReturn: false }; } };\nconst world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2, inertia: [1], linearVelocity: [1, 0] });\nconst session = startFmi3(desc, unit);\nconst [rep] = stepFmiWorld(world, 0.25, [{ session, bodies: [{ body, linearVelocity: ['u', null], force: ['f', null] }] }]);\nassert.equal(rep.loads[0].force[0], -2);\nassert.equal(getLinearVelocity(world, body)[0], 0.75);\nassert.equal(world.time, 0.25);\nconsole.log(rep.loads[0].force[0], getLinearVelocity(world, body)[0], world.time);",
+      "executed": true,
+      "output": "-2 0.75 0.25"
+    },
+    {
+      "section": "Scope",
+      "description": "Couple an FMI 2.0 session through `stepFmiWorld` without any FMI-3-specific wrapper.",
+      "input": "const nod = (n, a = {}, c = []) => ({ nodeName: n, nodeType: 1, childNodes: c, getAttribute: (k) => a[k] ?? null });\nconst desc = parseFmi2Description(nod('fmiModelDescription', { fmiVersion: '2.0', guid: 'g', modelName: 'Force', numberOfEventIndicators: '0' }, [\n  nod('CoSimulation', { modelIdentifier: 'Force', canHandleVariableCommunicationStepSize: 'true', canGetAndSetFMUstate: 'true', canSerializeFMUstate: '1' }),\n  nod('ModelVariables', {}, [\n    nod('ScalarVariable', { name: 'force', valueReference: '50', causality: 'input' }, [nod('Real')]),\n    nod('ScalarVariable', { name: 'load', valueReference: '50', causality: 'output' }, [nod('Real')]),\n  ]),\n]));\nlet load = 0;\nconst ok = () => 'ok';\nconst unit = { setupExperiment: ok, enterInitializationMode: ok, exitInitializationMode: ok, terminate: ok, reset: ok, getReal: () => Float64Array.of(load), setReal: (_r, v) => { load = v[0]; return 'ok'; }, doStep: ok, getFmuState: () => new Uint8Array(Float64Array.of(load).buffer), setFmuState: (b) => { load = new Float64Array(b.slice().buffer)[0]; return 'ok'; } };\nconst world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2 });\nconst session = startFmi2(desc, unit);\nstepFmiWorld(world, 0.1, [{ session, inputs: { force: 4 }, bodies: [{ body, force: ['load', null] }] }]);\nconst vx = getLinearVelocity(world, body)[0];\nassert.ok(Math.abs(vx - 0.2) < 1e-12);\nconsole.log(vx.toFixed(2), session.time);",
+      "executed": true,
+      "output": "0.20 0.1"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`stepFmiWorld` is strictly identical (`===`) to `stepFmi3World`.",
+      "input": "const identical = stepFmiWorld === stepFmi3World;\nassert.equal(identical, true);\nconsole.log(identical);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Invalid `dt`, duplicate sessions, or a session without `canRestore` throw before mutating `world`.",
+      "input": "const nod = (n, a = {}, c = []) => ({ nodeName: n, nodeType: 1, childNodes: c, getAttribute: (k) => a[k] ?? null });\nconst desc = parseFmi3Description(nod('fmiModelDescription', { fmiVersion: '3.0', modelName: 'NoSave', instantiationToken: 't' }, [\n  nod('CoSimulation', { modelIdentifier: 'NoSave', canHandleVariableCommunicationStepSize: 'true' }),\n  nod('ModelVariables', {}, []),\n]));\nconst ok = () => 'ok';\nconst session = startFmi3(desc, { enterInitializationMode: ok, exitInitializationMode: ok, terminate: ok, reset: ok, getFloat64: () => new Float64Array(0), setFloat64: ok, doStep: (t, h) => ({ lastSuccessfulTime: t + h, eventHandlingNeeded: false, terminateSimulation: false, earlyReturn: false }) });\nconst world = createWorld({ dims: 2, gravity: [0, 0] });\nconst before = checksum(world);\nconst errs = [];\nfor (const fn of [\n  () => stepFmiWorld(world, 0, [{ session, bodies: [] }]),\n  () => stepFmiWorld(world, 0.1, [{ session, bodies: [] }]),\n]) {\n  try { fn(); } catch (e) { errs.push(e.name + ': ' + e.message); }\n}\nassert.deepEqual(errs, [\n  'RangeError: invalid communication step',\n  'Error: coupled stepping requires serialized FMU state',\n]);\nassert.equal(checksum(world), before);\nconsole.log(errs.length, errs[1]);",
+      "executed": true,
+      "output": "2 Error: coupled stepping requires serialized FMU state"
+    }
+  ],
+  "seeAlsoText": "See [`stepFmi3World`](stepFmi3World.md) for the primary entry point, [`startFmi3`](startFmi3.md) and [`startFmi2`](startFmi2.md) for session creation, and [`fmiBodyFrame`](fmiBodyFrame.md) for marker-frame coupling.",
+  "seeAlso": [
+    "stepFmi3World",
+    "startFmi3",
+    "startFmi2",
+    "fmiBodyFrame"
+  ]
+}

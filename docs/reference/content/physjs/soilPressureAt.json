@@ -1,0 +1,47 @@
+{
+  "usage": "soilPressureAt(soil, x, z, depth, width, verticalVelocity?)",
+  "definition": "`soilPressureAt(soil, x, z, depth, width, verticalVelocity?)` evaluates the vertical contact pressure (Pa) under a trial tool of width `width` (m) at total sinkage `depth` (m) in cell `(x, z)`, accounting for the cell's stored `rut`, strata `layers`, `layerResponse` mode, and any active `layerMixing` zone; returns `undefined` outside the grid.",
+  "details": [
+    "Calls `columnResponse(soil, k, depth, width, soil.rut[k], verticalVelocity)` (`verticalVelocity` defaults to `0`). Returns `0` whenever `depth <= soil.rut[k]`.",
+    "With `layers` and default `layerResponse: 'integrated'`, integrates the Bekker tangent increments across crossed strata (and blended `mixDepth` zone when `layerMixing` is enabled); with `layerResponse: 'local'`, evaluates the material at `depth` directly. When `layerMixing` gives a positive `mixDepth`, a `depth` inside the mixed zone uses the blended material in both modes.",
+    "Validates finite `x`, `z`, `depth`, `verticalVelocity`, and positive `width` (`RangeError` on invalid inputs) before grid bounds check."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createSoil, soilPressure, soilPressureAt, stepSoil } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Query integrated layered pressure across a 0.04 m soft topsoil over a stiffer subsoil.",
+      "input": "const soil = createSoil({\n  origin: [0, 0, 0], columns: 2, rows: 2, cellSize: 1,\n  bekkerKc: 0, bekkerKphi: 2e5, exponent: 1, elasticStiffness: 1e7, cohesion: 0, frictionAngle: 0.5, shearLength: 0.02,\n  materials: [{ bekkerKphi: 1e6 }],\n  layers: [{ depth: 0.04, materialIndex: 1 }],\n});\nconst p = soilPressureAt(soil, 0.5, 0.5, 0.06, 0.2);\nconst expected = 2e5 * 0.04 + 1e6 * (0.06 - 0.04);\nassert.ok(Math.abs(p - expected) < 1e-6);\nconsole.log(p);",
+      "executed": true,
+      "output": "27999.999999999996"
+    },
+    {
+      "section": "Scope",
+      "description": "Compare `layerResponse: 'local'` against `'integrated'`, and observe `undefined` outside the grid.",
+      "input": "const soil = createSoil({\n  origin: [0, 0, 0], columns: 2, rows: 2, cellSize: 1,\n  bekkerKc: 0, bekkerKphi: 2e5, exponent: 1, elasticStiffness: 1e7, cohesion: 0, frictionAngle: 0.5, shearLength: 0.02,\n  materials: [{ bekkerKphi: 1e6 }],\n  layers: [{ depth: 0.04, materialIndex: 1 }],\n  layerResponse: 'local',\n});\nconst pLocal = soilPressureAt(soil, 0.5, 0.5, 0.06, 0.2);\nconst out = soilPressureAt(soil, 5, 5, 0.06, 0.2);\nassert.ok(Math.abs(pLocal - 1e6 * 0.06) < 1e-6);\nassert.equal(out, undefined);\nconsole.log(pLocal, out);",
+      "executed": true,
+      "output": "60000 undefined"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "After `stepSoil` forms a permanent rut, `soilPressureAt` returns `0` at depths `<= rut` unlike virgin `soilPressure(..., rut = 0)`.",
+      "input": "const soil = createSoil({\n  origin: [-1, 0, -1], columns: 4, rows: 4, cellSize: 0.5,\n  bekkerKc: 0, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 5e6, cohesion: 0, frictionAngle: 0.5, shearLength: 0.02,\n});\nstepSoil(soil, [{ center: [0, -0.05, 0], width: 0.6, length: 0.6 }], 0.01);\nconst pAt = soilPressureAt(soil, 0.1, 0.1, 0.04, 0.6);\nconst pVirgin = soilPressure(soil, 0.04, 0.6);\nassert.equal(pAt, 0);\nassert.ok(pVirgin > 0);\nconsole.log(pAt, pVirgin);",
+      "executed": true,
+      "output": "0 20000"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A non-positive `width` throws `RangeError` even outside the grid.",
+      "input": "const soil = createSoil({\n  origin: [0, 0, 0], columns: 2, rows: 2, cellSize: 1,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 1e7, cohesion: 0, frictionAngle: 0.5, shearLength: 0.02,\n});\nlet msg = '';\ntry { soilPressureAt(soil, 10, 10, 0.05, 0); } catch (e) { msg = e.name; }\nassert.equal(msg, 'RangeError');\nconsole.log(msg);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`soilPressure`](soilPressure.md) for homogeneous single-material pressure, [`soilMaterialIndex`](soilMaterialIndex.md) for strata queries, and [`createSoil`](createSoil.md) to configure `layers` and `layerResponse`.",
+  "seeAlso": [
+    "soilPressure",
+    "soilMaterialIndex",
+    "createSoil",
+    "stepSoil"
+  ]
+}

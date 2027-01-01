@@ -11,6 +11,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Reduced multibody loops accept the types `angular`, `fixed`, `revolute`, `prismatic` and `cylindrical`. FMI 3.0 Model Exchange export rejects a loop with an inconsistent initial orientation or angular velocity.
 - The architecture guides trace a world step, events, snapshots and package boundaries. The API comments distinguish checkpoints from raw snapshots. Run `bun run tools:deps` to refresh the reports.
 - The guides now explain motion queries, sensor readings and rigid step reports.
 

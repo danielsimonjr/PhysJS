@@ -1,0 +1,45 @@
+{
+  "usage": "setShaftEngine(world, id, command)",
+  "definition": "`setShaftEngine(world, id, command)` updates `throttle`, `ignition`, and/or `starter` controls on a live shaft engine for the next step without resetting its manifold opening or firing latch.",
+  "details": [
+    "Accepts partial `command = { throttle?, ignition?, starter? }` (`throttle` in `[0, 1]`, boolean `ignition`/`starter`; `starter: true` requires a `governor`).",
+    "Throws `RangeError` for unknown `id`, out-of-range `throttle`, or `starter` without governor; throws `TypeError` for unknown keys or non-boolean flags."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, addShaftEngine, createWorld, getShaftEngineState, setShaftEngine, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Change throttle and shut off ignition on a live shaft engine.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftEngine(world, { id: 'eng', ports: [s2, { fixed: true }], torqueCurve: [[0, 40], [100, 40]] });\nsetShaftEngine(world, 'eng', { throttle: 0.75 });\nstep(world, 0.1);\nconst tOn = getShaftEngineState(world, 'eng').combustionTorque;\nsetShaftEngine(world, 'eng', { ignition: false });\nstep(world, 0.1);\nconst tOff = getShaftEngineState(world, 'eng').combustionTorque;\nassert.ok(Math.abs(tOn - 30) < 1e-6);\nassert.equal(tOff, 0);\nconsole.log(Number(tOn.toFixed(1)), tOff);",
+      "executed": true,
+      "output": "30 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Unspecified command fields retain their previous values.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftEngine(world, { id: 'eng', ports: [s2, { fixed: true }], torqueCurve: [[0, 40], [100, 40]], throttle: 0.4 });\nsetShaftEngine(world, 'eng', { ignition: false });\nconst cmd = getShaftEngineState(world, 'eng').command;\nassert.deepEqual(cmd, { throttle: 0.4, ignition: false, starter: false });\nconsole.log(JSON.stringify(cmd));",
+      "executed": true,
+      "output": "{\"throttle\":0.4,\"ignition\":false,\"starter\":false}"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Setting identical controls is a no-op that does not clear recorded torques.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftEngine(world, { id: 'eng', ports: [s2, { fixed: true }], torqueCurve: [[0, 40], [100, 40]], throttle: 0.5 });\nstep(world, 0.1);\nconst before = getShaftEngineState(world, 'eng').combustionTorque;\nsetShaftEngine(world, 'eng', { throttle: 0.5 });\nassert.equal(getShaftEngineState(world, 'eng').combustionTorque, before);\nconsole.log(Number(before.toFixed(1)));",
+      "executed": true,
+      "output": "20"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Throttle above `1`, non-boolean `ignition`, or unknown engine ID throws.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftEngine(world, { id: 'eng', ports: [s2, { fixed: true }], torqueCurve: [[0, 40], [100, 40]] });\nconst errs = [];\nfor (const fn of [\n  () => setShaftEngine(world, 'eng', { throttle: 1.5 }),\n  () => setShaftEngine(world, 'eng', { ignition: 1 }),\n  () => setShaftEngine(world, 'missing', { throttle: 0 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'TypeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"TypeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`addShaftEngine`](addShaftEngine.md), [`getShaftEngineState`](getShaftEngineState.md), and [`removeShaftEngine`](removeShaftEngine.md).",
+  "seeAlso": [
+    "addShaftEngine",
+    "getShaftEngineState",
+    "removeShaftEngine"
+  ]
+}

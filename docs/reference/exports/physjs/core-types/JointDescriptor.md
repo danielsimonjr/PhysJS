@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/joint.ts#L35)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:51`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/core/src/types/joint.ts#L51)
 
 **Usage**
 
@@ -46,6 +46,14 @@ interface JointDescriptor
 - `readonly collideConnected?: boolean` — Whether the two bodies still collide with each other. Defaults to false.
 <a id="member-enabled"></a>
 - `readonly enabled?: boolean` — Whether the joint participates in stepping and body-pair exclusion. Defaults to true.
+<a id="member-forcethreshold"></a>
+- `readonly forceThreshold?: number` — Inclusive reaction force threshold in newtons (>= 0) for emitting `jointThreshold` events.
+<a id="member-torquethreshold"></a>
+- `readonly torqueThreshold?: number` — Inclusive reaction torque threshold in newton-metres (>= 0) for emitting `jointThreshold` events.
+<a id="member-constrainthertz"></a>
+- `readonly constraintHertz?: number` — Soft constraint spring frequency in Hz (>= 0) used when no per-step `jointResponse` overrides it. Matches `hooks.jointResponse`: `0` disables stiffness in ordinary unordered steps and acts as rigid in ordered Box2D/Box3D graphs.
+<a id="member-constraintdampingratio"></a>
+- `readonly constraintDampingRatio?: number` — Soft constraint damping ratio (>= 0). Requires `constraintHertz`.
 <a id="member-springmodel"></a>
 - `readonly springModel?: "force" | "acceleration" | "explicit"` — Spring integration model for spring joints: 'explicit' (default), 'force' or 'acceleration'.
 <a id="member-lockedaxes"></a>
@@ -179,13 +187,13 @@ interface JointDescriptor
 
 ## See Also
 
-[`JointAxisControl`](JointAxisControl.md) · [`JointAxisControls`](JointAxisControls.md) · [`JointAxisMotor`](JointAxisMotor.md) · [`JointHandle`](JointHandle.md) · [`JointRecord`](JointRecord.md)
+[`JointAxisControl`](JointAxisControl.md) · [`JointAxisControls`](JointAxisControls.md) · [`JointAxisMotor`](JointAxisMotor.md) · [`JointConstraintTuning`](JointConstraintTuning.md) · [`JointEventThresholds`](JointEventThresholds.md) · [`JointHandle`](JointHandle.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/joint.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/joint.ts#L35)
+- Source [`core/src/types/joint.ts#L51`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/core/src/types/joint.ts#L51)
 
 <!-- END GENERATED -->

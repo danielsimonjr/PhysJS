@@ -1,0 +1,46 @@
+{
+  "usage": "addVoxelGrid(world, body, data, voxelSize, options)",
+  "definition": "Attach a sparse, editable grid of occupied cells to an existing body.",
+  "details": [
+    "Use index rows or packed coordinates. Duplicate cells are counted only once.",
+    "Grid colliders use axis-aligned rectangles in a 2-D world and boxes in a 3-D world.",
+    "The returned grid handle identifies the occupancy and its collider parts. Edit occupancy with `setVoxel` or `setVoxels`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addVoxelGrid, createWorld, addBody, getVoxelGrid, getVoxelColliders, getParentVoxelGrid, getBodyVoxelGrids } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Attach a planar grid with two occupied cells.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst grid = addVoxelGrid(world, body, [[0, 0], [1, 0]], [1, 1]);\nconst data = getVoxelGrid(world, grid);\nassert.ok(data);\nassert.deepEqual(data.cells, [[0, 0], [1, 0]]);\nconsole.log(JSON.stringify(data.cells));",
+      "output": "[[0,0],[1,0]]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Supply packed integer indices for a spatial voxel.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { sleeping: false } });\nconst body = addBody(world, { type: 'static' });\nconst grid = addVoxelGrid(world, body, new Int32Array([0, 1, 2]), [0.5, 0.5, 0.5]);\nconst data = getVoxelGrid(world, grid);\nassert.ok(data);\nassert.deepEqual(data.cells, [[0, 1, 2]]);\nconsole.log(JSON.stringify(data.cells));",
+      "output": "[[0,1,2]]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Duplicate coordinates produce one occupied cell and one child collider.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst grid = addVoxelGrid(world, body, [[1, 0], [1, 0]], [1, 1]);\nconst data = getVoxelGrid(world, grid);\nconst parts = getVoxelColliders(world, grid);\nassert.ok(data);\nassert.equal(data.cells.length, 1);\nassert.equal(parts.length, 1);\nassert.equal(getParentVoxelGrid(world, parts[0]), grid);\nconsole.log(data.cells.length, parts.length);",
+      "output": "1 1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Fractional index coordinates are rejected.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'static' });\nassert.throws(() => addVoxelGrid(world, body, [[0.5, 0]], [1, 1]), RangeError);\nconst grids = getBodyVoxelGrids(world, body);\nassert.equal(grids.length, 0);\nconsole.log(grids.length);",
+      "output": "0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "getVoxelGrid",
+    "getVoxelColliders",
+    "setVoxel",
+    "voxels"
+  ]
+}

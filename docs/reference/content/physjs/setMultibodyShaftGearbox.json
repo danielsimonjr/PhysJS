@@ -1,0 +1,44 @@
+{
+  "usage": "setMultibodyShaftGearbox(model, id, selector)",
+  "definition": "`setMultibodyShaftGearbox(model, id, selector)` queues the next gear selection (`\"auto\"`, `-1`, `0`, or `1..gears.length`) on a named shaft gearbox inside `model`.",
+  "details": [
+    "Looks up `id` in `model.shaftGearboxes` (`RangeError(\"unknown shaft gearbox <id>\")` otherwise) and calls `adjustGearbox`, validating `selector` against configured `gears`, `reverseRatio`, and `shiftBands`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, multibodyShaftGearboxState, setMultibodyShaftGearbox, stepMultibody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Shift a multibody shaft gearbox into neutral (`0`) and then into second gear (`2`).",
+      "input": "const makeShafts = (extra = {}) => createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 's1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 10 },\n    { id: 's2', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 0 }\n  ],\n  ...extra\n});\nconst m = makeShafts({\n  shaftGearboxes: [{ id: 'gb', ports: ['s1', 's2', { fixed: true }], gears: [3, 1.5], torqueLimit: 80, synchronizerTorque: 30 }]\n});\nsetMultibodyShaftGearbox(m, 'gb', 0);\nstepMultibody(m, 0.05);\nconst neutral = multibodyShaftGearboxState(m, 'gb').phase;\nsetMultibodyShaftGearbox(m, 'gb', 2);\nassert.equal(neutral, 'neutral');\nassert.equal(multibodyShaftGearboxState(m, 'gb').selector, 2);\nconsole.log(neutral, multibodyShaftGearboxState(m, 'gb').selector);",
+      "executed": true,
+      "output": "neutral 2"
+    },
+    {
+      "section": "Scope",
+      "description": "Supports `\"auto\"` when `shiftBands` are defined and `-1` when `reverseRatio` is defined.",
+      "input": "const makeShafts = (extra = {}) => createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 's1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 10 },\n    { id: 's2', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 0 }\n  ],\n  ...extra\n});\nconst m = makeShafts({\n  shaftGearboxes: [{\n    id: 'gb', ports: ['s1', 's2', { fixed: true }],\n    gears: [3, 1.5], reverseRatio: 3.2, shiftBands: [[10, 30], [12, 45]],\n    torqueLimit: 80, synchronizerTorque: 30\n  }]\n});\nsetMultibodyShaftGearbox(m, 'gb', -1);\nconst rev = multibodyShaftGearboxState(m, 'gb').selector;\nsetMultibodyShaftGearbox(m, 'gb', 'auto');\nassert.equal(rev, -1);\nassert.equal(multibodyShaftGearboxState(m, 'gb').selector, 'auto');\nconsole.log(rev, multibodyShaftGearboxState(m, 'gb').selector);",
+      "executed": true,
+      "output": "-1 auto"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Changing selector does not mutate shaft speeds until the next `stepMultibody`.",
+      "input": "const makeShafts = (extra = {}) => createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 's1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 10 },\n    { id: 's2', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 0 }\n  ],\n  ...extra\n});\nconst m = makeShafts({\n  shaftGearboxes: [{ id: 'gb', ports: ['s1', 's2', { fixed: true }], gears: [3, 1.5], torqueLimit: 80, synchronizerTorque: 30 }]\n});\nsetMultibodyShaftGearbox(m, 'gb', 2);\nassert.equal(m.velocity[0], 10);\nassert.equal(m.velocity[1], 0);\nconsole.log(m.velocity[0], m.velocity[1]);",
+      "executed": true,
+      "output": "10 0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Out-of-range gear or unknown gearbox ID throws `RangeError`.",
+      "input": "const makeShafts = (extra = {}) => createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 's1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 10 },\n    { id: 's2', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 0 }\n  ],\n  ...extra\n});\nconst m = makeShafts({\n  shaftGearboxes: [{ id: 'gb', ports: ['s1', 's2', { fixed: true }], gears: [3, 1.5], torqueLimit: 80, synchronizerTorque: 30 }]\n});\nconst errs = [];\nfor (const fn of [\n  () => setMultibodyShaftGearbox(m, 'gb', 5),\n  () => setMultibodyShaftGearbox(m, 'missing', 1)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`multibodyShaftGearboxState`](multibodyShaftGearboxState.md) and [`setMultibodyShaftNetworkGearbox`](setMultibodyShaftNetworkGearbox.md).",
+  "seeAlso": [
+    "multibodyShaftGearboxState",
+    "setMultibodyShaftNetworkGearbox",
+    "setShaftGearbox"
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "usage": "applyMassFromShapes(world, body)",
+  "definition": "Recompute mass properties from a body's current colliders and wake the body.",
+  "details": [
+    "The function requires a live body handle and calls the collider mass aggregation code.",
+    "For a body configured with automatic mass framing, recalculation can update the mass frame.",
+    "After rebuilding the mass properties, the function wakes the body."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { applyMassFromShapes, createWorld, addBody, addCollider, getMass, setMassProperties, isSleeping, sleepBody, removeBody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Restore shape-derived disk mass after setting a different mass by hand.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\naddCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 2 });\nsetMassProperties(world, body, 5, [1]);\nassert.equal(getMass(world, body), 5);\napplyMassFromShapes(world, body);\nconst mass = getMass(world, body);\nassert.ok(Math.abs(mass - 2 * Math.PI) < 1e-12);\nconsole.log(mass.toFixed(6));",
+      "output": "6.283185",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Restore the mass of a spatial sphere from its volume and density.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\naddCollider(world, body, { shape: { type: 'sphere', radius: 1 }, density: 2 });\nsetMassProperties(world, body, 5, [1, 1, 1]);\nassert.equal(getMass(world, body), 5);\napplyMassFromShapes(world, body);\nconst mass = getMass(world, body);\nassert.ok(Math.abs(mass - 8 * Math.PI / 3) < 1e-12);\nconsole.log(mass.toFixed(6));",
+      "output": "8.377580",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Rebuilding mass from the same shape also wakes a sleeping body.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\naddCollider(world, body, { shape: { type: 'circle', radius: 1 }, density: 2 });\nconst before = getMass(world, body);\nsleepBody(world, body);\nassert.equal(isSleeping(world, body), true);\napplyMassFromShapes(world, body);\nconst after = getMass(world, body);\nconst sleeping = isSleeping(world, body);\nassert.equal(after, before);\nassert.equal(sleeping, false);\nconsole.log(sleeping);",
+      "output": "false",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A removed body cannot have its mass recomputed.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nremoveBody(world, body);\nassert.throws(() => applyMassFromShapes(world, body), RangeError);\nconsole.log('removed body rejected');",
+      "output": "removed body rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "getMass",
+    "addCollider",
+    "setMassProperties"
+  ]
+}

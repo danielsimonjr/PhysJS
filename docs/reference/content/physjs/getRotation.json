@@ -1,0 +1,45 @@
+{
+  "usage": "getRotation(world, body, out)",
+  "definition": "Read a body's orientation in the world.",
+  "details": [
+    "A 3-D world returns a unit quaternion in `[w, x, y, z]` order. A 2-D world returns a one-element array with the angle about positive z, in radians.",
+    "Pass an output array to reuse it. The getter writes the required components and returns the supplied array.",
+    "An undersized output array throws a `TypeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { getRotation, createWorld, addBody, setRotation } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the identity quaternion of a spatial body.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst rotation = getRotation(world, body);\nassert.deepEqual(rotation, [1, 0, 0, 0]);\nconsole.log(JSON.stringify(rotation));",
+      "output": "[1,0,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read a planar body's angle in radians.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nsetRotation(world, body, [Math.PI / 2]);\nconst rotation = getRotation(world, body);\nassert.equal(rotation.length, 1);\nassert.ok(Math.abs(rotation[0] - Math.PI / 2) < 1e-12);\nconsole.log(rotation[0].toFixed(6));",
+      "output": "1.570796",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Use a caller-owned output buffer for a quaternion.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nconst out = new Float64Array(4);\nconst rotation = getRotation(world, body, out);\nassert.equal(rotation, out);\nassert.deepEqual(Array.from(out), [1, 0, 0, 0]);\nconsole.log(JSON.stringify(Array.from(out)));",
+      "output": "[1,0,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A spatial output buffer must have room for four components.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nassert.throws(() => getRotation(world, body, new Float64Array(3)), TypeError);\nconsole.log('undersized buffer rejected');",
+      "output": "undersized buffer rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "setRotation",
+    "getPosition",
+    "getAngularVelocity"
+  ]
+}

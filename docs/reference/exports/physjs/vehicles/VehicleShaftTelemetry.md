@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-shafts.ts:89`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-shafts.ts#L89)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle-shafts.ts:89`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/functions/src/vehicle-shafts.ts#L89)
 
 **Usage**
 
@@ -82,6 +82,6 @@ interface VehicleShaftTelemetry
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-shafts.ts#L89`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-shafts.ts#L89)
+- Source [`functions/src/vehicle-shafts.ts#L89`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/functions/src/vehicle-shafts.ts#L89)
 
 <!-- END GENERATED -->

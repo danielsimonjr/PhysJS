@@ -1,0 +1,46 @@
+{
+  "usage": "applyTrackedVehicle(world, vehicle, input, dt, soil?)",
+  "definition": "`applyTrackedVehicle(world, vehicle, input, dt, soil?)` evaluates lower-run track contacts against rigid road colliders (and optional deformable `soil`), integrates both belt speeds and distances across `dt`, queues chassis and support loads before `step(world, dt)`, and returns `TrackedVehicleTelemetry`.",
+  "details": [
+    "Requires an enabled dynamic 3-D `chassis`, positive `dt`, `throttle` and `steering` in `[-1, 1]` (or `throttle` in `[0, 1]` with a mapped powertrain), and optional `brake`, `leftBrake`, `rightBrake` in `[0, 1]`. `gyration` is allowed only when `driveline` is configured; `gear` only when `powertrain` is configured.",
+    "Queues equal-and-opposite contact forces on the chassis and any dynamic rigid support body, and when `soil` is supplied, advances the soil footprints via `applySoil`.",
+    "Commits `vehicle.left`, `vehicle.right`, `vehicle.time`, and optional `vehicle.powertrain` state only after all validation succeeds, returning `{ left, right, differential?, powertrain? }`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, applyTrackedVehicle, createTrackedVehicle, createWorld, getLinearVelocity, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Drive a tracked vehicle forward on a static road and verify grounded contacts and forward velocity.",
+      "input": "const trackedOpts = {\n  track: 2.0,\n  wheelbase: 3.0,\n  anchorY: -0.2,\n  radius: 0.3,\n  width: 0.45,\n  shoeCount: 24,\n  restLength: 0.3,\n  stiffness: 60000,\n  damping: 5000,\n  friction: 0.9,\n  longitudinal: 12000,\n  lateral: 16000,\n  inertia: 6,\n  maxDriveTorque: 4000,\n  maxBrakeTorque: 6000\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', mass: 6000, inertia: [5000, 8000, 4000], position: [0, 0.72, 0] });\nconst veh = createTrackedVehicle(world, chassis, trackedOpts);\nconst tel = applyTrackedVehicle(world, veh, { throttle: 0.7, steering: 0 }, 0.02);\nstep(world, 0.02);\nconst vz = getLinearVelocity(world, chassis)[2];\nassert.ok(tel.left.contacts.length > 0 && tel.right.contacts.length > 0);\nassert.ok(vz > 0 && veh.time === 0.02);\nconsole.log(tel.left.contacts.length > 0, vz > 0, veh.time);",
+      "executed": true,
+      "output": "true true 0.02"
+    },
+    {
+      "section": "Scope",
+      "description": "Combine a `steering` command with `rightBrake` from rest: the left drive torque exceeds the right, and the brake holds the right belt still.",
+      "input": "const trackedOpts = {\n  track: 2.0,\n  wheelbase: 3.0,\n  anchorY: -0.2,\n  radius: 0.3,\n  width: 0.45,\n  shoeCount: 24,\n  restLength: 0.3,\n  stiffness: 60000,\n  damping: 5000,\n  friction: 0.9,\n  longitudinal: 12000,\n  lateral: 16000,\n  inertia: 6,\n  maxDriveTorque: 4000,\n  maxBrakeTorque: 6000\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', mass: 6000, inertia: [5000, 8000, 4000], position: [0, 0.72, 0] });\nconst veh = createTrackedVehicle(world, chassis, trackedOpts);\nconst tel = applyTrackedVehicle(world, veh, { throttle: 0.6, steering: 0.5, rightBrake: 0.5 }, 0.02);\nstep(world, 0.02);\nassert.ok(tel.left.driveTorque > tel.right.driveTorque);\nassert.equal(tel.right.speed, 0);\nconsole.log(tel.left.driveTorque > tel.right.driveTorque);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Belt travel advances by `angularVelocity * radius * dt` and accumulates into `vehicle.left.distance`.",
+      "input": "const trackedOpts = {\n  track: 2.0,\n  wheelbase: 3.0,\n  anchorY: -0.2,\n  radius: 0.3,\n  width: 0.45,\n  shoeCount: 24,\n  restLength: 0.3,\n  stiffness: 60000,\n  damping: 5000,\n  friction: 0.9,\n  longitudinal: 12000,\n  lateral: 16000,\n  inertia: 6,\n  maxDriveTorque: 4000,\n  maxBrakeTorque: 6000\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, -0.5, 0] });\naddCollider(world, ground, { shape: { type: 'box', halfExtents: [50, 0.5, 50] }, density: 1 });\nconst chassis = addBody(world, { type: 'dynamic', mass: 6000, inertia: [5000, 8000, 4000], position: [0, 0.72, 0] });\nconst veh = createTrackedVehicle(world, chassis, trackedOpts);\nconst tel = applyTrackedVehicle(world, veh, { throttle: 0.8, steering: 0 }, 0.02);\nassert.equal(veh.left.distance, tel.left.distance);\nassert.ok(veh.left.distance > 0);\nassert.ok(Math.abs(veh.left.distance - tel.left.angularVelocity * 0.3 * 0.02) < 1e-15);\nconsole.log(veh.left.distance > 0, veh.left.distance === tel.left.distance);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing `gyration` without `driveline`, `throttle` outside `[-1, 1]`, or non-positive `dt` throws.",
+      "input": "const trackedOpts = {\n  track: 2.0,\n  wheelbase: 3.0,\n  anchorY: -0.2,\n  radius: 0.3,\n  width: 0.45,\n  shoeCount: 24,\n  restLength: 0.3,\n  stiffness: 60000,\n  damping: 5000,\n  friction: 0.9,\n  longitudinal: 12000,\n  lateral: 16000,\n  inertia: 6,\n  maxDriveTorque: 4000,\n  maxBrakeTorque: 6000\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 6000, inertia: [5000, 8000, 4000], position: [0, 1, 0] });\nconst veh = createTrackedVehicle(world, chassis, trackedOpts);\nconst errs = [];\nfor (const fn of [\n  () => applyTrackedVehicle(world, veh, { throttle: 0, steering: 0, gyration: true }, 0.02),\n  () => applyTrackedVehicle(world, veh, { throttle: 2, steering: 0 }, 0.02),\n  () => applyTrackedVehicle(world, veh, { throttle: 0, steering: 0 }, 0)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['TypeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"TypeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`createTrackedVehicle`](createTrackedVehicle.md) to configure the tracked vehicle and [`trackDifferential`](trackDifferential.md) for the shared driveline split.",
+  "seeAlso": [
+    "createTrackedVehicle",
+    "trackShoePoses",
+    "trackDifferential"
+  ]
+}

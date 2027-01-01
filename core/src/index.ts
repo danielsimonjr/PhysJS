@@ -134,6 +134,7 @@ export type {
   ConvexPolyhedronShape,
   CylinderShape,
   ConeShape,
+  SegmentShape,
   Segment2dShape,
   HalfSpaceShape,
   HalfSpace2dShape,

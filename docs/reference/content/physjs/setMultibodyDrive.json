@@ -1,0 +1,45 @@
+{
+  "usage": "setMultibodyDrive(model, id, drive?)",
+  "definition": "`setMultibodyDrive(model, id, drive?)` sets or replaces the joint-space PD servo (`{ target, speed?, stiffness, damping, maxEffort }`) on a scalar movable link `id` (`hinge`, `revolute`, or `prismatic`), or disconnects it when `drive` is omitted.",
+  "details": [
+    "Requires a movable 1-DOF link (`node.dof >= 0 && !node.floating && !node.spherical`; throws `RangeError` for fixed, floating, spherical, or unknown links).",
+    "`target` and optional `speed` are in radians / rad/s (angular) or metres / m/s (prismatic); `stiffness`, `damping`, and `maxEffort` are validated via `driveParameters`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, setMultibodyDrive, stepMultibody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Install a PD servo targeting `0.5 rad` on a hinge link and step toward the target.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nsetMultibodyDrive(arm, 'link1', { target: 0.5, stiffness: 80, damping: 16, maxEffort: 100 });\nfor (let i = 0; i < 30; i++) stepMultibody(arm, 0.02);\nassert.ok(Math.abs(arm.position[0] - 0.5) < 0.3);\nassert.ok(arm.motorEffort[0] > 0);\nconsole.log(arm.position[0] > 0.2, arm.motorEffort[0] > 0);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Scope",
+      "description": "Omitting `drive` turns the joint servo off.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nsetMultibodyDrive(arm, 'link1', { target: 1, stiffness: 50, damping: 5, maxEffort: 40 });\nsetMultibodyDrive(arm, 'link1');\nassert.equal(arm.links[0].drive, undefined);\nconsole.log(arm.links[0].drive);",
+      "executed": true,
+      "output": "undefined"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Works on `prismatic` links with targets in metres and force bounds in newtons.",
+      "input": "const slider = createMultibody({\n  gravity: [0, 0, 0],\n  links: [{ id: 's', type: 'prismatic', axis: [1, 0, 0], mass: 2, inertia: [1, 1, 1] }]\n});\nsetMultibodyDrive(slider, 's', { target: 1, stiffness: 40, damping: 12, maxEffort: 100 });\nfor (let i = 0; i < 20; i++) stepMultibody(slider, 0.05);\nassert.ok(Math.abs(slider.position[0] - 1) < 0.1);\nconsole.log(Math.abs(slider.position[0] - 1) < 0.1);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling `setMultibodyDrive` on a fixed link, a spherical link, or an unknown link throws `RangeError`.",
+      "input": "const m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 'fix', type: 'fixed', mass: 1, inertia: [1, 1, 1] },\n    { id: 'sph', type: 'spherical', mass: 1, inertia: [1, 1, 1] }\n  ]\n});\nconst d = { target: 0, stiffness: 10, damping: 1, maxEffort: 10 };\nconst errs = [];\nfor (const id of ['fix', 'sph', 'missing']) {\n  try { setMultibodyDrive(m, id, d); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`setMultibodySphericalDrive`](setMultibodySphericalDrive.md) for spherical joints and [`stepMultibody`](stepMultibody.md) to advance.",
+  "seeAlso": [
+    "setMultibodySphericalDrive",
+    "stepMultibody",
+    "setMultibodySceneJointDrive"
+  ]
+}

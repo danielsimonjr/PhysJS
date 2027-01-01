@@ -1,0 +1,45 @@
+{
+  "usage": "forwardDynamics(model, efforts)",
+  "definition": "`forwardDynamics(model, efforts)` solves for instantaneous generalized accelerations `qdd` (`Float64Array`) given applied generalized `efforts`, solving `H(q) qdd = efforts - C(q, qdot) - g(q)` and projecting onto any bilateral loop, mimic, or planetary constraints.",
+  "details": [
+    "Requires a finite `efforts` vector of length `model.velocity.length`. Uses Cholesky factorization (`choFactor`/`choSolve`) of `assembleMass` and `loopProjection` when loops, mimics, or planetaries are present. Mimics with backlash and planetaries with a `mesh` are not applied here.",
+    "Excludes servo/drive efforts and unilateral joint-limit impulses (use `stepMultibody` to integrate with drives, limits, clutches, engines, and gearboxes)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, forwardDynamics } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Compute free-fall angular acceleration of a horizontal pendulum (`tau_g = -20`, `I_eff = 3`, `qdd = -20/3`).",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nconst qdd = forwardDynamics(arm, [0]);\nassert.ok(Math.abs(qdd[0] - (-20 / 3)) < 1e-12);\nconsole.log(Number(qdd[0].toFixed(4)));",
+      "executed": true,
+      "output": "-6.6667"
+    },
+    {
+      "section": "Scope",
+      "description": "Applying `efforts = [20]` balances gravity exactly (`qdd = 0`).",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nconst qdd = forwardDynamics(arm, [20]);\nassert.ok(Math.abs(qdd[0]) < 1e-12);\nconsole.log(Number(qdd[0].toFixed(4)));",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A mimic without backlash constrains the returned accelerations: `qdd_follower = multiplier * qdd_source`, to within rounding.",
+      "input": "const m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 'a', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] },\n    { id: 'b', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], mimic: { joint: 'a', multiplier: 2 } }\n  ]\n});\nconst qdd = forwardDynamics(m, [5, 0]);\nassert.ok(Math.abs(qdd[1] - 2 * qdd[0]) < 1e-12);\nconsole.log(Number(qdd[0].toFixed(4)), Number(qdd[1].toFixed(4)));",
+      "executed": true,
+      "output": "1 2"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing an `efforts` vector with wrong length throws `TypeError`, and non-finite efforts throw `RangeError`.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nconst errs = [];\nfor (const e of [[1, 2], [NaN]]) {\n  try { forwardDynamics(arm, e); } catch (err) { errs.push(err.name); }\n}\nassert.deepEqual(errs, ['TypeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"TypeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`inverseDynamics`](inverseDynamics.md), [`stepMultibody`](stepMultibody.md), and [`multibodyMassMatrix`](multibodyMassMatrix.md).",
+  "seeAlso": [
+    "inverseDynamics",
+    "stepMultibody",
+    "multibodyMassMatrix"
+  ]
+}

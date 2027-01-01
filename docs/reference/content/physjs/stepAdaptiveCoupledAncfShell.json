@@ -1,0 +1,45 @@
+{
+  "usage": "stepAdaptiveCoupledAncfShell(coupling, dt, options)",
+  "definition": "Advance a coupled rigid world and ANCF shell over an interval with adaptive compliant-contact substeps.",
+  "details": [
+    "The controller subdivides intervals for contact transitions, missed sweeps and failed implicit solves. Set `maxDepthChange` to also limit changes in contact depth. The contact solve uses compliant forces without a separate restitution impulse.",
+    "After all slices succeed, the function publishes both states. The report lists accepted step sizes, contact events and impulses.",
+    "Use `maxStep` to limit each advance. Invalid step limits throw before simulation starts."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { stepAdaptiveCoupledAncfShell, createWorld, addBody, createAncfShell, createAncfShellCoupling } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Advance a coupled sphere before it reaches the fixed shell.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { sleeping: false } });\nconst body = addBody(world, {\n  type: 'dynamic', mass: 0.25, inertia: [0.0000625, 0.0000625, 0.0000625],\n  position: [0, 0, 0.08], linearVelocity: [0, 0, -6],\n});\nconst shell = createAncfShell({\n  nodes: [[-0.5, -0.5, 0], [0.5, -0.5, 0], [0.5, 0.5, 0], [-0.5, 0.5, 0]]\n    .map((position) => ({\n      position, gradientX: [1, 0, 0], gradientY: [0, 1, 0], gradientZ: [0, 0, 1],\n      fixed: Array(12).fill(true),\n    })),\n  elements: [{\n    nodes: [0, 1, 2, 3], lengthX: 1, lengthY: 1, formulation: 'chrono-10',\n    layers: [{ thickness: 0.05, density: 1000, young: 6000000, poisson: 0.2 }],\n  }],\n  sphereContact: {\n    surface: 'triangles', normalStiffness: 62500,\n    spheres: [{ center: [0, 0, 0.08], radius: 0.025, patches: 'connected' }],\n  },\n});\nconst coupling = createAncfShellCoupling(world, shell, [{ body, sphere: 0 }]);\nconst report = stepAdaptiveCoupledAncfShell(coupling, 0.002);\nassert.equal(world.time, 0.002);\nassert.equal(shell.time, 0.002);\nassert.equal(report.maxContacts, 0);\nconsole.log(world.time, shell.time, report.maxContacts);",
+      "output": "0.002 0.002 0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Continue through an impact and check that the report contains contact events.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { sleeping: false } });\nconst body = addBody(world, {\n  type: 'dynamic', mass: 0.25, inertia: [0.0000625, 0.0000625, 0.0000625],\n  position: [0, 0, 0.08], linearVelocity: [0, 0, -6],\n});\nconst shell = createAncfShell({\n  nodes: [[-0.5, -0.5, 0], [0.5, -0.5, 0], [0.5, 0.5, 0], [-0.5, 0.5, 0]]\n    .map((position) => ({\n      position, gradientX: [1, 0, 0], gradientY: [0, 1, 0], gradientZ: [0, 0, 1],\n      fixed: Array(12).fill(true),\n    })),\n  elements: [{\n    nodes: [0, 1, 2, 3], lengthX: 1, lengthY: 1, formulation: 'chrono-10',\n    layers: [{ thickness: 0.05, density: 1000, young: 6000000, poisson: 0.2 }],\n  }],\n  sphereContact: {\n    surface: 'triangles', normalStiffness: 62500,\n    spheres: [{ center: [0, 0, 0.08], radius: 0.025, patches: 'connected' }],\n  },\n});\nconst coupling = createAncfShellCoupling(world, shell, [{ body, sphere: 0 }]);\nconst report = stepAdaptiveCoupledAncfShell(coupling, 0.026);\nassert.equal(report.maxContacts, 1);\nassert.ok(report.events.length > 0);\nassert.ok(report.bodies[0].peakForce > 0);\nconsole.log(report.maxContacts);",
+      "output": "1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Check that the accepted substeps add up to the interval and respect the ceiling.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { sleeping: false } });\nconst body = addBody(world, {\n  type: 'dynamic', mass: 0.25, inertia: [0.0000625, 0.0000625, 0.0000625],\n  position: [0, 0, 0.08], linearVelocity: [0, 0, -6],\n});\nconst shell = createAncfShell({\n  nodes: [[-0.5, -0.5, 0], [0.5, -0.5, 0], [0.5, 0.5, 0], [-0.5, 0.5, 0]]\n    .map((position) => ({\n      position, gradientX: [1, 0, 0], gradientY: [0, 1, 0], gradientZ: [0, 0, 1],\n      fixed: Array(12).fill(true),\n    })),\n  elements: [{\n    nodes: [0, 1, 2, 3], lengthX: 1, lengthY: 1, formulation: 'chrono-10',\n    layers: [{ thickness: 0.05, density: 1000, young: 6000000, poisson: 0.2 }],\n  }],\n  sphereContact: {\n    surface: 'triangles', normalStiffness: 62500,\n    spheres: [{ center: [0, 0, 0.08], radius: 0.025, patches: 'connected' }],\n  },\n});\nconst coupling = createAncfShellCoupling(world, shell, [{ body, sphere: 0 }]);\nconst report = stepAdaptiveCoupledAncfShell(coupling, 0.002, { maxStep: 0.001 });\nconst elapsed = report.steps.reduce((total, stepSize) => total + stepSize, 0);\nassert.ok(Math.abs(elapsed - 0.002) < 1e-12);\nassert.ok(report.steps.every((stepSize) => stepSize <= 0.001));\nassert.equal(report.accepted, report.steps.length);\nconsole.log(elapsed);",
+      "output": "0.002",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An invalid attempt budget leaves both clocks unchanged.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0], solver: { sleeping: false } });\nconst body = addBody(world, {\n  type: 'dynamic', mass: 0.25, inertia: [0.0000625, 0.0000625, 0.0000625],\n  position: [0, 0, 0.08], linearVelocity: [0, 0, -6],\n});\nconst shell = createAncfShell({\n  nodes: [[-0.5, -0.5, 0], [0.5, -0.5, 0], [0.5, 0.5, 0], [-0.5, 0.5, 0]]\n    .map((position) => ({\n      position, gradientX: [1, 0, 0], gradientY: [0, 1, 0], gradientZ: [0, 0, 1],\n      fixed: Array(12).fill(true),\n    })),\n  elements: [{\n    nodes: [0, 1, 2, 3], lengthX: 1, lengthY: 1, formulation: 'chrono-10',\n    layers: [{ thickness: 0.05, density: 1000, young: 6000000, poisson: 0.2 }],\n  }],\n  sphereContact: {\n    surface: 'triangles', normalStiffness: 62500,\n    spheres: [{ center: [0, 0, 0.08], radius: 0.025, patches: 'connected' }],\n  },\n});\nconst coupling = createAncfShellCoupling(world, shell, [{ body, sphere: 0 }]);\nassert.throws(() => stepAdaptiveCoupledAncfShell(coupling, 0.002, { maxAttempts: 0 }), RangeError);\nassert.equal(world.time, 0);\nassert.equal(shell.time, 0);\nconsole.log(world.time, shell.time);",
+      "output": "0 0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "createAncfShellCoupling",
+    "stepCoupledAncfShell",
+    "createAncfShell"
+  ]
+}

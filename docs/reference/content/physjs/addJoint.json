@@ -1,0 +1,47 @@
+{
+  "usage": "addJoint(world, descriptor)",
+  "definition": "`addJoint(world, descriptor)` validates a `JointDescriptor`, inserts the live joint connecting two distinct bodies (`bodyA` and `bodyB`) from their current poses, wakes both bodies, and returns its new `JointHandle`.",
+  "details": [
+    "Validates `descriptor.type` against `JOINT_TYPES` and `world.dims` (`2` or `3`), rejects unknown descriptor keys (`TypeError`), requires two distinct live body handles (`RangeError(\"a joint needs two different bodies\")`), and reads `anchorA` (and optional `anchorB`, defaulting to `anchorA`) in world coordinates.",
+    "Unless `collideConnected: true` is passed, contacts between `bodyA` and `bodyB` are suppressed while the joint is enabled. Optional `userData` is stored on the joint handle.",
+    "Initializes the relative reference orientation `conj(qA) * qB` from the bodies' current poses, stored as a scalar-first quaternion `[w, x, y, z]` in both 2-D and 3-D, and wakes both connected bodies."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getJoint, getJointUserData } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Add a 3-D hinge joint between a static frame and a dynamic door.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst frame = addBody(world, { type: 'static' });\nconst door = addBody(world, { type: 'dynamic', mass: 5, inertia: [1, 1, 1], position: [0.5, 0, 0] });\nconst j = addJoint(world, { type: 'hinge', bodyA: frame, bodyB: door, anchorA: [0, 0, 0], axis: [0, 1, 0] });\nconst rec = getJoint(world, j);\nassert.equal(rec.type, 'hinge');\nassert.equal(rec.bodyA, frame);\nassert.equal(rec.bodyB, door);\nassert.equal(rec.collideConnected, false);\nconsole.log(rec.type, rec.collideConnected);",
+      "executed": true,
+      "output": "hinge false"
+    },
+    {
+      "section": "Scope",
+      "description": "Create a 2-D spring joint with `collideConnected: true` and custom `userData`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -9.81] });\nconst a = addBody(world, { type: 'static', position: [0, 2] });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [0.1], position: [0, 0] });\nconst j = addJoint(world, {\n  type: 'spring', bodyA: a, bodyB: b, anchorA: [0, 2], anchorB: [0, 0],\n  stiffness: 100, damping: 2, collideConnected: true, userData: { tag: 'coil' }\n});\nconst rec = getJoint(world, j);\nassert.equal(rec.type, 'spring');\nassert.equal(rec.restLength, 2);\nassert.equal(rec.collideConnected, true);\nassert.deepEqual(getJointUserData(world, j), { tag: 'coil' });\nconsole.log(rec.type, rec.restLength, rec.collideConnected);",
+      "executed": true,
+      "output": "spring 2 true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "When `anchorB` is omitted, it defaults to `anchorA` in world coordinates.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static', position: [0, 0, 0] });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], position: [2, 0, 0] });\nconst j = addJoint(world, { type: 'distance', bodyA: a, bodyB: b, anchorA: [1, 0, 0] });\nconst rec = getJoint(world, j);\nassert.deepEqual(rec.localAnchorA, [1, 0, 0]);\nassert.deepEqual(rec.localAnchorB, [-1, 0, 0]);\nconsole.log(JSON.stringify(rec.localAnchorA), JSON.stringify(rec.localAnchorB));",
+      "executed": true,
+      "output": "[1,0,0] [-1,0,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Connecting a body to itself, requesting an unknown joint type, or using a 3-D-only joint in 2-D throws `RangeError`.",
+      "input": "const w2 = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(w2, { type: 'static' });\nconst b = addBody(w2, { type: 'dynamic', mass: 1, inertia: [1] });\nconst errs = [];\nfor (const desc of [\n  { type: 'distance', bodyA: a, bodyB: a, anchorA: [0, 0] },\n  { type: 'bogus', bodyA: a, bodyB: b, anchorA: [0, 0] },\n  { type: 'universal', bodyA: a, bodyB: b, anchorA: [0, 0], axis: [1, 0], secondaryAxis: [0, 1] }\n]) {\n  try { addJoint(w2, desc); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`getJoint`](getJoint.md), [`removeJoint`](removeJoint.md), and [`getJointCoordinate`](getJointCoordinate.md) to inspect and manage joints.",
+  "seeAlso": [
+    "getJoint",
+    "removeJoint",
+    "getJointCoordinate",
+    "getJointReaction"
+  ]
+}

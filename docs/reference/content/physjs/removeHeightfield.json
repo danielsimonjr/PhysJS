@@ -1,0 +1,45 @@
+{
+  "usage": "removeHeightfield(world, handle)",
+  "definition": "Detach a heightfield and remove the collider parts it owns.",
+  "details": [
+    "The function resolves the live heightfield before removing its collider parts.",
+    "The removed field's record is deleted. `hasHeightfield` returns `false` and `getHeightfield` returns `undefined` for that handle.",
+    "Other colliders attached to the same body are retained."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { removeHeightfield, createWorld, addBody, addHeightfield, hasHeightfield, getHeightfieldColliders, getParentHeightfield, getBodyHeightfields } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Remove a planar heightfield and test its former handle.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst field = addHeightfield(world, body, [0, 1, 0]);\nremoveHeightfield(world, field);\nconst present = hasHeightfield(world, field);\nassert.equal(present, false);\nconsole.log(present);",
+      "output": "false",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Remove a spatial heightfield and check that its former triangle colliders have no parent.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nconst field = addHeightfield(world, body, [[0, 0], [0, 0]]);\nconst parts = getHeightfieldColliders(world, field);\nassert.equal(parts.length, 2);\nremoveHeightfield(world, field);\nassert.ok(parts.every((part) => getParentHeightfield(world, part) === undefined));\nconsole.log(parts.length);",
+      "output": "2",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A second heightfield attached to the same body remains present.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst field = addHeightfield(world, body, [0, 1, 0]);\nconst other = addHeightfield(world, body, [0, 0], { origin: [10, 0] });\nremoveHeightfield(world, field);\nconst remaining = getBodyHeightfields(world, body);\nassert.deepEqual(remaining, [other]);\nassert.equal(remaining.length, 1);\nconsole.log(remaining.length);",
+      "output": "1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Pass a live handle only once.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst field = addHeightfield(world, body, [0, 1, 0]);\nremoveHeightfield(world, field);\nassert.throws(() => removeHeightfield(world, field), RangeError);\nconsole.log('stale handle rejected');",
+      "output": "stale handle rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "addHeightfield",
+    "hasHeightfield",
+    "getHeightfieldColliders"
+  ]
+}

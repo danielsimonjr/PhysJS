@@ -1,0 +1,46 @@
+{
+  "usage": "getVehicleAntiRollState(world, vehicle)",
+  "definition": "`getVehicleAntiRollState(world, vehicle)` reads the installed front and/or rear anti-roll torsion-bar states (`{ front?, rear? }`), including left/right crank angles, twist, torque, elastic energy, damping power, and world-space drop-link reactions.",
+  "details": [
+    "Validates intact carriers via `checkStruts(world, vehicle)`. Returns an empty object `{}` when the vehicle has no physical struts or no `suspension.antiRoll` bars installed.",
+    "When `front` or `rear` anti-roll bars are configured, each axle state includes `left` and `right` `VehicleAntiRollArmState` (`angle` rad about chassis `+X`, `speed` rad/s, world `tip` and `pickup`, `linkError`, `momentArm`, `force`, `pivotForce`, `pivotTorque`), plus `twist` (right minus left angle, rad), `speed` (rad/s), `torque` (N m), `elasticEnergy` (J), and `dampingPower` (W).",
+    "Throws `RangeError` if any attached carrier or anti-roll body/joint has been detached or corrupted."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createVehicle, createWorld, detachVehicleSuspension, getVehicleAntiRollState } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read front anti-roll bar state on a vehicle configured with a front torsion bar.",
+      "input": "const treadTire = {\n  model: 'tmsimple', width: 0.22, nominalLoad: 4000, maxLoad: 12000,\n  referenceFriction: 0.8, radialStiffness: 200000,\n  longitudinal: { stiffness: [80000, 140000], peakForce: [4400, 8200], slidingForce: [3400, 6200] },\n  lateral: { stiffness: [65000, 110000], peakForce: [4000, 7400], slidingForce: [3200, 5800] }\n};\nconst baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst suspOpts = {\n  unsprungMass: 25,\n  inertia: [1.2, 1.2, 1.2],\n  limits: [0.1, 0.55]\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 1100, inertia: [400, 1800, 1600], position: [0, 1, 0] });\nconst vehicle = createVehicle(world, chassis, {\n  ...baseVehicleOptions,\n  wheelInertia: 1.2,\n  tire: treadTire,\n  suspension: {\n    ...suspOpts,\n    antiRoll: {\n      front: { lever: 0.25, drop: 0.12, mass: 2, inertia: [0.02, 0.02, 0.02], stiffness: 600, damping: 15 }\n    }\n  }\n});\nconst arb = getVehicleAntiRollState(world, vehicle);\nassert.ok(arb.front !== undefined && arb.rear === undefined);\nassert.ok(Math.abs(arb.front.twist) < 1e-12);\nassert.ok(Math.abs(arb.front.elasticEnergy) < 1e-12);\nconsole.log(arb.front !== undefined, arb.rear === undefined, Number(arb.front.twist.toFixed(4)));",
+      "executed": true,
+      "output": "true true 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Returns `{}` when a vehicle has no anti-roll bars or no physical suspension.",
+      "input": "const baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 1200, inertia: [400, 1800, 1600], position: [0, 1, 0] });\nconst vehicle = createVehicle(world, chassis, baseVehicleOptions);\nconst arb = getVehicleAntiRollState(world, vehicle);\nassert.deepEqual(arb, {});\nconsole.log(JSON.stringify(arb));",
+      "executed": true,
+      "output": "{}"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Configuring both `front` and `rear` anti-roll bars reports independent left/right crank arms for both axles.",
+      "input": "const treadTire = {\n  model: 'tmsimple', width: 0.22, nominalLoad: 4000, maxLoad: 12000,\n  referenceFriction: 0.8, radialStiffness: 200000,\n  longitudinal: { stiffness: [80000, 140000], peakForce: [4400, 8200], slidingForce: [3400, 6200] },\n  lateral: { stiffness: [65000, 110000], peakForce: [4000, 7400], slidingForce: [3200, 5800] }\n};\nconst baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst suspOpts = {\n  unsprungMass: 25,\n  inertia: [1.2, 1.2, 1.2],\n  limits: [0.1, 0.55]\n};\nconst bar = { lever: 0.25, drop: 0.12, mass: 2, inertia: [0.02, 0.02, 0.02], stiffness: 500, damping: 10 };\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 1100, inertia: [400, 1800, 1600], position: [0, 1, 0] });\nconst vehicle = createVehicle(world, chassis, {\n  ...baseVehicleOptions,\n  wheelInertia: 1.2,\n  tire: treadTire,\n  suspension: { ...suspOpts, antiRoll: { front: bar, rear: bar } }\n});\nconst arb = getVehicleAntiRollState(world, vehicle);\nassert.ok(arb.front && arb.rear);\nassert.equal(arb.front.left.tip.length, 3);\nassert.equal(arb.rear.right.pickup.length, 3);\nconsole.log(Object.keys(arb).join(','), arb.front.left.tip.length);",
+      "executed": true,
+      "output": "front,rear 3"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Querying anti-roll state after detaching suspension throws `RangeError`.",
+      "input": "const treadTire = {\n  model: 'tmsimple', width: 0.22, nominalLoad: 4000, maxLoad: 12000,\n  referenceFriction: 0.8, radialStiffness: 200000,\n  longitudinal: { stiffness: [80000, 140000], peakForce: [4400, 8200], slidingForce: [3400, 6200] },\n  lateral: { stiffness: [65000, 110000], peakForce: [4000, 7400], slidingForce: [3200, 5800] }\n};\nconst baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst suspOpts = {\n  unsprungMass: 25,\n  inertia: [1.2, 1.2, 1.2],\n  limits: [0.1, 0.55]\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 1100, inertia: [400, 1800, 1600], position: [0, 1, 0] });\nconst vehicle = createVehicle(world, chassis, {\n  ...baseVehicleOptions,\n  wheelInertia: 1.2,\n  tire: treadTire,\n  suspension: {\n    ...suspOpts,\n    antiRoll: { front: { lever: 0.25, drop: 0.12, mass: 2, inertia: [0.02, 0.02, 0.02], stiffness: 500, damping: 10 } }\n  }\n});\nlet errName = '';\ndetachVehicleSuspension(world, vehicle);\ntry {\n  getVehicleAntiRollState(world, vehicle);\n} catch (e) {\n  errName = e.name;\n}\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`getVehicleSuspensionState`](getVehicleSuspensionState.md) for full strut states and [`createVehicle`](createVehicle.md) to configure `suspension.antiRoll`.",
+  "seeAlso": [
+    "getVehicleSuspensionState",
+    "createVehicle",
+    "detachVehicleSuspension"
+  ]
+}

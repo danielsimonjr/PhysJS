@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/track-distance-idler.ts:50`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/track-distance-idler.ts#L50)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/track-distance-idler.ts:50`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/functions/src/track-distance-idler.ts#L50)
 
 **Usage**
 
@@ -54,6 +54,6 @@ interface TrackDistanceIdlerState
 - [Public API index](../../../API.md)
 - [Tracked Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/track-distance-idler.ts#L50`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/track-distance-idler.ts#L50)
+- Source [`functions/src/track-distance-idler.ts#L50`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/functions/src/track-distance-idler.ts#L50)
 
 <!-- END GENERATED -->

@@ -1,0 +1,45 @@
+{
+  "usage": "getJointAxisCoordinate(world, handle, axis)",
+  "definition": "`getJointAxisCoordinate(world, handle, axis)` returns the instantaneous `{ position, speed }` along a single `JointAxis` (`LinX`, `LinY`, `LinZ`, `AngX`, `AngY`, `AngZ`) of a `generic` or `spherical` joint (angular axes only on `spherical`).",
+  "details": [
+    "Linear axes report metres and m/s (velocity of anchor B relative to the point of body A at the same place, projected onto the axis carried by A); angular axes report radians and rad/s (`dot(direction, wb - wa)`, where `direction` is the gradient of the angle).",
+    "Throws `RangeError` if `handle` is not a live `generic`/`spherical` joint or if `axis` is invalid for the joint type or `world.dims`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getJointAxisCoordinate } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read initial linear velocity and angular velocity along `LinX` and `AngZ` of a generic joint.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], linearVelocity: [3, 0, 0], angularVelocity: [0, 0, 2] });\nconst j = addJoint(world, { type: 'generic', bodyA: a, bodyB: b, anchorA: [0, 0, 0], lockedAxes: 0 });\nconst lx = getJointAxisCoordinate(world, j, 'LinX');\nconst az = getJointAxisCoordinate(world, j, 'AngZ');\nassert.equal(lx.position, 0);\nassert.equal(lx.speed, 3);\nassert.equal(az.speed, 2);\nconsole.log(lx.speed, az.speed);",
+      "executed": true,
+      "output": "3 2"
+    },
+    {
+      "section": "Scope",
+      "description": "Read the angular axis `AngX` on a 3-D `spherical` joint.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [1.5, 0, 0] });\nconst j = addJoint(world, { type: 'spherical', bodyA: a, bodyB: b, anchorA: [0, 0, 0] });\nconst ax = getJointAxisCoordinate(world, j, 'AngX');\nassert.equal(ax.position, 0);\nassert.equal(ax.speed, 1.5);\nconsole.log(ax.position, ax.speed);",
+      "executed": true,
+      "output": "0 1.5"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A 2-D world supports `LinX`, `LinY`, and `AngZ`; read `LinY`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1], linearVelocity: [0, -4] });\nconst j = addJoint(world, { type: 'generic', bodyA: a, bodyB: b, anchorA: [0, 0], lockedAxes: 0 });\nconst ly = getJointAxisCoordinate(world, j, 'LinY');\nassert.equal(ly.speed, -4);\nconsole.log(ly.speed);",
+      "executed": true,
+      "output": "-4"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Querying `LinX` on a `spherical` joint or a non-generic/non-spherical joint throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst sph = addJoint(world, { type: 'spherical', bodyA: a, bodyB: b, anchorA: [0, 0, 0] });\nconst h = addJoint(world, { type: 'hinge', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [0, 1, 0] });\nconst errs = [];\nfor (const fn of [\n  () => getJointAxisCoordinate(world, sph, 'LinX'),\n  () => getJointAxisCoordinate(world, h, 'AngY')\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`getJointCoordinate`](getJointCoordinate.md) for scalar joints and [`setJointAxisMotor`](setJointAxisMotor.md) / [`setJointAxisLimits`](setJointAxisLimits.md).",
+  "seeAlso": [
+    "getJointCoordinate",
+    "setJointAxisMotor",
+    "setJointAxisLimits"
+  ]
+}

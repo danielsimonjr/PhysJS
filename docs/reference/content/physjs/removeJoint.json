@@ -1,0 +1,45 @@
+{
+  "usage": "removeJoint(world, handle)",
+  "definition": "`removeJoint(world, handle)` deletes the live joint `handle` from `world`, clears its `userData` and any dependent shaft couplings, and wakes both formerly connected bodies.",
+  "details": [
+    "Removes the joint and its stored `userData`. Wakes `bodyA` and `bodyB` so sleeping bodies can respond to the release.",
+    "Throws `RangeError` if `handle` is not a live joint in `world`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getBodyJoints, getBodyType, getJoint, removeJoint } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Remove a joint and verify `getJoint` returns `undefined`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], position: [1, 0, 0] });\nconst j = addJoint(world, { type: 'distance', bodyA: a, bodyB: b, anchorA: [0, 0, 0], anchorB: [1, 0, 0] });\nremoveJoint(world, j);\nassert.equal(getJoint(world, j), undefined);\nconsole.log(getJoint(world, j));",
+      "executed": true,
+      "output": "undefined"
+    },
+    {
+      "section": "Scope",
+      "description": "Removing a joint keeps both bodies alive in the world.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -9.81] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1], position: [1, 0] });\nconst j = addJoint(world, { type: 'fixed', bodyA: a, bodyB: b, anchorA: [0, 0] });\nremoveJoint(world, j);\nconst types = [getBodyType(world, a), getBodyType(world, b)];\nassert.deepEqual(types, ['static', 'dynamic']);\nassert.equal(getJoint(world, j), undefined);\nconsole.log(...types);",
+      "executed": true,
+      "output": "static dynamic"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "After removal, neither body lists the joint among its attached joints.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'hinge', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [0, 1, 0] });\nassert.deepEqual(getBodyJoints(world, a), [j]);\nassert.deepEqual(getBodyJoints(world, b), [j]);\nremoveJoint(world, j);\nconst attachedA = getBodyJoints(world, a);\nconst attachedB = getBodyJoints(world, b);\nassert.deepEqual(attachedA, []);\nassert.deepEqual(attachedB, []);\nconsole.log(attachedA.length, attachedB.length);",
+      "executed": true,
+      "output": "0 0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Removing the same joint handle twice throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });\nconst j = addJoint(world, { type: 'fixed', bodyA: a, bodyB: b, anchorA: [0, 0] });\nremoveJoint(world, j);\nlet errName = '';\ntry { removeJoint(world, j); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`addJoint`](addJoint.md) to create joints and [`getJoint`](getJoint.md) to inspect live handles.",
+  "seeAlso": [
+    "addJoint",
+    "getJoint",
+    "setJointCollideConnected"
+  ]
+}

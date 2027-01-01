@@ -7,6 +7,8 @@ import {
   type BodyHandle,
   type ColliderRecord,
   type ContactManifold,
+  type JointHandle,
+  type JointRecord,
   type MaterialFieldName,
   type World,
 } from '@danielsimonjr/physjs-core';
@@ -40,6 +42,7 @@ import { columns, type MultibodyFrame } from './dynamics';
 import type { Multibody } from './model';
 import type { prepareMotion, MotionPhase } from './step';
 import { cacheLinkPoints, contactTangents, linkPatch, linkSeed } from './warm-start';
+import { compileBridgeJoints } from './scene-world-joints';
 
 type Motion = ReturnType<typeof prepareMotion>;
 type State = ReturnType<Motion['project']>;
@@ -81,13 +84,12 @@ function coefficient(a: ColliderRecord, b: ColliderRecord, key: MaterialFieldNam
   return COMBINERS[rule](a[key] ?? initial, b[key] ?? initial);
 }
 
-/** One row of a rigid body's point or couple Jacobian, with the signed inverse response. */
+/** One row of a rigid body's generalized wrench Jacobian, with the signed inverse response. */
 function rigidPart(
   world: World,
   handle: BodyHandle,
-  point: Vec,
-  direction: number[],
-  couple: boolean,
+  linear: Vec,
+  angular: Vec,
   bodies?: ReadonlyMap<number, SolverBody>
 ) {
   const pose = bodyPose(world, handle);
@@ -95,25 +97,20 @@ function rigidPart(
   const lock = world.locks?.get(handle);
   const state = world.bodies.fields;
   const at = slot * 3;
-  const linear = couple ? zero : direction;
-  const angular = couple ? direction : cross(sub(point, pose.position), direction);
   const originalV = state.linearVelocity.subarray(at, at + 3),
     originalW = state.angularVelocity.subarray(at, at + 3);
   // Awake participants of ordinary constraints have staged velocities.
   // The world arrays still hold post-load, pre-warm-start velocities.
   const staged = bodies?.get(slot);
-  const v = staged?.inverseMass ? staged.v : originalV,
-    w = staged?.inverseMass ? staged.w : originalW;
+  const useStaged = !!staged && (staged.inverseMass > 0 || staged.rotationOnly === true);
+  const v = useStaged ? staged.v : originalV,
+    w = useStaged ? staged.w : originalW;
   const inv = state.inverseMass[slot]!;
+  const invI = Array.from(state.inverseInertia.subarray(at, at + 3));
+  const hasRot = invI.some((x) => x > 0);
   const dv = linear.map((x, i) => (lock?.translation[i] ? 0 : inv * x));
-  const dw = inv
-    ? worldInverseInertia(
-        pose.rotation,
-        Array.from(state.inverseInertia.subarray(at, at + 3)),
-        angular,
-        lock?.rotation
-      )
-    : zero;
+  const dw = hasRot ? worldInverseInertia(pose.rotation, invI, angular, lock?.rotation) : zero;
+  const mobile = inv > 0 || hasRot;
   return {
     inverse: dot(linear, dv) + dot(angular, dw),
     dv,
@@ -129,7 +126,7 @@ function rigidPart(
       return sum;
     },
     apply(amount: number) {
-      if (!inv) return;
+      if (!mobile) return;
       // Another point can set a previously stationary link in motion
       // midway through the solve, after the initial wake pass.
       if (amount && state.asleep[slot]) wakeSlot(world, slot);
@@ -142,26 +139,28 @@ function rigidPart(
 }
 
 /**
- * Combine the signed Jacobians on each mechanism before solving. Common
- * ancestors cancel for self-contact. Between trees the two independent
- * inverse responses add in the contact frame.
+ * Combine generalized wrench Jacobians on each mechanism and/or rigid endpoint.
+ * Positive impulse applies `(+linear, +angularB)` on `bodyB` and `(-linear, -angularA)` on `bodyA`.
  */
-function row(
+export function wrenchRow(
   world: World,
   links: ContactMap,
-  contact: ContactManifold,
-  point: Vec,
-  direction: number[],
-  couple = false,
+  bodyA: BodyHandle,
+  bodyB: BodyHandle,
+  linear: Vec,
+  angularA: Vec,
+  angularB: Vec,
   bodies?: ReadonlyMap<number, SolverBody>
 ) {
   const jacobians = new Map<ContactMechanism, number[]>();
   let rigid: ReturnType<typeof rigidPart> | undefined;
-  for (const body of [contact.bodyA, contact.bodyB]) {
+  for (const side of [0, 1] as const) {
+    const body = side === 0 ? bodyA : bodyB;
+    const lin = side === 0 ? neg(linear) : linear;
+    const ang = side === 0 ? neg(angularA) : angularB;
     const link = links.get(body);
-    const axis = body === contact.bodyA ? neg(direction) : direction;
     if (!link) {
-      rigid = rigidPart(world, body, point, axis, couple, bodies);
+      rigid = rigidPart(world, body, lin, ang, bodies);
       continue;
     }
     const { mechanism, index } = link;
@@ -171,8 +170,8 @@ function row(
       J = new Array<number>(model.velocity.length).fill(0);
       jacobians.set(mechanism, J);
     }
-    for (const c of columns(model, frames, index, Array.from(point)))
-      J[c.dof]! += dot(axis, couple ? c.angular : c.linear);
+    for (const c of columns(model, frames, index, frames[index]!.position))
+      J[c.dof]! += dot(lin, c.linear) + dot(ang, c.angular);
   }
   const parts = Array.from(jacobians, ([mechanism, J]) => {
     const { motion } = mechanism;
@@ -201,7 +200,8 @@ function row(
       rigid?.speed(initial) ?? 0
     );
   return {
-    direction,
+    direction: [...linear],
+    angularB: [...angularB],
     inverse,
     minimumInverse,
     constrained: parts.some((p) => p.motion.constrained),
@@ -220,6 +220,7 @@ function row(
     },
     impulse: 0,
     stopSpeed: Infinity,
+    stopSpeedNeg: -Infinity,
     speed: () => measure(),
     initialSpeed: () => measure(undefined, true),
     trial(amount: number) {
@@ -241,7 +242,187 @@ function row(
     },
   };
 }
-type Row = ReturnType<typeof row>;
+/** The signed impulse response for a constraint that involves a multibody link. */
+export type LinkRow = ReturnType<typeof wrenchRow>;
+
+/**
+ * Combine the signed Jacobians on each mechanism before solving. Common
+ * ancestors cancel for self-contact. Between trees the two independent
+ * inverse responses add in the contact frame.
+ */
+function row(
+  world: World,
+  links: ContactMap,
+  contact: ContactManifold,
+  point: Vec,
+  direction: number[],
+  couple = false,
+  bodies?: ReadonlyMap<number, SolverBody>
+) {
+  const posOf = (body: BodyHandle) => {
+    const link = links.get(body);
+    return link ? link.mechanism.frames[link.index]!.position : bodyPose(world, body).position;
+  };
+  const linear = couple ? zero : direction;
+  const angularA = couple ? direction : cross(sub(point, posOf(contact.bodyA)), direction);
+  const angularB = couple ? direction : cross(sub(point, posOf(contact.bodyB)), direction);
+  const built = wrenchRow(
+    world,
+    links,
+    contact.bodyA,
+    contact.bodyB,
+    linear,
+    angularA,
+    angularB,
+    bodies
+  );
+  // Contact code reads r.direction for both linear and couple rows.
+  built.direction.splice(0, 3, ...direction);
+  return built;
+}
+type Row = LinkRow;
+
+/** Solve one bounded constraint row `[lower, upper]` against the exact stop/servo response. */
+export function boxedChange(
+  r: LinkRow,
+  target: number,
+  compliance: number,
+  lower: number,
+  upper: number,
+  cappedPos = false,
+  cappedNeg = false
+): number {
+  const denom = r.inverse + compliance;
+  if (denom <= 1e-15) return 0;
+  if (!compliance) {
+    if (target >= r.stopSpeed) {
+      target = r.stopSpeed;
+      cappedPos = true;
+    }
+    if (target <= r.stopSpeedNeg) {
+      target = r.stopSpeedNeg;
+      cappedNeg = true;
+    }
+  }
+  const current = r.speed() + compliance * r.impulse - target;
+  if (Math.abs(current) < 1e-12) return 0;
+  if (current > 0 && r.impulse <= lower) return 0;
+  if (current < 0 && r.impulse >= upper) return 0;
+  const dLo = lower - r.impulse;
+  const dHi = upper - r.impulse;
+  const step0 = Math.max(dLo, Math.min(dHi, -current / denom));
+  if (!r.constrained) return step0;
+
+  const evalRes = (d: number) => {
+    const projected = r.trial(d);
+    return {
+      states: projected.states,
+      speed: projected.speed,
+      value: projected.speed + compliance * (r.impulse + d) - target,
+    };
+  };
+
+  let lo: number;
+  let hi: number;
+  let a = 0;
+  let fa = current;
+  let change = step0;
+
+  if (current < 0) {
+    if (dHi <= 0) return 0;
+    if (Number.isFinite(dHi)) {
+      const atHi = evalRes(dHi);
+      if (atHi.value <= 0) return dHi;
+    }
+    lo = 0;
+    hi = Number.isFinite(dHi)
+      ? dHi
+      : r.minimumInverse + compliance > 1e-15
+        ? -current / (r.minimumInverse + compliance)
+        : Infinity;
+    if (!(change > 0)) change = Number.isFinite(hi) ? 0.5 * hi : 1;
+  } else {
+    if (dLo >= 0) return 0;
+    if (Number.isFinite(dLo)) {
+      const atLo = evalRes(dLo);
+      if (atLo.value >= 0) return dLo;
+    }
+    hi = 0;
+    lo = Number.isFinite(dLo)
+      ? dLo
+      : r.minimumInverse + compliance > 1e-15
+        ? -current / (r.minimumInverse + compliance)
+        : -Infinity;
+    if (!(change < 0)) change = Number.isFinite(lo) ? 0.5 * lo : -1;
+  }
+
+  let previous: State[] | undefined;
+  for (let i = 0; i < 64; i++) {
+    const res = evalRes(change);
+    if (!compliance && r.minimumInverse === 0 && previous && r.stopped(previous, res.states)) {
+      if (
+        current < 0 &&
+        res.value < -1e-10 &&
+        !Number.isFinite(r.stopSpeed) &&
+        change > a &&
+        change > 0
+      ) {
+        const reachable = res.speed;
+        if (reachable < target - 1e-10) {
+          r.stopSpeed = reachable;
+          return boxedChange(r, reachable, 0, lower, upper, true, cappedNeg);
+        }
+      }
+      if (
+        current > 0 &&
+        res.value > 1e-10 &&
+        !Number.isFinite(r.stopSpeedNeg) &&
+        change < a &&
+        change < 0
+      ) {
+        const reachable = res.speed;
+        if (reachable > target + 1e-10) {
+          r.stopSpeedNeg = reachable;
+          return boxedChange(r, reachable, 0, lower, upper, cappedPos, true);
+        }
+      }
+    }
+    previous = res.states;
+    const capped = current < 0 ? cappedPos : cappedNeg;
+    if (!capped && Math.abs(res.value) < 1e-11) return change;
+    if (current < 0) {
+      if (res.value < (cappedPos ? -1e-12 : 0)) lo = change;
+      else hi = change;
+    } else {
+      if (res.value > (cappedNeg ? 1e-12 : 0)) hi = change;
+      else lo = change;
+    }
+    if (
+      Number.isFinite(lo) &&
+      Number.isFinite(hi) &&
+      hi - lo <= 1e-13 * Math.max(1, Math.abs(change))
+    ) {
+      if (cappedPos && current < 0) return hi;
+      if (cappedNeg && current > 0) return lo;
+      return 0.5 * (lo + hi);
+    }
+    const slope = (res.value - fa) / (change - a);
+    a = change;
+    fa = res.value;
+    const next = slope > 0 ? change - res.value / slope : NaN;
+    if (
+      Number.isFinite(next) &&
+      next > lo &&
+      next < hi &&
+      (Number.isFinite(lo) || next > 8 * change) &&
+      (Number.isFinite(hi) || next < 8 * change)
+    )
+      change = next;
+    else if (Number.isFinite(lo) && Number.isFinite(hi)) change = 0.5 * (lo + hi);
+    else change *= 2;
+  }
+  return Number.isFinite(lo) && Number.isFinite(hi) ? 0.5 * (lo + hi) : change;
+}
 
 /** Solve one unilateral normal against the exact stop/servo response.
  * With no joint bounds this reduces to the usual effective-mass division.
@@ -381,7 +562,8 @@ export function solveLinkContacts(
   iterations: number,
   previous: World['solver']['cache'],
   shared?: { batch: SolverBatch; pair?: PairProjector; bodies: ReadonlyMap<number, SolverBody> },
-  phase: MotionPhase = 'linear'
+  phase: MotionPhase = 'linear',
+  bridgeJoints?: ReadonlyMap<JointHandle, JointRecord>
 ): () => MultibodyContact[] {
   const options = world.solver.options;
   const { slop, baumgarte, restitutionThreshold } = options ?? SOLVER_DEFAULTS;
@@ -512,9 +694,17 @@ export function solveLinkContacts(
       apply(r, amount);
     });
   }
+  const compiledJoints = bridgeJoints?.size
+    ? compileBridgeJoints(world, links, bridgeJoints, dt, shared?.bodies, phase)
+    : undefined;
   const rigid = shared && rigidSweeps(shared.batch, shared.pair);
   for (let i = 0; i < iterations; i++) {
     rigid?.sweep();
+    if (compiledJoints) {
+      for (const jr of compiledJoints.rows) {
+        apply(jr.row, boxedChange(jr.row, jr.target, jr.compliance, jr.lower, jr.upper));
+      }
+    }
     for (const p of points) {
       const normal = p.normal;
       if (p.cone) {
@@ -558,12 +748,18 @@ export function solveLinkContacts(
     });
     for (let i = 0; i < iterations; i++) {
       rigidRebound?.sweep();
+      if (compiledJoints) {
+        for (const jr of compiledJoints.rows) {
+          apply(jr.row, boxedChange(jr.row, jr.target, jr.compliance, jr.lower, jr.upper));
+        }
+      }
       for (const p of rebounds)
         apply(p.normal, normalChange(p.normal, p.speed, 0, p.capped, p.minimum));
     }
   }
   for (const { motion, state } of mechanisms) motion.commit(state);
   return () => {
+    compiledJoints?.commit();
     // These manifolds bypass the ordinary rigid-body solver. Report their
     // initial approach speeds with the final impulses, including rebound.
     // A collision impulse is not a steady support force. Reusing it at

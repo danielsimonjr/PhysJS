@@ -1,0 +1,44 @@
+{
+  "usage": "multibodyPlanetaryState(model, id)",
+  "definition": "`multibodyPlanetaryState(model, id)` reads the live `PlanetaryState` (ratios, assembly `phase`, phase `error`, residual `speed`, port `positions`/`speeds`/`impulses`/`torques`, and optional `mesh`/`bearings`) of a planetary gearset inside `model`.",
+  "details": [
+    "Looks up `id` in `model.planetaries` (`RangeError(\"unknown planetary <id>\")` otherwise) and samples live coordinates directly from `model.position` and `model.velocity`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, multibodyPlanetaryState, stepMultibody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect an internal open differential inside a 3-shaft multibody after one step.",
+      "input": "const m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 'c', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 4 },\n    { id: 'l', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] },\n    { id: 'r', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }\n  ],\n  planetaries: [{ id: 'diff', ports: ['c', 'l', 'r'] }]\n});\nstepMultibody(m, 0.1);\nconst st = multibodyPlanetaryState(m, 'diff');\nassert.deepEqual(st.ratios, [-2, 1, 1]);\nassert.ok(Math.abs(st.speed) < 1e-9);\nconsole.log(JSON.stringify(st.ratios), Number(st.speed.toFixed(6)) + 0);",
+      "executed": true,
+      "output": "[-2,1,1] 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Includes `mesh` and `bearings` sub-objects when configured on the planetary descriptor.",
+      "input": "const m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 'c', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 2 },\n    { id: 'l', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] },\n    { id: 'r', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }\n  ],\n  planetaries: [{ id: 'diff', ports: ['c', 'l', 'r'], mesh: { stiffness: 300, damping: 3 }, bearingDamping: [0.1, 0.1] }]\n});\nstepMultibody(m, 0.05);\nconst st = multibodyPlanetaryState(m, 'diff');\nassert.ok(st.mesh !== undefined && st.bearings !== undefined);\nconsole.log(st.mesh !== undefined, st.bearings !== undefined);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Reaction torques across the three ports sum to zero.",
+      "input": "const m = createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 'c', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 6 },\n    { id: 'l', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] },\n    { id: 'r', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }\n  ],\n  planetaries: [{ id: 'diff', ports: ['c', 'l', 'r'] }]\n});\nstepMultibody(m, 0.1);\nconst st = multibodyPlanetaryState(m, 'diff');\nconst sum = st.torques[0] + st.torques[1] + st.torques[2];\nassert.ok(Math.abs(sum) < 1e-9);\nconsole.log(Number(sum.toFixed(6)));",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Unknown planetary ID throws `RangeError`.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nlet errName = '';\ntry { multibodyPlanetaryState(arm, 'missing'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`getPlanetaryState`](getPlanetaryState.md) for rigid-world planetaries and [`multibodyShaftNetworkState`](multibodyShaftNetworkState.md) for cross-tree networks.",
+  "seeAlso": [
+    "getPlanetaryState",
+    "multibodyShaftNetworkState",
+    "multibodyClutchState"
+  ]
+}

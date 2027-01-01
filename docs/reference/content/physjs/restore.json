@@ -1,0 +1,45 @@
+{
+  "usage": "restore(world, data)",
+  "definition": "Replace the world's state with the state recorded in a compatible snapshot.",
+  "details": [
+    "Pass the `ArrayBuffer` from `snapshot` or a `Uint8Array` over its bytes.",
+    "The operation checks snapshot header values against the destination world and rejects unexpected trailing bytes.",
+    "A successful restore replaces the recorded state and resets the world query index."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { restore, createWorld, addBody, snapshot, step, getPosition, setPosition } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Rewind the world clock to a saved snapshot.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst saved = snapshot(world);\nstep(world, 0.25);\nassert.equal(world.time, 0.25);\nrestore(world, saved);\nassert.equal(world.time, 0);\nconsole.log(world.time);",
+      "output": "0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Restore a `Uint8Array` view of snapshot bytes.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst saved = new Uint8Array(snapshot(world));\nstep(world, 0.125);\nrestore(world, saved);\nassert.equal(world.steps, 0);\nassert.equal(world.time, 0);\nconsole.log(world.steps, world.time);",
+      "output": "0 0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The body pose returns to its saved value.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic' });\nsetPosition(world, body, [2, 3]);\nconst saved = snapshot(world);\nsetPosition(world, body, [7, 8]);\nrestore(world, saved);\nconst position = getPosition(world, body);\nassert.deepEqual(position, [2, 3]);\nconsole.log(JSON.stringify(position));",
+      "output": "[2,3]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A snapshot from a different world dimensionality is rejected.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst other = createWorld({ dims: 3 });\nconst saved = snapshot(other);\nassert.throws(() => restore(world, saved), RangeError);\nassert.equal(world.time, 0);\nconsole.log(world.time);",
+      "output": "0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "snapshot",
+    "step",
+    "createWorld"
+  ]
+}

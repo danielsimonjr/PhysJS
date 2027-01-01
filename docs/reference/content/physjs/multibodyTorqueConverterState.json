@@ -1,0 +1,44 @@
+{
+  "usage": "multibodyTorqueConverterState(model, id)",
+  "definition": "`multibodyTorqueConverterState(model, id)` reads the live hydrodynamic map evaluation (`speedRatio`, `slippage`, `reverseFlow`, `wrongImpellerDirection`, `capacityFactor`, `torqueRatio`, `flowTorques`, `powerLoss`), `enabled`, port `positions`/`speeds`, last-step `impulses`/`torques`, and optional oil `thermal` telemetry of a torque converter inside `model`.",
+  "details": [
+    "Looks up `id` in `model.torqueConverters` (`RangeError(\"unknown torque converter <id>\")` otherwise) and calls `converterState` using live link coordinates."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, multibodyTorqueConverterState, stepMultibody } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read torque converter transfer from a spinning pump link to a stationary turbine link.",
+      "input": "const makeShafts = (extra = {}) => createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 's1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 10 },\n    { id: 's2', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 0 }\n  ],\n  ...extra\n});\nconst m = makeShafts({\n  torqueConverters: [{\n    id: 'tc', ports: ['s1', 's2', { fixed: true }],\n    capacityFactor: [[0, 0.1], [1, 0.05]],\n    torqueRatio: [[0, 2.0], [1, 1.0]]\n  }]\n});\nstepMultibody(m, 0.1);\nconst st = multibodyTorqueConverterState(m, 'tc');\nassert.ok(st.speeds[1] > 0 && st.torques[1] > 0);\nconsole.log(st.speeds[1] > 0, st.torques[1] > 0);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Scope",
+      "description": "Before stepping, `flowTorques` already evaluates the hydrodynamic map while applied `torques` are zero.",
+      "input": "const makeShafts = (extra = {}) => createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 's1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 10 },\n    { id: 's2', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 0 }\n  ],\n  ...extra\n});\nconst m = makeShafts({\n  torqueConverters: [{\n    id: 'tc', ports: ['s1', 's2', { fixed: true }],\n    capacityFactor: [[0, 0.1], [1, 0.05]],\n    torqueRatio: [[0, 2.0], [1, 1.0]]\n  }]\n});\nconst st = multibodyTorqueConverterState(m, 'tc');\nassert.ok(st.flowTorques[1] > 0 && st.torques[1] === 0);\nconsole.log(st.flowTorques[1] > 0, st.torques[1]);",
+      "executed": true,
+      "output": "true 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Applied converter torques on `[pump, turbine, stator]` sum to zero.",
+      "input": "const makeShafts = (extra = {}) => createMultibody({\n  gravity: [0, 0, 0],\n  links: [\n    { id: 's1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 10 },\n    { id: 's2', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1], speed: 0 }\n  ],\n  ...extra\n});\nconst m = makeShafts({\n  torqueConverters: [{\n    id: 'tc', ports: ['s1', 's2', { fixed: true }],\n    capacityFactor: [[0, 0.1], [1, 0.05]],\n    torqueRatio: [[0, 2.0], [1, 1.0]]\n  }]\n});\nstepMultibody(m, 0.1);\nconst st = multibodyTorqueConverterState(m, 'tc');\nconst sum = st.torques[0] + st.torques[1] + st.torques[2];\nassert.ok(Math.abs(sum) < 1e-9);\nconsole.log(Number(sum.toFixed(6)));",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Unknown converter ID throws `RangeError`.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nlet errName = '';\ntry { multibodyTorqueConverterState(arm, 'missing'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`getTorqueConverterState`](getTorqueConverterState.md) and [`evaluateTorqueConverter`](evaluateTorqueConverter.md).",
+  "seeAlso": [
+    "getTorqueConverterState",
+    "evaluateTorqueConverter",
+    "multibodyShaftNetworkState"
+  ]
+}

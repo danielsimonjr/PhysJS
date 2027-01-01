@@ -1,0 +1,46 @@
+{
+  "usage": "validateSoilLoads(world, loads)",
+  "definition": "`validateSoilLoads(world, loads)` validates every `SoilLoad` (`SoilFootprint` or `SoilColliderFootprint`) against `world` without sampling or mutating any soil grid, returning `undefined` when all loads are valid.",
+  "details": [
+    "Checks `world.dims === 3` (`RangeError('Expected a 3D world')`) and `Array.isArray(loads)` (`TypeError('Expected footprints')`).",
+    "Runs the exact same `footprint(p, world)` validator used by `previewSoil` and `applySoil`: verifies allowed fields, positive `width`/`length`, finite `center`/`yaw` (radians around `+Y`)/`velocity`, valid `shear` properties, live enabled `'dynamic'` body owner for rectangular pads, and valid attached colliders for `SoilColliderFootprint`.",
+    "Has no side effects and requires no `Soil` instance; useful for fail-fast scenario or controller setup checks."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, setBodyEnabled, validateSoilLoads } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Validate a rectangular body-local `SoilFootprint` on a 3-D dynamic body.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 10, inertia: [1, 1, 1] });\nconst res = validateSoilLoads(world, [{ body, center: [0, -0.2, 0], width: 0.4, length: 0.6, yaw: 0.1 }]);\nassert.equal(res, undefined);\nconsole.log(res);",
+      "executed": true,
+      "output": "undefined"
+    },
+    {
+      "section": "Scope",
+      "description": "Validate a `SoilColliderFootprint` referencing a live collider attached to the body, as well as an empty load list.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 10, inertia: [1, 1, 1] });\nconst col = addCollider(world, body, { shape: { type: 'box', halfExtents: [0.3, 0.1, 0.4] }, density: 1 });\nassert.equal(validateSoilLoads(world, [{ body, colliders: [col], width: 0.6 }]), undefined);\nassert.equal(validateSoilLoads(world, []), undefined);\nconsole.log('ok', 2);",
+      "executed": true,
+      "output": "ok 2"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Validates `SoilContactShear` fields (`areaRatio` in `[0, 1]`, `frictionAngle < pi/2`, positive `shearLength`) before any soil step runs.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 10, inertia: [1, 1, 1] });\nconst ok = validateSoilLoads(world, [{\n  body, center: [0, 0, 0], width: 0.5, length: 0.5,\n  shear: { areaRatio: 0.5, cohesion: 100, frictionAngle: 0.4, shearLength: 0.02 },\n}]);\nassert.equal(ok, undefined);\nconsole.log(ok === undefined);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A 2-D world, non-array `loads`, disabled pad owner, or static pad owner throws immediately.",
+      "input": "const w2 = createWorld({ dims: 2, gravity: [0, 0] });\nconst w3 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst dyn = addBody(w3, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst wall = addBody(w3, { type: 'static' });\nsetBodyEnabled(w3, dyn, false);\nconst errs = [];\nfor (const fn of [\n  () => validateSoilLoads(w2, []),\n  () => validateSoilLoads(w3, null),\n  () => validateSoilLoads(w3, [{ body: dyn, center: [0, 0, 0], width: 0.5, length: 0.5 }]),\n  () => validateSoilLoads(w3, [{ body: wall, center: [0, 0, 0], width: 0.5, length: 0.5 }]),\n]) {\n  try { fn(); } catch (e) { errs.push(e.name + ': ' + e.message); }\n}\nassert.deepEqual(errs, [\n  'RangeError: Expected a 3D world',\n  'TypeError: Expected footprints',\n  'RangeError: disabled soil pad owner',\n  'RangeError: Expected a dynamic soil body',\n]);\nconsole.log(errs.length, errs[2]);",
+      "executed": true,
+      "output": "4 RangeError: disabled soil pad owner"
+    }
+  ],
+  "seeAlsoText": "See [`applySoil`](applySoil.md) and [`previewSoil`](previewSoil.md) for stepping and previewing validated loads, and [`createSoil`](createSoil.md) to create the soil grid.",
+  "seeAlso": [
+    "applySoil",
+    "previewSoil",
+    "createSoil"
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "usage": "evaluateTire(tire, input)",
+  "definition": "`evaluateTire(tire, input)` evaluates steady-state contact-patch tire forces and moments (`TireForces`) for a single prescribed wheel operating state across any supported `TireModel` (`fiala`, `pacejka`, `tmeasy`, `tmsimple`, `pac89`, `pac02`, or `chronoFiala`), using an initially relaxed tread.",
+  "details": [
+    "Validates `tire` via `checkedTire` and `input` (`radius`, `normalLoad`, `friction`, `longitudinalSpeed`, `lateralSpeed`, `angularSpeed`, plus optional tread-specific `camber`, `deflection`, `time`, and `side`).",
+    "Returns `{ slipRatio, slipAngle, longitudinalForce, lateralForce, aligningMoment, utilization }` in SI units (`N`, `N m`, `rad`), plus optional tread-model fields (`effectiveRadius`, `deflection`, `camber`, `overturningMoment`, `rollingTorque`, and PAC02 saturation/relaxation fields).",
+    "Positive `slipAngle` corresponds to rightward lateral velocity relative to the road. For `fiala` and `pacejka` it produces a negative (restoring) `lateralForce`, and longitudinal and lateral forces share a Coulomb friction disk (`utilization` in `[0, 1]`).",
+    "A `pac02` tire with `relaxation` configured cannot be evaluated here (`RangeError`); use `stepPac02Tire`.",
+    "Throws `RangeError` for unsupported models, out-of-range values (such as `deflection > radius`, `|camber| >= pi/2`, `side` on non-PAC02, `time` on non-TMeasy/TMsimple), or force overflow, and `TypeError` for unknown keys or missing/non-numeric values."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { evaluateTire } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Evaluate a Pacejka Magic Formula tire under combined driving slip and lateral slip.",
+      "input": "const tire = {\n  model: 'pacejka',\n  longitudinalStiffness: 90000,\n  lateralStiffness: 60000,\n  trail: 0.03\n};\nconst out = evaluateTire(tire, {\n  normalLoad: 4000,\n  friction: 1.0,\n  radius: 0.32,\n  longitudinalSpeed: 10,\n  lateralSpeed: 0.5,\n  angularSpeed: 33\n});\nassert.ok(out.slipRatio > 0 && out.longitudinalForce > 0);\nassert.ok(out.slipAngle > 0 && out.lateralForce < 0);\nassert.ok(out.utilization > 0 && out.utilization <= 1);\nconsole.log(out.longitudinalForce > 0, out.lateralForce < 0, out.utilization <= 1);",
+      "executed": true,
+      "output": "true true true"
+    },
+    {
+      "section": "Scope",
+      "description": "Evaluate a simple Fiala brush tire with finite `width` and `slidingFraction < 1`.",
+      "input": "const fiala = {\n  model: 'fiala',\n  longitudinalStiffness: 80000,\n  lateralStiffness: 55000,\n  width: 0.2,\n  slidingFraction: 0.8\n};\nconst out = evaluateTire(fiala, {\n  normalLoad: 3500,\n  friction: 0.9,\n  radius: 0.33,\n  longitudinalSpeed: 12,\n  lateralSpeed: 0.6,\n  angularSpeed: 12 / 0.33\n});\nassert.ok(Math.abs(out.slipRatio) < 1e-12);\nassert.ok(out.lateralForce < 0 && out.aligningMoment > 0);\nconsole.log(Math.abs(out.slipRatio) < 1e-12, out.lateralForce < 0, out.aligningMoment > 0);",
+      "executed": true,
+      "output": "true true true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Zero normal load produces zero forces and zero utilization.",
+      "input": "const tire = { model: 'pacejka', longitudinalStiffness: 80000, lateralStiffness: 60000 };\nconst out = evaluateTire(tire, {\n  normalLoad: 0,\n  friction: 1.0,\n  radius: 0.32,\n  longitudinalSpeed: 10,\n  lateralSpeed: 1,\n  angularSpeed: 35\n});\nassert.equal(out.longitudinalForce, 0);\nassert.equal(out.lateralForce, 0);\nassert.equal(out.utilization, 0);\nconsole.log(out.longitudinalForce, out.lateralForce, out.utilization);",
+      "executed": true,
+      "output": "0 0 0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing `deflection` on a non-tread model, `side` on a non-PAC02 model, or an unknown model name throws `RangeError`.",
+      "input": "const base = { normalLoad: 3000, friction: 1, radius: 0.3, longitudinalSpeed: 10, lateralSpeed: 0, angularSpeed: 30 };\nconst errs = [];\nfor (const fn of [\n  () => evaluateTire({ model: 'pacejka', longitudinalStiffness: 8e4, lateralStiffness: 6e4 }, { ...base, deflection: 0.02 }),\n  () => evaluateTire({ model: 'fiala', longitudinalStiffness: 8e4, lateralStiffness: 6e4 }, { ...base, side: 'left' }),\n  () => evaluateTire({ model: 'unknown', longitudinalStiffness: 8e4, lateralStiffness: 6e4 }, base)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`stepTMeasyTire`](stepTMeasyTire.md), [`stepTMsimpleTire`](stepTMsimpleTire.md), [`stepPac89Tire`](stepPac89Tire.md), and [`stepPac02Tire`](stepPac02Tire.md) for stateful tread stepping.",
+  "seeAlso": [
+    "stepTMeasyTire",
+    "stepTMsimpleTire",
+    "stepPac89Tire",
+    "stepPac02Tire"
+  ]
+}

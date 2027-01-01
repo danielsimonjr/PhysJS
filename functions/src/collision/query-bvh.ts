@@ -5,6 +5,7 @@
  */
 import {
   BODY_TYPES,
+  COLLISION_DEFAULTS,
   type Aabb,
   type BodyHandle,
   type ColliderHandle,
@@ -26,6 +27,7 @@ interface QueryBvhState {
   syncedTime: number;
   readonly tree: DynamicTree<ColliderHandle>;
   readonly planes: Set<ColliderHandle>;
+  readonly raySegments: Set<ColliderHandle>;
   readonly byBody: Map<BodyHandle, Set<ColliderHandle>>;
   readonly ownerByCollider: Map<ColliderHandle, BodyHandle>;
   readonly records: Map<ColliderHandle, ColliderRecord>;
@@ -39,6 +41,7 @@ interface QueryBvhState {
 export interface LiveQueryBvh {
   readonly tree: DynamicTree<ColliderHandle>;
   readonly planes: readonly ColliderHandle[];
+  readonly raySegments: ReadonlySet<ColliderHandle>;
   readonly byBody: ReadonlyMap<BodyHandle, ReadonlySet<ColliderHandle>>;
 }
 
@@ -185,10 +188,13 @@ function indexCollider(
   state.records.set(handle, c);
   trackBodyMembership(state, world, c.body);
   if (!activeCollider(world, c)) {
+    state.raySegments.delete(handle);
     state.tree.remove(handle);
     if (state.planes.delete(handle)) state.planesSorted = undefined;
     return;
   }
+  if (c.shape.type === 'segment') state.raySegments.add(handle);
+  else state.raySegments.delete(handle);
   if (isHalfSpace(c.shape)) {
     state.tree.remove(handle);
     if (!state.planes.has(handle)) {
@@ -200,7 +206,7 @@ function indexCollider(
   if (state.planes.delete(handle)) state.planesSorted = undefined;
   state.tree.upsert(
     handle,
-    colliderAabb(world, c, 0),
+    colliderAabb(world, c, c.shape.type === 'segment' ? COLLISION_DEFAULTS.tolerance : 0),
     treeMask(c.collisionGroups, 'membership') ?? 0xffffffff
   );
 }
@@ -213,6 +219,7 @@ function buildState(world: World): QueryBvhState {
     syncedTime: world.time,
     tree: createDynamicTree<ColliderHandle>(QUERY_TREE_PADDING),
     planes: new Set(),
+    raySegments: new Set(),
     byBody: new Map(),
     ownerByCollider: new Map(),
     records: new Map(),
@@ -298,6 +305,7 @@ export function syncQueryBvh(world: World): LiveQueryBvh {
         const c = world.colliders.byHandle.get(handle);
         const prevBody = state.ownerByCollider.get(handle);
         if (!c) {
+          state.raySegments.delete(handle);
           state.tree.remove(handle);
           if (state.planes.delete(handle)) state.planesSorted = undefined;
           state.records.delete(handle);
@@ -335,5 +343,10 @@ export function syncQueryBvh(world: World): LiveQueryBvh {
   if (!state.planesSorted) {
     state.planesSorted = state.planes.size > 0 ? [...state.planes].sort((a, b) => a - b) : [];
   }
-  return { tree: state.tree, planes: state.planesSorted, byBody: state.byBody };
+  return {
+    tree: state.tree,
+    planes: state.planesSorted,
+    raySegments: state.raySegments,
+    byBody: state.byBody,
+  };
 }

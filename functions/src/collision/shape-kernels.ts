@@ -5,7 +5,7 @@
 
 import type { ShapeDescriptor, ShapeType } from '@danielsimonjr/physjs-core';
 import { BOX_KERNEL, CAPSULE_KERNEL, SPHERE_KERNEL, type ShapeKernel } from './kernels';
-import { TRIANGLE_KERNEL, SEGMENT_KERNEL } from './surface-kernels';
+import { TRIANGLE_KERNEL, SEGMENT_KERNEL, SEGMENT3D_KERNEL } from './surface-kernels';
 import { HALF_SPACE_KERNEL } from './half-space';
 import { HULL_KERNEL } from './hull';
 import { ROUND_KERNEL } from './round';
@@ -23,6 +23,7 @@ export const SHAPE_KERNELS: {
   cylinder: ROUND_KERNEL,
   cone: ROUND_KERNEL,
   triangle: TRIANGLE_KERNEL,
+  segment: SEGMENT3D_KERNEL,
   segment2d: SEGMENT_KERNEL,
   convexPolyhedron: HULL_KERNEL,
   sphere: SPHERE_KERNEL,

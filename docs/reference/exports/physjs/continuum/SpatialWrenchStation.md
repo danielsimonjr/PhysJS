@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-wrench.ts:79`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/beam-wrench.ts#L79)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-wrench.ts:79`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/beam-wrench.ts#L79)
 
 **Usage**
 
@@ -58,6 +58,6 @@ interface SpatialWrenchStation
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/beam-wrench.ts#L79`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/beam-wrench.ts#L79)
+- Source [`functions/src/continuum/beam-wrench.ts#L79`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/beam-wrench.ts#L79)
 
 <!-- END GENERATED -->

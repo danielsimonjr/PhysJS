@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/fluid.ts:185`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/fluid.ts#L185)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/fluid.ts:185`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/fluid.ts#L185)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function stepFluid(s: Fluid, dt: number, substeps?: number): void
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/fluid.ts#L185`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/fluid.ts#L185)
+- Source [`functions/src/continuum/fluid.ts#L185`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/fluid.ts#L185)
 
 <!-- END GENERATED -->

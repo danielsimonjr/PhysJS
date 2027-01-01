@@ -1,0 +1,50 @@
+{
+  "usage": "replayBoxRecording(source, options?)",
+  "definition": "`replayBoxRecording(source, options?)` decodes the initial 64-bit snapshot of a trusted B2RC 3.13 or B3RC 2.2 recording via `decodeBoxSnapshot` and executes its command stream via `replayBoxCommands` in one call.",
+  "details": [
+    "`source` is a `Uint8Array` (including a Node `Buffer` or `subarray` view) or an `ArrayBuffer`. Header and 64-bit snapshot checks are delegated to `decodeBoxSnapshot`.",
+    "Stage 1 calls `decodeBoxSnapshot(source, { ...options, pairDiscovery: options.pairDiscovery ?? 'groups' })`, importing the initial native image into a fresh world at `time = 0` and `steps = 0` without importing a second broadphase unless `pairDiscovery: 'proxy'` is requested. Stage 2 runs `replayBoxCommands` on a clone of that world with all decoded bindings (`config`, `shapeSlots`, `proxyState`, `sensorState`, `sweepState`, `contactState`, `shapeFilters`, `surfaces`, `bodyFrames`, `pendingMass`, `inactiveGravityScales`, `pendingWorldInertia`, `explosionScales`, `subscriptions`, `fastRotation`, `safetyFactors`, `bodies`, `chains`, `jointState`, `shapeParts`, `continuous`, `hitSpeedThreshold`).",
+    "Accepts the replay options picked from `BoxReplayOptions` (`capacity`, `advance`, `preSolve`, `preContinuous`, `continuousResponse`, `toiRefinement`, `useContactDefaults`, `simplexCache`, `rotationIntegration`, `weldSolver`, `constraintOrder`, `motionLockTiming`, `wheelReplay`, `distanceReplay`, `reportJointReactions`, `reportHitEvents`, `reportContactEvents`, `reportContactImpulses`, `cornerPolicy`, `pairDiscovery`, `materialEdits`, `geometryEdits`, `sensorTiming`, `sensorCallbacks`, `sensorMissReplay`, `sweepOrder`, `sweepCallbacks`, `sleepOrder`, `contactSubscriptions`, `contactCallbacks`, `contactRecycling`, `customFilter`, `frictionCallback`, `restitutionCallback`) plus `integrator`.",
+    "`capacity` (positive safe integer, default `600`) limits the number of retained frames in `history.frames` and prunes older per-frame checkpoint rows, while `hashes` and `queries` retain every StateHash (`bigint`) and evaluated `BoxQuery` in the recording.",
+    "Returns the full `replayBoxCommands` result object: final `world` (whose `world.steps` counts solver steps rather than recorded frames), binding maps, event arrays (`hitEvents`, `contactEvents`, `pairEvents`, `bodyEvents`, `sleepEvents`, `sensorEvents`, `jointEvents`), `hashes`, `queries`, `history`, and per-frame checkpoint maps. Only replay trusted recordings."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { readFileSync } from 'node:fs';\nimport { checksum, decodeBoxSnapshot, replayBoxCommands, replayBoxRecording } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Decode and replay a Box2D recording in one call and verify its final step count and native state hash count.",
+      "input": "const data = readFileSync('functions/tests/fixtures/capture.b2rec');\nconst run = replayBoxRecording(data);\nassert.equal(run.world.dims, 2);\nassert.equal(run.world.steps, 10);\nassert.equal(run.hashes.length, 6);\nassert.equal(run.hashes.every((h) => typeof h === 'bigint'), true);\nassert.equal(run.hitEvents.length, 0);\nassert.equal(run.contactEvents.length, 0);\nconsole.log(run.world.dims, run.world.steps, run.hashes.length);",
+      "executed": true,
+      "output": "2 10 6"
+    },
+    {
+      "section": "Scope",
+      "description": "`capacity: 1` retains only the latest frame in `history.frames` while still collecting all 14 evaluated queries, and ordered admission options echo back on the result.",
+      "input": "const qData = readFileSync('functions/tests/fixtures/queries.b2rec');\nconst bounded = replayBoxRecording(qData, { capacity: 1 });\nassert.equal(bounded.history.frames.length, 1);\nassert.equal(bounded.history.frames[0].index, 9);\nassert.equal(bounded.queries.length, 14);\nconst aData = readFileSync('functions/tests/fixtures/admission-0.b2rec');\nconst ordered = replayBoxRecording(aData, {\n  constraintOrder: 'box',\n  contactSubscriptions: 'creation',\n  contactCallbacks: 'box',\n  contactRecycling: 'box',\n  reportContactEvents: true,\n});\nassert.equal(ordered.contactCallbacks, 'box');\nassert.equal(ordered.contactRecycling, 'box');\nassert.equal(ordered.contactHistory.get(0).filterFrame, 0);\nconsole.log(bounded.history.frames[0].index, bounded.queries.length, ordered.contactHistory.get(0).filterFrame);",
+      "executed": true,
+      "output": "9 14 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "One-call `replayBoxRecording` produces a bit-identical world checksum to staged `decodeBoxSnapshot` + `replayBoxCommands`, and accepts `subarray` views.",
+      "input": "const data = readFileSync('functions/tests/fixtures/populated.b2rec');\nconst initial = decodeBoxSnapshot(data);\nconst staged = replayBoxCommands(data, initial.world, initial);\nconst padded = new Uint8Array(data.length + 20);\npadded.set(data, 11);\nconst direct = replayBoxRecording(padded.subarray(11, -9));\nassert.equal(checksum(direct.world), checksum(staged.world));\nassert.equal(direct.history.frames.length, 6);\nassert.equal(initial.world.steps, 0);\nconsole.log(checksum(direct.world) === checksum(staged.world), direct.history.frames.length);",
+      "executed": true,
+      "output": "true 6"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Invalid options throw `RangeError` before any command runs (`capacity` is checked after the snapshot is decoded); mid-stream callback faults throw a wrapped opcode `RangeError`.",
+      "input": "const data = readFileSync('functions/tests/fixtures/admission-2.b2rec');\nconst errOf = (opts) => { try { replayBoxRecording(data, opts); return 'ok'; } catch (e) { return e.name + ': ' + e.message; } };\nconst e1 = errOf({ contactCallbacks: 'box' });\nconst e2 = errOf({ capacity: 0 });\nconst e3 = errOf({\n  constraintOrder: 'box',\n  contactSubscriptions: 'creation',\n  contactCallbacks: 'box',\n  reportContactEvents: true,\n  customFilter: () => 0,\n});\nassert.equal(e1, 'RangeError: Box contact callbacks require ordered constraints and creation-time subscriptions');\nassert.equal(e2, 'RangeError: capacity must be a positive safe integer');\nassert.ok(/^RangeError: Box opcode 0x80 at byte \\d+: custom Box filter must return a boolean$/.test(e3));\nconsole.log(e1, '|', e2);",
+      "executed": true,
+      "output": "RangeError: Box contact callbacks require ordered constraints and creation-time subscriptions | RangeError: capacity must be a positive safe integer"
+    }
+  ],
+  "seeAlsoText": "See [`decodeBoxSnapshot`](decodeBoxSnapshot.md) and [`replayBoxCommands`](replayBoxCommands.md) for the two stages separately, [`inspectBoxRecording`](inspectBoxRecording.md) for framing inspection, [`BoxReplayOptions`](BoxReplayOptions.md), and [`checksum`](../world/checksum.md).",
+  "seeAlso": [
+    "decodeBoxSnapshot",
+    "replayBoxCommands",
+    "inspectBoxRecording",
+    "BoxReplayOptions",
+    "checksum"
+  ]
+}

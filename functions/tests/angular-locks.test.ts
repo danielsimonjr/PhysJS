@@ -17,6 +17,7 @@ import {
   getAngularVelocity,
   getAxisLocks,
   getLinearVelocity,
+  getPosition,
   getRotation,
   isSleeping,
   loadScenario,
@@ -26,6 +27,7 @@ import {
   setAngularVelocity,
   setAxisLocks,
   setBodyType,
+  setKinematicTarget,
   setLinearVelocity,
   sleepBody,
   snapshotScenario,
@@ -380,4 +382,32 @@ it('preserves motion locks across setBodyType with preserveLocks and allows pres
   // Invalid options throw atomically.
   expect(() => setBodyType(w, s, 'static', { bad: true } as never)).toThrow();
   expect(() => setAxisLocks(w, s, { rotation: yLocked }, { bad: true } as never)).toThrow();
+});
+
+it('applies stored locks to kinematic velocity and leaves kinematic targets free', () => {
+  for (const advance of [step, createWasmStepper()]) {
+    const w = createWorld({ dims: 3, gravity });
+    const moving = { linearVelocity: [5, 2, 0], angularVelocity: [1, 4, 2] };
+    const lift = addBody(w, { type: 'kinematic-velocity', ...moving });
+    setAxisLocks(
+      w,
+      lift,
+      { translation: [true, false, false], rotation: yLocked },
+      { allowPrescribed: true }
+    );
+    expect(getLinearVelocity(w, lift)).toEqual([0, 2, 0]);
+    expect(getAngularVelocity(w, lift)).toEqual([1, 0, 2]);
+    setLinearVelocity(w, lift, moving.linearVelocity);
+    setAngularVelocity(w, lift, moving.angularVelocity);
+    advance(w, 0.5);
+    expect(getLinearVelocity(w, lift)).toEqual([0, 2, 0]);
+    expect(getAngularVelocity(w, lift)).toEqual([1, 0, 2]);
+    expect(getPosition(w, lift)).toEqual([0, 1, 0]);
+
+    const platform = addBody(w, { type: 'kinematic-position' });
+    setAxisLocks(w, platform, { translation: [true, false, false] }, { allowPrescribed: true });
+    setKinematicTarget(w, platform, [1, 1, 0]);
+    advance(w, 0.5);
+    expect(getPosition(w, platform)).toEqual([1, 1, 0]);
+  }
 });

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-suspension.ts:488`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/vehicle-suspension.ts#L488)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-suspension.ts:488`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-suspension.ts#L488)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function getVehicleSuspensionState(world: World, vehicle: Vehicle): VehicleSuspe
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-suspension.ts#L488`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/vehicle-suspension.ts#L488)
+- Source [`functions/src/vehicle-suspension.ts#L488`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-suspension.ts#L488)
 
 <!-- END GENERATED -->

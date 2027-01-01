@@ -8,20 +8,20 @@
 
 | Export | Kind | Description |
 | --- | --- | --- |
-| [`getScenarioSoftClusterMesh`](getScenarioSoftClusterMesh.md) | function | Resolve a live mesh, including a disabled one. Removed slots are rejected. |
+| [`getScenarioSoftClusterMesh`](getScenarioSoftClusterMesh.md) | function | `getScenarioSoftClusterMesh(scene, cluster, id)` resolves a live `SoftClusterMesh` handle by scenario `cluster` ID and cluster-local mesh `i |
 | [`ScenarioClusterPiece`](ScenarioClusterPiece.md) | interface | *Unverified: no doc comment* |
-| [`scenarioCollisionSkins`](scenarioCollisionSkins.md) | function | Named skins selected for contact when no explicit skin list is supplied. |
+| [`scenarioCollisionSkins`](scenarioCollisionSkins.md) | function | `scenarioCollisionSkins(scene)` validates the soft-skin bindings of `scene` and returns the array of `SoftSkin` instances marked with `colli |
 | [`ScenarioSkinPiece`](ScenarioSkinPiece.md) | interface | Names after a tear. The original ID follows the first surviving region. |
 | [`ScenarioSoftBody`](ScenarioSoftBody.md) | interface | Soft body definition in a scenario. |
 | [`ScenarioSoftCluster`](ScenarioSoftCluster.md) | interface | Particle selection and meshes for a named soft body cluster. |
 | [`ScenarioSoftClusterJoint`](ScenarioSoftClusterJoint.md) | type | One end is a particle selection. The second is either a rigid instance or a selection. |
 | [`ScenarioSoftClusterMesh`](ScenarioSoftClusterMesh.md) | interface | Named mesh definition within a scenario cluster. |
 | [`ScenarioSoftMesh`](ScenarioSoftMesh.md) | type | Serialized geometry of a soft mesh. |
-| [`scenarioSoftOrigin`](scenarioSoftOrigin.md) | function | The parent this name was split from, or null for an original body. |
-| [`scenarioSoftPieces`](scenarioSoftPieces.md) | function | All direct children of one body in creation order. |
+| [`scenarioSoftOrigin`](scenarioSoftOrigin.md) | function | `scenarioSoftOrigin(scene, id)` returns the immediate parent soft-body name from which `id` was separated in `scene`, or `null` if `id` is a |
+| [`scenarioSoftPieces`](scenarioSoftPieces.md) | function | `scenarioSoftPieces(scene, id)` returns an array of all direct child soft-body IDs separated from `id` in `scene`, in creation order. |
 | [`ScenarioSoftStepOptions`](ScenarioSoftStepOptions.md) | interface | *Unverified: no doc comment* |
 | [`ScenarioSoftStepReport`](ScenarioSoftStepReport.md) | interface | All named bodies advance together. The report's indices use the order at entry. |
-| [`separateScenarioSoftBody`](separateScenarioSoftBody.md) | function | Assign names to every additional disconnected piece in descending mass order. The original name follows the heaviest piece. |
-| [`stepScenarioSoftBodies`](stepScenarioSoftBodies.md) | function | Step every named lattice and its joints. Promote separated material to independent owners after the solve, before returning to the caller. |
+| [`separateScenarioSoftBody`](separateScenarioSoftBody.md) | function | `separateScenarioSoftBody(scene, parent, names)` promotes disconnected structural components of the named soft body `parent` in `scene` into |
+| [`stepScenarioSoftBodies`](stepScenarioSoftBodies.md) | function | `stepScenarioSoftBodies(scene, dt, options?)` advances all named soft bodies and live soft-cluster joints in `scene` by `dt` seconds, automa |
 
 <!-- END GENERATED -->

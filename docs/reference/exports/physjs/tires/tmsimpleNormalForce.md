@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tmeasy.ts:300`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/tmeasy.ts#L300)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tmeasy.ts:300`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tmeasy.ts#L300)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function tmsimpleNormalForce(model: TMsimpleModel, radius: number, deflection: n
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tmeasy.ts#L300`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/tmeasy.ts#L300)
+- Source [`functions/src/tmeasy.ts#L300`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tmeasy.ts#L300)
 
 <!-- END GENERATED -->

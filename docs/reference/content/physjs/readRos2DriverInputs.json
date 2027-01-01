@@ -1,0 +1,46 @@
+{
+  "usage": "readRos2DriverInputs(data)",
+  "definition": "`readRos2DriverInputs(data)` decodes an encapsulated XCDR1 `chrono_ros_interfaces/msg/DriverInputs` payload `data` into `{ frameId, stamp, steering, throttle, braking, clutch }`, supporting both little-endian and big-endian CDR headers and signed ROS `int32` seconds.",
+  "details": [
+    "Validates the XCDR1 encapsulation via `cdr(data)`, then requires `data.length >= 17`, `data[2] === 0`, and `data[3] === 0`. It verifies `nsec < 1e9`, a NUL-terminated UTF-8 `frameId` (the encoded length is non-zero, so an empty `frameId` is valid) with no interior NUL bytes, and exact payload length `start + 32` where `start = 4 + 8 * Math.ceil((12 + n) / 8)` (8-byte alignment of `float64` relative to byte offset `4`); throws a `TypeError` for malformed framing or UTF-8.",
+    "Decodes `stamp` as a signed `bigint` in nanoseconds: `BigInt(view.getInt32(4, le)) * 1000000000n + BigInt(nsec)`.",
+    "Validates the four decoded `float64` controls with the same range rules as `ros2DriverInputs` (`steering` in `[-1, 1]`, `throttle`/`braking`/`clutch` in `[0, 1]`, finite), throwing a `RangeError` if out of range.",
+    "Respects `data.byteOffset` and `data.byteLength` when reading subarray views."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { readRos2DriverInputs, ros2DriverInputs } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Decode a `chrono_ros_interfaces/msg/DriverInputs` payload produced by `ros2DriverInputs`.",
+      "input": "const payload = ros2DriverInputs(3.25, { steering: 0.5, throttle: 0.7, braking: 0, clutch: 0.2 }, 'cab').data;\nconst out = readRos2DriverInputs(payload);\nassert.equal(out.frameId, 'cab');\nassert.equal(out.stamp, 3250000000n);\nassert.equal(out.steering, 0.5);\nassert.equal(out.throttle, 0.7);\nassert.equal(out.braking, 0);\nassert.equal(out.clutch, 0.2);\nconsole.log(out.frameId, out.stamp, out.steering, out.throttle);",
+      "executed": true,
+      "output": "cab 3250000000n 0.5 0.7"
+    },
+    {
+      "section": "Scope",
+      "description": "Decodes a longer `frameId` from a subarray view with a non-zero `byteOffset`.",
+      "input": "const raw = ros2DriverInputs(1, { steering: -0.5, throttle: 0.25, braking: 0.75, clutch: 0 }, 'a_longer_frame_id').data;\nconst buf = new Uint8Array(raw.byteLength + 9);\nbuf.set(raw, 5);\nconst decoded = readRos2DriverInputs(buf.subarray(5, 5 + raw.byteLength));\nassert.equal(decoded.frameId, 'a_longer_frame_id');\nassert.equal(decoded.steering, -0.5);\nassert.equal(decoded.braking, 0.75);\nconsole.log(decoded.frameId, decoded.steering, decoded.braking);",
+      "executed": true,
+      "output": "a_longer_frame_id -0.5 0.75"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`readRos2DriverInputs` preserves the signed `int32` seconds stamp, including negative timestamps constructed in raw CDR.",
+      "input": "const copy = new Uint8Array(ros2DriverInputs(0, { steering: 0, throttle: 0, braking: 0, clutch: 0 }).data);\nnew DataView(copy.buffer).setInt32(4, -2, true);\nconst decoded = readRos2DriverInputs(copy);\nassert.equal(decoded.stamp, -2000000000n);\nconsole.log(decoded.stamp);",
+      "executed": true,
+      "output": "-2000000000n"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Truncated buffers throw a `TypeError`, while out-of-range control values inside a valid frame throw a `RangeError`.",
+      "input": "let truncated = false;\nlet badControl = false;\ntry {\n  readRos2DriverInputs(new Uint8Array([0, 1, 0, 0, 0, 0, 0, 0]));\n} catch (err) {\n  truncated = err instanceof TypeError;\n}\nconst copy = new Uint8Array(ros2DriverInputs(0, { steering: 0, throttle: 0, braking: 0, clutch: 0 }).data);\nnew DataView(copy.buffer).setFloat64(copy.byteLength - 32, 2.5, true);\ntry {\n  readRos2DriverInputs(copy);\n} catch (err) {\n  badControl = err instanceof RangeError;\n}\nassert.equal(truncated, true);\nassert.equal(badControl, true);\nconsole.log(truncated, badControl);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`ros2DriverInputs`](ros2DriverInputs.md) to encode driver commands and [`ros2VehicleInput`](ros2VehicleInput.md) to convert them into PhysJS `VehicleInput`.",
+  "seeAlso": [
+    "ros2DriverInputs",
+    "ros2VehicleInput"
+  ]
+}

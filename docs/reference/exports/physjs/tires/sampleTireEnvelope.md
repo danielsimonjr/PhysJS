@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tire-envelope.ts:306`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/tire-envelope.ts#L306)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tire-envelope.ts:306`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tire-envelope.ts#L306)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function sampleTireEnvelope(world: World, options: TireEnvelopeOptions, filter?:
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tire-envelope.ts#L306`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/tire-envelope.ts#L306)
+- Source [`functions/src/tire-envelope.ts#L306`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tire-envelope.ts#L306)
 
 <!-- END GENERATED -->

@@ -1,0 +1,46 @@
+{
+  "usage": "ros2Twist(time, linear, angular)",
+  "definition": "`ros2Twist(time, linear, angular)` encodes 3-component `linear` velocity (m/s) and `angular` velocity (rad/s) vectors at simulation `time` into an encapsulated XCDR1 `geometry_msgs/msg/Twist` `Ros2Message`.",
+  "details": [
+    "Returns `{ type: 'geometry_msgs/msg/Twist', stamp, data }`, where `data` is a 52-byte `Uint8Array`: 4-byte XCDR1 little-endian header `[0, 1, 0, 0]` followed by six little-endian IEEE-754 `float64` values `[linear[0], linear[1], linear[2], angular[0], angular[1], angular[2]]`.",
+    "Both `linear` and `angular` must be 3-element `ArrayLike<number>` sequences of finite numbers; wrong length throws `RangeError('expected three ROS components')` and non-finite elements throw `RangeError('expected finite ROS sample')`.",
+    "`angular` components are angular velocity rates in rad/s about the `x`, `y`, and `z` axes (unstamped `geometry_msgs/Twist` carries no header frame; `createRos2VelocityController` interprets them in `'body'` or `'world'` frame).",
+    "Throws a `RangeError` if `time` is negative, non-finite, or exceeds `0x7fffffff` seconds."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { readRos2Twist, ros2Twist } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode linear and angular velocity commands into a 52-byte `geometry_msgs/msg/Twist` payload.",
+      "input": "const msg = ros2Twist(0.5, [1.5, 0, 0], [0, 0, 0.4]);\nassert.equal(msg.type, 'geometry_msgs/msg/Twist');\nassert.equal(msg.stamp, 500000000n);\nassert.equal(msg.data.byteLength, 52);\nconst decoded = readRos2Twist(msg.data);\nassert.deepEqual(decoded.linear, [1.5, 0, 0]);\nassert.deepEqual(decoded.angular, [0, 0, 0.4]);\nconsole.log(msg.data.byteLength, decoded.linear, decoded.angular);",
+      "executed": true,
+      "output": "52 [1.5,0,0] [0,0,0.4]"
+    },
+    {
+      "section": "Scope",
+      "description": "`ros2Twist` accepts `Float64Array` typed arrays as well as plain arrays for `linear` and `angular`.",
+      "input": "const msg = ros2Twist(2, new Float64Array([0, -2, 0.5]), new Float64Array([0.1, -0.2, 0.3]));\nconst decoded = readRos2Twist(msg.data);\nassert.deepEqual(decoded.linear, [0, -2, 0.5]);\nassert.deepEqual(decoded.angular, [0.1, -0.2, 0.3]);\nconsole.log(decoded.linear, decoded.angular);",
+      "executed": true,
+      "output": "[0,-2,0.5] [0.1,-0.2,0.3]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`readRos2Twist(ros2Twist(t, lin, ang).data)` recovers the exact binary64 linear and angular vectors.",
+      "input": "const lin = [2.25, -0.75, 1.125];\nconst ang = [-0.5, 0.25, 1.5];\nconst roundTrip = readRos2Twist(ros2Twist(1.25, lin, ang).data);\nassert.deepEqual(roundTrip.linear, lin);\nassert.deepEqual(roundTrip.angular, ang);\nconsole.log(roundTrip.linear, roundTrip.angular);",
+      "executed": true,
+      "output": "[2.25,-0.75,1.125] [-0.5,0.25,1.5]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a 2-component vector or a non-finite entry throws a `RangeError`.",
+      "input": "let badLen = false;\nlet badVal = false;\ntry {\n  ros2Twist(0, [1, 2], [0, 0, 0]);\n} catch (err) {\n  badLen = err instanceof RangeError;\n}\ntry {\n  ros2Twist(0, [1, 0, 0], [0, 0, Number.POSITIVE_INFINITY]);\n} catch (err) {\n  badVal = err instanceof RangeError;\n}\nassert.equal(badLen, true);\nassert.equal(badVal, true);\nconsole.log(badLen, badVal);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`readRos2Twist`](readRos2Twist.md) to decode `Twist` payloads and [`createRos2VelocityController`](createRos2VelocityController.md) to apply them to a 3-D kinematic body.",
+  "seeAlso": [
+    "readRos2Twist",
+    "createRos2VelocityController"
+  ]
+}

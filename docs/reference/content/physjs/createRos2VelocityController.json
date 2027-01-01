@@ -1,0 +1,47 @@
+{
+  "usage": "createRos2VelocityController(world, body, options?)",
+  "definition": "`createRos2VelocityController(world, body, options?)` creates a dead-man-timeout controller that decodes incoming `geometry_msgs/msg/Twist` CDR payloads via `receive(data)` and applies the linear (m/s) and angular (rad/s) velocities to a 3-D `'kinematic-velocity'` `body` in `world` when `apply()` is called before each step.",
+  "details": [
+    "Requires `world.dims === 3` and `getBodyType(world, body) === 'kinematic-velocity'` (validated on creation and on every `receive`, `apply`, and `stop` call; throws `TypeError('expected a velocity-controlled 3D kinematic body')` otherwise).",
+    "`options.timeout` (default `0.25` seconds) must be a finite positive number (`RangeError('invalid command timeout')`). `options.frame` defaults to `'body'` and accepts `'body'` or `'world'` (`RangeError('invalid command frame')`).",
+    "When `frame === 'body'`, `apply()` transforms the received linear and angular velocity vectors from body-local axes to world axes using the body's current orientation (`directionToWorld(bodyPose(world, body), v)`, where PhysJS stores `[w, x, y, z]` unit quaternions with angles in radians); when `frame === 'world'`, velocities are applied directly in world axes.",
+    "`apply()` returns `true` while `received <= world.time < received + timeout`, and calls `stop()` (zeroing linear and angular velocity and clearing the active command) and returns `false` if no command is active, the timeout has elapsed, or `world.time` jumped backwards."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createRos2VelocityController, createWorld, getAngularVelocity, getLinearVelocity, ros2Twist, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Drive a rotated 3-D `kinematic-velocity` body in `'body'` frame (default): forward `+x` command rotates into world `+y` when the body is yawed `+pi/2` rad about `+z`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, {\n  type: 'kinematic-velocity',\n  position: [0, 0, 0],\n  rotation: [Math.SQRT1_2, 0, 0, Math.SQRT1_2],\n});\nconst ctrl = createRos2VelocityController(world, body);\nctrl.receive(ros2Twist(0, [2, 0, 0], [0, 0, 0.5]).data);\nconst active = ctrl.apply();\nconst lin = getLinearVelocity(world, body);\nconst ang = getAngularVelocity(world, body);\nassert.equal(active, true);\nassert.ok(Math.abs(lin[0]) < 1e-12);\nassert.ok(Math.abs(lin[1] - 2) < 1e-12);\nassert.ok(Math.abs(ang[2] - 0.5) < 1e-12);\nassert.ok(Math.abs(lin[2]) < 1e-12);\nassert.ok(Math.abs(ang[0]) < 1e-12);\nassert.ok(Math.abs(ang[1]) < 1e-12);\nconsole.log(active, lin.map((x) => Number(x.toFixed(4))), ang.map((x) => Number(x.toFixed(4))));",
+      "executed": true,
+      "output": "true [0,2,0] [0,0,0.5]"
+    },
+    {
+      "section": "Scope",
+      "description": "With `frame: 'world'`, the Twist command is applied directly in world axes regardless of body orientation, and expires after `timeout` seconds.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, {\n  type: 'kinematic-velocity',\n  rotation: [Math.SQRT1_2, 0, 0, Math.SQRT1_2],\n});\nconst ctrl = createRos2VelocityController(world, body, { frame: 'world', timeout: 0.2 });\nctrl.receive(ros2Twist(0, [3, 0, 0], [0, 0, 0]).data);\nassert.equal(ctrl.apply(), true);\nassert.deepEqual(getLinearVelocity(world, body), [3, 0, 0]);\nstep(world, 0.25);\nconst afterTimeout = ctrl.apply();\nconst stoppedVel = getLinearVelocity(world, body);\nassert.equal(afterTimeout, false);\nassert.deepEqual(stoppedVel, [0, 0, 0]);\nconsole.log(afterTimeout, stoppedVel);",
+      "executed": true,
+      "output": "false [0,0,0]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Calling `stop()` immediately zeros both linear and angular velocity and clears the stored command so the next `apply()` returns `false`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'kinematic-velocity' });\nconst ctrl = createRos2VelocityController(world, body);\nctrl.receive(ros2Twist(0, [1, 2, 3], [0.1, 0.2, 0.3]).data);\nassert.equal(ctrl.apply(), true);\nctrl.stop();\nassert.deepEqual(getLinearVelocity(world, body), [0, 0, 0]);\nassert.deepEqual(getAngularVelocity(world, body), [0, 0, 0]);\nconst again = ctrl.apply();\nassert.equal(again, false);\nconsole.log(getLinearVelocity(world, body), again);",
+      "executed": true,
+      "output": "[0,0,0] false"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Attaching to a dynamic body throws a `TypeError`, and a zero `timeout` throws a `RangeError`.",
+      "input": "const w3 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst dyn = addBody(w3, { type: 'dynamic', mass: 1 });\nconst kin = addBody(w3, { type: 'kinematic-velocity' });\nlet badBody = false;\nlet badTimeout = false;\ntry {\n  createRos2VelocityController(w3, dyn);\n} catch (err) {\n  badBody = err instanceof TypeError;\n}\ntry {\n  createRos2VelocityController(w3, kin, { timeout: 0 });\n} catch (err) {\n  badTimeout = err instanceof RangeError;\n}\nassert.equal(badBody, true);\nassert.equal(badTimeout, true);\nconsole.log(badBody, badTimeout);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`ros2Twist`](ros2Twist.md), [`readRos2Twist`](readRos2Twist.md), and [`createRos2Bridge`](createRos2Bridge.md).",
+  "seeAlso": [
+    "ros2Twist",
+    "readRos2Twist",
+    "createRos2Bridge"
+  ]
+}

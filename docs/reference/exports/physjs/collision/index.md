@@ -4,7 +4,7 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-140 public exports in category **Collision**.
+141 public exports in category **Collision**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
@@ -49,7 +49,7 @@
 | [`createDynamicTree`](createDynamicTree.md) | function | `createDynamicTree(padding?)` creates an incremental, height-balanced AABB tree (`DynamicTree`) that indexes changing world-frame bounds in  |
 | [`createQueryIndex`](createQueryIndex.md) | function | `createQueryIndex(world)` captures a fixed snapshot of the body and collider stores of `world` and returns a frozen spatial index that answe |
 | [`createSimplexCache`](createSimplexCache.md) | function | `createSimplexCache()` allocates an empty warm-start cache for one convex pair: a frozen object that `shapeDistance`, `timeOfImpact`, `shape |
-| [`decomposeMesh`](decomposeMesh.md) | function | `decomposeMesh(vertices, indices, options?)` splits a closed indexed triangle mesh into convex `ColliderDescriptor` parts in the source fram |
+| [`decomposeMesh`](decomposeMesh.md) | function | Convert an indexed triangle mesh into convex `ColliderDescriptor` parts in the source frame. Each part has its own mass centre. Use the part |
 | [`decomposePolygon`](decomposePolygon.md) | function | `decomposePolygon(vertices, options?)` splits one simple polygon, with optional holes, into convex `ColliderDescriptor` pieces in the source |
 | [`DecompositionOptions`](DecompositionOptions.md) | interface | Shared controls for convex decomposition. |
 | [`DecompositionVertices`](DecompositionVertices.md) | type | Vertex data accepted by the decomposition routines. |
@@ -143,6 +143,7 @@
 | [`TriangleMeshBinding`](TriangleMeshBinding.md) | interface | Fixed index triples and face handles of an attached triangle mesh. |
 | [`TriangleMeshOptions`](TriangleMeshOptions.md) | interface | Settings for an indexed 3D triangle mesh. |
 | [`validateShape`](validateShape.md) | function | `validateShape(shape)` checks one collision shape descriptor against its `SHAPES` catalog row: a known type, no parameter outside that row,  |
+| [`VhacdFillMode`](VhacdFillMode.md) | type | Select which voxels V-HACD uses when it fits convex hulls. |
 | [`visitAabb`](visitAabb.md) | function | `visitAabb(world, min, max, visitor, filter?)` calls `visitor` for each collider whose bounding box overlaps the box from `min` to `max`, un |
 | [`visitOverlaps`](visitOverlaps.md) | function | `visitOverlaps(world, shape, position, visitor, rotation?, filter?)` calls `visitor` for each collider that overlaps or touches a shape at a |
 | [`visitPointHits`](visitPointHits.md) | function | `visitPointHits(world, point, visitor, filter?)` calls `visitor` for each collider that contains a world point, until the visitor returns `f |

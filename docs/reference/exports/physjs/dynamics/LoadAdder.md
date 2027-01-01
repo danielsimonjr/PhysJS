@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/dynamics/loads.ts:20`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/loads.ts#L20)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/dynamics/loads.ts:20`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/loads.ts#L20)
 
 **Usage**
 
@@ -39,6 +39,6 @@ type LoadAdder = (world: World, handle: BodyHandle, load: NumericInput) => void;
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/loads.ts#L20`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/loads.ts#L20)
+- Source [`functions/src/dynamics/loads.ts#L20`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/loads.ts#L20)
 
 <!-- END GENERATED -->

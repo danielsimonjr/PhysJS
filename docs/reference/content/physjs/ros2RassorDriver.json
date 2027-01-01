@@ -1,0 +1,47 @@
+{
+  "usage": "ros2RassorDriver(time, input)",
+  "definition": "`ros2RassorDriver(time, input)` encodes a `Ros2RassorDriver` speed command (`{ wheels, drums, arms }`) at simulation `time` into an encapsulated XCDR1 `chrono_ros_interfaces/msg/RassorDriver` `Ros2Message`.",
+  "details": [
+    "`input.wheels` holds up to `4` `{ id, speed }` entries with integer `id` in `0..3` (0 left front, 1 right front, 2 left rear, 3 right rear); `input.drums` and `input.arms` each hold up to `2` `{ id, speed }` entries with integer `id` in `0..1` (0 front, 1 rear).",
+    "Each `speed` is a finite `float64` target angular speed in rad/s. Any non-finite `speed` throws `RangeError('expected finite ROS sample')`.",
+    "Exceeding sequence bounds (`wheels.length > 4`, `drums.length > 2`, `arms.length > 2`) or passing an out-of-range/non-integer `id` throws `RangeError('rover id or sequence out of range')`.",
+    "Pair with `readRos2RassorDriver` to decode or pass `msg.data` directly to `applyRos2RassorDriver`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { readRos2RassorDriver, ros2RassorDriver } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode wheel, drum, and arm angular speed targets for a RASSOR rover and round-trip them through `readRos2RassorDriver`.",
+      "input": "const msg = ros2RassorDriver(1.5, {\n  wheels: [{ id: 0, speed: 2.5 }, { id: 1, speed: 2.5 }],\n  drums: [{ id: 0, speed: -4.0 }],\n  arms: [{ id: 1, speed: 0.5 }],\n});\nassert.equal(msg.type, 'chrono_ros_interfaces/msg/RassorDriver');\nassert.equal(msg.stamp, 1500000000n);\nconst decoded = readRos2RassorDriver(msg.data);\nassert.equal(decoded.wheels.length, 2);\nassert.deepEqual(decoded.drums, [{ speed: -4.0, id: 0 }]);\nassert.deepEqual(decoded.arms, [{ speed: 0.5, id: 1 }]);\nconsole.log(decoded.wheels.length, decoded.drums[0].speed, decoded.arms[0].speed);",
+      "executed": true,
+      "output": "2 -4 0.5"
+    },
+    {
+      "section": "Scope",
+      "description": "Empty lists are allowed for any subsystem so a message can address only wheels, only drums, or only arms.",
+      "input": "const msg = ros2RassorDriver(0.25, {\n  wheels: [],\n  drums: [{ id: 0, speed: 3 }, { id: 1, speed: -3 }],\n  arms: [],\n});\nconst decoded = readRos2RassorDriver(msg.data);\nassert.equal(decoded.wheels.length, 0);\nassert.equal(decoded.drums.length, 2);\nassert.equal(decoded.arms.length, 0);\nconsole.log(decoded.wheels.length, decoded.drums.length, decoded.arms.length);",
+      "executed": true,
+      "output": "0 2 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Encoding all four wheels, two drums, and two arms preserves exact IDs and speeds through `readRos2RassorDriver`.",
+      "input": "const cmd = {\n  wheels: [{ id: 0, speed: 1 }, { id: 1, speed: 2 }, { id: 2, speed: 3 }, { id: 3, speed: 4 }],\n  drums: [{ id: 0, speed: 5 }, { id: 1, speed: 6 }],\n  arms: [{ id: 0, speed: -0.5 }, { id: 1, speed: 0.5 }],\n};\nconst decoded = readRos2RassorDriver(ros2RassorDriver(0, cmd).data);\nassert.deepEqual(decoded.wheels.map((w) => w.speed), [1, 2, 3, 4]);\nassert.deepEqual(decoded.drums.map((d) => d.speed), [5, 6]);\nassert.deepEqual(decoded.arms.map((a) => a.speed), [-0.5, 0.5]);\nassert.deepEqual([...decoded.wheels, ...decoded.drums, ...decoded.arms].map((e) => e.id), [0, 1, 2, 3, 0, 1, 0, 1]);\nconsole.log(decoded.wheels.length, decoded.drums.length, decoded.arms.length);",
+      "executed": true,
+      "output": "4 2 2"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a drum ID `>= 2` or more than `4` wheel entries throws a `RangeError`.",
+      "input": "let badDrumId = false;\nlet tooManyWheels = false;\ntry {\n  ros2RassorDriver(0, { wheels: [], drums: [{ id: 2, speed: 1 }], arms: [] });\n} catch (err) {\n  badDrumId = err instanceof RangeError;\n}\ntry {\n  ros2RassorDriver(0, {\n    wheels: Array.from({ length: 5 }, () => ({ id: 0, speed: 0 })),\n    drums: [],\n    arms: [],\n  });\n} catch (err) {\n  tooManyWheels = err instanceof RangeError;\n}\nassert.equal(badDrumId, true);\nassert.equal(tooManyWheels, true);\nconsole.log(badDrumId, tooManyWheels);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`readRos2RassorDriver`](readRos2RassorDriver.md), [`applyRos2RassorDriver`](applyRos2RassorDriver.md), and [`ros2RoverState`](ros2RoverState.md).",
+  "seeAlso": [
+    "readRos2RassorDriver",
+    "applyRos2RassorDriver",
+    "ros2RoverState"
+  ]
+}

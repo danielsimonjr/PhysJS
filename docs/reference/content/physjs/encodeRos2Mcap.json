@@ -1,0 +1,48 @@
+{
+  "usage": "encodeRos2Mcap(records)",
+  "definition": "`encodeRos2Mcap(records)` buffers all chunks produced by `streamRos2Mcap(records)` into a single contiguous `Uint8Array` containing a ROS 2 profile, uncompressed, unchunked MCAP file with inline schemas.",
+  "details": [
+    "Returns a complete `Uint8Array` starting and ending with the 8-byte MCAP0 magic sequence (`0x89, 0x4d, 0x43, 0x41, 0x50, 0x30, 0x0d, 0x0a`), with Header profile `'ros2'` and library `'PhysJS'`, inline `ros2msg` schemas, `cdr` channels, Message records, DataEnd, and Footer (without optional summary indexes or CRCs).",
+    "Accepts any `Iterable<Ros2Record>` (including empty iterables, which still produce a valid empty MCAP file with Header, DataEnd, Footer, and both magic markers).",
+    "Enforces all `streamRos2Mcap` validation rules: valid fully qualified topics, valid non-negative nanosecond stamps, XCDR1 little-endian headers (`[0, 1]`), consistent message type per topic, and `received` >= acquisition time.",
+    "For very large recordings where keeping the full file in memory is undesirable, consume `streamRos2Mcap(records)` chunk by chunk instead."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { encodeRos2Mcap, ros2Clock, ros2Twist } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode a sequence of ROS 2 messages into a single MCAP `Uint8Array` and verify the magic header, footer, and embedded profile string.",
+      "input": "const mcap = encodeRos2Mcap([\n  { topic: '/clock', message: ros2Clock(0) },\n  { topic: '/cmd_vel', message: ros2Twist(0, [1, 0, 0], [0, 0, 0.2]) },\n]);\nconst magic = [0x89, 0x4d, 0x43, 0x41, 0x50, 0x30, 0x0d, 0x0a];\nassert.deepEqual(Array.from(mcap.subarray(0, 8)), magic);\nassert.deepEqual(Array.from(mcap.subarray(mcap.byteLength - 8)), magic);\nconst text = new TextDecoder('latin1').decode(mcap);\nassert.ok(text.includes('ros2'));\nassert.ok(text.includes('PhysJS'));\nassert.ok(text.includes('/cmd_vel'));\nassert.ok(mcap.byteLength > 200);\nconsole.log(mcap.byteLength > 200, text.includes('/cmd_vel'));",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Scope",
+      "description": "Encoding an empty record list produces a minimal valid MCAP file containing Header, DataEnd, Footer, and both 8-byte magic markers.",
+      "input": "const empty = encodeRos2Mcap([]);\nconst magic = [0x89, 0x4d, 0x43, 0x41, 0x50, 0x30, 0x0d, 0x0a];\nassert.deepEqual(Array.from(empty.subarray(0, 8)), magic);\nassert.deepEqual(Array.from(empty.subarray(empty.byteLength - 8)), magic);\nassert.equal(empty[8], 1);\nassert.equal(empty.byteLength, 85);\nconsole.log(empty.byteLength, empty[8]);",
+      "executed": true,
+      "output": "85 1"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Multiple messages sharing the same ROS 2 message type on different topics emit the schema definition only once.",
+      "input": "const mcap = encodeRos2Mcap([\n  { topic: '/a/cmd_vel', message: ros2Twist(0, [1, 0, 0], [0, 0, 0]) },\n  { topic: '/b/cmd_vel', message: ros2Twist(0, [2, 0, 0], [0, 0, 0]) },\n]);\nconst text = new TextDecoder('latin1').decode(mcap);\nconst schemaHits = text.split('geometry_msgs/msg/Twist').length - 1;\nassert.equal(schemaHits, 1);\nassert.ok(text.includes('/a/cmd_vel'));\nassert.ok(text.includes('/b/cmd_vel'));\nconsole.log(schemaHits);",
+      "executed": true,
+      "output": "1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Supplying a malformed CDR payload (not starting with `[0, 1]`) or an invalid topic name throws a `RangeError`.",
+      "input": "let badCdr = false;\nlet badTopic = false;\ntry {\n  encodeRos2Mcap([{ topic: '/clock', message: { type: 'rosgraph_msgs/msg/Clock', stamp: 0n, data: new Uint8Array([9, 9, 0, 0]) } }]);\n} catch (err) {\n  badCdr = err instanceof RangeError;\n}\ntry {\n  encodeRos2Mcap([{ topic: 'clock', message: ros2Clock(0) }]);\n} catch (err) {\n  badTopic = err instanceof RangeError;\n}\nassert.equal(badCdr, true);\nassert.equal(badTopic, true);\nconsole.log(badCdr, badTopic);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`streamRos2Mcap`](streamRos2Mcap.md), [`ros2SensorRecord`](ros2SensorRecord.md), [`ros2Definition`](ros2Definition.md), and [`validateRos2Topic`](validateRos2Topic.md).",
+  "seeAlso": [
+    "streamRos2Mcap",
+    "ros2SensorRecord",
+    "ros2Definition",
+    "validateRos2Topic"
+  ]
+}

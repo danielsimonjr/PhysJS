@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulic-hose.ts:50`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulic-hose.ts#L50)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulic-hose.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-hose.ts#L62)
 
 **Usage**
 
@@ -32,13 +32,13 @@ function hydraulicHoseProperties(o: HydraulicHoseOptions): { waveSpeed: number; 
 
 ## See Also
 
-[`HydraulicHoseOptions`](HydraulicHoseOptions.md) · [`HydraulicHoseReport`](HydraulicHoseReport.md) · [`HydraulicHoseState`](HydraulicHoseState.md) · [`applyHydraulicActuator`](applyHydraulicActuator.md) · [`getHydraulicMotion`](getHydraulicMotion.md) · [`HydraulicAttachment`](HydraulicAttachment.md)
+[`HydraulicHoseOptions`](HydraulicHoseOptions.md) · [`HydraulicHoseReport`](HydraulicHoseReport.md) · [`HydraulicHoseState`](HydraulicHoseState.md) · [`applyHydraulicActuator`](applyHydraulicActuator.md) · [`darcyFrictionFactor`](darcyFrictionFactor.md) · [`effectiveBulkModulus`](effectiveBulkModulus.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-hose.ts#L50`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulic-hose.ts#L50)
+- Source [`functions/src/hydraulic-hose.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-hose.ts#L62)
 
 <!-- END GENERATED -->

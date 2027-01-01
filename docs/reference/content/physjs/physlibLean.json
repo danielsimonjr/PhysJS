@@ -1,0 +1,46 @@
+{
+  "usage": "physlibLean(world, body, axis)",
+  "definition": "`physlibLean(world, body, axis)` emits a standalone Lean 4 source file specializing Physlib's free-particle linear-momentum conservation theorem to the exact IEEE-754 binary64 mass and `axis` velocity component of `body` in `world`.",
+  "details": [
+    "Imports `Physlib.ClassicalMechanics.FreeParticle.Basic` and `Mathlib.Tactic.NormNum`, opens `ClassicalMechanics`, and defines `PhysJS.particle`, `PhysJS.sampledVelocity`, and `PhysJS.momentum` inside `namespace PhysJS`.",
+    "Decodes IEEE-754 binary64 numbers directly into exact dyadic rationals (`0`, `(n)`, or `(n / 2^k)` in lowest power-of-two terms), preserving subnormal and non-integer floating-point values without decimal rounding.",
+    "`axis` must be a zero-based integer index in `0 <= axis < world.dims`; otherwise a `RangeError` (`'axis outside world dimensions'`) is thrown.",
+    "Throws a `RangeError` (`'expected finite positive mass and finite linear velocity'`) if `body` is static/kinematic or has non-finite velocity."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, physlibLean } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Generate a Lean 4 free-particle momentum conservation module for a 2-D body along axis `0`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2.5, linearVelocity: [-1.25, 3] });\nconst lean = physlibLean(world, body, 0);\nconst lines = lean.split('\\n').length;\nassert.ok(lean.includes('import Physlib.ClassicalMechanics.FreeParticle.Basic'));\nassert.ok(lean.includes('⟨(5 / 2), by norm_num⟩'));\nassert.ok(lean.includes('sampledVelocity : ℝ := (-5 / 4)'));\nassert.ok(lean.includes('theorem momentum'));\nassert.equal(lines, 26);\nconsole.log(lean.includes('(5 / 2)'), lean.includes('(-5 / 4)'), lines);",
+      "executed": true,
+      "output": "true true 26"
+    },
+    {
+      "section": "Scope",
+      "description": "Sample the `z` axis (`axis = 2`) of a 3-D body at rest, encoding exact integer mass and `0` velocity.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 4, linearVelocity: [1, 2, 0] });\nconst lean = physlibLean(world, body, 2);\nassert.ok(lean.includes('⟨(4), by norm_num⟩'));\nassert.ok(lean.includes('sampledVelocity : ℝ := 0'));\nconsole.log(lean.includes('(4)'), lean.includes(':= 0'));",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Exact IEEE-754 decoding preserves non-dyadic decimals like `0.1` as an exact rational `(p / 2^k)` whose value equals `0.1` in binary64.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [0.1, 0] });\nconst lean = physlibLean(world, body, 0);\nconst m = lean.match(/sampledVelocity : ℝ := \\((-?\\d+) \\/ (\\d+)\\)/);\nassert.ok(m !== null);\nconst ratio = Number(BigInt(m[1])) / Number(BigInt(m[2]));\nassert.equal(ratio, 0.1);\nconsole.log(m[0], ratio === 0.1);",
+      "executed": true,
+      "output": "sampledVelocity : ℝ := (3602879701896397 / 36028797018963968) true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing an out-of-range or non-integer `axis` throws a `RangeError`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [1, 0] });\nlet outOfRange = false;\nlet nonInteger = false;\ntry {\n  physlibLean(world, body, 2);\n} catch (err) {\n  outOfRange = err instanceof RangeError;\n}\ntry {\n  physlibLean(world, body, 0.5);\n} catch (err) {\n  nonInteger = err instanceof RangeError;\n}\nassert.equal(outOfRange, true);\nassert.equal(nonInteger, true);\nconsole.log(outOfRange, nonInteger);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`uptMechanics`](uptMechanics.md) and [`uptRotation`](uptRotation.md) for UPT classical mechanics bindings.",
+  "seeAlso": [
+    "uptMechanics",
+    "uptRotation"
+  ]
+}

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-rows.ts:37`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/scene-rows.ts#L37)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-rows.ts:37`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/scene-rows.ts#L37)
 
 **Usage**
 
@@ -65,7 +65,7 @@ interface MultibodySceneJointDescriptor
 <a id="member-id"></a>
 - `readonly id: string` — *Unverified: no doc comment*
 <a id="member-anchora"></a>
-- `readonly anchorA?: NumericInput` — Offsets in each link's COM frame, defaulting to the origin.
+- `readonly anchorA?: NumericInput` — Offsets in each link's COM frame, defaulting to the origin. Disallowed for angular loops.
 <a id="member-anchorb"></a>
 - `readonly anchorB?: NumericInput` — *Unverified: no doc comment*
 <a id="member-linka"></a>
@@ -82,6 +82,6 @@ interface MultibodySceneJointDescriptor
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/scene-rows.ts#L37`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/scene-rows.ts#L37)
+- Source [`functions/src/multibody/scene-rows.ts#L37`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/scene-rows.ts#L37)
 
 <!-- END GENERATED -->

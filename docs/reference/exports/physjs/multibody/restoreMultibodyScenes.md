@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/checkpoint.ts:335`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/checkpoint.ts#L335)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/checkpoint.ts:372`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/checkpoint.ts#L372)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function restoreMultibodyScenes(scenes: readonly MultibodyScene[], data: ArrayBu
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/checkpoint.ts#L335`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/checkpoint.ts#L335)
+- Source [`functions/src/multibody/checkpoint.ts#L372`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/checkpoint.ts#L372)
 
 <!-- END GENERATED -->

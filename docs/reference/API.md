@@ -2,7 +2,7 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-Package: [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs) · 2097 public exports.
+Package: [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs) · 2118 public exports.
 
 ## Install
 
@@ -15,20 +15,20 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 
 ## Acquisition
 
-- [`createSensorManager`](exports/physjs/acquisition/createSensorManager.md) (function) — Validate and copy stream configurations. The manager never advances the physics world.
-- [`drainSensorPackets`](exports/physjs/acquisition/drainSensorPackets.md) (function) — Return and remove available packets in delivery order. Ties use declaration order.
-- [`getSensorStatus`](exports/physjs/acquisition/getSensorStatus.md) (function) — Counts distinguish missed deadlines from captured packets evicted by a full queue.
-- [`restoreSensors`](exports/physjs/acquisition/restoreSensors.md) (function) — Resume a trusted local checkpoint against its matching world and body handles.
+- [`createSensorManager`](exports/physjs/acquisition/createSensorManager.md) (function) — `createSensorManager(world, descriptors)` validates and copies a list of 3-D sensor stream descriptors and returns a `SensorManager` anchored at `world.time` without advancing the physics world.
+- [`drainSensorPackets`](exports/physjs/acquisition/drainSensorPackets.md) (function) — `drainSensorPackets(manager, id?)` removes and returns all packets currently available for delivery from `manager` (or from the single stream `id`), ordered by ascending `availableTime`.
+- [`getSensorStatus`](exports/physjs/acquisition/getSensorStatus.md) (function) — `getSensorStatus(manager, id)` returns acquisition counters and the next scheduled deadline for stream `id` in `manager` without modifying the stream queue.
+- [`restoreSensors`](exports/physjs/acquisition/restoreSensors.md) (function) — `restoreSensors(world, data)` decodes a binary checkpoint from `snapshotSensors` (`ArrayBuffer` or `Uint8Array`), validates its checksum and packet history against `world`, and returns a restored `SensorManager`.
 - [`SensorDescriptor`](exports/physjs/acquisition/SensorDescriptor.md) (type) — Configuration for a sensor in the acquisition schedule.
 - [`SensorManager`](exports/physjs/acquisition/SensorManager.md) (interface) — State for scheduling and collecting sensor readings.
 - [`SensorPacket`](exports/physjs/acquisition/SensorPacket.md) (type) — Sensor output with acquisition metadata.
-- [`snapshotSensors`](exports/physjs/acquisition/snapshotSensors.md) (function) — Save the acquisition clock, IMU differences, drift and all pending readings. Save the matching physics world separately with snapshot().
-- [`updateSensors`](exports/physjs/acquisition/updateSensors.md) (function) — Update after a physics advance. A late stream captures only the latest due reading and counts earlier deadlines as missed. Commit all streams together.
+- [`snapshotSensors`](exports/physjs/acquisition/snapshotSensors.md) (function) — `snapshotSensors(manager)` serializes the acquisition clock, stream descriptors, IMU difference state, noise drift, pending packet queues, and drop counts into a binary `ArrayBuffer` checkpoint.
+- [`updateSensors`](exports/physjs/acquisition/updateSensors.md) (function) — `updateSensors(manager)` evaluates all streams in `manager` at the current `manager.world.time`, captures at most one latest due packet per stream, commits all streams atomically, and returns the number of streams that captured a packet.
 
 ## Box2D Compatibility
 
-- [`applyWind`](exports/physjs/box2d-compatibility/applyWind.md) (function) — Add projected pressure loads for the next step and return their world application points.
-- [`box3DContactHooks`](exports/physjs/box2d-compatibility/box3DContactHooks.md) (function) — Create step hooks for Box3D-style hull and terrain contact patches. Rebuild after adding or removing mesh members. Vertex edits preserve membership.
+- [`applyWind`](exports/physjs/box2d-compatibility/applyWind.md) (function) — `applyWind(world, handle, velocity, options?)` evaluates projected aerodynamic pressure loads in SI units on collider `handle` at its current pose, applies each load to the collider's body via `applyForceAtPoint`, and returns the resulting `WindLoad[]` array.
+- [`box3DContactHooks`](exports/physjs/box2d-compatibility/box3DContactHooks.md) (function) — Build Box3D-style contact hooks for a 3-D sequential solver. The hooks group triangle contacts into mesh patches and can schedule joints in a persistent graph.
 - [`Box3DContactOptions`](exports/physjs/box2d-compatibility/Box3DContactOptions.md) (interface) — Live Box3D rigid contact controls. A mesh is one group of triangle handles.
 - [`Box3DMixCallback`](exports/physjs/box2d-compatibility/Box3DMixCallback.md) (type) — Custom friction or restitution mixer for live `box3DContactHooks` pairs and mesh patches.
 - [`BoxBodyCastOptions`](exports/physjs/box2d-compatibility/BoxBodyCastOptions.md) (interface) — *Unverified: no doc comment*
@@ -42,7 +42,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`BoxBodyTransform`](exports/physjs/box2d-compatibility/BoxBodyTransform.md) (interface) — An absolute pose of the original Box3D body origin. The default orientation is identity.
 - [`BoxCastOptions`](exports/physjs/box2d-compatibility/BoxCastOptions.md) (type) — *Unverified: no doc comment*
 - [`BoxContactEvent`](exports/physjs/box2d-compatibility/BoxContactEvent.md) (type) — Ordered replay transition. Handles and shape IDs refer to the original endpoints, which can have been destroyed by the time an end is delivered.
-- [`boxContactFilter`](exports/physjs/box2d-compatibility/boxContactFilter.md) (function) — Pass as step's filter hook when advancing an imported world directly.
+- [`boxContactFilter`](exports/physjs/box2d-compatibility/boxContactFilter.md) (function) — `boxContactFilter(world, filters, custom?)` returns a pair predicate `({ colliderA, colliderB }) => boolean` that applies full-width 64-bit Box category/mask bits, signed `groupIndex` overrides, and an optional custom veto callback.
 - [`BoxContactImpulse`](exports/physjs/box2d-compatibility/BoxContactImpulse.md) (interface) — One solved contact point in an ordered recording frame. All impulses are in N s.
 - [`BoxContactState`](exports/physjs/box2d-compatibility/BoxContactState.md) (interface) — Contact lifetimes retained separately from the PhysJS touch and impulse caches. Meshes are keyed by the first collider in each native child.
 - [`BoxContinuousImpact`](exports/physjs/box2d-compatibility/BoxContinuousImpact.md) (interface) — Continuous impact with additional Box recovery data.
@@ -61,7 +61,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`BoxProxyState`](exports/physjs/box2d-compatibility/BoxProxyState.md) (interface) — *Unverified: no doc comment*
 - [`BoxQuery`](exports/physjs/box2d-compatibility/BoxQuery.md) (interface) — Recorded spatial query and its position in the replay sequence.
 - [`BoxQueryBindings`](exports/physjs/box2d-compatibility/BoxQueryBindings.md) (interface) — The query bindings from the same decoded snapshot, replay result or retained frame.
-- [`boxQueryFilter`](exports/physjs/box2d-compatibility/boxQueryFilter.md) (function) — Queries use the two mask intersections without group overrides or host callbacks.
+- [`boxQueryFilter`](exports/physjs/box2d-compatibility/boxQueryFilter.md) (function) — `boxQueryFilter(filters, query)` builds a PhysJS `QueryFilter` whose `predicate` tests full-width 64-bit Box category and mask intersections (and retained `proxyCategoryBits` when present) without group overrides or custom filter callbacks.
 - [`BoxQueryFilter`](exports/physjs/box2d-compatibility/BoxQueryFilter-interface-2.md) (interface) — Category and mask bits for a Box query.
 - [`BoxQueryIndex`](exports/physjs/box2d-compatibility/BoxQueryIndex.md) (type) — *Unverified: no doc comment*
 - [`BoxQueryShape`](exports/physjs/box2d-compatibility/BoxQueryShape.md) (type) — *Unverified: no doc comment*
@@ -70,7 +70,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`BoxRayOptions`](exports/physjs/box2d-compatibility/BoxRayOptions.md) (type) — *Unverified: no doc comment*
 - [`BoxReplayOptions`](exports/physjs/box2d-compatibility/BoxReplayOptions.md) (interface) — Settings for replaying a box recording.
 - [`BoxSceneOptions`](exports/physjs/box2d-compatibility/BoxSceneOptions.md) (interface) — Filter by full-width native masks and, optionally, ordinary PhysJS exclusions.
-- [`boxSceneQueries`](exports/physjs/box2d-compatibility/boxSceneQueries.md) (function) — Query live Box bindings. For example, boxSceneQueries(replay.world, replay).
+- [`boxSceneQueries`](exports/physjs/box2d-compatibility/boxSceneQueries.md) (function) — `boxSceneQueries(world, bindings)` returns a frozen live scene-query interface (`raycast`, `raycastAll`, `shapeCast`, `shapeCastAll`, `overlap`, `pointQuery`, `queryAabb`, `bodyAt`) over `world` that filters with 64-bit Box masks and attaches native shape, material, and feature identity from `bindings`.
 - [`BoxSceneQueries`](exports/physjs/box2d-compatibility/BoxSceneQueries-type-2.md) (type) — Public live and captured query interfaces.
 - [`BoxSensorEvent`](exports/physjs/box2d-compatibility/BoxSensorEvent.md) (interface) — *Unverified: no doc comment*
 - [`BoxSensorState`](exports/physjs/box2d-compatibility/BoxSensorState.md) (interface) — Retained directional overlaps and candidate ordering for sensorTiming 'box'.
@@ -83,16 +83,16 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`BoxSurface`](exports/physjs/box2d-compatibility/BoxSurface.md) (interface) — Native material identifier and tangential motion of a Box surface.
 - [`BoxSweepState`](exports/physjs/box2d-compatibility/BoxSweepState.md) (interface) — Native sweep traversal for deferred continuous collision detection.
 - [`BoxWorldSettings`](exports/physjs/box2d-compatibility/BoxWorldSettings.md) (interface) — Speed limits and solver controls for a Box world.
-- [`createBoxQueryIndex`](exports/physjs/box2d-compatibility/createBoxQueryIndex.md) (function) — Capture the world and its native identity maps together. Pass new bindings to refresh after seeking a replay to another retained frame.
-- [`decodeBoxSnapshot`](exports/physjs/box2d-compatibility/decodeBoxSnapshot.md) (function) — Import the initial image of a trusted B2RC 3.13 or B3RC 2.2 recording. Time and step count start at zero. config.stepIndex records the native counter. Pass the result as options to replayBoxCommands to reuse all native bindings.
-- [`firstBoxHits`](exports/physjs/box2d-compatibility/firstBoxHits.md) (function) — Preserve hit order, retaining each independent unbound collider and one hit per Box shape.
-- [`getBoxBodyPose`](exports/physjs/box2d-compatibility/getBoxBodyPose.md) (function) — Recover the native Box body origin and rotation for a live or restored world. Supply bodyFrames for the final world, or bodyFrameHistory.get(index) for a replay frame.
-- [`inspectBoxRecording`](exports/physjs/box2d-compatibility/inspectBoxRecording.md) (function) — Inspect framing without executing commands or interpreting native world memory.
+- [`createBoxQueryIndex`](exports/physjs/box2d-compatibility/createBoxQueryIndex.md) (function) — `createBoxQueryIndex(world, bindings)` captures a snapshot of `world` and its native Box bindings into a frozen BVH-accelerated query index exposing all `boxSceneQueries` methods plus `revision`, `steps`, `time`, `size`, and `refresh(next?)`.
+- [`decodeBoxSnapshot`](exports/physjs/box2d-compatibility/decodeBoxSnapshot.md) (function) — `decodeBoxSnapshot(source, options?)` imports the initial 64-bit native image and geometry registry of a trusted B2RC 3.13 or B3RC 2.2 recording into a fresh PhysJS world and returns all decoded native bindings for `replayBoxCommands`.
+- [`firstBoxHits`](exports/physjs/box2d-compatibility/firstBoxHits.md) (function) — `firstBoxHits(hits)` returns a new array keeping the first hit for each distinct native `shapeId` and all hits without a `shapeId`, preserving input order.
+- [`getBoxBodyPose`](exports/physjs/box2d-compatibility/getBoxBodyPose.md) (function) — `getBoxBodyPose(world, body, frames)` converts the stored PhysJS principal mass-frame pose of `body` back to its native Box body origin position and rotation using `frames`.
+- [`inspectBoxRecording`](exports/physjs/box2d-compatibility/inspectBoxRecording.md) (function) — `inspectBoxRecording(source)` inspects the header, command framing, Box3D geometry registry, and query-tag inventory of a B2RC 3.13 or B3RC 2.2 recording without executing commands or decoding native world memory.
 - [`MaterialMixCallback`](exports/physjs/box2d-compatibility/MaterialMixCallback.md) (type) — Live host friction or restitution mixer receiving numeric collider `userMaterialId`s (default 0).
 - [`materialMixHooks`](exports/physjs/box2d-compatibility/materialMixHooks.md) (function) — Create step hooks for custom live friction/restitution mixing callbacks and 2D normal-following tangent speeds, usable directly with `step()` and `stepContinuous()` in 2D and 3D worlds.
 - [`MaterialMixOptions`](exports/physjs/box2d-compatibility/MaterialMixOptions.md) (interface) — Live host contact mixing callbacks and Box2D-style 2D normal-following tangent speeds.
-- [`replayBoxCommands`](exports/physjs/box2d-compatibility/replayBoxCommands.md) (function) — Replay supported native commands on a private copy of the matching initial PhysJS world. Only use trusted recordings. Native solver snapshots and state hashes stay opaque.
-- [`replayBoxRecording`](exports/physjs/box2d-compatibility/replayBoxRecording.md) (function) — Decode and replay a complete, trusted recording without a caller-supplied world.
+- [`replayBoxCommands`](exports/physjs/box2d-compatibility/replayBoxCommands.md) (function) — `replayBoxCommands(source, initial, options?)` executes the framed Box2D (`B2RC 3.13`) or Box3D (`B3RC 2.2`) command stream on a private `structuredClone` of `initial`, returning the final world, native bindings, event/query records, and per-frame checkpoint histories while leaving `initial` unchanged.
+- [`replayBoxRecording`](exports/physjs/box2d-compatibility/replayBoxRecording.md) (function) — `replayBoxRecording(source, options?)` decodes the initial 64-bit snapshot of a trusted B2RC 3.13 or B3RC 2.2 recording via `decodeBoxSnapshot` and executes its command stream via `replayBoxCommands` in one call.
 - [`WindLoad`](exports/physjs/box2d-compatibility/WindLoad.md) (interface) — Aerodynamic load and its point of application.
 - [`WindOptions`](exports/physjs/box2d-compatibility/WindOptions.md) (interface) — Controls for the wind load on a moving surface.
 - [`withMaterialMix`](exports/physjs/box2d-compatibility/withMaterialMix.md) (function) — Attach custom live material mixing callbacks and/or 2D normal-following tangent speeds to existing step hooks (such as `box2DContactHooks` or `preSolve`). Explicit `preSolve` overrides always take precedence over callback values.
@@ -150,7 +150,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`createDynamicTree`](exports/physjs/collision/createDynamicTree.md) (function) — `createDynamicTree(padding?)` creates an incremental, height-balanced AABB tree (`DynamicTree`) that indexes changing world-frame bounds in metres, with an optional padding margin in metres around each leaf proxy.
 - [`createQueryIndex`](exports/physjs/collision/createQueryIndex.md) (function) — `createQueryIndex(world)` captures a fixed snapshot of the body and collider stores of `world` and returns a frozen spatial index that answers scene queries against that snapshot until `refresh()` re-captures it.
 - [`createSimplexCache`](exports/physjs/collision/createSimplexCache.md) (function) — `createSimplexCache()` allocates an empty warm-start cache for one convex pair: a frozen object that `shapeDistance`, `timeOfImpact`, `shapeContact` and `castShapePair` accept through their `cache` option.
-- [`decomposeMesh`](exports/physjs/collision/decomposeMesh.md) (function) — `decomposeMesh(vertices, indices, options?)` splits a closed indexed triangle mesh into convex `ColliderDescriptor` parts in the source frame, each one centred on its own mass and ready for `addColliders`, `principalCompound` or a scenario asset.
+- [`decomposeMesh`](exports/physjs/collision/decomposeMesh.md) (function) — Convert an indexed triangle mesh into convex `ColliderDescriptor` parts in the source frame. Each part has its own mass centre. Use the parts with `addColliders`, `principalCompound`, or a scenario asset.
 - [`decomposePolygon`](exports/physjs/collision/decomposePolygon.md) (function) — `decomposePolygon(vertices, options?)` splits one simple polygon, with optional holes, into convex `ColliderDescriptor` pieces in the source frame. Each piece is centred on its own mass and is ready for `addColliders`, `principalCompound` or a scenario asset.
 - [`DecompositionOptions`](exports/physjs/collision/DecompositionOptions.md) (interface) — Shared controls for convex decomposition.
 - [`DecompositionVertices`](exports/physjs/collision/DecompositionVertices.md) (type) — Vertex data accepted by the decomposition routines.
@@ -244,6 +244,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`TriangleMeshBinding`](exports/physjs/collision/TriangleMeshBinding.md) (interface) — Fixed index triples and face handles of an attached triangle mesh.
 - [`TriangleMeshOptions`](exports/physjs/collision/TriangleMeshOptions.md) (interface) — Settings for an indexed 3D triangle mesh.
 - [`validateShape`](exports/physjs/collision/validateShape.md) (function) — `validateShape(shape)` checks one collision shape descriptor against its `SHAPES` catalog row: a known type, no parameter outside that row, every number within its rule, and the shape kernel's own geometric check. It returns `undefined` for a valid shape, throws for an invalid one, and never mutates the input.
+- [`VhacdFillMode`](exports/physjs/collision/VhacdFillMode.md) (type) — Select which voxels V-HACD uses when it fits convex hulls.
 - [`visitAabb`](exports/physjs/collision/visitAabb.md) (function) — `visitAabb(world, min, max, visitor, filter?)` calls `visitor` for each collider whose bounding box overlaps the box from `min` to `max`, until the visitor returns `false`.
 - [`visitOverlaps`](exports/physjs/collision/visitOverlaps.md) (function) — `visitOverlaps(world, shape, position, visitor, rotation?, filter?)` calls `visitor` for each collider that overlaps or touches a shape at a given pose, until the visitor returns `false`.
 - [`visitPointHits`](exports/physjs/collision/visitPointHits.md) (function) — `visitPointHits(world, point, visitor, filter?)` calls `visitor` for each collider that contains a world point, until the visitor returns `false`. A point on the boundary counts.
@@ -290,7 +291,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`AncfBrickOptions`](exports/physjs/continuum/AncfBrickOptions.md) (interface) — *Unverified: no doc comment*
 - [`ancfBrickPoint`](exports/physjs/continuum/ancfBrickPoint.md) (function) — Query a 3843 volume point in normalized coordinates in [-1,1]³. referenceJacobian is the reference volume per unit normalized volume.
 - [`ancfBrickPointLoad`](exports/physjs/continuum/ancfBrickPointLoad.md) (function) — Apply a world force and optional spatial couple by virtual translation and half the spatial curl at a material point in the current configuration.
-- [`AncfCable`](exports/physjs/continuum/AncfCable.md) (interface) — Cubic cable with consistent inertia. State vectors have six entries per node, ordered position xyz then slope xyz.
+- [`AncfCable`](exports/physjs/continuum/AncfCable.md) (interface) — Cubic cable with consistent inertia. State vectors have six entries per node (position xyz, slope xyz), or seven (plus twist angle) when torsion is enabled.
 - [`AncfCableBinding`](exports/physjs/continuum/AncfCableBinding.md) (interface) — *Unverified: no doc comment*
 - [`AncfCableCandidate`](exports/physjs/continuum/AncfCableCandidate.md) (interface) — *Unverified: no doc comment*
 - [`AncfCableContact`](exports/physjs/continuum/AncfCableContact.md) (interface) — Penalty parameters for a cable with a circular collision envelope.
@@ -303,7 +304,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`AncfCableCouplingReport`](exports/physjs/continuum/AncfCableCouplingReport.md) (interface) — *Unverified: no doc comment*
 - [`AncfCableDiscovery`](exports/physjs/continuum/AncfCableDiscovery.md) (interface) — *Unverified: no doc comment*
 - [`AncfCableElement`](exports/physjs/continuum/AncfCableElement.md) (interface) — *Unverified: no doc comment*
-- [`AncfCableFrame`](exports/physjs/continuum/AncfCableFrame.md) (interface) — Absolute attachment targets. Either triplet may be specified separately. Parallelism leaves the magnitude of the material slope unconstrained.
+- [`AncfCableFrame`](exports/physjs/continuum/AncfCableFrame.md) (interface) — Absolute attachment targets. Any subset of position, direction and twist (7-DOF) may be specified. Parallelism leaves the magnitude of the material slope unconstrained.
 - [`AncfCableFrameBinding`](exports/physjs/continuum/AncfCableFrameBinding.md) (interface) — Bind components in the original authored body frame. Omitted coordinates are captured from the current pose of the node and the rigid body.
 - [`AncfCableFrameReaction`](exports/physjs/continuum/AncfCableFrameReaction.md) (interface) — Loads exerted on the cable, in world coordinates.
 - [`ancfCableFrameReactions`](exports/physjs/continuum/ancfCableFrameReactions.md) (function) — Read reactions after a successful equilibrium solve or step, in frame order.
@@ -315,12 +316,13 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`AncfCableLineOptions`](exports/physjs/continuum/AncfCableLineOptions.md) (interface) — Integrate twice with half weights. Each source interval has two Gauss stations. Topology is always based on the complete network.
 - [`AncfCableLineReport`](exports/physjs/continuum/AncfCableLineReport.md) (interface) — *Unverified: no doc comment*
 - [`AncfCableLinkReaction`](exports/physjs/continuum/AncfCableLinkReaction.md) (interface) — *Unverified: no doc comment*
-- [`AncfCableNode`](exports/physjs/continuum/AncfCableNode.md) (interface) — One six-coordinate ANCF node. Adjacent elements share their material slope.
+- [`AncfCableNode`](exports/physjs/continuum/AncfCableNode.md) (interface) — One six- or seven-coordinate ANCF node. Adjacent elements share their material slope (and twist in 7-DOF mode).
 - [`AncfCableOptions`](exports/physjs/continuum/AncfCableOptions.md) (interface) — *Unverified: no doc comment*
 - [`AncfCablePair`](exports/physjs/continuum/AncfCablePair.md) (interface) — One nearest crossing between two nonadjacent sets of element indices.
 - [`AncfCablePairPoint`](exports/physjs/continuum/AncfCablePairPoint.md) (interface) — *Unverified: no doc comment*
 - [`AncfCablePairReport`](exports/physjs/continuum/AncfCablePairReport.md) (interface) — *Unverified: no doc comment*
 - [`ancfCablePointLoad`](exports/physjs/continuum/ancfCablePointLoad.md) (function) — Generalized nodal load doing the work of a world point force at fraction t.
+- [`ancfCablePointTorque`](exports/physjs/continuum/ancfCablePointTorque.md) (function) — Generalized nodal load doing the work of an axial point torque (N m) at fraction t on a 7-DOF torsional cable.
 - [`AncfCableReference`](exports/physjs/continuum/AncfCableReference.md) (type) — The straight reference supports prestrain. Initial strain is objective. The Chrono force offset is fixed in world axes and intended for comparisons.
 - [`ancfCableResponse`](exports/physjs/continuum/ancfCableResponse.md) (function) — Evaluate internal forces, energy and independent position and velocity tangents without updating the model. Excludes global mass damping.
 - [`ancfCableSection`](exports/physjs/continuum/ancfCableSection.md) (function) — Section state at fraction t of the element's material length, from node A to B.
@@ -1010,7 +1012,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`TriangleShellSlope`](exports/physjs/continuum/TriangleShellSlope.md) (interface) — Fixed tangent plane on a supported edge with optional prescribed rotation.
 - [`TrussElement`](exports/physjs/continuum/TrussElement.md) (interface) — Axial member between two nodes.
 - [`updateSoftSkin`](exports/physjs/continuum/updateSoftSkin.md) (function) — Refresh reusable graphics buffers, with length/area-weighted vertex normals.
-- [`WagnerBeamElement`](exports/physjs/continuum/WagnerBeamElement.md) (interface) — Straight, centered, doubly symmetric member with a normalized sectorial mode.
+- [`WagnerBeamElement`](exports/physjs/continuum/WagnerBeamElement.md) (interface) — Straight member with restrained warping, optional eccentric, rotated or asymmetric section properties, and nonlinear Wagner stretching.
 - [`WagnerFrame`](exports/physjs/continuum/WagnerFrame.md) (interface) — Dense Newton solve. The constant reference operators stay in CSR storage.
 - [`wagnerFrameEnergy`](exports/physjs/continuum/wagnerFrameEnergy.md) (function) — *Unverified: no doc comment*
 - [`wagnerFrameForces`](exports/physjs/continuum/wagnerFrameForces.md) (function) — Local end forces including Wagner terms and subtracting distributed loads.
@@ -1148,18 +1150,18 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 
 ## Diagnostics
 
-- [`createRecording`](exports/physjs/diagnostics/createRecording.md) (function) — Create a bounded timeline containing the current world as frame 0.
-- [`debugDraw`](exports/physjs/diagnostics/debugDraw.md) (function) — Emit enabled collider outlines and optional diagnostics without advancing or modifying the world.
+- [`createRecording`](exports/physjs/diagnostics/createRecording.md) (function) — `createRecording(world, capacity?)` creates a bounded `WorldRecording` timeline initialized with the current state of `world` as frame `0`.
+- [`debugDraw`](exports/physjs/diagnostics/debugDraw.md) (function) — `debugDraw(world, draw)` traverses live bodies, active colliders, joints, and current contacts in `world`, invoking whichever optional callbacks are provided on `draw` without advancing or modifying `world`.
 - [`DebugDrawCallbacks`](exports/physjs/diagnostics/DebugDrawCallbacks.md) (interface) — Callbacks that receive the diagnostic geometry.
-- [`debugRender`](exports/physjs/diagnostics/debugRender.md) (function) — Return independent packed line segments and RGBA colours for the current scene. Disabled geometry stays visible in grey. Use a pure query predicate and optional `DebugRenderMode` flags.
+- [`debugRender`](exports/physjs/diagnostics/debugRender.md) (function) — `debugRender(world, options?)` packs world-space wireframe line segments and per-vertex RGBA colors for the selected layers of `world` into `{ vertices: Float32Array, colors: Float32Array }` without modifying `world`.
 - [`DebugVector`](exports/physjs/diagnostics/DebugVector.md) (type) — Vector primitive for diagnostic drawing.
 - [`RecordedFrame`](exports/physjs/diagnostics/RecordedFrame.md) (interface) — Captured state of one recorded frame.
-- [`recordFrame`](exports/physjs/diagnostics/recordFrame.md) (function) — Append an exact snapshot including handles, solver caches, events and queued loads.
-- [`recordStep`](exports/physjs/diagnostics/recordStep.md) (function) — Advance once using a chosen backend and record the result.
-- [`replay`](exports/physjs/diagnostics/replay.md) (function) — Visit restored states in either direction, inclusive. Leaves world at the last visited frame.
-- [`seekFrame`](exports/physjs/diagnostics/seekFrame.md) (function) — Restore a retained frame by its original index. Only use trusted state.
-- [`seekTime`](exports/physjs/diagnostics/seekTime.md) (function) — Restore the most recent sample at or before a retained time in seconds.
-- [`worldCounters`](exports/physjs/diagnostics/worldCounters.md) (function) — Current storage and previous step counters. Does not run collision detection.
+- [`recordFrame`](exports/physjs/diagnostics/recordFrame.md) (function) — `recordFrame(world, recording)` appends an exact binary snapshot of `world` (including handles, solver caches, events, and queued loads) to `recording`, evicting the oldest frame when `capacity` is exceeded, and returns the new `RecordedFrame`.
+- [`recordStep`](exports/physjs/diagnostics/recordStep.md) (function) — `recordStep(world, recording, dt, advance?)` validates that `world` can append to `recording`, advances `world` by `dt` seconds via `advance` (defaulting to `step`), and appends the resulting snapshot via `recordFrame`.
+- [`replay`](exports/physjs/diagnostics/replay.md) (function) — `replay(world, recording, visit, from?, to?)` restores each retained frame from `from` through `to` inclusive (forward or backward), invoking `visit(world, frame)` after each restoration and leaving `world` at frame `to`.
+- [`seekFrame`](exports/physjs/diagnostics/seekFrame.md) (function) — `seekFrame(world, recording, index)` restores `world` to the retained snapshot at original frame `index` via `restore` and returns that `RecordedFrame`.
+- [`seekTime`](exports/physjs/diagnostics/seekTime.md) (function) — `seekTime(world, recording, time)` binary-searches the retained frames of `recording` for the most recent sample with `frame.time <= time` (in seconds), restores `world` to that frame via `seekFrame`, and returns it.
+- [`worldCounters`](exports/physjs/diagnostics/worldCounters.md) (function) — `worldCounters(world)` returns a read-only `WorldCounters` snapshot summarizing storage, body/collider/joint topology, island counts, previous-step contact and cache counts, and BVH tree heights without running collision detection or mutating `world`.
 - [`WorldCounters`](exports/physjs/diagnostics/WorldCounters-interface-2.md) (interface) — Read-only storage, topology and previous-step counters returned by `worldCounters`.
 - [`WorldRecording`](exports/physjs/diagnostics/WorldRecording.md) (interface) — Sequence of captured world states.
 
@@ -1325,8 +1327,12 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 ## Hydraulics
 
 - [`applyHydraulicActuator`](exports/physjs/hydraulics/applyHydraulicActuator.md) (function) — Sample two local anchors and queue the equal and opposite start-of-step cylinder loads. Call once per mechanical timestep, then retain result.next.
+- [`darcyFrictionFactor`](exports/physjs/hydraulics/darcyFrictionFactor.md) (function) — Darcy-Weisbach friction factor for pipe flow: exact Hagen-Poiseuille (64/Re) for Re <= 2300, Haaland explicit Colebrook-White approximation for Re >= 4000, and C1 Hermite transition in between.
+- [`effectiveBulkModulus`](exports/physjs/hydraulics/effectiveBulkModulus.md) (function) — Effective bulk modulus of hydraulic oil with entrained air and vapor cavitation (Cho-Merritt mixture law with a smooth C1 transition from the vapor modulus above vaporPressure).
+- [`effectiveViscosity`](exports/physjs/hydraulics/effectiveViscosity.md) (function) — Temperature-dependent dynamic viscosity mu(T) = max(minViscosity, mu0 * exp(-beta * (T - Tref))).
 - [`getHydraulicMotion`](exports/physjs/hydraulics/getHydraulicMotion.md) (function) — Current actuator travel and speed using the velocities at both pins.
 - [`HydraulicAttachment`](exports/physjs/hydraulics/HydraulicAttachment.md) (interface) — Bodies and local anchors at the ends of a hydraulic actuator.
+- [`HydraulicCavitationOptions`](exports/physjs/hydraulics/HydraulicCavitationOptions.md) (interface) — Cavitation and entrained-air bulk-modulus model (Cho-Merritt mixture law). All pressures of a circuit that uses this model are absolute.
 - [`HydraulicCircuit`](exports/physjs/hydraulics/HydraulicCircuit.md) (interface) — One cylinder with prescribed motion for stepHydraulicNetwork.
 - [`HydraulicDrive`](exports/physjs/hydraulics/HydraulicDrive.md) (interface) — Actuator attachment and control inputs for a coupled step.
 - [`HydraulicHoseOptions`](exports/physjs/hydraulics/HydraulicHoseOptions.md) (interface) — Uniform line. Effective bulk modulus includes the wall compliance.
@@ -1351,31 +1357,35 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`hydraulicResponse`](exports/physjs/hydraulics/hydraulicResponse.md) (function) — Instantaneous N, m³/s, Pa/s and normalized spool speed. Positive flows enter the piston chamber, leave the rod chamber and leave the third hose.
 - [`HydraulicSolveOptions`](exports/physjs/hydraulics/HydraulicSolveOptions.md) (interface) — Convergence controls for the coupled hydraulic solve.
 - [`HydraulicState`](exports/physjs/hydraulics/HydraulicState.md) (interface) — Plain restart data. The optional third pressure belongs to the throttle hose.
+- [`HydraulicThermalOptions`](exports/physjs/hydraulics/HydraulicThermalOptions.md) (interface) — Lumped fluid thermal balance and optional viscosity-temperature feedback.
+- [`HydraulicThermalReport`](exports/physjs/hydraulics/HydraulicThermalReport.md) (interface) — End-of-step fluid thermal telemetry.
+- [`HydraulicThermalState`](exports/physjs/hydraulics/HydraulicThermalState.md) (interface) — Restartable lumped fluid thermal state.
 - [`ScenarioHydraulicMachine`](exports/physjs/hydraulics/ScenarioHydraulicMachine.md) (interface) — A machine bound to a named rotary joint in a scenario.
 - [`ScenarioHydraulicSolveOptions`](exports/physjs/hydraulics/ScenarioHydraulicSolveOptions.md) (interface) — *Unverified: no doc comment*
 - [`stepHydraulicActuator`](exports/physjs/hydraulics/stepHydraulicActuator.md) (function) — Backward Euler port flows at the given piston kinematics. Returns a fresh state. The caller can commit it with its mechanical step.
 - [`stepHydraulicNetwork`](exports/physjs/hydraulics/stepHydraulicNetwork.md) (function) — Simultaneous backward Euler step on a network of hydraulic cylinders at supplied piston kinematics. Cylinder and link flows use final pressures. linkInflows is positive INTO each chamber, piston first. The optional rail supplies every cylinder. Pass prescribed machine motions as the fifth argument. With no cylinders the rail itself must specify supply and tank. Retain rail.next with each results[i].next.
+- [`stepHydraulicThermal`](exports/physjs/hydraulics/stepHydraulicThermal.md) (function) — Backward Euler update of lumped circuit oil temperature with exact discrete first-law conservation.
 - [`stepHydraulicWorld`](exports/physjs/hydraulics/stepHydraulicWorld.md) (function) — Advance cylinders, rotary machines and the rigid world together once. Neither a trial nor a failed solve consumes a pending load, event, target or fluid state. Retain results[i].next and, if present, rail.next for the next step. Input states are immutable. The optional machines array lists torque and terminal speed in input order. torqueResidual is measured in N m.
 - [`stepScenarioHydraulics`](exports/physjs/hydraulics/stepScenarioHydraulics.md) (function) — Advance a loaded world's named cylinders together. Supply one signed command per cylinder, including zero for valves commanded closed. For scenes with a shared supply pass its command in options.railCommand. The optional machines map reports by machine ID.
 
 ## Instruments & Sensors
 
-- [`captureDepth`](exports/physjs/instruments-sensors/captureDepth.md) (function) — Ideal square pixels, centred principal point, top-left first.
-- [`createImu`](exports/physjs/instruments-sensors/createImu.md) (function) — Seed the finite difference at the current world time. Recreate after restoring a snapshot.
+- [`captureDepth`](exports/physjs/instruments-sensors/captureDepth.md) (function) — `captureDepth(world, mount, options)` renders an ideal pinhole optical-axis depth image from `mount` in a 3-D world and returns `{ time, width, height, depth, colliders }`.
+- [`createImu`](exports/physjs/instruments-sensors/createImu.md) (function) — `createImu(world, mount)` initializes an inertial measurement unit on `mount.body` in a 3-D world by recording the local mount pose and seeding finite-difference velocity and angular-velocity history at `world.time`.
 - [`DepthFrame`](exports/physjs/instruments-sensors/DepthFrame.md) (interface) — Depth measurements for one image.
 - [`DepthOptions`](exports/physjs/instruments-sensors/DepthOptions.md) (interface) — Projection and range settings for a depth image.
 - [`Imu`](exports/physjs/instruments-sensors/Imu.md) (interface) — State of an inertial measurement unit.
 - [`ImuSample`](exports/physjs/instruments-sensors/ImuSample.md) (interface) — Inertial measurement for one sample.
 - [`InstrumentMount`](exports/physjs/instruments-sensors/InstrumentMount.md) (interface) — Pose of an instrument relative to its host.
-- [`instrumentPose`](exports/physjs/instruments-sensors/instrumentPose.md) (function) — Sensor pose in world coordinates, including the fixed mount transform.
+- [`instrumentPose`](exports/physjs/instruments-sensors/instrumentPose.md) (function) — `instrumentPose(world, mount)` computes the world-frame pose of an instrument mounted on `mount.body` in a 3-D world by composing the body's current pose with the fixed local mount offset and rotation.
 - [`LidarReturn`](exports/physjs/instruments-sensors/LidarReturn.md) (interface) — Measurement along a lidar ray.
 - [`RadarOptions`](exports/physjs/instruments-sensors/RadarOptions.md) (interface) — Radar sampling and detection settings.
 - [`RadarReturn`](exports/physjs/instruments-sensors/RadarReturn.md) (interface) — Radar measurement of a detected target.
-- [`readImu`](exports/physjs/instruments-sensors/readImu.md) (function) — Average COM and angular accelerations over the interval, using the current lever arm and spin.
+- [`readImu`](exports/physjs/instruments-sensors/readImu.md) (function) — `readImu(imu)` computes the average rigid-body specific force (m/s²) and current angular velocity (rad/s) in instrument axes over the elapsed interval since the previous sample, updates `imu` in place, and returns an `ImuSample`.
 - [`ScanFrame`](exports/physjs/instruments-sensors/ScanFrame.md) (interface) — Measurements collected in one sensor scan.
-- [`scanLidar`](exports/physjs/instruments-sensors/scanLidar.md) (function) — Cast the lidar scan rays and collect their returns.
+- [`scanLidar`](exports/physjs/instruments-sensors/scanLidar.md) (function) — `scanLidar(world, mount, options)` casts a grid of 3-D rays from `mount` along `(azimuth, elevation)` directions in instrument axes and returns a row-major `ScanFrame<LidarReturn>`.
 - [`ScanOptions`](exports/physjs/instruments-sensors/ScanOptions.md) (interface) — Ray sampling settings for a scan.
-- [`scanRadar`](exports/physjs/instruments-sensors/scanRadar.md) (function) — Sample the scene for radar returns.
+- [`scanRadar`](exports/physjs/instruments-sensors/scanRadar.md) (function) — `scanRadar(world, mount, options)` casts a 3-D scan grid from `mount` and augments each hit with target relative velocity, radial range rate, and monostatic Doppler frequency shift.
 - [`SensorNoise`](exports/physjs/instruments-sensors/SensorNoise.md) (interface) — Noise controls for a sensor reading.
 
 ## Joints
@@ -1489,7 +1499,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`MultibodyCableGuide`](exports/physjs/multibody/MultibodyCableGuide.md) (type) — A fixed world point or a guide attached to a link at a local COM offset.
 - [`MultibodyCableState`](exports/physjs/multibody/MultibodyCableState.md) (interface) — Cable slack, span lengths and pulley geometry at the current pose.
 - [`MultibodyCheckpointOptions`](exports/physjs/multibody/MultibodyCheckpointOptions.md) (interface) — *Unverified: no doc comment*
-- [`MultibodyClosure`](exports/physjs/multibody/MultibodyClosure.md) (interface) — Compiled loop and the last step's world reaction on endpoint B.
+- [`MultibodyClosure`](exports/physjs/multibody/MultibodyClosure.md) (interface) — Compiled loop and the last step's world reactions on endpoint B.
 - [`multibodyClutchState`](exports/physjs/multibody/multibodyClutchState.md) (function) — Read port motion and reactions over the most recent accepted step.
 - [`MultibodyContact`](exports/physjs/multibody/MultibodyContact.md) (interface) — A positive normal impulse acts on B along contact.normal. The other side receives its opposite.
 - [`multibodyContactFeedback`](exports/physjs/multibody/multibodyContactFeedback.md) (function) — Optional postSolve hook. Feeds solved proxy reactions into the *next* multibody step.
@@ -1502,7 +1512,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`multibodyGeneralizedForce`](exports/physjs/multibody/multibodyGeneralizedForce.md) (function) — Transfer a world force at a point and an optional free couple to joint space.
 - [`multibodyJacobian`](exports/physjs/multibody/multibodyJacobian.md) (function) — Six by DOF matrix, world linear rows followed by angular rows, default point at COM.
 - [`MultibodyLink`](exports/physjs/multibody/MultibodyLink.md) (interface) — A principal-axis rigid body and its joint to an earlier link or the fixed base.
-- [`MultibodyLoop`](exports/physjs/multibody/MultibodyLoop.md) (interface) — A bilateral constraint between two link points or a link point and the world.
+- [`MultibodyLoop`](exports/physjs/multibody/MultibodyLoop.md) (interface) — A bilateral constraint between two links or a link and the world.
 - [`multibodyLoopState`](exports/physjs/multibody/multibodyLoopState.md) (function) — Read the closure state of the named loop.
 - [`MultibodyLoopState`](exports/physjs/multibody/MultibodyLoopState-interface-2.md) (interface) — Current measurements of a multibody loop closure.
 - [`multibodyMassMatrix`](exports/physjs/multibody/multibodyMassMatrix.md) (function) — Symmetric joint-space mass matrix H(q).
@@ -1549,18 +1559,18 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 
 ## Navigation & Geomagnetics
 
-- [`enuToGeodetic`](exports/physjs/navigation-geomagnetics/enuToGeodetic.md) (function) — Convert metres along a fixed reference tangent plane to an ellipsoidal fix.
-- [`geodeticToEnu`](exports/physjs/navigation-geomagnetics/geodeticToEnu.md) (function) — East, north and up displacements in metres, measured in the reference tangent frame.
+- [`enuToGeodetic`](exports/physjs/navigation-geomagnetics/enuToGeodetic.md) (function) — `enuToGeodetic(reference, enu)` converts a local `[east, north, up]` displacement in metres on the WGS84 tangent plane at `reference` into a `{ latitude, longitude, altitude }` geodetic fix (degrees, degrees, metres).
+- [`geodeticToEnu`](exports/physjs/navigation-geomagnetics/geodeticToEnu.md) (function) — `geodeticToEnu(reference, point)` returns the `[east, north, up]` displacement in metres of WGS84 position `point` measured in the local tangent frame at `reference`.
 - [`GeographicMagneticField`](exports/physjs/navigation-geomagnetics/GeographicMagneticField.md) (interface) — Magnetic field expressed in geographic coordinates.
-- [`geomagneticField`](exports/physjs/navigation-geomagnetics/geomagneticField.md) (function) — NED vector and field elements at a WGS84 ellipsoidal position.
+- [`geomagneticField`](exports/physjs/navigation-geomagnetics/geomagneticField.md) (function) — `geomagneticField(point, model)` evaluates Earth's main magnetic field in local north-east-down (NED) coordinates at WGS84 position `point` using either the `wmm2025` spherical harmonic model or the tilted `dipole` model.
 - [`GnssReference`](exports/physjs/navigation-geomagnetics/GnssReference.md) (interface) — WGS84 geodetic latitude and longitude in degrees. Height above the ellipsoid in metres.
 - [`GnssSample`](exports/physjs/navigation-geomagnetics/GnssSample.md) (interface) — Geodetic reading from the navigation sensor.
 - [`MagneticElements`](exports/physjs/navigation-geomagnetics/MagneticElements.md) (interface) — Directional and strength components of the magnetic field.
 - [`MagneticModel`](exports/physjs/navigation-geomagnetics/MagneticModel.md) (type) — Model inputs for a geomagnetic field calculation.
 - [`MagnetometerSample`](exports/physjs/navigation-geomagnetics/MagnetometerSample.md) (interface) — Magnetic field measurement at the sensor.
-- [`readGeomagneticField`](exports/physjs/navigation-geomagnetics/readGeomagneticField.md) (function) — Resolve the local magnetic field through ECEF into the fixed world and then the mount.
-- [`readGnss`](exports/physjs/navigation-geomagnetics/readGnss.md) (function) — Sample the antenna position and rigid point velocity. Optional ENU position error in metres.
-- [`readMagnetometer`](exports/physjs/navigation-geomagnetics/readMagnetometer.md) (function) — Resolve an imposed, uniform world magnetic field (tesla) in instrument axes.
+- [`readGeomagneticField`](exports/physjs/navigation-geomagnetics/readGeomagneticField.md) (function) — `readGeomagneticField(world, mount, source)` evaluates Earth's position-dependent magnetic field at the world pose of `mount`, rotates it through ECEF into the world tangent frame and then into instrument axes, and returns `{ time, magneticField }`.
+- [`readGnss`](exports/physjs/navigation-geomagnetics/readGnss.md) (function) — `readGnss(world, mount, reference, positionErrorEnu?)` samples the world position and rigid-point velocity of an antenna mounted on `mount.body` in a 3-D world and returns a WGS84 `GnssSample` anchored at `reference`.
+- [`readMagnetometer`](exports/physjs/navigation-geomagnetics/readMagnetometer.md) (function) — `readMagnetometer(world, mount, fieldWorld)` resolves a uniform world magnetic flux density vector `fieldWorld` (tesla) into the instrument axes of `mount` in a 3-D world and returns `{ time, magneticField }`.
 
 ## Package Root
 
@@ -1569,83 +1579,83 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 
 ## PID Control
 
-- [`applyPidCorrection`](exports/physjs/pid-control/applyPidCorrection.md) (function) — Sample once, accumulate error and add the correction to the current velocities.
-- [`createPidController`](exports/physjs/pid-control/createPidController.md) (function) — One controller per body. Its plain data can be checkpointed alongside the world.
+- [`applyPidCorrection`](exports/physjs/pid-control/applyPidCorrection.md) (function) — `applyPidCorrection(world, controller, target, dt)` computes the PID velocity correction for `controller.body`, updates `controller.integral`, adds the nonzero linear and angular corrections to the body's velocities, and returns `{ linear, angular }`.
+- [`createPidController`](exports/physjs/pid-control/createPidController.md) (function) — `createPidController(world, body, options)` creates a world-frame pose and velocity PID controller bound to dynamic body `body` in `world`.
 - [`PidAxis`](exports/physjs/pid-control/PidAxis.md) (type) — Axes available to the PID controller.
 - [`PidController`](exports/physjs/pid-control/PidController.md) (interface) — Controller state including accumulated errors.
-- [`pidCorrection`](exports/physjs/pid-control/pidCorrection.md) (function) — Sample once and accumulate error without changing the body.
+- [`pidCorrection`](exports/physjs/pid-control/pidCorrection.md) (function) — `pidCorrection(world, controller, target, dt)` samples the world-frame pose and velocity error of `controller.body`, updates `controller.integral`, and returns `{ linear, angular }` velocity corrections without modifying the body.
 - [`PidGains`](exports/physjs/pid-control/PidGains.md) (interface) — Proportional, integral and derivative gains.
 - [`PidOptions`](exports/physjs/pid-control/PidOptions.md) (interface) — Configuration of the PID controller.
 - [`PidTarget`](exports/physjs/pid-control/PidTarget.md) (interface) — Desired state for feedback control.
-- [`resetPidIntegrals`](exports/physjs/pid-control/resetPidIntegrals.md) (function) — Clear accumulated integral errors.
-- [`setPidAxes`](exports/physjs/pid-control/setPidAxes.md) (function) — Select the axes that the controller drives.
-- [`setPidGains`](exports/physjs/pid-control/setPidGains.md) (function) — Replace gains and caps on the selected axes, preserving the integral.
+- [`resetPidIntegrals`](exports/physjs/pid-control/resetPidIntegrals.md) (function) — `resetPidIntegrals(controller, selected?)` zeroes the accumulated integral errors in `controller.integral` for the `selected` axes, or for all axes when `selected` is omitted.
+- [`setPidAxes`](exports/physjs/pid-control/setPidAxes.md) (function) — `setPidAxes(controller, enabled)` replaces `controller.axes` in place with a validated copy of the active PID axis list.
+- [`setPidGains`](exports/physjs/pid-control/setPidGains.md) (function) — `setPidGains(controller, settings, selected?)` replaces the PID gains and optional caps on the `selected` axes of `controller` (or all axes when `selected` is omitted) while preserving accumulated integrals.
 
 ## Poses
 
 - [`FourTransform`](exports/physjs/poses/FourTransform.md) (interface) — Structural subset of fourJS scene.Transform. Use an identity parent and zero pivot.
-- [`packPoses`](exports/physjs/poses/packPoses.md) (function) — Two vec4s per instance in caller-supplied order. Never feed this lossy view back into dynamics.
+- [`packPoses`](exports/physjs/poses/packPoses.md) (function) — `packPoses(world, bodies, out?)` packs the world positions and orientations of `bodies` into a `Float32Array` of 8 floats (two `vec4`s) per body in caller-supplied order: `[px, py, pz, 1, qx, qy, qz, qw]`.
 - [`PoseBuffer`](exports/physjs/poses/PoseBuffer.md) (type) — Storage for a sequence of poses.
 - [`PoseChannel`](exports/physjs/poses/PoseChannel.md) (interface) — Channel for exchanging pose samples.
-- [`receivePoses`](exports/physjs/poses/receivePoses.md) (function) — Reject malformed frames before exposing data to a renderer. Ignore late packets.
-- [`sendPoses`](exports/physjs/poses/sendPoses.md) (function) — One unordered, disposable WebRTC data-channel message per frame.
-- [`syncFourTransform`](exports/physjs/poses/syncFourTransform.md) (function) — Retain binary64 precision and trigger fourJS dirty hooks.
-- [`uploadWebGL`](exports/physjs/poses/uploadWebGL.md) (function) — The caller binds and allocates ARRAY_BUFFER before calling.
-- [`uploadWebGPU`](exports/physjs/poses/uploadWebGPU.md) (function) — The destination GPUBuffer needs COPY_DST and enough space for the whole view.
+- [`receivePoses`](exports/physjs/poses/receivePoses.md) (function) — `receivePoses(data, count, lastSequence?)` validates and decodes a little-endian `PJS1` pose frame for `count` bodies, returning `{ sequence, poses }` or `undefined` if `sequence <= lastSequence`.
+- [`sendPoses`](exports/physjs/poses/sendPoses.md) (function) — `sendPoses(channel, sequence, poses, budget?)` serializes a validated `PoseBuffer` into a little-endian `PJS1` binary frame and sends it on `channel` when open and within `budget`, returning `true` if sent or `false` if dropped.
+- [`syncFourTransform`](exports/physjs/poses/syncFourTransform.md) (function) — `syncFourTransform(world, body, target)` copies the binary64 world position and orientation of `body` in `world` into a `FourTransform` target, reordering the PhysJS `[w, x, y, z]` quaternion to `(x, y, z, w)`.
+- [`uploadWebGL`](exports/physjs/poses/uploadWebGL.md) (function) — `uploadWebGL(gl, poses)` uploads a packed `PoseBuffer` into the currently bound WebGL `ARRAY_BUFFER` at byte offset `0` via `gl.bufferSubData(gl.ARRAY_BUFFER, 0, poses)`.
+- [`uploadWebGPU`](exports/physjs/poses/uploadWebGPU.md) (function) — `uploadWebGPU(queue, buffer, poses)` writes a packed `PoseBuffer` into a WebGPU destination buffer at byte offset `0` via `queue.writeBuffer(buffer, 0, poses)`.
 
 ## ROS 2
 
-- [`applyRos2RassorDriver`](exports/physjs/ros-2/applyRos2RassorDriver.md) (function) — Apply only the addressed speed settings. Untouched joints keep their previous targets.
-- [`applyRos2ViperDriver`](exports/physjs/ros-2/applyRos2ViperDriver.md) (function) — Apply once before each rigid step. URDF limits can reduce requested efforts and speeds.
-- [`createRos2Bridge`](exports/physjs/ros-2/createRos2Bridge.md) (function) — Attach before the first serverInfo frame. Use a dedicated application-owned socket. The caller is responsible for connection deadlines, closing the socket and reconnecting.
+- [`applyRos2RassorDriver`](exports/physjs/ros-2/applyRos2RassorDriver.md) (function) — `applyRos2RassorDriver(robot, joints, data)` decodes a `chrono_ros_interfaces/msg/RassorDriver` CDR payload `data` and atomically installs `'speed'` motor commands (rad/s) on the addressed wheel, drum, and arm hinge joints of `robot`.
+- [`applyRos2ViperDriver`](exports/physjs/ros-2/applyRos2ViperDriver.md) (function) — `applyRos2ViperDriver(robot, joints, state, dt)` computes Viper DC-motor wheel torques from the current URDF hinge speeds via `ros2ViperTorques` and atomically stages effort commands on all 4 wheel hinges and position commands (over `dt` seconds) on all 4 steering and 4 lift hinges of `robot`.
+- [`createRos2Bridge`](exports/physjs/ros-2/createRos2Bridge.md) (function) — `createRos2Bridge(socket, options)` attaches a Foxglove WebSocket (`foxglove.websocket.v1` / `foxglove.sdk.v1`) CDR pub/sub and service client to an application-owned `Ros2Socket`, returning a bridge handle with `ready`, `connected`, `subscriptionCount`, `publish`, `hasService`, `callService`, and `dispose`.
 - [`createRos2ServiceHost`](exports/physjs/ros-2/createRos2ServiceHost.md) (function) — Host ROS 2 services over a Foxglove WebSocket v1 server socket. Advertises CDR services, dispatches incoming `ServiceCallRequest` frames (opcode 2) concurrently to registered handlers, and replies with `ServiceCallResponse` (opcode 3) or `serviceCallFailure` control frames.
-- [`createRos2VelocityController`](exports/physjs/ros-2/createRos2VelocityController.md) (function) — Apply a ROS geometry_msgs/Twist to a kinematic body immediately before each rigid step.
-- [`encodeRos2Mcap`](exports/physjs/ros-2/encodeRos2Mcap.md) (function) — ROS 2 profile, uncompressed unchunked MCAP with inline schemas, no optional indexes or CRC.
-- [`readRos2ChangeState`](exports/physjs/ros-2/readRos2ChangeState.md) (function) — A negative ChangeState response is a valid result from the service.
+- [`createRos2VelocityController`](exports/physjs/ros-2/createRos2VelocityController.md) (function) — `createRos2VelocityController(world, body, options?)` creates a dead-man-timeout controller that decodes incoming `geometry_msgs/msg/Twist` CDR payloads via `receive(data)` and applies the linear (m/s) and angular (rad/s) velocities to a 3-D `'kinematic-velocity'` `body` in `world` when `apply()` is called before each step.
+- [`encodeRos2Mcap`](exports/physjs/ros-2/encodeRos2Mcap.md) (function) — `encodeRos2Mcap(records)` buffers all chunks produced by `streamRos2Mcap(records)` into a single contiguous `Uint8Array` containing a ROS 2 profile, uncompressed, unchunked MCAP file with inline schemas.
+- [`readRos2ChangeState`](exports/physjs/ros-2/readRos2ChangeState.md) (function) — `readRos2ChangeState(data)` decodes an encapsulated XCDR1 `lifecycle_msgs/srv/ChangeState` response (`bool success`) into a JavaScript `boolean`, supporting optional 4-byte DDS alignment padding.
 - [`readRos2ChangeStateRequest`](exports/physjs/ros-2/readRos2ChangeStateRequest.md) (function) — Decode a lifecycle_msgs/srv/ChangeState request carrying `lifecycle_msgs/msg/Transition`.
-- [`readRos2DriverInputs`](exports/physjs/ros-2/readRos2DriverInputs.md) (function) — Read a Chrono vehicle command with its signed ROS stamp, in nanoseconds.
+- [`readRos2DriverInputs`](exports/physjs/ros-2/readRos2DriverInputs.md) (function) — `readRos2DriverInputs(data)` decodes an encapsulated XCDR1 `chrono_ros_interfaces/msg/DriverInputs` payload `data` into `{ frameId, stamp, steering, throttle, braking, clutch }`, supporting both little-endian and big-endian CDR headers and signed ROS `int32` seconds.
 - [`readRos2Empty`](exports/physjs/ros-2/readRos2Empty.md) (function) — Validate an empty XCDR1 struct (`std_srvs/srv/Empty` request/response).
-- [`readRos2RassorDriver`](exports/physjs/ros-2/readRos2RassorDriver.md) (function) — *Unverified: no doc comment*
+- [`readRos2RassorDriver`](exports/physjs/ros-2/readRos2RassorDriver.md) (function) — `readRos2RassorDriver(bytes)` decodes an encapsulated XCDR1 `chrono_ros_interfaces/msg/RassorDriver` payload into `{ wheels, drums, arms }`, validating sequence lengths, joint IDs, finite angular speeds (rad/s), and exact payload length.
 - [`readRos2SetBoolRequest`](exports/physjs/ros-2/readRos2SetBoolRequest.md) (function) — Decode a `std_srvs/srv/SetBool` request (little- or big-endian XCDR1).
 - [`readRos2SetBoolResponse`](exports/physjs/ros-2/readRos2SetBoolResponse.md) (function) — Decode a `std_srvs/srv/SetBool` response (little- or big-endian XCDR1).
-- [`readRos2State`](exports/physjs/ros-2/readRos2State.md) (function) — Decode the lifecycle_msgs/State field of a GetState response.
+- [`readRos2State`](exports/physjs/ros-2/readRos2State.md) (function) — `readRos2State(data)` decodes an encapsulated XCDR1 `lifecycle_msgs/srv/GetState` response (`lifecycle_msgs/msg/State`) into `{ id, label }`, supporting both little-endian and big-endian CDR headers and optional DDS 4-byte alignment padding.
 - [`readRos2TriggerResponse`](exports/physjs/ros-2/readRos2TriggerResponse.md) (function) — Decode a `std_srvs/srv/Trigger` response (little- or big-endian XCDR1).
-- [`readRos2Twist`](exports/physjs/ros-2/readRos2Twist.md) (function) — Decode an encapsulated ROS 2 Twist from an application-owned transport.
-- [`readRos2ViperControl`](exports/physjs/ros-2/readRos2ViperControl.md) (function) — *Unverified: no doc comment*
-- [`readRos2ViperDriver`](exports/physjs/ros-2/readRos2ViperDriver.md) (function) — *Unverified: no doc comment*
+- [`readRos2Twist`](exports/physjs/ros-2/readRos2Twist.md) (function) — `readRos2Twist(data)` decodes a 52-byte encapsulated XCDR1 `geometry_msgs/msg/Twist` payload `data` into `{ linear, angular }`, supporting both little-endian (`CDR_LE`) and big-endian (`CDR_BE`) encapsulation headers.
+- [`readRos2ViperControl`](exports/physjs/ros-2/readRos2ViperControl.md) (function) — `readRos2ViperControl(bytes)` decodes an encapsulated XCDR1 `chrono_ros_interfaces/msg/ViperDCMotorControl` payload into `{ steering, lifting, stallTorque, noLoadSpeed }`, validating CDR alignment, wheel IDs, finite doubles, and exact payload length.
+- [`readRos2ViperDriver`](exports/physjs/ros-2/readRos2ViperDriver.md) (function) — `readRos2ViperDriver(bytes)` decodes an encapsulated XCDR1 `chrono_ros_interfaces/msg/ViperDriver` payload into `{ steering, lifting }`, validating sequence bounds, wheel IDs, finite float values, and exact payload length (including optional 4-byte DDS padding).
 - [`ROS2_BRIDGE_PROTOCOLS`](exports/physjs/ros-2/ROS2_BRIDGE_PROTOCOLS.md) (const) — Offer both names when constructing the WebSocket.
-- [`ros2ActuatorState`](exports/physjs/ros-2/ros2ActuatorState.md) (function) — ChROSActuatorStateHandler fields, in N, normalized spool, Pa, Pa and normalized command.
+- [`ros2ActuatorState`](exports/physjs/ros-2/ros2ActuatorState.md) (function) — `ros2ActuatorState(time, state, force, command)` encodes a hydraulic actuator snapshot matching Chrono 10's `ChROSActuatorStateHandler` layout into a `std_msgs/msg/Float64MultiArray` `Ros2Message` labeled `'actuator_state'` with five `float64` values: `[force, state.spool, state.pressures[0], state.pressures[1], command]`.
 - [`Ros2BodyAcceleration`](exports/physjs/ros-2/Ros2BodyAcceleration.md) (interface) — The two acceleration vectors at the centre of mass, in world axes.
-- [`ros2BodyState`](exports/physjs/ros-2/ros2BodyState.md) (function) — Chrono 10 ChROSBodyHandler conventions. Pose and linear quantities use world axes. Angular quantities use body axes. Acceleration includes gravity for a body in free fall.
+- [`ros2BodyState`](exports/physjs/ros-2/ros2BodyState.md) (function) — `ros2BodyState(world, body, name, acceleration)` encodes the pose, twist, and linear/angular acceleration of a 3-D `body` in `world` at `world.time` following Chrono 10 `ChROSBodyHandler` conventions, returning four stamped `Ros2Message` objects: `{ pose, twist, accel, body }`.
 - [`Ros2BridgeOptions`](exports/physjs/ros-2/Ros2BridgeOptions.md) (interface) — *Unverified: no doc comment*
-- [`ros2ChangeState`](exports/physjs/ros-2/ros2ChangeState.md) (function) — lifecycle_msgs/srv/ChangeState request with an unsigned transition ID and optional label.
+- [`ros2ChangeState`](exports/physjs/ros-2/ros2ChangeState.md) (function) — `ros2ChangeState(id, label?)` encodes a `lifecycle_msgs/srv/ChangeState` request (`lifecycle_msgs/msg/Transition` with `uint8 id` and optional UTF-8 `label`, defaulting to `''`) as an encapsulated little-endian XCDR1 `Uint8Array`.
 - [`ros2ChangeStateResponse`](exports/physjs/ros-2/ros2ChangeStateResponse.md) (function) — Encode a lifecycle_msgs/srv/ChangeState response boolean.
-- [`ros2Clock`](exports/physjs/ros-2/ros2Clock.md) (function) — Convert simulation time to a ROS 2 clock message.
-- [`ros2CraneState`](exports/physjs/ros-2/ros2CraneState.md) (function) — ChROSCraneStateHandler extension in metres and rate in m/s.
-- [`ros2Definition`](exports/physjs/ros-2/ros2Definition.md) (function) — ROS message definition with transitive field definitions for a self-contained MCAP schema.
+- [`ros2Clock`](exports/physjs/ros-2/ros2Clock.md) (function) — `ros2Clock(time)` encodes simulation `time` in seconds as a `Ros2Message` of type `'rosgraph_msgs/msg/Clock'` containing an encapsulated little-endian XCDR1 `builtin_interfaces/Time` payload.
+- [`ros2CraneState`](exports/physjs/ros-2/ros2CraneState.md) (function) — `ros2CraneState(time, motion)` encodes hydraulic cylinder extension (`motion.stroke`, m) and extension rate (`motion.speed`, m/s) matching Chrono 10's `ChROSCraneStateHandler` into a `std_msgs/msg/Float64MultiArray` `Ros2Message` labeled `'crane_state'`.
+- [`ros2Definition`](exports/physjs/ros-2/ros2Definition.md) (function) — `ros2Definition(type)` returns the self-contained ROS 2 `.msg` schema definition string for `type` with all transitive nested message definitions appended after `===...===` `MSG:` separators, suitable for MCAP schema records and Foxglove WebSocket advertisements.
 - [`Ros2Delivery`](exports/physjs/ros-2/Ros2Delivery.md) (interface) — A log timestamp is independent of any acquisition timestamp in the CDR payload.
-- [`ros2DepthImage`](exports/physjs/ros-2/ros2DepthImage.md) (function) — Depth in metres. Infinity in the source is encoded as a quiet NaN (REP 118).
-- [`ros2DriverInputs`](exports/physjs/ros-2/ros2DriverInputs.md) (function) — chrono_ros_interfaces/DriverInputs also permits an empty header frame ID.
+- [`ros2DepthImage`](exports/physjs/ros-2/ros2DepthImage.md) (function) — `ros2DepthImage(frameId, image)` encodes a `DepthFrame` (`{ time, width, height, depth }`) into a REP 118 little-endian `32FC1` `sensor_msgs/msg/Image` `Ros2Message` with depth values in metres and `Infinity` mapped to quiet `NaN`.
+- [`ros2DriverInputs`](exports/physjs/ros-2/ros2DriverInputs.md) (function) — `ros2DriverInputs(time, input, frameId?)` encodes Chrono vehicle driver controls (`{ steering, throttle, braking, clutch }`) at simulation `time` into an encapsulated XCDR1 `chrono_ros_interfaces/msg/DriverInputs` `Ros2Message`.
 - [`Ros2DriverInputs`](exports/physjs/ros-2/Ros2DriverInputs-interface-2.md) (interface) — *Unverified: no doc comment*
 - [`ros2Empty`](exports/physjs/ros-2/ros2Empty.md) (function) — Encode an empty XCDR1 struct (`std_srvs/srv/Empty` request/response).
-- [`ros2GetState`](exports/physjs/ros-2/ros2GetState.md) (function) — Jazzy lifecycle_msgs/srv/GetState request. ROS inserts one octet for an empty structure.
+- [`ros2GetState`](exports/physjs/ros-2/ros2GetState.md) (function) — `ros2GetState()` returns the 5-byte encapsulated XCDR1 `lifecycle_msgs/srv/GetState` request payload (`Uint8Array.of(0, 1, 0, 0, 0)`), including the single dummy octet ROS 2 Jazzy inserts for an empty request structure.
 - [`Ros2HostedService`](exports/physjs/ros-2/Ros2HostedService.md) (interface) — One hosted ROS 2 service binding with its XCDR1 request/response handler.
-- [`ros2Imu`](exports/physjs/ros-2/ros2Imu.md) (function) — Unavailable orientation is signalled by orientation_covariance[0] = -1.
+- [`ros2Imu`](exports/physjs/ros-2/ros2Imu.md) (function) — `ros2Imu(frameId, sample)` encodes an `ImuSample` (`{ time, interval, accelerometer, gyroscope }`; `interval` is not encoded) into a `sensor_msgs/msg/Imu` `Ros2Message` stamped with `frameId` and `sample.time`, setting identity orientation `[0, 0, 0, 1]` and `orientation_covariance[0] = -1` to signal that no orientation estimate is produced.
 - [`Ros2JointSample`](exports/physjs/ros-2/Ros2JointSample.md) (interface) — Values of the joints at one sample time.
-- [`ros2JointState`](exports/physjs/ros-2/ros2JointState.md) (function) — Encode a set of joint readings for ROS 2.
-- [`ros2Lidar`](exports/physjs/ros-2/ros2Lidar.md) (function) — Encode a lidar scan as a ROS 2 message.
-- [`ros2MagneticField`](exports/physjs/ros-2/ros2MagneticField.md) (function) — Convert a magnetic field reading to a ROS 2 message.
+- [`ros2JointState`](exports/physjs/ros-2/ros2JointState.md) (function) — `ros2JointState(frameId, sample)` encodes a `Ros2JointSample` (`{ time, names, position?, velocity?, effort? }`) into an encapsulated XCDR1 `sensor_msgs/msg/JointState` `Ros2Message` stamped with `frameId` and `sample.time`.
+- [`ros2Lidar`](exports/physjs/ros-2/ros2Lidar.md) (function) — `ros2Lidar(frameId, scan)` encodes a `ScanFrame<LidarReturn>` (`{ time, width, height, returns }`) into a `sensor_msgs/msg/PointCloud2` `Ros2Message` with four `FLOAT32` point fields (`x`, `y`, `z`, `range`, 16 bytes per point).
+- [`ros2MagneticField`](exports/physjs/ros-2/ros2MagneticField.md) (function) — `ros2MagneticField(frameId, sample)` encodes a 3-component magnetic field measurement (`{ time, magneticField }`, in tesla) into a `sensor_msgs/msg/MagneticField` `Ros2Message` stamped with `frameId` and `sample.time`.
 - [`Ros2Message`](exports/physjs/ros-2/Ros2Message.md) (interface) — ROS 2 message and its type information.
-- [`ros2NavSatFix`](exports/physjs/ros-2/ros2NavSatFix.md) (function) — WGS84 latitude and longitude in degrees, ellipsoid height in metres.
-- [`ros2Odometry`](exports/physjs/ros-2/ros2Odometry.md) (function) — Encode an odometry sample for ROS 2.
-- [`ros2Radar`](exports/physjs/ros-2/ros2Radar.md) (function) — Encode radar returns as a ROS 2 message.
-- [`ros2RassorDriver`](exports/physjs/ros-2/ros2RassorDriver.md) (function) — *Unverified: no doc comment*
+- [`ros2NavSatFix`](exports/physjs/ros-2/ros2NavSatFix.md) (function) — `ros2NavSatFix(frameId, sample)` encodes a WGS84 geodetic position sample (`{ time, latitude, longitude, altitude }` with latitude/longitude in degrees and altitude in metres) into a `sensor_msgs/msg/NavSatFix` `Ros2Message`.
+- [`ros2Odometry`](exports/physjs/ros-2/ros2Odometry.md) (function) — `ros2Odometry(world, link)` encodes the pose and body-frame linear and angular velocities of `link.body` in 3-D `world` at `world.time` into a `nav_msgs/msg/Odometry` `Ros2Message`.
+- [`ros2Radar`](exports/physjs/ros-2/ros2Radar.md) (function) — `ros2Radar(frameId, scan)` encodes a `ScanFrame<RadarReturn>` (`{ time, width, height, returns }`) into a `sensor_msgs/msg/PointCloud2` `Ros2Message` with six `FLOAT32` point fields (`x`, `y`, `z`, `range`, `radial_velocity`, `doppler_hz`, 24 bytes per point).
+- [`ros2RassorDriver`](exports/physjs/ros-2/ros2RassorDriver.md) (function) — `ros2RassorDriver(time, input)` encodes a `Ros2RassorDriver` speed command (`{ wheels, drums, arms }`) at simulation `time` into an encapsulated XCDR1 `chrono_ros_interfaces/msg/RassorDriver` `Ros2Message`.
 - [`Ros2RassorDriver`](exports/physjs/ros-2/Ros2RassorDriver-interface-2.md) (interface) — *Unverified: no doc comment*
 - [`Ros2RassorJoints`](exports/physjs/ros-2/Ros2RassorJoints.md) (interface) — Joint order is left front, right front, left rear, right rear. Drums and arms use front, rear.
 - [`Ros2Record`](exports/physjs/ros-2/Ros2Record.md) (interface) — ROS 2 message record for an MCAP stream.
 - [`Ros2RoverSpeed`](exports/physjs/ros-2/Ros2RoverSpeed.md) (interface) — *Unverified: no doc comment*
-- [`ros2RoverState`](exports/physjs/ros-2/ros2RoverState.md) (function) — The rover payload omits the header. It carries the same fields as the Chrono body.
-- [`ros2SensorRecord`](exports/physjs/ros-2/ros2SensorRecord.md) (function) — Preserve capture and delivery times even when the application drains packets in batches.
+- [`ros2RoverState`](exports/physjs/ros-2/ros2RoverState.md) (function) — `ros2RoverState(world, body, model, acceleration)` encodes the headerless Chrono rover state (`chrono_ros_interfaces/msg/Viper` or `chrono_ros_interfaces/msg/Rassor`) of a 3-D `body` in `world` at `world.time`, packing pose, twist, and acceleration in a fixed 156-byte XCDR1 payload.
+- [`ros2SensorRecord`](exports/physjs/ros-2/ros2SensorRecord.md) (function) — `ros2SensorRecord(packet, topic, frameId)` converts a `SensorPacket` emitted by `createSensorManager` into a `Ros2Record` (`{ topic, message, received }`) that preserves both the sensor acquisition timestamp (`message.stamp`) and the delayed delivery timestamp (`received: packet.availableTime`).
 - [`Ros2Service`](exports/physjs/ros-2/Ros2Service.md) (interface) — *Unverified: no doc comment*
 - [`Ros2ServiceHostOptions`](exports/physjs/ros-2/Ros2ServiceHostOptions.md) (interface) — Options for hosting ROS 2 services over a Foxglove WebSocket v1 connection.
 - [`Ros2ServiceSchema`](exports/physjs/ros-2/Ros2ServiceSchema.md) (interface) — Request or response schema descriptor advertised over Foxglove WebSocket v1.
@@ -1655,36 +1665,36 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`ros2StateResponse`](exports/physjs/ros-2/ros2StateResponse.md) (function) — Encode a lifecycle_msgs/srv/GetState response carrying `lifecycle_msgs/msg/State`.
 - [`Ros2Topic`](exports/physjs/ros-2/Ros2Topic.md) (interface) — *Unverified: no doc comment*
 - [`Ros2Transform`](exports/physjs/ros-2/Ros2Transform.md) (interface) — Transform between ROS 2 frames.
-- [`ros2Transforms`](exports/physjs/ros-2/ros2Transforms.md) (function) — World-to-body poses, with each parent naming the PhysJS world frame.
+- [`ros2Transforms`](exports/physjs/ros-2/ros2Transforms.md) (function) — `ros2Transforms(world, links)` encodes the current world-to-body 3-D poses of all `links` in `world` at `world.time` into a `tf2_msgs/msg/TFMessage` `Ros2Message`.
 - [`ros2TriggerRequest`](exports/physjs/ros-2/ros2TriggerRequest.md) (function) — Encode a `std_srvs/srv/Trigger` request.
 - [`ros2TriggerResponse`](exports/physjs/ros-2/ros2TriggerResponse.md) (function) — Encode a `std_srvs/srv/Trigger` response.
-- [`ros2Twist`](exports/physjs/ros-2/ros2Twist.md) (function) — Convert motion data to a ROS 2 twist message.
+- [`ros2Twist`](exports/physjs/ros-2/ros2Twist.md) (function) — `ros2Twist(time, linear, angular)` encodes 3-component `linear` velocity (m/s) and `angular` velocity (rad/s) vectors at simulation `time` into an encapsulated XCDR1 `geometry_msgs/msg/Twist` `Ros2Message`.
 - [`Ros2Type`](exports/physjs/ros-2/Ros2Type.md) (type) — Supported ROS 2 message type.
-- [`ros2VehicleInput`](exports/physjs/ros-2/ros2VehicleInput.md) (function) — Chrono 10's ROS driver handler reads steering, throttle and braking. The application selects the gear.
+- [`ros2VehicleInput`](exports/physjs/ros-2/ros2VehicleInput.md) (function) — `ros2VehicleInput(data, gear, clutch?)` decodes a `chrono_ros_interfaces/msg/DriverInputs` CDR payload `data` via `readRos2DriverInputs` and maps it to a PhysJS `VehicleInput` object with the caller-selected `gear` and optional clutch convention.
 - [`Ros2VelocityOptions`](exports/physjs/ros-2/Ros2VelocityOptions.md) (interface) — *Unverified: no doc comment*
-- [`ros2ViperControl`](exports/physjs/ros-2/ros2ViperControl.md) (function) — *Unverified: no doc comment*
+- [`ros2ViperControl`](exports/physjs/ros-2/ros2ViperControl.md) (function) — `ros2ViperControl(time, input)` encodes a `Ros2ViperControl` command (`{ steering, lifting, stallTorque, noLoadSpeed }`) into an encapsulated XCDR1 `chrono_ros_interfaces/msg/ViperDCMotorControl` `Ros2Message`.
 - [`Ros2ViperControl`](exports/physjs/ros-2/Ros2ViperControl-interface-2.md) (interface) — *Unverified: no doc comment*
-- [`ros2ViperDriver`](exports/physjs/ros-2/ros2ViperDriver.md) (function) — *Unverified: no doc comment*
+- [`ros2ViperDriver`](exports/physjs/ros-2/ros2ViperDriver.md) (function) — `ros2ViperDriver(time, input)` encodes a `Ros2ViperDriver` command (`{ steering, lifting }`, with up to 4 wheel steering angles in radians and a suspension lifting target in radians) into an encapsulated XCDR1 `chrono_ros_interfaces/msg/ViperDriver` `Ros2Message`.
 - [`Ros2ViperDriver`](exports/physjs/ros-2/Ros2ViperDriver-interface-2.md) (interface) — *Unverified: no doc comment*
 - [`Ros2ViperJoints`](exports/physjs/ros-2/Ros2ViperJoints.md) (interface) — Positive wheel speeds are forward. Native Viper shaft speeds have the opposite sign.
-- [`ros2ViperState`](exports/physjs/ros-2/ros2ViperState.md) (function) — Apply one command to a copy of the prior settings. Omit bytes to hold the last command.
+- [`ros2ViperState`](exports/physjs/ros-2/ros2ViperState.md) (function) — `ros2ViperState(previous?, bytes?)` creates or updates a persistent `Ros2ViperState` (`{ steering, lifting, stallTorque, noLoadSpeed }`) from an optional prior state and an optional `chrono_ros_interfaces/msg/ViperDCMotorControl` CDR payload `bytes`.
 - [`Ros2ViperState`](exports/physjs/ros-2/Ros2ViperState-interface-2.md) (interface) — *Unverified: no doc comment*
-- [`ros2ViperTorques`](exports/physjs/ros-2/ros2ViperTorques.md) (function) — Wheel torques in N m at the given forward speeds (rad/s).
-- [`streamRos2Mcap`](exports/physjs/ros-2/streamRos2Mcap.md) (function) — Stream a ROS 2 MCAP file with inline schemas. Consume to completion to write the footer.
-- [`validateRos2Topic`](exports/physjs/ros-2/validateRos2Topic.md) (function) — *Unverified: no doc comment*
+- [`ros2ViperTorques`](exports/physjs/ros-2/ros2ViperTorques.md) (function) — `ros2ViperTorques(state, speeds)` evaluates the linear DC-motor torque-speed curve for all four Viper rover wheels given a `Ros2ViperState` and 4-element forward wheel angular `speeds` (rad/s), returning an array of four wheel torques in N m.
+- [`streamRos2Mcap`](exports/physjs/ros-2/streamRos2Mcap.md) (function) — `streamRos2Mcap(records)` is a generator that lazily yields `Uint8Array` chunks forming a valid uncompressed, unchunked ROS 2 profile MCAP file with inline schemas and channels for `records`.
+- [`validateRos2Topic`](exports/physjs/ros-2/validateRos2Topic.md) (function) — `validateRos2Topic(topic)` validates that `topic` is a fully qualified ROS 2 topic name matching `/^\/(?:[A-Za-z_]\w*\/)*[A-Za-z_]\w*$/`, returning `undefined` when valid and throwing a `RangeError` otherwise.
 
 ## Scenarios
 
-- [`applyScenarioHydraulic`](exports/physjs/scenarios/applyScenarioHydraulic.md) (function) — Queue one named actuator load and retain its pressure and spool state.
-- [`createScenario`](exports/physjs/scenarios/createScenario.md) (function) — Normalize typed vectors and keep an independent copy of the initial conditions.
-- [`getScenarioChain`](exports/physjs/scenarios/getScenarioChain.md) (function) — Resolve an instance-local chain ID, rejecting unknown or removed bindings.
-- [`getScenarioVoxelGrid`](exports/physjs/scenarios/getScenarioVoxelGrid.md) (function) — Resolve a named grid after cell, neighbor or material edits.
+- [`applyScenarioHydraulic`](exports/physjs/scenarios/applyScenarioHydraulic.md) (function) — `applyScenarioHydraulic(scene, id, command, dt)` advances one standalone named hydraulic actuator in `scene` for valve command `command` over time step `dt`, queues its axial cylinder force on the attached bodies in `scene.world`, updates `binding.state` in place, and returns the actuator step result (the `stepHydraulicActuator` fields, including `force` and `next`, plus `stroke`, `speed` and `forceOnB`).
+- [`createScenario`](exports/physjs/scenarios/createScenario.md) (function) — `createScenario(scenario)` validates a declarative version-1 `Scenario` object, normalizes typed array vectors into plain JSON-portable copies, and instantiates a fresh `World` and all named bodies, chains, voxel grids, joints, controllers, hydraulics, shell tires, soft bodies, skins, clusters, soils, fluid coupling, and reduced mechanisms into a `LoadedScenario`.
+- [`getScenarioChain`](exports/physjs/scenarios/getScenarioChain.md) (function) — `getScenarioChain(scene, instance, id)` resolves the live `ChainHandle` for a named one-sided planar chain `id` declared on `instance` in `scene`, throwing a `RangeError` if the instance, chain name, or live chain binding is missing or stale.
+- [`getScenarioVoxelGrid`](exports/physjs/scenarios/getScenarioVoxelGrid.md) (function) — `getScenarioVoxelGrid(scene, instance, id)` resolves the live `VoxelGridHandle` for a named voxel grid `id` declared on `instance` in `scene`, throwing a `RangeError` if the instance, grid name, or live grid binding is missing or stale.
 - [`LoadedController`](exports/physjs/scenarios/LoadedController.md) (type) — Runtime state is separate from the initial document. Advance explicitly before stepping the world.
 - [`LoadedHydraulic`](exports/physjs/scenarios/LoadedHydraulic.md) (interface) — Actuator attachment and mutable hydraulic state in a loaded scene.
 - [`LoadedScenario`](exports/physjs/scenarios/LoadedScenario.md) (interface) — Runtime objects created from a scenario.
 - [`LoadedSoil`](exports/physjs/scenarios/LoadedSoil.md) (interface) — Soil instance restored from a scenario.
-- [`loadScenario`](exports/physjs/scenarios/loadScenario.md) (function) — Parse a single document and resolve its named references.
-- [`restoreScenario`](exports/physjs/scenarios/restoreScenario.md) (function) — Resume a trusted checkpoint into a fresh world and independent controller buffers.
+- [`loadScenario`](exports/physjs/scenarios/loadScenario.md) (function) — `loadScenario(text, format?)` parses a serialized JSON (default) or YAML scenario string and builds a validated `LoadedScenario` with all named references resolved.
+- [`restoreScenario`](exports/physjs/scenarios/restoreScenario.md) (function) — `restoreScenario(data)` decodes a binary `PHYSJS-SCENARIO` checkpoint produced by `snapshotScenario` (as an `ArrayBuffer` or `Uint8Array`) into a fresh `LoadedScenario` with an independent `World` and restored controller, hydraulic, tire, fluid, soil, and soft-body states.
 - [`Scenario`](exports/physjs/scenarios/Scenario.md) (interface) — Portable description of the simulation scene.
 - [`ScenarioAsset`](exports/physjs/scenarios/ScenarioAsset.md) (interface) — Reusable asset in a scenario description.
 - [`ScenarioChain`](exports/physjs/scenarios/ScenarioChain.md) (interface) — One named, one-sided planar chain in the asset's local coordinates.
@@ -1699,26 +1709,26 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`ScenarioSoilLoad`](exports/physjs/scenarios/ScenarioSoilLoad.md) (type) — Select instance-local pads or a body's complete evolving collider set.
 - [`ScenarioVoxelGrid`](exports/physjs/scenarios/ScenarioVoxelGrid.md) (interface) — `interface ScenarioVoxelGrid` describes one voxel grid of a scenario asset. Each instance of the asset gets its own grid.
 - [`ScenarioVoxelLink`](exports/physjs/scenarios/ScenarioVoxelLink.md) (interface) — Join grids after their instance poses have been resolved.
-- [`serializeScenario`](exports/physjs/scenarios/serializeScenario.md) (function) — Encode validated initial conditions, including unused assets.
-- [`snapshotScenario`](exports/physjs/scenarios/snapshotScenario.md) (function) — Record the initial document, world and every named controller in one binary envelope. The initial document and named body and chain bindings must remain intact.
+- [`serializeScenario`](exports/physjs/scenarios/serializeScenario.md) (function) — `serializeScenario(scenario, format?)` validates a `Scenario` object (including unused assets) and encodes its portable initial conditions as pretty-printed JSON (default) or YAML.
+- [`snapshotScenario`](exports/physjs/scenarios/snapshotScenario.md) (function) — `snapshotScenario(scene)` serializes the initial `Scenario` document, binary `World` snapshot, and all live named scenario subsystem states (controllers, hydraulics, hydraulic rail, shell tires, fluid coupling, soils, chains, voxel grids, soft bodies, separations, soft clusters, cluster joints, and reduced mechanisms) into a single version-1 binary `ArrayBuffer` envelope.
 
 ## Soft Bodies
 
-- [`getScenarioSoftClusterMesh`](exports/physjs/soft-bodies/getScenarioSoftClusterMesh.md) (function) — Resolve a live mesh, including a disabled one. Removed slots are rejected.
+- [`getScenarioSoftClusterMesh`](exports/physjs/soft-bodies/getScenarioSoftClusterMesh.md) (function) — `getScenarioSoftClusterMesh(scene, cluster, id)` resolves a live `SoftClusterMesh` handle by scenario `cluster` ID and cluster-local mesh `id`, including disabled meshes, while rejecting unknown, stale, or removed clusters and meshes with a `RangeError`.
 - [`ScenarioClusterPiece`](exports/physjs/soft-bodies/ScenarioClusterPiece.md) (interface) — *Unverified: no doc comment*
-- [`scenarioCollisionSkins`](exports/physjs/soft-bodies/scenarioCollisionSkins.md) (function) — Named skins selected for contact when no explicit skin list is supplied.
+- [`scenarioCollisionSkins`](exports/physjs/soft-bodies/scenarioCollisionSkins.md) (function) — `scenarioCollisionSkins(scene)` validates the soft-skin bindings of `scene` and returns the array of `SoftSkin` instances marked with `collision: true` in `scene.scenario.softSkins`.
 - [`ScenarioSkinPiece`](exports/physjs/soft-bodies/ScenarioSkinPiece.md) (interface) — Names after a tear. The original ID follows the first surviving region.
 - [`ScenarioSoftBody`](exports/physjs/soft-bodies/ScenarioSoftBody.md) (interface) — Soft body definition in a scenario.
 - [`ScenarioSoftCluster`](exports/physjs/soft-bodies/ScenarioSoftCluster.md) (interface) — Particle selection and meshes for a named soft body cluster.
 - [`ScenarioSoftClusterJoint`](exports/physjs/soft-bodies/ScenarioSoftClusterJoint.md) (type) — One end is a particle selection. The second is either a rigid instance or a selection.
 - [`ScenarioSoftClusterMesh`](exports/physjs/soft-bodies/ScenarioSoftClusterMesh.md) (interface) — Named mesh definition within a scenario cluster.
 - [`ScenarioSoftMesh`](exports/physjs/soft-bodies/ScenarioSoftMesh.md) (type) — Serialized geometry of a soft mesh.
-- [`scenarioSoftOrigin`](exports/physjs/soft-bodies/scenarioSoftOrigin.md) (function) — The parent this name was split from, or null for an original body.
-- [`scenarioSoftPieces`](exports/physjs/soft-bodies/scenarioSoftPieces.md) (function) — All direct children of one body in creation order.
+- [`scenarioSoftOrigin`](exports/physjs/soft-bodies/scenarioSoftOrigin.md) (function) — `scenarioSoftOrigin(scene, id)` returns the immediate parent soft-body name from which `id` was separated in `scene`, or `null` if `id` is an original soft body declared in `scene.scenario.softBodies`.
+- [`scenarioSoftPieces`](exports/physjs/soft-bodies/scenarioSoftPieces.md) (function) — `scenarioSoftPieces(scene, id)` returns an array of all direct child soft-body IDs separated from `id` in `scene`, in creation order.
 - [`ScenarioSoftStepOptions`](exports/physjs/soft-bodies/ScenarioSoftStepOptions.md) (interface) — *Unverified: no doc comment*
 - [`ScenarioSoftStepReport`](exports/physjs/soft-bodies/ScenarioSoftStepReport.md) (interface) — All named bodies advance together. The report's indices use the order at entry.
-- [`separateScenarioSoftBody`](exports/physjs/soft-bodies/separateScenarioSoftBody.md) (function) — Assign names to every additional disconnected piece in descending mass order. The original name follows the heaviest piece.
-- [`stepScenarioSoftBodies`](exports/physjs/soft-bodies/stepScenarioSoftBodies.md) (function) — Step every named lattice and its joints. Promote separated material to independent owners after the solve, before returning to the caller.
+- [`separateScenarioSoftBody`](exports/physjs/soft-bodies/separateScenarioSoftBody.md) (function) — `separateScenarioSoftBody(scene, parent, names)` promotes disconnected structural components of the named soft body `parent` in `scene` into independent named `SoftBody` owners, assigning `names` in descending mass order while keeping `parent` on the heaviest piece, and records the separation history for scenario checkpoints.
+- [`stepScenarioSoftBodies`](exports/physjs/soft-bodies/stepScenarioSoftBodies.md) (function) — `stepScenarioSoftBodies(scene, dt, options?)` advances all named soft bodies and live soft-cluster joints in `scene` by `dt` seconds, automatically wires collision skins for `surfaceContacts`, and promotes any fracture- or rope-split-disconnected regions into independent named soft bodies before returning a `ScenarioSoftStepReport`.
 
 ## Soil & Terramechanics
 
@@ -1753,10 +1763,10 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 
 ## Tensors
 
-- [`physlibLean`](exports/physjs/tensors/physlibLean.md) (function) — Specialize Physlib's conditional free-particle momentum theorem to a sampled axis.
-- [`uptMechanics`](exports/physjs/tensors/uptMechanics.md) (function) — Bind the current body to UPT classical mechanics scalar ASTs, in axis order then energy.
+- [`physlibLean`](exports/physjs/tensors/physlibLean.md) (function) — `physlibLean(world, body, axis)` emits a standalone Lean 4 source file specializing Physlib's free-particle linear-momentum conservation theorem to the exact IEEE-754 binary64 mass and `axis` velocity component of `body` in `world`.
+- [`uptMechanics`](exports/physjs/tensors/uptMechanics.md) (function) — `uptMechanics(world, body)` binds the current mass and linear velocity of `body` in `world` to Universal Physics Tensor (UPT) classical mechanics scalar observations, returning one `CE-momentum` row per world axis followed by one `CE-kinetic-energy` row.
 - [`UptObservation`](exports/physjs/tensors/UptObservation.md) (interface) — SI bindings for UPT evaluateNumerical and the physical target including its prefactor.
-- [`uptRotation`](exports/physjs/tensors/uptRotation.md) (function) — Current spin and orbital observables about a fixed world origin, in SI units. The torque rows include the moment of one-step and persistent forces at the mass centre. Total torque also includes the torque accumulator. Gravity and solver impulses are excluded.
+- [`uptRotation`](exports/physjs/tensors/uptRotation.md) (function) — `uptRotation(world, body, origin?)` computes spin and orbital rotational observables of `body` in `world` about `origin` (default `[0, 0, 0]`) in SI units, returning structured `UptRotationObservation` rows together with world-space `spin`, `orbital`, `angularMomentum`, `torque`, and scalar `rotationalEnergy`.
 - [`UptRotationObservation`](exports/physjs/tensors/UptRotationObservation.md) (interface) — Rotation measurement for the Universal Physics Tensor representation.
 
 ## Tires
@@ -1892,16 +1902,26 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`commandUrdfActuator`](exports/physjs/urdf/commandUrdfActuator.md) (function) — Command in actuator units. Returns the limited actuator effort, or speed for both speed and position requests. Omit the command to release the joint motor.
 - [`commandUrdfMotor`](exports/physjs/urdf/commandUrdfMotor.md) (function) — Sample a motor command before advancing the world. The position target is the desired coordinate at the end of dt. Speed persists until changed or disabled. Efforts accumulate for one step. Returns the limited speed or effort, or undefined when releasing a drive.
 - [`commandUrdfTransmission`](exports/physjs/urdf/commandUrdfTransmission.md) (function) — Submit one complete command in actuator role order. Report accepted actuator speeds or efforts. Omit the command to release both drives.
+- [`commandUrdfTransmissionNetwork`](exports/physjs/urdf/commandUrdfTransmissionNetwork.md) (function) — Submit an atomic multi-actuator command across a general URDF transmission network. Effort commands scale all channels proportionally when any actuator or joint cap saturates, preserving the coupled torque direction. Speed and position commands limit each joint separately, so a limited joint can change the coupled direction. With more actuators than joints, speed and position targets that do not agree use the least-squares joint motion.
+- [`composeTransmissionNetworks`](exports/physjs/urdf/composeTransmissionNetworks.md) (function) — Compose a chain of transmission stages from joint side (stages[0]) to actuator side (stages[last]). Adjacent stages match ports by name, allowing arbitrary port permutation and multi-stage reduction.
 - [`CoupledTransmission`](exports/physjs/urdf/CoupledTransmission.md) (interface) — Signed actuator and joint reductions in role order. Offsets use joint units.
 - [`coupledTransmissionSensors`](exports/physjs/urdf/coupledTransmissionSensors.md) (function) — ROS absolute encoders and torque sensors. Differential bypass swaps the absolute channels.
 - [`coupledTransmissionToActuators`](exports/physjs/urdf/coupledTransmissionToActuators.md) (function) — Transform from joint to actuator space, including back-driven motion and torque.
 - [`coupledTransmissionToJoints`](exports/physjs/urdf/coupledTransmissionToJoints.md) (function) — Transform from actuator to joint space. The default effort map preserves power.
+- [`createTransmissionNetwork`](exports/physjs/urdf/createTransmissionNetwork.md) (function) — Validate and freeze a general N x M transmission network descriptor.
 - [`getUrdfActuatorCoordinate`](exports/physjs/urdf/getUrdfActuatorCoordinate.md) (function) — Read the position and speed of the named actuator.
+- [`getUrdfTransmissionNetworkState`](exports/physjs/urdf/getUrdfTransmissionNetworkState.md) (function) — Read live joint and actuator states across a general URDF transmission network. Without `jointEfforts`, the effort is the reaction of the joint motor in the last step. Effort mode uses no joint motor, so supply `jointEfforts` to report an applied effort.
 - [`getUrdfTransmissionState`](exports/physjs/urdf/getUrdfTransmissionState.md) (function) — Live joint and actuator state. By default effort reads the last velocity motor reaction. Pass measured joint efforts for externally applied loads.
 - [`importUrdf`](exports/physjs/urdf/importUrdf.md) (function) — Import a single connected rigid-link tree, including any mimic offsets.
+- [`NetworkActuatorMapOptions`](exports/physjs/urdf/NetworkActuatorMapOptions.md) (interface) — Optional nullspace pre-tension when mapping joint efforts to an over-actuated actuator space.
 - [`parseUrdfObj`](exports/physjs/urdf/parseUrdfObj.md) (function) — Read a triangulated Wavefront OBJ string. Ignore visual, UV and normal data.
 - [`parseUrdfStl`](exports/physjs/urdf/parseUrdfStl.md) (function) — Read one ASCII or binary STL mesh and weld exactly matching vertices. Binary detection uses the triangle count, even if the header begins with "solid".
 - [`TransmissionEffortConvention`](exports/physjs/urdf/TransmissionEffortConvention.md) (type) — ROS Control 0.20.0 uses a distinct effort convention for four-bar linkages.
+- [`TransmissionNetwork`](exports/physjs/urdf/TransmissionNetwork.md) (interface) — Linear multi-DOF transmission network relating N joints to M >= N actuators: a = R * (q - offsets), a_dot = R * q_dot, tau_j = R^T * tau_a. Supports square N x N drives (differentials, bevel wrists, parallel stages) and over-actuated tendon/cable drives (M > N) via minimum-norm pseudoinverse + nullspace pre-tension.
+- [`transmissionNetworkFromCoupled`](exports/physjs/urdf/transmissionNetworkFromCoupled.md) (function) — Convert an existing 2x2 coupled URDF transmission (differential or fourBar) into a TransmissionNetwork.
+- [`transmissionNetworkFromSimple`](exports/physjs/urdf/transmissionNetworkFromSimple.md) (function) — Convert an existing 1x1 ROS SimpleTransmission into a TransmissionNetwork.
+- [`transmissionNetworkToActuators`](exports/physjs/urdf/transmissionNetworkToActuators.md) (function) — Transform joint states (length N) to actuator states (length M) via a = R(q - offsets), tau_a = (R^+)^T tau_j + nullspace.
+- [`transmissionNetworkToJoints`](exports/physjs/urdf/transmissionNetworkToJoints.md) (function) — Transform actuator states (length M) to joint states (length N) via q = R^+ a + offsets, tau_j = R^T tau_a. Positions and speeds that no joint motion can produce (possible when M > N) are projected to the least-squares motion. Power is conserved only for consistent speeds.
 - [`TransmissionState`](exports/physjs/urdf/TransmissionState.md) (interface) — Position, speed and effort on one side of a transmission.
 - [`transmissionToActuator`](exports/physjs/urdf/transmissionToActuator.md) (function) — Convert joint position, speed and effort to actuator units.
 - [`transmissionToJoint`](exports/physjs/urdf/transmissionToJoint.md) (function) — Transform a measured or commanded position, speed and effort while preserving shaft power.
@@ -1917,6 +1937,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 - [`UrdfRobot`](exports/physjs/urdf/UrdfRobot.md) (interface) — Robot assembled from a URDF description.
 - [`UrdfTransmission`](exports/physjs/urdf/UrdfTransmission.md) (interface) — Named mapping between an actuator and a robot joint.
 - [`UrdfTransmissionCommand`](exports/physjs/urdf/UrdfTransmissionCommand.md) (type) — Paired targets use actuator units. Motor caps are per joint. Open-loop effort commands can additionally bound each actuator.
+- [`UrdfTransmissionNetworkCommand`](exports/physjs/urdf/UrdfTransmissionNetworkCommand.md) (type) — Atomic command in actuator order across a general URDF transmission network.
 
 ## Vehicles
 
@@ -2042,7 +2063,7 @@ This reference documents `@danielsimonjr/physjs` 0.29.0 (from package.json).
 
 ## WebAssembly
 
-- [`createWasmStepper`](exports/physjs/webassembly/createWasmStepper.md) (function) — Compiles the embedded AssemblyScript integrator once. Reuse the returned function like step(world, dt). Use step directly if the runtime blocks WASM.
+- [`createWasmStepper`](exports/physjs/webassembly/createWasmStepper.md) (function) — `createWasmStepper(options?)` compiles the embedded WebAssembly rigid-body integration and constraint-pair projection kernel once and returns a reusable `WasmStepper` function with the same call signature as `step(world, dt, hooks?)`.
 - [`WasmOptions`](exports/physjs/webassembly/WasmOptions.md) (interface) — Settings for the WebAssembly integration kernel.
 - [`WasmStepper`](exports/physjs/webassembly/WasmStepper.md) (type) — Stepper backed by a WebAssembly instance.
 

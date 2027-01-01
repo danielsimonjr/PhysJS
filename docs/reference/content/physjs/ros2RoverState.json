@@ -1,0 +1,48 @@
+{
+  "usage": "ros2RoverState(world, body, model, acceleration)",
+  "definition": "`ros2RoverState(world, body, model, acceleration)` encodes the headerless Chrono rover state (`chrono_ros_interfaces/msg/Viper` or `chrono_ros_interfaces/msg/Rassor`) of a 3-D `body` in `world` at `world.time`, packing pose, twist, and acceleration in a fixed 156-byte XCDR1 payload.",
+  "details": [
+    "`model` must be `'Viper'` or `'Rassor'`, `world.dims` must equal `3`, and `acceleration.angular.length` must equal `3`; violating any of these throws `TypeError('expected a 3D rover state')`. A wrong-length `acceleration.linear` throws `RangeError('expected three ROS components')`, and a non-finite value throws `RangeError`.",
+    "Unlike `ros2BodyState`, the rover message omits `std_msgs/Header`: its payload is always 156 bytes (4-byte XCDR1 little-endian header `[0, 1, 0, 0]` plus 19 little-endian `float64` values: 3 position, 4 orientation quaternion, 3 linear velocity, 3 angular velocity, 3 linear acceleration, 3 angular acceleration).",
+    "Uses the same Chrono frame conventions as `ros2BodyState`: position, orientation, linear velocity, and `acceleration.linear` are in world axes (`writePose` reorders the PhysJS `[w, x, y, z]` unit quaternion to ROS 2 `[x, y, z, w]`), while angular velocity (rad/s) and `acceleration.angular` (rad/s^2) are rotated into body-local axes via `directionToLocal`.",
+    "Returns `{ type: 'chrono_ros_interfaces/msg/Viper' | 'chrono_ros_interfaces/msg/Rassor', stamp, data }`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, ros2RoverState } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode a `'Viper'` rover state for a rotated 3-D chassis and verify the 156-byte layout, ROS `[x, y, z, w]` quaternion, and body-frame angular velocity.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, -1.62] });\nconst chassis = addBody(world, {\n  type: 'dynamic',\n  mass: 400,\n  position: [1, 2, 0.5],\n  rotation: [Math.SQRT1_2, 0, 0, Math.SQRT1_2],\n  linearVelocity: [0, 1.5, 0],\n  angularVelocity: [0, 0.4, 0],\n});\nconst msg = ros2RoverState(world, chassis, 'Viper', { linear: [0, 0, -1.62], angular: [0, 0, 0.2] });\nassert.equal(msg.type, 'chrono_ros_interfaces/msg/Viper');\nassert.equal(msg.data.byteLength, 156);\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst quat = [0, 1, 2, 3].map((i) => v.getFloat64(4 + (3 + i) * 8, true));\nconst linVel = [0, 1, 2].map((i) => v.getFloat64(4 + (7 + i) * 8, true));\nconst angVel = [0, 1, 2].map((i) => v.getFloat64(4 + (10 + i) * 8, true));\nassert.ok(Math.abs(quat[2] - Math.SQRT1_2) < 1e-12);\nassert.ok(Math.abs(quat[3] - Math.SQRT1_2) < 1e-12);\nassert.deepEqual(linVel, [0, 1.5, 0]);\nassert.ok(Math.abs(angVel[0] - 0.4) < 1e-12);\nconsole.log(msg.data.byteLength, quat.map((x) => Number(x.toFixed(4))), angVel.map((x) => Number(x.toFixed(4))));",
+      "executed": true,
+      "output": "156 [0,0,0.7071,0.7071] [0.4,0,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "Encode a `'Rassor'` rover state and inspect the linear and angular acceleration doubles at the tail of the 156-byte buffer.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 50, position: [0, 0, 0] });\nconst msg = ros2RoverState(world, body, 'Rassor', { linear: [0.5, -0.25, 0], angular: [0, 0, -0.1] });\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst linAcc = [0, 1, 2].map((i) => v.getFloat64(4 + (13 + i) * 8, true));\nconst angAcc = [0, 1, 2].map((i) => v.getFloat64(4 + (16 + i) * 8, true));\nassert.equal(msg.type, 'chrono_ros_interfaces/msg/Rassor');\nassert.deepEqual(linAcc, [0.5, -0.25, 0]);\nassert.deepEqual(angAcc, [0, 0, -0.1]);\nconsole.log(msg.type, linAcc, angAcc);",
+      "executed": true,
+      "output": "chrono_ros_interfaces/msg/Rassor [0.5,-0.25,0] [0,0,-0.1]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The 19 trailing `float64` values of `ros2RoverState` match the 19 trailing `float64` values of `ros2BodyState(...).body` bit-for-bit.",
+      "input": "import { ros2BodyState } from '@danielsimonjr/physjs';\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 10, position: [3, 4, 5], linearVelocity: [1, 2, 3], angularVelocity: [0.1, 0.2, 0.3] });\nconst acc = { linear: [0, -1, 0], angular: [0.05, 0, -0.05] };\nconst rover = ros2RoverState(world, body, 'Viper', acc);\nconst full = ros2BodyState(world, body, 'viper', acc).body;\nconst roverTail = rover.data.subarray(4);\nconst fullTail = full.data.subarray(full.data.byteLength - 152);\nassert.equal(roverTail.byteLength, 152);\nassert.equal(roverTail.every((b, i) => b === fullTail[i]), true);\nconsole.log(roverTail.byteLength, roverTail.every((b, i) => b === fullTail[i]));",
+      "executed": true,
+      "output": "152 true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing an unknown rover `model` or a 2-D `world` throws a `TypeError`.",
+      "input": "const w3 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst b3 = addBody(w3, { type: 'static' });\nlet badModel = false;\nlet badDim = false;\ntry {\n  ros2RoverState(w3, b3, 'Curiosity', { linear: [0, 0, 0], angular: [0, 0, 0] });\n} catch (err) {\n  badModel = err instanceof TypeError;\n}\nconst w2 = createWorld({ dims: 2, gravity: [0, 0] });\nconst b2 = addBody(w2, { type: 'static' });\ntry {\n  ros2RoverState(w2, b2, 'Viper', { linear: [0, 0, 0], angular: [0, 0, 0] });\n} catch (err) {\n  badDim = err instanceof TypeError;\n}\nassert.equal(badModel, true);\nassert.equal(badDim, true);\nconsole.log(badModel, badDim);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`ros2BodyState`](ros2BodyState.md), [`ros2ViperDriver`](ros2ViperDriver.md), [`ros2RassorDriver`](ros2RassorDriver.md), and [`encodeRos2Mcap`](encodeRos2Mcap.md).",
+  "seeAlso": [
+    "ros2BodyState",
+    "ros2ViperDriver",
+    "ros2RassorDriver",
+    "encodeRos2Mcap"
+  ]
+}

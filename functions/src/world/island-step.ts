@@ -210,7 +210,12 @@ export function integrateIslands(
         }),
       };
       advance(view, seconds, local, { manifolds, solving: manifolds, overrides }, begin);
-      for (const event of view.events) events.push({ offset, event });
+      for (const event of view.events) {
+        events.push({
+          offset,
+          event: event.type === 'jointThreshold' ? { ...event, substep: i + 1 } : event,
+        });
+      }
       view.events.length = 0;
     }
     for (const [key, entries] of view.solver.cache) cache.set(key, entries);
@@ -243,7 +248,19 @@ export function integrateIslands(
   if (pending) trial.targets = pending;
   else delete trial.targets;
   events.sort((a, b) => a.offset - b.offset);
-  for (const { event } of events) trial.events.push(event);
+  const jointThresholdByHandle = new Map<
+    number,
+    Extract<PhysicsEvent, { type: 'jointThreshold' }>
+  >();
+  for (const { event } of events) {
+    if (event.type === 'jointThreshold') {
+      if (!jointThresholdByHandle.has(event.joint)) jointThresholdByHandle.set(event.joint, event);
+      continue;
+    }
+    trial.events.push(event);
+  }
+  const orderedThresholds = [...jointThresholdByHandle.values()].sort((a, b) => a.joint - b.joint);
+  for (const event of orderedThresholds) trial.events.push(event);
   // Timers describe rest at frame boundaries, independent of the rate.
   updateSleep(trial, dt, undefined, [...selected.solving, ...jointLinks(trial)]);
   trial.steps++;

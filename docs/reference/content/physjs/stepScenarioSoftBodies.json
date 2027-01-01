@@ -1,0 +1,48 @@
+{
+  "usage": "stepScenarioSoftBodies(scene, dt, options?)",
+  "definition": "`stepScenarioSoftBodies(scene, dt, options?)` advances all named soft bodies and live soft-cluster joints in `scene` by `dt` seconds, automatically wires collision skins for `surfaceContacts`, and promotes any fracture- or rope-split-disconnected regions into independent named soft bodies before returning a `ScenarioSoftStepReport`.",
+  "details": [
+    "Validates `options.splitClusters` (default `false`; must be `boolean` or `'joint-frames'`, otherwise `TypeError('expected splitClusters flag')`) and `options.splitSkins` (default `false`; must be `boolean`, otherwise `TypeError('expected splitSkins flag')`).",
+    "When `options.surfaceContacts` is `true` or an object without an explicit `skins` list and `scene.softSkins.size > 0`, automatically resolves collision skins via `scenarioCollisionSkins(scene)` and injects them into `surfaceContacts.skins`.",
+    "Filters `scene.softClusterJoints` by `isSoftClusterJointLive` and calls `options.advance ?? stepSoftBodies` with all `[...scene.softBodies.values()]`. Any `ropeSplits` or `fractures` reported during the step are passed to `divideAfterStep`: disconnected regions receive generated names `<parent>#1`, `<parent>#2`, ... in `scene.softBodies` and appear in `report.divisions`.",
+    "If a fractured body has bound skins while `splitSkins` is `false`, or bound clusters while `splitClusters` is `false` (or a joint frame transfer requires `'joint-frames'`), its particles stay under the parent owner and the parent ID is listed in `report.retained`. When `splitSkins` is `true`, transferred skin pieces are reported in `report.skinPieces`; transferred clusters appear in `report.clusterPieces`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createScenario, getPosition, scenarioSoftOrigin, stepScenarioSoftBodies } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Step a 2-D soft rope under gravity in a scenario and inspect the returned `bodyNames`, `divisions`, and particle displacement.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, -10] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'rope',\n    mesh: { type: 'rope', start: [0, 5], end: [2, 5], particles: 3 },\n    mass: 3,\n  }],\n});\nconst report = stepScenarioSoftBodies(scene, 0.05);\nconst y0 = getPosition(scene.world, scene.softBodies.get('rope').particles[0])[1];\nassert.deepEqual(report.bodyNames, ['rope']);\nassert.equal(report.divisions.length, 0);\nassert.equal(report.retained.length, 0);\nassert.ok(y0 < 5);\nconsole.log(report.bodyNames, report.divisions.length, y0 < 5);",
+      "executed": true,
+      "output": "[\"rope\"] 0 true"
+    },
+    {
+      "section": "Scope",
+      "description": "A pending strand tear triggers a rope split during `stepScenarioSoftBodies` and automatically promotes the detached segment to `rope#1`.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'rope',\n    mesh: { type: 'rope', start: [0, 0], end: [5, 0], particles: 6 },\n    mass: 6,\n    pendingTears: { edges: [2], minPiece: 2 },\n  }],\n});\nconst report = stepScenarioSoftBodies(scene, 1 / 60);\nassert.equal(report.divisions.length, 1);\nassert.equal(report.divisions[0].parent, 'rope');\nassert.equal(report.divisions[0].pieces.length, 2);\nassert.equal(scene.softBodies.has('rope#1'), true);\nassert.equal(scenarioSoftOrigin(scene, 'rope#1'), 'rope');\nassert.equal(scene.softBodies.size, 2);\nconsole.log(report.divisions[0].pieces.map((p) => p.id), scene.softBodies.size);",
+      "executed": true,
+      "output": "[\"rope\",\"rope#1\"] 2"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "When a fractured soft body owns a named skin and `splitSkins` is `false` (the default), the parent is listed in `report.retained`; passing `splitSkins: true` transfers the skin and populates `report.skinPieces`.",
+      "input": "const makeScene = () => createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'rope',\n    mesh: { type: 'rope', start: [0, 0], end: [5, 0], particles: 6 },\n    mass: 6,\n    pendingTears: { edges: [2], minPiece: 2 },\n  }],\n  softSkins: [{\n    id: 'cover',\n    body: 'rope',\n    binding: { mode: 'direct', particles: [0, 1, 2, 3, 4, 5], indices: [0, 1, 1, 2, 2, 3, 3, 4, 4, 5] },\n  }],\n});\nconst s1 = makeScene();\nconst r1 = stepScenarioSoftBodies(s1, 1 / 60);\nassert.deepEqual(r1.retained, ['rope']);\nassert.equal(r1.divisions.length, 0);\nassert.equal(r1.skinPieces, undefined);\nconst s2 = makeScene();\nconst r2 = stepScenarioSoftBodies(s2, 1 / 60, { splitSkins: true });\nassert.equal(r2.retained.length, 0);\nassert.equal(r2.divisions.length, 1);\nassert.equal(r2.skinPieces.length, 2);\nconsole.log(r1.retained, r2.divisions.length, r2.skinPieces.length);",
+      "executed": true,
+      "output": "[\"rope\"] 1 2"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing an invalid `splitClusters` or `splitSkins` option throws a `TypeError`.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n});\nlet badClusters = false;\nlet badSkins = false;\ntry {\n  stepScenarioSoftBodies(scene, 1 / 60, { splitClusters: 'invalid' });\n} catch (err) {\n  badClusters = err instanceof TypeError;\n}\ntry {\n  stepScenarioSoftBodies(scene, 1 / 60, { splitSkins: 1 });\n} catch (err) {\n  badSkins = err instanceof TypeError;\n}\nassert.equal(badClusters, true);\nassert.equal(badSkins, true);\nconsole.log(badClusters, badSkins);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`stepSoftBodies`](../continuum/stepSoftBodies.md) for the low-level soft-body stepper, [`separateScenarioSoftBody`](separateScenarioSoftBody.md), [`scenarioCollisionSkins`](scenarioCollisionSkins.md), and [`scenarioSoftOrigin`](scenarioSoftOrigin.md).",
+  "seeAlso": [
+    "stepSoftBodies",
+    "separateScenarioSoftBody",
+    "scenarioCollisionSkins",
+    "scenarioSoftOrigin"
+  ]
+}

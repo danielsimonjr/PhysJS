@@ -1,0 +1,51 @@
+{
+  "usage": "updateSensors(manager)",
+  "definition": "`updateSensors(manager)` evaluates all streams in `manager` at the current `manager.world.time`, captures at most one latest due packet per stream, commits all streams atomically, and returns the number of streams that captured a packet.",
+  "details": [
+    "Throws a `RangeError` if `manager.world.time` is non-finite or earlier than `manager.time` (for example after restoring an older world snapshot without calling `restoreSensors`), or if a mounted body handle is no longer live in `manager.world`.",
+    "For each stream, the due deadline index is `floor((world.time - epoch + tolerance) * rateHz)`. If `sequence <= lastSequence`, the stream is skipped.",
+    "When simulation time advances past multiple deadlines between calls, `updateSensors` captures only the latest due reading at the current world pose (never backfilling unseen poses) and adds `sequence - lastSequence - 1` to the stream's `missed` count.",
+    "Each captured `SensorPacket` records `{ id, type, sample, sequence, scheduledTime, availableTime }`, where `scheduledTime = epoch + sequence / rateHz` and `availableTime = world.time + lag`. If `lag > 0` is too small to distinguish `availableTime` from `world.time`, a `RangeError` is thrown.",
+    "All due streams are captured before any stream history or queue is mutated. If a stream's queue is already at `capacity` (default `16`), the oldest queued packet is shifted off and `dropped` is incremented by `1`.",
+    "`manager.time` is updated to `world.time` on success, and the return value is the count of captured packets (`0` to `manager.streams.size`)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createSensorManager, createWorld, drainSensorPackets, getSensorStatus, step, updateSensors } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Step a 3-D world by 0.1 s and update a 10 Hz IMU stream to capture 1 packet.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst manager = createSensorManager(world, [\n  { id: 'imu', type: 'imu', mount: { body }, rateHz: 10 },\n]);\nstep(world, 0.1);\nconst count = updateSensors(manager);\nconst packets = drainSensorPackets(manager);\nassert.equal(count, 1);\nassert.equal(packets.length, 1);\nassert.equal(packets[0].sequence, 1);\nconsole.log(count, packets[0].sequence);",
+      "executed": true,
+      "output": "1 1"
+    },
+    {
+      "section": "Scope",
+      "description": "Advancing past 3 deadlines before calling `updateSensors` captures 1 reading at sequence 3 and records 2 missed deadlines.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst manager = createSensorManager(world, [\n  { id: 'mag', type: 'magnetometer', mount: { body }, rateHz: 10, fieldWorld: [0, 0, 50] },\n]);\nstep(world, 0.3);\nconst count = updateSensors(manager);\nconst status = getSensorStatus(manager, 'mag');\nassert.equal(count, 1);\nassert.equal(status.captured, 1);\nassert.equal(status.missed, 2);\nconsole.log(count, status.captured, status.missed);",
+      "executed": true,
+      "output": "1 1 2"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Exceeding a stream's `capacity` evicts the oldest queued packet and increments `dropped`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst manager = createSensorManager(world, [\n  { id: 'mag', type: 'magnetometer', mount: { body }, rateHz: 10, capacity: 2, fieldWorld: [1, 0, 0] },\n]);\nfor (let i = 0; i < 3; i++) {\n  step(world, 0.1);\n  updateSensors(manager);\n}\nconst status = getSensorStatus(manager, 'mag');\nconst seqs = drainSensorPackets(manager).map((p) => p.sequence);\nassert.equal(status.dropped, 1);\nassert.deepEqual(seqs, [2, 3]);\nconsole.log(status.dropped, seqs);",
+      "executed": true,
+      "output": "1 [2,3]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling `updateSensors` after `world.time` moves backwards throws a `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst manager = createSensorManager(world, [\n  { id: 'mag', type: 'magnetometer', mount: { body }, rateHz: 10, fieldWorld: [1, 0, 0] },\n]);\nstep(world, 0.2);\nupdateSensors(manager);\nworld.time = 0.05;\nlet message = '';\ntry {\n  updateSensors(manager);\n} catch (err) {\n  message = err.name + ': ' + err.message;\n}\nassert.equal(message, 'RangeError: world time moved backwards, restore the sensor checkpoint');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: world time moved backwards, restore the sensor checkpoint"
+    }
+  ],
+  "seeAlsoText": "See [`createSensorManager`](createSensorManager.md) to register streams, [`drainSensorPackets`](drainSensorPackets.md) to retrieve ready packets, and [`getSensorStatus`](getSensorStatus.md) to inspect missed and dropped counts.",
+  "seeAlso": [
+    "createSensorManager",
+    "drainSensorPackets",
+    "getSensorStatus",
+    "snapshotSensors",
+    "restoreSensors"
+  ]
+}

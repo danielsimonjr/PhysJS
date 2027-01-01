@@ -49,7 +49,15 @@ Use [spherical probes and pairs of cable patches](ANCF_CONTACT.md) for sliding l
 
 Supplying a positive shear modulus `shear` (Pa) on every element activates a seventh nodal twist angle coordinate θ (rad) per node (`model.dofsPerNode === 7`, 14 DOFs per element) while keeping 6-DOF cables bit-for-bit unchanged when omitted. Optional element fields are `torsion` (Saint-Venant constant J in m⁴, default `2 * inertia`), `polarInertia` (I_p in m⁴, default `2 * inertia`), `torsionDamp` (Kelvin–Voigt torsional time constant in s, default `alphaDamp`), and `lineTorque` (distributed axial torque in N m/m). Optional node fields are `twist` (initial θ in rad, default 0) and `rotaryInertia` (lumped torsional inertia in kg m²); nodal `fixed`, `prescribed`, `load`, and `velocity` take seven entries (index 6 is twist).
 
-Linear twist interpolation θ(t) = (1 − t)θ_A + t θ_B along the parallel-transported Bishop frame contributes ½ GJ L (τ − τ₀)² to `strainEnergy` (reported separately as `torsion`), consistent rotary inertia (ρ I_p L / 6) [[2, 1], [1, 2]] to `massMatrix`, and Kelvin–Voigt damping β_t GJ L τ̇² to `materialPower`. Use `ancfCablePointTorque(model, elementIndex, t, torque)` for concentrated axial torques between nodes, `ancfCableSection` for `twist`, `twistRate`, `torsionStrain`, `torsionalMoment`, and `viscousTorsionalMoment`, and optional `twist` targets on `AncfCableFrame` (`twistTorque` reaction). This formulation omits transverse shear, cross-section warping, permanent set and follower loads. Gravity and point masses are supported.
+The twist is an independent torsional bar along the centerline. Linear interpolation θ(t) = (1 − t)θ_A + t θ_B contributes ½ GJ L (τ − τ₀)² to `strainEnergy` (reported separately as `torsion`), consistent rotary inertia (ρ I_p L / 6) [[2, 1], [1, 2]] to `massMatrix`, and Kelvin–Voigt damping β_t GJ L τ̇² to `materialPower`. Use `ancfCablePointTorque(model, elementIndex, t, torque)` for concentrated axial torques between nodes, `ancfCableSection` for `twist`, `twistRate`, `torsionStrain`, `torsionalMoment`, and `viscousTorsionalMoment`, and optional `twist` targets on `AncfCableFrame` (`twistTorque` reaction). This formulation omits transverse shear, cross-section warping, permanent set and follower loads. Gravity and point masses are supported.
+
+The torsional bar has these limits:
+
+- Torsion and bending do not couple. On a curved cable, the twist adds no centerline force and no bending moment, and the curvature and its rotation in space add no twist. The end torques of a curved element act about different tangents, and no bending couple balances that difference.
+- The rotary inertia includes only the twist rate. It omits the section spin that a turning centerline causes.
+- Contact does not read the twist. [Sphere, pair](ANCF_CONTACT.md) and [line](ANCF_LINES.md) contact ignore the twist rate in the slip velocity, and contact friction applies no torque to the twist coordinate.
+
+Use a spatial beam or a [fully parameterized ANCF beam](ANCF_BEAMS.md) when these effects are important.
 
 ## Choosing the elastic reference
 

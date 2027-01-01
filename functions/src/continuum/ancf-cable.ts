@@ -559,17 +559,18 @@ export function ancfCableSection(s: Model, index: number, t: number) {
     viscousTorsionalMoment = 0;
   if (e.twistDofs) {
     const [ta, tb] = e.twistDofs;
-    const thA = s.rest[ta]! + s.displacement[ta]!;
-    const thB = s.rest[tb]! + s.displacement[tb]!;
+    const restChange = s.rest[tb]! - s.rest[ta]!;
+    const change = s.displacement[tb]! - s.displacement[ta]!;
     const wA = s.velocity[ta]!;
     const wB = s.velocity[tb]!;
-    twist = (1 - t) * thA + t * thB;
+    twist =
+      (1 - t) * (s.rest[ta]! + s.displacement[ta]!) + t * (s.rest[tb]! + s.displacement[tb]!);
     twistRate = (1 - t) * wA + t * wB;
-    torsionStrain = (thB - thA) / e.length;
+    torsionStrain = (restChange + change) / e.length;
     torsionStrainRate = (wB - wA) / e.length;
     referenceTorsion = e.initialTwistRate ?? 0;
     const GJ = e.torsionalStiffness!;
-    torsionalMoment = GJ * (torsionStrain - referenceTorsion);
+    torsionalMoment = GJ * (restChange / e.length - referenceTorsion + change / e.length);
     viscousTorsionalMoment = GJ * (e.torsionDamp ?? 0) * torsionStrainRate;
   }
   return {
@@ -790,8 +791,10 @@ function assemble(
       const invL = 1 / L;
       const GJ = e.torsionalStiffness!;
       const kT = GJ * invL;
-      const tau = (s.rest[tb]! + u[tb]! - (s.rest[ta]! + u[ta]!)) * invL;
-      const dTau = tau - (e.initialTwistRate ?? 0);
+      // Subtract the rest angles and the displacements separately. A large common
+      // initial twist would otherwise absorb a small relative displacement.
+      const dTau =
+        (s.rest[tb]! - s.rest[ta]!) / L - (e.initialTwistRate ?? 0) + (u[tb]! - u[ta]!) / L;
       torsion += 0.5 * GJ * L * dTau * dTau;
       const betaT = rate ? (e.torsionDamp ?? 0) : 0;
       const tauDot = betaT ? (rate!.velocity[tb]! - rate!.velocity[ta]!) * invL : 0;

@@ -335,6 +335,29 @@ describe('ANCF cable torsion (optional 7th twist DOF)', () => {
     expect(rObj.kinetic).toBeCloseTo(0.5 * 1200 * 4e-9 * chord * 4, 12);
   });
 
+  it('keeps a small relative twist on top of a large common initial twist', () => {
+    for (const reference of ['straight', 'initial-strain', 'chrono-10'] as const) {
+      const options = (twist: number) =>
+        straightCableOptions(1, 0.5, { reference, torsion: 4e-9, twistAt: () => twist });
+      const u = new Float64Array(14);
+      u[13] = 1;
+      const plain = ancfCableResponse(createAncfCable(options(0)), u);
+      // Adding 1 to 1e16 rounds back to 1e16, so only a difference of displacements sees it.
+      const model = createAncfCable(options(1e16));
+      const offset = ancfCableResponse(model, u);
+      const moment = (8e6 * 4e-9) / 0.5;
+      expect(offset.internal[13]).toBeCloseTo(moment, 14);
+      expect(offset.internal[6]).toBeCloseTo(-moment, 14);
+      expect(offset.torsion).toBeCloseTo(moment / 2, 14);
+      expect(offset.internal).toEqual(plain.internal);
+
+      model.displacement.set(u);
+      const section = ancfCableSection(model, 0, 0.5);
+      expect(section.torsionStrain).toBeCloseTo(2, 14);
+      expect(section.torsionalMoment).toBeCloseTo(moment, 14);
+    }
+  });
+
   it('matches analytical torsional natural frequencies, SDIRK2 free energy conservation, and viscous decay', () => {
     const L = 1.5;
     const G = 4e6;

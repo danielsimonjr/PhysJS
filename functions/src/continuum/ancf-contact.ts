@@ -339,8 +339,8 @@ export function cableContact(
     const offset = distance > p.radius ? scale(normal, -p.radius) : delta;
     const arm = sub(offset, delta);
     const spin = dt ? p.angularVelocity! : zero;
-    // The cable has no spin DOF. Match the unobservable axial spin
-    // to that of the contacting sphere. This places the conjugate
+    // Contact does not read the optional twist coordinate, so the axial spin is
+    // unobserved here. Match it to that of the contacting sphere. This places the conjugate
     // torsional couple on the sphere and leaves pure cable bending.
     const twist = dot(s, spin);
     const omega = scale(add(cross(s, w), scale(s, twist)), 1 / ss);

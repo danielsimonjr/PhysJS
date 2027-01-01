@@ -514,7 +514,7 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
     expect(force()).toBeCloseTo((101325 * Math.PI * 0.035 ** 2) / 4, 9);
   });
 
-  it('refuses a cylinder without cavitation in a circuit that has it', () => {
+  it('refuses to connect parts with and without cavitation, in both directions', () => {
     const cavitation = { vaporPressure: 2000 };
     const motion = { stroke: 0, speed: 0, command: 0 };
     const cylinder = (own: boolean): HydraulicCircuit => ({
@@ -528,17 +528,31 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
       state: { spool: 0, pressure: 101325 },
       command: 0,
     });
-    const message = 'cavitation on every cylinder';
-    for (const extra of [{ cavitation }, { hose: { ...line, cavitation } }]) {
-      const source = rail(extra);
-      expect(() => stepHydraulicNetwork([cylinder(false)], [], 0.001, source)).toThrow(message);
-      const { results } = stepHydraulicNetwork([cylinder(true)], [], 0.001, source);
-      expect(results[0]!.force).toBeCloseTo(0, 6);
-    }
+    const on = 'with cavitation (absolute pressures)';
+    const off = 'without cavitation (gauge pressures)';
+    const step = (own: boolean, extra: Partial<HydraulicRailOptions>) =>
+      stepHydraulicNetwork([cylinder(own)], [], 0.001, rail(extra));
+    expect(() => step(false, { cavitation })).toThrow(
+      `cannot connect a rail ${on} to a cylinder ${off}`
+    );
+    expect(() => step(true, {})).toThrow(`cannot connect a rail ${off} to a cylinder ${on}`);
+    const hose = { ...line, cavitation };
+    expect(() => step(false, { hose })).toThrow(`cannot connect a hose ${on} to a cylinder ${off}`);
+    expect(() => step(true, { hose })).toThrow(`cannot connect a rail ${off} to a cylinder ${on}`);
+    // Matching parts still work in both conventions.
+    for (const extra of [{ cavitation }, { cavitation, hose }, { cavitation, hose: line }])
+      expect(step(true, extra).results[0]!.force).toBeCloseTo(0, 6);
+    for (const extra of [{}, { hose: line }]) expect(step(false, extra).results).toHaveLength(1);
     const pair = [cylinder(true), cylinder(false)];
     const link = { driveA: 0, chamberA: 'piston', driveB: 1, chamberB: 'piston' } as const;
-    expect(() => stepHydraulicNetwork(pair, [], 0.001, rail({}))).toThrow(message);
-    expect(() => stepHydraulicNetwork(pair, [link], 0.001)).toThrow(message);
+    const linked = (cylinders: HydraulicCircuit[]) => () =>
+      stepHydraulicNetwork(cylinders, [link], 0.001);
+    expect(linked(pair)).toThrow(`cannot connect a cylinder ${on} to a cylinder ${off}`);
+    expect(linked([...pair].reverse())).toThrow(
+      `cannot connect a cylinder ${off} to a cylinder ${on}`
+    );
+    for (const source of [rail({}), rail({ cavitation })])
+      expect(() => stepHydraulicNetwork(pair, [], 0.001, source)).toThrow('cannot connect a rail');
     // Two separate circuits can use different pressure references.
     expect(stepHydraulicNetwork(pair, [], 0.001).results).toHaveLength(2);
   });

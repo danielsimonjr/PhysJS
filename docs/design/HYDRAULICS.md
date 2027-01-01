@@ -378,7 +378,7 @@ These optional models extend cylinders, rails and delivery hoses. Without them t
 `effectiveBulkModulus(pressure, liquidBulk, cavitation)` gives the Cho–Merritt modulus of oil with entrained air above `vaporPressure` and `minBulk` below it. A C¹ ramp over the first 10 kPa above `vaporPressure` joins the two.
 
 - Give absolute pressures for the supply, the tank and the state. A negative `vaporPressure` throws. Atmospheric pressure acts on the rod side of the piston, so equal atmospheric chamber pressures give zero force.
-- Set `cavitation` on every cylinder that shares a rail or a link with a part that has it. A mixed circuit throws, because a cylinder without `cavitation` uses gauge pressures. Separate circuits can differ.
+- Set `cavitation` on a rail and on all its cylinders, or on none of them. The same rule applies to the two cylinders of a link. A mix throws in both directions, because parts with `cavitation` use absolute pressures and parts without it use gauge pressures. A rail with cylinders also needs `cavitation` when its hose has it. Separate circuits can differ.
 - Each step stores volume × ∫ dp / K(p) between its start and end pressures. This amount depends only on the two pressures. A shut volume therefore returns to its pressure when the same oil comes back, also through a cavity and in different steps. Chambers, the throttle line, the rail and all hose sections use this law.
 - A chamber uses the logarithmic mean of its volumes at the start and end of the step. The recovery of a shut chamber is exact without `hoses`. Wall compliance of a separate hose adds a small path error.
 - A hose without its own `cavitation` uses the setting of the rail.

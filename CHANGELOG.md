@@ -7,7 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Hydraulic volumes with `cavitation` keep all their oil when a cavity opens and closes, hoses with `turbulent` or `cavitation` are solved at the end of the step, atmospheric pressure acts outside the piston, a throttle line no longer counts the valve heat twice, and a scenario checkpoint without its oil temperature is refused. A circuit that has `cavitation` on some parts but not on every cylinder is also refused.
+- Hydraulic volumes with `cavitation` keep all their oil when a cavity opens and closes, hoses with `turbulent` or `cavitation` are solved at the end of the step, atmospheric pressure acts outside the piston, a throttle line no longer counts the valve heat twice, and a scenario checkpoint without its oil temperature is refused. A rail and a cylinder, or two linked cylinders, are also refused when only one of them has `cavitation`.
 - Rocker-bogie vehicles keep the lever arm of soil forces, load tread strips through the tire with per-axle values, and leave no linkage bodies after an invalid `soilShear`; two-axle steering and engine speed use the four-wheel arithmetic again.
 - The `body-casts` test matches the reworded stale-handle error (`not a live body in this world`); it still expected `stale` and failed on `main`.
 - The `ci-gate` status ignores GitHub dynamic agent runs, such as Copilot code review.

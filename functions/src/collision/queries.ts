@@ -372,7 +372,10 @@ function scanRay(
   const treeHits = bvh.tree.queryRay(o, d, span, queryTreeMask(filter));
   const handles = bvh.raySegments.size
     ? mergeSortedHandles(
-        mergeSortedHandles(treeHits.filter((handle) => !bvh.raySegments.has(handle)), bvh.planes),
+        mergeSortedHandles(
+          treeHits.filter((handle) => !bvh.raySegments.has(handle)),
+          bvh.planes
+        ),
         [...bvh.raySegments].sort((a, b) => a - b)
       )
     : mergeSortedHandles(treeHits, bvh.planes);

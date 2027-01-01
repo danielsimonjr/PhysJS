@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/frame.ts:292`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/frame.ts#L292)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/frame.ts:292`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/frame.ts#L292)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Return kinetic and elastic energy for the current frame.
 import { frameEnergy } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function frameEnergy(frame: Frame): { kinetic: number; elastic: number; }
@@ -37,6 +39,6 @@ function frameEnergy(frame: Frame): { kinetic: number; elastic: number; }
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/frame.ts#L292`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/frame.ts#L292)
+- Source [`functions/src/continuum/frame.ts#L292`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/frame.ts#L292)
 
 <!-- END GENERATED -->

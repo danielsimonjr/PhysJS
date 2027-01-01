@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/finite-plastic.ts:597`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/finite-plastic.ts#L597)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/finite-plastic.ts:628`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/finite-plastic.ts#L628)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Advance a finite plasticity model by one time step.
 import { stepFinitePlastic } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function stepFinitePlastic(s: FinitePlastic, dt: number, options?: SolidSolverOptions): SolidSolveResult
@@ -37,6 +39,6 @@ function stepFinitePlastic(s: FinitePlastic, dt: number, options?: SolidSolverOp
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/finite-plastic.ts#L597`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/finite-plastic.ts#L597)
+- Source [`functions/src/continuum/finite-plastic.ts#L628`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/finite-plastic.ts#L628)
 
 <!-- END GENERATED -->

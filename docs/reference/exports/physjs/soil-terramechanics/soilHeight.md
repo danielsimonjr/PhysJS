@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soil.ts:271`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soil.ts#L271)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/soil.ts:308`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/soil.ts#L308)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Return the height at a grid location or undefined outside the grid.
 import { soilHeight } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function soilHeight(soil: Soil, x: number, z: number): number | undefined
@@ -37,6 +39,6 @@ function soilHeight(soil: Soil, x: number, z: number): number | undefined
 - [Public API index](../../../API.md)
 - [Soil & Terramechanics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soil.ts#L271`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soil.ts#L271)
+- Source [`functions/src/soil.ts#L308`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/soil.ts#L308)
 
 <!-- END GENERATED -->

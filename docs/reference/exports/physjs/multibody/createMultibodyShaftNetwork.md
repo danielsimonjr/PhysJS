@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-shafts.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/scene-shafts.ts#L25)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-shafts.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/scene-shafts.ts#L25)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Bind the same named device descriptors used by scenarios to revolute links. Asse
 import { createMultibodyShaftNetwork } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function createMultibodyShaftNetwork(ports: Readonly<Record<string, { readonly scene: MultibodyScene; readonly link: string; }>>, devices: MultibodyShaftDevices): MultibodyShaftNetwork
@@ -37,6 +39,6 @@ function createMultibodyShaftNetwork(ports: Readonly<Record<string, { readonly s
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/scene-shafts.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/multibody/scene-shafts.ts#L25)
+- Source [`functions/src/multibody/scene-shafts.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/scene-shafts.ts#L25)
 
 <!-- END GENERATED -->

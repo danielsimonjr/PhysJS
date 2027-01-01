@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/messages.ts:200`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/messages.ts#L200)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/messages.ts:200`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/ros2/messages.ts#L200)
 
 **Usage**
 
@@ -22,7 +22,9 @@ World-to-body poses, with each parent naming the PhysJS world frame.
 import { ros2Transforms } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function ros2Transforms(world: World, links: readonly Ros2Transform[]): Ros2Message
@@ -37,6 +39,6 @@ function ros2Transforms(world: World, links: readonly Ros2Transform[]): Ros2Mess
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/messages.ts#L200`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/ros2/messages.ts#L200)
+- Source [`functions/src/ros2/messages.ts#L200`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/ros2/messages.ts#L200)
 
 <!-- END GENERATED -->

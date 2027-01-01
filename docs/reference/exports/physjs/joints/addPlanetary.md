@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/planetary.ts:264`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/planetary.ts#L264)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/planetary.ts:264`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/joints/planetary.ts#L264)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Connect live continuous-angle hinges or revolutes. Positions at assembly set the
 import { addPlanetary } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function addPlanetary(world: World, spec: PlanetaryDescriptor<JointHandle>): void
@@ -37,6 +39,6 @@ function addPlanetary(world: World, spec: PlanetaryDescriptor<JointHandle>): voi
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/planetary.ts#L264`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/joints/planetary.ts#L264)
+- Source [`functions/src/joints/planetary.ts#L264`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/joints/planetary.ts#L264)
 
 <!-- END GENERATED -->

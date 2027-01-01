@@ -18,8 +18,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - V-HACD mesh decomposition (`mode: 'vhacd'`) returns one hull for a closed convex mesh and fills cavities in `fillMode: 'flood'`. It throws for a grid above 262,144 cells or when the separate components of the grid exceed `maxConvexHulls`. Some curved convex meshes with single-precision vertices still give several pieces.
+- `box3DContactHooks` takes `persistMovingPatches`, which turns cached mesh patches with a rotating support, and `splitResponse`, which solves friction, restitution and belt speed per slope (`'cluster'`) or per material zone (`'material'`). Both are off by default.
 - The architecture guides trace a world step, events, snapshots and package boundaries. The API comments distinguish checkpoints from raw snapshots. Run `bun run tools:deps` to refresh the reports.
 - The guides now explain motion queries, sensor readings and rigid step reports.
+- The moving-mesh patch tests pass `bun run typecheck` with flat triangle indices.
+- The V-trough patch test compares the split velocities with their closed-form values, and a new test compares TypeScript and WASM checksums for `splitResponse: material`. It passes `bun run typecheck`.
 
 - The PhysJS website includes the README quick start and a searchable API reference for both packages. Run `bun run docs:site` to build both pages.
 - The live material mix options and their tests pass `bun run typecheck` and Prettier with the declared types.

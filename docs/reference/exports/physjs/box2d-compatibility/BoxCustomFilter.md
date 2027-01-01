@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/box-filters.ts:63`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-filters.ts#L63)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/box-filters.ts:64`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/box-filters.ts#L64)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A pure decision on an otherwise eligible contact, sensor or CCD pair.
 import type { BoxCustomFilter } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type BoxCustomFilter = (a: BoxFilterShape, b: BoxFilterShape) => boolean;
@@ -37,6 +39,6 @@ type BoxCustomFilter = (a: BoxFilterShape, b: BoxFilterShape) => boolean;
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-filters.ts#L63`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/box-filters.ts#L63)
+- Source [`functions/src/box-filters.ts#L64`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/box-filters.ts#L64)
 
 <!-- END GENERATED -->

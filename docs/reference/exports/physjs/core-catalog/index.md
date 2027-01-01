@@ -12,7 +12,7 @@
 | [`ActiveEvents`](ActiveEvents.md) | const | Rapier-compatible event subscriptions. Either collider can request a report. |
 | [`ActiveHooks`](ActiveHooks.md) | const | Subscribe either endpoint to a pair filter before the narrowphase. |
 | [`BODY_FIELDS`](BODY_FIELDS.md) | const | Every body field, keyed by name. |
-| [`BODY_TYPES`](BODY_TYPES.md) | const | Deep-frozen catalog of all four PhysJS body types ('static', 'dynamic', 'kinematic-position', 'kinematic-velocity') and their integration an |
+| [`BODY_TYPES`](BODY_TYPES.md) | const | `BODY_TYPES` is the frozen list of the four body types. Each record has a `name` and two flags, `integrates` and `dynamic`, that tell `step` |
 | [`BodyTypeName`](BodyTypeName.md) | type | A body type name: one of {@link BODY_TYPES}. |
 | [`COLLISION_CORES`](COLLISION_CORES.md) | const | Every collision core. |
 | [`CollisionCoreName`](CollisionCoreName.md) | type | A collision core name: one of {@link COLLISION_CORES}. |

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/shell-tire.ts:608`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/shell-tire.ts#L608)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/shell-tire.ts:608`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/shell-tire.ts#L608)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Advance the carcass and queue its reactions before one world step of the same du
 import { applyShellTire } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function applyShellTire(world: World, tire: ShellTire, dt: number, input?: ShellTireInput): { force: number[]; torque: number[]; contacts: ShellTireContact[]; kinetic: number; iterations: number; residual: number; }
@@ -37,6 +39,6 @@ function applyShellTire(world: World, tire: ShellTire, dt: number, input?: Shell
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/shell-tire.ts#L608`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/shell-tire.ts#L608)
+- Source [`functions/src/shell-tire.ts#L608`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/shell-tire.ts#L608)
 
 <!-- END GENERATED -->

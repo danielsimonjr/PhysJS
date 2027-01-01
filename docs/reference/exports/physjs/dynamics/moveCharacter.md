@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/controller.ts:84`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/controller.ts#L84)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/controller.ts:86`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/controller.ts#L86)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Sweep and slide a convex character. Returns a proposal without mutating the worl
 import { moveCharacter } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function moveCharacter(world: World, shape: ShapeDescriptor, position: NumericInput, displacement: NumericInput, options?: CharacterOptions): CharacterProposal
@@ -37,6 +39,6 @@ function moveCharacter(world: World, shape: ShapeDescriptor, position: NumericIn
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/controller.ts#L84`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/controller.ts#L84)
+- Source [`functions/src/dynamics/controller.ts#L86`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/controller.ts#L86)
 
 <!-- END GENERATED -->

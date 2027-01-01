@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/thermal.ts:76`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/thermal.ts#L76)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/thermal.ts:108`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/thermal.ts#L108)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Dense heat-conduction system. Geometry, matrices and topology stay fixed.
 import type { Thermal } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface Thermal
@@ -35,9 +37,9 @@ interface Thermal
 <a id="member-rest"></a>
 - `readonly rest: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
 <a id="member-elements"></a>
-- `readonly elements: readonly ElementData[]` — *Unverified: no doc comment*
+- `readonly elements: readonly ScalarElementData[]` — *Unverified: no doc comment*
 <a id="member-boundaries"></a>
-- `readonly boundaries: readonly BoundaryData[]` — *Unverified: no doc comment*
+- `readonly boundaries: readonly ScalarBoundaryData[]` — *Unverified: no doc comment*
 <a id="member-free"></a>
 - `readonly free: readonly number[]` — *Unverified: no doc comment*
 <a id="member-steadysupported"></a>
@@ -76,6 +78,6 @@ interface Thermal
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/thermal.ts#L76`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/thermal.ts#L76)
+- Source [`functions/src/continuum/thermal.ts#L108`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/thermal.ts#L108)
 
 <!-- END GENERATED -->

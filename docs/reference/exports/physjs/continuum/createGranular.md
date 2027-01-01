@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/granular.ts:40`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/granular.ts#L40)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/granular.ts:253`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/granular.ts#L253)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Validate the granular model and initialize the particles.
 import { createGranular } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function createGranular(options: GranularOptions): Granular
@@ -30,13 +32,13 @@ function createGranular(options: GranularOptions): Granular
 
 ## See Also
 
-[`Granular`](Granular.md) · [`GranularOptions`](GranularOptions.md) · [`stepGranular`](stepGranular.md) · [`AdaptiveMethod`](AdaptiveMethod.md) · [`AdaptiveModel`](AdaptiveModel.md) · [`AdaptiveStepError`](AdaptiveStepError.md)
+[`EffectiveGranularContact`](EffectiveGranularContact.md) · [`grainMaterial`](grainMaterial.md) · [`Granular`](Granular.md) · [`GranularCohesionModel`](GranularCohesionModel.md) · [`GranularContactModel`](GranularContactModel.md) · [`GranularMaterial`](GranularMaterial.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/granular.ts#L40`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/granular.ts#L40)
+- Source [`functions/src/continuum/granular.ts#L253`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/granular.ts#L253)
 
 <!-- END GENERATED -->

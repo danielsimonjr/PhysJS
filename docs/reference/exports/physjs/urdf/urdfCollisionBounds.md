@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf.ts:692`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf.ts#L692)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf.ts:692`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/urdf.ts#L692)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Union of current collider bounds on the robot or one physical body. Welded names
 import { urdfCollisionBounds } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function urdfCollisionBounds(robot: UrdfRobot, name?: string): Aabb | undefined
@@ -37,6 +39,6 @@ function urdfCollisionBounds(robot: UrdfRobot, name?: string): Aabb | undefined
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf.ts#L692`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/urdf.ts#L692)
+- Source [`functions/src/urdf.ts#L692`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/urdf.ts#L692)
 
 <!-- END GENERATED -->

@@ -1,0 +1,54 @@
+{
+  "usage": "getParentChain(world, segment)",
+  "definition": "`getParentChain(world, segment)` returns the handle of the chain that owns the collider `segment`, or `undefined` when no chain owns it.",
+  "details": [
+    "Use it with the collider handle from a contact, an event or a query to find the chain.",
+    "The result is `undefined` for a normal collider, and for a handle that names no live collider. The function does not throw.",
+    "A `segment2d` collider that was attached with `addCollider` or `chain2d` has no parent chain.",
+    "A collider handle holds no world identity. A handle from another world can name an unrelated collider of `world`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addChain, addCollider, createWorld, getChainSegments, getParentChain, raycast, removeChain } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "The first segment belongs to chain 1.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\nconst [segment] = getChainSegments(world, chain);\nconst parent = getParentChain(world, segment);\nassert.equal(parent, chain);\nassert.equal(parent, 1);\nconsole.log(parent);",
+      "executed": true,
+      "output": "1"
+    },
+    {
+      "section": "Scope",
+      "description": "A normal collider has no parent chain.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\nconst h = addCollider(world, ground, { shape: { type: 'circle', radius: 1 }, density: 1 });\nconst parent = getParentChain(world, h);\nassert.equal(parent, undefined);\nconsole.log(parent === undefined);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Find the chain that a ray hits. The ray from `[1, 5]` goes down and hits the chain at 5 m.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\nconst hit = raycast(world, [1, 5], [0, -1]);\nconst parent = getParentChain(world, hit.collider);\nassert.equal(parent, chain);\nassert.ok(Math.abs(hit.distance - 5) < 1e-9);\nconsole.log(parent === chain, hit.distance.toFixed(6));",
+      "executed": true,
+      "output": "true 5.000000"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handle that is not live also gives `undefined`. The result does not show if the collider exists.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst ground = addBody(world, { type: 'static' });\nconst chain = addChain(world, ground, [[4, 0], [2, 0], [0, 0], [-2, 0]]);\nconst [segment] = getChainSegments(world, chain);\nremoveChain(world, chain);\nconst parent = getParentChain(world, segment);\nassert.equal(parent, undefined);\nconsole.log(parent === undefined);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A collider handle carries no world identity. The segment handle of world `a` gives the parent of the unrelated collider of world `b`.",
+      "input": "const a = createWorld({ dims: 2, gravity: [0, 0] });\nconst b = createWorld({ dims: 2, gravity: [0, 0] });\nconst ha = addChain(a, addBody(a, { type: 'static' }), [[1, 0], [0, 0]]);\nconst hb = addChain(b, addBody(b, { type: 'static' }), [[3, 0], [2, 0], [0, 0]]);\nconst [segment] = getChainSegments(a, ha);\nconst parent = getParentChain(b, segment);\nassert.equal(parent, hb);\nconsole.log(parent === hb);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`getChainSegments`](getChainSegments.md) for the opposite direction, [`getChain`](getChain.md), and [`getParentVoxelGrid`](getParentVoxelGrid.md) for voxel colliders.",
+  "seeAlso": [
+    "getChainSegments",
+    "getChain",
+    "getParentVoxelGrid"
+  ]
+}

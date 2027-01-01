@@ -1,0 +1,49 @@
+{
+  "usage": "readGeomagneticField(world, mount, source)",
+  "definition": "`readGeomagneticField(world, mount, source)` evaluates Earth's position-dependent magnetic field at the world pose of `mount`, rotates it through ECEF into the world tangent frame and then into instrument axes, and returns `{ time, magneticField }`.",
+  "details": [
+    "`world` must be a 3-D world (`world.dims === 3`), where `+X` is east, `+Y` is up, and `-Z` is north.",
+    "`source` must be `{ reference, model }` (exact keys; unknown keys throw a `TypeError`), with `reference` a WGS84 `GnssReference` and `model` either `{ type: 'wmm2025', decimalYear }` or `{ type: 'dipole' }`.",
+    "When the instrument world position is exactly `[0, 0, 0]`, `source.reference` is passed directly to `geomagneticField` (preserving exact altitude/epoch bounds). At nonzero positions, `[x, y, z]` is mapped to ENU `[x, -z, y]` and converted to WGS84 via `enuToGeodetic`.",
+    "The local NED field is transformed to ECEF, projected into the reference ENU frame, mapped to world axes `[east, up, -north]`, and rotated into instrument axes via `directionToLocal(pose, ...)` using the composed `[w, x, y, z]` mount quaternion (half-angle convention).",
+    "Returns `{ time: world.time, magneticField }` with components in tesla."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, geomagneticField, readGeomagneticField } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "At the world origin with identity orientation, `magneticField` equals `[east, -down, -north]` from `geomagneticField`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst reference = { latitude: 30, longitude: -97, altitude: 100 };\nconst model = { type: 'wmm2025', decimalYear: 2025.0 };\nconst sample = readGeomagneticField(world, { body }, { reference, model });\nconst el = geomagneticField(reference, model);\nassert.ok(Math.abs(sample.magneticField[0] - el.east) < 1e-18);\nassert.ok(Math.abs(sample.magneticField[1] + el.down) < 1e-18);\nassert.ok(Math.abs(sample.magneticField[2] + el.north) < 1e-18);\nconsole.log(sample.magneticField.map((v) => Number((v * 1e6).toFixed(2))));",
+      "executed": true,
+      "output": "[1.18,-39.45,-24.14]"
+    },
+    {
+      "section": "Scope",
+      "description": "Rotate the sensor by `+pi` rad about `+Y` (`[0, 0, 1, 0]`) so east (`+X`) and north (`-Z`) flip sign while up (`+Y`) is unchanged.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static', rotation: [0, 0, 1, 0] });\nconst reference = { latitude: 0, longitude: 0, altitude: 0 };\nconst model = { type: 'dipole' };\nconst sample = readGeomagneticField(world, { body }, { reference, model });\nconst el = geomagneticField(reference, model);\nassert.ok(Math.abs(sample.magneticField[0] + el.east) < 1e-18);\nassert.ok(Math.abs(sample.magneticField[1] + el.down) < 1e-18);\nassert.ok(Math.abs(sample.magneticField[2] - el.north) < 1e-18);\nconsole.log(sample.magneticField.map((v) => Number((v * 1e6).toFixed(2))));",
+      "executed": true,
+      "output": "[-1.48,-9.91,30.06]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Increasing altitude reduces dipole field magnitude by the inverse-cube factor `(6371000 / (6371000 + h))^3`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst ground = addBody(world, { type: 'static', position: [0, 0, 0] });\nconst aloft = addBody(world, { type: 'static', position: [0, 100000, 0] });\nconst source = { reference: { latitude: 0, longitude: 0, altitude: 0 }, model: { type: 'dipole' } };\nconst b0 = Math.hypot(...readGeomagneticField(world, { body: ground }, source).magneticField);\nconst b1 = Math.hypot(...readGeomagneticField(world, { body: aloft }, source).magneticField);\nconst ratio = (6371000 / 6471000) ** 3;\nassert.ok(Math.abs(b1 / b0 - ratio) < 1e-9);\nconsole.log((b1 / b0).toFixed(6));",
+      "executed": true,
+      "output": "0.954352"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing an unknown field on `source` throws a `TypeError`, and an out-of-range WMM2025 year throws a `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst ref = { latitude: 0, longitude: 0, altitude: 0 };\nlet e1 = '';\ntry {\n  readGeomagneticField(world, { body }, { reference: ref, model: { type: 'dipole' }, extra: 1 });\n} catch (err) {\n  e1 = err.name + ': ' + err.message;\n}\nlet e2 = '';\ntry {\n  readGeomagneticField(world, { body }, { reference: ref, model: { type: 'wmm2025', decimalYear: 2024 } });\n} catch (err) {\n  e2 = err.name + ': ' + err.message;\n}\nassert.ok(e1.startsWith('TypeError: geographic field has no field \"extra\"'));\nassert.equal(e2, 'RangeError: outside WMM2025 date or height interval');\nconsole.log(e1.split(';')[0]);\nconsole.log(e2);",
+      "executed": true,
+      "output": "TypeError: geographic field has no field \"extra\"\nRangeError: outside WMM2025 date or height interval"
+    }
+  ],
+  "seeAlsoText": "See [`geomagneticField`](geomagneticField.md) for standalone NED evaluation, [`readMagnetometer`](readMagnetometer.md) for uniform world fields, and [`createSensorManager`](createSensorManager.md) for clocked magnetometer streams.",
+  "seeAlso": [
+    "geomagneticField",
+    "readMagnetometer",
+    "enuToGeodetic",
+    "createSensorManager"
+  ]
+}

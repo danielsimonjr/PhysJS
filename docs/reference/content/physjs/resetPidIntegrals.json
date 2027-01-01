@@ -1,0 +1,48 @@
+{
+  "usage": "resetPidIntegrals(controller, selected?)",
+  "definition": "`resetPidIntegrals(controller, selected?)` zeroes the accumulated integral errors in `controller.integral` for the `selected` axes, or for all axes when `selected` is omitted.",
+  "details": [
+    "When `selected` is omitted, every entry of `controller.integral` is set to `0` (3 entries in 2-D: `['x', 'y', 'angZ']`; 6 entries in 3-D: `['x', 'y', 'z', 'angX', 'angY', 'angZ']`).",
+    "When `selected` is given, it must be an array of distinct axis names valid for `controller.dims`; duplicate or out-of-dimension axis names throw a `RangeError`.",
+    "`controller.axes` and `controller.gains` are left unchanged, and the function returns `undefined`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createPidController, createWorld, pidCorrection, resetPidIntegrals } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Accumulate linear integral error over a sample and clear all integrals.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(world, body, { kp: 0, ki: 1, kd: 0 });\npidCorrection(world, ctrl, { position: [2, 4] }, 0.5);\nassert.deepEqual(ctrl.integral, [1, 2, 0]);\nresetPidIntegrals(ctrl);\nassert.deepEqual(ctrl.integral, [0, 0, 0]);\nconsole.log(ctrl.integral);",
+      "executed": true,
+      "output": "[0,0,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "Reset only `'x'` while keeping the `'y'` and rotational (`angZ`, radians) integrals intact.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(world, body, { kp: 0, ki: 1, kd: 0 });\npidCorrection(world, ctrl, { position: [2, 4], rotation: [1] }, 0.5);\nresetPidIntegrals(ctrl, ['x']);\nassert.equal(ctrl.integral[0], 0);\nassert.equal(ctrl.integral[1], 2);\nassert.ok(Math.abs(ctrl.integral[2] - 0.5) < 1e-12);\nconsole.log(ctrl.integral.map((v) => Number(v.toFixed(2))));",
+      "executed": true,
+      "output": "[0,2,0.5]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "After resetting integrals, a pure integral controller (`kp = 0, kd = 0`) outputs `0` when the body is already at the target.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(world, body, { kp: 0, ki: 2, kd: 0 });\npidCorrection(world, ctrl, { position: [1, 2, 3] }, 0.5);\nresetPidIntegrals(ctrl);\nconst out = pidCorrection(world, ctrl, { position: [0, 0, 0] }, 0.5);\nassert.deepEqual(out.linear, [0, 0, 0]);\nconsole.log(out.linear);",
+      "executed": true,
+      "output": "[0,0,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing an axis invalid for `controller.dims` throws a `RangeError` and leaves `controller.integral` unchanged.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst ctrl = createPidController(world, body, { kp: 0, ki: 1, kd: 0 });\npidCorrection(world, ctrl, { position: [2, 0] }, 0.5);\nlet message = '';\ntry {\n  resetPidIntegrals(ctrl, ['angX']);\n} catch (err) {\n  message = err.name + ': ' + err.message;\n}\nassert.equal(message, 'RangeError: expected distinct PID axes in this dimension');\nassert.equal(ctrl.integral[0], 1);\nconsole.log(message, ctrl.integral[0]);",
+      "executed": true,
+      "output": "RangeError: expected distinct PID axes in this dimension 1"
+    }
+  ],
+  "seeAlsoText": "See [`createPidController`](createPidController.md), [`pidCorrection`](pidCorrection.md), [`applyPidCorrection`](applyPidCorrection.md), and [`setPidGains`](setPidGains.md).",
+  "seeAlso": [
+    "createPidController",
+    "pidCorrection",
+    "applyPidCorrection",
+    "setPidGains",
+    "setPidAxes"
+  ]
+}

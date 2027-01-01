@@ -1,0 +1,49 @@
+{
+  "usage": "restoreSensors(world, data)",
+  "definition": "`restoreSensors(world, data)` decodes a binary checkpoint from `snapshotSensors` (`ArrayBuffer` or `Uint8Array`), validates its checksum and packet history against `world`, and returns a restored `SensorManager`.",
+  "details": [
+    "Verifies `magic === 'PHYSJS-SENSORS'`, `version === 1`, `saved.worldChecksum === checksum(world)`, and `0 <= saved.epoch <= saved.time <= world.time`. A mismatched world or inconsistent history throws a `RangeError`. `data` must be a trusted local checkpoint: a damaged one can also fail with another error type, such as a `TypeError` from descriptor validation.",
+    "Re-validates every stream descriptor via `createSensorManager` (including 3-D world check, body handle liveness, and mount configuration) and checks stream histories, drift vectors, IMU previous velocity/spin, and queued packet payloads and timestamps.",
+    "Restores the saved `epoch`, `time`, histories, queues, and `dropped` counts onto the returned `SensorManager`, so subsequent `updateSensors` and `drainSensorPackets` calls continue deterministically from the checkpoint.",
+    "Because `worldChecksum` is computed by `checksum(world)`, stepping or mutating physical state in `world` before calling `restoreSensors` causes a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createSensorManager, createWorld, drainSensorPackets, getSensorStatus, restore, restoreSensors, snapshot, snapshotSensors, step, updateSensors } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Round-trip a world and its sensor manager through `snapshot` / `snapshotSensors` and `restore` / `restoreSensors`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst manager = createSensorManager(world, [\n  { id: 'mag', type: 'magnetometer', mount: { body }, rateHz: 10, fieldWorld: [0, 0, 50] },\n]);\nstep(world, 0.1);\nupdateSensors(manager);\nconst wBuf = snapshot(world);\nconst sBuf = snapshotSensors(manager);\nconst w2 = createWorld({ dims: 3, gravity: [0, 0, 0] });\nrestore(w2, wBuf);\nconst m2 = restoreSensors(w2, sBuf);\nconst status = getSensorStatus(m2, 'mag');\nassert.equal(status.captured, 1);\nassert.equal(status.queued, 1);\nconsole.log(status.captured, status.queued);",
+      "executed": true,
+      "output": "1 1"
+    },
+    {
+      "section": "Scope",
+      "description": "`restoreSensors` accepts a `Uint8Array` view as well as an `ArrayBuffer`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst manager = createSensorManager(world, [\n  { id: 'imu', type: 'imu', mount: { body }, rateHz: 20 },\n]);\nconst bytes = new Uint8Array(snapshotSensors(manager));\nconst restored = restoreSensors(world, bytes);\nassert.equal(restored.streams.size, 1);\nassert.equal(restored.epoch, 0);\nconsole.log(restored.streams.size, restored.epoch);",
+      "executed": true,
+      "output": "1 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A restored manager produces identical subsequent noisy readings to the original branch because seed, sequence, and Brownian drift are preserved.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst manager = createSensorManager(world, [\n  { id: 'imu', type: 'imu', mount: { body }, rateHz: 10, accelerometerNoise: { standardDeviation: 0.2, randomWalk: 0.05 }, seed: 9 },\n]);\nstep(world, 0.1);\nupdateSensors(manager);\ndrainSensorPackets(manager);\nconst w2 = createWorld({ dims: 3, gravity: [0, -10, 0] });\nrestore(w2, snapshot(world));\nconst m2 = restoreSensors(w2, snapshotSensors(manager));\nstep(world, 0.1);\nupdateSensors(manager);\nstep(w2, 0.1);\nupdateSensors(m2);\nconst a = drainSensorPackets(manager)[0].sample.accelerometer;\nconst b = drainSensorPackets(m2)[0].sample.accelerometer;\nassert.deepEqual(a, b);\nconsole.log(a.length, a.every((v, i) => v === b[i]));",
+      "executed": true,
+      "output": "3 true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Restoring a sensor checkpoint against a world whose state no longer matches its checksum throws a `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst manager = createSensorManager(world, [\n  { id: 'imu', type: 'imu', mount: { body }, rateHz: 10 },\n]);\nconst sBuf = snapshotSensors(manager);\nstep(world, 0.1);\nlet message = '';\ntry {\n  restoreSensors(world, sBuf);\n} catch (err) {\n  message = err.name + ': ' + err.message;\n}\nassert.equal(message, 'RangeError: invalid or mismatched sensor checkpoint');\nconsole.log(message);",
+      "executed": true,
+      "output": "RangeError: invalid or mismatched sensor checkpoint"
+    }
+  ],
+  "seeAlsoText": "See [`snapshotSensors`](snapshotSensors.md) to create a checkpoint, [`restore`](restore.md) to restore the matching world, and [`createSensorManager`](createSensorManager.md).",
+  "seeAlso": [
+    "snapshotSensors",
+    "restore",
+    "createSensorManager",
+    "updateSensors",
+    "drainSensorPackets"
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "usage": "scanLidar(world, mount, options)",
+  "definition": "`scanLidar(world, mount, options)` casts a grid of 3-D rays from `mount` along `(azimuth, elevation)` directions in instrument axes and returns a row-major `ScanFrame<LidarReturn>`.",
+  "details": [
+    "`world` must be a 3-D world (`world.dims === 3`), and `mount` uses the instrument convention `+Z` forward, `+Y` up, `+X` right with `[w, x, y, z]` mount rotation (half-angle convention).",
+    "`options` requires `azimuths` (radians from `+Z` toward `+X`, columns) and positive finite `maxRange` (m), with optional `elevations` (radians above XZ in `[-pi/2, pi/2]`, rows, default `[0]`), `minRange` (m, default `0`, `0 <= minRange <= maxRange`), and `groups` (`{ membership, filter }` uint32 masks). Total rays `width * height` must be in `[1, 4194304]`.",
+    "Each beam direction in instrument axes is `[cos(e) * sin(a), sin(e), cos(e) * cos(a)]`. Returns are stored row-major by elevation then azimuth.",
+    "Colliders attached to `mount.body`, sensor colliders (`sensor: true`), and inactive colliders are ignored. Ties at equal distance are resolved by ascending collider handle.",
+    "A hit closer than `minRange` still occludes the beam and yields `undefined` rather than returning a farther surface behind it. Each valid `LidarReturn` contains `{ body, collider, range, point, normal }` with `point` and `normal` in instrument axes."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, scanLidar } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Cast a single forward lidar ray along `+Z` at a sphere centred at `[0, 0, 5]` with radius 1 m (expected range 4 m).",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst host = addBody(world, { type: 'static' });\nconst target = addBody(world, { type: 'static', position: [0, 0, 5] });\naddCollider(world, target, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst frame = scanLidar(world, { body: host }, { azimuths: [0], maxRange: 20 });\nconst hit = frame.returns[0];\nassert.equal(frame.width, 1);\nassert.equal(frame.height, 1);\nassert.ok(Math.abs(hit.range - 4) < 1e-12);\nassert.ok(Math.abs(hit.normal[2] + 1) < 1e-12);\nassert.ok(Math.abs(hit.normal[0]) < 1e-12 && Math.abs(hit.normal[1]) < 1e-12);\nassert.ok(Math.hypot(hit.point[0], hit.point[1], hit.point[2] - 4) < 1e-12);\nconsole.log(hit.range, hit.point, hit.normal);",
+      "executed": true,
+      "output": "4 [0,0,4] [0,0,-1]"
+    },
+    {
+      "section": "Scope",
+      "description": "Scan three azimuths (`-pi/2`, `0`, `+pi/2` rad) where only the `+pi/2` (`+X`) ray intersects a sphere at `[6, 0, 0]`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst host = addBody(world, { type: 'static' });\nconst target = addBody(world, { type: 'static', position: [6, 0, 0] });\naddCollider(world, target, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst frame = scanLidar(world, { body: host }, { azimuths: [-Math.PI / 2, 0, Math.PI / 2], maxRange: 10 });\nconst ranges = frame.returns.map((r) => (r ? Number(r.range.toFixed(2)) : null));\nassert.deepEqual(ranges, [null, null, 5]);\nconsole.log(ranges);",
+      "executed": true,
+      "output": "[null,null,5]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "An occluder inside the blind zone (`range < minRange`) blocks a farther target and produces `undefined`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst host = addBody(world, { type: 'static' });\nconst nearObj = addBody(world, { type: 'static', position: [0, 0, 2] });\nconst farObj = addBody(world, { type: 'static', position: [0, 0, 8] });\naddCollider(world, nearObj, { shape: { type: 'sphere', radius: 0.5 }, density: 1 });\naddCollider(world, farObj, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst frame = scanLidar(world, { body: host }, { azimuths: [0], minRange: 3, maxRange: 15 });\nassert.equal(frame.returns[0], undefined);\nconsole.log(frame.returns[0]);",
+      "executed": true,
+      "output": "undefined"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An elevation outside `[-pi/2, pi/2]` or `minRange > maxRange` throws a `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst host = addBody(world, { type: 'static' });\nlet e1 = '';\ntry {\n  scanLidar(world, { body: host }, { azimuths: [0], elevations: [2], maxRange: 10 });\n} catch (err) {\n  e1 = err.name + ': ' + err.message;\n}\nlet e2 = '';\ntry {\n  scanLidar(world, { body: host }, { azimuths: [0], minRange: 12, maxRange: 10 });\n} catch (err) {\n  e2 = err.name + ': ' + err.message;\n}\nassert.equal(e1, 'RangeError: Elevation outside [-π/2, π/2]');\nassert.equal(e2, 'RangeError: minRange exceeds maxRange');\nconsole.log(e1);\nconsole.log(e2);",
+      "executed": true,
+      "output": "RangeError: Elevation outside [-π/2, π/2]\nRangeError: minRange exceeds maxRange"
+    }
+  ],
+  "seeAlsoText": "See [`scanRadar`](scanRadar.md) for Doppler velocity returns, [`captureDepth`](captureDepth.md) for pinhole depth images, and [`instrumentPose`](instrumentPose.md).",
+  "seeAlso": [
+    "scanRadar",
+    "captureDepth",
+    "instrumentPose",
+    "createSensorManager"
+  ]
+}

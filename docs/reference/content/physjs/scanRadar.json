@@ -1,0 +1,49 @@
+{
+  "usage": "scanRadar(world, mount, options)",
+  "definition": "`scanRadar(world, mount, options)` casts a 3-D scan grid from `mount` and augments each hit with target relative velocity, radial range rate, and monostatic Doppler frequency shift.",
+  "details": [
+    "Inherits all ray geometry, filtering, and validation rules from `scanLidar` (3-D world, `+Z` forward, `+Y` up, `+X` right, `[w, x, y, z]` mount rotation, azimuths/elevations in radians, `minRange <= maxRange`, blind-zone occlusion, host-body and sensor exclusion).",
+    "`options.carrierHz` is required and must be a positive finite transmit frequency in Hz; non-positive or non-finite numbers throw a `RangeError`, and a missing or non-number value throws a `TypeError`.",
+    "For each detected hit, `relativeVelocity` is `(targetPointVelocity - receiverVelocity)` expressed in instrument axes (m/s), and `radialVelocity = dot(direction, relativeVelocity)` (m/s, positive for recession, negative for approach).",
+    "`dopplerHz = (-2 * radialVelocity / c) * carrierHz` using the SI speed of light `c = 299792458` m/s, so approaching targets produce a positive Doppler shift.",
+    "Non-finite Doppler shifts throw a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, scanRadar } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Detect an approaching sphere moving at `-10` m/s along `+Z` with a 77 GHz carrier (`dopplerHz > 0`).",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst host = addBody(world, { type: 'static' });\nconst target = addBody(world, { type: 'dynamic', mass: 1, position: [0, 0, 10], linearVelocity: [0, 0, -10] });\naddCollider(world, target, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst frame = scanRadar(world, { body: host }, { azimuths: [0], maxRange: 50, carrierHz: 77e9 });\nconst hit = frame.returns[0];\nconst expectedDoppler = (-2 * -10 / 299792458) * 77e9;\nassert.ok(Math.abs(hit.range - 9) < 1e-12);\nassert.ok(Math.abs(hit.radialVelocity + 10) < 1e-12);\nassert.ok(Math.abs(hit.dopplerHz - expectedDoppler) < 1e-6);\nconsole.log(hit.range, hit.radialVelocity, hit.dopplerHz.toFixed(2));",
+      "executed": true,
+      "output": "9 -10 5136.89"
+    },
+    {
+      "section": "Scope",
+      "description": "Measure zero Doppler shift when the host and target move at the same velocity.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst host = addBody(world, { type: 'dynamic', mass: 1, linearVelocity: [0, 0, 15] });\nconst target = addBody(world, { type: 'dynamic', mass: 1, position: [0, 0, 8], linearVelocity: [0, 0, 15] });\naddCollider(world, target, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst frame = scanRadar(world, { body: host }, { azimuths: [0], maxRange: 20, carrierHz: 24e9 });\nconst hit = frame.returns[0];\nassert.equal(hit.radialVelocity, 0);\nassert.equal(hit.dopplerHz === 0, true);\nconsole.log(hit.radialVelocity, hit.dopplerHz === 0);",
+      "executed": true,
+      "output": "0 true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Purely transverse motion perpendicular to the beam produces `radialVelocity = 0` and `dopplerHz = 0` while preserving `relativeVelocity`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst host = addBody(world, { type: 'static' });\nconst target = addBody(world, { type: 'dynamic', mass: 1, position: [0, 0, 6], linearVelocity: [5, 0, 0] });\naddCollider(world, target, { shape: { type: 'sphere', radius: 1 }, density: 1 });\nconst frame = scanRadar(world, { body: host }, { azimuths: [0], maxRange: 20, carrierHz: 77e9 });\nconst hit = frame.returns[0];\nassert.deepEqual(hit.relativeVelocity, [5, 0, 0]);\nassert.equal(hit.radialVelocity, 0);\nassert.equal(hit.dopplerHz === 0, true);\nconsole.log(hit.relativeVelocity, hit.dopplerHz === 0);",
+      "executed": true,
+      "output": "[5,0,0] true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A non-positive `carrierHz` throws a `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst host = addBody(world, { type: 'static' });\nlet message = '';\ntry {\n  scanRadar(world, { body: host }, { azimuths: [0], maxRange: 10, carrierHz: 0 });\n} catch (err) {\n  message = err.name + ': ' + err.message;\n}\nassert.equal(message.split(';')[0], 'RangeError: carrierHz must be a finite number > 0');\nconsole.log(message.split(';')[0]);",
+      "executed": true,
+      "output": "RangeError: carrierHz must be a finite number > 0"
+    }
+  ],
+  "seeAlsoText": "See [`scanLidar`](scanLidar.md) for range-only ray scans, [`captureDepth`](captureDepth.md) for depth images, and [`createSensorManager`](createSensorManager.md) for noisy clocked radar.",
+  "seeAlso": [
+    "scanLidar",
+    "captureDepth",
+    "instrumentPose",
+    "createSensorManager"
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "usage": "readImu(imu)",
+  "definition": "`readImu(imu)` computes the average rigid-body specific force (m/s²) and current angular velocity (rad/s) in instrument axes over the elapsed interval since the previous sample, updates `imu` in place, and returns an `ImuSample`.",
+  "details": [
+    "Requires `interval = imu.world.time - imu.time > 0` (finite positive); calling `readImu` without advancing `world.time` throws a `RangeError`.",
+    "Average centre-of-mass linear acceleration `a = (v - prevV) / interval` and angular acceleration `alpha = (w - prevW) / interval` are combined with the current lever arm `r` (body offset rotated into world axes) as `a + alpha x r + w x (w x r)`.",
+    "Specific force is `(a + lever) - world.gravity`, transformed into instrument axes using the conjugate of the composed instrument-to-world `[w, x, y, z]` quaternion. `gyroscope` is the current angular velocity `w` transformed into instrument axes (rad/s).",
+    "A free-falling body with zero offset reads `[0, 0, 0]` m/s²; a stationary body under `[0, -g, 0]` gravity with identity orientation reads `[0, +g, 0]` m/s².",
+    "Mutates `imu.time`, `imu.velocity`, and `imu.spin` to the current world state and returns `{ time, interval, accelerometer, gyroscope }`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createImu, createWorld, readImu, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A stationary body in `[0, -9.81, 0]` m/s² gravity measures `[0, 9.81, 0]` m/s² specific force.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst body = addBody(world, { type: 'static' });\nconst imu = createImu(world, { body });\nstep(world, 0.1);\nconst s = readImu(imu);\nassert.ok(Math.abs(s.interval - 0.1) < 1e-12);\nassert.ok(Math.abs(s.accelerometer[1] - 9.81) < 1e-12);\nassert.ok(Math.abs(s.accelerometer[0]) < 1e-12 && Math.abs(s.accelerometer[2]) < 1e-12);\nassert.deepEqual(s.gyroscope, [0, 0, 0]);\nconsole.log(s.accelerometer.map((v) => Number(v.toFixed(2))), s.gyroscope);",
+      "executed": true,
+      "output": "[0,9.81,0] [0,0,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "An IMU mounted 2 m along body `+X` on a body spinning at `3` rad/s about `+Z` measures centripetal acceleration `w x (w x r) = [-18, 0, 0]` m/s² in instrument axes.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1, angularVelocity: [0, 0, 3] });\nconst imu = createImu(world, { body, offset: [2, 0, 0] });\nstep(world, 0.01);\nconst s = readImu(imu);\nassert.ok(Math.abs(s.accelerometer[0] + 18) < 1e-9);\nassert.ok(Math.abs(s.accelerometer[1]) < 1e-9 && Math.abs(s.accelerometer[2]) < 1e-9);\nassert.ok(Math.abs(s.gyroscope[2] - 3) < 1e-12);\nconsole.log(s.accelerometer.map((v) => Number(v.toFixed(2))), s.gyroscope[2]);",
+      "executed": true,
+      "output": "[-18,0,0] 3"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A dynamic body in pure free fall with zero mount offset measures zero specific force.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, -10, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 1 });\nconst imu = createImu(world, { body });\nstep(world, 0.1);\nconst s = readImu(imu);\nassert.ok(s.accelerometer.every((v) => Math.abs(v) < 1e-12));\nconsole.log(s.accelerometer.map((v) => Number(v.toFixed(6))));",
+      "executed": true,
+      "output": "[0,0,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling `readImu` twice at the same simulation timestamp throws a `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'static' });\nconst imu = createImu(world, { body });\nlet message = '';\ntry {\n  readImu(imu);\n} catch (err) {\n  message = err.name + ': ' + err.message;\n}\nassert.equal(message.split(';')[0], 'RangeError: elapsed simulation time must be a finite number > 0');\nconsole.log(message.split(';')[0]);",
+      "executed": true,
+      "output": "RangeError: elapsed simulation time must be a finite number > 0"
+    }
+  ],
+  "seeAlsoText": "See [`createImu`](createImu.md) to seed the IMU state, [`instrumentPose`](instrumentPose.md) for mount frames, and [`createSensorManager`](createSensorManager.md) for clocked acquisition with noise.",
+  "seeAlso": [
+    "createImu",
+    "instrumentPose",
+    "createSensorManager"
+  ]
+}

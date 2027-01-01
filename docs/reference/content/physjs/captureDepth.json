@@ -1,0 +1,49 @@
+{
+  "usage": "captureDepth(world, mount, options)",
+  "definition": "`captureDepth(world, mount, options)` renders an ideal pinhole optical-axis depth image from `mount` in a 3-D world and returns `{ time, width, height, depth, colliders }`.",
+  "details": [
+    "`world` must be a 3-D world (`world.dims === 3`). The camera looks along instrument `+Z` with `+Y` up and `+X` image right, using `[w, x, y, z]` mount rotation (half-angle convention).",
+    "`options` requires integer `width >= 1`, `height >= 1` (`width * height <= 4194304`), `verticalFov` in `(0, pi)` radians, and positive `far` (m), with optional `near` (`0 <= near < far`, default `0`) and `groups` (`{ membership, filter }` uint32 masks). Invalid frustum parameters throw a `RangeError`.",
+    "Pixels are square with pitch `2 * tan(verticalFov / 2) / height`, centred principal point, and row-major top-left-first indexing (`row = 0` is top, `col = 0` is left).",
+    "`depth` is a `Float64Array` storing optical-axis distance `hit.range * z` (metres along `+Z`, not Euclidean ray length), and `colliders` is a `Float64Array` of hit collider handles. Missed pixels or pixels closer than `near` store `Infinity` in `depth` and `-1` in `colliders`.",
+    "Colliders on `mount.body`, sensor colliders, and inactive colliders are ignored; an occluder closer than `near` still blocks pixels behind it."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, captureDepth, createWorld } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Capture a 1x1 depth pixel looking at a box centred at `[0, 0, 5]` with half-extents `[5, 5, 1]` m (front face at `z = 4` m).",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst cam = addBody(world, { type: 'static' });\nconst wall = addBody(world, { type: 'static', position: [0, 0, 5] });\nconst col = addCollider(world, wall, { shape: { type: 'box', halfExtents: [5, 5, 1] }, density: 1 });\nconst frame = captureDepth(world, { body: cam }, { width: 1, height: 1, verticalFov: Math.PI / 2, far: 20 });\nassert.ok(Math.abs(frame.depth[0] - 4) < 1e-12);\nassert.equal(frame.colliders[0], col);\nconsole.log(frame.depth[0], frame.colliders[0]);",
+      "executed": true,
+      "output": "4 1"
+    },
+    {
+      "section": "Scope",
+      "description": "Verify that a flat plane perpendicular to `+Z` at `z = 4` m produces constant optical-axis depth `4` across every pixel of a 3x2 image.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst cam = addBody(world, { type: 'static' });\nconst wall = addBody(world, { type: 'static', position: [0, 0, 5] });\naddCollider(world, wall, { shape: { type: 'box', halfExtents: [20, 20, 1] }, density: 1 });\nconst frame = captureDepth(world, { body: cam }, { width: 3, height: 2, verticalFov: Math.PI / 2, far: 20 });\nconst allFour = Array.from(frame.depth).every((d) => Math.abs(d - 4) < 1e-12);\nassert.equal(frame.depth.length, 6);\nassert.equal(allFour, true);\nconsole.log(frame.depth.length, allFour);",
+      "executed": true,
+      "output": "6 true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Empty sky pixels record `Infinity` depth and collider `-1`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst cam = addBody(world, { type: 'static' });\nconst frame = captureDepth(world, { body: cam }, { width: 2, height: 1, verticalFov: Math.PI / 3, near: 0.5, far: 10 });\nassert.equal(frame.depth[0], Infinity);\nassert.equal(frame.colliders[0], -1);\nconsole.log(frame.depth[0], frame.colliders[0]);",
+      "executed": true,
+      "output": "Infinity -1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A `verticalFov >= pi` or `near >= far` throws a `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst cam = addBody(world, { type: 'static' });\nlet e1 = '';\ntry {\n  captureDepth(world, { body: cam }, { width: 2, height: 2, verticalFov: Math.PI, far: 10 });\n} catch (err) {\n  e1 = err.name + ': ' + err.message;\n}\nlet e2 = '';\ntry {\n  captureDepth(world, { body: cam }, { width: 2, height: 2, verticalFov: 1, near: 10, far: 10 });\n} catch (err) {\n  e2 = err.name + ': ' + err.message;\n}\nassert.equal(e1, 'RangeError: Invalid pinhole frustum');\nassert.equal(e2, 'RangeError: Invalid pinhole frustum');\nconsole.log(e1);",
+      "executed": true,
+      "output": "RangeError: Invalid pinhole frustum"
+    }
+  ],
+  "seeAlsoText": "See [`scanLidar`](scanLidar.md) and [`scanRadar`](scanRadar.md) for angular ray scans, [`instrumentPose`](instrumentPose.md), and [`createSensorManager`](createSensorManager.md).",
+  "seeAlso": [
+    "scanLidar",
+    "scanRadar",
+    "instrumentPose",
+    "createSensorManager"
+  ]
+}

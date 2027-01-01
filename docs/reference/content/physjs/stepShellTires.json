@@ -1,0 +1,47 @@
+{
+  "usage": "stepShellTires(world, dt, batch, options?)",
+  "definition": "`stepShellTires(world, dt, batch, options?)` advances one or more dynamic `ShellSpindle` entries and the rigid `world` together over one coupled interval `dt`, iterating on private trial worlds until end-pose spindle discrepancy falls below `tolerance` and committing atomically.",
+  "details": [
+    "Requires positive `dt`, a non-empty `batch` of unique `ShellSpindle` entries `{ tire, input?, driveTorque?, stator? }` where every `tire.rim` is an enabled dynamic body (an optional `stator` is a distinct enabled body). `driveTorque` acts about rim local `+X`, and a dynamic `stator` receives `-driveTorque`.",
+    "`options` supports `tolerance` (default `1e-9` m), positive integer `maxIterations` (default `16`), and synchronous `advance` function (default `step`, or e.g. `createWasmStepper()`).",
+    "Runs interface fixed-point iterations on cloned trial worlds so the end pose of each spindle includes shell, road, drive torque, joint, and contact responses. On convergence, commits both the rigid world and all `tire.state` snapshots and returns `{ iterations, residual, reports }`; on failure or validation error, leaves `world` and every `tire` untouched. Failure to converge within `maxIterations` throws `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createShellTire, createWorld, getAngularVelocity, stepShellTires } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Advance a dynamic rim and its pressurized shell tire with an applied `+X` drive torque.",
+      "input": "const shellOpts = {\n  rimRadius: 0.2,\n  height: 0.1,\n  segments: 12,\n  widthSegments: 4,\n  thickness: 0.01,\n  young: 2e7,\n  poisson: 0.35,\n  density: 1100,\n  pressure: 150000,\n  contact: {\n    stiffness: 150000,\n    damping: 300,\n    friction: 0.9,\n    slipSpeed: 0.1\n  }\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst rim = addBody(world, { type: 'dynamic', mass: 12, inertia: [0.6, 0.3, 0.3], position: [0, 0.5, 0] });\nconst tire = createShellTire(world, rim, { ...shellOpts, segments: 8, widthSegments: 2 });\nconst res = stepShellTires(world, 0.001, [{ tire, driveTorque: 20 }], { tolerance: 1e-6, maxIterations: 12 });\nconst wx = getAngularVelocity(world, rim)[0];\nassert.equal(tire.state.time, 0.001);\nassert.ok(wx > 0 && res.iterations >= 1);\nconsole.log(tire.state.time, wx > 0, res.iterations >= 1);",
+      "executed": true,
+      "output": "0.001 true true"
+    },
+    {
+      "section": "Scope",
+      "description": "Supply a dynamic `stator` body to absorb the equal-and-opposite reaction torque.",
+      "input": "const shellOpts = {\n  rimRadius: 0.2,\n  height: 0.1,\n  segments: 12,\n  widthSegments: 4,\n  thickness: 0.01,\n  young: 2e7,\n  poisson: 0.35,\n  density: 1100,\n  pressure: 150000,\n  contact: {\n    stiffness: 150000,\n    damping: 300,\n    friction: 0.9,\n    slipSpeed: 0.1\n  }\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst rim = addBody(world, { type: 'dynamic', mass: 12, inertia: [0.6, 0.3, 0.3], position: [0, 0.5, 0] });\nconst stator = addBody(world, { type: 'dynamic', mass: 20, inertia: [1, 1, 1], position: [0, 0.5, 0] });\nconst tire = createShellTire(world, rim, { ...shellOpts, segments: 8, widthSegments: 2 });\nstepShellTires(world, 0.001, [{ tire, driveTorque: 20, stator }], { tolerance: 1e-6 });\nconst wRim = getAngularVelocity(world, rim)[0];\nconst wStat = getAngularVelocity(world, stator)[0];\nassert.ok(wRim > 0 && wStat < 0);\nconsole.log(wRim > 0, wStat < 0);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "With zero drive torque and zero gravity, a resting spindle converges within `tolerance` and returns one report.",
+      "input": "const shellOpts = {\n  rimRadius: 0.2,\n  height: 0.1,\n  segments: 12,\n  widthSegments: 4,\n  thickness: 0.01,\n  young: 2e7,\n  poisson: 0.35,\n  density: 1100,\n  pressure: 150000,\n  contact: {\n    stiffness: 150000,\n    damping: 300,\n    friction: 0.9,\n    slipSpeed: 0.1\n  }\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst rim = addBody(world, { type: 'dynamic', mass: 12, inertia: [0.6, 0.3, 0.3], position: [0, 0.5, 0] });\nconst tire = createShellTire(world, rim, { ...shellOpts, segments: 8, widthSegments: 2 });\nconst res = stepShellTires(world, 0.001, [{ tire }], { tolerance: 1e-6 });\nassert.ok(res.residual <= 1e-6);\nassert.equal(res.reports.length, 1);\nconsole.log(res.reports.length, res.residual <= 1e-6);",
+      "executed": true,
+      "output": "1 true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Empty batch, duplicate tire entry, static rim, or `stator === rim` throws `RangeError` atomically.",
+      "input": "const shellOpts = {\n  rimRadius: 0.2,\n  height: 0.1,\n  segments: 12,\n  widthSegments: 4,\n  thickness: 0.01,\n  young: 2e7,\n  poisson: 0.35,\n  density: 1100,\n  pressure: 150000,\n  contact: {\n    stiffness: 150000,\n    damping: 300,\n    friction: 0.9,\n    slipSpeed: 0.1\n  }\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst statRim = addBody(world, { type: 'static', position: [0, 0.5, 0] });\nconst dynRim = addBody(world, { type: 'dynamic', mass: 12, inertia: [0.6, 0.3, 0.3], position: [0, 0.5, 0] });\nconst statTire = createShellTire(world, statRim, { ...shellOpts, segments: 8, widthSegments: 2 });\nconst dynTire = createShellTire(world, dynRim, { ...shellOpts, segments: 8, widthSegments: 2 });\nconst errs = [];\nfor (const fn of [\n  () => stepShellTires(world, 0.001, []),\n  () => stepShellTires(world, 0.001, [{ tire: dynTire }, { tire: dynTire }]),\n  () => stepShellTires(world, 0.001, [{ tire: statTire }]),\n  () => stepShellTires(world, 0.001, [{ tire: dynTire, stator: dynRim }])\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError', 'RangeError']);\nassert.equal(dynTire.state.time, 0);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`applyShellTire`](applyShellTire.md) for explicit single-step evaluation and [`createShellTire`](createShellTire.md) to create a shell tire.",
+  "seeAlso": [
+    "applyShellTire",
+    "createShellTire",
+    "getShellTireState",
+    "setShellTireState"
+  ]
+}

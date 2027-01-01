@@ -1,0 +1,47 @@
+{
+  "usage": "applySoil(world, soil, footprints, dt)",
+  "definition": "`applySoil(world, soil, footprints, dt)` advances the deformable `soil` grid by `dt` seconds under a batch of 3-D body-local `SoilLoad`s, commits terrain deformation, queues the resulting contact forces and torques onto `'dynamic'` bodies in `world`, and returns one `SoilContact` per load.",
+  "details": [
+    "Requires `world.dims === 3` (`RangeError('Expected a 3D world')`) and an array of `SoilLoad`s (`TypeError('Expected footprints')`). Call once per rigid step immediately before `step(world, dt)`.",
+    "Accepts rectangular body-local `SoilFootprint` pads (transformed from body coordinates via the body's scalar-first `[w, x, y, z]` unit quaternion pose, with local `yaw` in radians around `+Y`) and `SoilColliderFootprint` collider batches. The owner of a rectangular pad must be an enabled `'dynamic'` body (`RangeError('disabled soil pad owner')`, `RangeError('Expected a dynamic soil body')`).",
+    "Queues `(c.force, c.torque)` via `PendingLoads` only for loads with `c.normalForce > 0` whose owner body is `'dynamic'`. Validation and contact computation run before committing either `soil` or `PendingLoads`, so a rejected call leaves both untouched."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, applySoil, createSoil, createWorld, getLinearVelocity, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Apply a rectangular soil footprint under a 100 kg dynamic body, step the world, and verify upward impulse matches `force * dt / mass`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 100, inertia: [10, 10, 10], position: [0, -0.04, 0] });\nconst soil = createSoil({\n  origin: [-1, 0, -1], columns: 4, rows: 4, cellSize: 0.5,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 5e6, cohesion: 500, frictionAngle: 0.5, shearLength: 0.02,\n});\nconst [c] = applySoil(world, soil, [{ body, center: [0, 0, 0], width: 0.6, length: 0.6 }], 0.01);\nstep(world, 0.01);\nconst vy = getLinearVelocity(world, body)[1];\nassert.ok(Math.abs(vy - (c.force[1] * 0.01) / 100) < 1e-12);\nassert.equal(soil.time, 0.01);\nconsole.log(c.normalForce.toFixed(1), vy.toFixed(4));",
+      "executed": true,
+      "output": "7224.0 0.7224"
+    },
+    {
+      "section": "Scope",
+      "description": "Pass an empty batch `[]` to unload previously active soil cells while advancing `soil.time`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 100, inertia: [10, 10, 10], position: [0, -0.04, 0] });\nconst soil = createSoil({\n  origin: [-1, 0, -1], columns: 4, rows: 4, cellSize: 0.5,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 5e6, cohesion: 500, frictionAngle: 0.5, shearLength: 0.02,\n});\napplySoil(world, soil, [{ body, center: [0, 0, 0], width: 0.6, length: 0.6 }], 0.01);\nconst unloaded = applySoil(world, soil, [], 0.01);\nassert.equal(unloaded.length, 0);\nassert.equal(soil.active.size, 0);\nassert.equal(soil.time, 0.02);\nconsole.log(unloaded.length, soil.active.size, soil.time);",
+      "executed": true,
+      "output": "0 0 0.02"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Body-local tread `velocity` adds to the body's rigid velocity to generate forward traction force in `+x`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 100, inertia: [10, 10, 10], position: [0, -0.04, 0] });\nconst soil = createSoil({\n  origin: [-1, 0, -1], columns: 4, rows: 4, cellSize: 0.5,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 5e6, cohesion: 500, frictionAngle: 0.5, shearLength: 0.02,\n});\nconst [c] = applySoil(world, soil, [{ body, center: [0, 0, 0], width: 0.6, length: 0.6, velocity: [-1, 0, 0] }], 0.01);\nstep(world, 0.01);\nconst vx = getLinearVelocity(world, body)[0];\nassert.ok(c.force[0] > 0);\nassert.ok(Math.abs(vx - (c.force[0] * 0.01) / 100) < 1e-12);\nconsole.log(c.force[0].toFixed(1), vx.toFixed(4));",
+      "executed": true,
+      "output": "1623.6 0.1624"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A 2-D world throws before modifying `soil` or queuing loads.",
+      "input": "const w2 = createWorld({ dims: 2, gravity: [0, 0] });\nconst soil = createSoil({\n  origin: [-1, 0, -1], columns: 2, rows: 2, cellSize: 1,\n  bekkerKc: 1000, bekkerKphi: 5e5, exponent: 1, elasticStiffness: 5e6, cohesion: 0, frictionAngle: 0.5, shearLength: 0.02,\n});\nlet msg = '';\ntry { applySoil(w2, soil, [], 0.01); } catch (e) { msg = e.name + ': ' + e.message; }\nassert.equal(msg, 'RangeError: Expected a 3D world');\nassert.equal(soil.time, 0);\nconsole.log(msg, '|', soil.time);",
+      "executed": true,
+      "output": "RangeError: Expected a 3D world | 0"
+    }
+  ],
+  "seeAlsoText": "See [`previewSoil`](previewSoil.md) to evaluate contacts without mutating state, [`validateSoilLoads`](validateSoilLoads.md) to pre-validate loads, [`stepSoil`](stepSoil.md) for prescribed footprints, and [`createSoil`](createSoil.md) to build the terrain.",
+  "seeAlso": [
+    "previewSoil",
+    "validateSoilLoads",
+    "stepSoil",
+    "createSoil"
+  ]
+}

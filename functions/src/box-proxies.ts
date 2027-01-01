@@ -45,6 +45,7 @@ export function boxPadding(c: ColliderRecord) {
     shape.type === 'convexPolyhedron' ||
     shape.type === 'polygon' ||
     shape.type === 'roundedPolygon' ||
+    shape.type === 'segment' ||
     shape.type === 'segment2d'
   )
     return Math.min(

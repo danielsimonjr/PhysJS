@@ -1,0 +1,47 @@
+{
+  "usage": "stepShaftDriveline(stand, input, dt)",
+  "definition": "`stepShaftDriveline(stand, input, dt)` advances a standalone 4-wheel mechanical shaft driveline (longitudinal propeller shafts, right-angle conical gearsets, open or lockable differentials, optional flexible shafts/half-shafts, service brakes, and optional recoiling housing) for one timestep `dt` with no hidden internal history.",
+  "details": [
+    "`stand` specifies `driveline` (`ShaftDrivelineOptions`: `front` and/or `rear` `DrivenAxleOptions` matching `frontDrive`, optional `inputFlex`, `flexIntegration: \"implicit\" | \"sampled\"`, `centerLockingTorque`), `frontDrive` in `[0, 1]`, positive `outputInertia` and `wheelInertia`, and optional 3-component `housingInertia` `[Ix, Iy, Iz]` for a mobile dynamometer housing.",
+    "`input` supplies 4-element `wheelSpeeds` (rad/s, order `[FL, FR, RL, RR]`), `inputTorque` (N m), 4-element `roadTorques` (N m), and optional `brakeLimits` (4 non-negative N m), `differentialLocks` (`{ front?, rear?, center? }` fractions in `[0, 1]`), `housingTorque` (`[tx, ty, tz]`), and `flexState` fed back from the previous step.",
+    "Assembles a 1-D multibody shaft network with planetary constraints for differentials/conicals and clutches for locks/brakes, integrates across `dt`, and returns `{ shaftSpeed, wheelSpeeds, driveTorques, brakeTorques?, flex?, flexState?, sideGearTorques?, inboardBrakeTorques?, front?, rear?, center?, frontConical?, rearConical?, frontClutch?, rearClutch?, centerClutch?, housing? }`.",
+    "Throws `TypeError` for unknown keys or wrong vector lengths, and `RangeError` for non-positive `dt`/`outputInertia`/`wheelInertia`, `frontDrive` outside `[0, 1]`, driveline axles inconsistent with `frontDrive`, or `housingTorque` without `housingInertia`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { stepShaftDriveline } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Step a rear-wheel-drive open differential stand with equal road loads and verify symmetric rear acceleration.",
+      "input": "const stand = {\n  driveline: {\n    rear: { ratio: 0.25, carrierInertia: 0.2 }\n  },\n  frontDrive: 0,\n  outputInertia: 0.1,\n  wheelInertia: 1.0\n};\nconst res = stepShaftDriveline(stand, {\n  wheelSpeeds: [0, 0, 0, 0],\n  inputTorque: 100,\n  roadTorques: [0, 0, 0, 0]\n}, 0.1);\nassert.equal(res.wheelSpeeds[0], 0);\nassert.equal(res.wheelSpeeds[1], 0);\nassert.ok(res.wheelSpeeds[2] > 0 && Math.abs(res.wheelSpeeds[2] - res.wheelSpeeds[3]) < 1e-12);\nassert.ok(Math.abs(res.shaftSpeed - 4 * res.wheelSpeeds[2]) < 1e-12);\nassert.equal(Number(res.shaftSpeed.toFixed(4)), 42.1053);\nassert.equal(Number(res.wheelSpeeds[2].toFixed(4)), 10.5263);\nconsole.log(Number(res.shaftSpeed.toFixed(4)), Number(res.wheelSpeeds[2].toFixed(4)), Number(res.wheelSpeeds[3].toFixed(4)));",
+      "executed": true,
+      "output": "42.1053 10.5263 10.5263"
+    },
+    {
+      "section": "Scope",
+      "description": "Lock a rear differential clutch under asymmetric road loads to suppress wheel-speed divergence.",
+      "input": "const stand = {\n  driveline: {\n    rear: { ratio: 0.25, carrierInertia: 0.2, lockingTorque: 500 }\n  },\n  frontDrive: 0,\n  outputInertia: 0.1,\n  wheelInertia: 1.0\n};\nconst open = stepShaftDriveline(stand, {\n  wheelSpeeds: [0, 0, 0, 0],\n  inputTorque: 80,\n  roadTorques: [0, 0, -200, 0]\n}, 0.05);\nconst locked = stepShaftDriveline(stand, {\n  wheelSpeeds: [0, 0, 0, 0],\n  inputTorque: 80,\n  roadTorques: [0, 0, -200, 0],\n  differentialLocks: { rear: 1 }\n}, 0.05);\nconst openDiff = Math.abs(open.wheelSpeeds[3] - open.wheelSpeeds[2]);\nconst lockedDiff = Math.abs(locked.wheelSpeeds[3] - locked.wheelSpeeds[2]);\nassert.ok(openDiff > 1);\nassert.ok(lockedDiff < 1e-9);\nconsole.log(openDiff > 1, lockedDiff < 1e-9);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Applying `brakeLimits` produces wheel braking reactions in `brakeTorques` that decelerate spinning wheels.",
+      "input": "const stand = {\n  driveline: {\n    rear: { ratio: 0.25, carrierInertia: 0.2 }\n  },\n  frontDrive: 0,\n  outputInertia: 0.1,\n  wheelInertia: 1.0\n};\nconst res = stepShaftDriveline(stand, {\n  wheelSpeeds: [10, 10, 10, 10],\n  inputTorque: 0,\n  roadTorques: [0, 0, 0, 0],\n  brakeLimits: [100, 100, 100, 100]\n}, 0.05);\nassert.ok(res.brakeTorques[0] < 0 && res.wheelSpeeds[0] < 10);\nassert.ok(Math.abs(res.wheelSpeeds[0] - 5) < 1e-9);\nassert.equal(Number(res.brakeTorques[0].toFixed(2)), -100);\nconsole.log(Number(res.wheelSpeeds[0].toFixed(2)), Number(res.brakeTorques[0].toFixed(2)));",
+      "executed": true,
+      "output": "5 -100"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-positive `dt`, mismatched `frontDrive` vs configured axles, or negative `brakeLimits` throw `RangeError`.",
+      "input": "const stand = {\n  driveline: { rear: { ratio: 0.25, carrierInertia: 0.2 } },\n  frontDrive: 0,\n  outputInertia: 0.1,\n  wheelInertia: 1.0\n};\nconst baseIn = { wheelSpeeds: [0, 0, 0, 0], inputTorque: 0, roadTorques: [0, 0, 0, 0] };\nconst errs = [];\nfor (const fn of [\n  () => stepShaftDriveline(stand, baseIn, 0),\n  () => stepShaftDriveline({ ...stand, frontDrive: 0.5 }, baseIn, 0.05),\n  () => stepShaftDriveline(stand, { ...baseIn, brakeLimits: [-1, 0, 0, 0] }, 0.05)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`createVehicle`](createVehicle.md) to couple a shaft driveline inside a full vehicle, and [`advancePowertrain`](advancePowertrain.md) for engine/transmission torque.",
+  "seeAlso": [
+    "createVehicle",
+    "applyVehicle",
+    "advancePowertrain"
+  ]
+}

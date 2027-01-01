@@ -1,0 +1,46 @@
+{
+  "usage": "addShaftEngine(world, spec)",
+  "definition": "`addShaftEngine(world, spec)` attaches a speed-mapped engine (`torqueCurve`, optional parasitic `lossCurve`, and optional `governor` with starter/firing latch/idle regulator/manifold lag) between a moving crank rotary joint and a block joint or `{ fixed: true }`.",
+  "details": [
+    "Accepts `spec = { id, ports: [crank, block], torqueCurve, lossCurve?, governor?, throttle?, ignition?, starter? }`. `crank` must be a live continuous-angle joint (`RangeError(\"shaft engine needs a moving crank port\")` if fixed).",
+    "`torqueCurve` requires `>= 2` `[rad/s, >= 0 N m]` pairs starting at `speed = 0` with strictly increasing speeds; optional `lossCurve` starts at `[0, 0]` with non-positive torque.",
+    "Defaults: `throttle = 0`, `ignition = true`, `starter = false` (`starter: true` requires `governor`). Throws `RangeError` for duplicate `id` or out-of-range curve values or speed thresholds, and `TypeError` for a curve with fewer than two samples."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, addShaftEngine, createWorld, getShaftEngineState, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Attach a mapped shaft engine to a grounded crank bearing and accelerate under half throttle.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftEngine(world, {\n  id: 'eng', ports: [s2, { fixed: true }],\n  torqueCurve: [[0, 40], [100, 80], [200, 50]],\n  throttle: 0.5\n});\nstep(world, 0.1);\nconst st = getShaftEngineState(world, 'eng');\nassert.equal(st.running, true);\nassert.ok(Math.abs(st.combustionTorque - 20) < 1e-6);\nassert.ok(Math.abs(st.relativeSpeed - 2) < 1e-6);\nconsole.log(st.running, Number(st.combustionTorque.toFixed(2)), Number(st.relativeSpeed.toFixed(2)));",
+      "executed": true,
+      "output": "true 20 2"
+    },
+    {
+      "section": "Scope",
+      "description": "Add a `governor` and crank the engine from standstill using `starter: true`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftEngine(world, {\n  id: 'eng', ports: [s2, { fixed: true }],\n  torqueCurve: [[0, 30], [100, 80]],\n  governor: {\n    starterTorque: 25, starterSpeed: 30, fireSpeed: 20, stallSpeed: 10,\n    idleSpeed: 60, idleGain: 0.05, responseTime: 0.05, cutoffSpeed: 150\n  },\n  starter: true\n});\nstep(world, 0.1);\nconst st = getShaftEngineState(world, 'eng');\nassert.ok(st.starterTorque > 0 && st.relativeSpeed > 0);\nconsole.log(st.starterTorque > 0, st.relativeSpeed > 0);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Reacting against a live block shaft (`ports: [s1, s2]`) applies equal-and-opposite torques on crank and block.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddShaftEngine(world, {\n  id: 'eng', ports: [s1, s2],\n  torqueCurve: [[0, 40], [100, 40]],\n  throttle: 1\n});\nstep(world, 0.1);\nconst st = getShaftEngineState(world, 'eng');\nassert.ok(Math.abs(st.torques[0] - 40) < 1e-6);\nassert.ok(Math.abs(st.torques[0] + st.torques[1]) < 1e-12);\nconsole.log(Number((st.torques[0] + st.torques[1]).toFixed(6)));",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Fixed crank port, `starter: true` without `governor`, or a torque curve not starting at `0` throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst errs = [];\nfor (const spec of [\n  { id: 'e1', ports: [{ fixed: true }, s1], torqueCurve: [[0, 10], [10, 10]] },\n  { id: 'e2', ports: [s1, { fixed: true }], torqueCurve: [[0, 10], [10, 10]], starter: true },\n  { id: 'e3', ports: [s1, { fixed: true }], torqueCurve: [[5, 10], [10, 10]] }\n]) {\n  try { addShaftEngine(world, spec); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`setShaftEngine`](setShaftEngine.md), [`getShaftEngineState`](getShaftEngineState.md), and [`removeShaftEngine`](removeShaftEngine.md).",
+  "seeAlso": [
+    "setShaftEngine",
+    "getShaftEngineState",
+    "removeShaftEngine"
+  ]
+}

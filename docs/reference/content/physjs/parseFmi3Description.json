@@ -1,0 +1,49 @@
+{
+  "usage": "parseFmi3Description(root)",
+  "definition": "`parseFmi3Description(root)` parses the FMI 3.0 `CoSimulation` declaration of an `fmiModelDescription` XML element tree into a frozen `Fmi3Description`, without loading FMU binaries or reading files.",
+  "details": [
+    "`root` must be an `FmiXmlNode` with `nodeName === 'fmiModelDescription'` and `fmiVersion === '3.0'` (`TypeError('expected an FMI 3.0 model description element')`), containing exactly one `<CoSimulation>` element with a valid `modelIdentifier` matching `/^[a-zA-Z_]\\w*$/`.",
+    "Accepts all 15 FMI 3.0 variable element types (`Float32`, `Float64`, `Int8`, `UInt8`, `Int16`, `UInt16`, `Int32`, `UInt32`, `Int64`, `UInt64`, `Enumeration`, `Boolean`, `String`, `Binary`, `Clock`). Value references must be decimal integers in `[0, 2^32 - 1]`; duplicate names or value references throw `TypeError('duplicate FMI variable or value reference')`.",
+    "`causality` defaults to `'local'`; `variability` defaults to `'continuous'` for `Float32`/`Float64` and `'discrete'` otherwise; `unit` and `initial` default to `null`. `intermediateUpdate` requires a continuous `Float32` or `Float64` variable (`TypeError('intermediate updates require continuous FMI variables')`).",
+    "Array variables carry `<Dimension>` children specifying either fixed `start` or `valueReference` (never both; `Clock` variables reject dimensions). Dynamic dimensions resolve to `Number(parameter.extent.start)` of the referenced scalar `UInt64` `structuralParameter` (whose `extent` records `{ start, min, max }` with defaults `min = 0n`, `max = 2^64 - 1n`).",
+    "Co-simulation capability flags default to `false` (or `0` for `maxOutputDerivativeOrder`). `canReturnEarlyAfterIntermediateUpdate` requires `providesIntermediateUpdate`; `canSerializeFMUState` requires `canGetAndSetFMUState`; `fixedInternalStepSize`, when present, must be finite and positive. The returned description, `variables` list, variable records, and `dimensions` arrays are all frozen."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { parseFmi3Description, parseFmi3ModelExchangeDescription } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Parse a co-simulation model description with scalar variables, intermediate-update flag, and a `UInt64` structural parameter.",
+      "input": "const node = (name, attrs = {}, childNodes = []) => ({ nodeType: 1, nodeName: name, getAttribute: (k) => attrs[k] ?? null, childNodes });\nconst root = node('fmiModelDescription', { modelName: 'Mass', instantiationToken: 'tok', fmiVersion: '3.0' }, [\n  node('CoSimulation', { modelIdentifier: 'Mass', canHandleVariableCommunicationStepSize: 'true', providesDirectionalDerivatives: 'true', maxOutputDerivativeOrder: '2' }),\n  node('ModelVariables', {}, [\n    node('Float64', { name: 'x', valueReference: '1', causality: 'output', unit: 'm' }),\n    node('Float64', { name: 'u', valueReference: '2', causality: 'input', intermediateUpdate: 'true' }),\n    node('UInt64', { name: 'n', valueReference: '3', causality: 'structuralParameter', variability: 'fixed', start: '4', min: '1', max: '8' }),\n  ]),\n]);\nconst d = parseFmi3Description(root);\nassert.equal(d.modelName, 'Mass');\nassert.equal(d.variableStep, true);\nassert.equal(d.maxOutputDerivativeOrder, 2);\nassert.equal(d.variables[1].intermediateUpdate, true);\nassert.equal(d.variables[2].extent.start, 4n);\nconsole.log(d.modelIdentifier, d.maxOutputDerivativeOrder, String(d.variables[2].extent.start));",
+      "executed": true,
+      "output": "Mass 2 4"
+    },
+    {
+      "section": "Scope",
+      "description": "Resolve array dimensions from both fixed `start` attributes and `UInt64` structural-parameter references.",
+      "input": "const node = (name, attrs = {}, childNodes = []) => ({ nodeType: 1, nodeName: name, getAttribute: (k) => attrs[k] ?? null, childNodes });\nconst root = node('fmiModelDescription', { modelName: 'Arr', instantiationToken: 't', fmiVersion: '3.0' }, [\n  node('CoSimulation', { modelIdentifier: 'Arr' }),\n  node('ModelVariables', {}, [\n    node('UInt64', { name: 'width', valueReference: '1', causality: 'structuralParameter', variability: 'fixed', start: '3', min: '0', max: '10' }),\n    node('Float64', { name: 'mat', valueReference: '2', causality: 'output' }, [node('Dimension', { start: '2' }), node('Dimension', { valueReference: '1' })]),\n  ]),\n]);\nconst d = parseFmi3Description(root);\nconst mat = d.variables[1];\nassert.equal(mat.array, true);\nassert.deepEqual(mat.dimensions, [2, 3]);\nassert.deepEqual(mat.dimensionReferences, [null, 1]);\nconsole.log(JSON.stringify(mat.dimensions), JSON.stringify(mat.dimensionReferences));",
+      "executed": true,
+      "output": "[2,3] [null,1]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A tree declaring both `<CoSimulation>` and `<ModelExchange>` parses independently with `parseFmi3Description` and `parseFmi3ModelExchangeDescription`, and all outputs are frozen.",
+      "input": "const node = (name, attrs = {}, childNodes = []) => ({ nodeType: 1, nodeName: name, getAttribute: (k) => attrs[k] ?? null, childNodes });\nconst root = node('fmiModelDescription', { modelName: 'Dual', instantiationToken: 't', fmiVersion: '3.0' }, [\n  node('CoSimulation', { modelIdentifier: 'Dual' }),\n  node('ModelExchange', { modelIdentifier: 'Dual', needsCompletedIntegratorStep: 'true' }),\n  node('ModelVariables', {}, [\n    node('Float64', { name: 'x', valueReference: '1', causality: 'output' }),\n    node('Float64', { name: 'der(x)', valueReference: '2', causality: 'output', derivative: '1' }),\n  ]),\n  node('ModelStructure', {}, [node('ContinuousStateDerivative', { valueReference: '2' })]),\n]);\nconst cs = parseFmi3Description(root);\nconst me = parseFmi3ModelExchangeDescription(root);\nassert.equal(Object.isFrozen(cs), true);\nassert.equal(cs.maxOutputDerivativeOrder, 0);\nassert.equal(me.mode, 'ModelExchange');\nassert.equal(me.continuousStateCount, 1);\nconsole.log(cs.maxOutputDerivativeOrder, me.mode, me.continuousStateCount);",
+      "executed": true,
+      "output": "0 ModelExchange 1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Invalid value references, out-of-range structural parameters, invalid flag dependencies, and non-positive `fixedInternalStepSize` throw before any session starts.",
+      "input": "const node = (name, attrs = {}, childNodes = []) => ({ nodeType: 1, nodeName: name, getAttribute: (k) => attrs[k] ?? null, childNodes });\nconst mk = (co, vars) => node('fmiModelDescription', { fmiVersion: '3.0', modelName: 'M', instantiationToken: 't' }, [node('CoSimulation', co), node('ModelVariables', {}, vars)]);\nconst errs = [];\nfor (const fn of [\n  () => parseFmi3Description(mk({ modelIdentifier: 'M' }, [node('Float64', { name: 'x', valueReference: '-1' })])),\n  () => parseFmi3Description(mk({ modelIdentifier: 'M', canSerializeFMUState: 'true' }, [])),\n  () => parseFmi3Description(mk({ modelIdentifier: 'M', fixedInternalStepSize: '0' }, [])),\n]) {\n  try { fn(); } catch (e) { errs.push(e.name + ': ' + e.message); }\n}\nassert.deepEqual(errs, [\n  'RangeError: invalid FMI value reference',\n  'TypeError: serialized FMI state requires get and set state',\n  'RangeError: invalid FMI internal step',\n]);\nconsole.log(errs.length, errs[0]);",
+      "executed": true,
+      "output": "3 RangeError: invalid FMI value reference"
+    }
+  ],
+  "seeAlsoText": "See [`startFmi3`](startFmi3.md) to run a co-simulation session, [`parseFmi3ModelExchangeDescription`](parseFmi3ModelExchangeDescription.md) and [`parseFmi3ScheduledExecutionDescription`](parseFmi3ScheduledExecutionDescription.md) for the other FMI 3.0 interfaces, and [`parseFmi2Description`](parseFmi2Description.md) for FMI 2.0.",
+  "seeAlso": [
+    "startFmi3",
+    "parseFmi3ModelExchangeDescription",
+    "parseFmi3ScheduledExecutionDescription",
+    "parseFmi2Description"
+  ]
+}

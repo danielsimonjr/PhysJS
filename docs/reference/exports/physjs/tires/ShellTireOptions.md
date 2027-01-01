@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/shell-tire.ts:37`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/shell-tire.ts#L37)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/shell-tire.ts:37`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/functions/src/shell-tire.ts#L37)
 
 **Usage**
 
@@ -64,6 +64,6 @@ interface ShellTireOptions
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/shell-tire.ts#L37`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/shell-tire.ts#L37)
+- Source [`functions/src/shell-tire.ts#L37`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/functions/src/shell-tire.ts#L37)
 
 <!-- END GENERATED -->

@@ -152,6 +152,7 @@ describe('SHAPES', () => {
       'roundedPolygon',
       'roundedRectangle',
       'roundedTriangle',
+      'segment',
       'segment2d',
       'sphere',
       'triangle',

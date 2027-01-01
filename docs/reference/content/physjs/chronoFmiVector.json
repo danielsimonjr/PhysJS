@@ -1,0 +1,49 @@
+{
+  "usage": "chronoFmiVector(name)",
+  "definition": "`chronoFmiVector(name)` returns the three scalar FMI variable names `['<name>.x', '<name>.y', '<name>.z']` for a Chrono `ChVector3d` port.",
+  "details": [
+    "Returns a fresh three-element string array `[name + '.x', name + '.y', name + '.z']` in that order. The prefix `name` is used verbatim without trimming whitespace or checking units.",
+    "`name` must be a non-empty, non-whitespace string containing no NUL character (`'\\0'`); otherwise a `TypeError` (`'invalid FMI field name'`) is thrown.",
+    "Always returns three component names regardless of world dimension. When exporting a 2-D scenario, `exportFmi3Scenario` slices the first two entries for `.force` (`x`, `y`) and keeps only the third entry (`.z`) for `.torque`.",
+    "Companions: `chronoFmiQuaternion(name)` produces the four scalar-first quaternion names `.e0`–`.e3`; `chronoFmiFrameValues(name, frame)` packs `.pos` and `.pos_dt` under these keys; `readChronoFmiFrame` and `readChronoFmiMovingFrame` read them back through `session.real`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { chronoFmiFrameValues, chronoFmiQuaternion, chronoFmiVector } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Build the three scalar variable names for a force port.",
+      "input": "const force = chronoFmiVector('wheel.force');\nassert.deepEqual(force, ['wheel.force.x', 'wheel.force.y', 'wheel.force.z']);\nassert.equal(force.length, 3);\nconsole.log(JSON.stringify(force));",
+      "executed": true,
+      "output": "[\"wheel.force.x\",\"wheel.force.y\",\"wheel.force.z\"]"
+    },
+    {
+      "section": "Scope",
+      "description": "Three component names are always returned; a 2-D force port takes the first two entries and a quaternion port has four scalar-first entries.",
+      "input": "const force2d = chronoFmiVector('body.force').slice(0, 2);\nconst rot = chronoFmiQuaternion('body.rot');\nassert.deepEqual(force2d, ['body.force.x', 'body.force.y']);\nassert.equal(force2d.length, 2);\nassert.equal(rot.length, 4);\nconsole.log(JSON.stringify(force2d), rot.length);",
+      "executed": true,
+      "output": "[\"body.force.x\",\"body.force.y\"] 4"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`chronoFmiFrameValues` stores position and linear velocity under the exact keys returned by `chronoFmiVector` for `<name>.pos` and `<name>.pos_dt`.",
+      "input": "const values = chronoFmiFrameValues('a', {\n  position: [1, 2, 3],\n  rotation: [1, 0, 0, 0],\n  linearVelocity: [0.5, 0, 0],\n  angularVelocity: [0, 0, 2],\n});\nconst pos = chronoFmiVector('a.pos').map((key) => values[key]);\nconst vel = chronoFmiVector('a.pos_dt').map((key) => values[key]);\nassert.deepEqual(pos, [1, 2, 3]);\nassert.deepEqual(vel, [0.5, 0, 0]);\nconsole.log(JSON.stringify([pos, vel]));",
+      "executed": true,
+      "output": "[[1,2,3],[0.5,0,0]]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An empty string, whitespace-only string, or string containing a NUL byte throws `TypeError: invalid FMI field name`.",
+      "input": "const errors = [];\nfor (const bad of ['', '   ', 'load\\u0000x']) {\n  try {\n    chronoFmiVector(bad);\n  } catch (err) {\n    errors.push(err.name + ': ' + err.message);\n  }\n}\nassert.deepEqual(errors, [\n  'TypeError: invalid FMI field name',\n  'TypeError: invalid FMI field name',\n  'TypeError: invalid FMI field name',\n]);\nconsole.log(errors.length, errors[0]);",
+      "executed": true,
+      "output": "3 TypeError: invalid FMI field name"
+    }
+  ],
+  "seeAlsoText": "See [`chronoFmiQuaternion`](chronoFmiQuaternion.md) for four-component quaternion port names, [`chronoFmiFrameValues`](chronoFmiFrameValues.md) for packing frame scalars, and [`fmiBodyFrame`](fmiBodyFrame.md), [`readChronoFmiFrame`](readChronoFmiFrame.md), and [`readChronoFmiMovingFrame`](readChronoFmiMovingFrame.md) for sampling and reading Chrono frames.",
+  "seeAlso": [
+    "chronoFmiQuaternion",
+    "chronoFmiFrameValues",
+    "fmiBodyFrame",
+    "readChronoFmiFrame",
+    "readChronoFmiMovingFrame"
+  ]
+}

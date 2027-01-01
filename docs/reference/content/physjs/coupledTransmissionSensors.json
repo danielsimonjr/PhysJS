@@ -1,0 +1,46 @@
+{
+  "usage": "coupledTransmissionSensors(tx, absolutePosition, torqueSensor)",
+  "definition": "`coupledTransmissionSensors(tx, absolutePosition, torqueSensor)` maps actuator-side ROS Control absolute encoder positions and torque-sensor readings into joint-space `{ absolutePosition, torqueSensor }`.",
+  "details": [
+    "Calls `coupledTransmissionToJoints(tx, ports(p, [0, 0], t), \"ros\")` internally, so torque-sensor mapping always follows the ROS Control 0.20.0 effort convention. Without the encoder bypass, `absolutePosition` is the transformed pair including the joint `offsets`.",
+    "When `tx.ignoreTransmissionAbsoluteEncoder` is `true` (valid only for `\"differential\"` transmissions), `absolutePosition` bypasses the differential transform and returns the swapped input channels `[absolutePosition[1], absolutePosition[0]]`, matching ROS Control's differential absolute encoder bypass, while `torqueSensor` still transforms through the differential.",
+    "Throws `TypeError` if `absolutePosition` or `torqueSensor` is not a 2-element numeric pair, and `RangeError` for non-finite values, zero reductions, or enabling `ignoreTransmissionAbsoluteEncoder` on `\"fourBar\"`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { coupledTransmissionSensors } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Map differential absolute encoders and torque sensors to joint space.",
+      "input": "const diff = { type: 'differential', actuatorReduction: [2, 2], jointReduction: [1, 1], offsets: [0, 0] };\nconst out = coupledTransmissionSensors(diff, [4, 2], [5, 3]);\nassert.deepEqual(out.absolutePosition, [1.5, 0.5]);\nassert.deepEqual(out.torqueSensor, [16, 4]);\nconsole.log(JSON.stringify(out));",
+      "executed": true,
+      "output": "{\"absolutePosition\":[1.5,0.5],\"torqueSensor\":[16,4]}"
+    },
+    {
+      "section": "Scope",
+      "description": "With `ignoreTransmissionAbsoluteEncoder: true` on a differential, absolute encoder channels swap without applying reductions while torque sensors still transform.",
+      "input": "const diff = {\n  type: 'differential', actuatorReduction: [2, 2], jointReduction: [1, 1],\n  offsets: [0.5, -0.5], ignoreTransmissionAbsoluteEncoder: true\n};\nconst out = coupledTransmissionSensors(diff, [1.2, 3.4], [5, 3]);\nassert.deepEqual(out.absolutePosition, [3.4, 1.2]);\nassert.deepEqual(out.torqueSensor, [16, 4]);\nconsole.log(JSON.stringify(out));",
+      "executed": true,
+      "output": "{\"absolutePosition\":[3.4,1.2],\"torqueSensor\":[16,4]}"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "For a four-bar linkage, `torqueSensor` follows the `\"ros\"` effort convention (`[u*s, v*(t - u*s)]`).",
+      "input": "const fourBar = { type: 'fourBar', actuatorReduction: [2, 3], jointReduction: [1, 2], offsets: [0, 0] };\nconst out = coupledTransmissionSensors(fourBar, [2, 9], [5, 4]);\nassert.deepEqual(out.absolutePosition, [1, 1]);\nassert.deepEqual(out.torqueSensor, [10, 4]);\nconsole.log(JSON.stringify(out));",
+      "executed": true,
+      "output": "{\"absolutePosition\":[1,1],\"torqueSensor\":[10,4]}"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Enabling `ignoreTransmissionAbsoluteEncoder` on a `fourBar` transmission or passing wrong pair lengths throws immediately.",
+      "input": "const errs = [];\nfor (const fn of [\n  () => coupledTransmissionSensors({ type: 'fourBar', actuatorReduction: [1, 1], jointReduction: [1, 1], offsets: [0, 0], ignoreTransmissionAbsoluteEncoder: true }, [0, 0], [0, 0]),\n  () => coupledTransmissionSensors({ type: 'differential', actuatorReduction: [1, 1], jointReduction: [1, 1], offsets: [0, 0] }, [0], [0, 0])\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`coupledTransmissionToJoints`](coupledTransmissionToJoints.md) for the underlying `\"ros\"` map and [`importUrdf`](importUrdf.md) for parsing `<ignoreTransmissionAbsoluteEncoder/>` tags.",
+  "seeAlso": [
+    "coupledTransmissionToJoints",
+    "coupledTransmissionToActuators",
+    "importUrdf"
+  ]
+}

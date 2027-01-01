@@ -1,0 +1,45 @@
+{
+  "usage": "stepScenarioReduced(scene, dt, options?)",
+  "definition": "`stepScenarioReduced(scene, dt, options?)` advances all reduced-coordinate mechanisms, cross-mechanism joints, optional shaft network, and shared rigid `world` attached to a `LoadedScenario` (`scene.reduced`) by `dt` seconds in one atomic step.",
+  "details": [
+    "Requires a scenario loaded with a `reduced` specification (`scene.reduced` present; throws `RangeError(\"missing reduced scenario\")` otherwise).",
+    "`options` accepts `efforts` (map of mechanism name -> generalized effort vector; unknown names throw `RangeError`), `iterations`, `rigidStepper`, `continuous`, and `coupleRigidBodies`. Delegates to `stepMultibodyScenes` and returns `MultibodySceneContact[]`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createScenario, stepScenarioReduced } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Load a scenario with a reduced pendulum mechanism and advance it with `stepScenarioReduced`.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 3, gravity: [0, -10, 0] },\n  assets: [],\n  instances: [],\n  reduced: {\n    mechanisms: [{\n      id: 'arm',\n      model: {\n        gravity: [0, -10, 0],\n        links: [{ id: 'l1', type: 'hinge', axis: [0, 0, 1], center: [1, 0, 0], mass: 2, inertia: [0.5, 0.5, 1] }]\n      }\n    }]\n  }\n});\nconst contacts = stepScenarioReduced(scene, 0.05);\nconst mb = scene.reduced.mechanisms.get('arm').multibody;\nassert.equal(contacts.length, 0);\nassert.equal(mb.time, 0.05);\nassert.ok(mb.velocity[0] < 0);\nconsole.log(mb.time, mb.velocity[0] < 0);",
+      "executed": true,
+      "output": "0.05 true"
+    },
+    {
+      "section": "Scope",
+      "description": "Supply per-mechanism generalized `efforts` keyed by mechanism ID (`{ arm: [20] }` balances gravity).",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 3, gravity: [0, -10, 0] },\n  assets: [],\n  instances: [],\n  reduced: {\n    mechanisms: [{\n      id: 'arm',\n      model: {\n        gravity: [0, -10, 0],\n        links: [{ id: 'l1', type: 'hinge', axis: [0, 0, 1], center: [1, 0, 0], mass: 2, inertia: [0.5, 0.5, 1] }]\n      }\n    }]\n  }\n});\nstepScenarioReduced(scene, 0.05, { efforts: { arm: [20] } });\nconst mb = scene.reduced.mechanisms.get('arm').multibody;\nassert.ok(Math.abs(mb.velocity[0]) < 1e-12);\nconsole.log(Number(mb.velocity[0].toFixed(4)));",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Keeps `scene.world.time` and every reduced mechanism's `time` synchronized.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 3, gravity: [0, 0, 0] },\n  assets: [],\n  instances: [],\n  reduced: {\n    mechanisms: [{\n      id: 'arm',\n      model: { gravity: [0, 0, 0], links: [{ id: 'l1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }] }\n    }]\n  }\n});\nstepScenarioReduced(scene, 0.02);\nassert.equal(scene.world.time, 0.02);\nassert.equal(scene.world.time, scene.reduced.mechanisms.get('arm').multibody.time);\nconsole.log(scene.world.time);",
+      "executed": true,
+      "output": "0.02"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling `stepScenarioReduced` on a scenario without `reduced` or with an unknown mechanism name in `efforts` throws `RangeError`.",
+      "input": "const plain = createScenario({ version: 1, world: { dims: 3, gravity: [0, 0, 0] }, assets: [], instances: [] });\nconst red = createScenario({\n  version: 1, world: { dims: 3, gravity: [0, 0, 0] }, assets: [], instances: [],\n  reduced: { mechanisms: [{ id: 'arm', model: { gravity: [0, 0, 0], links: [{ id: 'l1', type: 'hinge', axis: [0, 0, 1], mass: 1, inertia: [1, 1, 1] }] } }] }\n});\nconst errs = [];\nfor (const fn of [\n  () => stepScenarioReduced(plain, 0.02),\n  () => stepScenarioReduced(red, 0.02, { efforts: { missing: [0] } })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`stepMultibodyScenes`](stepMultibodyScenes.md) and [`createMultibodyScene`](createMultibodyScene.md).",
+  "seeAlso": [
+    "stepMultibodyScenes",
+    "createMultibodyScene",
+    "createScenario"
+  ]
+}

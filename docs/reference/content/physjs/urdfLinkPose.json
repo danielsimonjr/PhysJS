@@ -1,0 +1,48 @@
+{
+  "usage": "urdfLinkPose(robot, id)",
+  "definition": "`urdfLinkPose(robot, id)` returns the current world-space pose `{ position, rotation }` of the authored URDF link frame named `id`, resolving both principal inertia frame offsets and massless welded links.",
+  "details": [
+    "Looks up the owning physical body handle via `robot.bodies.get(robot.linkOwners.get(id) ?? id)` and the authored link offset `robot.linkFrames.get(id)` (the inverse of the owning body's principal inertia transform, composed with any fixed-joint mount offsets for collapsed massless links).",
+    "Composes `{ position: getPosition(world, handle), rotation: getRotation(world, handle) }` with the stored link frame: `position = p_body + rotate(q_body, p_frame)` and `rotation = normalize(q_body * q_frame)`.",
+    "The returned `position` is a 3-element array `[x, y, z]` in metres and `rotation` is a scalar-first unit quaternion `[w, x, y, z]` (`[cos(theta/2), sin(theta/2) * axis]`, radians).",
+    "Throws `RangeError` (`unknown URDF link <id>`) when `id` is not registered in the imported `UrdfRobot`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { getPosition, importUrdf, urdfLinkPose } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Recover a link's authored origin even when its center of mass is offset from the link origin.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst doc = {\n  documentElement: el('robot', { name: 'offset-arm' },\n    el('link', { name: 'base' }),\n    el('link', { name: 'arm' },\n      el('inertial', {},\n        el('origin', { xyz: '0.5 0 0', rpy: '0 0 0' }),\n        el('mass', { value: '2' }),\n        el('inertia', { ixx: '0.1', ixy: '0', ixz: '0', iyy: '0.2', iyz: '0', izz: '0.2' })\n      )\n    ),\n    el('joint', { name: 'j', type: 'revolute' },\n      el('origin', { xyz: '0 0 1' }),\n      el('parent', { link: 'base' }),\n      el('child', { link: 'arm' }),\n      el('limit', { lower: '-1', upper: '1' })\n    )\n  )\n};\nconst robot = importUrdf(doc);\nconst com = getPosition(robot.world, robot.bodies.get('arm'));\nconst authored = urdfLinkPose(robot, 'arm');\nassert.deepEqual(com, [0.5, 0, 1]);\nassert.deepEqual(authored.position, [0, 0, 1]);\nassert.deepEqual(authored.rotation, [1, 0, 0, 0]);\nconsole.log(JSON.stringify(com), JSON.stringify(authored.position));",
+      "executed": true,
+      "output": "[0.5,0,1] [0,0,1]"
+    },
+    {
+      "section": "Scope",
+      "description": "Works for massless child links welded across fixed joints with non-zero translation and yaw rotation.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst doc = {\n  documentElement: el('robot', { name: 'welded' },\n    el('link', { name: 'base' }),\n    el('link', { name: 'camera' }),\n    el('joint', { name: 'cam_mount', type: 'fixed' },\n      el('origin', { xyz: '0 0 0.4', rpy: '0 0 ' + (Math.PI / 2) }),\n      el('parent', { link: 'base' }),\n      el('child', { link: 'camera' })\n    )\n  )\n};\nconst robot = importUrdf(doc);\nconst pose = urdfLinkPose(robot, 'camera');\nconst c = Math.SQRT1_2;\nassert.deepEqual(pose.position, [0, 0, 0.4]);\nassert.ok(Math.abs(pose.rotation[0] - c) < 1e-12 && Math.abs(pose.rotation[3] - c) < 1e-12);\nassert.ok(Math.abs(pose.rotation[1]) < 1e-12 && Math.abs(pose.rotation[2]) < 1e-12);\nconsole.log(JSON.stringify(pose.position), pose.rotation.map((x) => Number(x.toFixed(4))).join(','));",
+      "executed": true,
+      "output": "[0,0,0.4] 0.7071,0,0,0.7071"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "When `rootPose` rotates the robot 90 degrees about `+Z`, `urdfLinkPose` rotates the child link's local offset accordingly.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst doc = {\n  documentElement: el('robot', { name: 'rot-root' },\n    el('link', { name: 'base' }),\n    el('link', { name: 'tip' }),\n    el('joint', { name: 'fix', type: 'fixed' },\n      el('origin', { xyz: '1 0 0' }),\n      el('parent', { link: 'base' }),\n      el('child', { link: 'tip' })\n    )\n  )\n};\nconst s = Math.SQRT1_2;\nconst robot = importUrdf(doc, { rootPose: { position: [0, 0, 0], rotation: [s, 0, 0, s] } });\nconst pose = urdfLinkPose(robot, 'tip');\nassert.ok(Math.abs(pose.position[0]) < 1e-12 && Math.abs(pose.position[1] - 1) < 1e-12 && Math.abs(pose.position[2]) < 1e-12);\nconsole.log(pose.position.map((x) => Number(x.toFixed(4))).join(','));",
+      "executed": true,
+      "output": "0,1,0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Querying a link name that does not exist in the robot throws `RangeError`.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst robot = importUrdf({ documentElement: el('robot', { name: 'r' }, el('link', { name: 'base' })) });\nlet errName = '';\ntry {\n  urdfLinkPose(robot, 'missing');\n} catch (e) {\n  errName = e.name;\n}\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`importUrdf`](importUrdf.md) to load a robot and [`urdfCollisionBounds`](urdfCollisionBounds.md) to query world-space collider bounds.",
+  "seeAlso": [
+    "importUrdf",
+    "urdfCollisionBounds",
+    "getPosition",
+    "getRotation"
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "usage": "setSphericalDrive(world, handle, drive?)",
+  "definition": "`setSphericalDrive(world, handle, drive?)` replaces the 3-D rotation spring (`hertz`, `dampingRatio`, `targetRotation`) and/or angular velocity motor (`motorVelocity`, `maxMotorTorque`) on a 3-D `spherical` joint, or disengages both when `drive` is omitted.",
+  "details": [
+    "Requires a live `spherical` joint in a 3-D world (`RangeError(\"expected a 3D spherical joint\")` otherwise).",
+    "Allowed keys are `hertz`, `dampingRatio`, `targetRotation` (scalar-first `[w, x, y, z]` non-zero quaternion, normalized on input, requires `hertz`), `motorVelocity` (`[wx, wy, wz]` in rad/s), and `maxMotorTorque` (N m); unknown keys throw `TypeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getAngularVelocity, getJoint, setSphericalDrive, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Drive a 3-D spherical joint at an angular velocity of `[0, 2, 0] rad/s`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'spherical', bodyA: a, bodyB: b, anchorA: [0, 0, 0] });\nsetSphericalDrive(world, j, { motorVelocity: [0, 2, 0], maxMotorTorque: 25 });\nstep(world, 0.1);\nconst w = getAngularVelocity(world, b);\nassert.ok(w.every((value, i) => Math.abs(value - [0, 2, 0][i]) < 1e-6));\nconsole.log(Number(w[1].toFixed(4)));",
+      "executed": true,
+      "output": "2"
+    },
+    {
+      "section": "Scope",
+      "description": "Attach a rotation spring targeting a 90-degree (`pi/2` rad) rotation about `+Z` (`[cos(pi/4), 0, 0, sin(pi/4)]`), then disengage it.",
+      "input": "const s = Math.SQRT1_2;\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'spherical', bodyA: a, bodyB: b, anchorA: [0, 0, 0] });\nsetSphericalDrive(world, j, { hertz: 3, dampingRatio: 0.7, targetRotation: [s, 0, 0, s] });\nconst { hertz: hz, target } = getJoint(world, j).rotationSpring;\nassert.ok(target.every((value, i) => Math.abs(value - [s, 0, 0, s][i]) < 1e-12));\nsetSphericalDrive(world, j);\nassert.equal(hz, 3);\nassert.equal(getJoint(world, j).rotationSpring, undefined);\nconsole.log(hz, getJoint(world, j).rotationSpring);",
+      "executed": true,
+      "output": "3 undefined"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Omitting `drive` clears both `angularDrive` and `rotationSpring` simultaneously.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'spherical', bodyA: a, bodyB: b, anchorA: [0, 0, 0] });\nsetSphericalDrive(world, j, { motorVelocity: [1, 0, 0], maxMotorTorque: 10, hertz: 2 });\nassert.ok(getJoint(world, j).angularDrive && getJoint(world, j).rotationSpring);\nsetSphericalDrive(world, j);\nconst { angularDrive, rotationSpring } = getJoint(world, j);\nassert.equal(angularDrive, undefined);\nassert.equal(rotationSpring, undefined);\nconsole.log(angularDrive, rotationSpring);",
+      "executed": true,
+      "output": "undefined undefined"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Using a non-spherical joint throws `RangeError`, and unknown keys throw `TypeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst sph = addJoint(world, { type: 'spherical', bodyA: a, bodyB: b, anchorA: [0, 0, 0] });\nconst h = addJoint(world, { type: 'hinge', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [0, 1, 0] });\nconst errs = [];\nfor (const fn of [\n  () => setSphericalDrive(world, h, {}),\n  () => setSphericalDrive(world, sph, { speed: 1 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`setSphericalLimits`](setSphericalLimits.md) and [`getSphericalAngles`](getSphericalAngles.md) for spherical joints.",
+  "seeAlso": [
+    "setSphericalLimits",
+    "getSphericalAngles",
+    "setJointAxisMotor"
+  ]
+}

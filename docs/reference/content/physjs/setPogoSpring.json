@@ -1,0 +1,45 @@
+{
+  "usage": "setPogoSpring(world, handle, restLength, hertz, dampingRatio)",
+  "definition": "`setPogoSpring(world, handle, restLength, hertz, dampingRatio)` retunes a 2-D `pogo` joint's `restLength` (m), spring frequency `hertz` (Hz), and `dampingRatio` without discarding its internal spring `velocity` or `impulse` state.",
+  "details": [
+    "Requires a live `pogo` joint (`joint.pogo` present; throws `RangeError(\"expected a pogo\")` otherwise).",
+    "Supply a non-negative rest length, frequency, and damping ratio. A frequency of zero disables the spring response. The update preserves stored spring velocity and impulse."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getJoint, setPogoSpring } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Retune a 2-D pogo joint's rest length, frequency, and damping ratio.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -9.81] });\nconst ground = addBody(world, { type: 'static' });\nconst hopper = addBody(world, { type: 'dynamic', mass: 2, inertia: [1], position: [0, 1] });\nconst j = addJoint(world, {\n  type: 'pogo', bodyA: ground, bodyB: hopper, anchorA: [0, 0], anchorB: [0, 1],\n  normal: [0, 1], maxCompressionForce: 1000, restLength: 1, hertz: 3, dampingRatio: 0.5\n});\nsetPogoSpring(world, j, 1.2, 5, 0.8);\nconst rec = getJoint(world, j);\nassert.equal(rec.restLength, 1.2);\nassert.equal(rec.pogo.hertz, 5);\nassert.equal(rec.pogo.dampingRatio, 0.8);\nconsole.log(rec.restLength, rec.pogo.hertz, rec.pogo.dampingRatio);",
+      "executed": true,
+      "output": "1.2 5 0.8"
+    },
+    {
+      "section": "Scope",
+      "description": "Set the frequency to zero to disable the pogo spring response.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -9.81] });\nconst ground = addBody(world, { type: 'static' });\nconst hopper = addBody(world, { type: 'dynamic', mass: 2, inertia: [1], position: [0, 1] });\nconst j = addJoint(world, {\n  type: 'pogo', bodyA: ground, bodyB: hopper, anchorA: [0, 0], anchorB: [0, 1],\n  normal: [0, 1], maxCompressionForce: 1000, restLength: 1, hertz: 3, dampingRatio: 0.5\n});\nsetPogoSpring(world, j, 0.8, 0, 0.4);\nassert.equal(getJoint(world, j).restLength, 0.8);\nassert.equal(getJoint(world, j).pogo.hertz, 0);\nconsole.log(getJoint(world, j).restLength, getJoint(world, j).pogo.hertz);",
+      "executed": true,
+      "output": "0.8 0"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Retuning preserves the pogo's internal `velocity` and `impulse` accumulators.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, -9.81] });\nconst ground = addBody(world, { type: 'static' });\nconst hopper = addBody(world, { type: 'dynamic', mass: 2, inertia: [1], position: [0, 0.8] });\nconst j = addJoint(world, {\n  type: 'pogo', bodyA: ground, bodyB: hopper, anchorA: [0, 0], anchorB: [0, 0.8],\n  normal: [0, 1], maxCompressionForce: 1000, restLength: 1, hertz: 4, dampingRatio: 0.5, velocity: 0.25, impulse: 2\n});\nconst before = getJoint(world, j).pogo;\nsetPogoSpring(world, j, 1.1, 5, 0.6);\nconst after = getJoint(world, j).pogo;\nassert.equal(before.velocity, 0.25);\nassert.equal(before.impulse, 2);\nassert.equal(after.velocity, before.velocity);\nassert.equal(after.impulse, before.impulse);\nconsole.log(after.velocity, after.impulse);",
+      "executed": true,
+      "output": "0.25 2"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling on a non-pogo joint or passing negative `hertz` throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1], position: [0, 1] });\nconst p = addJoint(world, { type: 'pogo', bodyA: a, bodyB: b, anchorA: [0, 0], anchorB: [0, 1], normal: [0, 1], maxCompressionForce: 1000, restLength: 1, hertz: 3, dampingRatio: 0.5 });\nconst s = addJoint(world, { type: 'spring', bodyA: a, bodyB: b, anchorA: [0, 0], anchorB: [0, 1], stiffness: 50 });\nconst errs = [];\nfor (const fn of [\n  () => setPogoSpring(world, s, 1, 3, 0.5),\n  () => setPogoSpring(world, p, 1, -1, 0.5)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`getPogoState`](getPogoState.md) to read pogo length, velocity, and impulse.",
+  "seeAlso": [
+    "getPogoState",
+    "setJointSpring",
+    "addJoint"
+  ]
+}

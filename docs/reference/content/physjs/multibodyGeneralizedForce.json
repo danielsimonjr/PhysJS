@@ -1,0 +1,45 @@
+{
+  "usage": "multibodyGeneralizedForce(model, id, force, point?, torque?)",
+  "definition": "`multibodyGeneralizedForce(model, id, force, point?, torque?)` maps a world-space `force` (N) applied at world `point` (defaulting to link `id`'s COM) plus an optional pure world couple `torque` (N m, default `[0, 0, 0]`) into generalized joint efforts `J^T * [force; torque]` (`Float64Array`).",
+  "details": [
+    "Evaluates `dot(c.linear, force) + dot(c.angular, torque)` for every ancestor DOF along the kinematic chain from link `id` to the root.",
+    "Throws `RangeError` for unknown link `id` or non-finite wrench/result, and `TypeError` for wrong vector lengths."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, multibodyGeneralizedForce } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Project a `+Y` force of `10 N` applied at `[2, 0, 0]` onto a `+Z` hinge joint (`tau = 2 * 10 = 20 N m`).",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nconst qf = multibodyGeneralizedForce(arm, 'link1', [0, 10, 0], [2, 0, 0]);\nassert.equal(qf[0], 20);\nconsole.log(qf[0]);",
+      "executed": true,
+      "output": "20"
+    },
+    {
+      "section": "Scope",
+      "description": "Include an optional pure world couple `torque` alongside the force.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nconst qf = multibodyGeneralizedForce(arm, 'link1', [0, 5, 0], undefined, [0, 0, 7]);\nassert.equal(qf[0], 12);\nconsole.log(qf[0]);",
+      "executed": true,
+      "output": "12"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Forces parallel to the radial arm produce zero hinge torque.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nconst qf = multibodyGeneralizedForce(arm, 'link1', [50, 0, 0], [2, 0, 0]);\nassert.equal(qf[0], 0);\nconsole.log(qf[0]);",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An unknown link throws `RangeError`, and a non-3-vector `force` throws `TypeError`.",
+      "input": "const arm = createMultibody({\n  gravity: [0, -10, 0],\n  links: [{\n    id: 'link1', type: 'hinge', axis: [0, 0, 1],\n    origin: [0, 0, 0], center: [1, 0, 0],\n    mass: 2, inertia: [0.5, 0.5, 1]\n  }]\n});\nconst errs = [];\nfor (const fn of [\n  () => multibodyGeneralizedForce(arm, 'missing', [0, 1, 0]),\n  () => multibodyGeneralizedForce(arm, 'link1', [0, 1])\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`multibodyJacobian`](multibodyJacobian.md), [`applyMultibodyImpulse`](applyMultibodyImpulse.md), and [`forwardDynamics`](forwardDynamics.md).",
+  "seeAlso": [
+    "multibodyJacobian",
+    "applyMultibodyImpulse",
+    "forwardDynamics"
+  ]
+}

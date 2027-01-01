@@ -1,0 +1,45 @@
+{
+  "usage": "trackShoePoses(vehicle, side)",
+  "definition": "`trackShoePoses(vehicle, side)` computes the chassis-local unloaded `{ index, position, tangent, normal }` of every shoe (`0 .. shoeCount - 1`) around the left or right stadium track loop at its current belt travel `distance`.",
+  "details": [
+    "Accepts `side` `\"left\"` (at `x = -track / 2`) or `\"right\"` (at `x = +track / 2`); any other value throws `RangeError(\"invalid track side\")`.",
+    "Places shoes at arc-length coordinates `((index + 0.5) * pitch + distance) mod loopLength` along four segments (`hub = anchorY - restLength`, `r = radius`): straight lower run (`y = hub - r`, `tangent = [0, 0, -1]`, `normal = [0, -1, 0]`), rear semicircular wrap, straight upper run (`y = hub + r`, `tangent = [0, 0, 1]`, `normal = [0, 1, 0]`), and front semicircular wrap.",
+    "Returns `shoeCount` fresh `TrackShoePose` objects in chassis coordinates without mutating `vehicle`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createTrackedVehicle, createWorld, trackShoePoses } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Sample left-side shoe poses and confirm the count, lateral coordinate, and unit tangent/normal vectors.",
+      "input": "const trackedOpts = {\n  track: 2.0,\n  wheelbase: 3.0,\n  anchorY: -0.2,\n  radius: 0.3,\n  width: 0.45,\n  shoeCount: 24,\n  restLength: 0.3,\n  stiffness: 60000,\n  damping: 5000,\n  friction: 0.9,\n  longitudinal: 12000,\n  lateral: 16000,\n  inertia: 6,\n  maxDriveTorque: 4000,\n  maxBrakeTorque: 6000\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 6000, inertia: [5000, 8000, 4000], position: [0, 1, 0] });\nconst veh = createTrackedVehicle(world, chassis, trackedOpts);\nconst poses = trackShoePoses(veh, 'left');\nconst p0 = poses[0];\nassert.equal(poses.length, 24);\nassert.equal(p0.position[0], -1);\nassert.deepEqual(p0.tangent, [0, 0, -1]);\nassert.deepEqual(p0.normal.map((value) => value + 0), [0, -1, 0]);\nconsole.log(poses.length, p0.position[0], JSON.stringify(p0.normal));",
+      "executed": true,
+      "output": "24 -1 [0,-1,0]"
+    },
+    {
+      "section": "Scope",
+      "description": "Advancing `vehicle.right.distance` shifts shoe positions along the right-side loop (`x = +track / 2`).",
+      "input": "const trackedOpts = {\n  track: 2.0,\n  wheelbase: 3.0,\n  anchorY: -0.2,\n  radius: 0.3,\n  width: 0.45,\n  shoeCount: 24,\n  restLength: 0.3,\n  stiffness: 60000,\n  damping: 5000,\n  friction: 0.9,\n  longitudinal: 12000,\n  lateral: 16000,\n  inertia: 6,\n  maxDriveTorque: 4000,\n  maxBrakeTorque: 6000\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 6000, inertia: [5000, 8000, 4000], position: [0, 1, 0] });\nconst veh = createTrackedVehicle(world, chassis, trackedOpts);\nconst before = trackShoePoses(veh, 'right')[0].position[2];\nveh.right.distance += 0.2;\nconst after = trackShoePoses(veh, 'right')[0].position[2];\nassert.ok(Math.abs((before - after) - 0.2) < 1e-12);\nconsole.log(Number((before - after).toFixed(4)));",
+      "executed": true,
+      "output": "0.2"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Every shoe's `tangent` and `normal` are orthogonal unit vectors.",
+      "input": "const trackedOpts = {\n  track: 2.0,\n  wheelbase: 3.0,\n  anchorY: -0.2,\n  radius: 0.3,\n  width: 0.45,\n  shoeCount: 24,\n  restLength: 0.3,\n  stiffness: 60000,\n  damping: 5000,\n  friction: 0.9,\n  longitudinal: 12000,\n  lateral: 16000,\n  inertia: 6,\n  maxDriveTorque: 4000,\n  maxBrakeTorque: 6000\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 6000, inertia: [5000, 8000, 4000], position: [0, 1, 0] });\nconst veh = createTrackedVehicle(world, chassis, trackedOpts);\nconst poses = trackShoePoses(veh, 'left');\nconst ok = poses.every((p) => {\n  const tn = p.tangent[0]*p.normal[0] + p.tangent[1]*p.normal[1] + p.tangent[2]*p.normal[2];\n  const tl = Math.hypot(...p.tangent), nl = Math.hypot(...p.normal);\n  return Math.abs(tn) < 1e-12 && Math.abs(tl - 1) < 1e-12 && Math.abs(nl - 1) < 1e-12;\n});\nassert.equal(ok, true);\nconsole.log(ok);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing an invalid `side` string throws `RangeError`.",
+      "input": "const trackedOpts = {\n  track: 2.0,\n  wheelbase: 3.0,\n  anchorY: -0.2,\n  radius: 0.3,\n  width: 0.45,\n  shoeCount: 24,\n  restLength: 0.3,\n  stiffness: 60000,\n  damping: 5000,\n  friction: 0.9,\n  longitudinal: 12000,\n  lateral: 16000,\n  inertia: 6,\n  maxDriveTorque: 4000,\n  maxBrakeTorque: 6000\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 6000, inertia: [5000, 8000, 4000], position: [0, 1, 0] });\nconst veh = createTrackedVehicle(world, chassis, trackedOpts);\nlet errName = '';\ntry { trackShoePoses(veh, 'center'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`createTrackedVehicle`](createTrackedVehicle.md) and [`applyTrackedVehicle`](applyTrackedVehicle.md) for continuous-belt tracked vehicles.",
+  "seeAlso": [
+    "createTrackedVehicle",
+    "applyTrackedVehicle"
+  ]
+}

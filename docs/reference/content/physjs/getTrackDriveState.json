@@ -1,0 +1,47 @@
+{
+  "usage": "getTrackDriveState(world, drive)",
+  "definition": "`getTrackDriveState(world, drive)` reads live planetary `differential` state, optional `conical` gearset speeds/torques/housing reaction, `lock`, `leftBrake`, and `rightBrake` clutch states, net `left`/`right` sprocket `{ speed, torque, power }`, and total clutch `slipPower` (W).",
+  "details": [
+    "Validates all drive axles, planetary couplings, and clutches via `checkDrive(world, drive)` (`RangeError` if any axle or coupling was removed).",
+    "Computes each side's net axle torque as `differential.torques[i+1] + lock.torques[i] + brake.torques[0]` and mechanical power `speed * torque`.",
+    "Computes `slipPower` as the sum of `max(0, -torques[0] * slipSpeed)` across the lock, left brake, and right brake packs."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, applyTrackDrive, createTrackDrive, createWorld, getTrackDriveState, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read drive state after one step of torque application and verify differential speed relation `2 * carrier = left + right`.",
+      "input": "const driveOpts = {\n  id: 'mainDrive',\n  gauge: 1.6,\n  track: {\n    center: [0, -0.3, 0],\n    pitch: 0.25,\n    teeth: 8,\n    straightShoes: 3,\n    width: 0.35,\n    thickness: 0.04,\n    shoeMass: 3,\n    wheelMass: 12,\n    friction: 0.8\n  },\n  carrier: { mass: 8, inertia: [0.4, 0.4, 0.4] },\n  lockTorque: 1500,\n  brakeTorque: 2500\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst drive = createTrackDrive(world, chassis, driveOpts);\napplyTrackDrive(world, drive, { torque: 150 });\nstep(world, 0.01);\nconst st = getTrackDriveState(world, drive);\nconst carrierSpeed = st.differential.speeds[0];\nassert.ok(Math.abs(2 * carrierSpeed - (st.left.speed + st.right.speed)) < 1e-6);\nassert.ok(st.slipPower >= 0);\nconsole.log(Math.abs(2 * carrierSpeed - (st.left.speed + st.right.speed)) < 1e-6, st.slipPower >= 0);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Scope",
+      "description": "When `conical` reduction is present, `state.conical` exposes `speed`, `pinionTorque`, `carrierTorque`, and `housingTorque`.",
+      "input": "const driveOpts = {\n  id: 'mainDrive',\n  gauge: 1.6,\n  track: {\n    center: [0, -0.3, 0],\n    pitch: 0.25,\n    teeth: 8,\n    straightShoes: 3,\n    width: 0.35,\n    thickness: 0.04,\n    shoeMass: 3,\n    wheelMass: 12,\n    friction: 0.8\n  },\n  carrier: { mass: 8, inertia: [0.4, 0.4, 0.4] },\n  lockTorque: 1500,\n  brakeTorque: 2500\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst drive = createTrackDrive(world, chassis, {\n  ...driveOpts,\n  conical: { ratio: 0.5, mass: 2, inertia: [0.05, 0.05, 0.05] }\n});\napplyTrackDrive(world, drive, { torque: 100 });\nstep(world, 0.01);\nconst st = getTrackDriveState(world, drive);\nassert.ok(st.conical !== undefined && st.conical.housingTorque.length === 3);\nassert.ok(Math.abs(st.conical.speed - 2 * st.differential.speeds[0]) < 1e-5);\nconsole.log(st.conical !== undefined, st.conical.housingTorque.length);",
+      "executed": true,
+      "output": "true 3"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Each side's `power` equals `speed * torque`.",
+      "input": "const driveOpts = {\n  id: 'mainDrive',\n  gauge: 1.6,\n  track: {\n    center: [0, -0.3, 0],\n    pitch: 0.25,\n    teeth: 8,\n    straightShoes: 3,\n    width: 0.35,\n    thickness: 0.04,\n    shoeMass: 3,\n    wheelMass: 12,\n    friction: 0.8\n  },\n  carrier: { mass: 8, inertia: [0.4, 0.4, 0.4] },\n  lockTorque: 1500,\n  brakeTorque: 2500\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst drive = createTrackDrive(world, chassis, driveOpts);\napplyTrackDrive(world, drive, { torque: 120, rightBrake: 0.3 });\nstep(world, 0.01);\nconst st = getTrackDriveState(world, drive);\nassert.ok(Math.abs(st.left.power - st.left.speed * st.left.torque) < 1e-12);\nassert.ok(Math.abs(st.right.power - st.right.speed * st.right.torque) < 1e-12);\nassert.ok(st.slipPower >= 0);\nconsole.log(Math.abs(st.left.power - st.left.speed * st.left.torque) < 1e-12);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Querying a drive in a world that does not contain it throws `RangeError`.",
+      "input": "const driveOpts = {\n  id: 'mainDrive',\n  gauge: 1.6,\n  track: {\n    center: [0, -0.3, 0],\n    pitch: 0.25,\n    teeth: 8,\n    straightShoes: 3,\n    width: 0.35,\n    thickness: 0.04,\n    shoeMass: 3,\n    wheelMass: 12,\n    friction: 0.8\n  },\n  carrier: { mass: 8, inertia: [0.4, 0.4, 0.4] },\n  lockTorque: 1500,\n  brakeTorque: 2500\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst drive = createTrackDrive(world, chassis, driveOpts);\nconst other = createWorld({ dims: 3, gravity: [0, 0, 0] });\nlet errName = '';\ntry { getTrackDriveState(other, drive); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`applyTrackDrive`](applyTrackDrive.md) to command the drive and [`measureTrackDrive`](measureTrackDrive.md) / [`stepTrackDrive`](stepTrackDrive.md) for ground contact motion.",
+  "seeAlso": [
+    "applyTrackDrive",
+    "measureTrackDrive",
+    "stepTrackDrive",
+    "createTrackDrive"
+  ]
+}

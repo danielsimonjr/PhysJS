@@ -330,7 +330,7 @@ describe('coupled reduced-coordinate collisions', () => {
     expect(p!.normalImpulse).toBeCloseTo(2, 9);
     expect(m.velocity[0]).toBeCloseTo(1, 9);
   });
-  it('rejects external joint constraints on prescribed geometry and invalid options', () => {
+  it('rejects unsupported rigid-only joints on mapped links and invalid options', () => {
     const world = createWorld({ dims: 3, gravity });
     const m = createMultibody({ gravity, links: [slider] });
     const scene = createMultibodyScene(world, m, new Map([['slide', [ball]]]));
@@ -338,8 +338,8 @@ describe('coupled reduced-coordinate collisions', () => {
     expect(() => stepMultibodyScene(scene, 0.01, { efforts: [] })).toThrow(/efforts/);
     const a = scene.bodies.get('slide')!;
     const b = addBody(world, { type: 'dynamic', position: x });
-    addJoint(world, { type: 'distance', bodyA: a, bodyB: b, anchorA: gravity, anchorB: x });
-    expect(() => stepMultibodyScene(scene, 0.01)).toThrow(/world joint/);
+    addJoint(world, { type: 'filter', bodyA: a, bodyB: b, anchorA: gravity, anchorB: x });
+    expect(() => stepMultibodyScene(scene, 0.01)).toThrow(/mapped link/);
   });
 
   it('includes the external inertia in an off-centre impact and replays identically', () => {

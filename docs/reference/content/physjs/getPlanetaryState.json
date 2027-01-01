@@ -1,0 +1,45 @@
+{
+  "usage": "getPlanetaryState(world, id)",
+  "definition": "`getPlanetaryState(world, id)` reads the live ratios, assembly `phase`, phase `error`, velocity constraint residual `speed`, port `positions`/`speeds`/`impulses`/`torques`, and optional `mesh` and `bearings` telemetry of a planetary constraint.",
+  "details": [
+    "Returns `{ ratios, phase, error, speed, positions, speeds, impulses, torques, bearings?, mesh? }`. Total `impulses` and `torques` include any `bearingDamping` contributions (which are also reported separately under `bearings`).",
+    "Throws `RangeError(\"unknown planetary <id>\")` if `id` is not registered on `world`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, addPlanetary, createWorld, getPlanetaryState, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect ratios, port speeds, and signed reaction torques after one step of an open differential.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst b3 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s3 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b3, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddPlanetary(world, { id: 'diff', ports: [s1, s2, s3] });\nstep(world, 0.1);\nconst st = getPlanetaryState(world, 'diff');\nassert.deepEqual(st.ratios, [-2, 1, 1]);\nassert.equal(st.speeds.length, 3);\nassert.ok(Math.abs(st.torques[0] + st.torques[1] + st.torques[2]) < 1e-6);\nconsole.log(st.speeds.length, Number((st.torques[0] + st.torques[1] + st.torques[2]).toFixed(6)));",
+      "executed": true,
+      "output": "3 0"
+    },
+    {
+      "section": "Scope",
+      "description": "With `mesh` and `pitchRadius`, `state.mesh` exposes `displacement`, `deflection`, `elasticEnergy`, `dampingPower`, and `tangentialForce`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst b3 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s3 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b3, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddPlanetary(world, { id: 'diff', ports: [s1, s2, s3], mesh: { stiffness: 400, damping: 4, pitchRadius: 0.1 } });\nstep(world, 0.05);\nconst st = getPlanetaryState(world, 'diff');\nfor (const key of ['displacement', 'deflection', 'elasticEnergy', 'dampingPower', 'tangentialForce']) assert.ok(Number.isFinite(st.mesh[key]));\nassert.ok(Number.isFinite(st.mesh.tangentialForce) && st.mesh.elasticEnergy >= 0);\nconsole.log(Number.isFinite(st.mesh.tangentialForce), st.mesh.elasticEnergy >= 0);",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Port impulses of this differential sum to zero within floating-point tolerance, because the authored ratios sum to zero.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst base = addBody(world, { type: 'static' });\nconst b1 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1], angularVelocity: [0, 0, 10] });\nconst b2 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s1 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b1, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst s2 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b2, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\nconst b3 = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst s3 = addJoint(world, { type: 'hinge', bodyA: base, bodyB: b3, anchorA: [0, 0, 0], axis: [0, 0, 1], continuousAngle: true });\naddPlanetary(world, { id: 'diff', ports: [s1, s2, s3] });\nstep(world, 0.1);\nconst st = getPlanetaryState(world, 'diff');\nconst sum = st.impulses[0] + st.impulses[1] + st.impulses[2];\nassert.ok(Math.abs(sum) < 1e-9);\nconsole.log(Number(sum.toFixed(6)));",
+      "executed": true,
+      "output": "0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Querying an unknown planetary ID throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nlet errName = '';\ntry { getPlanetaryState(world, 'missing'); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`addPlanetary`](addPlanetary.md) and [`removePlanetary`](removePlanetary.md).",
+  "seeAlso": [
+    "addPlanetary",
+    "removePlanetary",
+    "getClutchState"
+  ]
+}

@@ -165,6 +165,13 @@ export const SHAPES = deepFreeze([
     params: { vertices: { components: 3, rule: 'finite', points: { min: 3 } } },
   },
   {
+    type: 'segment',
+    dims: 3,
+    surface: true,
+    core: 'segment',
+    params: { vertices: { components: 3, rule: 'finite', points: { min: 2 } } },
+  },
+  {
     type: 'segment2d',
     dims: 2,
     surface: true,

@@ -1,0 +1,48 @@
+{
+  "usage": "parseFmi3ModelExchangeDescription(root)",
+  "definition": "`parseFmi3ModelExchangeDescription(root)` parses the FMI 3.0 `ModelExchange` declaration and `<ModelStructure>` of an `fmiModelDescription` XML tree into a frozen `Fmi3ExchangeDescription` with resolved continuous states and event indicators.",
+  "details": [
+    "Reuses the FMI 3.0 variable parser against `<ModelExchange>`, requiring `fmiVersion === '3.0'`, one `<ModelExchange>` element, one `<ModelVariables>` element, and one `<ModelStructure>` element.",
+    "Each `<ContinuousStateDerivative valueReference=\"...\">` in `<ModelStructure>` selects a continuous `Float64` variable whose `derivative` attribute names the state variable's `valueReference` (also continuous `Float64`). State and derivative must have identical fixed dimensions and `dimensionReferences` (`TypeError('different FMI state and derivative dimensions')`), and duplicate states throw `TypeError('duplicate FMI 3 state')`.",
+    "Each `<EventIndicator valueReference=\"...\">` selects a continuous `Float64` variable; duplicates throw `TypeError('duplicate FMI 3 event indicator')`. `continuousStates` and `indicatorVariables` preserve `<ModelStructure>` order, and `continuousStateCount` and `eventIndicators` sum the flattened scalar widths (`valueCount`) of those variables (including array variables resolved via `UInt64` structural parameters).",
+    "`mode` is `'ModelExchange'`, `variableStep` is always `true`, and `needsCompletedStep` reflects the `<ModelExchange>` `needsCompletedIntegratorStep` attribute. CoSimulation-only fields (`hasEventMode`, `maxOutputDerivativeOrder`, etc.) are omitted."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { parseFmi3Description, parseFmi3ModelExchangeDescription } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Parse a one-state FMI 3.0 ModelExchange tree and inspect `continuousStates`, `indicatorVariables`, and scalar counts.",
+      "input": "const xml = (name, attrs = {}, kids = []) => ({ nodeName: name, nodeType: 1, childNodes: kids, getAttribute: (k) => attrs[k] ?? null });\nconst root = xml('fmiModelDescription', { fmiVersion: '3.0', modelName: 'Decay', instantiationToken: 'tok-1' }, [\n  xml('ModelExchange', { modelIdentifier: 'Decay' }),\n  xml('ModelVariables', {}, [\n    xml('Float64', { name: 'der(x)', valueReference: '3', derivative: '15' }),\n    xml('Float64', { name: 'x', valueReference: '15', causality: 'output' }),\n  ]),\n  xml('ModelStructure', {}, [\n    xml('ContinuousStateDerivative', { valueReference: '3' }),\n    xml('EventIndicator', { valueReference: '15' }),\n  ]),\n]);\nconst model = parseFmi3ModelExchangeDescription(root);\nassert.equal(model.mode, 'ModelExchange');\nassert.equal(model.continuousStateCount, 1);\nassert.equal(model.eventIndicators, 1);\nassert.deepEqual(model.continuousStates, ['x']);\nassert.deepEqual(model.indicatorVariables, ['x']);\nconsole.log(model.mode, model.continuousStateCount, model.eventIndicators, JSON.stringify(model.continuousStates));",
+      "executed": true,
+      "output": "ModelExchange 1 1 [\"x\"]"
+    },
+    {
+      "section": "Scope",
+      "description": "Array states and event indicators sized by a `UInt64` structural parameter contribute their full resolved width to `continuousStateCount` and `eventIndicators`.",
+      "input": "const xml = (name, attrs = {}, kids = []) => ({ nodeName: name, nodeType: 1, childNodes: kids, getAttribute: (k) => attrs[k] ?? null });\nconst root = xml('fmiModelDescription', { fmiVersion: '3.0', modelName: 'Spring', instantiationToken: 'tok-2' }, [\n  xml('ModelExchange', { modelIdentifier: 'Spring' }),\n  xml('ModelVariables', {}, [\n    xml('UInt64', { name: 'n', causality: 'structuralParameter', variability: 'tunable', start: '2', valueReference: '1' }),\n    xml('Float64', { name: 'der(x)', valueReference: '2', derivative: '3' }, [xml('Dimension', { valueReference: '1' })]),\n    xml('Float64', { name: 'x', valueReference: '3', causality: 'output' }, [xml('Dimension', { valueReference: '1' })]),\n    xml('Float64', { name: 'e', valueReference: '4' }, [xml('Dimension', { valueReference: '1' })]),\n  ]),\n  xml('ModelStructure', {}, [\n    xml('ContinuousStateDerivative', { valueReference: '2' }),\n    xml('EventIndicator', { valueReference: '4' }),\n  ]),\n]);\nconst model = parseFmi3ModelExchangeDescription(root);\nassert.equal(model.continuousStateCount, 2);\nassert.equal(model.eventIndicators, 2);\nassert.deepEqual(model.variables.find((v) => v.name === 'x').dimensions, [2]);\nconsole.log(model.continuousStateCount, model.eventIndicators);",
+      "executed": true,
+      "output": "2 2"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "States follow `<ModelStructure>` order, and CoSimulation-only fields remain absent on the exchange description.",
+      "input": "const xml = (name, attrs = {}, kids = []) => ({ nodeName: name, nodeType: 1, childNodes: kids, getAttribute: (k) => attrs[k] ?? null });\nconst root = xml('fmiModelDescription', { fmiVersion: '3.0', modelName: 'Two', instantiationToken: 'tok-3' }, [\n  xml('CoSimulation', { modelIdentifier: 'Two' }),\n  xml('ModelExchange', { modelIdentifier: 'Two', needsCompletedIntegratorStep: 'true' }),\n  xml('ModelVariables', {}, [\n    xml('Float64', { name: 'der(z)', valueReference: '1', derivative: '2' }),\n    xml('Float64', { name: 'z', valueReference: '2', causality: 'output' }),\n    xml('Float64', { name: 'der(y)', valueReference: '3', derivative: '4' }),\n    xml('Float64', { name: 'y', valueReference: '4', causality: 'output' }),\n  ]),\n  xml('ModelStructure', {}, [\n    xml('ContinuousStateDerivative', { valueReference: '3' }),\n    xml('ContinuousStateDerivative', { valueReference: '1' }),\n  ]),\n]);\nconst cs = parseFmi3Description(root);\nconst me = parseFmi3ModelExchangeDescription(root);\nassert.deepEqual(me.continuousStates, ['y', 'z']);\nassert.equal(me.needsCompletedStep, true);\nassert.equal('hasEventMode' in me, false);\nassert.equal('hasEventMode' in cs, true);\nconsole.log(JSON.stringify(me.continuousStates), me.needsCompletedStep, 'hasEventMode' in me);",
+      "executed": true,
+      "output": "[\"y\",\"z\"] true false"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Mismatched state/derivative dimensions, unknown derivative references, and duplicate states throw `TypeError`.",
+      "input": "const xml = (name, attrs = {}, kids = []) => ({ nodeName: name, nodeType: 1, childNodes: kids, getAttribute: (k) => attrs[k] ?? null });\nconst mk = (vars, struct) => xml('fmiModelDescription', { fmiVersion: '3.0', modelName: 'M', instantiationToken: 't' }, [\n  xml('ModelExchange', { modelIdentifier: 'M' }),\n  xml('ModelVariables', {}, vars),\n  xml('ModelStructure', {}, struct),\n]);\nconst errs = [];\nfor (const tree of [\n  mk([xml('Float64', { name: 'dx', valueReference: '1', derivative: '99' })], [xml('ContinuousStateDerivative', { valueReference: '1' })]),\n  mk([xml('Float64', { name: 'dx', valueReference: '1', derivative: '2' }, [xml('Dimension', { start: '3' })]), xml('Float64', { name: 'x', valueReference: '2' }, [xml('Dimension', { start: '2' })])], [xml('ContinuousStateDerivative', { valueReference: '1' })]),\n  mk([xml('Float64', { name: 'dx', valueReference: '1', derivative: '2' }), xml('Float64', { name: 'x', valueReference: '2' })], [xml('ContinuousStateDerivative', { valueReference: '1' }), xml('ContinuousStateDerivative', { valueReference: '1' })]),\n]) {\n  try { parseFmi3ModelExchangeDescription(tree); } catch (e) { errs.push(e.name + ': ' + e.message); }\n}\nassert.deepEqual(errs, [\n  'TypeError: invalid FMI 3 derivative',\n  'TypeError: different FMI state and derivative dimensions',\n  'TypeError: duplicate FMI 3 state',\n]);\nconsole.log(errs.length, errs[1]);",
+      "executed": true,
+      "output": "3 TypeError: different FMI state and derivative dimensions"
+    }
+  ],
+  "seeAlsoText": "See [`startFmi3ModelExchange`](startFmi3ModelExchange.md) to integrate the parsed model, [`exportFmi3ModelExchange`](exportFmi3ModelExchange.md) to export a PhysJS scenario as Model Exchange, and [`parseFmi3Description`](parseFmi3Description.md) for CoSimulation.",
+  "seeAlso": [
+    "startFmi3ModelExchange",
+    "exportFmi3ModelExchange",
+    "parseFmi3Description",
+    "parseFmi2Description"
+  ]
+}

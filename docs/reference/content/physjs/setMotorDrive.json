@@ -1,0 +1,47 @@
+{
+  "usage": "setMotorDrive(world, handle, drive?)",
+  "definition": "`setMotorDrive(world, handle, drive?)` replaces the linear and/or angular velocity drive commands on a `motor` joint independently of its linear/angular springs, or clears both drives when `drive` is omitted.",
+  "details": [
+    "Requires a live `motor` joint (`RangeError(\"expected a motor joint\")` otherwise).",
+    "Accepts `drive = { linearVelocity?, angularVelocity?, maxMotorForce?, maxMotorTorque? }` (rejecting unknown keys with `TypeError`), matching `world.dims` (`2` or `3`).",
+    "Supply a matching effort limit with each velocity. In 2-D, linear velocity has two components and angular velocity has one component."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getJoint, getLinearVelocity, setMotorDrive, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Command a 3-D `motor` joint to drive `bodyB` at `[2, 0, 0] m/s`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'motor', bodyA: a, bodyB: b, anchorA: [0, 0, 0], linearVelocity: [0, 0, 0], maxMotorForce: 50 });\nsetMotorDrive(world, j, { linearVelocity: [2, 0, 0], maxMotorForce: 50 });\nstep(world, 0.1);\nconst v = getLinearVelocity(world, b);\nassert.ok(v.every((value, i) => Math.abs(value - [2, 0, 0][i]) < 1e-6));\nconsole.log(Number(v[0].toFixed(4)));",
+      "executed": true,
+      "output": "2"
+    },
+    {
+      "section": "Scope",
+      "description": "Omitting `drive` clears both linear and angular velocity drives.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1] });\nconst j = addJoint(world, { type: 'motor', bodyA: a, bodyB: b, anchorA: [0, 0], linearVelocity: [1, 0], maxMotorForce: 10 });\nsetMotorDrive(world, j);\nconst rec = getJoint(world, j);\nassert.equal(rec.linearDrive, undefined);\nassert.equal(rec.angularDrive, undefined);\nconsole.log(rec.linearDrive, rec.angularDrive);",
+      "executed": true,
+      "output": "undefined undefined"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Changing `setMotorDrive` preserves any linear/angular springs configured on the motor joint.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'motor', bodyA: a, bodyB: b, anchorA: [0, 0, 0], linearHertz: 3, linearDampingRatio: 0.7, maxSpringForce: 50 });\nsetMotorDrive(world, j, { angularVelocity: [0, 1, 0], maxMotorTorque: 10 });\nconst rec = getJoint(world, j);\nassert.equal(rec.linearSpring.hertz, 3);\nassert.deepEqual(rec.angularDrive.velocity, [0, 1, 0]);\nconsole.log(rec.linearSpring.hertz, JSON.stringify(rec.angularDrive.velocity));",
+      "executed": true,
+      "output": "3 [0,1,0]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a non-motor joint throws `RangeError`, and unknown drive keys throw `TypeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst h = addJoint(world, { type: 'hinge', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [0, 1, 0] });\nconst m = addJoint(world, { type: 'motor', bodyA: a, bodyB: b, anchorA: [0, 0, 0], linearVelocity: [0, 0, 0], maxMotorForce: 50 });\nconst errs = [];\nfor (const fn of [\n  () => setMotorDrive(world, h, {}),\n  () => setMotorDrive(world, m, { speed: 1 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`setJointSpring`](setJointSpring.md) to configure motor-joint springs and [`setJointMotor`](setJointMotor.md) for scalar joints.",
+  "seeAlso": [
+    "setJointSpring",
+    "setJointMotor",
+    "setMoverDrive",
+    "addJoint"
+  ]
+}

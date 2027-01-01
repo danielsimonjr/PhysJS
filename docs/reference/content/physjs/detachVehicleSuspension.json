@@ -1,0 +1,47 @@
+{
+  "usage": "detachVehicleSuspension(world, vehicle)",
+  "definition": "`detachVehicleSuspension(world, vehicle)` removes all rigid bodies and joints belonging to the vehicle's physical suspension, steering rack/column, anti-roll bars, or rocker-bogie linkage from `world` while keeping `vehicle.chassis` intact.",
+  "details": [
+    "Requires a vehicle with physical carriers (`vehicle.struts` or `vehicle.rockerBogie`); calling it on a raycast-only vehicle throws `RangeError(\"vehicle has no unsprung carriers\")`.",
+    "Validates intact carriers via `checkStruts(world, vehicle)` first, then removes steering column bodies (in reverse order), Pitman arm, steering rack body, and every unique body in `vehicle.struts` (or delegates to `detachRockerBogie`). Removing those bodies also removes their attached joints.",
+    "Because the suspension handles are now removed from `world`, subsequent calls to `getVehicleSuspensionState`, `applyVehicle`, or a second `detachVehicleSuspension` on that same `vehicle` will throw `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, bodyCount, createVehicle, createWorld, detachVehicleSuspension, getBodyType, getJoint, getVehicleSuspensionState } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Detach physical suspension carriers from the world while keeping the chassis body alive.",
+      "input": "const treadTire = {\n  model: 'tmsimple', width: 0.22, nominalLoad: 4000, maxLoad: 12000,\n  referenceFriction: 0.8, radialStiffness: 200000,\n  longitudinal: { stiffness: [80000, 140000], peakForce: [4400, 8200], slidingForce: [3400, 6200] },\n  lateral: { stiffness: [65000, 110000], peakForce: [4000, 7400], slidingForce: [3200, 5800] }\n};\nconst baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst suspOpts = {\n  unsprungMass: 25,\n  inertia: [1.2, 1.2, 1.2],\n  limits: [0.1, 0.55]\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 1100, inertia: [400, 1800, 1600], position: [0, 1, 0] });\nconst vehicle = createVehicle(world, chassis, { ...baseVehicleOptions, wheelInertia: 1.2, tire: treadTire, suspension: suspOpts });\nconst beforeCount = bodyCount(world);\ndetachVehicleSuspension(world, vehicle);\nconst afterCount = bodyCount(world);\nassert.equal(beforeCount, 5);\nassert.equal(afterCount, 1);\nconst chassisType = getBodyType(world, chassis);\nassert.equal(chassisType, 'dynamic');\nconsole.log(beforeCount, afterCount, chassisType);",
+      "executed": true,
+      "output": "5 1 dynamic"
+    },
+    {
+      "section": "Scope",
+      "description": "Also removes steering rack and anti-roll bar bodies cleanly in one call.",
+      "input": "const treadTire = {\n  model: 'tmsimple', width: 0.22, nominalLoad: 4000, maxLoad: 12000,\n  referenceFriction: 0.8, radialStiffness: 200000,\n  longitudinal: { stiffness: [80000, 140000], peakForce: [4400, 8200], slidingForce: [3400, 6200] },\n  lateral: { stiffness: [65000, 110000], peakForce: [4000, 7400], slidingForce: [3200, 5800] }\n};\nconst baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst suspOpts = {\n  unsprungMass: 25,\n  inertia: [1.2, 1.2, 1.2],\n  limits: [0.1, 0.55]\n};\nconst steerOpts = {\n  span: 0.8,\n  mount: [0.02, -0.12],\n  arm: [-0.08, 0.02, -0.14],\n  pinionRadius: 0.015,\n  mass: 4,\n  inertia: [0.05, 0.05, 0.05],\n  stiffness: 80000,\n  damping: 800,\n  maxForce: 15000\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 1100, inertia: [400, 1800, 1600], position: [0, 1, 0] });\nconst vehicle = createVehicle(world, chassis, {\n  ...baseVehicleOptions,\n  wheelInertia: 1.2,\n  tire: treadTire,\n  suspension: {\n    ...suspOpts,\n    steering: steerOpts,\n    antiRoll: { front: { lever: 0.25, drop: 0.12, mass: 2, inertia: [0.02, 0.02, 0.02], stiffness: 500, damping: 10 } }\n  }\n});\nconst before = bodyCount(world);\ndetachVehicleSuspension(world, vehicle);\nconst after = bodyCount(world);\nassert.equal(before, 8);\nassert.equal(after, 1);\nconsole.log(before, after);",
+      "executed": true,
+      "output": "8 1"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Save the four strut joint handles before detaching the suspension. Verify that the world no longer has a joint for any of these handles.",
+      "input": "const treadTire = {\n  model: 'tmsimple', width: 0.22, nominalLoad: 4000, maxLoad: 12000,\n  referenceFriction: 0.8, radialStiffness: 200000,\n  longitudinal: { stiffness: [80000, 140000], peakForce: [4400, 8200], slidingForce: [3400, 6200] },\n  lateral: { stiffness: [65000, 110000], peakForce: [4000, 7400], slidingForce: [3200, 5800] }\n};\nconst baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst suspOpts = {\n  unsprungMass: 25,\n  inertia: [1.2, 1.2, 1.2],\n  limits: [0.1, 0.55]\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 1100, inertia: [400, 1800, 1600], position: [0, 1, 0] });\nconst vehicle = createVehicle(world, chassis, { ...baseVehicleOptions, wheelInertia: 1.2, tire: treadTire, suspension: suspOpts });\nconst joints = getVehicleSuspensionState(world, vehicle).map((strut) => strut.joint);\nassert.equal(joints.length, 4);\nassert.ok(joints.every((joint) => getJoint(world, joint) !== undefined));\ndetachVehicleSuspension(world, vehicle);\nconst remaining = joints.filter((joint) => getJoint(world, joint) !== undefined).length;\nassert.equal(remaining, 0);\nconsole.log(joints.length, remaining);",
+      "executed": true,
+      "output": "4 0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Detaching a raycast-only vehicle or calling `detachVehicleSuspension` twice throws `RangeError`.",
+      "input": "const treadTire = {\n  model: 'tmsimple', width: 0.22, nominalLoad: 4000, maxLoad: 12000,\n  referenceFriction: 0.8, radialStiffness: 200000,\n  longitudinal: { stiffness: [80000, 140000], peakForce: [4400, 8200], slidingForce: [3400, 6200] },\n  lateral: { stiffness: [65000, 110000], peakForce: [4000, 7400], slidingForce: [3200, 5800] }\n};\nconst baseVehicleOptions = {\n  wheelbase: 2.6,\n  track: 1.6,\n  radius: 0.35,\n  restLength: 0.4,\n  anchorY: -0.1,\n  stiffness: 28000,\n  damping: 3200,\n  friction: 1.0,\n  cornering: 40000,\n  maxSteer: 0.55,\n  maxBrakeTorque: 2400,\n  frontDrive: 0.5,\n  frontBrake: 0.65,\n  torqueCurve: [[800, 140], [3500, 240], [6000, 170]],\n  gears: [3.4, 2.0, 1.3],\n  reverseRatio: 3.5,\n  finalDrive: 3.7,\n  efficiency: 0.92\n};\nconst suspOpts = {\n  unsprungMass: 25,\n  inertia: [1.2, 1.2, 1.2],\n  limits: [0.1, 0.55]\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst c1 = addBody(world, { type: 'dynamic', mass: 1200, inertia: [400, 1800, 1600], position: [0, 1, 0] });\nconst rayVeh = createVehicle(world, c1, baseVehicleOptions);\nconst c2 = addBody(world, { type: 'dynamic', mass: 1100, inertia: [400, 1800, 1600], position: [5, 1, 0] });\nconst physVeh = createVehicle(world, c2, { ...baseVehicleOptions, wheelInertia: 1.2, tire: treadTire, suspension: suspOpts });\ndetachVehicleSuspension(world, physVeh);\nconst errs = [];\nfor (const fn of [\n  () => detachVehicleSuspension(world, rayVeh),\n  () => detachVehicleSuspension(world, physVeh)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`setVehicleEnabled`](setVehicleEnabled.md) to pause without removing bodies, and [`getVehicleSuspensionState`](getVehicleSuspensionState.md) to inspect active carriers.",
+  "seeAlso": [
+    "setVehicleEnabled",
+    "getVehicleSuspensionState",
+    "createVehicle",
+    "removeBody"
+  ]
+}

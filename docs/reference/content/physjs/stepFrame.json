@@ -1,0 +1,45 @@
+{
+  "usage": "stepFrame(frame, dt, method)",
+  "definition": "Advance the displacement, velocity and reaction of a linear beam frame by one time step.",
+  "details": [
+    "Create the frame with `createFrame`. Frame nodes can have restraints and applied forces or moments.",
+    "The default `implicit-midpoint` method samples reactions at the midpoint. `backward-euler` samples them at the end.",
+    "Pass a positive finite time step in seconds. An unsupported integration method throws a `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { stepFrame, createFrame, frameEnergy } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Advance a restrained beam with a tip force.",
+      "input": "const frame = createFrame({\n  nodes: [\n    { position: [0, 0, 0], fixed: [true, true, true, true, true, true] },\n    { position: [1, 0, 0], load: [10, 0, 0, 0, 0, 0] },\n  ],\n  elements: [{\n    nodes: [0, 1], up: [0, 1, 0], young: 1000, shear: 400,\n    density: 1, area: 1, iy: 0.1, iz: 0.1, torsion: 0.1,\n  }],\n});\nstepFrame(frame, 0.125);\nassert.equal(frame.time, 0.125);\nassert.ok(frame.displacement[6] > 0);\nassert.equal(frame.displacement[0], 0);\nconsole.log(frame.time, frame.displacement[0]);",
+      "output": "0.125 0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Select backward Euler for an unloaded frame.",
+      "input": "const frame = createFrame({\n  nodes: [\n    { position: [0, 0, 0], fixed: [true, true, true, true, true, true] },\n    { position: [1, 0, 0] },\n  ],\n  elements: [{\n    nodes: [0, 1], up: [0, 1, 0], young: 1000, shear: 400,\n    density: 1, area: 1, iy: 0.1, iz: 0.1, torsion: 0.1,\n  }],\n});\nstepFrame(frame, 0.25, 'backward-euler');\nassert.equal(frame.time, 0.25);\nassert.ok(frame.displacement.every((value) => value === 0));\nconsole.log(frame.time);",
+      "output": "0.25",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Check that an unloaded frame at rest still has zero kinetic and elastic energy after a step.",
+      "input": "const frame = createFrame({\n  nodes: [\n    { position: [0, 0, 0], fixed: [true, true, true, true, true, true] },\n    { position: [1, 0, 0] },\n  ],\n  elements: [{\n    nodes: [0, 1], up: [0, 1, 0], young: 1000, shear: 400,\n    density: 1, area: 1, iy: 0.1, iz: 0.1, torsion: 0.1,\n  }],\n});\nstepFrame(frame, 0.125);\nconst energy = frameEnergy(frame);\nassert.equal(energy.kinetic, 0);\nassert.equal(energy.elastic, 0);\nconsole.log(energy.kinetic, energy.elastic);",
+      "output": "0 0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A zero time step throws before the frame clock changes.",
+      "input": "const frame = createFrame({\n  nodes: [\n    { position: [0, 0, 0], fixed: [true, true, true, true, true, true] },\n    { position: [1, 0, 0] },\n  ],\n  elements: [{\n    nodes: [0, 1], up: [0, 1, 0], young: 1000, shear: 400,\n    density: 1, area: 1, iy: 0.1, iz: 0.1, torsion: 0.1,\n  }],\n});\nassert.throws(() => stepFrame(frame, 0), RangeError);\nassert.equal(frame.time, 0);\nconsole.log(frame.time);",
+      "output": "0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "createFrame",
+    "solveFrame",
+    "frameEnergy"
+  ]
+}

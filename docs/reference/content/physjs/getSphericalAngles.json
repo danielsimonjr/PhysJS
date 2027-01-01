@@ -1,0 +1,45 @@
+{
+  "usage": "getSphericalAngles(world, handle)",
+  "definition": "`getSphericalAngles(world, handle)` decomposes a 3-D `spherical` joint's current relative orientation into `{ coneAngle, twistAngle }` in radians (swing angle away from the reference twist axis and signed twist angle about it).",
+  "details": [
+    "Requires a live 3-D `spherical` joint (`RangeError(\"expected a 3D spherical joint\")` otherwise).",
+    "Uses swing-twist decomposition (`sphereCoordinates`) on the scalar-first quaternion orientation of `bodyB` relative to `bodyA`, returning non-negative `coneAngle` in `[0, pi]` rad and signed `twistAngle` in `(-pi, pi]` rad (`0` when the swing is `pi` and twist is undefined)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addJoint, createWorld, getSphericalAngles, setRotation } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "At assembly orientation, both `coneAngle` and `twistAngle` are zero.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'spherical', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [1, 0, 0] });\nconst ang = getSphericalAngles(world, j);\nassert.equal(ang.coneAngle, 0);\nassert.equal(ang.twistAngle, 0);\nconsole.log(ang.coneAngle, ang.twistAngle);",
+      "executed": true,
+      "output": "0 0"
+    },
+    {
+      "section": "Scope",
+      "description": "A pure twist of `pi/2` rad about the `+X` twist axis gives `coneAngle = 0` and `twistAngle = pi/2`.",
+      "input": "const s = Math.SQRT1_2;\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'spherical', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [1, 0, 0] });\nsetRotation(world, b, [s, s, 0, 0]);\nconst ang = getSphericalAngles(world, j);\nassert.ok(Math.abs(ang.coneAngle) < 1e-12);\nassert.ok(Math.abs(ang.twistAngle - Math.PI / 2) < 1e-12);\nconsole.log(Number(ang.coneAngle.toFixed(4)), Number(ang.twistAngle.toFixed(4)));",
+      "executed": true,
+      "output": "0 1.5708"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A pure swing of `pi/2` rad about `+Z` (orthogonal to `+X` twist axis) gives `coneAngle = pi/2` and `twistAngle = 0`.",
+      "input": "const s = Math.SQRT1_2;\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst j = addJoint(world, { type: 'spherical', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [1, 0, 0] });\nsetRotation(world, b, [s, 0, 0, s]);\nconst ang = getSphericalAngles(world, j);\nassert.ok(Math.abs(ang.coneAngle - Math.PI / 2) < 1e-12);\nassert.ok(Math.abs(ang.twistAngle) < 1e-12);\nconsole.log(Number(ang.coneAngle.toFixed(4)), Number(ang.twistAngle.toFixed(4)));",
+      "executed": true,
+      "output": "1.5708 0"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a non-spherical joint handle throws `RangeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst a = addBody(world, { type: 'static' });\nconst b = addBody(world, { type: 'dynamic', mass: 1, inertia: [1, 1, 1] });\nconst h = addJoint(world, { type: 'hinge', bodyA: a, bodyB: b, anchorA: [0, 0, 0], axis: [1, 0, 0] });\nlet errName = '';\ntry { getSphericalAngles(world, h); } catch (e) { errName = e.name; }\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "executed": true,
+      "output": "RangeError"
+    }
+  ],
+  "seeAlsoText": "See [`setSphericalLimits`](setSphericalLimits.md) and [`setSphericalDrive`](setSphericalDrive.md) for controlling spherical joints.",
+  "seeAlso": [
+    "setSphericalLimits",
+    "setSphericalDrive",
+    "getJointAxisCoordinate"
+  ]
+}

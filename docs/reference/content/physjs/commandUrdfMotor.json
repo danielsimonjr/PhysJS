@@ -1,0 +1,49 @@
+{
+  "usage": "commandUrdfMotor(robot, name, command?)",
+  "definition": "`commandUrdfMotor(robot, name, command?)` commands a scalar URDF joint (`hinge` or `prismatic`) directly in joint units using `speed`, `position`, or `effort` mode, or releases its joint motor when `command` is omitted.",
+  "details": [
+    "Returns the clamped joint speed (rad/s or m/s) for `speed` and `position` commands, the clamped joint effort (N m or N) for `effort` commands, or `undefined` when releasing the drive (`command === undefined`).",
+    "In `speed` mode (`{ mode: \"speed\", target, maxEffort? }`), the velocity target is clamped to the URDF `<limit velocity>` rating and the motor force/torque limit is `min(ratings.effort, maxEffort)` (joints listed in `robot.chronoMotors` ignore XML `ratings.effort` and `ratings.velocity`). The velocity motor persists across subsequent `step` calls until updated or released.",
+    "In `position` mode (`{ mode: \"position\", target, dt, maxEffort? }`), `target` is clamped to `joint.limits` when present, converted to a single-step velocity `(desired - currentPosition) / dt`, clamped by velocity rating, and installed on the joint motor. Requires finite `dt > 0`. The installed speed persists, so command again before each further step.",
+    "In `effort` mode (`{ mode: \"effort\", target, maxEffort? }`), the joint velocity motor is disabled and equal-and-opposite torques (for `hinge`) or forces at `bodyB`'s world anchor (for `prismatic`, conserving angular momentum) are queued along the parent's world joint axis for the next `step` only.",
+    "Validation: unknown or non-scalar joint throws `RangeError`; `speed`/`position` with neither an active effort rating nor `maxEffort` throws `RangeError`; a non-finite `target`, a negative or non-finite `maxEffort`, or an invalid `dt` throws `RangeError`; a non-object command, unknown keys or unsupported `mode` throws `TypeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { commandUrdfMotor, getJointCoordinate, importUrdf, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Command a revolute URDF joint in `speed` mode and verify rating clamping and angular motion after stepping.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst doc = {\n  documentElement: el('robot', { name: 'motor-arm' },\n    el('link', { name: 'base' }),\n    el('link', { name: 'arm' },\n      el('inertial', {},\n        el('mass', { value: '1' }),\n        el('inertia', { ixx: '0.1', ixy: '0', ixz: '0', iyy: '0.1', iyz: '0', izz: '0.1' })\n      )\n    ),\n    el('joint', { name: 'j1', type: 'revolute' },\n      el('parent', { link: 'base' }),\n      el('child', { link: 'arm' }),\n      el('axis', { xyz: '0 0 1' }),\n      el('limit', { lower: '-3', upper: '3', effort: '50', velocity: '2' })\n    )\n  )\n};\nconst robot = importUrdf(doc, { gravity: [0, 0, 0] });\nconst applied = commandUrdfMotor(robot, 'j1', { mode: 'speed', target: 5 });\nstep(robot.world, 0.1);\nconst coord = getJointCoordinate(robot.world, robot.joints.get('j1'));\nassert.equal(applied, 2);\nassert.ok(Math.abs(coord.speed - 2) < 1e-6);\nassert.ok(Math.abs(coord.position - 0.2) < 1e-6);\nconsole.log(applied, Number(coord.speed.toFixed(4)), Number(coord.position.toFixed(4)));",
+      "executed": true,
+      "output": "2 2 0.2"
+    },
+    {
+      "section": "Scope",
+      "description": "Use `position` mode to hit a target angle over `dt`, then release the drive by omitting `command`.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst doc = {\n  documentElement: el('robot', { name: 'pos-arm' },\n    el('link', { name: 'base' }),\n    el('link', { name: 'arm' },\n      el('inertial', {},\n        el('mass', { value: '1' }),\n        el('inertia', { ixx: '0.1', ixy: '0', ixz: '0', iyy: '0.1', iyz: '0', izz: '0.1' })\n      )\n    ),\n    el('joint', { name: 'j1', type: 'revolute' },\n      el('parent', { link: 'base' }),\n      el('child', { link: 'arm' }),\n      el('axis', { xyz: '0 0 1' }),\n      el('limit', { lower: '-1', upper: '1', effort: '50', velocity: '10' })\n    )\n  )\n};\nconst robot = importUrdf(doc, { gravity: [0, 0, 0] });\nconst cmdSpeed = commandUrdfMotor(robot, 'j1', { mode: 'position', target: 0.5, dt: 0.25 });\nstep(robot.world, 0.25);\nconst pos = getJointCoordinate(robot.world, robot.joints.get('j1')).position;\nconst released = commandUrdfMotor(robot, 'j1');\nassert.equal(cmdSpeed, 2);\nassert.ok(Math.abs(pos - 0.5) < 1e-5);\nassert.equal(released, undefined);\nconsole.log(cmdSpeed, Number(pos.toFixed(4)), released);",
+      "executed": true,
+      "output": "2 0.5 undefined"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "In `effort` mode, an applied torque `tau` on a hinge with inertia `Izz = 0.5` accelerates by `alpha = tau / Izz` for one step.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst doc = {\n  documentElement: el('robot', { name: 'torq-arm' },\n    el('link', { name: 'base' }),\n    el('link', { name: 'arm' },\n      el('inertial', {},\n        el('mass', { value: '1' }),\n        el('inertia', { ixx: '0.5', ixy: '0', ixz: '0', iyy: '0.5', iyz: '0', izz: '0.5' })\n      )\n    ),\n    el('joint', { name: 'j1', type: 'continuous' },\n      el('parent', { link: 'base' }),\n      el('child', { link: 'arm' }),\n      el('axis', { xyz: '0 0 1' }),\n      el('limit', { effort: '10', velocity: '10' })\n    )\n  )\n};\nconst robot = importUrdf(doc, { gravity: [0, 0, 0] });\nconst applied = commandUrdfMotor(robot, 'j1', { mode: 'effort', target: 2, maxEffort: 1.5 });\nstep(robot.world, 0.1);\nconst speed1 = getJointCoordinate(robot.world, robot.joints.get('j1')).speed;\nstep(robot.world, 0.1);\nconst speed2 = getJointCoordinate(robot.world, robot.joints.get('j1')).speed;\nassert.equal(applied, 1.5);\nassert.ok(Math.abs(speed1 - 0.3) < 1e-6);\nassert.ok(Math.abs(speed2 - speed1) < 1e-6);\nconsole.log(applied, Number(speed1.toFixed(4)), Number(speed2.toFixed(4)));",
+      "executed": true,
+      "output": "1.5 0.3 0.3"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Missing effort rating for `speed` mode, non-positive `dt` in `position` mode, or unknown joint names throw `RangeError`.",
+      "input": "const el = (nodeName, attrs = {}, ...childNodes) => ({ nodeName, nodeType: 1, childNodes, getAttribute: (k) => attrs[k] ?? null });\nconst doc = {\n  documentElement: el('robot', { name: 'unrated' },\n    el('link', { name: 'base' }),\n    el('link', { name: 'arm' },\n      el('inertial', {},\n        el('mass', { value: '1' }),\n        el('inertia', { ixx: '0.1', ixy: '0', ixz: '0', iyy: '0.1', iyz: '0', izz: '0.1' })\n      )\n    ),\n    el('joint', { name: 'j1', type: 'continuous' },\n      el('parent', { link: 'base' }),\n      el('child', { link: 'arm' }),\n      el('axis', { xyz: '0 0 1' })\n    )\n  )\n};\nconst robot = importUrdf(doc);\nconst errs = [];\nfor (const fn of [\n  () => commandUrdfMotor(robot, 'j1', { mode: 'speed', target: 1 }),\n  () => commandUrdfMotor(robot, 'j1', { mode: 'position', target: 1, dt: 0, maxEffort: 5 }),\n  () => commandUrdfMotor(robot, 'nope', { mode: 'effort', target: 1 })\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`commandUrdfActuator`](commandUrdfActuator.md) to command through a `SimpleTransmission`, [`commandUrdfTransmission`](commandUrdfTransmission.md) for coupled transmissions, and [`importUrdf`](importUrdf.md) to load URDF robots.",
+  "seeAlso": [
+    "commandUrdfActuator",
+    "commandUrdfTransmission",
+    "getJointCoordinate",
+    "importUrdf"
+  ]
+}

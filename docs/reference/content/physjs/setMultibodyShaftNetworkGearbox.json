@@ -1,0 +1,44 @@
+{
+  "usage": "setMultibodyShaftNetworkGearbox(network, id, selector)",
+  "definition": "`setMultibodyShaftNetworkGearbox(network, id, selector)` queues the next gear selection (`\"auto\"`, `-1`, `0`, or `1..gears.length`) on a named shaft gearbox inside a `MultibodyShaftNetwork`.",
+  "details": [
+    "Validates `network` via `shaftBinding` (`TypeError`), looks up `id` in `devices.shaftGearboxes` (`RangeError(\"unknown shaft gearbox <id>\")`), and delegates to `adjustGearbox`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createMultibody, createMultibodyScene, createMultibodyShaftNetwork, createWorld, multibodyShaftNetworkState, setMultibodyShaftNetworkGearbox, stepMultibodyScenes } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Shift a cross-tree shaft gearbox to neutral (`0`) and verify its phase after stepping.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst net = createMultibodyShaftNetwork(\n  { in: { scene: sc1, link: 'a' }, out: { scene: sc2, link: 'b' } },\n  { shaftGearboxes: [{ id: 'gb', ports: ['in', 'out', { fixed: true }], gears: [2, 1], torqueLimit: 80, synchronizerTorque: 30 }] }\n);\nsetMultibodyShaftNetworkGearbox(net, 'gb', 0);\nstepMultibodyScenes([sc1, sc2], 0.05, { shaftNetwork: net });\nconst gb = multibodyShaftNetworkState(net).shaftGearboxes.get('gb');\nassert.equal(gb.phase, 'neutral');\nassert.equal(gb.gear, 0);\nconsole.log(gb.phase, gb.gear);",
+      "executed": true,
+      "output": "neutral 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Select second gear (`2`) on a 2-speed network gearbox.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst net = createMultibodyShaftNetwork(\n  { in: { scene: sc1, link: 'a' }, out: { scene: sc2, link: 'b' } },\n  { shaftGearboxes: [{ id: 'gb', ports: ['in', 'out', { fixed: true }], gears: [2, 1], torqueLimit: 80, synchronizerTorque: 30 }] }\n);\nsetMultibodyShaftNetworkGearbox(net, 'gb', 2);\nassert.equal(multibodyShaftNetworkState(net).shaftGearboxes.get('gb').selector, 2);\nconsole.log(multibodyShaftNetworkState(net).shaftGearboxes.get('gb').selector);",
+      "executed": true,
+      "output": "2"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Selecting the current gear is an idempotent no-op.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst net = createMultibodyShaftNetwork(\n  { in: { scene: sc1, link: 'a' }, out: { scene: sc2, link: 'b' } },\n  { shaftGearboxes: [{ id: 'gb', ports: ['in', 'out', { fixed: true }], gears: [2, 1], torqueLimit: 80, synchronizerTorque: 30 }] }\n);\nsetMultibodyShaftNetworkGearbox(net, 'gb', 1);\nassert.equal(multibodyShaftNetworkState(net).shaftGearboxes.get('gb').gear, 1);\nconsole.log(multibodyShaftNetworkState(net).shaftGearboxes.get('gb').gear);",
+      "executed": true,
+      "output": "1"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Unavailable gear or unknown gearbox ID throws `RangeError`; invalid network handle throws `TypeError`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst m1 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'a', type: 'hinge', axis: [0, 0, 1], center: [0.5, 0, 0], mass: 1, inertia: [1, 1, 1], speed: 10 }] });\nconst m2 = createMultibody({ gravity: [0, 0, 0], links: [{ id: 'b', type: 'hinge', axis: [0, 0, 1], origin: [2, 0, 0], center: [-0.5, 0, 0], mass: 1, inertia: [1, 1, 1] }] });\nconst sc1 = createMultibodyScene(world, m1, new Map([['a', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst sc2 = createMultibodyScene(world, m2, new Map([['b', [{ shape: { type: 'sphere', radius: 0.1 }, density: 1 }]]]));\nconst net = createMultibodyShaftNetwork(\n  { in: { scene: sc1, link: 'a' }, out: { scene: sc2, link: 'b' } },\n  { shaftGearboxes: [{ id: 'gb', ports: ['in', 'out', { fixed: true }], gears: [2, 1], torqueLimit: 80, synchronizerTorque: 30 }] }\n);\nconst errs = [];\nfor (const fn of [\n  () => setMultibodyShaftNetworkGearbox(net, 'gb', 4),\n  () => setMultibodyShaftNetworkGearbox(net, 'missing', 1),\n  () => setMultibodyShaftNetworkGearbox({}, 'gb', 1)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`createMultibodyShaftNetwork`](createMultibodyShaftNetwork.md), [`multibodyShaftNetworkState`](multibodyShaftNetworkState.md), and [`setMultibodyShaftGearbox`](setMultibodyShaftGearbox.md).",
+  "seeAlso": [
+    "createMultibodyShaftNetwork",
+    "multibodyShaftNetworkState",
+    "setMultibodyShaftGearbox"
+  ]
+}

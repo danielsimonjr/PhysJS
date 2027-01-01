@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:378`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/queries.ts#L378)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:655`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/queries.ts#L655)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Distance and obstacle witness for each nearby support. Keep the signed gap and p
 import { characterContacts } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function characterContacts(world: World, shape: ShapeDescriptor, position: NumericInput, options: MoverOptions, margin: number): any[]
@@ -30,13 +32,13 @@ function characterContacts(world: World, shape: ShapeDescriptor, position: Numer
 
 ## See Also
 
-[`CastOptions`](CastOptions.md) · [`CastVisit`](CastVisit.md) · [`characterContactPatches`](characterContactPatches.md) · [`collideMover`](collideMover.md) · [`FeatureProjection`](FeatureProjection.md) · [`MoverOptions`](MoverOptions.md)
+[`BodyOverlapOptions`](BodyOverlapOptions.md) · [`castMover`](castMover.md) · [`CastOptions`](CastOptions.md) · [`CastVisit`](CastVisit.md) · [`characterContactPatches`](characterContactPatches.md) · [`collideMover`](collideMover.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/queries.ts#L378`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/queries.ts#L378)
+- Source [`functions/src/collision/queries.ts#L655`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/queries.ts#L655)
 
 <!-- END GENERATED -->

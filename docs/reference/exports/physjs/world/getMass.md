@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:246`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/bodies.ts#L246)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:300`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/bodies.ts#L300)
 
 **Usage**
 
@@ -22,7 +22,9 @@ The body's mass, kg; `Infinity` on a body that is not dynamic.
 import { getMass } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function getMass(world: World, handle: BodyHandle): number
@@ -37,6 +39,6 @@ function getMass(world: World, handle: BodyHandle): number
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/bodies.ts#L246`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/bodies.ts#L246)
+- Source [`functions/src/world/bodies.ts#L300`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/bodies.ts#L300)
 
 <!-- END GENERATED -->

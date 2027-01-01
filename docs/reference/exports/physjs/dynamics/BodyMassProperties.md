@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/mass-properties.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/mass-properties.ts#L10)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/mass-properties.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/mass-properties.ts#L10)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A detached view of the principal moments and the body's world-space response to 
 import type { BodyMassProperties } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface BodyMassProperties
@@ -44,6 +46,8 @@ interface BodyMassProperties
 - `readonly effectiveWorldInverseInertia: number[][]` — Square matrix, indexed by row then column. A planar body has a single z row and column.
 <a id="member-effectiveangularinertia"></a>
 - `readonly effectiveAngularInertia: number[][]` — Pseudoinverse on the mobile angular subspace, in kg m².
+<a id="member-rawinertiatensor"></a>
+- `readonly rawInertiaTensor?: number[][]` — Authored symmetrized 3x3 inertia tensor (in body coordinates) when supplied via 3x3 or singular input.
 
 ## See Also
 
@@ -54,6 +58,6 @@ interface BodyMassProperties
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/mass-properties.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/mass-properties.ts#L10)
+- Source [`functions/src/dynamics/mass-properties.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/mass-properties.ts#L10)
 
 <!-- END GENERATED -->

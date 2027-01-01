@@ -6,15 +6,15 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:773`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/colliders.ts#L773)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:870`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/colliders.ts#L870)
 
 **Usage**
 
 ```ts
-removeColliders(world, handles)
+removeColliders(world, handles, options)
 ```
 
-Remove compound parts atomically, rejecting an unbalanced remainder.
+Remove compound parts atomically, rejecting an unbalanced remainder unless `updateMass` is false.
 
 ## Import
 
@@ -22,21 +22,23 @@ Remove compound parts atomically, rejecting an unbalanced remainder.
 import { removeColliders } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
-function removeColliders(world: World, handles: readonly ColliderHandle[]): void
+function removeColliders(world: World, handles: readonly ColliderHandle[], options?: MassUpdateOptions): void
 ```
 
 ## See Also
 
-[`addCollider`](addCollider.md) · [`addColliders`](addColliders.md) · [`ColliderPoseEdit`](ColliderPoseEdit.md) · [`ColliderShapeEdit`](ColliderShapeEdit.md) · [`getAdditionalMass`](getAdditionalMass.md) · [`getCollider`](getCollider.md)
+[`addCollider`](addCollider.md) · [`addColliders`](addColliders.md) · [`applyMassFromShapes`](applyMassFromShapes.md) · [`colliderHandles`](colliderHandles.md) · [`ColliderPoseEdit`](ColliderPoseEdit.md) · [`ColliderShapeEdit`](ColliderShapeEdit.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/colliders.ts#L773`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/colliders.ts#L773)
+- Source [`functions/src/world/colliders.ts#L870`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/colliders.ts#L870)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/contact-simplex.ts:74`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/contact-simplex.ts#L74)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/contact-simplex.ts:74`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/contact-simplex.ts#L74)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Check the solver flag separately from manifold and impulse recycling.
 import { isContactSimplexCachingEnabled } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function isContactSimplexCachingEnabled(world: World): boolean
@@ -37,6 +39,6 @@ function isContactSimplexCachingEnabled(world: World): boolean
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/contact-simplex.ts#L74`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/contact-simplex.ts#L74)
+- Source [`functions/src/collision/contact-simplex.ts#L74`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/contact-simplex.ts#L74)
 
 <!-- END GENERATED -->

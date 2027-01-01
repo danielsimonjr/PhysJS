@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/drucker-prager.ts:14`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/drucker-prager.ts#L14)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/drucker-prager.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/drucker-prager.ts#L25)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface DruckerPragerResponse
 import type { DruckerPragerResponse } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface DruckerPragerResponse
@@ -33,11 +35,15 @@ interface DruckerPragerResponse
 <a id="member-meanstress"></a>
 - `readonly meanStress: number` — Mean stress in Pa, positive in tension. Finite strains use Kirchhoff stress.
 <a id="member-plasticvolumetricstrain"></a>
-- `readonly plasticVolumetricStrain: number` — Current plastic dilation, tr(εp) or log(det Fp).
+- `readonly plasticVolumetricStrain: number` — Current plastic dilation, tr(εp) or log(det Fp). Negative under net compaction.
 <a id="member-yieldfunction"></a>
 - `readonly yieldFunction: number` — q + tan(frictionAngle) meanStress − calibrated intercept, in Pa.
 <a id="member-branch"></a>
-- `readonly branch: "cone" | "elastic" | "apex"` — The current trial, with elastic unloading tangent on a previously accepted boundary.
+- `readonly branch: "cone" | "elastic" | "cap" | "tension" | "apex" | "capCorner" | "tensionCorner"` — Active return branch for the current trial.
+<a id="member-capyieldfunction"></a>
+- `readonly capYieldFunction?: number` — Cap yield function value at the returned stress in Pa (present when capPressure is set).
+<a id="member-cappressure"></a>
+- `readonly capPressure?: number` — Current hardened hydrostatic cap pressure p_c in Pa (present when capPressure is set).
 
 ## See Also
 
@@ -48,6 +54,6 @@ interface DruckerPragerResponse
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/drucker-prager.ts#L14`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/drucker-prager.ts#L14)
+- Source [`functions/src/continuum/drucker-prager.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/drucker-prager.ts#L25)
 
 <!-- END GENERATED -->

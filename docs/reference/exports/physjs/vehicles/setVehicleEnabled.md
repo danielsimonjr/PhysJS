@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-suspension.ts:585`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-suspension.ts#L585)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-suspension.ts:607`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/vehicle-suspension.ts#L607)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Pause or resume the chassis and all attached suspension carriers together.
 import { setVehicleEnabled } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setVehicleEnabled(world: World, vehicle: Vehicle, enabled: boolean): void
@@ -37,6 +39,6 @@ function setVehicleEnabled(world: World, vehicle: Vehicle, enabled: boolean): vo
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-suspension.ts#L585`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/vehicle-suspension.ts#L585)
+- Source [`functions/src/vehicle-suspension.ts#L607`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/vehicle-suspension.ts#L607)
 
 <!-- END GENERATED -->

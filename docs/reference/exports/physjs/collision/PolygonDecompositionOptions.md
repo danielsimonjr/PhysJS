@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/decomposition.ts:27`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/decomposition.ts#L27)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/decomposition.ts:27`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/decomposition.ts#L27)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Controls for splitting a polygon into convex pieces.
 import type { PolygonDecompositionOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface PolygonDecompositionOptions
@@ -50,6 +52,12 @@ interface PolygonDecompositionOptions
 - `readonly spinningFriction?: number` — Maximum twisting angular impulse per unit normal impulse, metres.
 <a id="member-restitution"></a>
 - `readonly restitution?: number` — Restitution from 0 to 1. Defaults to `MATERIAL_FIELDS.restitution`.
+<a id="member-youngmodulus"></a>
+- `readonly youngModulus?: number` — Young's modulus (Pa) for per-collider Chrono Smooth Contact (SMC). Infinity or omitted is rigid.
+<a id="member-poissonratio"></a>
+- `readonly poissonRatio?: number` — Poisson's ratio in [0, 0.5) for SMC contact compliance. Defaults to 0.3 when SMC is active.
+<a id="member-adhesion"></a>
+- `readonly adhesion?: number` — Adhesive load (N for 'constant' model) or work of adhesion (J/m^2 for 'dmt' model), >= 0.
 <a id="member-massmodel"></a>
 - `readonly massModel?: "full" | "core" | "firstVertex"` — Rounded shapes include the border by default. A planar triangle may instead use the polar moment of the core about its first vertex.
 <a id="member-massoverride"></a>
@@ -57,7 +65,9 @@ interface PolygonDecompositionOptions
 <a id="member-surfacevelocity"></a>
 - `readonly surfaceVelocity?: NumericInput` — Velocity of the surface in collider-local coordinates, m/s. Only tangential motion drives contact.
 <a id="member-combine"></a>
-- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution", "geometricMean" | "average" | "min" | "multiply" | "max">>>` — Optional combination rule per coefficient.
+- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", "geometricMean" | "average" | "min"...` — Optional combination rule per coefficient.
+<a id="member-usermaterialid"></a>
+- `readonly userMaterialId?: number` — Optional application-defined non-negative integer material ID for custom contact mixing callbacks. Defaults to 0.
 <a id="member-contactskin"></a>
 - `readonly contactSkin?: number` — Outward distance in metres added to physical contacts only. Defaults to zero.
 <a id="member-sensor"></a>
@@ -88,6 +98,6 @@ interface PolygonDecompositionOptions
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/decomposition.ts#L27`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/decomposition.ts#L27)
+- Source [`functions/src/collision/decomposition.ts#L27`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/decomposition.ts#L27)
 
 <!-- END GENERATED -->

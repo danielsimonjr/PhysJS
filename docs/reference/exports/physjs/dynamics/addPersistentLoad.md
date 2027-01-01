@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/persistent-loads.ts:90`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/persistent-loads.ts#L90)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/persistent-loads.ts:90`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/persistent-loads.ts#L90)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Sum a load into the persistent force and torque.
 import { addPersistentLoad } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function addPersistentLoad(world: World, body: BodyHandle, load: PersistentLoad, wake?: boolean): void
@@ -37,6 +39,6 @@ function addPersistentLoad(world: World, body: BodyHandle, load: PersistentLoad,
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/persistent-loads.ts#L90`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/persistent-loads.ts#L90)
+- Source [`functions/src/dynamics/persistent-loads.ts#L90`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/persistent-loads.ts#L90)
 
 <!-- END GENERATED -->

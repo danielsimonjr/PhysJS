@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/islands.ts:52`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/islands.ts#L52)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/islands.ts:52`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/islands.ts#L52)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Result of partitioning the active dynamics into islands.
 import type { IslandResult } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface IslandResult
@@ -44,6 +46,6 @@ interface IslandResult
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/islands.ts#L52`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/islands.ts#L52)
+- Source [`functions/src/dynamics/islands.ts#L52`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/islands.ts#L52)
 
 <!-- END GENERATED -->

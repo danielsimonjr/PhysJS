@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/ray-vehicle.ts:214`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/ray-vehicle.ts#L214)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/ray-vehicle.ts:214`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/ray-vehicle.ts#L214)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Restore a controller state on the existing chassis.
 import { setRayVehicleState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setRayVehicleState(car: RayVehicle, state: RayVehicleState): void
@@ -37,6 +39,6 @@ function setRayVehicleState(car: RayVehicle, state: RayVehicleState): void
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/ray-vehicle.ts#L214`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/ray-vehicle.ts#L214)
+- Source [`functions/src/dynamics/ray-vehicle.ts#L214`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/ray-vehicle.ts#L214)
 
 <!-- END GENERATED -->

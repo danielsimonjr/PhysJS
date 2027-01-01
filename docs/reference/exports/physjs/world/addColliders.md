@@ -6,15 +6,15 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:705`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/colliders.ts#L705)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:766`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/colliders.ts#L766)
 
 **Usage**
 
 ```ts
-addColliders(world, body, descriptors)
+addColliders(world, body, descriptors, options)
 ```
 
-Attach a set of shapes atomically. Its combined mass must keep the body's centre and principal axes.
+Attach a set of shapes atomically. Its combined mass must keep the body's centre and principal axes unless `updateMass` is false.
 
 ## Import
 
@@ -22,21 +22,23 @@ Attach a set of shapes atomically. Its combined mass must keep the body's centre
 import { addColliders } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
-function addColliders(world: World, body: BodyHandle, descriptors: readonly ColliderDescriptor[]): ColliderHandle[]
+function addColliders(world: World, body: BodyHandle, descriptors: readonly ColliderDescriptor[], options?: MassUpdateOptions): ColliderHandle[]
 ```
 
 ## See Also
 
-[`addCollider`](addCollider.md) · [`ColliderPoseEdit`](ColliderPoseEdit.md) · [`ColliderShapeEdit`](ColliderShapeEdit.md) · [`getAdditionalMass`](getAdditionalMass.md) · [`getCollider`](getCollider.md) · [`getColliderContactSkin`](getColliderContactSkin.md)
+[`addCollider`](addCollider.md) · [`applyMassFromShapes`](applyMassFromShapes.md) · [`colliderHandles`](colliderHandles.md) · [`ColliderPoseEdit`](ColliderPoseEdit.md) · [`ColliderShapeEdit`](ColliderShapeEdit.md) · [`getAdditionalMass`](getAdditionalMass.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/colliders.ts#L705`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/colliders.ts#L705)
+- Source [`functions/src/world/colliders.ts#L766`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/colliders.ts#L766)
 
 <!-- END GENERATED -->

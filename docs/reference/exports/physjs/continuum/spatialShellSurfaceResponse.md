@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-surface.ts:377`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-surface.ts#L377)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-surface.ts:377`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/spatial-surface.ts#L377)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Distributed fields only, excluding the legacy uniform pressure array.
 import { spatialShellSurfaceResponse } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function spatialShellSurfaceResponse(s: SpatialShell, u?: Float64Array<ArrayBufferLike>, q?: Float64Array<ArrayBufferLike>): SpatialSurfaceResponse
@@ -37,6 +39,6 @@ function spatialShellSurfaceResponse(s: SpatialShell, u?: Float64Array<ArrayBuff
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-surface.ts#L377`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/spatial-surface.ts#L377)
+- Source [`functions/src/continuum/spatial-surface.ts#L377`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/spatial-surface.ts#L377)
 
 <!-- END GENERATED -->

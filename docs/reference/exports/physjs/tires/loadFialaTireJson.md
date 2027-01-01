@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/chrono-fiala.ts:222`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/chrono-fiala.ts#L222)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/chrono-fiala.ts:233`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/chrono-fiala.ts#L233)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Import a Chrono Vehicle FialaTire JSON file in SI units. Mass (kg) and principal
 import { loadFialaTireJson } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function loadFialaTireJson(source: string): { radius: number; tire: ChronoFialaModel; tireDamping: number; mass: number; inertia: readonly number[]; ignored: string[]; }
@@ -37,6 +39,6 @@ function loadFialaTireJson(source: string): { radius: number; tire: ChronoFialaM
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/chrono-fiala.ts#L222`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/chrono-fiala.ts#L222)
+- Source [`functions/src/chrono-fiala.ts#L233`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/chrono-fiala.ts#L233)
 
 <!-- END GENERATED -->

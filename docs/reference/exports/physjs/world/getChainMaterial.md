@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/chains.ts:272`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/chains.ts#L272)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/chains.ts:314`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/chains.ts#L314)
 
 **Usage**
 
@@ -22,10 +22,12 @@ Return the current numeric coefficients for one segment.
 import { getChainMaterial } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
-function getChainMaterial(world: World, handle: ChainHandle, index: number): Required<ChainMaterial>
+function getChainMaterial(world: World, handle: ChainHandle, index: number): { friction: number; restitution: number; rollingResistance: number; rollingFriction: number; spinningFriction: number; youngModulus?: number; poissonRatio?: number; adhesion?: number; userMaterialId?: number; }
 ```
 
 ## See Also
@@ -37,6 +39,6 @@ function getChainMaterial(world: World, handle: ChainHandle, index: number): Req
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/chains.ts#L272`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/chains.ts#L272)
+- Source [`functions/src/world/chains.ts#L314`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/chains.ts#L314)
 
 <!-- END GENERATED -->

@@ -4,7 +4,7 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-72 public exports in category **Joints**.
+88 public exports in category **Joints**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
@@ -20,13 +20,18 @@
 | [`ClutchThermalOptions`](ClutchThermalOptions.md) | interface | *Unverified: no doc comment* |
 | [`ClutchThermalState`](ClutchThermalState.md) | interface | *Unverified: no doc comment* |
 | [`evaluateTorqueConverter`](evaluateTorqueConverter.md) | function | Evaluate a converter map without attaching shafts, in pump, turbine, stator order. |
+| [`getBodyJoints`](getBodyJoints.md) | function | List all live joint handles attached to `body`, in insertion order. |
 | [`getClutchState`](getClutchState.md) | function | Read the current slip and signed reactions of both ports, including ground. |
+| [`getCylindricalState`](getCylindricalState.md) | function | Current axial translation/speed (m, m/s) and rotation angle/speed (rad, rad/s) of a `cylindrical` joint. |
 | [`getJoint`](getJoint.md) | function | The stored joint, or `undefined` for a handle that is not live. |
 | [`getJointAxisCoordinate`](getJointAxisCoordinate.md) | function | Current generic or spherical axis position and its time derivative. |
 | [`getJointCoordinate`](getJointCoordinate.md) | function | Instantaneous scalar position and speed. Hinges report radians, linear joints metres. |
 | [`getJointReaction`](getJointReaction.md) | function | Last step's mean force (N) and pure couple (N m) on B at its anchor, world frame. |
+| [`getJointSeparation`](getJointSeparation.md) | function | Instantaneous linear (m) and angular (rad) constraint separation of a joint. Returns zero on free, slack or in-range degrees of freedom. |
+| [`getJointUserData`](getJointUserData.md) | function | Read the application metadata associated with a live joint, or `undefined`. |
 | [`getPlanetaryState`](getPlanetaryState.md) | function | *Unverified: no doc comment* |
 | [`getPogoState`](getPogoState.md) | function | Current projected length (m), spring speed (m/s) and normal impulse (N s). |
+| [`getScrewState`](getScrewState.md) | function | Current helical translation/speed (m, m/s), unwrapped angle/speed (rad, rad/s) and pitch (m/rev) of a `screw` joint. |
 | [`getShaftEngineState`](getShaftEngineState.md) | function | *Unverified: no doc comment* |
 | [`getShaftGearboxState`](getShaftGearboxState.md) | function | *Unverified: no doc comment* |
 | [`getSphericalAngles`](getSphericalAngles.md) | function | Current swing angle and signed twist from the reference orientation, in radians. |
@@ -34,7 +39,11 @@
 | [`getTransmissionState`](getTransmissionState.md) | function | Pitch geometry and signed surface speeds (m/s) along the common tangent. Returns undefined while there is no valid line of contact. |
 | [`getUniversalJointState`](getUniversalJointState.md) | function | Read the two journal axes and anchor positions in world space. Positive angular error means the angle between journals exceeds a right angle |
 | [`getWheelState`](getWheelState.md) | function | Signed suspension travel (m), steering angle (rad) and relative axle speed (rad/s). |
+| [`isJointEnabled`](isJointEnabled.md) | function | Whether a live joint currently participates in stepping and pair exclusion. |
+| [`JointFrameEdit`](JointFrameEdit.md) | interface | Updates to a joint's anchor points, axes or relative reference orientation. |
+| [`jointHandles`](jointHandles.md) | function | List all live joint handles in the world, in insertion order. |
 | [`JointMimic`](JointMimic.md) | interface | Signed affine relation between scalar coordinates. Defaults are k = 1 and b = 0. |
+| [`JointSeparation`](JointSeparation.md) | interface | Instantaneous linear (m) and angular (rad) constraint separation of a joint. |
 | [`JointSpring`](JointSpring.md) | type | Spring parameters for a joint. |
 | [`MotorDrive`](MotorDrive.md) | type | Motor settings for a driven joint. |
 | [`PlanetaryDescriptor`](PlanetaryDescriptor.md) | interface | *Unverified: no doc comment* |
@@ -48,14 +57,21 @@
 | [`removeShaftGearbox`](removeShaftGearbox.md) | function | *Unverified: no doc comment* |
 | [`removeTorqueConverter`](removeTorqueConverter.md) | function | Remove the converter and its reaction from all affected bearings. |
 | [`setClutch`](setClutch.md) | function | Set the capacity atomically. Re-engagement never imposes an angle target. |
+| [`setCylindricalAngularLimits`](setCylindricalAngularLimits.md) | function | Update or clear the rotary angle limits on a `cylindrical` joint. |
+| [`setCylindricalAngularMotor`](setCylindricalAngularMotor.md) | function | Update the rotary velocity motor on a `cylindrical` joint, or omit both arguments to disengage. |
+| [`setCylindricalAngularServo`](setCylindricalAngularServo.md) | function | Set a torque-limited rotary position servo on a `cylindrical` joint. |
+| [`setCylindricalAngularSpring`](setCylindricalAngularSpring.md) | function | Set or clear the rotary frequency spring on a `cylindrical` joint. |
 | [`setJointAxisLimits`](setJointAxisLimits.md) | function | Replace a pair of axis stops. Omit the limits to release the stops. |
 | [`setJointAxisMotor`](setJointAxisMotor.md) | function | Replace a single generic or spherical motor. Omit the command to disengage it. |
 | [`setJointCollideConnected`](setJointCollideConnected.md) | function | Allow or suppress contacts between the connected bodies. A different excluding joint can still block the pair. Wakes both bodies on a change |
+| [`setJointEnabled`](setJointEnabled.md) | function | Enable or disable a joint without removing its handle or drive configuration. |
+| [`setJointFrames`](setJointFrames.md) | function | Updates a joint's anchors, axes or relative reference orientation in place, keeping its handle, warm-start/graph assignment and settings int |
 | [`setJointLimits`](setJointLimits.md) | function | Change travel or angular bounds, or omit the limits to remove both stops. |
 | [`setJointLockedAxes`](setJointLockedAxes.md) | function | Change a generic joint's locked axes without changing its reference pose. |
 | [`setJointMotor`](setJointMotor.md) | function | Change a velocity motor, or omit both speed and maximum effort to turn it off. |
 | [`setJointServo`](setJointServo.md) | function | Replace an axis velocity drive with a force-limited position servo. |
-| [`setJointSpring`](setJointSpring.md) | function | Replace the axial or frame springs, preserving any independent velocity drive. |
+| [`setJointSpring`](setJointSpring.md) | function | Replace the axial, frame or spring-joint settings, preserving any independent velocity drive. |
+| [`setJointUserData`](setJointUserData.md) | function | Set or clear (`undefined`) the application metadata associated with a live joint. |
 | [`setMotorDrive`](setMotorDrive.md) | function | Replace a motor joint's velocity commands independently of its springs. |
 | [`setMoverDrive`](setMoverDrive.md) | function | Replace the mover's centre velocity and independent per-axis force caps. |
 | [`setPogoSpring`](setPogoSpring.md) | function | Retune a pogo without discarding its internal velocity or impulse. |

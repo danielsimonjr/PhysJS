@@ -1,0 +1,51 @@
+[PhysJS Reference](../../index.md) / [FMI](index.md) / Fmi3SoftBodyPort
+
+# Fmi3SoftBodyPort
+
+<!-- BEGIN GENERATED (api-docs-gen) -->
+
+**Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
+
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/export-subsystems.ts:71`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/fmi/export-subsystems.ts#L71)
+
+**Usage**
+
+```ts
+interface Fmi3SoftBodyPort
+```
+
+Expose a named deformable soft body's aggregate centre-of-mass kinematics over FMI 3.
+
+## Import
+
+```ts
+import type { Fmi3SoftBodyPort } from '@danielsimonjr/physjs';
+```
+
+## Details
+
+### TypeScript signatures
+
+```ts
+interface Fmi3SoftBodyPort
+```
+
+## Public Members
+
+<a id="member-name"></a>
+- `readonly name: string` — *Unverified: no doc comment*
+<a id="member-softbody"></a>
+- `readonly softBody: string` — *Unverified: no doc comment*
+
+## See Also
+
+[`Fmi3ControllerPort`](Fmi3ControllerPort.md) · [`Fmi3FluidPort`](Fmi3FluidPort.md) · [`Fmi3HydraulicPort`](Fmi3HydraulicPort.md) · [`Fmi3HydraulicRailPort`](Fmi3HydraulicRailPort.md) · [`Fmi3SoilPort`](Fmi3SoilPort.md) · [`Fmi3SoilProbe`](Fmi3SoilProbe.md)
+
+## Reference
+
+- [Public API index](../../../API.md)
+- [FMI category index](index.md)
+- [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
+- Source [`functions/src/fmi/export-subsystems.ts#L71`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/fmi/export-subsystems.ts#L71)
+
+<!-- END GENERATED -->

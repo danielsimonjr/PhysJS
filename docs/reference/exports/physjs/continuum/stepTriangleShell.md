@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-shell.ts:698`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/triangle-shell.ts#L698)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-shell.ts:698`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/triangle-shell.ts#L698)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Advance a triangle shell using implicit Euler.
 import { stepTriangleShell } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function stepTriangleShell(s: TriangleShell, dt: number, options?: SolidSolverOptions): SolidSolveResult
@@ -37,6 +39,6 @@ function stepTriangleShell(s: TriangleShell, dt: number, options?: SolidSolverOp
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/triangle-shell.ts#L698`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/triangle-shell.ts#L698)
+- Source [`functions/src/continuum/triangle-shell.ts#L698`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/triangle-shell.ts#L698)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:43`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/actions.ts#L43)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:76`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/actions.ts#L76)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Apply force at a point and include its moment about the body.
 import { applyForceAtPoint } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function applyForceAtPoint(world: World, body: BodyHandle, force: NumericInput, point: NumericInput): void
@@ -37,6 +39,6 @@ function applyForceAtPoint(world: World, body: BodyHandle, force: NumericInput, 
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/actions.ts#L43`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/actions.ts#L43)
+- Source [`functions/src/dynamics/actions.ts#L76`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/actions.ts#L76)
 
 <!-- END GENERATED -->

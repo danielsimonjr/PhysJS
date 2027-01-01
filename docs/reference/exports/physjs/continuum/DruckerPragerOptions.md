@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/drucker-prager.ts:5`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/drucker-prager.ts#L5)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/drucker-prager.ts:6`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/drucker-prager.ts#L6)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface DruckerPragerOptions
 import type { DruckerPragerOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface DruckerPragerOptions
@@ -36,6 +38,14 @@ interface DruckerPragerOptions
 - `readonly dilationAngle?: number` — Plastic potential angle in radians, from zero to frictionAngle. Defaults to associated flow.
 <a id="member-calibration"></a>
 - `readonly calibration?: "shear" | "tension" | "compression"` — Stress measure used for yieldStress and hardening. Default shear (q at zero pressure).
+<a id="member-cappressure"></a>
+- `readonly capPressure?: number` — Initial hydrostatic compressive cap yield pressure in Pa (> 0). Bounds meanStress >= −p_c.
+<a id="member-caphardening"></a>
+- `readonly capHardening?: number` — Linear compressive cap hardening modulus in Pa (>= 0): p_c = capPressure + capHardening * eps_cap.
+<a id="member-capeccentricity"></a>
+- `readonly capEccentricity?: number` — Elliptical cap eccentricity R >= 0 (horizontal-to-vertical semi-axis ratio in (p, q)). Omit or set 0 for a flat volumetric cap at meanStress = −p_c.
+<a id="member-tensioncutoff"></a>
+- `readonly tensionCutoff?: number` — Hydrostatic tension cutoff in Pa (>= 0). Bounds meanStress <= tensionCutoff and resolves tensile trials beyond a zero-dilation perfect-plastic apex.
 
 ## See Also
 
@@ -46,6 +56,6 @@ interface DruckerPragerOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/drucker-prager.ts#L5`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/drucker-prager.ts#L5)
+- Source [`functions/src/continuum/drucker-prager.ts#L6`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/drucker-prager.ts#L6)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:540`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/voxels.ts#L540)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:537`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/voxels.ts#L537)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Set shared material and filtering options for all current and future cells.
 import { setVoxelGridSettings } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setVoxelGridSettings(world: World, id: VoxelGridHandle, patch: Partial<VoxelSettings>): void
@@ -37,6 +39,6 @@ function setVoxelGridSettings(world: World, id: VoxelGridHandle, patch: Partial<
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/voxels.ts#L540`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/voxels.ts#L540)
+- Source [`functions/src/world/voxels.ts#L537`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/voxels.ts#L537)
 
 <!-- END GENERATED -->

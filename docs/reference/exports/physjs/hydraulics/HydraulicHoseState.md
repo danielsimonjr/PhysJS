@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-hose.ts:24`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-hose.ts#L24)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-hose.ts:24`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulic-hose.ts#L24)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Restart buffers ordered from metering inlet to the delivery rail.
 import type { HydraulicHoseState } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface HydraulicHoseState
@@ -44,6 +46,6 @@ interface HydraulicHoseState
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-hose.ts#L24`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/hydraulic-hose.ts#L24)
+- Source [`functions/src/hydraulic-hose.ts#L24`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/hydraulic-hose.ts#L24)
 
 <!-- END GENERATED -->

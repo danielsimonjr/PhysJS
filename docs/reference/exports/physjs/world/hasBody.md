@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:231`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/bodies.ts#L231)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:285`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/bodies.ts#L285)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Whether `handle` names a live body of `world`.
 import { hasBody } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function hasBody(world: World, handle: BodyHandle): boolean
@@ -37,6 +39,6 @@ function hasBody(world: World, handle: BodyHandle): boolean
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/bodies.ts#L231`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/bodies.ts#L231)
+- Source [`functions/src/world/bodies.ts#L285`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/bodies.ts#L285)
 
 <!-- END GENERATED -->

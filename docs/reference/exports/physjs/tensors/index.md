@@ -8,10 +8,10 @@
 
 | Export | Kind | Description |
 | --- | --- | --- |
-| [`physlibLean`](physlibLean.md) | function | Specialize Physlib's conditional free-particle momentum theorem to a sampled axis. |
-| [`uptMechanics`](uptMechanics.md) | function | Bind the current body to UPT classical mechanics scalar ASTs, in axis order then energy. |
+| [`physlibLean`](physlibLean.md) | function | `physlibLean(world, body, axis)` emits a standalone Lean 4 source file specializing Physlib's free-particle linear-momentum conservation the |
+| [`uptMechanics`](uptMechanics.md) | function | `uptMechanics(world, body)` binds the current mass and linear velocity of `body` in `world` to Universal Physics Tensor (UPT) classical mech |
 | [`UptObservation`](UptObservation.md) | interface | SI bindings for UPT evaluateNumerical and the physical target including its prefactor. |
-| [`uptRotation`](uptRotation.md) | function | Current spin and orbital observables about a fixed world origin, in SI units. The torque rows include the moment of one-step and persistent  |
+| [`uptRotation`](uptRotation.md) | function | `uptRotation(world, body, origin?)` computes spin and orbital rotational observables of `body` in `world` about `origin` (default `[0, 0, 0] |
 | [`UptRotationObservation`](UptRotationObservation.md) | interface | Rotation measurement for the Universal Physics Tensor representation. |
 
 <!-- END GENERATED -->

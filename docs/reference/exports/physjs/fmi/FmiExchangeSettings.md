@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/exchange.ts:45`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/exchange.ts#L45)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/exchange.ts:45`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/fmi/exchange.ts#L45)
 
 **Usage**
 
@@ -22,7 +22,9 @@ interface FmiExchangeSettings
 import type { FmiExchangeSettings } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface FmiExchangeSettings
@@ -60,6 +62,6 @@ interface FmiExchangeSettings
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/exchange.ts#L45`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/exchange.ts#L45)
+- Source [`functions/src/fmi/exchange.ts#L45`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/fmi/exchange.ts#L45)
 
 <!-- END GENERATED -->

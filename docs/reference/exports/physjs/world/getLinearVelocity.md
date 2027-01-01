@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:295`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/bodies.ts#L295)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:351`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/bodies.ts#L351)
 
 **Usage**
 
@@ -22,7 +22,9 @@ World linear velocity, m/s; `[vx, vy]` in a 2-D world.
 import { getLinearVelocity } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function getLinearVelocity(world: World, handle: BodyHandle): number[]
@@ -38,6 +40,6 @@ function getLinearVelocity<T extends NumericOutput>(world: World, handle: BodyHa
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/bodies.ts#L295`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/bodies.ts#L295)
+- Source [`functions/src/world/bodies.ts#L351`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/bodies.ts#L351)
 
 <!-- END GENERATED -->

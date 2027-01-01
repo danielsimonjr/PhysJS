@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/targets.ts:64`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/targets.ts#L64)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/targets.ts:64`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/targets.ts#L64)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Change either or both components of a prescribed pose in authored coordinates.
 import { setKinematicOriginTarget } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setKinematicOriginTarget(world: World, body: BodyHandle, edit: KinematicOriginTarget): void
@@ -37,6 +39,6 @@ function setKinematicOriginTarget(world: World, body: BodyHandle, edit: Kinemati
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/targets.ts#L64`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/targets.ts#L64)
+- Source [`functions/src/world/targets.ts#L64`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/targets.ts#L64)
 
 <!-- END GENERATED -->

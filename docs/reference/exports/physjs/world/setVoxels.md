@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:512`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/voxels.ts#L512)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:509`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/voxels.ts#L509)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Apply an atomic batch, with the last edit for each cell taking precedence. Coupl
 import { setVoxels } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setVoxels(world: World, id: VoxelGridHandle, edits: readonly VoxelEdit[]): void
@@ -37,6 +39,6 @@ function setVoxels(world: World, id: VoxelGridHandle, edits: readonly VoxelEdit[
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/voxels.ts#L512`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/voxels.ts#L512)
+- Source [`functions/src/world/voxels.ts#L509`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/voxels.ts#L509)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/create-world.ts:95`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/create-world.ts#L95)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/create-world.ts:134`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/create-world.ts#L134)
 
 **Usage**
 
@@ -28,7 +28,7 @@ import { createWorld } from '@danielsimonjr/physjs';
 - Supports 2-D and 3-D worlds (dims: 2 or 3); gravity is stored as a 3-component vector in world coordinates.
 - Defaults to the 'semi-implicit-euler' integrator and 'sweep' broadphase unless overridden in options.solver.
 
-## TypeScript Signatures
+### TypeScript signatures
 
 ```ts
 function createWorld(options: WorldOptions): World
@@ -61,6 +61,6 @@ const w = createWorld({ dims: 2, gravity: [0, -9.81] });
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/create-world.ts#L95`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/create-world.ts#L95)
+- Source [`functions/src/world/create-world.ts#L134`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/create-world.ts#L134)
 
 <!-- END GENERATED -->

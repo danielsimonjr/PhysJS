@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/step.ts:94`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/step.ts#L94)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/step.ts:95`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/step.ts#L95)
 
 **Usage**
 
@@ -24,10 +24,10 @@ import { step } from '@danielsimonjr/physjs';
 
 ## Details
 
-- 1. the velocity phase of the world's integrator, for every awake body that integrates; 2. `findContacts` (margin `SOLVER_DEFAULTS.contactMargin`), waking sleepers    touched by moving bodies and queueing `contactBegin` / `contactEnd`; 3. the constraint solver: contacts (PGS with friction, restitution and warm    start) and joint rows; spring joints act as loads before step 1; 4. the position phase, then (2-D only) every body projected back onto the plane; 5. sleep timers, then one-step force and torque accumulators are reset.
+- 1. the velocity phase of the world's integrator, for every awake body that integrates; 2. `findContacts` (margin `SOLVER_DEFAULTS.contactMargin`), waking sleepers touched by moving bodies and queueing `contactBegin` / `contactEnd`; 3. the constraint solver: contacts (PGS with friction, restitution and warm start) and joint rows; spring joints act as loads before step 1; 4. the position phase, then (2-D only) every body projected back onto the plane; 5. sleep timers, then one-step force and torque accumulators are reset.
 - The result depends only on the world state and `dt`.
 
-## TypeScript Signatures
+### TypeScript signatures
 
 ```ts
 function step(world: World, dt: number, hooks?: StepHooks): void
@@ -35,13 +35,13 @@ function step(world: World, dt: number, hooks?: StepHooks): void
 
 ## See Also
 
-[`ActiveContact`](ActiveContact.md) · [`addBody`](addBody.md) · [`addChain`](addChain.md) · [`addCollider`](addCollider.md) · [`addColliders`](addColliders.md) · [`addVoxelGrid`](addVoxelGrid.md)
+[`ActiveContact`](ActiveContact.md) · [`addBody`](addBody.md) · [`addChain`](addChain.md) · [`addCollider`](addCollider.md) · [`addColliders`](addColliders.md) · [`addHeightfield`](addHeightfield.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/step.ts#L94`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/step.ts#L94)
+- Source [`functions/src/world/step.ts#L95`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/step.ts#L95)
 
 <!-- END GENERATED -->

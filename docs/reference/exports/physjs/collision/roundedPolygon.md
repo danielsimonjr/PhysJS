@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shapes.ts:48`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/shapes.ts#L48)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shapes.ts:53`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/shapes.ts#L53)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Translate a convex CCW core so its disc-swept polygon has centroid zero.
 import { roundedPolygon } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function roundedPolygon(vertices: RoundedPolygonShape["vertices"], borderRadius: number): RoundedPolygonShape
@@ -30,13 +32,13 @@ function roundedPolygon(vertices: RoundedPolygonShape["vertices"], borderRadius:
 
 ## See Also
 
-[`roundedConvexHull`](roundedConvexHull.md) · [`roundedTriangle`](roundedTriangle.md) · [`validateShape`](validateShape.md) · [`aabbOverlap`](aabbOverlap.md) · [`addTriangleMesh`](addTriangleMesh.md) · [`CastOptions`](CastOptions.md)
+[`convexHull`](convexHull.md) · [`convexPolygon`](convexPolygon.md) · [`roundedConvexHull`](roundedConvexHull.md) · [`roundedTriangle`](roundedTriangle.md) · [`validateShape`](validateShape.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/shapes.ts#L48`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/shapes.ts#L48)
+- Source [`functions/src/collision/shapes.ts#L53`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/shapes.ts#L53)
 
 <!-- END GENERATED -->

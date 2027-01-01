@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/contact-simplex.ts:79`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/contact-simplex.ts#L79)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/contact-simplex.ts:79`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/contact-simplex.ts#L79)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Last outer contact pass. Internal solver island substeps are excluded.
 import { getContactSimplexStats } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function getContactSimplexStats(world: World): ContactSimplexStats
@@ -37,6 +39,6 @@ function getContactSimplexStats(world: World): ContactSimplexStats
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/contact-simplex.ts#L79`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/contact-simplex.ts#L79)
+- Source [`functions/src/collision/contact-simplex.ts#L79`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/contact-simplex.ts#L79)
 
 <!-- END GENERATED -->

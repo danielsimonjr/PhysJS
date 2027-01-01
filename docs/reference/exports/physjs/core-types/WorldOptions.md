@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/world.ts:18`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/world.ts#L18)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/world.ts:18`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/world.ts#L18)
 
 **Usage**
 
@@ -22,7 +22,9 @@ What `createWorld` takes.
 import type { WorldOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface WorldOptions
@@ -37,7 +39,7 @@ interface WorldOptions
 <a id="member-integrator"></a>
 - `integrator?: "semi-implicit-euler" | "angular-momentum" | "gyroscopic-euler"` — Integrator name. Defaults to `WORLD_DEFAULTS.integrator`.
 <a id="member-solver"></a>
-- `solver?: Partial<NonNullable<SolverDefaults & { readonly contactStiffness?: number; readonly contactDamping?: number; readonly recycleContacts?: boolean; ... 5 more ...; readonly sleeping: boolean; }>>` — Overrides for this world's contact solver, joints and sleeping.
+- `solver?: Partial<NonNullable<SolverDefaults & { readonly contactStiffness?: number; readonly contactDamping?: number; ... 13 more ...; readonly sleeping: boolean; }>>` — Overrides for this world's contact solver, joints and sleeping.
 <a id="member-initialbodycapacity"></a>
 - `initialBodyCapacity?: number` — Bodies the store holds before it first grows. A positive integer.
 
@@ -50,6 +52,6 @@ interface WorldOptions
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/world.ts#L18`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/types/world.ts#L18)
+- Source [`core/src/types/world.ts#L18`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/world.ts#L18)
 
 <!-- END GENERATED -->

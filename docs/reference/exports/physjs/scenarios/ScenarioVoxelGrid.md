@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:111`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario.ts#L111)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:116`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/scenario.ts#L116)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A sparse editable grid in asset-local coordinates.
 import type { ScenarioVoxelGrid } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface ScenarioVoxelGrid
@@ -50,12 +52,22 @@ interface ScenarioVoxelGrid
 - `readonly spinningFriction?: number` — Maximum twisting angular impulse per unit normal impulse, metres.
 <a id="member-restitution"></a>
 - `readonly restitution?: number` — Restitution from 0 to 1. Defaults to `MATERIAL_FIELDS.restitution`.
-<a id="member-surfacevelocity"></a>
-- `readonly surfaceVelocity?: NumericInput` — Velocity of the surface in collider-local coordinates, m/s. Only tangential motion drives contact.
+<a id="member-youngmodulus"></a>
+- `readonly youngModulus?: number` — Young's modulus (Pa) for per-collider Chrono Smooth Contact (SMC). Infinity or omitted is rigid.
+<a id="member-poissonratio"></a>
+- `readonly poissonRatio?: number` — Poisson's ratio in [0, 0.5) for SMC contact compliance. Defaults to 0.3 when SMC is active.
+<a id="member-adhesion"></a>
+- `readonly adhesion?: number` — Adhesive load (N for 'constant' model) or work of adhesion (J/m^2 for 'dmt' model), >= 0.
 <a id="member-density"></a>
 - `readonly density?: number` — Mass per unit volume, kg/m^3, > 0.
+<a id="member-contributesmass"></a>
+- `readonly contributesMass?: boolean` — Include mass and inertia even while disabled. Defaults to true.
+<a id="member-surfacevelocity"></a>
+- `readonly surfaceVelocity?: NumericInput` — Velocity of the surface in collider-local coordinates, m/s. Only tangential motion drives contact.
 <a id="member-combine"></a>
-- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution", "geometricMean" | "average" | "min" | "multiply" | "max">>>` — Optional combination rule per coefficient.
+- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", "geometricMean" | "average" | "min"...` — Optional combination rule per coefficient.
+<a id="member-usermaterialid"></a>
+- `readonly userMaterialId?: number` — Optional application-defined non-negative integer material ID for custom contact mixing callbacks. Defaults to 0.
 <a id="member-contactskin"></a>
 - `readonly contactSkin?: number` — Outward distance in metres added to physical contacts only. Defaults to zero.
 <a id="member-sensor"></a>
@@ -72,8 +84,6 @@ interface ScenarioVoxelGrid
 - `readonly collisionGroups?: InteractionGroups` — Detection stage. Defaults to all bits set.
 <a id="member-solvergroups"></a>
 - `readonly solverGroups?: InteractionGroups` — Impulse stage. Defaults to all bits set.
-<a id="member-contributesmass"></a>
-- `readonly contributesMass?: boolean` — Include mass and inertia even while disabled. Defaults to true.
 <a id="member-contactforcethreshold"></a>
 - `readonly contactForceThreshold?: number` — Force threshold (N). Defaults to zero with CONTACT_FORCE_EVENTS. Otherwise omit to opt out.
 <a id="member-hitspeedthreshold"></a>
@@ -88,6 +98,6 @@ interface ScenarioVoxelGrid
 - [Public API index](../../../API.md)
 - [Scenarios category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/scenario.ts#L111`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/scenario.ts#L111)
+- Source [`functions/src/scenario.ts#L116`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/scenario.ts#L116)
 
 <!-- END GENERATED -->

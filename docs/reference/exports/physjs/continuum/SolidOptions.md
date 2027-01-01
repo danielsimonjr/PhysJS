@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:57`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/solid.ts#L57)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:57`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/solid.ts#L57)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Mesh and material inputs for a solid.
 import type { SolidOptions } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface SolidOptions
@@ -31,7 +33,7 @@ interface SolidOptions
 ## Public Members
 
 <a id="member-elements"></a>
-- `readonly elements: readonly ((TetraElement | QuadraticTetraElement | HexaElement | ...` — For Mooney–Rivlin, specify C01/(C10+C01) on each volume element. Use mooneyRivlin(c10,c01,bulkModulus?) to derive the input fields.
+- `readonly elements: readonly ((TetraElement | QuadraticTetraElement | HexaEl...` — For Mooney–Rivlin, specify C01/(C10+C01) on each volume element. Use mooneyRivlin(c10,c01,bulkModulus?) to derive the input fields.
 <a id="member-material"></a>
 - `readonly material?: SolidMaterial` — Compressible neo-Hookean (default), Saint Venant–Kirchhoff, Mooney–Rivlin or corotational solids.
 <a id="member-corotation"></a>
@@ -54,6 +56,6 @@ interface SolidOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/solid.ts#L57`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/continuum/solid.ts#L57)
+- Source [`functions/src/continuum/solid.ts#L57`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/solid.ts#L57)
 
 <!-- END GENERATED -->

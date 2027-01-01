@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:171`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/bodies.ts#L171)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:222`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/bodies.ts#L222)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Pause or resume one rigid body without destroying its colliders, constraints or 
 import { setBodyEnabled } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function setBodyEnabled(world: World, body: BodyHandle, enabled: boolean): void
@@ -37,6 +39,6 @@ function setBodyEnabled(world: World, body: BodyHandle, enabled: boolean): void
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/bodies.ts#L171`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/bodies.ts#L171)
+- Source [`functions/src/world/bodies.ts#L222`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/bodies.ts#L222)
 
 <!-- END GENERATED -->

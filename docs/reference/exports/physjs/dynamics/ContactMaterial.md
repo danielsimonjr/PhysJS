@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/dynamics/solver.ts:489`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/solver.ts#L489)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/dynamics/solver.ts:506`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/solver.ts#L506)
 
 **Usage**
 
@@ -22,7 +22,9 @@ The material value of a contact, combined from its colliders by the field's rule
 import type { ContactMaterial } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
@@ -52,6 +54,6 @@ type ContactMaterial = Partial<Record<MaterialFieldName, number>> & {
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/solver.ts#L489`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/solver.ts#L489)
+- Source [`functions/src/dynamics/solver.ts#L506`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/solver.ts#L506)
 
 <!-- END GENERATED -->

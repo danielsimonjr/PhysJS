@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/recycle.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/recycle.ts#L35)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/recycle.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/recycle.ts#L35)
 
 **Usage**
 
@@ -22,7 +22,9 @@ A zero distance permits only exact matches if recycleContacts is explicitly true
 import { getContactRecycleDistance } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function getContactRecycleDistance(world: World): number
@@ -30,13 +32,13 @@ function getContactRecycleDistance(world: World): number
 
 ## See Also
 
-[`isBodyContactRecyclingEnabled`](isBodyContactRecyclingEnabled.md) · [`setBodyContactRecycling`](setBodyContactRecycling.md) · [`setContactRecycleDistance`](setContactRecycleDistance.md) · [`aabbOverlap`](aabbOverlap.md) · [`addTriangleMesh`](addTriangleMesh.md) · [`CastOptions`](CastOptions.md)
+[`isBodyContactRecyclingEnabled`](isBodyContactRecyclingEnabled.md) · [`setBodyContactRecycling`](setBodyContactRecycling.md) · [`setContactRecycleDistance`](setContactRecycleDistance.md) · [`aabbOverlap`](aabbOverlap.md) · [`addTriangleMesh`](addTriangleMesh.md) · [`BodyCastHit`](BodyCastHit.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/recycle.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/collision/recycle.ts#L35)
+- Source [`functions/src/collision/recycle.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/recycle.ts#L35)
 
 <!-- END GENERATED -->

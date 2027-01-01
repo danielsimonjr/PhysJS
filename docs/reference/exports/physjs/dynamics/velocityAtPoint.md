@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:34`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/actions.ts#L34)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/actions.ts:54`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/actions.ts#L54)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Linear velocity of a material point in world space, v + ω × r.
 import { velocityAtPoint } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function velocityAtPoint(world: World, body: BodyHandle, point: NumericInput): number[]
@@ -37,6 +39,6 @@ function velocityAtPoint(world: World, body: BodyHandle, point: NumericInput): n
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/actions.ts#L34`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/dynamics/actions.ts#L34)
+- Source [`functions/src/dynamics/actions.ts#L54`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/actions.ts#L54)
 
 <!-- END GENERATED -->

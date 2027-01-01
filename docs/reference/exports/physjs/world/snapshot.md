@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/snapshot.ts:263`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/snapshot.ts#L263)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/snapshot.ts:300`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/snapshot.ts#L300)
 
 **Usage**
 
@@ -26,7 +26,7 @@ import { snapshot } from '@danielsimonjr/physjs';
 
 - ```ts const saved = snapshot(world); step(world, dt); // ... restore(world, saved); // back to the saved state, exactly ```
 
-## TypeScript Signatures
+### TypeScript signatures
 
 ```ts
 function snapshot(world: World): ArrayBuffer
@@ -41,6 +41,6 @@ function snapshot(world: World): ArrayBuffer
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/snapshot.ts#L263`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/snapshot.ts#L263)
+- Source [`functions/src/world/snapshot.ts#L300`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/snapshot.ts#L300)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/events.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/events.ts#L25)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/events.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/events.ts#L25)
 
 **Usage**
 
@@ -26,7 +26,7 @@ import { drainEvents } from '@danielsimonjr/physjs';
 
 - ```ts step(world, 1 / 60); for (const event of drainEvents(world)) if (event.type === 'contactBegin') play(event); ```
 
-## TypeScript Signatures
+### TypeScript signatures
 
 ```ts
 function drainEvents(world: World): PhysicsEvent[]
@@ -34,13 +34,13 @@ function drainEvents(world: World): PhysicsEvent[]
 
 ## See Also
 
-[`ActiveContact`](ActiveContact.md) · [`addBody`](addBody.md) · [`addChain`](addChain.md) · [`addCollider`](addCollider.md) · [`addColliders`](addColliders.md) · [`addVoxelGrid`](addVoxelGrid.md)
+[`ActiveContact`](ActiveContact.md) · [`addBody`](addBody.md) · [`addChain`](addChain.md) · [`addCollider`](addCollider.md) · [`addColliders`](addColliders.md) · [`addHeightfield`](addHeightfield.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/events.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/events.ts#L25)
+- Source [`functions/src/world/events.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/events.ts#L25)
 
 <!-- END GENERATED -->

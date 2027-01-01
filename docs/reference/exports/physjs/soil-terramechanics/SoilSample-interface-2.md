@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soil.ts:85`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soil.ts#L85)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soil.ts:94`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/soil.ts#L94)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Local measurement of the soil state.
 import type { SoilSample } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 interface SoilSample
@@ -44,6 +46,10 @@ interface SoilSample
 - `rut: number` — *Unverified: no doc comment*
 <a id="member-shear"></a>
 - `shear: number[]` — Accumulated shear displacement in world axes, m.
+<a id="member-mixdepth"></a>
+- `mixDepth?: number` — Surface mixed-zone thickness in m (present when layerMixing is enabled).
+<a id="member-composition"></a>
+- `composition?: number[]` — Material volume fractions at the surface (present when layerMixing is enabled).
 
 ## See Also
 
@@ -54,6 +60,6 @@ interface SoilSample
 - [Public API index](../../../API.md)
 - [Soil & Terramechanics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soil.ts#L85`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/soil.ts#L85)
+- Source [`functions/src/soil.ts#L94`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/soil.ts#L94)
 
 <!-- END GENERATED -->

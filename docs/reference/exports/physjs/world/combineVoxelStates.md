@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:556`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/voxels.ts#L556)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:553`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/voxels.ts#L553)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Join aligned disjoint chunks. Optional shift is the origin of B relative to A in
 import { combineVoxelStates } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function combineVoxelStates(world: World, a: VoxelGridHandle, b: VoxelGridHandle, shift?: NumericInput): void
@@ -37,6 +39,6 @@ function combineVoxelStates(world: World, a: VoxelGridHandle, b: VoxelGridHandle
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/voxels.ts#L556`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/voxels.ts#L556)
+- Source [`functions/src/world/voxels.ts#L553`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/voxels.ts#L553)
 
 <!-- END GENERATED -->

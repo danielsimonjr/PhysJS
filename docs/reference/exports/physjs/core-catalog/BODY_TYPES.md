@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/body-types.ts:27`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/body-types.ts#L27)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/body-types.ts:27`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/catalog/body-types.ts#L27)
 
 **Usage**
 
@@ -28,7 +28,7 @@ import { BODY_TYPES } from '@danielsimonjr/physjs';
 - Type names match fourJS BodyType values so the fourJS adapter passes them through unchanged.
 - Only 'dynamic' bodies respond to gravity, forces, torques, and damping; the other types have infinite mass properties.
 
-## TypeScript Signatures
+### TypeScript signatures
 
 ```ts
 const BODY_TYPES: readonly [{ readonly name: "static"; readonly integrates: false; readonly dynamic: false; }, { readonly name: "dynamic"; readonly integrates: true; readonly dynamic: true; }, { readonly name: "kinematic-position"; readonly integrates: false; readonly dynamic: false; }, { ...; }]
@@ -60,6 +60,6 @@ BODY_TYPES.map((b) => ({ name: b.name, integrates: b.integrates, dynamic: b.dyna
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/body-types.ts#L27`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/core/src/catalog/body-types.ts#L27)
+- Source [`core/src/catalog/body-types.ts#L27`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/catalog/body-types.ts#L27)
 
 <!-- END GENERATED -->

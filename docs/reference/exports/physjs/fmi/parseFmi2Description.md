@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/fmi2.ts:38`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/fmi2.ts#L38)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/fmi2.ts:38`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/fmi/fmi2.ts#L38)
 
 **Usage**
 
@@ -22,7 +22,9 @@ Normalize FMI 2 scalar declarations for the shared session and port API.
 import { parseFmi2Description } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function parseFmi2Description(root: FmiXmlNode, mode?: Fmi2Mode): Fmi2Description
@@ -37,6 +39,6 @@ function parseFmi2Description(root: FmiXmlNode, mode?: Fmi2Mode): Fmi2Descriptio
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/fmi2.ts#L38`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/fmi/fmi2.ts#L38)
+- Source [`functions/src/fmi/fmi2.ts#L38`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/fmi/fmi2.ts#L38)
 
 <!-- END GENERATED -->

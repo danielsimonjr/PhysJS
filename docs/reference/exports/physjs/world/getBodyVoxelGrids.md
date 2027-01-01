@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:232`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/voxels.ts#L232)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:233`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/voxels.ts#L233)
 
 **Usage**
 
@@ -22,7 +22,9 @@ List the voxel grids attached to a body.
 import { getBodyVoxelGrids } from '@danielsimonjr/physjs';
 ```
 
-## TypeScript Signatures
+## Details
+
+### TypeScript signatures
 
 ```ts
 function getBodyVoxelGrids(world: World, body: BodyHandle): VoxelGridHandle[]
@@ -37,6 +39,6 @@ function getBodyVoxelGrids(world: World, body: BodyHandle): VoxelGridHandle[]
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/voxels.ts#L232`](https://github.com/danielsimonjr/PhysJS/blob/5812f24d2836817d2fd4372e45cb2cc86c560a2e/functions/src/world/voxels.ts#L232)
+- Source [`functions/src/world/voxels.ts#L233`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/voxels.ts#L233)
 
 <!-- END GENERATED -->

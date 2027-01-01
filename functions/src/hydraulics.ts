@@ -14,6 +14,7 @@ import {
   type HydraulicLink,
   type ChamberEquation,
   type Orifice,
+  type VaporCavity,
 } from './hydraulic-links';
 import {
   connectRail,
@@ -304,7 +305,10 @@ function hydraulics(
   if (c.restriction) {
     // The Chrono three-hose circuit measures line pressure separately.
     // The piston equation still uses the first directional valve flow.
-    compliance.push(scalar('line compliance', c.restriction.volume * (1 / oil + 1 / hose)));
+    const lineBulk = c.cavitation ? effectiveBulkModulus(p[2]!, oil, c.cavitation) : oil;
+    compliance.push(scalar('line compliance', c.restriction.volume * (1 / lineBulk + 1 / hose)));
+    if (c.cavitation)
+      cavCompliance!.push(c.restriction.volume * (1 / c.cavitation.minBulk + 1 / hose));
     flows.push(flow(p[2]! - p[0]!, c.restriction));
     pressureRates.push((flows[0]! - flows[2]!) / compliance[2]!);
   }
@@ -377,18 +381,35 @@ function pressureStep(
   );
   const spool = stepSpool(options, u, command, c.rate, dt);
   const { heads, valve } = ports(spool);
+  const cavityOf = (i: number): VaporCavity | undefined =>
+    c.cavitation && cavCompliance && cavCompliance[i]! > compliance[i]!
+      ? {
+          vaporPressure: c.cavitation.vaporPressure,
+          conductance: (cavCompliance[i]! - compliance[i]!) / dt,
+        }
+      : undefined;
+  // Exact mirror of relief below vaporPressure: soft vapor-cavity compliance.
+  const cavitate = (
+    { vaporPressure, conductance }: VaporCavity,
+    base: number,
+    head: number,
+    port: Orifice,
+    factor: number
+  ) => {
+    const weight = 1 / (1 + factor * conductance);
+    return equilibrate(
+      vaporPressure + (base - vaporPressure) * weight,
+      head,
+      port,
+      factor * weight
+    );
+  };
   const nodes = swept.map((q, i): ChamberEquation => {
     const factor = dt / compliance[i]!;
     const base = p[i]! + q * factor;
     const closed = equilibrate(base, heads[i]!, valve, factor);
     const relief = c.relief[i];
-    const cavitation =
-      c.cavitation && cavCompliance && cavCompliance[i]! > compliance[i]!
-        ? {
-            vaporPressure: c.cavitation.vaporPressure,
-            conductance: (cavCompliance[i]! - compliance[i]!) / dt,
-          }
-        : undefined;
+    const cavity = cavityOf(i);
     const node: ChamberEquation = {
       isolated: closed,
       base,
@@ -396,7 +417,7 @@ function pressureStep(
       head: heads[i]!,
       valve,
       relief,
-      ...(cavitation && { cavitation }),
+      ...(cavity && { cavities: [cavity] }),
     };
     if (relief && closed > relief.threshold) {
       // At cracking pressure both residuals coincide. The unique root remains
@@ -408,16 +429,8 @@ function pressureStep(
         valve,
         factor * weight
       );
-    } else if (cavitation && closed < cavitation.vaporPressure) {
-      // Exact mirror of relief below vaporPressure: soft vapor-cavity compliance.
-      const weight = 1 / (1 + factor * cavitation.conductance);
-      node.isolated = equilibrate(
-        cavitation.vaporPressure + (base - cavitation.vaporPressure) * weight,
-        heads[i]!,
-        valve,
-        factor * weight
-      );
-    }
+    } else if (cavity && closed < cavity.vaporPressure)
+      node.isolated = cavitate(cavity, base, heads[i]!, valve, factor);
     return node;
   });
   function finish(pressures: number[], railPressure?: number) {
@@ -425,7 +438,14 @@ function pressureStep(
       const head = spool >= 0 && railPressure !== undefined ? railPressure : heads[0]!;
       const source = flow(head - pressures[0]!, valve);
       const factor = dt / compliance[2]!;
-      pressures.push(equilibrate(p[2]! + source * factor, pressures[0]!, c.restriction, factor));
+      const base = p[2]! + source * factor;
+      const closed = equilibrate(base, pressures[0]!, c.restriction, factor);
+      const cavity = cavityOf(2);
+      pressures.push(
+        cavity && closed < cavity.vaporPressure
+          ? cavitate(cavity, base, pressures[0]!, c.restriction, factor)
+          : closed
+      );
     }
     if (!pressures.every(Number.isFinite)) throw new RangeError('nonfinite hydraulic pressure');
     return { spool, pressures };
@@ -465,27 +485,39 @@ export function stepHydraulicNetwork(
     return pressureStep(c.options, c.state, c.motion, dt);
   });
   const nodes = ports.flatMap((p) => p.nodes);
-  const finishRail =
-    rail === undefined
-      ? undefined
-      : connectRail(
-          cylinders,
-          rail,
-          dt,
-          ports.map((port, i) => i * 2 + port.supplyPort),
-          nodes,
-          edges,
-          machines
-        );
-  const { p, links: transfers, inflows } = solveLinks(nodes, edges, rail !== undefined);
+  const supplyPorts = ports.map((port, i) => i * 2 + port.supplyPort);
+  const solve = (cavities?: readonly boolean[]) => {
+    const unknowns = nodes.map((node) => ({ ...node }));
+    const connections = [...edges];
+    const connected =
+      rail &&
+      connectRail(cylinders, rail, dt, supplyPorts, unknowns, connections, machines, cavities);
+    return {
+      connected,
+      connections,
+      solution: solveLinks(unknowns, connections, rail !== undefined),
+    };
+  };
+  let pass = solve();
+  // Interior hose sections are eliminated, so their vapor branches are chosen here. Pressures
+  // can only rise after the first pass. A section leaves the cavity set once and never returns.
+  for (let k = 0; pass.connected?.cavities; k++) {
+    const { p } = pass.solution;
+    const next = pass.connected.cavities(p[p.length - 2]!, p[p.length - 1]!);
+    if (!next) break;
+    if (k > next.length + 1) throw new RangeError('hose cavitation iteration limit exceeded');
+    pass = solve(next);
+  }
+  const finishRail = pass.connected?.finish;
+  const { p, links: transfers, inflows } = pass.solution;
   // Internal rail edges are directional valve flows. Keep user connections
   // separate even when a chamber is fed from both sources in the same step.
   const railDeliveries = finishRail ? transfers.splice(links.length) : [];
-  const railPressure = finishRail ? p[nodes.length - 1]! : undefined;
+  const railPressure = finishRail ? p[p.length - 1]! : undefined;
   if (finishRail) {
     inflows.fill(0);
     for (const [i, l] of transfers.entries()) {
-      const { a, b } = edges[i]!;
+      const { a, b } = pass.connections[i]!;
       inflows[a]! -= l.flow;
       inflows[b]! += l.flow;
     }
@@ -506,7 +538,7 @@ export function stepHydraulicNetwork(
         );
     return { ...report, linkInflows, next };
   });
-  const supply = finishRail?.(railPressure!, railDeliveries, p[nodes.length - 2], extraHeatPower);
+  const supply = finishRail?.(railPressure!, railDeliveries, p[p.length - 2], extraHeatPower);
   return { results, links: transfers, ...(supply && { rail: supply }) };
 }
 

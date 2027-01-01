@@ -124,6 +124,65 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
     expect(pureRecovered.cavitating).toEqual([false, false]);
   });
 
+  it('applies the vapor compliance to the line of a throttle circuit', () => {
+    const options: HydraulicOptions = {
+      supply: 1.2e7,
+      tank: 1e5,
+      bore: 0.08,
+      rod: 0.035,
+      lengths: [0.15, 0.15],
+      hoses: [0, 0],
+      bulk: [1.5e9, 1.5e8, 3.15e10],
+      // The narrow throttle cannot refill the line while the valve drains it to the tank.
+      throttle: { volume: 1e-4, diameter: 1e-4 },
+    };
+    const state = { spool: -1, pressures: [5e6, 5e6, 1e5] };
+    const motion = { stroke: 0, speed: 0, command: -1 };
+    const line = (cavitation?: HydraulicOptions['cavitation']) =>
+      stepHydraulicActuator({ ...options, cavitation }, state, motion, 0.001).next.pressures[2]!;
+    expect(line()).toBeLessThan(-5e5);
+    const soft = line({ vaporPressure: 2000, minBulk: 1e6 });
+    expect(soft).toBeGreaterThan(-5e4);
+    expect(soft).toBeLessThan(2000);
+  });
+
+  it('opens a vapor cavity in the hose section where the flow separates', () => {
+    const sections = 8,
+      dt = 2e-4,
+      vaporPressure = 2000,
+      minBulk = 1e6,
+      bulk = 1.5e9;
+    const hose: HydraulicHoseOptions = { length: 2, diameter: 0.012, sections, bulk };
+    const volume = (Math.PI * 0.006 ** 2 * 2) / sections;
+    const initial = {
+      pressures: Array<number>(sections).fill(2e5),
+      flows: Array.from({ length: sections }, (_, i) => (i < 4 ? -1e-3 : 1e-3)),
+    };
+    const run = (cavitation?: HydraulicHoseOptions['cavitation']) =>
+      stepHydraulicNetwork([], [], dt, {
+        options: { supply: 2e7, tank: 1e5, volume: 0.0008, hose: { ...hose, cavitation } },
+        state: { spool: 0, pressure: 2e5, hose: initial },
+        command: 0,
+      }).rail!.next.hose!;
+    expect(Math.min(...run().pressures)).toBeLessThan(-1e5);
+
+    const cavitation = { vaporPressure, minBulk };
+    const { pressures, flows } = run(cavitation);
+    const open = pressures.filter((p, i) => i > 0 && p < vaporPressure).length;
+    expect(open).toBeGreaterThan(0);
+    expect(open).toBeLessThan(sections - 1);
+    expect(Math.min(...pressures)).toBeGreaterThan(-5e4);
+    // Each interior section stores its net inflow, with the soft branch only below vapor pressure.
+    const stiff = volume / effectiveBulkModulus(2e5, bulk, cavitation);
+    for (let i = 1; i < sections; i++) {
+      const stored =
+        stiff * (pressures[i]! - 2e5) +
+        (volume / minBulk - stiff) * Math.min(0, pressures[i]! - vaporPressure);
+      const inflow = (flows[i - 1]! - flows[i]!) * dt;
+      expect(Math.abs(stored - inflow)).toBeLessThan(1e-12 * 1e-3);
+    }
+  });
+
   it('matches Hagen-Poiseuille in laminar regime and Haaland Darcy-Weisbach in turbulent hose flow', () => {
     // Direct friction factor checks.
     expect(darcyFrictionFactor(1000)).toBeCloseTo(64 / 1000, 12);

@@ -8,6 +8,7 @@ import {
   type HydraulicCavitationOptions,
   type ResolvedCavitation,
 } from './hydraulic-fluid';
+import type { VaporCavity } from './hydraulic-links';
 import { readValue } from './world/validate';
 
 /** Uniform line. Effective bulk modulus includes the wall compliance. */
@@ -164,7 +165,8 @@ export function reduceHose(
   railPressure: number,
   railCompliance: number,
   tank: number,
-  dt: number
+  dt: number,
+  active?: readonly boolean[]
 ) {
   const {
     p,
@@ -198,6 +200,15 @@ export function reduceHose(
     ? railCompliance + (0.5 * area * dx) / outletBulk
     : railCompliance + 0.5 * compliance;
   const effInletCompliance = cavitation ? nodeComp[0]! : inletCompliance;
+  // Below the vapor pressure each section gets the rest of its minimum-modulus compliance.
+  const vapor = cavitation?.vaporPressure ?? 0;
+  const cavityRate = (volume: number, modulus: number) =>
+    cavitation ? Math.max(0, volume / cavitation.minBulk - volume / modulus) / dt : 0;
+  const sectionRates = p.map((pressure, i) =>
+    cavityRate(i === 0 ? inletVolume + 0.5 * area * dx : area * dx, nodeBulk(pressure))
+  );
+  const cavity = (conductance: number): VaporCavity | undefined =>
+    conductance > 0 ? { vaporPressure: vapor, conductance } : undefined;
 
   // m(q'-q)/dt + drop(q') = p'_left - p'_right, linearized via exact tangent d(drop)/dq.
   const gArr = new Float64Array(n);
@@ -236,10 +247,12 @@ export function reduceHose(
     const gL = gArr[i - 1]!;
     const gR = gArr[i]!;
     const cI = cavitation ? nodeComp[i]! : compliance;
-    const pivot = cI / dt + gL * (1 - e[i - 1]!) + gR;
+    const open = active?.[i] ? sectionRates[i]! : 0;
+    const pivot = cI / dt + gL * (1 - e[i - 1]!) + gR + open;
     e[i] = gR / pivot;
     gain[i] = (gL * gain[i - 1]!) / pivot;
-    shift[i] = (predicted[i - 1]! - predicted[i]! + gL * shift[i - 1]!) / pivot;
+    shift[i] =
+      (predicted[i - 1]! - predicted[i]! + gL * shift[i - 1]! - open * (p[i]! - vapor)) / pivot;
   }
   let first = 0;
   let inletGain = 1;
@@ -267,17 +280,27 @@ export function reduceHose(
   const outletDiagonal = gLast * (1 - e[n - 1]!);
   const cross = gLast * gain[n - 1]!;
   const inletCross = g0 * inletCrossGain;
+  function increments(inlet: number, outlet: number) {
+    const delta = new Float64Array(n + 1);
+    delta[0] = inlet - p[0]!;
+    delta[n] = outlet - railPressure;
+    for (let i = n - 1; i > 0; i--)
+      delta[i] = shift[i]! + gain[i]! * delta[0]! + e[i]! * delta[i + 1]!;
+    return delta;
+  }
+  /** The interior vapor branches at these end pressures, or undefined when they already hold. */
+  function cavities(inlet: number, outlet: number) {
+    const delta = increments(inlet, outlet);
+    const next = p.map((x, i) => i > 0 && sectionRates[i]! > 0 && x + delta[i]! < vapor);
+    return next.some((x, i) => x !== (active?.[i] ?? false)) ? next : undefined;
+  }
   function finish(
     inlet: number,
     outlet: number,
     inletMachineFlow: number,
     railMachineFlow: number
   ) {
-    const delta = new Float64Array(n + 1);
-    delta[0] = inlet - p[0]!;
-    delta[n] = outlet - railPressure;
-    for (let i = n - 1; i > 0; i--)
-      delta[i] = shift[i]! + gain[i]! * delta[0]! + e[i]! * delta[i + 1]!;
+    const delta = increments(inlet, outlet);
     const pressures = p.map((pressure, i) => (i === 0 ? inlet : pressure + delta[i]!));
     const flows = predicted.map((flow, i) => flow + gArr[i]! * (delta[i]! - delta[i + 1]!));
     let storedEnergy = 0.5 * outletCompliance * (outlet - tank) ** 2;
@@ -328,6 +351,9 @@ export function reduceHose(
     diagonal: outletDiagonal,
     cross,
     inletCross,
+    inletCavity: cavity(sectionRates[0]!),
+    outletCavity: cavity(cavityRate(0.5 * area * dx, outletBulk)),
+    ...(cavitation && n > 1 && { cavities }),
     finish,
   };
 }

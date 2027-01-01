@@ -287,7 +287,8 @@ export function connectRail(
   supplyPorts: number[],
   nodes: ChamberEquation[],
   edges: Edge[],
-  motions: readonly HydraulicMachineMotion[]
+  motions: readonly HydraulicMachineMotion[],
+  hoseCavities?: readonly boolean[]
 ) {
   const c = checkRailDrive(cylinders, rail, motions.length);
   const spool = stepSpool(c.endpoint, rail.state.spool, c.command, c.rate, dt);
@@ -298,7 +299,8 @@ export function connectRail(
   }
   const valve = meter(1),
     returnPort = meter(-1);
-  const line = c.hose && reduceHose(c.hose, rail.state.pressure, c.compliance, c.tank, dt);
+  const line =
+    c.hose && reduceHose(c.hose, rail.state.pressure, c.compliance, c.tank, dt, hoseCavities);
   const inletDevice = (m: HydraulicMachineMotion) => line !== undefined && m.port === 'inlet';
   const drain = returnPort.coefficient > 0 ? { head: c.tank, port: returnPort } : undefined;
   // Fold machine leakage and the hose end admittances into the local
@@ -314,6 +316,7 @@ export function connectRail(
       head: c.supply,
       valve,
       relief: undefined,
+      ...(line.inletCavity && { cavities: [line.inletCavity] }),
       ...(drain && { drain }),
       peer: {
         node: nodes.length + 1,
@@ -346,7 +349,7 @@ export function connectRail(
     head: c.supply,
     valve: line ? { ...valve, coefficient: 0 } : valve,
     relief: c.relief,
-    ...(railCav && { cavitation: railCav }),
+    cavities: [railCav, line?.outletCavity].filter((x) => x !== undefined),
     ...(line
       ? { peer: { node: index - 1, reference: line.inletPressure, conductance: line.cross } }
       : drain
@@ -358,7 +361,7 @@ export function connectRail(
     edges.push({ a: index, b, port: node.valve });
     node.valve = { ...node.valve, coefficient: 0 };
   }
-  return (
+  const finish = (
     pressure: number,
     deliveries: HydraulicLinkReport[],
     upstream?: number,
@@ -430,4 +433,5 @@ export function connectRail(
       ...(machines.length > 0 && { machines, machineFlow }),
     };
   };
+  return { finish, cavities: line?.cavities };
 }

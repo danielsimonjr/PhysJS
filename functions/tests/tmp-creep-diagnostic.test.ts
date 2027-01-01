@@ -26,7 +26,7 @@ it('prints the creep of a pushed box', () => {
             {
               id: 'solid',
               body: { type: 'dynamic', mass: 1, inertia: [0.1, 0.1, 0.1] },
-              axisLocks: shape.type === 'sphere' ? { rotation: true } : undefined,
+              ...(shape.type === 'sphere' && { axisLocks: { rotation: true } }),
               colliders: [{ shape, density: 1, contributesMass: false, friction: 0.5 }],
             },
           ],

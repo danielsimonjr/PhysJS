@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:831`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-beam.ts#L831)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:831`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spatial-beam.ts#L831)
 
 **Usage**
 
 ```ts
-solveSpatialBeam(s, options)
+solveSpatialBeam(s, options?)
 ```
 
 Solve the spatial beam equilibrium equations.
@@ -39,6 +39,6 @@ function solveSpatialBeam(s: SpatialBeam, options?: SolidSolverOptions): SolidSo
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-beam.ts#L831`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-beam.ts#L831)
+- Source [`functions/src/continuum/spatial-beam.ts#L831`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spatial-beam.ts#L831)
 
 <!-- END GENERATED -->

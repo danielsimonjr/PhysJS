@@ -1,0 +1,26 @@
+{
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ancfBeamLayerPoint, ancfBeamPoint, createAncfBeam } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the lower material layer at beam midspan and at the midpoint of the layer thickness.",
+      "input": "const beam = createAncfBeam({\n  nodes: [0, 1].map((x) => ({\n    position: [x, 0, 0], slope: [1, 0, 0],\n    directorY: [0, 1, 0], directorZ: [0, 0, 1],\n  })),\n  elements: [{\n    nodes: [0, 1],\n    width: 0.25,\n    layers: [\n      { thickness: 0.125, density: 500, young: 1e6, poisson: 0 },\n      { thickness: 0.125, density: 1000, young: 2e6, poisson: 0 },\n    ],\n  }],\n});\n\nconst point = ancfBeamLayerPoint(beam, 0, 0, 0.5);\nassert.deepEqual(point.position, [0.5, 0, -0.0625]);\nconsole.log(JSON.stringify(point.position));",
+      "executed": true,
+      "output": "[0.5,0,-0.0625]"
+    },
+    {
+      "section": "Scope",
+      "description": "The upper face of layer 0 shares a position with the lower face of layer 1.",
+      "input": "const beam = createAncfBeam({\n  nodes: [0, 1].map((x) => ({\n    position: [x, 0, 0], slope: [1, 0, 0],\n    directorY: [0, 1, 0], directorZ: [0, 0, 1],\n  })),\n  elements: [{\n    nodes: [0, 1],\n    width: 0.25,\n    layers: [\n      { thickness: 0.125, density: 500, young: 1e6, poisson: 0 },\n      { thickness: 0.125, density: 1000, young: 2e6, poisson: 0 },\n    ],\n  }],\n});\n\nconst topOfLower = ancfBeamLayerPoint(beam, 0, 0, 0.5, 0, 1);\nconst bottomOfUpper = ancfBeamLayerPoint(beam, 0, 1, 0.5, 0, -1);\nconst positions = [topOfLower.position, bottomOfUpper.position];\nassert.deepEqual(positions, [[0.5, 0, 0], [0.5, 0, 0]]);\nconsole.log(JSON.stringify(positions));",
+      "executed": true,
+      "output": "[[0.5,0,0],[0.5,0,0]]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "In this beam, the two layers have the same thickness. The midpoint of layer 1 lies at zeta 0.5 in the full section.",
+      "input": "const beam = createAncfBeam({\n  nodes: [0, 1].map((x) => ({\n    position: [x, 0, 0], slope: [1, 0, 0],\n    directorY: [0, 1, 0], directorZ: [0, 0, 1],\n  })),\n  elements: [{\n    nodes: [0, 1],\n    width: 0.25,\n    layers: [\n      { thickness: 0.125, density: 500, young: 1e6, poisson: 0 },\n      { thickness: 0.125, density: 1000, young: 2e6, poisson: 0 },\n    ],\n  }],\n});\n\nconst local = ancfBeamLayerPoint(beam, 0, 1, 0.5);\nconst full = ancfBeamPoint(beam, 0, 0.5, 0, 0.5);\nassert.deepEqual(local.position, full.position);\nassert.deepEqual(full.position, [0.5, 0, 0.0625]);\nconsole.log(JSON.stringify(full.position));",
+      "executed": true,
+      "output": "[0.5,0,0.0625]"
+    }
+  ]
+}

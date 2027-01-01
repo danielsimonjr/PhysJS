@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/wasm.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/wasm.ts#L35)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/wasm.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/wasm.ts#L35)
 
 **Usage**
 
@@ -43,6 +43,6 @@ type WasmStepper = typeof step & {
 - [Public API index](../../../API.md)
 - [WebAssembly category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/wasm.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/wasm.ts#L35)
+- Source [`functions/src/wasm.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/wasm.ts#L35)
 
 <!-- END GENERATED -->

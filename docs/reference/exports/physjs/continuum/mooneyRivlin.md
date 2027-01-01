@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/mooney-rivlin.ts:29`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/mooney-rivlin.ts#L29)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/mooney-rivlin.ts:29`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/mooney-rivlin.ts#L29)
 
 **Usage**
 
 ```ts
-mooneyRivlin(c10, c01, bulkModulus)
+mooneyRivlin(c10, c01, bulkModulus?)
 ```
 
 Convert C10, C01 and bulk modulus in Pa to element fields for material: 'mooney-rivlin'. The default bulk modulus follows Chrono 10.
@@ -39,6 +39,6 @@ function mooneyRivlin(c10: number, c01: number, bulkModulus?: number): { young: 
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/mooney-rivlin.ts#L29`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/mooney-rivlin.ts#L29)
+- Source [`functions/src/continuum/mooney-rivlin.ts#L29`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/mooney-rivlin.ts#L29)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/torque-converter.ts:363`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/functions/src/joints/torque-converter.ts#L363)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/torque-converter.ts:363`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/joints/torque-converter.ts#L363)
 
 **Usage**
 
@@ -157,6 +157,6 @@ See [`addTorqueConverter`](addTorqueConverter.md), [`evaluateTorqueConverter`](e
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/torque-converter.ts#L363`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/functions/src/joints/torque-converter.ts#L363)
+- Source [`functions/src/joints/torque-converter.ts#L363`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/joints/torque-converter.ts#L363)
 
 <!-- END GENERATED -->

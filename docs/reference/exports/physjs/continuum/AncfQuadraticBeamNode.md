@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-beam.ts:64`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-beam.ts#L64)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-beam.ts:64`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-beam.ts#L64)
 
 **Usage**
 
@@ -38,18 +38,18 @@ interface AncfQuadraticBeamNode
 - `readonly fixed?: readonly boolean[]` — Nine entries in position, Y and Z order.
 <a id="member-position"></a>
 - `readonly position: readonly number[]` — *Unverified: no doc comment*
-<a id="member-velocity"></a>
-- `readonly velocity?: readonly number[]` — *Unverified: no doc comment*
-<a id="member-mass"></a>
-- `readonly mass?: number` — Additional translational mass in kg.
-<a id="member-load"></a>
-- `readonly load?: readonly number[]` — *Unverified: no doc comment*
-<a id="member-prescribed"></a>
-- `readonly prescribed?: readonly number[]` — *Unverified: no doc comment*
 <a id="member-directory"></a>
 - `readonly directorY: readonly number[]` — *Unverified: no doc comment*
 <a id="member-directorz"></a>
 - `readonly directorZ: readonly number[]` — *Unverified: no doc comment*
+<a id="member-prescribed"></a>
+- `readonly prescribed?: readonly number[]` — *Unverified: no doc comment*
+<a id="member-load"></a>
+- `readonly load?: readonly number[]` — *Unverified: no doc comment*
+<a id="member-velocity"></a>
+- `readonly velocity?: readonly number[]` — *Unverified: no doc comment*
+<a id="member-mass"></a>
+- `readonly mass?: number` — Additional translational mass in kg.
 
 ## See Also
 
@@ -60,6 +60,6 @@ interface AncfQuadraticBeamNode
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-beam.ts#L64`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-beam.ts#L64)
+- Source [`functions/src/continuum/ancf-beam.ts#L64`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-beam.ts#L64)
 
 <!-- END GENERATED -->

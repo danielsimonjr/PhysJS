@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/chains.ts:83`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/chains.ts#L83)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/chains.ts:83`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/chains.ts#L83)
 
 **Usage**
 
@@ -147,6 +147,6 @@ See [`hasChain`](hasChain.md) to test a handle, [`getChainSegments`](getChainSeg
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/chains.ts#L83`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/chains.ts#L83)
+- Source [`functions/src/world/chains.ts#L83`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/chains.ts#L83)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:305`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/bodies.ts#L305)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/bodies.ts:305`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/bodies.ts#L305)
 
 **Usage**
 
@@ -30,6 +30,12 @@ import type { FieldGetter } from '@danielsimonjr/physjs';
 interface FieldGetter
 ```
 
+## Public Members
+
+<a id="member-call"></a>
+- `(world: World, handle: BodyHandle): number[]` — *Unverified: no doc comment*
+- `<T extends NumericOutput>(world: World, handle: BodyHandle, out: T): T` — *Overload*
+
 ## See Also
 
 [`addBody`](addBody.md) · [`bodyCount`](bodyCount.md) · [`FieldSetter`](FieldSetter.md) · [`getAngularVelocity`](getAngularVelocity.md) · [`getBodyType`](getBodyType.md) · [`getBodyUserData`](getBodyUserData.md)
@@ -39,6 +45,6 @@ interface FieldGetter
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/bodies.ts#L305`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/bodies.ts#L305)
+- Source [`functions/src/world/bodies.ts#L305`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/bodies.ts#L305)
 
 <!-- END GENERATED -->

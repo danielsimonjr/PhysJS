@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulics.ts:78`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulics.ts#L78)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulics.ts:78`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/hydraulics.ts#L78)
 
 **Usage**
 
@@ -53,7 +53,7 @@ interface HydraulicOptions
 <a id="member-frequency"></a>
 - `readonly frequency?: number` — Valve bandwidth in Hz, dimensionless spool dead zone, and linear transition pressure in Pa.
 <a id="member-spoolintegration"></a>
-- `readonly spoolIntegration?: "implicit" | "exact"` — Use backward Euler with both pressure equations (default), or exact spool relaxation.
+- `readonly spoolIntegration?: "exact" | "implicit"` — Use backward Euler with both pressure equations (default), or exact spool relaxation.
 <a id="member-deadzone"></a>
 - `readonly deadZone?: number` — *Unverified: no doc comment*
 <a id="member-transition"></a>
@@ -78,6 +78,6 @@ interface HydraulicOptions
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulics.ts#L78`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulics.ts#L78)
+- Source [`functions/src/hydraulics.ts#L78`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/hydraulics.ts#L78)
 
 <!-- END GENERATED -->

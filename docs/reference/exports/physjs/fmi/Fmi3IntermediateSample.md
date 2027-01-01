@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/intermediate.ts:32`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/intermediate.ts#L32)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/intermediate.ts:32`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/fmi/intermediate.ts#L32)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface Fmi3IntermediateSample
 ## Public Members
 
 <a id="member-outputs"></a>
-- `readonly outputs: Readonly<Record<string, Fmi3Value | Fmi3Array>>` — Copies of all registered outputs when getAllowed, empty otherwise.
+- `readonly outputs: Readonly<Record<string, Fmi3Array | Fmi3Value>>` — Copies of all registered outputs when getAllowed, empty otherwise.
 <a id="member-time"></a>
 - `readonly time: number` — *Unverified: no doc comment*
 <a id="member-setrequested"></a>
@@ -54,6 +54,6 @@ interface Fmi3IntermediateSample
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/intermediate.ts#L32`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/intermediate.ts#L32)
+- Source [`functions/src/fmi/intermediate.ts#L32`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/fmi/intermediate.ts#L32)
 
 <!-- END GENERATED -->

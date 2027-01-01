@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:342`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle.ts#L342)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:342`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle.ts#L342)
 
 **Usage**
 
@@ -43,7 +43,7 @@ interface VehicleWheel
 <a id="member-drivetorque"></a>
 - `readonly driveTorque: number` — Drive torque reaching the wheel in N m, after any flexible half-shaft.
 <a id="member-contact"></a>
-- `readonly contact: WheelContact` — *Unverified: no doc comment*
+- `readonly contact: WheelContact | undefined` — *Unverified: no doc comment*
 <a id="member-angularspeed"></a>
 - `readonly angularSpeed?: number` — End-of-step spin rate and unwrapped angle, rad/s and rad.
 <a id="member-angle"></a>
@@ -80,6 +80,6 @@ interface VehicleWheel
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle.ts#L342`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle.ts#L342)
+- Source [`functions/src/vehicle.ts#L342`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle.ts#L342)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/shell-sphere.ts:67`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/shell-sphere.ts#L67)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/shell-sphere.ts:67`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/shell-sphere.ts#L67)
 
 **Usage**
 
@@ -34,10 +34,10 @@ interface ShellSphereResponse
 
 <a id="member-points"></a>
 - `points: ShellSpherePoint[]` — *Unverified: no doc comment*
-<a id="member-elastic"></a>
-- `elastic: number` — Stored normal and tangential energy in J, included in shell elastic energy.
 <a id="member-candidates"></a>
 - `candidates: number` — Panel pairs passing the box and topology filters.
+<a id="member-elastic"></a>
+- `elastic: number` — Stored normal and tangential energy in J, included in shell elastic energy.
 <a id="member-frictiondissipation"></a>
 - `frictionDissipation: number` — Cumulative loss in J including this trial and released stations.
 <a id="member-dampingdissipation"></a>
@@ -52,6 +52,6 @@ interface ShellSphereResponse
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/shell-sphere.ts#L67`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/shell-sphere.ts#L67)
+- Source [`functions/src/continuum/shell-sphere.ts#L67`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/shell-sphere.ts#L67)
 
 <!-- END GENERATED -->

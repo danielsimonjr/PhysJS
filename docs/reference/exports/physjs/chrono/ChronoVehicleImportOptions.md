@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/chrono-vehicle.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/chrono-vehicle.ts#L62)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/chrono-vehicle.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/chrono-vehicle.ts#L62)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 interface ChronoVehicleImportOptions
 ```
 
-Optional import overrides and servo defaults for {@link importChronoVehicleJson}.
+Optional import overrides and servo defaults for importChronoVehicleJson.
 
 ## Import
 
@@ -35,9 +35,9 @@ interface ChronoVehicleImportOptions
 <a id="member-physicalsuspension"></a>
 - `readonly physicalSuspension?: boolean` — Emit physical `VehicleOptions.suspension` when suspension and tread tire data are present. Default true.
 <a id="member-tirecontact"></a>
-- `readonly tireContact?: "ray" | "singlePoint" | "envelope" | "fourPoint"` — Tire contact method on returned `VehicleOptions`. Default `'ray'`.
+- `readonly tireContact?: "envelope" | "fourPoint" | "ray" | "singlePoint" | undefined` — Tire contact method on returned `VehicleOptions`. Default `'ray'`.
 <a id="member-tireintegration"></a>
-- `readonly tireIntegration?: "explicit" | "implicit"` — Override wheel integration (`'explicit'` auto-selected for `chronoFiala`, `pac02`, or `shaftDrive`).
+- `readonly tireIntegration?: "explicit" | "implicit" | undefined` — Override wheel integration (`'explicit'` auto-selected for `chronoFiala`, `pac02`, or `shaftDrive`).
 <a id="member-defaultfriction"></a>
 - `readonly defaultFriction?: number` — Fallback friction when not provided by tire template. Default 0.9.
 <a id="member-defaultcornering"></a>
@@ -56,6 +56,6 @@ interface ChronoVehicleImportOptions
 - [Public API index](../../../API.md)
 - [chrono category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/chrono-vehicle.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/chrono-vehicle.ts#L62)
+- Source [`functions/src/chrono-vehicle.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/chrono-vehicle.ts#L62)
 
 <!-- END GENERATED -->

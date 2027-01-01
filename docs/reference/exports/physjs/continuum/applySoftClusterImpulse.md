@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-load.ts:118`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-cluster-load.ts#L118)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-cluster-load.ts:118`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-cluster-load.ts#L118)
 
 **Usage**
 
 ```ts
-applySoftClusterImpulse(cluster, impulse, point)
+applySoftClusterImpulse(cluster, impulse, point?)
 ```
 
 Apply a world impulse in N s at a world point, defaulting to the mobile center.
@@ -39,6 +39,6 @@ function applySoftClusterImpulse(cluster: SoftCluster, impulse: NumericInput, po
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-cluster-load.ts#L118`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-cluster-load.ts#L118)
+- Source [`functions/src/continuum/soft-cluster-load.ts#L118`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-cluster-load.ts#L118)
 
 <!-- END GENERATED -->

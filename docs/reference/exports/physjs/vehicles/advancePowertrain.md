@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-powertrain.ts:454`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/vehicle-powertrain.ts#L454)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/vehicle-powertrain.ts:454`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle-powertrain.ts#L454)
 
 **Usage**
 
@@ -186,6 +186,6 @@ See [`previewPowertrain`](previewPowertrain.md) for a non-mutating evaluation an
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-powertrain.ts#L454`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/vehicle-powertrain.ts#L454)
+- Source [`functions/src/vehicle-powertrain.ts#L454`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle-powertrain.ts#L454)
 
 <!-- END GENERATED -->

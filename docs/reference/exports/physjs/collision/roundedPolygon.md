@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shapes.ts:53`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/shapes.ts#L53)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shapes.ts:53`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/shapes.ts#L53)
 
 **Usage**
 
@@ -37,7 +37,7 @@ import { roundedPolygon } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function roundedPolygon(vertices: RoundedPolygonShape["vertices"], borderRadius: number): RoundedPolygonShape
+function roundedPolygon(vertices: RoundedPolygonShape['vertices'], borderRadius: number): RoundedPolygonShape
 ```
 
 ## Examples
@@ -241,6 +241,6 @@ See [`roundedTriangle`](roundedTriangle.md) for the 3-D solid triangle on exactl
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/shapes.ts#L53`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/shapes.ts#L53)
+- Source [`functions/src/collision/shapes.ts#L53`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/shapes.ts#L53)
 
 <!-- END GENERATED -->

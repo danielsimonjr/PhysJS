@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-scenario.ts:104`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/soft-scenario.ts#L104)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-scenario.ts:104`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/soft-scenario.ts#L104)
 
 **Usage**
 
@@ -44,30 +44,30 @@ interface ScenarioSoftBody
 - `readonly attachments?: readonly { readonly particle: number; readonly body: string; }[]` — *Unverified: no doc comment*
 <a id="member-mass"></a>
 - `readonly mass?: number` — Specify one mass convention. Default 1 kg per particle.
-<a id="member-lineardamping"></a>
-- `readonly linearDamping?: number` — *Unverified: no doc comment*
-<a id="member-gravityscale"></a>
-- `readonly gravityScale?: number` — *Unverified: no doc comment*
-<a id="member-enabled"></a>
-- `readonly enabled?: boolean` — Pause all particles together, including pinned targets.
-<a id="member-material"></a>
-- `readonly material?: SoftMaterial` — *Unverified: no doc comment*
 <a id="member-particlemass"></a>
 - `readonly particleMass?: number` — *Unverified: no doc comment*
 <a id="member-masses"></a>
 - `readonly masses?: NumericInput` — *Unverified: no doc comment*
 <a id="member-pinned"></a>
 - `readonly pinned?: readonly number[]` — *Unverified: no doc comment*
+<a id="member-material"></a>
+- `readonly material?: SoftMaterial` — *Unverified: no doc comment*
 <a id="member-elasticity"></a>
 - `readonly elasticity?: false | SoftElasticity` — Replace structural and local volume springs with an implicit simplex solve.
 <a id="member-shapematching"></a>
 - `readonly shapeMatching?: false | SoftSpring` — Resist nonrigid motion relative to the best-fit rest shape.
+<a id="member-enabled"></a>
+- `readonly enabled?: boolean` — Pause all particles together, including pinned targets.
 <a id="member-additionalpgsiterations"></a>
 - `readonly additionalPgsIterations?: number` — Extra velocity sweeps for this lattice and its current dynamic island.
 <a id="member-cansleep"></a>
 - `readonly canSleep?: boolean` — Opt in to whole-lattice rest detection.
 <a id="member-selfcontacts"></a>
 - `readonly selfContacts?: boolean` — *Unverified: no doc comment*
+<a id="member-lineardamping"></a>
+- `readonly linearDamping?: number` — *Unverified: no doc comment*
+<a id="member-gravityscale"></a>
+- `readonly gravityScale?: number` — *Unverified: no doc comment*
 <a id="member-volumefactor"></a>
 - `readonly volumeFactor?: number` — Additional global area or volume constraint on a closed oriented boundary.
 <a id="member-volumepreservation"></a>
@@ -75,9 +75,9 @@ interface ScenarioSoftBody
 <a id="member-maxvolumecorrectionspeed"></a>
 - `readonly maxVolumeCorrectionSpeed?: number` — Limit speeds induced by the global position error alone (m/s).
 <a id="member-elementorder"></a>
-- `readonly elementOrder?: "edges-first" | "colored"` — Set to colored to schedule cells, folds and edges together. Default edges-first.
+- `readonly elementOrder?: "colored" | "edges-first"` — Set to colored to schedule cells, folds and edges together. Default edges-first.
 <a id="member-collider"></a>
-- `readonly collider?: Pick<ColliderDescriptor, "friction" | "restitution" | "contactSkin" | "sensor" | "collisionGroups" | "solverGroups" | "contactForceThreshold" | "hitSpeedThreshold">` — *Unverified: no doc comment*
+- `readonly collider?: Pick<ColliderDescriptor, "collisionGroups" | "contactForceThreshold" | "contactSkin" | "friction" | "hitSpeedThreshold" | "restitution" | "sensor" | "solverGroups">` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -88,6 +88,6 @@ interface ScenarioSoftBody
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-scenario.ts#L104`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/soft-scenario.ts#L104)
+- Source [`functions/src/soft-scenario.ts#L104`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/soft-scenario.ts#L104)
 
 <!-- END GENERATED -->

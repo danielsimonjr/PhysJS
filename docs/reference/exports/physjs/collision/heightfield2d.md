@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/terrain.ts:219`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/terrain.ts#L219)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/terrain.ts:250`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/terrain.ts#L250)
 
 **Usage**
 
 ```ts
-heightfield2d(heights, options)
+heightfield2d(heights, options?)
 ```
 
 Construct 2D terrain segments from a 1D height sample array along +x. `NaN` heights and `holes[i] === true` omit the affected segment(s). When `oneSided: true`, segments are wound right-to-left so their solid front faces +Y, and intact interior vertices receive ghost neighbours (broken cleanly at holes).
@@ -39,6 +39,6 @@ function heightfield2d(heights: NumericInput, options?: Heightfield2dOptions): C
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/terrain.ts#L219`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/terrain.ts#L219)
+- Source [`functions/src/collision/terrain.ts#L250`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/terrain.ts#L250)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/chrono.ts:80`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/ros2/chrono.ts#L80)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/chrono.ts:80`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/ros2/chrono.ts#L80)
 
 **Usage**
 
@@ -31,7 +31,7 @@ import { ros2CraneState } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function ros2CraneState(time: number, motion: Pick<HydraulicMotion, "stroke" | "speed">): Ros2Message
+function ros2CraneState(time: number, motion: Pick<HydraulicMotion, 'stroke' | 'speed'>): Ros2Message
 ```
 
 ## Examples
@@ -147,6 +147,6 @@ See [`ros2ActuatorState`](ros2ActuatorState.md), [`getHydraulicMotion`](../hydra
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/chrono.ts#L80`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/ros2/chrono.ts#L80)
+- Source [`functions/src/ros2/chrono.ts#L80`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/ros2/chrono.ts#L80)
 
 <!-- END GENERATED -->

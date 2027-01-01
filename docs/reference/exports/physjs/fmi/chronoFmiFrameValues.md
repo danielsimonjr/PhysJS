@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/frames.ts:94`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/fmi/frames.ts#L94)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/fmi/frames.ts:94`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/fmi/frames.ts#L94)
 
 **Usage**
 
@@ -33,7 +33,7 @@ import { chronoFmiFrameValues } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function chronoFmiFrameValues(name: string, frame: (Pick<FmiMovingFrame, "position" | "rotation"> & { readonly linearVelocity?: never; readonly angularVelocity?: never; }) | FmiMovingFrame): Record<string, number>
+function chronoFmiFrameValues(name: string, frame: (Pick<FmiMovingFrame, 'position' | 'rotation'> & { readonly linearVelocity?: never; readonly angularVelocity?: never; }) | FmiMovingFrame): Record<string, number>
 ```
 
 ## Examples
@@ -156,6 +156,6 @@ See [`chronoFmiVector`](chronoFmiVector.md) and [`chronoFmiQuaternion`](chronoFm
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/frames.ts#L94`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/fmi/frames.ts#L94)
+- Source [`functions/src/fmi/frames.ts#L94`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/fmi/frames.ts#L94)
 
 <!-- END GENERATED -->

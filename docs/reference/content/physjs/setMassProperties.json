@@ -10,14 +10,18 @@
     "`options.singular` is `\"pseudoinverse\"` by default: only the axes without a usable moment have no response. With `\"zero\"`, one such axis in 3-D removes the response about all axes.",
     "`options.centerOfMass` is the centre of mass in the authored body frame, in metres. The value of `getPosition` moves to that point, and the authored pose stays. Without this option the centre of mass does not change.",
     "A tensor or a `centerOfMass` that changes the mass frame has the same effect as `massFrame: \"automatic\"`: later changes of mass-bearing colliders move the frame to their centre of mass.",
-    "`getBodyMassProperties` gives the authored tensor, made symmetric, as `rawInertiaTensor`. This is so in 3-D for a full tensor, and for 3 moments when one of them cannot be inverted, such as 0 or `Infinity`. Other input clears an earlier tensor.",
+    "When you supply three principal moments to `setMassProperties`, the existing mass-frame orientation stays. The moments use its axes.",
+    "In 3-D, `rawInertiaTensor` is the optional symmetric tensor in body coordinates, given as rows. An authored full tensor or a moment vector with a zero or infinite moment can supply this property.",
+    "If the mass frame is turned and a moment is `Infinity`, there is no finite matrix in body coordinates. The `rawInertiaTensor` property is absent. With aligned frames, the raw diagonal can include `Infinity`.",
+    "Each call replaces or clears the earlier raw tensor.",
+    "When Box replay applies a recorded mass command, the command clears the earlier `rawInertiaTensor`.",
     "The body wakes, and its stored contact impulses are cleared. The velocities do not change.",
     "The function does not check if the moments are possible for a real body. It checks only that a full tensor is symmetric and positive semidefinite.",
     "A negative or `NaN` mass or moment throws a `RangeError`. So does a mass that is too small to invert, a full tensor that is not finite, not symmetric or not positive semidefinite, an unknown `singular` name, and a body that is not dynamic.",
     "A value of the wrong type or length, or an unknown option, throws a `TypeError`.",
     "A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws `RangeError: body handle <h> is not a live body in this world`."
   ],
-  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, applyAngularImpulse, applyForce, createWorld, getAngularVelocity, getBodyMassProperties, getBodyOriginPose, getLinearVelocity, getMass, getPosition, setDensity, setMassProperties, step } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, applyAngularImpulse, applyForce, createWorld, getAngularVelocity, getBodyMassProperties, getBodyOriginPose, getLinearVelocity, getMass, getPosition, getRotation, setDensity, setMassProperties, step } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
@@ -39,6 +43,13 @@
       "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic' });\nsetMassProperties(world, body, 2, [1, 0, 0, 0, 3, 1, 0, 1, 3]);\nconst { rawInertiaTensor, principalInertia } = getBodyMassProperties(world, body);\nconst moments = principalInertia.toSorted((a, b) => a - b);\nassert.deepEqual(rawInertiaTensor, [[1, 0, 0], [0, 3, 1], [0, 1, 3]]);\nassert.ok([1, 2, 4].every((x, i) => Math.abs(moments[i] - x) < 1e-9));\nconsole.log(rawInertiaTensor, moments.map((x) => x.toFixed(6)));",
       "output": "[[1,0,0],[0,3,1],[0,1,3]] [\"1.000000\",\"2.000000\",\"4.000000\"]",
       "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "An infinite moment in a turned mass frame leaves the frame in place and clears the raw tensor.",
+      "input": "const world = createWorld({ dims: 3 });\nconst inertiaTensor = [1, 0, 0, 0, 3, 1, 0, 1, 3];\nconst body = addBody(world, { type: 'dynamic', mass: 1, inertiaTensor });\nconst before = getRotation(world, body);\nassert.ok(before.slice(1).some((component) => Math.abs(component) > 1e-9));\nassert.ok('rawInertiaTensor' in getBodyMassProperties(world, body));\nsetMassProperties(world, body, 1, [Infinity, 3, 5]);\nconst after = getBodyMassProperties(world, body);\nassert.deepEqual(getRotation(world, body), before);\nassert.deepEqual(after.principalInertia, [Infinity, 3, 5]);\nconst hasRawTensor = 'rawInertiaTensor' in after;\nassert.equal(hasRawTensor, false);\nconsole.log(String(after.principalInertia[0]), hasRawTensor);",
+      "executed": true,
+      "output": "Infinity false"
     },
     {
       "section": "Scope",

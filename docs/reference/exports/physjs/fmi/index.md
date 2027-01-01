@@ -8,11 +8,11 @@
 
 | Export | Kind | Description |
 | --- | --- | --- |
-| [`chronoFmiFrameValues`](chronoFmiFrameValues.md) | function | Pack a ChFrame or ChFrameMoving into scalar inputs for either FMI version. |
-| [`chronoFmiQuaternion`](chronoFmiQuaternion.md) | function | Scalar names for a ChQuaternion port in scalar-first order. |
-| [`chronoFmiVector`](chronoFmiVector.md) | function | Scalar names for a ChVector3d port. |
-| [`exportFmi3ModelExchange`](exportFmi3ModelExchange.md) | function | Export smooth, rigid bodies and reduced mechanisms for a host-owned FMI 3 integrator. The continuous states use principal-frame poses and wo |
-| [`exportFmi3Scenario`](exportFmi3Scenario.md) | function | Compile a rigid, reduced or subsystem (vehicle, hydraulic, soil, fluid, soft-body) scenario to a reusable FMI 3 co-simulation model. Each in |
+| [`chronoFmiFrameValues`](chronoFmiFrameValues.md) | function | `chronoFmiFrameValues(name, frame)` packs a 3-D Chrono `ChFrame` (position and rotation) or `ChFrameMoving` (adding linear and angular veloc |
+| [`chronoFmiQuaternion`](chronoFmiQuaternion.md) | function | `chronoFmiQuaternion(name)` returns the four scalar FMI variable names `['<name>.e0', '<name>.e1', '<name>.e2', '<name>.e3']` for a Chrono ` |
+| [`chronoFmiVector`](chronoFmiVector.md) | function | `chronoFmiVector(name)` returns the three scalar FMI variable names `['<name>.x', '<name>.y', '<name>.z']` for a Chrono `ChVector3d` port. |
+| [`exportFmi3ModelExchange`](exportFmi3ModelExchange.md) | function | `exportFmi3ModelExchange(scenario, options)` compiles smooth, independent rigid bodies and reduced tree mechanisms into a host-owned FMI 3.0 |
+| [`exportFmi3Scenario`](exportFmi3Scenario.md) | function | `exportFmi3Scenario(scenario, options)` compiles a rigid, reduced-multibody, or subsystem (vehicle, controller, hydraulic, hydraulic-rail, s |
 | [`Fmi2Component`](Fmi2Component.md) | interface | Host accessors throw on failed getters. Calls use the FMI 2 C scalar types. |
 | [`Fmi2Description`](Fmi2Description.md) | interface | *Unverified: no doc comment* |
 | [`Fmi2Instance`](Fmi2Instance.md) | interface | *Unverified: no doc comment* |
@@ -39,7 +39,7 @@
 | [`Fmi3Instance`](Fmi3Instance.md) | interface | Synchronous Reference FMUs co-simulation WIT binding. |
 | [`Fmi3IntermediateBinding`](Fmi3IntermediateBinding.md) | interface | Binding contract. Keep the callback synchronous and propagate any error after leaving native code. |
 | [`Fmi3IntermediatePoint`](Fmi3IntermediatePoint.md) | interface | Data supplied by the FMU while it is in Intermediate Update Mode. |
-| [`fmi3IntermediateReferences`](fmi3IntermediateReferences.md) | function | Select the required intermediate variables before instantiating a co-simulation unit. |
+| [`fmi3IntermediateReferences`](fmi3IntermediateReferences.md) | function | `fmi3IntermediateReferences(model, names)` validates and returns the `Uint32Array` of FMI 3 value references for the named intermediate-upda |
 | [`Fmi3IntermediateResponse`](Fmi3IntermediateResponse.md) | interface | *Unverified: no doc comment* |
 | [`Fmi3IntermediateSample`](Fmi3IntermediateSample.md) | interface | *Unverified: no doc comment* |
 | [`Fmi3IntermediateUpdate`](Fmi3IntermediateUpdate.md) | type | *Unverified: no doc comment* |
@@ -63,25 +63,25 @@
 | [`Fmi3Value`](Fmi3Value.md) | type | *Unverified: no doc comment* |
 | [`Fmi3Values`](Fmi3Values.md) | type | *Unverified: no doc comment* |
 | [`Fmi3Variable`](Fmi3Variable.md) | interface | *Unverified: no doc comment* |
-| [`fmiBodyFrame`](fmiBodyFrame.md) | function | Sample a moving marker, accounting for mass offsets and prescribed platform velocities. |
+| [`fmiBodyFrame`](fmiBodyFrame.md) | function | `fmiBodyFrame(world, body, marker?)` samples the world-space moving frame (`position`, `rotation`, `linearVelocity`, `angularVelocity`) of a |
 | [`FmiDerivative`](FmiDerivative.md) | type | The optional fourth argument counts scalar results for native FMI 3 arrays. |
 | [`FmiEventUpdate`](FmiEventUpdate.md) | interface | *Unverified: no doc comment* |
 | [`FmiExchangeSettings`](FmiExchangeSettings.md) | interface | *Unverified: no doc comment* |
 | [`FmiMarker`](FmiMarker.md) | interface | A fixed marker on the authored body axes. Use the world's position and rotation dimensions. |
 | [`FmiMovingFrame`](FmiMovingFrame.md) | interface | Parent-space position, unit quaternion and velocities, always in three dimensions. |
 | [`FmiXmlNode`](FmiXmlNode.md) | interface | Read the element tree supplied by the application's XML parser. |
-| [`parseFmi2Description`](parseFmi2Description.md) | function | Normalize FMI 2 scalar declarations for the shared session and port API. |
-| [`parseFmi3Description`](parseFmi3Description.md) | function | Extract the FMI 3 co-simulation declaration, without loading code or reading files. |
-| [`parseFmi3ModelExchangeDescription`](parseFmi3ModelExchangeDescription.md) | function | Resolve states by value reference in the order of ModelStructure. |
-| [`parseFmi3ScheduledExecutionDescription`](parseFmi3ScheduledExecutionDescription.md) | function | *Unverified: no doc comment* |
-| [`readChronoFmiFrame`](readChronoFmiFrame.md) | function | Read a ChFrame or ChCoordsys. The sign of the reported quaternion is preserved. |
-| [`readChronoFmiMovingFrame`](readChronoFmiMovingFrame.md) | function | Convert the parent-space quaternion derivative to a world angular velocity. |
-| [`startFmi2`](startFmi2.md) | function | *Unverified: no doc comment* |
-| [`startFmi2ModelExchange`](startFmi2ModelExchange.md) | function | Integrate a model exchange component with held scalar inputs and localized events. |
-| [`startFmi3`](startFmi3.md) | function | Run an already instantiated co-simulation unit. The application retains ownership of the instance. |
-| [`startFmi3ModelExchange`](startFmi3ModelExchange.md) | function | *Unverified: no doc comment* |
-| [`startFmi3ScheduledExecution`](startFmi3ScheduledExecution.md) | function | Run one synchronous scheduled-execution FMU, ordering equal-time tasks by ascending priority and XML position. Communication times are absol |
-| [`stepFmi3World`](stepFmi3World.md) | function | Advance FMUs from the initial pose, then integrate their loads over one rigid step. |
-| [`stepFmiWorld`](stepFmiWorld.md) | function | Advance FMUs from the initial pose, then integrate their loads over one rigid step. |
+| [`parseFmi2Description`](parseFmi2Description.md) | function | `parseFmi2Description(root, mode?)` normalizes an FMI 2.0 `fmiModelDescription` XML element tree into a frozen `Fmi2Description` for `startF |
+| [`parseFmi3Description`](parseFmi3Description.md) | function | `parseFmi3Description(root)` parses the FMI 3.0 `CoSimulation` declaration of an `fmiModelDescription` XML element tree into a frozen `Fmi3D |
+| [`parseFmi3ModelExchangeDescription`](parseFmi3ModelExchangeDescription.md) | function | `parseFmi3ModelExchangeDescription(root)` parses the FMI 3.0 `ModelExchange` declaration and `<ModelStructure>` of an `fmiModelDescription`  |
+| [`parseFmi3ScheduledExecutionDescription`](parseFmi3ScheduledExecutionDescription.md) | function | `parseFmi3ScheduledExecutionDescription(root)` parses the FMI 3.0 `ScheduledExecution` declaration of an `fmiModelDescription` XML tree, pro |
+| [`readChronoFmiFrame`](readChronoFmiFrame.md) | function | `readChronoFmiFrame(session, name)` reads the 7 scalar pose variables of a Chrono `ChFrame` or `ChCoordsys` port from `session` and returns  |
+| [`readChronoFmiMovingFrame`](readChronoFmiMovingFrame.md) | function | `readChronoFmiMovingFrame(session, name)` reads the 14 scalar pose and derivative variables of a Chrono `ChFrameMoving` port from `session`  |
+| [`startFmi2`](startFmi2.md) | function | `startFmi2(description, unit, settings?)` wraps an already instantiated FMI 2.0 co-simulation unit in the shared FMI session API for steppin |
+| [`startFmi2ModelExchange`](startFmi2ModelExchange.md) | function | `startFmi2ModelExchange(model, unit, settings)` drives an FMI 2.0 Model Exchange unit with an embedded classical 4th-order Runge-Kutta (RK4) |
+| [`startFmi3`](startFmi3.md) | function | `startFmi3(description, instance, settings?)` runs an already instantiated FMI 3.0 co-simulation unit under the shared FMI session API, reso |
+| [`startFmi3ModelExchange`](startFmi3ModelExchange.md) | function | `startFmi3ModelExchange(model, unit, settings)` drives an FMI 3.0 Model Exchange unit with an embedded 4th-order Runge-Kutta (RK4) integrato |
+| [`startFmi3ScheduledExecution`](startFmi3ScheduledExecution.md) | function | `startFmi3ScheduledExecution(model, unit, settings?)` runs a synchronous FMI 3.0 Scheduled Execution unit over its parsed clock schedule, ac |
+| [`stepFmi3World`](stepFmi3World.md) | function | `stepFmi3World(world, dt, links, advance?)` advances one or more coupled FMI sessions by `dt`, applies their reported forces and torques to  |
+| [`stepFmiWorld`](stepFmiWorld.md) | function | `stepFmiWorld(world, dt, links, advance?)` is the FMI-version-neutral export alias of `stepFmi3World`, advancing coupled FMI 2.0 or FMI 3.0  |
 
 <!-- END GENERATED -->

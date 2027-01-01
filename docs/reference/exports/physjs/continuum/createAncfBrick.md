@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:381`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-shell.ts#L381)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-shell.ts:381`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell.ts#L381)
 
 **Usage**
 
@@ -27,7 +27,7 @@ import { createAncfBrick } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function createAncfBrick(options: Omit<AncfBrickOptions, "family">): AncfBrick
+function createAncfBrick(options: Omit<AncfBrickOptions, 'family'>): AncfBrick
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ function createAncfBrick(options: Omit<AncfBrickOptions, "family">): AncfBrick
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-shell.ts#L381`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-shell.ts#L381)
+- Source [`functions/src/continuum/ancf-shell.ts#L381`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-shell.ts#L381)
 
 <!-- END GENERATED -->

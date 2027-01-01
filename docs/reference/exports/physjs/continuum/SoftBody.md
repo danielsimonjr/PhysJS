@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-body.ts:141`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-body.ts#L141)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-body.ts:141`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-body.ts#L141)
 
 **Usage**
 
@@ -45,7 +45,7 @@ interface SoftBody
 <a id="member-colliders"></a>
 - `readonly colliders: readonly ColliderHandle[]` — *Unverified: no doc comment*
 <a id="member-surfacematerial"></a>
-- `readonly surfaceMaterial?: Pick<ColliderDescriptor, "friction" | "restitution" | "contactSkin" | "sensor" | "collisionGroups" | "solverGroups" | "contactForceThreshold" | "hitSpeedThreshold">` — Boundary defaults for a lattice without particle colliders.
+- `readonly surfaceMaterial?: Pick<ColliderDescriptor, "collisionGroups" | "contactForceThreshold" | "contactSkin" | "friction" | "hitSpeedThreshold" | "restitution" | "sensor" | "solverGroups"> | undefined` — Boundary defaults for a lattice without particle colliders.
 <a id="member-masses"></a>
 - `readonly masses: readonly number[]` — *Unverified: no doc comment*
 <a id="member-rest"></a>
@@ -77,7 +77,7 @@ interface SoftBody
 <a id="member-maxvolumecorrectionspeed"></a>
 - `readonly maxVolumeCorrectionSpeed?: number` — *Unverified: no doc comment*
 <a id="member-elementorder"></a>
-- `readonly elementOrder?: "edges-first" | "colored"` — *Unverified: no doc comment*
+- `readonly elementOrder?: "colored" | "edges-first"` — *Unverified: no doc comment*
 <a id="member-volumefactor"></a>
 - `volumeFactor: number` — Without the separate flag, zero disables the additional global constraint.
 <a id="member-topologyversion"></a>
@@ -92,6 +92,6 @@ interface SoftBody
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-body.ts#L141`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-body.ts#L141)
+- Source [`functions/src/continuum/soft-body.ts#L141`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-body.ts#L141)
 
 <!-- END GENERATED -->

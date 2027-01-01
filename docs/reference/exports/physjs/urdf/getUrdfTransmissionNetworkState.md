@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf-network.ts:412`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/urdf-network.ts#L412)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/urdf-network.ts:412`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/urdf-network.ts#L412)
 
 **Usage**
 
 ```ts
-getUrdfTransmissionNetworkState(robot, network, jointEfforts, options)
+getUrdfTransmissionNetworkState(robot, network, jointEfforts?, options?)
 ```
 
 Read live joint and actuator states across a general URDF transmission network. Without `jointEfforts`, the effort is the reaction of the joint motor in the last step. Effort mode uses no joint motor, so supply `jointEfforts` to report an applied effort.
@@ -39,6 +39,6 @@ function getUrdfTransmissionNetworkState(robot: UrdfRobot, network: Transmission
 - [Public API index](../../../API.md)
 - [URDF category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/urdf-network.ts#L412`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/urdf-network.ts#L412)
+- Source [`functions/src/urdf-network.ts#L412`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/urdf-network.ts#L412)
 
 <!-- END GENERATED -->

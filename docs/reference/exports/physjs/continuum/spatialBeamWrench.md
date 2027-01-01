@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-wrench.ts:343`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/beam-wrench.ts#L343)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/beam-wrench.ts:343`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/beam-wrench.ts#L343)
 
 **Usage**
 
 ```ts
-spatialBeamWrench(s, i, which)
+spatialBeamWrench(s, i, which?)
 ```
 
 Project the target or last accepted load on the current configuration. This query leaves the model unchanged.
@@ -27,7 +27,7 @@ import { spatialBeamWrench } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function spatialBeamWrench(s: Model, i: number, which?: "target" | "accepted"): SpatialWrenchResult
+function spatialBeamWrench(s: Model, i: number, which?: 'target' | 'accepted'): SpatialWrenchResult
 ```
 
 ## See Also
@@ -39,6 +39,6 @@ function spatialBeamWrench(s: Model, i: number, which?: "target" | "accepted"): 
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/beam-wrench.ts#L343`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/beam-wrench.ts#L343)
+- Source [`functions/src/continuum/beam-wrench.ts#L343`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/beam-wrench.ts#L343)
 
 <!-- END GENERATED -->

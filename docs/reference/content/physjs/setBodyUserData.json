@@ -1,0 +1,45 @@
+{
+  "usage": "setBodyUserData(world, body, value)",
+  "definition": "Set or clear the application metadata for a live body.",
+  "details": [
+    "Pass `undefined` to clear the metadata. The setter stores `null` as a value.",
+    "The setter stores the exact object reference. Use `getBodyUserData` to read the current value.",
+    "The function throws a `RangeError` if the handle no longer identifies a live body."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, getBodyUserData, removeBody, setBodyUserData } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Attach an object and read it back.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nconst metadata = { label: 'platform' };\nsetBodyUserData(world, body, metadata);\nconst current = getBodyUserData(world, body);\nassert.equal(current, metadata);\nconsole.log(current.label);",
+      "output": "platform",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Store null as a metadata value.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static', userData: 'active' });\nsetBodyUserData(world, body, null);\nconst current = getBodyUserData(world, body);\nassert.equal(current, null);\nconsole.log(current === null);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Clear metadata and verify that the getter returns undefined.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static', userData: 'active' });\nsetBodyUserData(world, body, undefined);\nconst current = getBodyUserData(world, body);\nassert.equal(current, undefined);\nconsole.log(current === undefined);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A removed body's handle throws a RangeError.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nremoveBody(world, body);\nassert.throws(() => setBodyUserData(world, body, 'inactive'), RangeError);\nconsole.log('stale body rejected');",
+      "output": "stale body rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "addBody",
+    "getBodyUserData",
+    "removeBody"
+  ]
+}

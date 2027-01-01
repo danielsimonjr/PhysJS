@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:230`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle.ts#L230)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:230`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle.ts#L230)
 
 **Usage**
 
@@ -67,19 +67,19 @@ interface VehicleOptions
 <a id="member-mixedterrain"></a>
 - `readonly mixedTerrain?: boolean` — Split tire support between exposed pavement and soil. Requires suspension and tread strips.
 <a id="member-tirecontact"></a>
-- `readonly tireContact?: "ray" | "singlePoint" | "envelope" | "fourPoint"` — TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala terrain sampling. Single-point, four-point and envelope methods use a +Y-up terrain. Default ray.
+- `readonly tireContact?: "envelope" | "fourPoint" | "ray" | "singlePoint"` — TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala terrain sampling. Single-point, four-point and envelope methods use a +Y-up terrain. Default ray.
 <a id="member-treadstrips"></a>
 - `readonly treadStrips?: number` — Equal-width lateral tread elements (1–64). Requires envelope contact and explicit integration.
 <a id="member-tireintegration"></a>
 - `readonly tireIntegration?: "explicit" | "implicit"` — TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala slip and rolling moment. PAC02 and Chrono Fiala use entering speeds. Other tread models default to implicit.
 <a id="member-spindletorque"></a>
-- `readonly spindleTorque?: "effectiveRadius" | "contactMoment"` — Wheel torque from the effective radius (default) or the projected hub moment of a single disc with explicit tire integration.
+- `readonly spindleTorque?: "contactMoment" | "effectiveRadius"` — Wheel torque from the effective radius (default) or the projected hub moment of a single disc with explicit tire integration.
 <a id="member-suspension"></a>
 - `readonly suspension?: VehicleSuspensionOptions` — Optional physical wheel carriers. Without these, suspension is massless.
 <a id="member-camber"></a>
 - `readonly camber?: readonly number[]` — Per-wheel spindle tilt in radians, positive toward local +Y. Requires TMeasy, TMsimple, PAC89, PAC02 or Chrono Fiala width.
 <a id="member-frictionrule"></a>
-- `readonly frictionRule?: "geometricMean" | "average" | "min" | "multiply" | "max"` — Optional tire/road friction mixing for the inertial model.
+- `readonly frictionRule?: "average" | "geometricMean" | "max" | "min" | "multiply"` — Optional tire/road friction mixing for the inertial model.
 <a id="member-wheelinertia"></a>
 - `readonly wheelInertia?: number` — Inertia of each wheel (kg m²), required with tire.
 <a id="member-drivetraininertia"></a>
@@ -118,6 +118,6 @@ interface VehicleOptions
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle.ts#L230`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle.ts#L230)
+- Source [`functions/src/vehicle.ts#L230`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle.ts#L230)
 
 <!-- END GENERATED -->

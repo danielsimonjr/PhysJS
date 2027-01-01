@@ -30,8 +30,8 @@ jobs:
           node-version: 22.x
       - run: bun install --frozen-lockfile
       - run: bun run docs:site
-      - name: Render the API reference
-        run: node tools/api-docs/render.mjs --out=site/reference
+      - name: Build the API reference
+        run: bun run docs:api --source-ref="$GITHUB_SHA"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site

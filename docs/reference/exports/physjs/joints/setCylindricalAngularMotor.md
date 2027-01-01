@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/joints.ts:767`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/joints/joints.ts#L767)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/joints/joints.ts:889`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/joints/joints.ts#L889)
 
 **Usage**
 
 ```ts
-setCylindricalAngularMotor(world, handle, speed, maxTorque)
+setCylindricalAngularMotor(world, handle, speed?, maxTorque?)
 ```
 
 Update the rotary velocity motor on a `cylindrical` joint, or omit both arguments to disengage.
@@ -39,6 +39,6 @@ function setCylindricalAngularMotor(world: World, handle: JointHandle, speed?: n
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/joints.ts#L767`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/joints/joints.ts#L767)
+- Source [`functions/src/joints/joints.ts#L889`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/joints/joints.ts#L889)
 
 <!-- END GENERATED -->

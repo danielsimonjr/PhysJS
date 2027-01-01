@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulic-fluid.ts:293`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-fluid.ts#L293)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulic-fluid.ts:293`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/hydraulic-fluid.ts#L293)
 
 **Usage**
 
 ```ts
-stepHydraulicThermal(state, options, heatPower, dt, viscosityUsed)
+stepHydraulicThermal(state, options, heatPower, dt, viscosityUsed?)
 ```
 
 Backward Euler update of lumped circuit oil temperature with exact discrete first-law conservation.
@@ -39,6 +39,6 @@ function stepHydraulicThermal(state: HydraulicThermalState, options: HydraulicTh
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-fluid.ts#L293`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-fluid.ts#L293)
+- Source [`functions/src/hydraulic-fluid.ts#L293`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/hydraulic-fluid.ts#L293)
 
 <!-- END GENERATED -->

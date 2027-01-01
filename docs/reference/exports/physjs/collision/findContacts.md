@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/contacts.ts:112`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/contacts.ts#L112)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/contacts.ts:112`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/contacts.ts#L112)
 
 **Usage**
 
 ```ts
-findContacts(world, options)
+findContacts(world, options?)
 ```
 
 Every contact in the world, one manifold per touching collider pair, sorted by collider handles.
@@ -42,6 +42,6 @@ function findContacts(world: World, options?: ContactOptions): ContactManifold[]
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/contacts.ts#L112`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/contacts.ts#L112)
+- Source [`functions/src/collision/contacts.ts#L112`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/contacts.ts#L112)
 
 <!-- END GENERATED -->

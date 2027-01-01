@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/collision/decompose-vhacd.ts:28`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/decompose-vhacd.ts#L28)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/collision/decompose-vhacd.ts:28`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/decompose-vhacd.ts#L28)
 
 **Usage**
 
@@ -43,6 +43,6 @@ type VhacdFillMode = 'flood' | 'surface' | 'raycast';
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/decompose-vhacd.ts#L28`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/decompose-vhacd.ts#L28)
+- Source [`functions/src/collision/decompose-vhacd.ts#L28`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/decompose-vhacd.ts#L28)
 
 <!-- END GENERATED -->

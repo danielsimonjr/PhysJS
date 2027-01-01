@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-rail.ts:45`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-rail.ts#L45)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-rail.ts:45`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/hydraulic-rail.ts#L45)
 
 **Usage**
 
@@ -37,7 +37,7 @@ interface HydraulicRailOptions
 <a id="member-tank"></a>
 - `readonly tank?: number` — *Unverified: no doc comment*
 <a id="member-spoolintegration"></a>
-- `readonly spoolIntegration?: "average" | "implicit" | "exact"` — Implicit (default) or exact endpoint lag. 'average' integrates the valve area over the interval using exact first-order spool motion.
+- `readonly spoolIntegration?: "average" | "exact" | "implicit"` — Implicit (default) or exact endpoint lag. 'average' integrates the valve area over the interval using exact first-order spool motion.
 <a id="member-volume"></a>
 - `readonly volume: number` — Oil volume in m³ at the reference state.
 <a id="member-bulk"></a>
@@ -70,6 +70,6 @@ interface HydraulicRailOptions
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-rail.ts#L45`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-rail.ts#L45)
+- Source [`functions/src/hydraulic-rail.ts#L45`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/hydraulic-rail.ts#L45)
 
 <!-- END GENERATED -->

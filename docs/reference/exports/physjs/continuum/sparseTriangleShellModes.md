@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-shell.ts:726`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/triangle-shell.ts#L726)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/triangle-shell.ts:726`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/triangle-shell.ts#L726)
 
 **Usage**
 
 ```ts
-sparseTriangleShellModes(s, count, options)
+sparseTriangleShellModes(s, count, options?)
 ```
 
 Lowest modes of the symmetric sparse shell tangent.
@@ -39,6 +39,6 @@ function sparseTriangleShellModes(s: SparseTriangleShell, count: number, options
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/triangle-shell.ts#L726`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/triangle-shell.ts#L726)
+- Source [`functions/src/continuum/triangle-shell.ts#L726`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/triangle-shell.ts#L726)
 
 <!-- END GENERATED -->

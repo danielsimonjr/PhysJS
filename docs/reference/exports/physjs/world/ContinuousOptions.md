@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/continuous.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/continuous.ts#L62)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/continuous.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/continuous.ts#L62)
 
 **Usage**
 
@@ -51,11 +51,11 @@ interface ContinuousOptions
 <a id="member-sweepsensors"></a>
 - `readonly sweepSensors?: boolean` — Sweep thin sensors against moving bodies so fast pass-through crossings emit events. Defaults to false.
 <a id="member-sensorcrossingmode"></a>
-- `readonly sensorCrossingMode?: "immediate" | "frame-end"` — Event timing for transient pass-through sensor crossings when `sweepSensors` is true: - `'immediate'` (default): emits `sensorBegin` followed by `sensorEnd` in the same step when exited. - `'frame-end'`: Box2D/Box3D semantics — latches transient crossings as active at frame end so `sensorBegin` fires on frame N and `sensorEnd` fires on frame N+1.
+- `readonly sensorCrossingMode?: "frame-end" | "immediate"` — Event timing for transient pass-through sensor crossings when `sweepSensors` is true: - `'immediate'` (default): emits `sensorBegin` followed by `sensorEnd` in the same step when exited. - `'frame-end'`: Box2D/Box3D semantics — latches transient crossings as active at frame end so `sensorBegin` fires on frame N and `sensorEnd` fires on frame N+1.
 <a id="member-safetyfactors"></a>
 - `readonly safetyFactors?: ReadonlyMap<BodyHandle, number>` — Optional per-body safety factor overrides for `mode: 'deferred'` (default 0.5).
 <a id="member-filtercontactpair"></a>
-- `readonly filterContactPair?: FilterPair<0 | 1>` — For subscribed solids, return null to drop a pair, EMPTY for events only, or COMPUTE_IMPULSE to use the normal solver rules.
+- `readonly filterContactPair?: FilterPair<0 | 1 | null>` — For subscribed solids, return null to drop a pair, EMPTY for events only, or COMPUTE_IMPULSE to use the normal solver rules.
 <a id="member-filterintersectionpair"></a>
 - `readonly filterIntersectionPair?: FilterPair<boolean>` — For subscribed pairs involving sensors, return false to skip overlap detection.
 
@@ -68,6 +68,6 @@ interface ContinuousOptions
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/continuous.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/continuous.ts#L62)
+- Source [`functions/src/world/continuous.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/continuous.ts#L62)
 
 <!-- END GENERATED -->

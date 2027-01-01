@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tensor.ts:84`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tensor.ts#L84)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tensor.ts:84`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/tensor.ts#L84)
 
 **Usage**
 
@@ -178,6 +178,6 @@ See [`uptMechanics`](uptMechanics.md) for translational UPT observations, [`phys
 - [Public API index](../../../API.md)
 - [Tensors category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tensor.ts#L84`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tensor.ts#L84)
+- Source [`functions/src/tensor.ts#L84`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/tensor.ts#L84)
 
 <!-- END GENERATED -->

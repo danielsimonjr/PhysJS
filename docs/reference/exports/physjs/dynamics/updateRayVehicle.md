@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/ray-vehicle.ts:235`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/ray-vehicle.ts#L235)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/ray-vehicle.ts:235`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/ray-vehicle.ts#L235)
 
 **Usage**
 
@@ -37,7 +37,7 @@ import { updateRayVehicle } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function updateRayVehicle(world: World, car: RayVehicle, dt: number, filter?: Omit<QueryFilter, "excludeBody">): RayVehicleContact[]
+function updateRayVehicle(world: World, car: RayVehicle, dt: number, filter?: Omit<QueryFilter, 'excludeBody'>): RayVehicleContact[]
 ```
 
 ## Examples
@@ -203,6 +203,6 @@ See [`createRayVehicle`](createRayVehicle.md), [`setRayVehicleWheel`](setRayVehi
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/ray-vehicle.ts#L235`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/ray-vehicle.ts#L235)
+- Source [`functions/src/dynamics/ray-vehicle.ts#L235`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/ray-vehicle.ts#L235)
 
 <!-- END GENERATED -->

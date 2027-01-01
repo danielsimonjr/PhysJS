@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/world.ts:18`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/world.ts#L18)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/world.ts:18`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/world.ts#L18)
 
 **Usage**
 
@@ -37,9 +37,9 @@ interface WorldOptions
 <a id="member-gravity"></a>
 - `gravity?: NumericInput` — Gravity, m/s^2 (`[gx, gy]` in 2-D). Defaults to MathTS standard gravity along -up.
 <a id="member-integrator"></a>
-- `integrator?: "semi-implicit-euler" | "angular-momentum" | "gyroscopic-euler"` — Integrator name. Defaults to `WORLD_DEFAULTS.integrator`.
+- `integrator?: "angular-momentum" | "gyroscopic-euler" | "semi-implicit-euler"` — Integrator name. Defaults to `WORLD_DEFAULTS.integrator`.
 <a id="member-solver"></a>
-- `solver?: Partial<NonNullable<SolverDefaults & { readonly contactStiffness?: number; readonly contactDamping?: number; readonly recycleContacts?: boolean; readonly cacheContactSimplices?: boolean; readonly contactRecycleDistance?: number; readonly broadphase?: "sweep" | "tree"; readonly frictionModel?: "coulomb" | "compression" | "cone"; readonly contactForceModel?: "hertz" | "hooke" | "flores"; readonly tangentialDisplacementModel?: "none" | "oneStep" | "multiStep"; readonly adhesionModel?: "constant" | "dmt"; readonly characteristicImpactVelocity?: number; readonly characteristicRadius?: number; readonly maxLinearSpeed?: number; readonly hitSpeedThreshold?: number; readonly warmStart: boolean; readonly sleeping: boolean; }>>` — Overrides for this world's contact solver, joints and sleeping.
+- `solver?: Partial<SolverDefaults & { readonly contactStiffness?: number; readonly contactDamping?: number; readonly recycleContacts?: boolean; readonly cacheContactSimplices?: boolean; readonly contactRecycleDistance?: number; readonly broadphase?: 'sweep' | 'tree'; readonly frictionModel?: 'coulomb' | 'compression' | 'cone'; readonly contactForceModel?: 'hertz' | 'hooke' | 'flores'; readonly tangentialDisplacementModel?: 'none' | 'oneStep' | 'multiStep'; readonly adhesionModel?: 'constant' | 'dmt'; readonly characteristicImpactVelocity?: number; readonly characteristicRadius?: number; readonly maxLinearSpeed?: number; readonly hitSpeedThreshold?: number; readonly warmStart: boolean; readonly sleeping: boolean; }>` — Overrides for this world's contact solver, joints and sleeping.
 <a id="member-initialbodycapacity"></a>
 - `initialBodyCapacity?: number` — Bodies the store holds before it first grows. A positive integer.
 
@@ -52,6 +52,6 @@ interface WorldOptions
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/world.ts#L18`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/world.ts#L18)
+- Source [`core/src/types/world.ts#L18`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/world.ts#L18)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/parallel.ts:26`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/parallel.ts#L26)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/parallel.ts:26`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/parallel.ts#L26)
 
 **Usage**
 
@@ -260,6 +260,6 @@ See [`createParallelStepper`](createParallelStepper.md) for the scheduler that s
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/parallel.ts#L26`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/parallel.ts#L26)
+- Source [`functions/src/world/parallel.ts#L26`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/parallel.ts#L26)
 
 <!-- END GENERATED -->

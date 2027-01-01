@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulic-hose.ts:50`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/hydraulic-hose.ts#L50)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulic-hose.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/hydraulic-hose.ts#L62)
 
 **Usage**
 
@@ -141,6 +141,6 @@ See [`stepHydraulicNetwork`](stepHydraulicNetwork.md) and [`stepHydraulicWorld`]
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-hose.ts#L50`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/hydraulic-hose.ts#L50)
+- Source [`functions/src/hydraulic-hose.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/hydraulic-hose.ts#L62)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-body.ts:65`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-body.ts#L65)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/soft-body.ts:65`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-body.ts#L65)
 
 **Usage**
 
@@ -65,9 +65,9 @@ interface SoftBodyOptions
 <a id="member-maxvolumecorrectionspeed"></a>
 - `readonly maxVolumeCorrectionSpeed?: number` — Limit speeds induced by the global position error alone (m/s).
 <a id="member-elementorder"></a>
-- `readonly elementOrder?: "edges-first" | "colored"` — Set to colored to schedule cells, folds and edges together. Default edges-first.
+- `readonly elementOrder?: "colored" | "edges-first"` — Set to colored to schedule cells, folds and edges together. Default edges-first.
 <a id="member-collider"></a>
-- `readonly collider?: Pick<ColliderDescriptor, "friction" | "restitution" | "contactSkin" | "sensor" | "collisionGroups" | "solverGroups" | "contactForceThreshold" | "hitSpeedThreshold">` — *Unverified: no doc comment*
+- `readonly collider?: Pick<ColliderDescriptor, "collisionGroups" | "contactForceThreshold" | "contactSkin" | "friction" | "hitSpeedThreshold" | "restitution" | "sensor" | "solverGroups">` — *Unverified: no doc comment*
 <a id="member-positions"></a>
 - `readonly positions: readonly NumericInput[]` — Particle positions in world coordinates.
 <a id="member-edges"></a>
@@ -94,6 +94,6 @@ interface SoftBodyOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/soft-body.ts#L65`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/soft-body.ts#L65)
+- Source [`functions/src/continuum/soft-body.ts#L65`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/soft-body.ts#L65)
 
 <!-- END GENERATED -->

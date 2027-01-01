@@ -8,27 +8,27 @@
 
 | Export | Kind | Description |
 | --- | --- | --- |
-| [`applyShellTire`](applyShellTire.md) | function | Advance the carcass and queue its reactions before one world step of the same duration. |
+| [`applyShellTire`](applyShellTire.md) | function | `applyShellTire(world, tire, dt, input?)` advances a `ShellTire` carcass by one step `dt`, queues the carcass reaction force/torque onto a d |
 | [`ChronoFialaModel`](ChronoFialaModel.md) | interface | Steady-state ChFialaTire convention. Keep separate from the regularized 'fiala' law, which has a grip disk and dimensionless rolling resista |
-| [`chronoFialaNormalForce`](chronoFialaNormalForce.md) | function | Static vertical reaction in N. A carrier adds its tire damper separately. |
-| [`createShellTire`](createShellTire.md) | function | Build a tire initially moving with its rim. The body supplies the bearing and drive. |
-| [`estimateTMsimpleTire`](estimateTMsimpleTire.md) | function | Static estimate. Use radius and tire on the vehicle, and tireDamping (N s/m) on its physical suspension if present. |
-| [`evaluateTire`](evaluateTire.md) | function | Evaluate one prescribed wheel state, using an initially relaxed tread. Transient PAC02 requires stepPac02Tire with both histories and a time |
-| [`getShellTireState`](getShellTireState.md) | function | Detached numeric checkpoint. Save the world separately or use snapshotScenario. |
-| [`loadFialaTireJson`](loadFialaTireJson.md) | function | Import a Chrono Vehicle FialaTire JSON file in SI units. Mass (kg) and principal inertia (kg m²) are tire-only, excluding the rim and carrie |
-| [`loadPac02Tir`](loadPac02Tir.md) | function | Import a PAC2002 / MF_05 property file from text. Inspect ignored for unused section keys. Radius is metres and tireDamping N s/m. |
+| [`chronoFialaNormalForce`](chronoFialaNormalForce.md) | function | `chronoFialaNormalForce(model, radius, deflection)` evaluates the static vertical reaction (N) of a `ChronoFialaModel` at radial compression |
+| [`createShellTire`](createShellTire.md) | function | `createShellTire(world, rim, options)` builds a pressurized Reissner toroidal flexible shell tire (`ShellTire`) mounted on a 3-D `rim` body  |
+| [`estimateTMsimpleTire`](estimateTMsimpleTire.md) | function | `estimateTMsimpleTire(options)` synthesizes a validated `TMsimpleModel`, unloaded wheel `radius` (m), and vertical `tireDamping` (N s/m) fro |
+| [`evaluateTire`](evaluateTire.md) | function | `evaluateTire(tire, input)` evaluates steady-state contact-patch tire forces and moments (`TireForces`) for a single prescribed wheel operat |
+| [`getShellTireState`](getShellTireState.md) | function | `getShellTireState(tire)` returns a validated detached numeric checkpoint `{ time, positions, rotations, velocities }` of a `ShellTire`'s no |
+| [`loadFialaTireJson`](loadFialaTireJson.md) | function | `loadFialaTireJson(source)` parses a Chrono Vehicle `FialaTire` JSON string (stripping C/C++ `//` and `/* */` comments) into SI `{ radius, t |
+| [`loadPac02Tir`](loadPac02Tir.md) | function | `loadPac02Tir(source, options?)` parses a PAC2002 / MF_05 `.tir` property file string into SI `{ radius, tire, tireDamping, ignored }`, conv |
 | [`Pac02Coefficient`](Pac02Coefficient.md) | type | *Unverified: no doc comment* |
 | [`Pac02Model`](Pac02Model.md) | interface | *Unverified: no doc comment* |
-| [`pac02NormalForce`](pac02NormalForce.md) | function | Static PAC02 vertical force, including an optional bottoming curve. |
-| [`pac02RelaxationLengths`](pac02RelaxationLengths.md) | function | Native PAC02 length fits in metres. The supplied axle tilt is clipped to the fit limit in radians. Both lengths are zero off the ground. |
+| [`pac02NormalForce`](pac02NormalForce.md) | function | `pac02NormalForce(model, radius, deflection)` evaluates the static vertical force (N) of a `Pac02Model` at radial deflection `deflection` (m |
+| [`pac02RelaxationLengths`](pac02RelaxationLengths.md) | function | `pac02RelaxationLengths(tire, radius, normalLoad, camber?)` evaluates the native PAC2002 longitudinal and lateral relaxation length fits `{  |
 | [`Pac02TirOptions`](Pac02TirOptions.md) | interface | *Unverified: no doc comment* |
 | [`Pac89Model`](Pac89Model.md) | interface | PAC89 uses kN, percent longitudinal slip and degrees inside its coefficient tables. Public tire inputs and results remain SI. |
-| [`pac89NormalForce`](pac89NormalForce.md) | function | Evaluate the static PAC89 vertical force at a given deflection in metres. |
-| [`sampleTireEnvelope`](sampleTireEnvelope.md) | function | Sample a 3D wheel's terrain envelope without applying forces or waking bodies. Sensors are always ignored. Optionally exclude the chassis an |
-| [`sampleTireFourPoint`](sampleTireFourPoint.md) | function | Query the four-point disc model at a prescribed pose. Sensors and disabled geometry are excluded. No forces or wake-ups are applied. |
-| [`sampleTireSinglePoint`](sampleTireSinglePoint.md) | function | Resolve a single-point disc contact at a prescribed pose, without applying loads. Sensors and disabled colliders are excluded from both terr |
-| [`sampleTireTread`](sampleTireTread.md) | function | Sample all strips at a prescribed hub pose. The positive spin axis defines lateral offsets on both sides of the vehicle, including at nonzer |
-| [`setShellTireState`](setShellTireState.md) | function | Restore all nodal positions, orientations and velocities atomically. |
+| [`pac89NormalForce`](pac89NormalForce.md) | function | `pac89NormalForce(model, radius, deflection)` evaluates the static vertical force (N) of a `Pac89Model` at radial deflection `deflection` (m |
+| [`sampleTireEnvelope`](sampleTireEnvelope.md) | function | `sampleTireEnvelope(world, options, filter?)` samples the vertical terrain profile under a 3-D wheel disc and returns an equivalent circular |
+| [`sampleTireFourPoint`](sampleTireFourPoint.md) | function | `sampleTireFourPoint(world, options, filter?)` queries the four-point disc terrain contact model (`forward`, `backward`, `positiveAxle`, `ne |
+| [`sampleTireSinglePoint`](sampleTireSinglePoint.md) | function | `sampleTireSinglePoint(world, options, filter?)` queries single-point disc contact against a 3-D `+Y`-up world at a prescribed hub pose `{ c |
+| [`sampleTireTread`](sampleTireTread.md) | function | `sampleTireTread(world, options, filter?)` samples `strips` equal-width parallel circular tire envelopes distributed across `width` along th |
+| [`setShellTireState`](setShellTireState.md) | function | `setShellTireState(tire, state)` validates and atomically replaces all nodal `positions`, `rotations`, `velocities`, and `time` of a `ShellT |
 | [`ShellSpindle`](ShellSpindle.md) | interface | One dynamic spindle and its shell. Positive torque acts about the rim's local +X. |
 | [`ShellSpindleOptions`](ShellSpindleOptions.md) | interface | End-pose coupling controls. The shell and rigid solver keep their own tolerances. |
 | [`ShellTire`](ShellTire.md) | interface | *Unverified: no doc comment* |
@@ -36,11 +36,11 @@
 | [`ShellTireInput`](ShellTireInput.md) | interface | *Unverified: no doc comment* |
 | [`ShellTireOptions`](ShellTireOptions.md) | interface | Isotropic toroidal shell in the rim frame. Local +X is the axle. |
 | [`ShellTireState`](ShellTireState.md) | interface | World positions (xyz), material rotations (wxyz) and speeds (xyz, angular xyz), in node order. |
-| [`stepPac02Tire`](stepPac02Tire.md) | function | One PAC02 exchange with longitudinal and lateral road-frame displacement memory in metres. For a transient tire, pass [0,0] as the fifth arg |
-| [`stepPac89Tire`](stepPac89Tire.md) | function | One PAC89 step. Carry next as longitudinal and lateral road-frame displacements in metres, including during reverse and standstill. |
-| [`stepShellTires`](stepShellTires.md) | function | Advance all mounted shells and the rigid world by one coupled interval. Tread loads use the entering geometry and velocities. The end pose o |
-| [`stepTMeasyTire`](stepTMeasyTire.md) | function | Prescribed TMeasy wheel. Carry next into the next call as longitudinal and lateral tread displacement, in metres. The input is never modifie |
-| [`stepTMsimpleTire`](stepTMsimpleTire.md) | function | One TMsimple tire update. Feed next back as the two tread displacements in metres. |
+| [`stepPac02Tire`](stepPac02Tire.md) | function | `stepPac02Tire(tire, input, bristles, dt, previousSlip?)` advances a prescribed PAC2002 (`Pac02Model`) tire by one timestep `dt`, updating i |
+| [`stepPac89Tire`](stepPac89Tire.md) | function | `stepPac89Tire(tire, input, bristles, dt)` advances a prescribed Pacejka 1989 (`Pac89Model`) tire by one timestep `dt`, updating its 2-compo |
+| [`stepShellTires`](stepShellTires.md) | function | `stepShellTires(world, dt, batch, options?)` advances one or more dynamic `ShellSpindle` entries and the rigid `world` together over one cou |
+| [`stepTMeasyTire`](stepTMeasyTire.md) | function | `stepTMeasyTire(tire, input, bristles, dt)` advances a prescribed `TMeasyModel` wheel by one timestep `dt`, updating its two-component elast |
+| [`stepTMsimpleTire`](stepTMsimpleTire.md) | function | `stepTMsimpleTire(tire, input, bristles, dt)` advances a prescribed `TMsimpleModel` wheel by one timestep `dt`, updating its 2-component tre |
 | [`TireEnvelopeContact`](TireEnvelopeContact.md) | interface | *Unverified: no doc comment* |
 | [`TireEnvelopeOptions`](TireEnvelopeOptions.md) | interface | Prescribed disc in a world with +Y up. |
 | [`TireForces`](TireForces.md) | interface | Forces returned by the tire model. |
@@ -54,10 +54,10 @@
 | [`TireTreadSample`](TireTreadSample.md) | interface | One geometrically loaded strip. Other strips are absent from the result. |
 | [`TMeasyCurve`](TMeasyCurve.md) | interface | *Unverified: no doc comment* |
 | [`TMeasyModel`](TMeasyModel.md) | interface | TMeasy uses specified slip locations for peak and full sliding. |
-| [`tmeasyNormalForce`](tmeasyNormalForce.md) | function | Evaluate the TMeasy static vertical law in N, without suspension or damping. |
+| [`tmeasyNormalForce`](tmeasyNormalForce.md) | function | `tmeasyNormalForce(model, radius, deflection)` evaluates the static vertical load law (N) of a `TMeasyModel` at radial compression `deflecti |
 | [`TMsimpleCurve`](TMsimpleCurve.md) | interface | Each pair is measured at nominal load and twice nominal load, respectively. |
 | [`TMsimpleEstimateOptions`](TMsimpleEstimateOptions.md) | interface | Estimate a TMsimple tire from its rated load and section dimensions. |
 | [`TMsimpleModel`](TMsimpleModel.md) | interface | TMsimple derives the peak location from the initial slope and sliding limit. |
-| [`tmsimpleNormalForce`](tmsimpleNormalForce.md) | function | Evaluate the TMsimple static vertical law in N at a given deflection in m. |
+| [`tmsimpleNormalForce`](tmsimpleNormalForce.md) | function | `tmsimpleNormalForce(model, radius, deflection)` evaluates the static vertical load law (N) of a `TMsimpleModel` at radial deflection `defle |
 
 <!-- END GENERATED -->

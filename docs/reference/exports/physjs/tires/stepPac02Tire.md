@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tires.ts:307`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/tires.ts#L307)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tires.ts:307`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/tires.ts#L307)
 
 **Usage**
 
@@ -31,7 +31,7 @@ import { stepPac02Tire } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function stepPac02Tire(tire: Pac02Model, input: TireInput, bristles: readonly number[], dt: number, previousSlip?: readonly number[]): { nextSlip: readonly [number, number]; rollingTorque: number; next: Pair; slipRatio: number; slipAngle: number; longitudinalForce: number; lateralForce: number; aligningMoment: number; utilization: number; effectiveRadius?: number; deflection?: number; camber?: number; overturningMoment?: number; longitudinalSaturation?: number; lateralSaturation?: number; longitudinalRelaxationLength?: number; lateralRelaxationLength?: number; relaxedSlipRatio?: number; relaxedSlipAngle?: number; }
+function stepPac02Tire(tire: Pac02Model, input: TireInput, bristles: readonly number[], dt: number, previousSlip?: readonly number[]): { slipRatio: number; slipAngle: number; longitudinalForce: number; lateralForce: number; aligningMoment: number; utilization: number; effectiveRadius?: number; deflection?: number; camber?: number; overturningMoment?: number; longitudinalSaturation?: number; lateralSaturation?: number; longitudinalRelaxationLength?: number; lateralRelaxationLength?: number; relaxedSlipRatio?: number; relaxedSlipAngle?: number; nextSlip?: readonly [number, number]; rollingTorque: number; next: Pair; }
 ```
 
 ## Examples
@@ -189,6 +189,6 @@ See [`loadPac02Tir`](loadPac02Tir.md) to import `.tir` files, [`pac02NormalForce
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tires.ts#L307`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/tires.ts#L307)
+- Source [`functions/src/tires.ts#L307`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/tires.ts#L307)
 
 <!-- END GENERATED -->

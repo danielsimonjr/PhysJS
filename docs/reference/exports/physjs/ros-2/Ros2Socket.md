@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/ros2/bridge.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/ros2/bridge.ts#L10)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/ros2/bridge.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/ros2/bridge.ts#L10)
 
 **Usage**
 
@@ -43,9 +43,11 @@ interface Ros2Socket
 <a id="member-send"></a>
 - `send(data: string | Uint8Array<ArrayBuffer>): void` — *Unverified: no doc comment*
 <a id="member-addeventlistener"></a>
-- `addEventListener(name: "message", listener: (event: { data: unknown; }) => void): void` — *Unverified: no doc comment*
+- `addEventListener(name: 'message', listener: (event: { data: unknown; }) => void): void` — *Unverified: no doc comment*
+- `addEventListener(name: 'close' | 'error', listener: () => void): void` — *Overload*
 <a id="member-removeeventlistener"></a>
-- `removeEventListener(name: "message", listener: (event: { data: unknown; }) => void): void` — *Unverified: no doc comment*
+- `removeEventListener(name: 'message', listener: (event: { data: unknown; }) => void): void` — *Unverified: no doc comment*
+- `removeEventListener(name: 'close' | 'error', listener: () => void): void` — *Overload*
 
 ## See Also
 
@@ -56,6 +58,6 @@ interface Ros2Socket
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/bridge.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/ros2/bridge.ts#L10)
+- Source [`functions/src/ros2/bridge.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/ros2/bridge.ts#L10)
 
 <!-- END GENERATED -->

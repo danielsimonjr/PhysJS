@@ -4,7 +4,7 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-141 public exports in category **Collision**.
+142 public exports in category **Collision**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
@@ -72,8 +72,8 @@
 | [`MotionTangents`](MotionTangents.md) | interface | Derivatives at the start and end with respect to the normalized sweep fraction. Omitted channels follow the constant-rate path. |
 | [`MotionTrajectory`](MotionTrajectory.md) | interface | Add a prescribed offset to either or both constant-rate channels. |
 | [`MotionWaypoint`](MotionWaypoint.md) | interface | A knot of a piecewise linear pivot or rotation-vector offset. Fraction zero is implicit with zero offset. Include the endpoint at one. |
-| [`MoverCastOptions`](MoverCastOptions.md) | interface | Options for {@link castMover}. |
-| [`MoverCastResult`](MoverCastResult.md) | interface | Result of {@link castMover}. On a miss, `fraction` equals `maxFraction` and `hit` is omitted. |
+| [`MoverCastOptions`](MoverCastOptions.md) | interface | Options for castMover. |
+| [`MoverCastResult`](MoverCastResult.md) | interface | Result of castMover. On a miss, `fraction` equals `maxFraction` and `hit` is omitted. |
 | [`MoverOptions`](MoverOptions.md) | interface | Initial orientation and query settings for a moving shape. |
 | [`MoverPlane`](MoverPlane.md) | interface | Collision plane with the body and collider that constrain motion. |
 | [`overlap`](overlap.md) | function | Colliders that overlap or touch `shape` placed at `position` with `rotation` (a `[w, x, y, z]` quaternion, normalized), in handle order. |
@@ -86,6 +86,7 @@
 | [`PointProjection`](PointProjection.md) | interface | Closest point returned by a projection. |
 | [`pointQuery`](pointQuery.md) | function | `pointQuery(world, point, filter?)` returns the handles of the enabled colliders whose solid contains `point` (boundary included), in ascend |
 | [`PolygonDecompositionOptions`](PolygonDecompositionOptions.md) | interface | Controls for splitting a polygon into convex pieces. |
+| [`polyline3d`](polyline3d.md) | function | Build zero-thickness 3-D segment collider descriptors from points in body coordinates. |
 | [`ProjectionOptions`](ProjectionOptions.md) | interface | Point projection filter and treatment of interior points. |
 | [`projectPoint`](projectPoint.md) | function | `projectPoint(world, point, filter?)` returns the closest point on the nearest scene collider, measured on the closed solid by default, with |
 | [`projectPointAndGetFeature`](projectPointAndGetFeature.md) | function | `projectPointAndGetFeature(world, point, filter?)` returns the closest point on the boundary of the colliders in `world`, for a query point  |

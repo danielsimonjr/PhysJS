@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/controller.ts:636`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/controller.ts#L636)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/controller.ts:636`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/controller.ts#L636)
 
 **Usage**
 
@@ -62,12 +62,6 @@ interface CharacterPushOptions
 - `readonly snapToGround?: number` — Maximum downward search distance after moving.
 <a id="member-up"></a>
 - `readonly up?: NumericInput` — *Unverified: no doc comment*
-<a id="member-rotation"></a>
-- `readonly rotation?: NumericInput` — *Unverified: no doc comment*
-<a id="member-groups"></a>
-- `readonly groups?: InteractionGroups` — *Unverified: no doc comment*
-<a id="member-skipinitial"></a>
-- `readonly skipInitial?: boolean` — Skip time-zero hits, including touches and penetrations.
 <a id="member-flags"></a>
 - `readonly flags?: number` — Bitwise OR of QueryFilterFlags, applied alongside the other restrictions.
 <a id="member-excludebody"></a>
@@ -76,10 +70,14 @@ interface CharacterPushOptions
 - `readonly excludeCollider?: ColliderHandle` — *Unverified: no doc comment*
 <a id="member-excludesensors"></a>
 - `readonly excludeSensors?: boolean` — *Unverified: no doc comment*
+<a id="member-groups"></a>
+- `readonly groups?: InteractionGroups` — *Unverified: no doc comment*
 <a id="member-types"></a>
-- `readonly types?: readonly ("static" | "dynamic" | "kinematic-position" | "kinematic-velocity")[]` — *Unverified: no doc comment*
+- `readonly types?: readonly ("dynamic" | "kinematic-position" | "kinematic-velocity" | "static")[]` — *Unverified: no doc comment*
 <a id="member-predicate"></a>
 - `readonly predicate?: (handle: ColliderHandle, collider: ColliderRecord) => boolean` — *Unverified: no doc comment*
+<a id="member-skipinitial"></a>
+- `readonly skipInitial?: boolean` — Skip time-zero hits, including touches and penetrations.
 <a id="member-stopatpenetration"></a>
 - `readonly stopAtPenetration?: boolean` — Return an initial touch or penetration even when stationary or separating. Default true.
 <a id="member-trajectory"></a>
@@ -92,6 +90,8 @@ interface CharacterPushOptions
 - `readonly linearSlop?: number` — Box-style core clearance in metres, typically 0.005. Exclusive with skin.
 <a id="member-canencroach"></a>
 - `readonly canEncroach?: boolean` — Permit an extra slop of travel from initial contact in a translation with linearSlop.
+<a id="member-rotation"></a>
+- `readonly rotation?: NumericInput` — *Unverified: no doc comment*
 <a id="member-skin"></a>
 - `readonly skin?: number` — Stop this many metres before touching.
 
@@ -104,6 +104,6 @@ interface CharacterPushOptions
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/controller.ts#L636`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/controller.ts#L636)
+- Source [`functions/src/dynamics/controller.ts#L636`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/controller.ts#L636)
 
 <!-- END GENERATED -->

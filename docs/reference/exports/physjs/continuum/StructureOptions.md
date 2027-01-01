@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/structure.ts:119`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/structure.ts#L119)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/structure.ts:119`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/structure.ts#L119)
 
 **Usage**
 
@@ -35,7 +35,7 @@ interface StructureOptions
 <a id="member-nodes"></a>
 - `readonly nodes: readonly StructureNode[]` — *Unverified: no doc comment*
 <a id="member-elements"></a>
-- `readonly elements: readonly (TetraElement | QuadraticTetraElement | HexaElement | TrussElement)[]` — *Unverified: no doc comment*
+- `readonly elements: readonly (HexaElement | QuadraticTetraElement | TetraElement | TrussElement)[]` — *Unverified: no doc comment*
 <a id="member-quadraticconvention"></a>
 - `readonly quadraticConvention?: "chrono-10" | "isoparametric"` — Chrono 10 uses a distinct stiffness geometry and corner volume on ten-node tetrahedra. It uses the quadrature volume for lumped inertia on reduced twenty-node hexahedra.
 <a id="member-massmodel"></a>
@@ -54,6 +54,6 @@ interface StructureOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/structure.ts#L119`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/structure.ts#L119)
+- Source [`functions/src/continuum/structure.ts#L119`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/structure.ts#L119)
 
 <!-- END GENERATED -->

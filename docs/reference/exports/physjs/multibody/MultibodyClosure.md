@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:138`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/model.ts#L138)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:138`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/multibody/model.ts#L138)
 
 **Usage**
 
@@ -35,7 +35,7 @@ interface MultibodyClosure
 <a id="member-id"></a>
 - `readonly id: string` — *Unverified: no doc comment*
 <a id="member-type"></a>
-- `readonly type: "point" | "fixed" | "distance" | "angular" | "cylindrical" | "revolute" | "prismatic"` — *Unverified: no doc comment*
+- `readonly type: "angular" | "cylindrical" | "distance" | "fixed" | "point" | "prismatic" | "revolute"` — *Unverified: no doc comment*
 <a id="member-a"></a>
 - `readonly a: number` — *Unverified: no doc comment*
 <a id="member-b"></a>
@@ -47,9 +47,9 @@ interface MultibodyClosure
 <a id="member-length"></a>
 - `readonly length: number` — *Unverified: no doc comment*
 <a id="member-axis"></a>
-- `readonly axis?: number[]` — *Unverified: no doc comment*
+- `readonly axis?: number[] | undefined` — *Unverified: no doc comment*
 <a id="member-reference"></a>
-- `readonly reference?: number[]` — *Unverified: no doc comment*
+- `readonly reference?: number[] | undefined` — *Unverified: no doc comment*
 <a id="member-stabilization"></a>
 - `readonly stabilization: number` — *Unverified: no doc comment*
 <a id="member-impulse"></a>
@@ -70,6 +70,6 @@ interface MultibodyClosure
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/model.ts#L138`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/multibody/model.ts#L138)
+- Source [`functions/src/multibody/model.ts#L138`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/multibody/model.ts#L138)
 
 <!-- END GENERATED -->

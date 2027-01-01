@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-links.ts:20`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-links.ts#L20)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/hydraulic-links.ts:20`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/hydraulic-links.ts#L20)
 
 **Usage**
 
@@ -35,11 +35,11 @@ interface HydraulicLink<Drive extends number | string = number>
 <a id="member-drivea"></a>
 - `readonly driveA: Drive` — *Unverified: no doc comment*
 <a id="member-chambera"></a>
-- `readonly chamberA: "rod" | "piston"` — *Unverified: no doc comment*
+- `readonly chamberA: "piston" | "rod"` — *Unverified: no doc comment*
 <a id="member-driveb"></a>
 - `readonly driveB: Drive` — *Unverified: no doc comment*
 <a id="member-chamberb"></a>
-- `readonly chamberB: "rod" | "piston"` — *Unverified: no doc comment*
+- `readonly chamberB: "piston" | "rod"` — *Unverified: no doc comment*
 <a id="member-opening"></a>
 - `readonly opening?: number` — Fraction of the full orifice area exposed, from 0 to 1. Default 1.
 <a id="member-diameter"></a>
@@ -60,6 +60,6 @@ interface HydraulicLink<Drive extends number | string = number>
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-links.ts#L20`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-links.ts#L20)
+- Source [`functions/src/hydraulic-links.ts#L20`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/hydraulic-links.ts#L20)
 
 <!-- END GENERATED -->

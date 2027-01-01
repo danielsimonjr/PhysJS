@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:112`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/collider.ts#L112)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:112`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/collider.ts#L112)
 
 **Usage**
 
@@ -35,7 +35,7 @@ interface ColliderDescriptor
 <a id="member-fixinternaledges"></a>
 - `readonly fixInternalEdges?: boolean` — Suppress internal contact normals between opted-in faceted or triangle parts of this body.
 <a id="member-massmodel"></a>
-- `readonly massModel?: "full" | "core" | "firstVertex"` — Rounded shapes include the border by default. A planar triangle may instead use the polar moment of the core about its first vertex.
+- `readonly massModel?: "core" | "firstVertex" | "full"` — Rounded shapes include the border by default. A planar triangle may instead use the polar moment of the core about its first vertex.
 <a id="member-massoverride"></a>
 - `readonly massOverride?: number | ColliderMassProperties` — Hold a mass or a full set of inertial properties fixed across shape edits. Overrides the supplied density until setDensity restores uniform material.
 <a id="member-surfacevelocity"></a>
@@ -59,7 +59,7 @@ interface ColliderDescriptor
 <a id="member-userdata"></a>
 - `readonly userData?: unknown` — Optional application metadata associated with this collider.
 <a id="member-combine"></a>
-- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", "geometricMean" | "average" | "min" | "multiply" | "max">>>` — Optional combination rule per coefficient.
+- `readonly combine?: Partial<Readonly<Record<"adhesion" | "friction" | "poissonRatio" | "restitution" | "rollingFriction" | "rollingResistance" | "spinningFriction" | "youngModulus", "average" | "geometricMean" | "max" | "min" | "multiply">>>` — Optional combination rule per coefficient.
 <a id="member-onesided"></a>
 - `readonly oneSided?: boolean` — For segment2d (front faces right of v0->v1) and triangle (front faces (v1-v0)x(v2-v0)).
 <a id="member-cornerpolicy"></a>
@@ -110,6 +110,6 @@ interface ColliderDescriptor
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/collider.ts#L112`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/core/src/types/collider.ts#L112)
+- Source [`core/src/types/collider.ts#L112`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/collider.ts#L112)
 
 <!-- END GENERATED -->

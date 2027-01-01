@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/intermediate.ts:37`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/intermediate.ts#L37)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/fmi/intermediate.ts:37`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/fmi/intermediate.ts#L37)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface Fmi3IntermediateResponse
 ## Public Members
 
 <a id="member-inputs"></a>
-- `readonly inputs?: Readonly<Record<string, Fmi3Value | Fmi3Array>>` — *Unverified: no doc comment*
+- `readonly inputs?: Readonly<Record<string, Fmi3Array | Fmi3Value>>` — *Unverified: no doc comment*
 <a id="member-earlyreturntime"></a>
 - `readonly earlyReturnTime?: number` — Request a return within this communication step. The FMU reports the actual time reached.
 
@@ -46,6 +46,6 @@ interface Fmi3IntermediateResponse
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/intermediate.ts#L37`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/fmi/intermediate.ts#L37)
+- Source [`functions/src/fmi/intermediate.ts#L37`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/fmi/intermediate.ts#L37)
 
 <!-- END GENERATED -->

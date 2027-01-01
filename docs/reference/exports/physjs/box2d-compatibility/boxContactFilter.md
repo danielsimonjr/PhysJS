@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-filters.ts:225`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/box-filters.ts#L225)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/box-filters.ts:225`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/box-filters.ts#L225)
 
 **Usage**
 
@@ -34,7 +34,7 @@ import { boxContactFilter } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function boxContactFilter(world: World, filters: Filters, custom?: BoxCustomFilter): ({ colliderA: a, colliderB: b }: Pick<ContactManifold, "colliderA" | "colliderB">) => boolean
+function boxContactFilter(world: World, filters: Filters, custom?: BoxCustomFilter): ({ colliderA: a, colliderB: b }: Pick<ContactManifold, 'colliderA' | 'colliderB'>) => boolean
 ```
 
 ## Examples
@@ -200,6 +200,6 @@ See [`step`](../world/step.md) to pass the predicate as `filter`, [`boxQueryFilt
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-filters.ts#L225`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/box-filters.ts#L225)
+- Source [`functions/src/box-filters.ts#L225`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/box-filters.ts#L225)
 
 <!-- END GENERATED -->

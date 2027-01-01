@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:199`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/core/src/types/joint.ts#L199)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:199`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/joint.ts#L199)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface JointRecord
 ## Public Members
 
 <a id="member-type"></a>
-- `readonly type: "fixed" | "distance" | "rope" | "screw" | "spring" | "motor" | "mover" | "pogo" | "generic" | "hinge" | "universal" | "spherical" | "pulley" | "gear" | "rackPinion" | "filter" | "wheel" | "cylindrical" | "revolute" | "prismatic" | "planar" | "pointOnLine" | "pointOnPlane" | "parallel"` — Joint type.
+- `readonly type: "cylindrical" | "distance" | "filter" | "fixed" | "gear" | "generic" | "hinge" | "motor" | "mover" | "parallel" | "planar" | "pogo" | "pointOnLine" | "pointOnPlane" | "prismatic" | "pulley" | "rackPinion" | "revolute" | "rope" | "screw" | "spherical" | "spring" | "universal" | "wheel"` — Joint type.
 <a id="member-bodya"></a>
 - `readonly bodyA: BodyHandle` — First body.
 <a id="member-bodyb"></a>
@@ -55,13 +55,13 @@ interface JointRecord
 <a id="member-idlerramp"></a>
 - `readonly idlerRamp?: { readonly initial: number; readonly distance: number; readonly duration: number; readonly elapsed: number; }` — Linear motion of the tensioner rod, advanced only on completed solves.
 <a id="member-pinbushing"></a>
-- `readonly pinBushing?: { readonly band?: true; readonly integration: "implicit" | "linearized"; readonly stiffness: number; readonly damping: number; readonly tiltStiffness: number; readonly tiltDamping: number; }` — Compliant track hinge. Three translation and two tilt directions are elastic.
+- `readonly pinBushing?: { readonly band?: true; readonly integration: 'implicit' | 'linearized'; readonly stiffness: number; readonly damping: number; readonly tiltStiffness: number; readonly tiltDamping: number; }` — Compliant track hinge. Three translation and two tilt directions are elastic.
 <a id="member-bushing"></a>
 - `readonly bushing?: { readonly stiffness: readonly number[]; readonly damping: readonly number[]; readonly yieldForce: readonly number[]; readonly offset: readonly number[]; readonly plasticWork: number; }` — An independent elastoplastic spring and viscous damper per generic translation axis.
 <a id="member-mimic"></a>
 - `readonly mimic?: { readonly joint: JointHandle; readonly multiplier: number; readonly offset: number; readonly backlash?: number; }` — Relative coordinate tracks multiplier * source coordinate + offset.
 <a id="member-transmission"></a>
-- `readonly transmission?: { readonly kind: "gear"; readonly ratio: number; } | { readonly kind: "pulley"; readonly radiusA: number; readonly radiusB: number; } | { readonly kind: "rackPinion"; readonly pitchRadius: number; }` — Ideal rolling connection between shafts or rack-and-pinion pairs.
+- `readonly transmission?: { readonly kind: 'gear'; readonly ratio: number; } | { readonly kind: 'pulley'; readonly radiusA: number; readonly radiusB: number; } | { readonly kind: 'rackPinion'; readonly pitchRadius: number; }` — Ideal rolling connection between shafts or rack-and-pinion pairs.
 <a id="member-pitch"></a>
 - `readonly pitch?: number` — Signed helical lead in metres per revolution for `screw` joints.
 <a id="member-rotary"></a>
@@ -71,7 +71,7 @@ interface JointRecord
 <a id="member-lockedaxes"></a>
 - `readonly lockedAxes?: number` — *Unverified: no doc comment*
 <a id="member-axiscontrols"></a>
-- `readonly axisControls?: Readonly<Partial<Record<"LinX" | "LinY" | "LinZ" | "AngX" | "AngY" | "AngZ", JointAxisControl>>>` — *Unverified: no doc comment*
+- `readonly axisControls?: Readonly<Partial<Record<"AngX" | "AngY" | "AngZ" | "LinX" | "LinY" | "LinZ", JointAxisControl>>>` — *Unverified: no doc comment*
 <a id="member-reference"></a>
 - `readonly reference: readonly [number, number, number, number]` — Relative rotation `conj(qA) qB` when the joint was added.
 <a id="member-continuousaxis"></a>
@@ -91,7 +91,7 @@ interface JointRecord
 <a id="member-constraintdampingratio"></a>
 - `readonly constraintDampingRatio?: number` — Soft constraint damping ratio (>= 0).
 <a id="member-springmodel"></a>
-- `readonly springModel?: "force" | "acceleration"` — Integration model for spring joints. Omitted for explicit force loads.
+- `readonly springModel?: "acceleration" | "force"` — Integration model for spring joints. Omitted for explicit force loads.
 <a id="member-stiffness"></a>
 - `readonly stiffness: number` — Spring, elastic rope or wheel stiffness in N/m.
 <a id="member-damping"></a>
@@ -146,6 +146,6 @@ interface JointRecord
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/joint.ts#L199`](https://github.com/danielsimonjr/PhysJS/blob/e185246c00e4c75a91c4a2544f571ac8d152b9fb/core/src/types/joint.ts#L199)
+- Source [`core/src/types/joint.ts#L199`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/core/src/types/joint.ts#L199)
 
 <!-- END GENERATED -->

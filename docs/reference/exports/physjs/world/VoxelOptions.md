@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:27`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/voxels.ts#L27)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:27`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/voxels.ts#L27)
 
 **Usage**
 
@@ -39,30 +39,24 @@ interface VoxelOptions
 
 <a id="member-origin"></a>
 - `readonly origin?: NumericInput` — Lower corner of cell zero in body-local metres.
-<a id="member-friction"></a>
-- `readonly friction?: number` — Coulomb friction coefficient, >= 0. Defaults to `MATERIAL_FIELDS.friction`.
+<a id="member-contactforcethreshold"></a>
+- `readonly contactForceThreshold?: number` — Force threshold (N). Defaults to zero with CONTACT_FORCE_EVENTS. Otherwise omit to opt out.
+<a id="member-hitspeedthreshold"></a>
+- `readonly hitSpeedThreshold?: number` — Report impacts faster than this approach speed (m/s). Omit to opt out.
+<a id="member-combine"></a>
+- `readonly combine?: Partial<Readonly<Record<"adhesion" | "friction" | "poissonRatio" | "restitution" | "rollingFriction" | "rollingResistance" | "spinningFriction" | "youngModulus", "average" | "geometricMean" | "max" | "min" | "multiply">>>` — Optional combination rule per coefficient.
 <a id="member-rollingresistance"></a>
 - `readonly rollingResistance?: number` — Dimensionless rolling resistance using the larger contact radius. Includes twist in 3D.
 <a id="member-rollingfriction"></a>
 - `readonly rollingFriction?: number` — Maximum rolling angular impulse per unit normal impulse, metres.
 <a id="member-spinningfriction"></a>
 - `readonly spinningFriction?: number` — Maximum twisting angular impulse per unit normal impulse, metres.
-<a id="member-restitution"></a>
-- `readonly restitution?: number` — Restitution from 0 to 1. Defaults to `MATERIAL_FIELDS.restitution`.
 <a id="member-youngmodulus"></a>
 - `readonly youngModulus?: number` — Young's modulus (Pa) for per-collider Chrono Smooth Contact (SMC). Infinity or omitted is rigid.
 <a id="member-poissonratio"></a>
 - `readonly poissonRatio?: number` — Poisson's ratio in [0, 0.5) for SMC contact compliance. Defaults to 0.3 when SMC is active.
 <a id="member-adhesion"></a>
 - `readonly adhesion?: number` — Adhesive load (N for 'constant' model) or work of adhesion (J/m^2 for 'dmt' model), >= 0.
-<a id="member-density"></a>
-- `readonly density?: number` — Mass per unit volume, kg/m^3, > 0.
-<a id="member-contributesmass"></a>
-- `readonly contributesMass?: boolean` — Include mass and inertia even while disabled. Defaults to true.
-<a id="member-surfacevelocity"></a>
-- `readonly surfaceVelocity?: NumericInput` — Velocity of the surface in collider-local coordinates, m/s. Only tangential motion drives contact.
-<a id="member-combine"></a>
-- `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", "geometricMean" | "average" | "min" | "multiply" | "max">>>` — Optional combination rule per coefficient.
 <a id="member-usermaterialid"></a>
 - `readonly userMaterialId?: number` — Not supported here at run time. The type gets this field from `ColliderDescriptor`, but `voxels` and `addVoxelGrid` throw a `TypeError` when it is present.
 <a id="member-contactskin"></a>
@@ -81,10 +75,16 @@ interface VoxelOptions
 - `readonly collisionGroups?: InteractionGroups` — Detection stage. Defaults to all bits set.
 <a id="member-solvergroups"></a>
 - `readonly solverGroups?: InteractionGroups` — Impulse stage. Defaults to all bits set.
-<a id="member-contactforcethreshold"></a>
-- `readonly contactForceThreshold?: number` — Force threshold (N). Defaults to zero with CONTACT_FORCE_EVENTS. Otherwise omit to opt out.
-<a id="member-hitspeedthreshold"></a>
-- `readonly hitSpeedThreshold?: number` — Report impacts faster than this approach speed (m/s). Omit to opt out.
+<a id="member-contributesmass"></a>
+- `readonly contributesMass?: boolean` — Include mass and inertia even while disabled. Defaults to true.
+<a id="member-surfacevelocity"></a>
+- `readonly surfaceVelocity?: NumericInput` — Velocity of the surface in collider-local coordinates, m/s. Only tangential motion drives contact.
+<a id="member-density"></a>
+- `readonly density?: number` — Mass per unit volume, kg/m^3, > 0.
+<a id="member-friction"></a>
+- `readonly friction?: number` — Coulomb friction coefficient, >= 0. Defaults to `MATERIAL_FIELDS.friction`.
+<a id="member-restitution"></a>
+- `readonly restitution?: number` — Restitution from 0 to 1. Defaults to `MATERIAL_FIELDS.restitution`.
 
 ## Examples
 
@@ -192,6 +192,6 @@ See [`voxels`](voxels.md) for descriptors, [`addVoxelGrid`](addVoxelGrid.md) for
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/voxels.ts#L27`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/voxels.ts#L27)
+- Source [`functions/src/world/voxels.ts#L27`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/voxels.ts#L27)
 
 <!-- END GENERATED -->

@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:556`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/solid.ts#L556)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/solid.ts:556`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/solid.ts#L556)
 
 **Usage**
 
 ```ts
-solidResponse(s, u, options)
+solidResponse(s, u?, options?)
 ```
 
 Evaluate energy, stresses, residual forces and tangent without modifying the mesh.
@@ -39,6 +39,6 @@ function solidResponse(s: Solid, u?: Float64Array, options?: SolidTangentOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/solid.ts#L556`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/solid.ts#L556)
+- Source [`functions/src/continuum/solid.ts#L556`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/solid.ts#L556)
 
 <!-- END GENERATED -->

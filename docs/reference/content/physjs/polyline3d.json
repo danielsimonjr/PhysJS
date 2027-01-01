@@ -1,0 +1,52 @@
+{
+  "usage": "polyline3d(vertices, options?)",
+  "definition": "Build zero-thickness 3-D segment collider descriptors from points in body coordinates.",
+  "details": [
+    "Supply at least two vertices. Each vertex has three finite coordinates.",
+    "By default, the function connects consecutive vertices in input order.",
+    "Set `closed: true` with at least three vertices to connect the final vertex to the first. Supply the first vertex once.",
+    "Alternatively, supply `indices` as a nonempty flat array of zero-based index pairs. The pairs give the endpoint order. Do not combine `indices` with `closed: true`.",
+    "The endpoints of each segment must be distinct. Each descriptor uses the endpoint midpoint as its offset. Its shape vertices are relative to that midpoint.",
+    "The function copies shared surface options to each descriptor. It sets `density` to 1 and `contributesMass` to `false`.",
+    "Use `addColliders` to attach the descriptors to a body in a 3-D world."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addColliders, createWorld, polyline3d } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Three points give two segments in input order.",
+      "input": "const parts = polyline3d([[0, 0, 0], [2, 0, 0], [2, 0, 4]]);\nconst types = parts.map(({ shape }) => shape.type);\nconst offsets = parts.map(({ offset }) => offset);\nassert.deepEqual(types, ['segment', 'segment']);\nassert.deepEqual(offsets, [[1, 0, 0], [2, 0, 2]]);\nconsole.log(types, offsets);",
+      "executed": true,
+      "output": "[\"segment\",\"segment\"] [[1,0,0],[2,0,2]]"
+    },
+    {
+      "section": "Scope",
+      "description": "An index pair selects two endpoints. The segment is centred at their midpoint.",
+      "input": "const vertices = [[0, 0, 0], [2, 0, 0], [0, 4, 0]];\nconst parts = polyline3d(vertices, { indices: [2, 0], friction: 0.4 });\nassert.equal(parts.length, 1);\nconst [{ shape, offset, friction }] = parts;\nassert.equal(shape.type, 'segment');\nassert.deepEqual(offset, [0, 2, 0]);\nassert.deepEqual(shape.vertices, [[0, 2, 0], [0, -2, 0]]);\nassert.equal(friction, 0.4);\nconsole.log(shape.vertices, offset, friction);",
+      "executed": true,
+      "output": "[[0,2,0],[0,-2,0]] [0,2,0] 0.4"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Closing the path adds one segment. All three segments attach without contributing mass.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nconst parts = polyline3d([[0, 0, 0], [2, 0, 0], [0, 4, 0]], { closed: true });\nconst colliders = addColliders(world, body, parts);\nconst closing = parts.at(-1);\nassert.equal(colliders.length, 3);\nassert.deepEqual(closing.offset, [0, 2, 0]);\nassert.deepEqual(closing.shape.vertices, [[0, 2, 0], [0, -2, 0]]);\nassert.ok(parts.every(({ contributesMass }) => contributesMass === false));\nconsole.log(colliders.length, closing.offset, closing.shape.vertices);",
+      "executed": true,
+      "output": "3 [0,2,0] [[0,2,0],[0,-2,0]]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Explicit index pairs and automatic closure cannot be combined.",
+      "input": "const vertices = [[0, 0, 0], [2, 0, 0], [0, 4, 0]];\nassert.throws(() => polyline3d(vertices, { closed: true, indices: [0, 1] }), RangeError);\nconsole.log('closed with indices rejected');",
+      "executed": true,
+      "output": "closed with indices rejected"
+    }
+  ],
+  "seeAlso": [
+    "SegmentShape",
+    "ShapeDescriptor",
+    "ColliderDescriptor",
+    "SurfaceOptions",
+    "addColliders",
+    "chain2d"
+  ]
+}

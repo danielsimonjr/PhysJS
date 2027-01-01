@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/mass-properties.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/mass-properties.ts#L10)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/mass-properties.ts:10`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/mass-properties.ts#L10)
 
 **Usage**
 
@@ -28,7 +28,9 @@ import type { BodyMassProperties } from '@danielsimonjr/physjs';
 - The names with `effective` include the axis locks of the body. The other names do not.
 - The vectors and matrices have 3 axes in 3-D. In 2-D the translation part has 2 axes and the rotation part has 1 axis, about z.
 - Contacts and joints are not included.
-- `rawInertiaTensor` is optional. The property is absent, not `undefined`, when the body has no authored tensor.
+- When you supply three principal moments to `setMassProperties`, the existing mass-frame orientation stays. The moments use its axes.
+- If the mass frame is turned and a moment is `Infinity`, there is no finite matrix in body coordinates. The `rawInertiaTensor` property is absent. With aligned frames, the raw diagonal can include `Infinity`.
+- When Box replay applies a recorded mass command, the command clears the earlier `rawInertiaTensor`.
 
 ### TypeScript signatures
 
@@ -53,7 +55,7 @@ interface BodyMassProperties
 <a id="member-effectiveangularinertia"></a>
 - `readonly effectiveAngularInertia: number[][]` — Pseudoinverse of `effectiveWorldInverseInertia` on the axes that can turn, in kg m^2. An axis without response has 0.
 <a id="member-rawinertiatensor"></a>
-- `readonly rawInertiaTensor?: number[][]` — Optional. The authored 3 x 3 inertia tensor in body coordinates, as rows, in kg m^2, made symmetric. A 3-D body has it after `inertiaTensor` in `addBody`, or after `setMassProperties` with a 3 x 3 tensor or with a moment that cannot be inverted, such as 0 or `Infinity`. A type change, a removal and a mass computation from the colliders clear it.
+- `readonly rawInertiaTensor?: number[][]` — In 3-D, `rawInertiaTensor` is the optional symmetric tensor in body coordinates, given as rows. An authored full tensor or a moment vector with a zero or infinite moment can supply this property. A change of body type, body removal or a mass computation from colliders clears the stored tensor.
 
 ## Examples
 
@@ -192,6 +194,6 @@ See [`getBodyMassProperties`](getBodyMassProperties.md), which returns this reco
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/mass-properties.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/mass-properties.ts#L10)
+- Source [`functions/src/dynamics/mass-properties.ts#L10`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/mass-properties.ts#L10)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/query-index.ts:179`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/query-index.ts#L179)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/query-index.ts:183`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/query-index.ts#L183)
 
 **Usage**
 
@@ -440,6 +440,6 @@ See [`createWorld`](../world/createWorld.md) for the world to capture, [`raycast
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/query-index.ts#L179`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/collision/query-index.ts#L179)
+- Source [`functions/src/collision/query-index.ts#L183`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/collision/query-index.ts#L183)
 
 <!-- END GENERATED -->

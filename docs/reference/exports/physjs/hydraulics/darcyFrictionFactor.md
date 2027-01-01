@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulic-fluid.ts:159`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-fluid.ts#L159)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/hydraulic-fluid.ts:159`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/hydraulic-fluid.ts#L159)
 
 **Usage**
 
 ```ts
-darcyFrictionFactor(reynolds, relativeRoughness)
+darcyFrictionFactor(reynolds, relativeRoughness?)
 ```
 
 Darcy-Weisbach friction factor for pipe flow: exact Hagen-Poiseuille (64/Re) for Re <= 2300, Haaland explicit Colebrook-White approximation for Re >= 4000, and C1 Hermite transition in between.
@@ -39,6 +39,6 @@ function darcyFrictionFactor(reynolds: number, relativeRoughness?: number): numb
 - [Public API index](../../../API.md)
 - [Hydraulics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/hydraulic-fluid.ts#L159`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/hydraulic-fluid.ts#L159)
+- Source [`functions/src/hydraulic-fluid.ts#L159`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/hydraulic-fluid.ts#L159)
 
 <!-- END GENERATED -->

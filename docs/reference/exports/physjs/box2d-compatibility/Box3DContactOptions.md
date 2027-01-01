@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-patch.ts:1432`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/box-patch.ts#L1432)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/box-patch.ts:1432`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/box-patch.ts#L1432)
 
 **Usage**
 
@@ -43,7 +43,7 @@ interface Box3DContactOptions
 <a id="member-persistmovingpatches"></a>
 - `readonly persistMovingPatches?: boolean` — Co-rotate cached mesh normals with rotating supports and recycle clusters independently. A triangle that leaves the admitted contacts, or that a filter or preSolve rejects, forces a fresh clip of its cluster. Requires `movingSupports: true`. Default false.
 <a id="member-splitresponse"></a>
-- `readonly splitResponse?: "merged" | "cluster" | "material"` — Control how multi-slope or multi-material mesh patches average contact materials: `'merged'` (default, Box3D 0.1.0 single average), `'cluster'` (independent per slope/normal), or `'material'` (independent per material/belt/userMaterialId zone).
+- `readonly splitResponse?: "cluster" | "material" | "merged"` — Control how multi-slope or multi-material mesh patches average contact materials: `'merged'` (default, Box3D 0.1.0 single average), `'cluster'` (independent per slope/normal), or `'material'` (independent per material/belt/userMaterialId zone).
 <a id="member-recyclesolids"></a>
 - `readonly recycleSolids?: boolean` — Use bounded two-body contact patches for pairs of hulls, spheres or capsules. Distance and per-body recycling controls still apply. Default false.
 <a id="member-onesided"></a>
@@ -72,6 +72,6 @@ interface Box3DContactOptions
 - [Public API index](../../../API.md)
 - [Box2D Compatibility category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/box-patch.ts#L1432`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/box-patch.ts#L1432)
+- Source [`functions/src/box-patch.ts#L1432`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/box-patch.ts#L1432)
 
 <!-- END GENERATED -->

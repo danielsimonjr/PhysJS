@@ -6,12 +6,12 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/shell.ts:385`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/shell.ts#L385)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/shell.ts:385`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/shell.ts#L385)
 
 **Usage**
 
 ```ts
-shellResponse(shell, r, s)
+shellResponse(shell, r?, s?)
 ```
 
 Local section resultants at natural coordinates r,s in [-1, 1], defaulting to the center.
@@ -39,6 +39,6 @@ function shellResponse(shell: Shell, r?: number, s?: number): ShellResponse[]
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/shell.ts#L385`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/shell.ts#L385)
+- Source [`functions/src/continuum/shell.ts#L385`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/shell.ts#L385)
 
 <!-- END GENERATED -->

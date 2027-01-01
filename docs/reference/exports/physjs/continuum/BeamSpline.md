@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spline-geometry.ts:9`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spline-geometry.ts#L9)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spline-geometry.ts:9`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spline-geometry.ts#L9)
 
 **Usage**
 
@@ -43,7 +43,7 @@ interface BeamSpline
 <a id="member-rotationrule"></a>
 - `readonly rotationRule?: "cumulative" | "span-log"` — Default cumulative interpolation preserves continuity across spans. 'span-log' uses the first active control as in Chrono 10.
 <a id="member-massrule"></a>
-- `readonly massRule?: "consistent" | "integrated" | "equal"` — Row sums of the integrated mass by default. Equal divides each span among its active controls as in the lumped native model. Consistent integrates the velocity field including control couplings.
+- `readonly massRule?: "consistent" | "equal" | "integrated"` — Row sums of the integrated mass by default. Equal divides each span among its active controls as in the lumped native model. Consistent integrates the velocity field including control couplings.
 
 ## See Also
 
@@ -54,6 +54,6 @@ interface BeamSpline
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spline-geometry.ts#L9`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spline-geometry.ts#L9)
+- Source [`functions/src/continuum/spline-geometry.ts#L9`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spline-geometry.ts#L9)
 
 <!-- END GENERATED -->

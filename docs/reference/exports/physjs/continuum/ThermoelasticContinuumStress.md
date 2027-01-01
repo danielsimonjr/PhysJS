@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/thermoelastic.ts:82`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/thermoelastic.ts#L82)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/thermoelastic.ts:82`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/thermoelastic.ts#L82)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface ThermoelasticContinuumStress
 ## Public Members
 
 <a id="member-type"></a>
-- `readonly type: "tetra" | "hexa"` — *Unverified: no doc comment*
+- `readonly type: "hexa" | "tetra"` — *Unverified: no doc comment*
 <a id="member-strain"></a>
 - `readonly strain: number[][]` — *Unverified: no doc comment*
 <a id="member-elasticstrain"></a>
@@ -54,6 +54,6 @@ interface ThermoelasticContinuumStress
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/thermoelastic.ts#L82`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/thermoelastic.ts#L82)
+- Source [`functions/src/continuum/thermoelastic.ts#L82`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/thermoelastic.ts#L82)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/tire-four-point.ts:23`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tire-four-point.ts#L23)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/tire-four-point.ts:23`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/tire-four-point.ts#L23)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface TireFourPointSample
 ## Public Members
 
 <a id="member-probe"></a>
-- `readonly probe: "forward" | "backward" | "positiveAxle" | "negativeAxle"` — *Unverified: no doc comment*
+- `readonly probe: "backward" | "forward" | "negativeAxle" | "positiveAxle"` — *Unverified: no doc comment*
 <a id="member-depth"></a>
 - `readonly depth: number` — *Unverified: no doc comment*
 <a id="member-hit"></a>
@@ -48,6 +48,6 @@ interface TireFourPointSample
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tire-four-point.ts#L23`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/tire-four-point.ts#L23)
+- Source [`functions/src/tire-four-point.ts#L23`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/tire-four-point.ts#L23)
 
 <!-- END GENERATED -->

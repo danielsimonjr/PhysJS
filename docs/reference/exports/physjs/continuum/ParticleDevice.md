@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/webgpu.ts:42`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/webgpu.ts#L42)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/webgpu.ts:42`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/webgpu.ts#L42)
 
 **Usage**
 
@@ -39,19 +39,19 @@ interface ParticleDevice
 <a id="member-createbuffer"></a>
 - `createBuffer(desc: { size: number; usage: number; }): BufferHandle` — *Unverified: no doc comment*
 <a id="member-createbindgrouplayout"></a>
-- `createBindGroupLayout(desc: { entries: { binding: number; visibility: number; buffer: { type: "uniform" | "read-only-storage" | "storage"; }; }[]; }): Labelled` — *Unverified: no doc comment*
+- `createBindGroupLayout(desc: { entries: { binding: number; visibility: number; buffer: { type: 'uniform' | 'read-only-storage' | 'storage'; }; }[]; }): Labelled` — *Unverified: no doc comment*
 <a id="member-createpipelinelayout"></a>
 - `createPipelineLayout(desc: { bindGroupLayouts: Labelled[]; }): Labelled` — *Unverified: no doc comment*
 <a id="member-createshadermodule"></a>
 - `createShaderModule(desc: { code: string; }): ShaderHandle` — *Unverified: no doc comment*
 <a id="member-createcomputepipelineasync"></a>
-- `createComputePipelineAsync(desc: { layout: Labelled | "auto"; compute: { module: ShaderHandle; entryPoint?: string; }; }): Promise<object>` — *Unverified: no doc comment*
+- `createComputePipelineAsync(desc: { layout: Labelled | 'auto'; compute: { module: ShaderHandle; entryPoint?: string; }; }): Promise<object>` — *Unverified: no doc comment*
 <a id="member-createbindgroup"></a>
 - `createBindGroup(desc: { layout: Labelled; entries: { binding: number; resource: { buffer: BufferHandle; }; }[]; }): Labelled` — *Unverified: no doc comment*
 <a id="member-createcommandencoder"></a>
 - `createCommandEncoder(): Encoder` — *Unverified: no doc comment*
 <a id="member-pusherrorscope"></a>
-- `pushErrorScope(filter: "validation" | "out-of-memory" | "internal"): void` — *Unverified: no doc comment*
+- `pushErrorScope(filter: 'validation' | 'out-of-memory' | 'internal'): void` — *Unverified: no doc comment*
 <a id="member-poperrorscope"></a>
 - `popErrorScope(): Promise<{ message: string; } | null>` — *Unverified: no doc comment*
 
@@ -64,6 +64,6 @@ interface ParticleDevice
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/webgpu.ts#L42`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/webgpu.ts#L42)
+- Source [`functions/src/continuum/webgpu.ts#L42`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/webgpu.ts#L42)
 
 <!-- END GENERATED -->

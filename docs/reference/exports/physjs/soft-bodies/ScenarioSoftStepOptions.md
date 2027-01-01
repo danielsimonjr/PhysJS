@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-scenario-step.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/soft-scenario-step.ts#L25)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/soft-scenario-step.ts:25`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/soft-scenario-step.ts#L25)
 
 **Usage**
 
@@ -37,7 +37,7 @@ interface ScenarioSoftStepOptions
 <a id="member-advance"></a>
 - `readonly advance?: (world: World, bodies: readonly SoftBody[], dt: number, options?: SoftStepOptions) => SoftStepReport` — *Unverified: no doc comment*
 <a id="member-splitclusters"></a>
-- `readonly splitClusters?: boolean | "joint-frames"` — Rebind particle subsets, cluster meshes and eligible joints on fracture. Use 'joint-frames' to transfer orientation constraints and live axis controls too.
+- `readonly splitClusters?: "joint-frames" | boolean` — Rebind particle subsets, cluster meshes and eligible joints on fracture. Use 'joint-frames' to transfer orientation constraints and live axis controls too.
 <a id="member-ropefracture"></a>
 - `readonly ropeFracture?: SoftRopeFractureOptions` — Preserve material when structural links on open strands exceed the threshold.
 <a id="member-cellfracture"></a>
@@ -60,6 +60,6 @@ interface ScenarioSoftStepOptions
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-scenario-step.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/soft-scenario-step.ts#L25)
+- Source [`functions/src/soft-scenario-step.ts#L25`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/soft-scenario-step.ts#L25)
 
 <!-- END GENERATED -->

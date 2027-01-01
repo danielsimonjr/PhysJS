@@ -1,0 +1,48 @@
+{
+  "usage": "type ShapeDescriptor",
+  "definition": "A shape in the `SHAPES` catalog. The `type` field selects the geometry and its fields.",
+  "details": [
+    "Use a shape that matches the dimensions of the world.",
+    "`segment` selects `SegmentShape` for a 3-D segment. Its two endpoints each have three coordinates.",
+    "`segment2d` selects `Segment2dShape` for a 2-D segment. Its two endpoints each have two coordinates.",
+    "The `polyline3d` builder returns collider descriptors whose `shape` fields use the `segment` tag."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWorld, getCollider, polyline3d } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A 3-D collider can use the `segment` tag.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nconst shape = { type: 'segment', vertices: [[0, 0, 0], [0, 0, 2]] };\nconst collider = addCollider(world, body, { shape, density: 1 });\nconst tag = getCollider(world, collider).shape.type;\nassert.equal(tag, 'segment');\nconsole.log(tag);",
+      "executed": true,
+      "output": "segment"
+    },
+    {
+      "section": "Scope",
+      "description": "A planar segment uses the `segment2d` tag.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'static' });\nconst shape = { type: 'segment2d', vertices: [[0, 0], [0, 2]] };\nconst collider = addCollider(world, body, { shape, density: 1 });\nconst tag = getCollider(world, collider).shape.type;\nassert.equal(tag, 'segment2d');\nconsole.log(tag);",
+      "executed": true,
+      "output": "segment2d"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Each collider descriptor from `polyline3d` contains a spatial segment shape.",
+      "input": "const parts = polyline3d([[0, 0, 0], [0, 0, 2], [0, 2, 2]]);\nconst tags = parts.map(({ shape }) => shape.type);\nassert.deepEqual(tags, ['segment', 'segment']);\nconsole.log(tags);",
+      "executed": true,
+      "output": "[\"segment\",\"segment\"]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The planar segment tag cannot be used in a 3-D world.",
+      "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'static' });\nassert.throws(() => addCollider(world, body, {\n  shape: { type: 'segment2d', vertices: [[0, 0], [0, 2]] },\n  density: 1,\n}));\nconsole.log('segment2d requires a 2-D world');",
+      "executed": true,
+      "output": "segment2d requires a 2-D world"
+    }
+  ],
+  "seeAlso": [
+    "SHAPES",
+    "SegmentShape",
+    "Segment2dShape",
+    "polyline3d",
+    "ColliderDescriptor"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ancfCablePointLoad, ancfCableSection, createAncfCable } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Apply a Y force at the first node. Only its Y position coordinate receives a load.",
+      "input": "const cable = createAncfCable({\n  nodes: [\n    { position: [0, 0, 0], slope: [1, 0, 0] },\n    { position: [2, 0, 0], slope: [1, 0, 0] },\n  ],\n  elements: [{ nodes: [0, 1], young: 100000, area: 0.01, inertia: 0.0001, density: 500 }],\n});\n\nconst load = ancfCablePointLoad(cable, 0, 0, [0, 8, 0]);\nassert.equal(load.length, 12);\nassert.equal(load[1], 8);\nassert.ok(load.every((value, i) => i === 1 || value === 0));\nconsole.log(load[1], load.filter((value) => value !== 0).length);",
+      "executed": true,
+      "output": "8 1"
+    },
+    {
+      "section": "Scope",
+      "description": "At the midpoint, both position coordinates receive equal loads. The slope loads have opposite signs.",
+      "input": "const cable = createAncfCable({\n  nodes: [\n    { position: [0, 0, 0], slope: [1, 0, 0] },\n    { position: [2, 0, 0], slope: [1, 0, 0] },\n  ],\n  elements: [{ nodes: [0, 1], young: 100000, area: 0.01, inertia: 0.0001, density: 500 }],\n});\n\nconst load = ancfCablePointLoad(cable, 0, 0.5, [0, 8, 0]);\nconst yLoads = [load[1], load[4], load[7], load[10]];\nassert.deepEqual(yLoads, [4, 2, 4, -2]);\nassert.throws(() => ancfCablePointLoad(cable, 0, 1.1, [0, 8, 0]), RangeError);\nconsole.log('Y loads:', yLoads);",
+      "executed": true,
+      "output": "Y loads: [ 4, 2, 4, -2 ]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare generalized power with the power delivered at the point of application.",
+      "input": "const cable = createAncfCable({\n  nodes: [\n    { position: [0, 0, 0], slope: [1, 0, 0] },\n    { position: [2, 0, 0], slope: [1, 0, 0] },\n  ],\n  elements: [{ nodes: [0, 1], young: 100000, area: 0.01, inertia: 0.0001, density: 500 }],\n});\n\ncable.velocity[7] = 4;\nconst force = [0, 8, 0];\nconst load = ancfCablePointLoad(cable, 0, 0.5, force);\nconst { velocity } = ancfCableSection(cable, 0, 0.5);\nconst generalizedPower = load.reduce((sum, value, i) => sum + value * cable.velocity[i]!, 0);\nconst pointPower = force.reduce((sum, value, i) => sum + value * velocity[i]!, 0);\nassert.equal(generalizedPower, 16);\nassert.equal(pointPower, 16);\nconsole.log(generalizedPower, pointPower);",
+      "executed": true,
+      "output": "16 16"
+    }
+  ]
+}

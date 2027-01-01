@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/solver.ts:588`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/solver.ts#L588)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/dynamics/solver.ts:589`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/solver.ts#L589)
 
 **Usage**
 
@@ -49,7 +49,7 @@ interface StepHooks
 <a id="member-postsolve"></a>
 - `readonly postSolve?: (result: SolvedContact) => void` — Called after a completed step, once per solved point.
 <a id="member-filtercontactpair"></a>
-- `readonly filterContactPair?: FilterPair<0 | 1>` — For subscribed solids, return null to drop a pair, EMPTY for events only, or COMPUTE_IMPULSE to use the normal solver rules.
+- `readonly filterContactPair?: FilterPair<0 | 1 | null>` — For subscribed solids, return null to drop a pair, EMPTY for events only, or COMPUTE_IMPULSE to use the normal solver rules.
 <a id="member-filterintersectionpair"></a>
 - `readonly filterIntersectionPair?: FilterPair<boolean>` — For subscribed pairs involving sensors, return false to skip overlap detection.
 
@@ -62,6 +62,6 @@ interface StepHooks
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/solver.ts#L588`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/dynamics/solver.ts#L588)
+- Source [`functions/src/dynamics/solver.ts#L589`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/dynamics/solver.ts#L589)
 
 <!-- END GENERATED -->

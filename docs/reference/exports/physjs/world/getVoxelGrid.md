@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:214`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/voxels.ts#L214)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/voxels.ts:214`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/voxels.ts#L214)
 
 **Usage**
 
@@ -36,7 +36,7 @@ import { getVoxelGrid } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function getVoxelGrid(world: World, id: VoxelGridHandle): VoxelGridRecord
+function getVoxelGrid(world: World, id: VoxelGridHandle): VoxelGridRecord | undefined
 ```
 
 ## Examples
@@ -171,6 +171,6 @@ See [`addVoxelGrid`](addVoxelGrid.md) to make a grid, [`getVoxel`](getVoxel.md) 
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/voxels.ts#L214`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/voxels.ts#L214)
+- Source [`functions/src/world/voxels.ts#L214`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/voxels.ts#L214)
 
 <!-- END GENERATED -->

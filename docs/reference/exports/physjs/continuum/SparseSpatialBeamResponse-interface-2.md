@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:248`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-beam.ts#L248)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/spatial-beam.ts:248`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spatial-beam.ts#L248)
 
 **Usage**
 
@@ -34,24 +34,24 @@ interface SparseSpatialBeamResponse
 
 <a id="member-tangent"></a>
 - `readonly tangent: CsrMatrix` — *Unverified: no doc comment*
-<a id="member-elements"></a>
-- `readonly elements: SpatialMemberResult[]` — *Unverified: no doc comment*
-<a id="member-internal"></a>
-- `readonly internal: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-bushings"></a>
+- `readonly bushings?: SpatialBeamBushingResult[]` — Elastic bushing loads, excluding damping.
 <a id="member-elastic"></a>
 - `readonly elastic: number` — *Unverified: no doc comment*
-<a id="member-plastichistory"></a>
-- `readonly plasticHistory: Float64Array<ArrayBufferLike>` — Trial plastic state. Evaluation does not advance the beam.
 <a id="member-kinetic"></a>
 - `readonly kinetic: number` — *Unverified: no doc comment*
 <a id="member-hardening"></a>
 - `readonly hardening: number` — Recoverable hardening energy.
 <a id="member-dissipated"></a>
 - `readonly dissipated: number` — Irreversible increment and total plastic dissipation, in J.
-<a id="member-bushings"></a>
-- `readonly bushings?: SpatialBeamBushingResult[]` — Elastic bushing loads, excluding damping.
 <a id="member-dissipation"></a>
 - `readonly dissipation: number` — *Unverified: no doc comment*
+<a id="member-plastichistory"></a>
+- `readonly plasticHistory: Float64Array<ArrayBufferLike>` — Trial plastic state. Evaluation does not advance the beam.
+<a id="member-internal"></a>
+- `readonly internal: Float64Array<ArrayBufferLike>` — *Unverified: no doc comment*
+<a id="member-elements"></a>
+- `readonly elements: SpatialMemberResult[]` — *Unverified: no doc comment*
 
 ## See Also
 
@@ -62,6 +62,6 @@ interface SparseSpatialBeamResponse
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/spatial-beam.ts#L248`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/spatial-beam.ts#L248)
+- Source [`functions/src/continuum/spatial-beam.ts#L248`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/spatial-beam.ts#L248)
 
 <!-- END GENERATED -->

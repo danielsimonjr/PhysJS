@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:33`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/mobility.ts#L33)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/world/mobility.ts:38`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/mobility.ts#L38)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 interface SetAxisLocksOptions
 ```
 
-Options for {@link setAxisLocks}.
+Options for setAxisLocks.
 
 ## Import
 
@@ -33,7 +33,7 @@ interface SetAxisLocksOptions
 ## Public Members
 
 <a id="member-allowprescribed"></a>
-- `readonly allowPrescribed?: boolean` — Allow storing locks on static or kinematic bodies (applied when retyped to dynamic). Default false.
+- `readonly allowPrescribed?: boolean` — Allow storing locks on static or kinematic bodies. They stop a `kinematic-velocity` body on the locked axes at once. A `kinematic-position` body still reaches its target. Keep them through a later type change with SetBodyTypeOptions.preserveLocks. Default false.
 
 ## See Also
 
@@ -44,6 +44,6 @@ interface SetAxisLocksOptions
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/mobility.ts#L33`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/world/mobility.ts#L33)
+- Source [`functions/src/world/mobility.ts#L38`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/world/mobility.ts#L38)
 
 <!-- END GENERATED -->

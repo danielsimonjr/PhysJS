@@ -6,7 +6,9 @@
     "The names with `effective` include the axis locks of the body. The other names do not.",
     "The vectors and matrices have 3 axes in 3-D. In 2-D the translation part has 2 axes and the rotation part has 1 axis, about z.",
     "Contacts and joints are not included.",
-    "`rawInertiaTensor` is optional. The property is absent, not `undefined`, when the body has no authored tensor."
+    "When you supply three principal moments to `setMassProperties`, the existing mass-frame orientation stays. The moments use its axes.",
+    "If the mass frame is turned and a moment is `Infinity`, there is no finite matrix in body coordinates. The `rawInertiaTensor` property is absent. With aligned frames, the raw diagonal can include `Infinity`.",
+    "When Box replay applies a recorded mass command, the command clears the earlier `rawInertiaTensor`."
   ],
   "members": {
     "mass": "Mass in kg. `Infinity` for a static or kinematic body, and for a dynamic body without a finite mass.",
@@ -16,7 +18,7 @@
     "inversePrincipalInertia": "Reciprocals of the principal moments, in 1/(kg m^2). An infinite moment gives 0.",
     "effectiveWorldInverseInertia": "World-frame inverse inertia `R I^-1 R^T` with locked axes removed, as rows then columns, in 1/(kg m^2).",
     "effectiveAngularInertia": "Pseudoinverse of `effectiveWorldInverseInertia` on the axes that can turn, in kg m^2. An axis without response has 0.",
-    "rawInertiaTensor": "Optional. The authored 3 x 3 inertia tensor in body coordinates, as rows, in kg m^2, made symmetric. A 3-D body has it after `inertiaTensor` in `addBody`, or after `setMassProperties` with a 3 x 3 tensor or with a moment that cannot be inverted, such as 0 or `Infinity`. A type change, a removal and a mass computation from the colliders clear it."
+    "rawInertiaTensor": "In 3-D, `rawInertiaTensor` is the optional symmetric tensor in body coordinates, given as rows. An authored full tensor or a moment vector with a zero or infinite moment can supply this property. A change of body type, body removal or a mass computation from colliders clears the stored tensor."
   },
   "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, getBodyMassProperties, getMass, setAxisLocks, setMassProperties } from '@danielsimonjr/physjs';",
   "examples": [

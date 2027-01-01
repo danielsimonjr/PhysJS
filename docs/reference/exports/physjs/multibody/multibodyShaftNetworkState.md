@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-shafts.ts:103`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/multibody/scene-shafts.ts#L103)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/scene-shafts.ts:103`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/multibody/scene-shafts.ts#L103)
 
 **Usage**
 
@@ -30,7 +30,7 @@ import { multibodyShaftNetworkState } from '@danielsimonjr/physjs';
 ### TypeScript signatures
 
 ```ts
-function multibodyShaftNetworkState(network: MultibodyShaftNetwork): { torques: Map<string, number>; impulses: Map<string, number>; planetaries: Map<string, PlanetaryState>; clutches: Map<string, ClutchState>; torqueConverters: Map<string, TorqueConverterState>; shaftEngines: Map<string, { enabled: boolean; command: { throttle: number; ignition: boolean; starter: boolean; }; running: boolean; opening: number; positions: number[]; speeds: number[]; relativeSpeed: number; combustionTorque: number; starterTorque: number; lossTorque: number; impulses: number[]; torques: number[]; }>; shaftGearboxes: Map<string, { shiftCount: number; slipWork: number; slipSpeed: number; positions: number[]; speeds: number[]; impulses: number[]; torques: number[]; nominalCapacity: number; packs: { availableSynchronizerTorque: number; temperature: number; wear: number; capacityFactor: number; availableLimits: [number, number]; generatedHeat: number; rejectedHeat: number; storedEnergy: number; gear: number; }[]; enabled: boolean; selector: number | "auto"; gear: number; ratio: number; target: number; phase: "neutral" | "engaged" | "releasing" | "selecting" | "synchronizing" | "engaging"; phaseTime: number; capacity: number; }>; elasticEnergy: number; bearingPower: number; meshDampingPower: number; }
+function multibodyShaftNetworkState(network: MultibodyShaftNetwork): { torques: Map<string, number>; impulses: Map<string, number>; planetaries: Map<string, PlanetaryState>; clutches: Map<string, ClutchState>; torqueConverters: Map<string, TorqueConverterState>; shaftEngines: Map<string, { enabled: boolean; command: { throttle: number; ignition: boolean; starter: boolean; }; running: boolean; opening: number; positions: number[]; speeds: number[]; relativeSpeed: number; combustionTorque: number; starterTorque: number; lossTorque: number; impulses: number[]; torques: number[]; }>; shaftGearboxes: Map<string, { enabled: boolean; selector: number | "auto"; gear: number; ratio: number; target: number; phase: "engaged" | "engaging" | "neutral" | "releasing" | "selecting" | "synchronizing"; phaseTime: number; capacity: number; nominalCapacity?: number; packs?: { temperature: number; wear: number; capacityFactor: number; availableLimits: [number, number]; generatedHeat: number; rejectedHeat: number; storedEnergy: number; gear: number; availableSynchronizerTorque: number; }[]; shiftCount: number; slipWork: number; slipSpeed: number; positions: number[]; speeds: number[]; impulses: number[]; torques: number[]; }>; elasticEnergy: number; bearingPower: number; meshDampingPower: number; }
 ```
 
 ## Examples
@@ -153,6 +153,6 @@ See [`createMultibodyShaftNetwork`](createMultibodyShaftNetwork.md) and [`stepMu
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/scene-shafts.ts#L103`](https://github.com/danielsimonjr/PhysJS/blob/692fe3a3fb4c068cbb22aa6f403f54d03be84a4b/functions/src/multibody/scene-shafts.ts#L103)
+- Source [`functions/src/multibody/scene-shafts.ts#L103`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/multibody/scene-shafts.ts#L103)
 
 <!-- END GENERATED -->

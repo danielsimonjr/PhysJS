@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/finite-plastic.ts:94`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/finite-plastic.ts#L94)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/finite-plastic.ts:94`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/finite-plastic.ts#L94)
 
 **Usage**
 
@@ -33,7 +33,7 @@ interface FinitePlasticPointResponse
 ## Public Members
 
 <a id="member-type"></a>
-- `readonly type: "tetra" | "hexa"` — *Unverified: no doc comment*
+- `readonly type: "hexa" | "tetra"` — *Unverified: no doc comment*
 <a id="member-jacobian"></a>
 - `jacobian: number` — Current/reference volume and deformation gradient.
 <a id="member-deformation"></a>
@@ -78,6 +78,6 @@ interface FinitePlasticPointResponse
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/finite-plastic.ts#L94`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/finite-plastic.ts#L94)
+- Source [`functions/src/continuum/finite-plastic.ts#L94`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/finite-plastic.ts#L94)
 
 <!-- END GENERATED -->

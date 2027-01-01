@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-frame.ts:70`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/warping-frame.ts#L70)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/warping-frame.ts:70`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/warping-frame.ts#L70)
 
 **Usage**
 
@@ -38,22 +38,16 @@ interface WarpingBeamElement
 - `readonly endWarping?: WarpingEndSection` — Optional variation of the sectorial mode, rigidity and inertia.
 <a id="member-warpingmass"></a>
 - `readonly warpingMass?: number` — Sectorial mass per length in kg m³. Defaults to density × Cw. Set zero to omit axial warping inertia.
-<a id="member-density"></a>
-- `readonly density: number` — *Unverified: no doc comment*
-<a id="member-shear"></a>
-- `readonly shear: number` — *Unverified: no doc comment*
-<a id="member-nodes"></a>
-- `readonly nodes: readonly number[]` — Node indices from the start to the end of the member.
 <a id="member-young"></a>
 - `readonly young: number` — Young's modulus and shear modulus, in Pa.
-<a id="member-area"></a>
-- `readonly area: number` — *Unverified: no doc comment*
-<a id="member-massinterpolation"></a>
-- `readonly massInterpolation?: "chrono-10" | "elastic"` — Match elastic fields by default. The optional Chrono 10 mass convention is restricted to uniform centered, axis-aligned Timoshenko sections.
-<a id="member-up"></a>
-- `readonly up: readonly number[]` — A vector toward local +Y, projected onto the cross section.
+<a id="member-shear"></a>
+- `readonly shear: number` — *Unverified: no doc comment*
 <a id="member-shearrigidity"></a>
 - `readonly shearRigidity?: readonly number[]` — Effective transverse stiffnesses [κy GA, κz GA] in N along the local Y and Z directions. Omit to retain Euler–Bernoulli bending.
+<a id="member-density"></a>
+- `readonly density: number` — *Unverified: no doc comment*
+<a id="member-area"></a>
+- `readonly area: number` — *Unverified: no doc comment*
 <a id="member-elasticangle"></a>
 - `readonly elasticAngle?: number` — Right-handed orientation of the elastic Y,Z axes about local +X in radians. Offsets remain in the member reference axes.
 <a id="member-shearcoupling"></a>
@@ -78,6 +72,12 @@ interface WarpingBeamElement
 - `readonly massAngle?: number` — Mass-axis angle about local +X in radians. Defaults to elasticAngle.
 <a id="member-massproduct"></a>
 - `readonly massProduct?: number` — Signed centroidal product ∫ ρ y z dA in the mass axes (kg m). Defaults to density times iyz, or zero with explicit massInertia.
+<a id="member-nodes"></a>
+- `readonly nodes: readonly number[]` — Node indices from the start to the end of the member.
+<a id="member-up"></a>
+- `readonly up: readonly number[]` — A vector toward local +Y, projected onto the cross section.
+<a id="member-massinterpolation"></a>
+- `readonly massInterpolation?: "chrono-10" | "elastic"` — Match elastic fields by default. The optional Chrono 10 mass convention is restricted to uniform centered, axis-aligned Timoshenko sections.
 <a id="member-forcedensity"></a>
 - `readonly forceDensity?: readonly (readonly number[])[]` — Local line forces in N/m at A and B as two [fx,fy,fz] triples.
 <a id="member-loadcenter"></a>
@@ -98,6 +98,6 @@ interface WarpingBeamElement
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/warping-frame.ts#L70`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/warping-frame.ts#L70)
+- Source [`functions/src/continuum/warping-frame.ts#L70`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/warping-frame.ts#L70)
 
 <!-- END GENERATED -->

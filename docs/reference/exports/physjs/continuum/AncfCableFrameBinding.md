@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-frame-binding.ts:24`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-frame-binding.ts#L24)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/ancf-frame-binding.ts:24`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-frame-binding.ts#L24)
 
 **Usage**
 
@@ -37,7 +37,7 @@ interface AncfCableFrameBinding
 <a id="member-node"></a>
 - `readonly node: number` — *Unverified: no doc comment*
 <a id="member-mode"></a>
-- `readonly mode?: "position" | "both" | "direction"` — *Unverified: no doc comment*
+- `readonly mode?: "both" | "direction" | "position"` — *Unverified: no doc comment*
 <a id="member-offset"></a>
 - `readonly offset?: readonly number[]` — Body-local attachment position, in m.
 <a id="member-guide"></a>
@@ -54,6 +54,6 @@ interface AncfCableFrameBinding
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/ancf-frame-binding.ts#L24`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/ancf-frame-binding.ts#L24)
+- Source [`functions/src/continuum/ancf-frame-binding.ts#L24`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/ancf-frame-binding.ts#L24)
 
 <!-- END GENERATED -->

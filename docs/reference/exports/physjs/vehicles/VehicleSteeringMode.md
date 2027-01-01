@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/vehicle-multi-axle.ts:5`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-multi-axle.ts#L5)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/vehicle-multi-axle.ts:5`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle-multi-axle.ts#L5)
 
 **Usage**
 
@@ -39,6 +39,6 @@ type VehicleSteeringMode = 'ackermann' | 'counter' | 'crab';
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle-multi-axle.ts#L5`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/vehicle-multi-axle.ts#L5)
+- Source [`functions/src/vehicle-multi-axle.ts#L5`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/vehicle-multi-axle.ts#L5)
 
 <!-- END GENERATED -->

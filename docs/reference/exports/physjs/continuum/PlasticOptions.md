@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/plastic.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/plastic.ts#L62)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/plastic.ts:62`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/plastic.ts#L62)
 
 **Usage**
 
@@ -35,13 +35,13 @@ interface PlasticOptions
 <a id="member-nodes"></a>
 - `readonly nodes: readonly PlasticNode[]` — *Unverified: no doc comment*
 <a id="member-elements"></a>
-- `readonly elements: readonly ((TetraElement | QuadraticTetraElement | HexaElement | TrussElement) & PlasticMaterial)[]` — *Unverified: no doc comment*
-<a id="member-damping"></a>
-- `readonly damping?: number` — Mass-proportional damping coefficient in 1/s.
+- `readonly elements: readonly ((HexaElement | QuadraticTetraElement | TetraElement | TrussElement) & PlasticMaterial)[]` — *Unverified: no doc comment*
 <a id="member-massmodel"></a>
 - `readonly massModel?: "consistent" | "lumped"` — Consistent inertia is required with curvature and selected automatically in that case. Other meshes default to lumped inertia.
 <a id="member-gravity"></a>
 - `readonly gravity?: readonly number[]` — Body acceleration in m/s². Defaults to zero for load cases.
+<a id="member-damping"></a>
+- `readonly damping?: number` — Mass-proportional damping coefficient in 1/s.
 
 ## See Also
 
@@ -52,6 +52,6 @@ interface PlasticOptions
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/plastic.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/72095b66a3dab1e6a152000e201644c4bb0faec0/functions/src/continuum/plastic.ts#L62)
+- Source [`functions/src/continuum/plastic.ts#L62`](https://github.com/danielsimonjr/PhysJS/blob/c2a5fe87df13e4d756c2db4a6c5b78fc26c4e3ea/functions/src/continuum/plastic.ts#L62)
 
 <!-- END GENERATED -->

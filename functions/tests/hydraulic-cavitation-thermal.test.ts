@@ -139,7 +139,8 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
     const state = { spool: -1, pressures: [5e6, 5e6, 1e5] };
     const motion = { stroke: 0, speed: 0, command: -1 };
     const line = (cavitation?: HydraulicOptions['cavitation']) =>
-      stepHydraulicActuator({ ...options, cavitation }, state, motion, 0.001).next.pressures[2]!;
+      stepHydraulicActuator({ ...options, ...(cavitation && { cavitation }) }, state, motion, 0.001)
+        .next.pressures[2]!;
     expect(line()).toBeLessThan(-5e5);
     const soft = line({ vaporPressure: 2000, minBulk: 1e6 });
     expect(soft).toBeGreaterThan(-5e4);
@@ -158,12 +159,19 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
       pressures: Array<number>(sections).fill(2e5),
       flows: Array.from({ length: sections }, (_, i) => (i < 4 ? -1e-3 : 1e-3)),
     };
-    const run = (cavitation?: HydraulicHoseOptions['cavitation']) =>
-      stepHydraulicNetwork([], [], dt, {
-        options: { supply: 2e7, tank: 1e5, volume: 0.0008, hose: { ...hose, cavitation } },
+    const run = (cavitation?: HydraulicHoseOptions['cavitation']) => {
+      const { pressures, flows } = stepHydraulicNetwork([], [], dt, {
+        options: {
+          supply: 2e7,
+          tank: 1e5,
+          volume: 0.0008,
+          hose: { ...hose, ...(cavitation && { cavitation }) },
+        },
         state: { spool: 0, pressure: 2e5, hose: initial },
         command: 0,
       }).rail!.next.hose!;
+      return { pressures: pressures as number[], flows: flows as number[] };
+    };
     expect(Math.min(...run().pressures)).toBeLessThan(-1e5);
 
     const cavitation = { vaporPressure, minBulk };

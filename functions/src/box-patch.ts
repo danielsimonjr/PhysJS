@@ -457,18 +457,11 @@ function extendSolid(extent: number[], solid: ColliderRecord) {
   return true;
 }
 
-/** Turn a friction impulse with its support. The tangent basis of the turned normal
- * can switch axes, so its two coordinates cannot be copied. */
-function rotateTangent(
-  entry: CachedImpulse,
-  turn: readonly number[],
-  normal: Vec
-): CachedImpulse['tangent'] {
+/** Express a friction impulse in the basis of a turned normal, as the solver does for a
+ * fresh clip. The basis can switch axes, so the two coordinates cannot be copied. */
+function projectTangent(entry: CachedImpulse, normal: Vec): CachedImpulse['tangent'] {
   const [u, v] = tangents(entry.direction!);
-  const impulse = quaternionRotate(
-    [...turn],
-    add(scale(u, entry.tangent[0]), scale(v, entry.tangent[1]))
-  );
+  const impulse = add(scale(u, entry.tangent[0]), scale(v, entry.tangent[1]));
   const [t1, t2] = tangents(normal);
   return [dot(impulse, t1), dot(impulse, t2)];
 }
@@ -570,7 +563,7 @@ function transportPatch<T extends { entry: CachedImpulse }>(
       ? {
           ...entry,
           direction: [activeDirection[0]!, activeDirection[1]!, activeDirection[2]!],
-          tangent: rotateTangent(entry, supportDelta, activeDirection),
+          tangent: projectTangent(entry, activeDirection),
           meshAnchor: {
             ...base,
             rotationA: normalizeQuat(quaternionMultiply(supportDelta, [...base.rotationA])),

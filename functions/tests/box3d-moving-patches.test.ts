@@ -640,51 +640,60 @@ describe('Box3D moving-mesh patch persistence and split contact response', () =>
     }
   });
 
-  it('turns cached friction with a tilted turntable without a slip spike', () => {
-    const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
-    setContactRecycleDistance(world, 0.05);
-    const tilt = 0.25;
-    const pose = (t: number) => {
-      // Spin about world Y after a fixed tilt about X, so the deck normal sweeps a cone.
-      const [c, s, a, b] = [
-        Math.cos(t / 2),
-        Math.sin(t / 2),
-        Math.cos(tilt / 2),
-        Math.sin(tilt / 2),
-      ];
-      return [c * a, c * b, s * a, -s * b];
-    };
-    const deck = addBody(world, { type: 'kinematic-position', rotation: pose(0) });
-    const mesh = addFlatQuadMesh(world, deck, 3);
-    const box = addBody(world, {
-      type: 'dynamic',
-      position: [0, 0.5 * Math.cos(tilt), 0.5 * Math.sin(tilt)],
-      rotation: pose(0),
-      angularVelocity: [0, 1, 0],
+  for (const axis of ['world Y', 'its own normal'] as const)
+    it('carries cached friction on a tilted turntable that spins about ' + axis, () => {
+      const world = createWorld({ dims: 3, gravity: [0, -10, 0] });
+      setContactRecycleDistance(world, 0.05);
+      const tilt = 0.25;
+      const upright = axis === 'world Y';
+      const pose = (t: number) => {
+        const c = Math.cos(t / 2),
+          s = Math.sin(t / 2),
+          a = Math.cos(tilt / 2),
+          b = Math.sin(tilt / 2);
+        return [c * a, c * b, s * a, upright ? -s * b : s * b];
+      };
+      const normal = [0, Math.cos(tilt), Math.sin(tilt)];
+      const omega = upright ? [0, 1, 0] : normal;
+      const deck = addBody(world, { type: 'kinematic-position', rotation: pose(0) });
+      const mesh = addFlatQuadMesh(world, deck, 3);
+      const box = addBody(world, {
+        type: 'dynamic',
+        position: normal.map((x) => x / 2),
+        rotation: pose(0),
+        angularVelocity: omega,
+      });
+      addCollider(world, box, {
+        shape: { type: 'box', halfExtents: [0.4, 0.5, 0.4] },
+        density: 1,
+        friction: 0.9,
+      });
+      const hooks = box3DContactHooks(world, {
+        meshes: [mesh.handles],
+        movingSupports: true,
+        persistMovingPatches: true,
+        oneSided: true,
+        substeps: 1,
+      });
+      let slip = 0;
+      let recycled = 0;
+      for (let i = 1; i <= 360; i++) {
+        setKinematicTarget(world, deck, [0, 0, 0], pose(i / 60));
+        step(world, 1 / 60, { ...hooks, postSolve: (p) => void (p.recycled && recycled++) });
+        const p = getPosition(world, box);
+        const v = getLinearVelocity(world, box);
+        // Compare with the deck velocity omega x p below the box, after the start settles.
+        if (i > 20)
+          slip = Math.max(
+            slip,
+            Math.hypot(
+              v[0]! - (omega[1]! * p[2]! - omega[2]! * p[1]!),
+              v[1]! - omega[2]! * p[0]!,
+              v[2]! + omega[1]! * p[0]!
+            )
+          );
+      }
+      expect(recycled).toBeGreaterThan(1000);
+      expect(slip).toBeLessThan(0.004);
     });
-    addCollider(world, box, {
-      shape: { type: 'box', halfExtents: [0.4, 0.5, 0.4] },
-      density: 1,
-      friction: 0.9,
-    });
-    const hooks = box3DContactHooks(world, {
-      meshes: [mesh.handles],
-      movingSupports: true,
-      persistMovingPatches: true,
-      oneSided: true,
-      substeps: 1,
-    });
-    let slip = 0;
-    let recycled = 0;
-    for (let i = 1; i <= 360; i++) {
-      setKinematicTarget(world, deck, [0, 0, 0], pose(i / 60));
-      step(world, 1 / 60, { ...hooks, postSolve: (p) => void (p.recycled && recycled++) });
-      const p = getPosition(world, box);
-      const v = getLinearVelocity(world, box);
-      // The deck point below the box moves at omega x p with omega = 1 rad/s about Y.
-      if (i > 20) slip = Math.max(slip, Math.hypot(v[0]! - p[2]!, v[1]!, v[2]! + p[0]!));
-    }
-    expect(recycled).toBeGreaterThan(1000);
-    expect(slip).toBeLessThan(0.01);
-  });
 });

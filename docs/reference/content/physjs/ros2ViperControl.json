@@ -1,0 +1,48 @@
+{
+  "usage": "ros2ViperControl(time, input)",
+  "definition": "`ros2ViperControl(time, input)` encodes a `Ros2ViperControl` command (`{ steering, lifting, stallTorque, noLoadSpeed }`) into an encapsulated XCDR1 `chrono_ros_interfaces/msg/ViperDCMotorControl` `Ros2Message`.",
+  "details": [
+    "Encodes the nested `ViperDriver` fields (`steering` with up to 4 `{ wheelId: 0..4, angle }` entries in radians and `lifting` in radians), followed by `stallTorque` (`float64 torque` in N m, `uint8 wheelId` in `0..3`) and `noLoadSpeed` (`float64 speed` in rad/s, `uint8 wheelId` in `0..3`).",
+    "Unlike `steering`, where `wheelId === 4` broadcasts to all four wheels, `stallTorque.wheelId` and `noLoadSpeed.wheelId` must each be an integer in `0..3`; passing `4` or any out-of-range value throws `RangeError('rover id or sequence out of range')`.",
+    "Non-finite numeric fields or invalid `time` throw a `RangeError`. Negative `torque` or non-positive `speed` are validated when the message is applied via `ros2ViperState` rather than during raw encoding.",
+    "Pair with `readRos2ViperControl` to decode or pass `msg.data` directly to `ros2ViperState(previous, msg.data)`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { readRos2ViperControl, ros2ViperControl } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode a `ViperDCMotorControl` message and decode it back with `readRos2ViperControl`.",
+      "input": "const msg = ros2ViperControl(2.0, {\n  steering: [{ wheelId: 4, angle: 0.15 }],\n  lifting: 0.05,\n  stallTorque: { wheelId: 0, torque: 250 },\n  noLoadSpeed: { wheelId: 0, speed: 3.5 },\n});\nassert.equal(msg.type, 'chrono_ros_interfaces/msg/ViperDCMotorControl');\nassert.equal(msg.stamp, 2000000000n);\nconst decoded = readRos2ViperControl(msg.data);\nassert.deepEqual(decoded.stallTorque, { torque: 250, wheelId: 0 });\nassert.deepEqual(decoded.noLoadSpeed, { speed: 3.5, wheelId: 0 });\nassert.equal(decoded.lifting, 0.05);\nconsole.log(decoded.stallTorque, decoded.noLoadSpeed);",
+      "executed": true,
+      "output": "{\"torque\":250,\"wheelId\":0} {\"speed\":3.5,\"wheelId\":0}"
+    },
+    {
+      "section": "Scope",
+      "description": "Update motor parameters on different wheels (`wheelId: 2` for stall torque, `wheelId: 3` for no-load speed) with an empty steering list.",
+      "input": "const msg = ros2ViperControl(0.25, {\n  steering: [],\n  lifting: 0,\n  stallTorque: { wheelId: 2, torque: 180 },\n  noLoadSpeed: { wheelId: 3, speed: 2.5 },\n});\nconst decoded = readRos2ViperControl(msg.data);\nassert.equal(decoded.steering.length, 0);\nassert.equal(decoded.stallTorque.wheelId, 2);\nassert.equal(decoded.noLoadSpeed.wheelId, 3);\nconsole.log(decoded.stallTorque.wheelId, decoded.noLoadSpeed.wheelId);",
+      "executed": true,
+      "output": "2 3"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Feeding `ros2ViperControl(...).data` into `ros2ViperState` updates the addressed wheel's stall torque and no-load speed while preserving defaults on the remaining wheels.",
+      "input": "import { ros2ViperState } from '@danielsimonjr/physjs';\nconst data = ros2ViperControl(1, {\n  steering: [{ wheelId: 1, angle: 0.2 }],\n  lifting: 0.1,\n  stallTorque: { wheelId: 1, torque: 220 },\n  noLoadSpeed: { wheelId: 1, speed: 4 },\n}).data;\nconst next = ros2ViperState(undefined, data);\nassert.deepEqual(next.steering, [0, 0.2, 0, 0]);\nassert.deepEqual(next.stallTorque, [300, 220, 300, 300]);\nassert.deepEqual(next.noLoadSpeed, [Math.PI, 4, Math.PI, Math.PI]);\nconsole.log(next.steering, next.stallTorque);",
+      "executed": true,
+      "output": "[0,0.2,0,0] [300,220,300,300]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Using broadcast `wheelId: 4` on `stallTorque` or `noLoadSpeed` throws a `RangeError` (only `0..3` are valid).",
+      "input": "let badTorqueId = false;\nlet badSpeedId = false;\ntry {\n  ros2ViperControl(0, {\n    steering: [],\n    lifting: 0,\n    stallTorque: { wheelId: 4, torque: 300 },\n    noLoadSpeed: { wheelId: 0, speed: 3 },\n  });\n} catch (err) {\n  badTorqueId = err instanceof RangeError;\n}\ntry {\n  ros2ViperControl(0, {\n    steering: [],\n    lifting: 0,\n    stallTorque: { wheelId: 0, torque: 300 },\n    noLoadSpeed: { wheelId: 4, speed: 3 },\n  });\n} catch (err) {\n  badSpeedId = err instanceof RangeError;\n}\nassert.equal(badTorqueId, true);\nassert.equal(badSpeedId, true);\nconsole.log(badTorqueId, badSpeedId);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`readRos2ViperControl`](readRos2ViperControl.md), [`ros2ViperState`](ros2ViperState.md), [`ros2ViperDriver`](ros2ViperDriver.md), and [`applyRos2ViperDriver`](applyRos2ViperDriver.md).",
+  "seeAlso": [
+    "readRos2ViperControl",
+    "ros2ViperState",
+    "ros2ViperDriver",
+    "applyRos2ViperDriver"
+  ]
+}

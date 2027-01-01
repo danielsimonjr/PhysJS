@@ -1,0 +1,46 @@
+{
+  "usage": "readRos2ViperDriver(bytes)",
+  "definition": "`readRos2ViperDriver(bytes)` decodes an encapsulated XCDR1 `chrono_ros_interfaces/msg/ViperDriver` payload into `{ steering, lifting }`, validating sequence bounds, wheel IDs, finite float values, and exact payload length (including optional 4-byte DDS padding).",
+  "details": [
+    "Validates the 4-byte XCDR1 header via `cdr(bytes)` (supporting both little-endian `bytes[1] === 1` and big-endian `bytes[1] === 0`), reads `steering.length <= 4`, each `{ angle, wheelId }` with `wheelId` in `0..4` and finite `angle` (radians), and finite `lifting` (radians).",
+    "Checks exact payload consumption via `reader.finish()`: always requires `bytes[2] === 0` and `bytes[3] <= 3`, and allows an exact match or declared DDS alignment padding (payload length divisible by 4); throws `RangeError('unexpected rover payload length')` on trailing bytes. A truncated buffer throws the native `DataView` out-of-bounds `RangeError` instead.",
+    "Throws `RangeError('rover id or sequence out of range')` for out-of-range sequence lengths or wheel IDs, and `TypeError('nonfinite rover field')` for `NaN` or infinite doubles."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { readRos2ViperDriver, ros2ViperDriver } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Decode a `ViperDriver` CDR payload into `{ steering, lifting }`.",
+      "input": "const payload = ros2ViperDriver(0.5, { steering: [{ wheelId: 4, angle: 0.25 }], lifting: -0.05 }).data;\nconst cmd = readRos2ViperDriver(payload);\nassert.deepEqual(cmd, { steering: [{ angle: 0.25, wheelId: 4 }], lifting: -0.05 });\nconsole.log(cmd);",
+      "executed": true,
+      "output": "{\"steering\":[{\"angle\":0.25,\"wheelId\":4}],\"lifting\":-0.05}"
+    },
+    {
+      "section": "Scope",
+      "description": "Decodes subarray views with non-zero `byteOffset` and empty steering sequences.",
+      "input": "const raw = ros2ViperDriver(0, { steering: [], lifting: 0.4 }).data;\nconst padded = new Uint8Array(raw.byteLength + 10);\npadded.set(raw, 6);\nconst cmd = readRos2ViperDriver(padded.subarray(6, 6 + raw.byteLength));\nassert.deepEqual(cmd, { steering: [], lifting: 0.4 });\nconsole.log(cmd.steering.length, cmd.lifting);",
+      "executed": true,
+      "output": "0 0.4"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Preserves exact order and values of all four steering wheel entries (`wheelId = 0..3`).",
+      "input": "const entries = [\n  { wheelId: 0, angle: 0.12 },\n  { wheelId: 1, angle: -0.12 },\n  { wheelId: 2, angle: 0.05 },\n  { wheelId: 3, angle: -0.05 },\n];\nconst cmd = readRos2ViperDriver(ros2ViperDriver(1, { steering: entries, lifting: 0.3 }).data);\nassert.deepEqual(cmd.steering.map((e) => e.wheelId), [0, 1, 2, 3]);\nassert.deepEqual(cmd.steering.map((e) => e.angle), [0.12, -0.12, 0.05, -0.05]);\nassert.equal(cmd.lifting, 0.3);\nconsole.log(cmd.steering.map((e) => e.wheelId), cmd.lifting);",
+      "executed": true,
+      "output": "[0,1,2,3] 0.3"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A `NaN` `lifting` value throws `TypeError`, while trailing unconsumed bytes throw `RangeError`.",
+      "input": "const base = ros2ViperDriver(0, { steering: [], lifting: 0 }).data;\nconst withNan = new Uint8Array(base);\nnew DataView(withNan.buffer).setFloat64(withNan.byteLength - 8, Number.NaN, true);\nlet nanErr = false;\nlet extraErr = false;\ntry {\n  readRos2ViperDriver(withNan);\n} catch (err) {\n  nanErr = err instanceof TypeError;\n}\nconst extra = new Uint8Array(base.byteLength + 4);\nextra.set(base);\ntry {\n  readRos2ViperDriver(extra);\n} catch (err) {\n  extraErr = err instanceof RangeError;\n}\nassert.equal(nanErr, true);\nassert.equal(extraErr, true);\nconsole.log(nanErr, extraErr);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`ros2ViperDriver`](ros2ViperDriver.md), [`readRos2ViperControl`](readRos2ViperControl.md), and [`readRos2RassorDriver`](readRos2RassorDriver.md).",
+  "seeAlso": [
+    "ros2ViperDriver",
+    "readRos2ViperControl",
+    "readRos2RassorDriver"
+  ]
+}

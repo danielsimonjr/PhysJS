@@ -1,0 +1,46 @@
+{
+  "usage": "readRos2ViperControl(bytes)",
+  "definition": "`readRos2ViperControl(bytes)` decodes an encapsulated XCDR1 `chrono_ros_interfaces/msg/ViperDCMotorControl` payload into `{ steering, lifting, stallTorque, noLoadSpeed }`, validating CDR alignment, wheel IDs, finite doubles, and exact payload length.",
+  "details": [
+    "Validates the XCDR1 header via `cdr(bytes)` (supporting little-endian and big-endian CDR), decodes the nested `ViperDriver` (`steering` length `0..4`, `wheelId` in `0..4`, finite `angle` and `lifting` in radians), then decodes `stallTorque: { torque, wheelId }` (`wheelId` in `0..3`) and `noLoadSpeed: { speed, wheelId }` (`wheelId` in `0..3`).",
+    "Throws `RangeError('rover id or sequence out of range')` if `steering.length > 4`, any steering `wheelId > 4`, or either motor `wheelId > 3`.",
+    "Throws `TypeError('nonfinite rover field')` if any `float64` value is `NaN` or infinite, and `RangeError('unexpected rover payload length')` if bytes remain after the last field (beyond declared 4-byte DDS alignment padding). A truncated buffer throws the native `DataView` out-of-bounds `RangeError` instead."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { readRos2ViperControl, ros2ViperControl } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Decode a `ViperDCMotorControl` payload and verify its steering, lifting, stall torque, and no-load speed fields.",
+      "input": "const payload = ros2ViperControl(1.0, {\n  steering: [{ wheelId: 0, angle: -0.1 }, { wheelId: 1, angle: 0.1 }],\n  lifting: 0.2,\n  stallTorque: { wheelId: 2, torque: 280 },\n  noLoadSpeed: { wheelId: 3, speed: 3.14 },\n}).data;\nconst out = readRos2ViperControl(payload);\nassert.equal(out.steering.length, 2);\nassert.equal(out.lifting, 0.2);\nassert.deepEqual(out.stallTorque, { torque: 280, wheelId: 2 });\nassert.deepEqual(out.noLoadSpeed, { speed: 3.14, wheelId: 3 });\nconsole.log(out.steering.length, out.lifting, out.stallTorque.torque, out.noLoadSpeed.speed);",
+      "executed": true,
+      "output": "2 0.2 280 3.14"
+    },
+    {
+      "section": "Scope",
+      "description": "Supports optional DDS 4-byte alignment padding declared in encapsulation byte `bytes[3]`.",
+      "input": "const raw = ros2ViperControl(0, {\n  steering: [],\n  lifting: 0,\n  stallTorque: { wheelId: 0, torque: 300 },\n  noLoadSpeed: { wheelId: 0, speed: 3 },\n}).data;\nconst pad = (4 - ((raw.byteLength - 4) % 4)) % 4;\nconst padded = new Uint8Array(raw.byteLength + pad);\npadded.set(raw);\npadded[3] = pad;\nconst out = readRos2ViperControl(padded);\nassert.equal(out.stallTorque.torque, 300);\nassert.equal(out.noLoadSpeed.speed, 3);\nconsole.log(pad, out.stallTorque.torque, out.noLoadSpeed.speed);",
+      "executed": true,
+      "output": "3 300 3"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Re-encoding the decoded `Ros2ViperControl` with `ros2ViperControl` reproduces identical CDR bytes.",
+      "input": "const orig = ros2ViperControl(0.5, {\n  steering: [{ wheelId: 4, angle: 0.25 }],\n  lifting: -0.1,\n  stallTorque: { wheelId: 1, torque: 200 },\n  noLoadSpeed: { wheelId: 2, speed: 2.5 },\n}).data;\nconst decoded = readRos2ViperControl(orig);\nconst reencoded = ros2ViperControl(0.5, decoded).data;\nassert.equal(orig.byteLength, reencoded.byteLength);\nassert.equal(orig.every((b, i) => b === reencoded[i]), true);\nconsole.log(orig.byteLength, orig.every((b, i) => b === reencoded[i]));",
+      "executed": true,
+      "output": "61 true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a shorter `ViperDriver` payload (without motor fields) is truncated for this decoder and throws a `RangeError`.",
+      "input": "import { ros2ViperDriver } from '@danielsimonjr/physjs';\nlet threw = false;\ntry {\n  readRos2ViperControl(ros2ViperDriver(0, { steering: [], lifting: 0 }).data);\n} catch (err) {\n  threw = err instanceof RangeError;\n}\nassert.equal(threw, true);\nconsole.log(threw);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`ros2ViperControl`](ros2ViperControl.md), [`ros2ViperState`](ros2ViperState.md), and [`readRos2ViperDriver`](readRos2ViperDriver.md).",
+  "seeAlso": [
+    "ros2ViperControl",
+    "ros2ViperState",
+    "readRos2ViperDriver"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "usage": "ros2CraneState(time, motion)",
+  "definition": "`ros2CraneState(time, motion)` encodes hydraulic cylinder extension (`motion.stroke`, m) and extension rate (`motion.speed`, m/s) matching Chrono 10's `ChROSCraneStateHandler` into a `std_msgs/msg/Float64MultiArray` `Ros2Message` labeled `'crane_state'`.",
+  "details": [
+    "Returns `{ type: 'std_msgs/msg/Float64MultiArray', stamp, data }` with `layout.dim = [{ label: 'crane_state', size: 2, stride: 2 }]`, `layout.data_offset = 0`, and `data = [motion.stroke, motion.speed]`.",
+    "Accepts any object providing finite `stroke` and `speed` numbers, including the return value of `getHydraulicMotion`.",
+    "Throws a `RangeError` if `time` is negative/non-finite/out of range or if `motion.stroke` or `motion.speed` is non-finite."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ros2CraneState } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode cylinder stroke and extension speed into a `'crane_state'` `Float64MultiArray` message.",
+      "input": "const msg = ros2CraneState(0.75, { stroke: 0.35, speed: -0.12 });\nassert.equal(msg.type, 'std_msgs/msg/Float64MultiArray');\nassert.equal(msg.stamp, 750000000n);\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst start = msg.data.byteLength - 16;\nconst values = [v.getFloat64(start, true), v.getFloat64(start + 8, true)];\nassert.deepEqual(values, [0.35, -0.12]);\nassert.ok(new TextDecoder('latin1').decode(msg.data).includes('crane_state'));\nconsole.log(msg.stamp, values);",
+      "executed": true,
+      "output": "750000000n [0.35,-0.12]"
+    },
+    {
+      "section": "Scope",
+      "description": "Pass the output of `getHydraulicMotion` directly to `ros2CraneState`.",
+      "input": "import { addBody, createWorld, getHydraulicMotion } from '@danielsimonjr/physjs';\nconst world = createWorld({ dims: 2, gravity: [0, 0] });\nconst a = addBody(world, { type: 'static', position: [0, 0] });\nconst b = addBody(world, { type: 'dynamic', mass: 5, position: [1.5, 0], linearVelocity: [0.4, 0] });\nconst motion = getHydraulicMotion(world, { bodyA: a, bodyB: b, anchorA: [0, 0], anchorB: [0, 0], referenceLength: 1 });\nconst msg = ros2CraneState(world.time, motion);\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst start = msg.data.byteLength - 16;\nconst stroke = v.getFloat64(start, true);\nconst speed = v.getFloat64(start + 8, true);\nassert.ok(Math.abs(stroke - 0.5) < 1e-12);\nassert.ok(Math.abs(speed - 0.4) < 1e-12);\nconsole.log(stroke, speed);",
+      "executed": true,
+      "output": "0.5 0.4"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The encoded layout has `size = 2`, `stride = 2`, `data_offset = 0`, and `data.length = 2`.",
+      "input": "const msg = ros2CraneState(0, { stroke: 0, speed: 0 });\nconst v = new DataView(msg.data.buffer, msg.data.byteOffset, msg.data.byteLength);\nconst dataLenOff = 36;\nassert.equal(v.getUint32(dataLenOff, true), 2);\nassert.equal(v.getUint32(dataLenOff - 4, true), 0);\nassert.equal(v.getUint32(dataLenOff - 8, true), 2);\nassert.equal(v.getUint32(dataLenOff - 12, true), 2);\nconsole.log(v.getUint32(dataLenOff - 12, true), v.getUint32(dataLenOff, true));",
+      "executed": true,
+      "output": "2 2"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A non-finite `stroke` or a negative `time` throws a `RangeError`.",
+      "input": "let badVal = false;\nlet badTime = false;\ntry {\n  ros2CraneState(0, { stroke: Number.POSITIVE_INFINITY, speed: 0 });\n} catch (err) {\n  badVal = err instanceof RangeError;\n}\ntry {\n  ros2CraneState(-1, { stroke: 0, speed: 0 });\n} catch (err) {\n  badTime = err instanceof RangeError;\n}\nassert.equal(badVal, true);\nassert.equal(badTime, true);\nconsole.log(badVal, badTime);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`ros2ActuatorState`](ros2ActuatorState.md), [`getHydraulicMotion`](getHydraulicMotion.md), and [`encodeRos2Mcap`](encodeRos2Mcap.md).",
+  "seeAlso": [
+    "ros2ActuatorState",
+    "getHydraulicMotion",
+    "encodeRos2Mcap"
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "usage": "ros2ChangeState(id, label?)",
+  "definition": "`ros2ChangeState(id, label?)` encodes a `lifecycle_msgs/srv/ChangeState` request (`lifecycle_msgs/msg/Transition` with `uint8 id` and optional UTF-8 `label`, defaulting to `''`) as an encapsulated little-endian XCDR1 `Uint8Array`.",
+  "details": [
+    "`id` must be an integer in `0..255` (for example `1` = `TRANSITION_CONFIGURE`, `3` = `TRANSITION_ACTIVATE`, `4` = `TRANSITION_DEACTIVATE`); any non-integer or out-of-range value throws `RangeError('invalid transition id')`.",
+    "`label` defaults to `''` and is encoded as a 4-byte-aligned CDR string (`u32(utf8Len + 1)` followed by UTF-8 bytes and trailing `0` NUL terminator). Non-string values or strings containing `\\0` throw `TypeError('invalid ROS string')`.",
+    "Writes the 4-byte little-endian XCDR1 header `[0, 1, 0, 0]`, `id` at byte `4`, 3 alignment padding bytes (`5..7`), the `u32` string length at bytes `8..11`, and the NUL-terminated label bytes starting at byte `12`.",
+    "Send with `bridge.callService(name, ros2ChangeState(id, label))` and decode the boolean result with `readRos2ChangeState`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { readRos2ChangeStateRequest, ros2ChangeState } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode a `ChangeState` transition request with `id = 1` and label `'configure'` and verify its decoded fields.",
+      "input": "const req = ros2ChangeState(1, 'configure');\nconst decoded = readRos2ChangeStateRequest(req);\nassert.equal(req[4], 1);\nassert.deepEqual(decoded, { id: 1, label: 'configure' });\nconsole.log(req.byteLength, decoded.id, decoded.label);",
+      "executed": true,
+      "output": "22 1 configure"
+    },
+    {
+      "section": "Scope",
+      "description": "Omitting `label` defaults to `''` (encoded as `length = 1` with a single NUL terminator byte, 13 bytes total).",
+      "input": "const req = ros2ChangeState(3);\nconst v = new DataView(req.buffer, req.byteOffset, req.byteLength);\nassert.equal(req.byteLength, 13);\nassert.equal(req[4], 3);\nassert.equal(v.getUint32(8, true), 1);\nassert.equal(req[12], 0);\nassert.deepEqual(readRos2ChangeStateRequest(req), { id: 3, label: '' });\nconsole.log(req.byteLength, req[4], v.getUint32(8, true));",
+      "executed": true,
+      "output": "13 3 1"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`ros2ChangeState(id, label)` shares the exact wire layout (`uint8 id` + `string label`) with `ros2StateResponse(id, label)`.",
+      "input": "import { ros2StateResponse } from '@danielsimonjr/physjs';\nconst a = ros2ChangeState(4, 'deactivate');\nconst b = ros2StateResponse(4, 'deactivate');\nassert.equal(a.byteLength, b.byteLength);\nassert.equal(a.every((x, i) => x === b[i]), true);\nconsole.log(a.byteLength, a.every((x, i) => x === b[i]));",
+      "executed": true,
+      "output": "23 true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Transition IDs outside `0..255` or non-integers throw a `RangeError`, and labels containing a NUL character throw a `TypeError`.",
+      "input": "let badId = false;\nlet badLabel = false;\ntry {\n  ros2ChangeState(256);\n} catch (err) {\n  badId = err instanceof RangeError;\n}\ntry {\n  ros2ChangeState(1, 'bad\\0label');\n} catch (err) {\n  badLabel = err instanceof TypeError;\n}\nassert.equal(badId, true);\nassert.equal(badLabel, true);\nconsole.log(badId, badLabel);",
+      "executed": true,
+      "output": "true true"
+    }
+  ],
+  "seeAlsoText": "See [`readRos2ChangeState`](readRos2ChangeState.md), [`ros2GetState`](ros2GetState.md), [`readRos2State`](readRos2State.md), and [`createRos2Bridge`](createRos2Bridge.md).",
+  "seeAlso": [
+    "readRos2ChangeState",
+    "ros2GetState",
+    "readRos2State",
+    "createRos2Bridge"
+  ]
+}

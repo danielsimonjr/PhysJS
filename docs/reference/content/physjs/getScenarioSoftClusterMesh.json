@@ -1,0 +1,48 @@
+{
+  "usage": "getScenarioSoftClusterMesh(scene, cluster, id)",
+  "definition": "`getScenarioSoftClusterMesh(scene, cluster, id)` resolves a live `SoftClusterMesh` handle by scenario `cluster` ID and cluster-local mesh `id`, including disabled meshes, while rejecting unknown, stale, or removed clusters and meshes with a `RangeError`.",
+  "details": [
+    "Validates that `cluster` exists in `scene.softClusters`, has an active internal scenario binding matching `cluster`, belongs to `scene.softBodies.get(binding.owner)`, and lives in `scene.world`; throws `RangeError('unknown or stale soft cluster ...')` otherwise.",
+    "Looks up `id` in the cluster's named mesh index table and retrieves the live slot from `softClusterMeshes(cluster)`. If `id` is unknown or the mesh was removed with `removeSoftClusterMesh`, throws `RangeError('unknown or removed cluster mesh ...')`.",
+    "Meshes disabled via `setSoftClusterMeshEnabled(mesh, false)` remain resolvable and retain `mesh.enabled === false`.",
+    "The returned `SoftClusterMesh` can be toggled with `setSoftClusterMeshEnabled` or removed with `removeSoftClusterMesh`, and those enabled/disabled/removed states are preserved by `snapshotScenario` and `restoreScenario`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { createScenario, getScenarioSoftClusterMesh, removeSoftClusterMesh, setSoftClusterMeshEnabled } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Resolve a named mesh bound to a soft-body cluster in a 2-D scenario and inspect its index and enabled state.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'bar',\n    mesh: { type: 'rope', start: [0, 0], end: [2, 0], particles: 3 },\n    mass: 3,\n  }],\n  softClusters: [{\n    id: 'tip',\n    body: 'bar',\n    particles: [0, 1],\n    meshes: [{ id: 'panel', binding: { mode: 'direct', particles: [0, 1], indices: [0, 1] } }],\n  }],\n});\nconst mesh = getScenarioSoftClusterMesh(scene, 'tip', 'panel');\nassert.equal(mesh.index, 0);\nassert.equal(mesh.enabled, true);\nconsole.log(mesh.index, mesh.enabled);",
+      "executed": true,
+      "output": "0 true"
+    },
+    {
+      "section": "Scope",
+      "description": "A disabled cluster mesh remains resolvable through `getScenarioSoftClusterMesh` with `enabled === false`.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'bar',\n    mesh: { type: 'rope', start: [0, 0], end: [2, 0], particles: 3 },\n    mass: 3,\n  }],\n  softClusters: [{\n    id: 'c1',\n    body: 'bar',\n    particles: [0, 1, 2],\n    meshes: [\n      { id: 'front', binding: { mode: 'direct', particles: [0, 1], indices: [0, 1] } },\n      { id: 'back', binding: { mode: 'direct', particles: [1, 2], indices: [0, 1] } },\n    ],\n  }],\n});\nconst back = getScenarioSoftClusterMesh(scene, 'c1', 'back');\nsetSoftClusterMeshEnabled(back, false);\nconst again = getScenarioSoftClusterMesh(scene, 'c1', 'back');\nassert.equal(again, back);\nassert.equal(again.index, 1);\nassert.equal(again.enabled, false);\nconsole.log(again.index, again.enabled);",
+      "executed": true,
+      "output": "1 false"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Disabling a cluster mesh via `getScenarioSoftClusterMesh` survives a `snapshotScenario`/`restoreScenario` round-trip.",
+      "input": "import { restoreScenario, snapshotScenario } from '@danielsimonjr/physjs';\nconst scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'bar',\n    mesh: { type: 'rope', start: [0, 0], end: [2, 0], particles: 3 },\n    mass: 3,\n  }],\n  softClusters: [{\n    id: 'c1',\n    body: 'bar',\n    particles: [0, 1],\n    meshes: [{ id: 'm1', binding: { mode: 'direct', particles: [0, 1], indices: [0, 1] } }],\n  }],\n});\nsetSoftClusterMeshEnabled(getScenarioSoftClusterMesh(scene, 'c1', 'm1'), false);\nconst restored = restoreScenario(snapshotScenario(scene));\nconst restoredMesh = getScenarioSoftClusterMesh(restored, 'c1', 'm1');\nassert.equal(restoredMesh.enabled, false);\nassert.equal(restoredMesh.index, 0);\nconsole.log(restoredMesh.index, restoredMesh.enabled);",
+      "executed": true,
+      "output": "0 false"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Removing a cluster mesh with `removeSoftClusterMesh` causes subsequent `getScenarioSoftClusterMesh` lookups to throw a `RangeError`.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [],\n  instances: [],\n  softBodies: [{\n    id: 'bar',\n    mesh: { type: 'rope', start: [0, 0], end: [2, 0], particles: 3 },\n    mass: 3,\n  }],\n  softClusters: [{\n    id: 'c1',\n    body: 'bar',\n    particles: [0, 1],\n    meshes: [{ id: 'm1', binding: { mode: 'direct', particles: [0, 1], indices: [0, 1] } }],\n  }],\n});\nconst mesh = getScenarioSoftClusterMesh(scene, 'c1', 'm1');\nremoveSoftClusterMesh(mesh);\nlet threw = false;\ntry {\n  getScenarioSoftClusterMesh(scene, 'c1', 'm1');\n} catch (err) {\n  threw = err instanceof RangeError;\n}\nassert.equal(threw, true);\nconsole.log(threw);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`addSoftClusterMesh`](addSoftClusterMesh.md), [`setSoftClusterMeshEnabled`](setSoftClusterMeshEnabled.md), [`removeSoftClusterMesh`](removeSoftClusterMesh.md), and [`createScenario`](createScenario.md).",
+  "seeAlso": [
+    "addSoftClusterMesh",
+    "setSoftClusterMeshEnabled",
+    "removeSoftClusterMesh",
+    "createScenario"
+  ]
+}

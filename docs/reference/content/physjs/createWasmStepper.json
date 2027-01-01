@@ -1,0 +1,47 @@
+{
+  "usage": "createWasmStepper(options?)",
+  "definition": "`createWasmStepper(options?)` compiles the embedded WebAssembly rigid-body integration and constraint-pair projection kernel once and returns a reusable `WasmStepper` function with the same call signature as `step(world, dt, hooks?)`.",
+  "details": [
+    "`options.simd` selects the WebAssembly SIMD policy: `'auto'` (default, uses SIMD when `WebAssembly.validate` accepts the embedded SIMD kernel), `'required'` (throws an `Error` if SIMD is unavailable), or `'off'` (forces the scalar WebAssembly kernel). Any other value throws a `RangeError` (`'invalid SIMD option'`).",
+    "The returned `WasmStepper` exposes two read-only enumerable properties: `simd` (`boolean`, whether the SIMD kernel is active) and `constraintPairs` (`number`, count of independent constraint pairs projected by the WebAssembly pair projector during the most recent step, reset to `0` at the start of each call).",
+    "Dynamic body velocity integration and position advancement of integrating (dynamic and kinematic) bodies run in WebAssembly memory in batches of `256` bodies, and independent solver constraint pairs are projected by the same kernel. Kinematic velocity updates and orientation updates (for nonzero angular velocity, on PhysJS `[w, x, y, z]` unit quaternions with rates in radians per second) use the reference TypeScript integrators.",
+    "The returned stepper is registered internally, so `stepMultibodyScene` and `stepMultibodyScenes` accept it as `options.rigidStepper` (they throw a `TypeError` for any function other than `step` or a PhysJS WebAssembly stepper). `stepScenarioHydraulics` takes it as an ordinary step function in `options.advance`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, createWasmStepper, createWorld, getPosition, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Create a WebAssembly stepper and advance a falling dynamic body for one step.",
+      "input": "const wasmStep = createWasmStepper();\nconst world = createWorld({ dims: 2, gravity: [0, -10] });\nconst b = addBody(world, { type: 'dynamic', mass: 1, position: [0, 10] });\nwasmStep(world, 0.1);\nconst pos = getPosition(world, b);\nassert.equal(typeof wasmStep.simd, 'boolean');\nassert.equal(wasmStep.constraintPairs, 0);\nassert.ok(Math.abs(pos[1] - 9.9) < 1e-12);\nconsole.log(typeof wasmStep.simd, wasmStep.constraintPairs, Number(pos[1].toFixed(4)));",
+      "executed": true,
+      "output": "boolean 0 9.9"
+    },
+    {
+      "section": "Scope",
+      "description": "Select the scalar WebAssembly kernel explicitly with `{ simd: 'off' }` and inspect `constraintPairs` on two independent colliding pairs.",
+      "input": "const scalarStep = createWasmStepper({ simd: 'off' });\nassert.equal(scalarStep.simd, false);\nconst world = createWorld({ dims: 2, gravity: [0, -10] });\nconst ground = addBody(world, { type: 'static', position: [0, 0] });\naddCollider(world, ground, { shape: { type: 'rectangle', halfExtents: [20, 0.5] }, density: 1 });\nfor (const x of [-5, 5]) {\n  const b = addBody(world, { type: 'dynamic', mass: 1, position: [x, 0.95] });\n  addCollider(world, b, { shape: { type: 'circle', radius: 0.5 }, density: 1 });\n}\nscalarStep(world, 1 / 60);\nassert.ok(scalarStep.constraintPairs > 0);\nconsole.log(scalarStep.simd, scalarStep.constraintPairs > 0);",
+      "executed": true,
+      "output": "false true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Stepping with `createWasmStepper({ simd: 'off' })` matches the TypeScript `step` function to machine precision on free-body motion.",
+      "input": "const wasmStep = createWasmStepper({ simd: 'off' });\nconst w1 = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst w2 = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst desc = { type: 'dynamic', mass: 2, position: [1, 5, -2], linearVelocity: [3, 0, -1], angularVelocity: [0, 1, 0] };\nconst b1 = addBody(w1, desc);\nconst b2 = addBody(w2, desc);\nfor (let i = 0; i < 10; i++) {\n  step(w1, 1 / 60);\n  wasmStep(w2, 1 / 60);\n}\nconst p1 = getPosition(w1, b1);\nconst p2 = getPosition(w2, b2);\nconst maxDiff = Math.max(...p1.map((v, i) => Math.abs(v - p2[i])));\nassert.ok(maxDiff < 1e-12);\nassert.deepEqual(p2.map((v) => Number(v.toFixed(4))), [1.5, 4.8501, -2.1667]);\nconsole.log(maxDiff < 1e-12, p2.map((v) => Number(v.toFixed(4))));",
+      "executed": true,
+      "output": "true [1.5,4.8501,-2.1667]"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing an unrecognized `simd` mode throws a `RangeError`.",
+      "input": "let threw = false;\ntry {\n  createWasmStepper({ simd: 'invalid' });\n} catch (err) {\n  threw = err instanceof RangeError;\n}\nassert.equal(threw, true);\nconsole.log(threw);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`step`](step.md) for the pure TypeScript stepper, [`WasmOptions`](WasmOptions.md), and [`WasmStepper`](WasmStepper.md).",
+  "seeAlso": [
+    "step",
+    "WasmOptions",
+    "WasmStepper"
+  ]
+}

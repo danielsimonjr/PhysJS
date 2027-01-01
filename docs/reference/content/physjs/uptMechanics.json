@@ -1,0 +1,47 @@
+{
+  "usage": "uptMechanics(world, body)",
+  "definition": "`uptMechanics(world, body)` binds the current mass and linear velocity of `body` in `world` to Universal Physics Tensor (UPT) classical mechanics scalar observations, returning one `CE-momentum` row per world axis followed by one `CE-kinetic-energy` row.",
+  "details": [
+    "Returns an array of `UptObservation` objects of length `world.dims + 1`: indices `0` through `world.dims - 1` have `id: 'CE-momentum'`, `axis` equal to the zero-based world axis, `prefactor: 1`, `inputs.tensors` containing `'mass'` and `'velocity'`, and `target = mass * velocity[axis]`.",
+    "The final entry has `id: 'CE-kinetic-energy'`, `axis: null`, `prefactor: 0.5`, `inputs.tensors` containing `'mass'`, `'speed'` (`Math.hypot(...velocity)`), and `'2': 2` (the dimensionless exponent symbol in UPT), and `target = 0.5 * mass * speed^2` (computed as `mass * speed * (speed / 2)` when `speed >= 1` to avoid intermediate overflow).",
+    "Each row's `inputs` object contains `dimension: world.dims` and a `Map<string, number>` of SI values.",
+    "Throws a `RangeError` (`'expected finite positive mass and finite linear velocity'`) if `body` is static/kinematic (infinite or non-positive mass) or has non-finite linear velocity, and throws a `RangeError` (`'mechanics observation overflow'`) if any computed `target` is non-finite."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createWorld, uptMechanics } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Bind a moving 2-D dynamic body to UPT momentum and translational kinetic energy rows.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 2, linearVelocity: [3, 4] });\nconst rows = uptMechanics(world, body);\nassert.equal(rows.length, 3);\nassert.equal(rows[0].id, 'CE-momentum');\nassert.equal(rows[0].axis, 0);\nassert.equal(rows[0].target, 6);\nassert.equal(rows[1].id, 'CE-momentum');\nassert.equal(rows[1].axis, 1);\nassert.equal(rows[1].target, 8);\nassert.equal(rows[2].id, 'CE-kinetic-energy');\nassert.equal(rows[2].axis, null);\nassert.equal(rows[2].prefactor, 0.5);\nassert.equal(rows[2].target, 25);\nassert.equal(rows[2].inputs.tensors.get('speed'), 5);\nconsole.log(rows.map((r) => [r.id, r.axis, r.target]));",
+      "executed": true,
+      "output": "[[\"CE-momentum\",0,6],[\"CE-momentum\",1,8],[\"CE-kinetic-energy\",null,25]]"
+    },
+    {
+      "section": "Scope",
+      "description": "In 3-D, `uptMechanics` emits four rows: three signed momentum rows (axes `0`, `1`, `2`) and one kinetic energy row.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst body = addBody(world, { type: 'dynamic', mass: 4, linearVelocity: [1, -2, 2] });\nconst rows = uptMechanics(world, body);\nassert.equal(rows.length, 4);\nassert.equal(rows[0].inputs.dimension, 3);\nassert.deepEqual(rows.map((r) => r.target), [4, -8, 8, 18]);\nassert.equal(rows[3].inputs.tensors.get('2'), 2);\nconsole.log(rows.length, rows.map((r) => r.target));",
+      "executed": true,
+      "output": "4 [4,-8,8,18]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The kinetic energy target equals the sum of squared momentum components divided by `2 * mass`.",
+      "input": "const world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst mass = 2.5;\nconst body = addBody(world, { type: 'dynamic', mass, linearVelocity: [2, -3, 6] });\nconst rows = uptMechanics(world, body);\nconst pSq = rows.slice(0, 3).reduce((acc, r) => acc + r.target * r.target, 0);\nconst ke = rows[3].target;\nassert.ok(Math.abs(ke - pSq / (2 * mass)) < 1e-12);\nassert.equal(ke, 61.25);\nconsole.log(ke, pSq / (2 * mass));",
+      "executed": true,
+      "output": "61.25 61.25"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Static bodies have infinite mass, so `uptMechanics` rejects them with a `RangeError`.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst wall = addBody(world, { type: 'static' });\nlet threw = false;\ntry {\n  uptMechanics(world, wall);\n} catch (err) {\n  threw = err instanceof RangeError;\n}\nassert.equal(threw, true);\nconsole.log(threw);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`uptRotation`](uptRotation.md) for rotational and orbital UPT observations, [`physlibLean`](physlibLean.md) for Lean 4 momentum theorem generation, and [`UptObservation`](UptObservation.md).",
+  "seeAlso": [
+    "uptRotation",
+    "physlibLean",
+    "UptObservation"
+  ]
+}

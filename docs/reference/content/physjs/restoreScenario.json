@@ -1,0 +1,47 @@
+{
+  "usage": "restoreScenario(data)",
+  "definition": "`restoreScenario(data)` decodes a binary `PHYSJS-SCENARIO` checkpoint produced by `snapshotScenario` (as an `ArrayBuffer` or `Uint8Array`) into a fresh `LoadedScenario` with an independent `World` and restored controller, hydraulic, tire, fluid, soil, and soft-body states.",
+  "details": [
+    "Decodes `data` with `decodeEnvelope` and verifies `magic === 'PHYSJS-SCENARIO'`, `version === 1`, `world instanceof Uint8Array`, and `controllers instanceof Map`; throws a `RangeError` (`'invalid scenario checkpoint'`) otherwise.",
+    "Reconstructs the initial topology via `createScenario(saved.scenario)`, restores `scene.world` from `saved.world` via `restore`, and then validates and restores every saved subsystem in dependency order (reduced mechanisms, bindings/chains, hydraulics and rail, shell tires, fluid, voxel grids, soft-body separations, soft bodies, soft clusters, cluster joints, soils, and controllers).",
+    "Each call returns an independent `LoadedScenario` with its own typed arrays and maps; stepping the restored scene does not mutate the original scene or the checkpoint buffer.",
+    "Expects a trusted checkpoint. A truncated buffer, a wrong envelope, or mismatched subsystem counts or bindings throw a `RangeError` (a `TypeError` for some malformed inner fields). The envelope carries no integrity checksum, so altered bytes that still decode to valid values restore without an error."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { checksum, createScenario, getPosition, restoreScenario, snapshot, snapshotScenario, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Resume a saved `ArrayBuffer` checkpoint and continue stepping with identical trajectory to the live scene.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, -10] },\n  assets: [{ id: 'puck', body: { type: 'dynamic', mass: 2 } }],\n  instances: [{ id: 'p', asset: 'puck', position: [1, 8], linearVelocity: [2, 0] }],\n});\nstep(scene.world, 0.1);\nconst checkpoint = snapshotScenario(scene);\nconst resumed = restoreScenario(checkpoint);\nstep(scene.world, 0.1);\nstep(resumed.world, 0.1);\nassert.equal(checksum(resumed.world), checksum(scene.world));\nassert.deepEqual(getPosition(resumed.world, resumed.bodies.get('p')), getPosition(scene.world, scene.bodies.get('p')));\nassert.deepEqual(getPosition(resumed.world, resumed.bodies.get('p')).map((v) => Number(v.toFixed(4))), [1.4, 7.7]);\nconsole.log(checksum(resumed.world) === checksum(scene.world), getPosition(resumed.world, resumed.bodies.get('p')).map((v) => Number(v.toFixed(4))));",
+      "executed": true,
+      "output": "true [1.4,7.7]"
+    },
+    {
+      "section": "Scope",
+      "description": "`restoreScenario` accepts a `Uint8Array` view as well as an `ArrayBuffer`, and can restore the same checkpoint multiple times independently.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, -10] },\n  assets: [{ id: 'ball', body: { type: 'dynamic', mass: 1 } }],\n  instances: [{ id: 'b', asset: 'ball', position: [0, 4] }],\n});\nconst bytes = new Uint8Array(snapshotScenario(scene));\nconst branchA = restoreScenario(bytes);\nconst branchB = restoreScenario(bytes);\nstep(branchA.world, 0.2);\nconst posA = getPosition(branchA.world, branchA.bodies.get('b'));\nconst posB = getPosition(branchB.world, branchB.bodies.get('b'));\nassert.ok(posA[1] < posB[1]);\nassert.equal(posB[1], 4);\nassert.equal(Number(posA[1].toFixed(4)), 3.6);\nconsole.log(Number(posA[1].toFixed(4)), posB[1]);",
+      "executed": true,
+      "output": "3.6 4"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Re-snapshotting a freshly restored scenario yields a byte-identical `ArrayBuffer`.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 3, gravity: [0, -9.81, 0] },\n  assets: [{ id: 'crate', body: { type: 'dynamic', mass: 3 } }],\n  instances: [{ id: 'c1', asset: 'crate', position: [0, 5, 0] }],\n});\nstep(scene.world, 0.05);\nconst snap1 = new Uint8Array(snapshotScenario(scene));\nconst resumed = restoreScenario(snap1);\nconst snap2 = new Uint8Array(snapshotScenario(resumed));\nassert.equal(snap1.length, snap2.length);\nassert.equal(snap1.every((v, i) => v === snap2[i]), true);\nconsole.log(snap1.length === snap2.length, snap1.every((v, i) => v === snap2[i]));",
+      "executed": true,
+      "output": "true true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a raw `snapshot(world)` buffer (instead of `snapshotScenario(scene)`) throws a `RangeError` because the envelope magic is not `'PHYSJS-SCENARIO'`.",
+      "input": "const scene = createScenario({\n  version: 1,\n  world: { dims: 2, gravity: [0, 0] },\n  assets: [{ id: 'b', body: { type: 'static' } }],\n  instances: [{ id: 'g', asset: 'b' }],\n});\nlet rejected = false;\ntry {\n  restoreScenario(snapshot(scene.world));\n} catch (err) {\n  rejected = err instanceof RangeError;\n}\nassert.equal(rejected, true);\nconsole.log(rejected);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlsoText": "See [`snapshotScenario`](snapshotScenario.md) to create a checkpoint, [`restore`](restore.md) for raw `World` snapshots, and [`createScenario`](createScenario.md).",
+  "seeAlso": [
+    "snapshotScenario",
+    "restore",
+    "createScenario"
+  ]
+}

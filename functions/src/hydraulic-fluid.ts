@@ -1,9 +1,10 @@
 /** Fluid cavitation, Darcy-Weisbach turbulent pipe friction and lumped circuit heating. */
 import { fields, scalar } from './continuum/common';
 
-/** Cavitation and entrained-air bulk-modulus model (Cho-Merritt mixture law). */
+/** Cavitation and entrained-air bulk-modulus model (Cho-Merritt mixture law).
+ * All pressures of a circuit that uses this model are absolute. */
 export interface HydraulicCavitationOptions {
-  /** Vapor / cavitation pressure in Pa (must be strictly below tank pressure). Default 0. */
+  /** Absolute vapor pressure in Pa, not negative and strictly below tank pressure. Default 0. */
   readonly vaporPressure?: number;
   /** Atmospheric reference pressure in Pa for entrained free air. Default 101325. */
   readonly atmosphericPressure?: number;
@@ -93,7 +94,7 @@ export function checkCavitation(
   const vaporPressure =
     options.vaporPressure === undefined
       ? 0
-      : scalar('vaporPressure', options.vaporPressure, 'finite');
+      : scalar('vaporPressure', options.vaporPressure, 'nonNegative');
   const atmosphericPressure =
     options.atmosphericPressure === undefined
       ? 101325
@@ -131,9 +132,10 @@ export function effectiveBulkModulus(
     const w = s * s * (3 - 2 * s);
     return c.minBulk + (liquidBulk - c.minBulk) * w;
   }
-  const pAbs = Math.max(pressure - c.vaporPressure, 1);
+  // The gas follows the absolute pressure. The vapor pressure only sets the cavitation cutoff.
   const gasCompliance =
-    (c.airFraction * (c.atmosphericPressure / pAbs) ** (1 / c.polytropic)) / (c.polytropic * pAbs);
+    (c.airFraction * (c.atmosphericPressure / pressure) ** (1 / c.polytropic)) /
+    (c.polytropic * pressure);
   const raw = 1 / (1 / liquidBulk + gasCompliance);
   return Math.max(c.minBulk, Math.min(liquidBulk, raw));
 }
@@ -271,8 +273,9 @@ export function checkThermalState(
 export function effectiveViscosity(
   nominalViscosity: number,
   temperature: number,
-  thermal: ResolvedThermal
+  options: HydraulicThermalOptions
 ): number {
+  const thermal = checkThermalOptions(options);
   if (nominalViscosity === 0 || thermal.viscositySensitivity === 0) return nominalViscosity;
   const exponent = Math.max(
     -50,
@@ -284,13 +287,13 @@ export function effectiveViscosity(
 /** Backward Euler update of lumped circuit oil temperature with exact discrete first-law conservation. */
 export function stepHydraulicThermal(
   state: HydraulicThermalState,
-  options: ResolvedThermal,
+  options: HydraulicThermalOptions,
   heatPower: number,
   dt: number,
   viscosityUsed?: number
 ): { next: HydraulicThermalState; report: HydraulicThermalReport } {
   const power = Math.max(0, scalar('hydraulic heatPower', heatPower, 'finite'));
-  const { heatCapacity, ambientTemperature, coolingConductance } = options;
+  const { heatCapacity, ambientTemperature, coolingConductance } = checkThermalOptions(options);
   const deltaT =
     (dt * (power - coolingConductance * (state.temperature - ambientTemperature))) /
     (heatCapacity + dt * coolingConductance);

@@ -3,12 +3,14 @@ import {
   createWasmStepper,
   darcyFrictionFactor,
   effectiveBulkModulus,
+  effectiveViscosity,
   loadScenario,
   restoreScenario,
   serializeScenario,
   snapshotScenario,
   stepHydraulicActuator,
   stepHydraulicNetwork,
+  stepHydraulicThermal,
   stepScenarioHydraulics,
   type HydraulicCircuit,
   type HydraulicHoseOptions,
@@ -50,6 +52,34 @@ describe('hydraulic cavitation, turbulent hose flow and valve/circuit heating', 
     expect(bBand).toBeGreaterThan(2e6);
     expect(bBand).toBeLessThan(bulk);
     expect(effectiveBulkModulus(1e6, bulk, pure)).toBe(bulk);
+  });
+
+  it('compresses entrained air with the absolute pressure above the vapor pressure', () => {
+    const bulk = 1.5e9;
+    const air = { vaporPressure: 2000, airFraction: 1e-4, polytropic: 1.4, minBulk: 1e6 };
+    for (const p of [5000, 20000, 101325]) {
+      const gas = (1e-4 * (101325 / p) ** (1 / 1.4)) / (1.4 * p);
+      expect(effectiveBulkModulus(p, bulk, air) * (1 / bulk + gas)).toBeCloseTo(1, 12);
+    }
+    expect(effectiveBulkModulus(2000, bulk, air)).toBe(1e6);
+    expect(() => effectiveBulkModulus(5000, bulk, { ...air, vaporPressure: -1000 })).toThrow(
+      'vaporPressure'
+    );
+  });
+
+  it('exposes the viscosity and heat balance laws with default options', () => {
+    const oil = { heatCapacity: 2000, ambientTemperature: 300 };
+    expect(effectiveViscosity(0.04, 350, oil)).toBe(0.04);
+    expect(effectiveViscosity(0.04, 350, { ...oil, viscositySensitivity: 0.02 })).toBeCloseTo(
+      0.04 * Math.exp(-1),
+      12
+    );
+    const state = { temperature: 320, generatedHeat: 0, rejectedHeat: 0 };
+    const { next } = stepHydraulicThermal(state, { ...oil, coolingConductance: 50 }, 4000, 0.5);
+    expect(next.generatedHeat).toBe(2000);
+    expect(2000 * (next.temperature - 320)).toBeCloseTo(2000 - next.rejectedHeat, 8);
+    expect(next.rejectedHeat).toBeCloseTo(0.5 * 50 * (next.temperature - 300), 8);
+    expect(() => stepHydraulicThermal(state, { ...oil, heatCapacity: 0 }, 1, 0.5)).toThrow();
   });
 
   it('prevents sub-vapor tension spikes during rapid cylinder extension and conserves cavity recovery', () => {

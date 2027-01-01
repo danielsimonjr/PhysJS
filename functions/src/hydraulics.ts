@@ -38,6 +38,8 @@ import {
 export {
   darcyFrictionFactor,
   effectiveBulkModulus,
+  effectiveViscosity,
+  stepHydraulicThermal,
   type HydraulicCavitationOptions,
   type HydraulicThermalOptions,
   type HydraulicThermalState,

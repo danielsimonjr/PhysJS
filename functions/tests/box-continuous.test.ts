@@ -10,6 +10,8 @@ import {
   createWorld,
   addBody,
   addCollider,
+  addVoxelGrid,
+  linkVoxelSurfaces,
   stepContinuous,
   checksum,
   type BoxContinuousImpact,
@@ -22,6 +24,37 @@ for (const dims of [2, 3] as const) {
   const load = (stem: string) =>
     readFileSync(new URL('./fixtures/' + stem + '.b' + dims + 'rec', import.meta.url));
   const bytes = load('ccd-callback');
+  it(`keeps a solid ${dims}D voxel face when its linked neighbor is filtered out`, () => {
+    const v = (x: number, y: number, z = 0) => [x, y, z].slice(0, dims);
+    const moverGroups = { membership: 1, filter: 1 };
+    const ignoredGroups = { membership: 2, filter: 2 };
+    const positions = [false, true].map((linked) => {
+      const w = createWorld({ dims, gravity: v(0, 0) });
+      const left = addBody(w, { type: 'static', position: v(-1, 0) });
+      const right = addBody(w, { type: 'static' });
+      const ignored = addVoxelGrid(w, left, [v(0, 0)], v(1, 1, 1), {
+        collisionGroups: ignoredGroups,
+      });
+      const target = addVoxelGrid(w, right, [v(0, 0)], v(1, 1, 1), {
+        collisionGroups: moverGroups,
+      });
+      if (linked) linkVoxelSurfaces(w, ignored, target);
+      const ball = addBody(w, {
+        type: 'dynamic',
+        position: v(-0.5, 0.5, 0.5),
+        linearVelocity: v(50, 0),
+      });
+      const shape =
+        dims === 2
+          ? { type: 'circle' as const, radius: 0.1 }
+          : { type: 'sphere' as const, radius: 0.1 };
+      addCollider(w, ball, { shape, density: 1, collisionGroups: moverGroups });
+      stepContinuous(w, 0.04, { mode: 'deferred' });
+      return getPosition(w, ball)[0]!;
+    });
+    expect(positions[0]).toBeCloseTo(-0.095, 2);
+    expect(positions[1]).toBeCloseTo(positions[0]!, 10);
+  });
   it(`obeys Box${dims}D's subscribed sweep decision against a moving target`, () => {
     for (const advance of steppers)
       for (const allow of [false, true]) {

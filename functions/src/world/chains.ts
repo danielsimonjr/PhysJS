@@ -19,7 +19,10 @@ import { requireSlot } from './handles';
 import { readValue, rejectUnknownKeys, requireRecord } from './validate';
 
 /** Material properties shared by chain segments. */
-export type ChainMaterial = Partial<Record<MaterialFieldName, number>>;
+export type ChainMaterial = Partial<Record<MaterialFieldName, number>> & {
+  /** Optional non-negative integer application material identifier (0 clears). */
+  readonly userMaterialId?: number;
+};
 /** Options for a chain attached to a body. */
 export interface AttachedChainOptions extends SurfaceOptions {
   readonly closed?: boolean;
@@ -28,6 +31,8 @@ export interface AttachedChainOptions extends SurfaceOptions {
   /** Optional body-space neighbours for the first and last open endpoints. */
   readonly ghostBefore?: NumericInput;
   readonly ghostAfter?: NumericInput;
+  /** Optional default non-negative integer application material identifier for chain segments. */
+  readonly userMaterialId?: number;
   /** One shared patch or one patch per segment, applied over the surface defaults. */
   readonly materials?: readonly ChainMaterial[];
 }
@@ -47,6 +52,7 @@ const topologyKeys = new Set(['closed', 'cornerPolicy', 'ghostBefore', 'ghostAft
 const optionKeys = new Set([
   ...topologyKeys,
   ...Object.keys(MATERIAL_FIELDS),
+  'userMaterialId',
   'materials',
   'combine',
   'surfaceVelocity',
@@ -137,6 +143,21 @@ function checkEdges(vertices: number[][], closed: boolean) {
   }
 }
 
+function readChainUserMaterialId(value: number): number {
+  if (!Number.isSafeInteger(value) || value < 0)
+    throw new RangeError('userMaterialId must be a non-negative safe integer');
+  return value;
+}
+
+function readChainMaterial(material: ChainMaterial): ChainMaterial {
+  requireRecord('material', material);
+  const hasId = 'userMaterialId' in material;
+  const id = hasId ? readChainUserMaterialId(material.userMaterialId!) : undefined;
+  const { userMaterialId: _id, ...coeffs } = material;
+  const patch = readMaterial(coeffs);
+  return hasId ? { ...patch, userMaterialId: id! } : patch;
+}
+
 function writeChain(
   world: World,
   body: BodyHandle,
@@ -148,7 +169,17 @@ function writeChain(
 ) {
   if (!Array.isArray(input)) throw new TypeError('expected an array of vertices');
   const vertices = Array.from(input, (v, i) => point(`vertices[${i}]`, v));
-  const { closed = false, ghostBefore, ghostAfter, materials, cornerPolicy, ...surface } = options;
+  const {
+    closed = false,
+    ghostBefore,
+    ghostAfter,
+    userMaterialId,
+    materials,
+    cornerPolicy,
+    ...surface
+  } = options;
+  const defaultId =
+    userMaterialId !== undefined ? readChainUserMaterialId(userMaterialId) : undefined;
   const topology = {
     closed,
     ...(cornerPolicy !== undefined && { cornerPolicy }),
@@ -157,12 +188,23 @@ function writeChain(
   };
   const parts = chain2d(vertices, { ...surface, ...topology, oneSided: true });
   checkEdges(vertices, closed);
+  if (defaultId !== undefined && defaultId > 0) {
+    for (const [i, part] of parts.entries()) parts[i] = { ...part, userMaterialId: defaultId };
+  }
   if (materials !== undefined) {
     if (!Array.isArray(materials) || (materials.length !== 1 && materials.length !== parts.length))
       throw new RangeError('expected one material or one per segment');
-    const patches = Array.from(materials, readMaterial);
-    for (const [i, part] of parts.entries())
-      parts[i] = { ...part, ...patches[materials.length === 1 ? 0 : i] };
+    const patches = Array.from(materials, readChainMaterial);
+    for (const [i, part] of parts.entries()) {
+      const patch = patches[materials.length === 1 ? 0 : i]!;
+      const merged = { ...part, ...patch };
+      if (merged.userMaterialId === 0) {
+        const { userMaterialId: _drop, ...rest } = merged;
+        parts[i] = rest;
+      } else {
+        parts[i] = merged;
+      }
+    }
   }
   const handles = commitChainSegments(world, body, handle, old?.handles ?? [], parts, keep);
   const store = (world.colliders.chains ??= { next: 1, byHandle: new Map() });
@@ -282,6 +324,7 @@ export function getChainMaterial(
   youngModulus?: number;
   poissonRatio?: number;
   adhesion?: number;
+  userMaterialId?: number;
 } {
   const segment = getCollider(world, segmentAt(live(world, handle), index))!;
   return {
@@ -293,6 +336,7 @@ export function getChainMaterial(
     ...(segment.youngModulus !== undefined && { youngModulus: segment.youngModulus }),
     ...(segment.poissonRatio !== undefined && { poissonRatio: segment.poissonRatio }),
     ...(segment.adhesion !== undefined && { adhesion: segment.adhesion }),
+    ...(segment.userMaterialId !== undefined && { userMaterialId: segment.userMaterialId }),
   };
 }
 
@@ -305,7 +349,7 @@ export function setChainMaterial(
 ): void {
   const chain = live(world, handle);
   const handles = index === undefined ? chain.handles : [segmentAt(chain, index)];
-  const patch = readMaterial(material);
+  const patch = readChainMaterial(material);
   for (const h of handles) setColliderMaterial(world, h, patch);
 }
 

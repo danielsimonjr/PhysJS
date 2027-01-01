@@ -14,7 +14,7 @@
 interface TransmissionNetwork
 ```
 
-Linear multi-DOF transmission network relating N joints to M >= N actuators:   a = R * (q - offsets),   a_dot = R * q_dot,   tau_j = R^T * tau_a. Supports square N x N drives (differentials, bevel wrists, parallel stages) and over-actuated tendon/cable drives (M > N) via minimum-norm pseudoinverse + nullspace pre-tension.
+Linear multi-DOF transmission network relating N joints to M >= N actuators: a = R * (q - offsets), a_dot = R * q_dot, tau_j = R^T * tau_a. Supports square N x N drives (differentials, bevel wrists, parallel stages) and over-actuated tendon/cable drives (M > N) via minimum-norm pseudoinverse + nullspace pre-tension.
 
 ## Import
 

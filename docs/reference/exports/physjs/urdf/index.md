@@ -26,7 +26,7 @@
 | [`parseUrdfObj`](parseUrdfObj.md) | function | Read a triangulated Wavefront OBJ string. Ignore visual, UV and normal data. |
 | [`parseUrdfStl`](parseUrdfStl.md) | function | Read one ASCII or binary STL mesh and weld exactly matching vertices. Binary detection uses the triangle count, even if the header begins wi |
 | [`TransmissionEffortConvention`](TransmissionEffortConvention.md) | type | ROS Control 0.20.0 uses a distinct effort convention for four-bar linkages. |
-| [`TransmissionNetwork`](TransmissionNetwork.md) | interface | Linear multi-DOF transmission network relating N joints to M >= N actuators:   a = R * (q - offsets),   a_dot = R * q_dot,   tau_j = R^T * t |
+| [`TransmissionNetwork`](TransmissionNetwork.md) | interface | Linear multi-DOF transmission network relating N joints to M >= N actuators: a = R * (q - offsets), a_dot = R * q_dot, tau_j = R^T * tau_a.  |
 | [`transmissionNetworkFromCoupled`](transmissionNetworkFromCoupled.md) | function | Convert an existing 2x2 coupled URDF transmission (differential or fourBar) into a TransmissionNetwork. |
 | [`transmissionNetworkFromSimple`](transmissionNetworkFromSimple.md) | function | Convert an existing 1x1 ROS SimpleTransmission into a TransmissionNetwork. |
 | [`transmissionNetworkToActuators`](transmissionNetworkToActuators.md) | function | Transform joint states (length N) to actuator states (length M) via a = R(q - offsets), tau_a = (R^+)^T tau_j + nullspace. |

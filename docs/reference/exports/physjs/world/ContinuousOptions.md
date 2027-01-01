@@ -51,7 +51,7 @@ interface ContinuousOptions
 <a id="member-sweepsensors"></a>
 - `readonly sweepSensors?: boolean` — Sweep thin sensors against moving bodies so fast pass-through crossings emit events. Defaults to false.
 <a id="member-sensorcrossingmode"></a>
-- `readonly sensorCrossingMode?: "immediate" | "frame-end"` — Event timing for transient pass-through sensor crossings when `sweepSensors` is true: - `'immediate'` (default): emits `sensorBegin` followed by `sensorEnd` in the same step when exited. - `'frame-end'`: Box2D/Box3D semantics — latches transient crossings as active at frame end so   `sensorBegin` fires on frame N and `sensorEnd` fires on frame N+1.
+- `readonly sensorCrossingMode?: "immediate" | "frame-end"` — Event timing for transient pass-through sensor crossings when `sweepSensors` is true: - `'immediate'` (default): emits `sensorBegin` followed by `sensorEnd` in the same step when exited. - `'frame-end'`: Box2D/Box3D semantics — latches transient crossings as active at frame end so `sensorBegin` fires on frame N and `sensorEnd` fires on frame N+1.
 <a id="member-safetyfactors"></a>
 - `readonly safetyFactors?: ReadonlyMap<BodyHandle, number>` — Optional per-body safety factor overrides for `mode: 'deferred'` (default 0.5).
 <a id="member-filtercontactpair"></a>

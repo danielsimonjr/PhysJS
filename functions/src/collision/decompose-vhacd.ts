@@ -9,16 +9,23 @@
  */
 import { convexHull3D } from '@danielsimonjr/mathts-functions';
 import { EPS } from './decompose-planar';
-import { closedMesh, sampleMesh } from './decompose-volume';
+import { closedMesh, convexCorners, sampleMesh } from './decompose-volume';
 
 type Point = number[];
+type ClosedMesh = ReturnType<typeof closedMesh>;
 
-/** Voxel fill strategy for V-HACD decomposition. */
+/** Largest dense voxel grid (64 x 64 x 64). Split scoring visits every voxel
+ * once per candidate plane, so the grid size bounds both time and memory. */
+const MAX_CELLS = 1 << 18;
+
+/** Voxel fill strategy for V-HACD decomposition. `'flood'` fills every enclosed
+ * cavity, `'raycast'` keeps the cavities of a closed mesh, and `'surface'` keeps
+ * only the voxels that the triangles touch. */
 export type VhacdFillMode = 'flood' | 'surface' | 'raycast';
 
 /** Tuning controls matching Rapier's `VHACDParameters`. */
 export interface VhacdOptions {
-  /** Voxel grid samples across the longest axis (1..512). Default 16. */
+  /** Voxel grid samples across the longest axis (1..512, at most 262144 cells in total). Default 16. */
   readonly resolution: number;
   /** Maximum allowed normalized concavity in [0, 1]. Default 0.01. */
   readonly concavity: number;
@@ -30,11 +37,11 @@ export interface VhacdOptions {
   readonly planeDownsampling: number;
   /** Boundary-voxel subsampling factor during split scoring (1..16). Default 4. */
   readonly convexHullDownsampling: number;
-  /** Maximum number of output convex hulls (>= 1). */
+  /** Maximum number of output convex hulls (>= 1). Splitting stops at this budget. */
   readonly maxConvexHulls: number;
-  /** Optional vertex budget per output convex hull (>= 4). */
+  /** Optional vertex budget per output convex hull (>= 4). The reduced hull loses volume. */
   readonly maxVerticesPerHull?: number;
-  /** Interior filling strategy: `'flood'` (default), `'surface'` (open soups), or `'raycast'` (exact parity cavities). */
+  /** Interior filling strategy: `'flood'` (default, fills cavities), `'surface'` (open soups), or `'raycast'` (keeps cavities). */
   readonly fillMode: VhacdFillMode;
 }
 
@@ -231,9 +238,20 @@ function floodFillExterior(
   return filled;
 }
 
+/** Run a check that rejects unsuitable meshes with a `RangeError`. Other errors propagate. */
+function ifValid<T>(run: () => T): T | undefined {
+  try {
+    return run();
+  } catch (error) {
+    if (error instanceof RangeError) return undefined;
+    throw error;
+  }
+}
+
 function voxelize(
   points: Point[],
   indices: number[],
+  mesh: ClosedMesh | undefined,
   max: Point,
   resolution: number,
   fillMode: VhacdFillMode
@@ -245,6 +263,11 @@ function voxelize(
   ];
   const widths = max.map((x, k) => x / counts[k]!) as [number, number, number];
   const [nx, ny, nz] = counts;
+  const cells = nx * ny * nz;
+  if (cells > MAX_CELLS)
+    throw new RangeError(
+      `resolution needs ${cells} voxel cells, more than the V-HACD limit of ${MAX_CELLS}`
+    );
   let grid: Uint8Array;
   const fillFromBlocks = (blocks: readonly { min: Point; max: Point }[]) => {
     const out = new Uint8Array(nx * ny * nz);
@@ -258,24 +281,19 @@ function voxelize(
     }
     return out;
   };
+  const sample = (closed: ClosedMesh) =>
+    fillFromBlocks(sampleMesh(closed, max, resolution, cells).blocks);
   if (fillMode === 'raycast') {
-    const mesh = closedMesh(points, indices);
-    const { blocks } = sampleMesh(mesh, max, resolution, nx * ny * nz);
-    grid = fillFromBlocks(blocks);
+    grid = sample(mesh!);
   } else if (fillMode === 'surface') {
     grid = rasterizeSurface(points, indices, counts, widths);
   } else {
-    // 'flood': prefer exact centre-sampled occupancy on closed two-manifold meshes
-    // (no boundary dilation), falling back to conservative rasterization + exterior BFS
-    // for open, non-manifold, or self-intersecting meshes.
-    try {
-      const mesh = closedMesh(points, indices);
-      const { blocks } = sampleMesh(mesh, max, resolution, nx * ny * nz);
-      grid = fillFromBlocks(blocks);
-    } catch {
-      const surface = rasterizeSurface(points, indices, counts, widths);
-      grid = floodFillExterior(surface, counts);
-    }
+    // 'flood': prefer centre-sampled occupancy on a closed mesh because it does not
+    // dilate the boundary. Use conservative rasterization for any other mesh. Both
+    // paths then fill from the exterior, so a cavity is solid in either case.
+    const shell =
+      (mesh && ifValid(() => sample(mesh))) ?? rasterizeSurface(points, indices, counts, widths);
+    grid = floodFillExterior(shell, counts);
   }
   const voxels: number[] = [];
   for (let k = 0; k < nz; k++) {
@@ -348,6 +366,7 @@ function hullFromPoints(pts: Point[]): { vertices: Point[]; volume: number } {
   }
   // Fallback to all referenced vertices if numerical tolerance dropped below 4.
   if (vertices.length < 4) {
+    vertices.length = 0;
     for (const idx of star.keys()) vertices.push(pts[idx]!);
   }
   return { vertices, volume: Math.abs(signed6) / 6 };
@@ -466,11 +485,20 @@ export function vhacdMesh(
   max: Point,
   options: VhacdOptions
 ): { parts: Point[][]; measure: number } {
+  const { fillMode, maxVerticesPerHull } = options;
+  const capped = (hull: Point[]) =>
+    maxVerticesPerHull === undefined ? hull : reduceHullVertices(hull, maxVerticesPerHull);
+  let mesh: ClosedMesh | undefined;
+  if (fillMode === 'raycast') mesh = closedMesh(points, indices);
+  else if (fillMode === 'flood') mesh = ifValid(() => closedMesh(points, indices));
+  // Voxel stair-steps on oblique faces read as concavity, so a convex solid must not reach them.
+  const corners = mesh && convexCorners(mesh);
+  if (corners) return { parts: [capped(corners)], measure: mesh!.measure };
   const {
     voxels: allVoxels,
     counts,
     widths,
-  } = voxelize(points, indices, max, options.resolution, options.fillMode);
+  } = voxelize(points, indices, mesh, max, options.resolution, fillMode);
   const [nx, ny, nz] = counts;
   const [dx, dy, dz] = widths;
   const cellVolume = dx * dy * dz;
@@ -593,6 +621,22 @@ export function vhacdMesh(
     return hullFromPoints(cornerPts);
   };
 
+  /** Separate a voxel list at an integer plane without allocating per voxel. */
+  const cutVoxels = (list: Int32Array, axis: number, cut: number) => {
+    const stride = axis === 0 ? 1 : axis === 1 ? nx : nx * ny;
+    const count = counts[axis]!;
+    const left = new Int32Array(list.length),
+      right = new Int32Array(list.length);
+    let l = 0,
+      r = 0;
+    for (let m = 0; m < list.length; m++) {
+      const idx = list[m]!;
+      if (Math.floor(idx / stride) % count < cut) left[l++] = idx;
+      else right[r++] = idx;
+    }
+    return [left.slice(0, l), right.slice(0, r)] as const;
+  };
+
   const splitConnected = (list: Int32Array): Int32Array[] => {
     const myTag = ++tag;
     for (let m = 0; m < list.length; m++) stamp[list[m]!] = myTag;
@@ -642,6 +686,10 @@ export function vhacdMesh(
   };
 
   const rootComponents = splitConnected(allVoxels);
+  if (rootComponents.length > options.maxConvexHulls)
+    throw new RangeError(
+      `maxConvexHulls exceeded: the mesh has ${rootComponents.length} separate components`
+    );
   const rawRootParts = rootComponents.map((comp) => {
     const hull = hullOfVoxels(comp, 1);
     const { min, max: bMax } = boundsOf(comp);
@@ -704,17 +752,10 @@ export function vhacdMesh(
       const lo = target.min[axis]!,
         hi = target.max[axis]!;
       const span = hi - lo + 1;
-      const left: number[] = [];
-      const right: number[] = [];
-      for (let m = 0; m < target.voxels.length; m++) {
-        const idx = target.voxels[m]!;
-        const coords = decode(idx);
-        if (coords[axis]! < cut) left.push(idx);
-        else right.push(idx);
-      }
+      const [left, right] = cutVoxels(target.voxels, axis, cut);
       if (!left.length || !right.length) return Infinity;
-      const hL = hullOfVoxels(Int32Array.from(left), hullDownsample);
-      const hR = hullOfVoxels(Int32Array.from(right), hullDownsample);
+      const hL = hullOfVoxels(left, hullDownsample);
+      const hR = hullOfVoxels(right, hullDownsample);
       const vL = left.length * cellVolume;
       const vR = right.length * cellVolume;
       const concTerm = (Math.max(0, hL.volume - vL) + Math.max(0, hR.volume - vR)) / rootHullVolume;
@@ -765,26 +806,16 @@ export function vhacdMesh(
       continue;
     }
 
-    const leftArr: number[] = [];
-    const rightArr: number[] = [];
-    for (let m = 0; m < target.voxels.length; m++) {
-      const idx = target.voxels[m]!;
-      const coords = decode(idx);
-      if (coords[bestAxis]! < bestCut) leftArr.push(idx);
-      else rightArr.push(idx);
-    }
-    const leftComps = splitConnected(Int32Array.from(leftArr));
-    const rightComps = splitConnected(Int32Array.from(rightArr));
+    const halves = cutVoxels(target.voxels, bestAxis, bestCut);
+    const components = halves.flatMap(splitConnected);
     const splitLists =
-      parts.length - 1 + leftComps.length + rightComps.length <= options.maxConvexHulls
-        ? [...leftComps, ...rightComps]
-        : [Int32Array.from(leftArr), Int32Array.from(rightArr)];
+      parts.length - 1 + components.length <= options.maxConvexHulls ? components : halves;
     const children = splitLists.map((list) => makePart(list, target.depth + 1));
     parts.splice(bestIdx, 1, ...children);
   }
 
-  // Greedy convex hull merging: merge adjacent pairs whose combined concavity stays within budget,
-  // or enforce maxConvexHulls if disconnected components initially exceeded the budget.
+  // Greedy convex hull merging: merge adjacent pairs whose combined concavity stays within budget.
+  // The cost of a pair does not change, so a merge only evaluates the pairs of the merged part.
   const touching = (a: VhacdPart, b: VhacdPart) =>
     a.min[0] <= b.max[0] + 1 &&
     b.min[0] <= a.max[0] + 1 &&
@@ -792,35 +823,38 @@ export function vhacdMesh(
     b.min[1] <= a.max[1] + 1 &&
     a.min[2] <= b.max[2] + 1 &&
     b.min[2] <= a.max[2] + 1;
+  interface MergePair {
+    a: VhacdPart;
+    b: VhacdPart;
+    concavity: number;
+    hull: { vertices: Point[]; volume: number };
+  }
+  let pairs: MergePair[] = [];
+  const addPair = (a: VhacdPart, b: VhacdPart) => {
+    if (!touching(a, b)) return;
+    const hull = hullFromPoints([...a.hullVertices, ...b.hullVertices]);
+    const concavity = Math.max(0, hull.volume - (a.voxelVolume + b.voxelVolume)) / rootHullVolume;
+    if (concavity <= options.concavity) pairs.push({ a, b, concavity, hull });
+  };
+  for (let i = 0; i < parts.length; i++)
+    for (let j = i + 1; j < parts.length; j++) addPair(parts[i]!, parts[j]!);
 
-  while (parts.length > 1) {
-    const mustShrink = parts.length > options.maxConvexHulls;
-    let bestI = -1,
-      bestJ = -1;
-    let bestConc = mustShrink ? Infinity : options.concavity;
-    let bestHull: { vertices: Point[]; volume: number } | undefined;
-    for (let i = 0; i < parts.length; i++) {
-      const a = parts[i]!;
-      for (let j = i + 1; j < parts.length; j++) {
-        const b = parts[j]!;
-        if (!mustShrink && !touching(a, b)) continue;
-        const merged = hullFromPoints([...a.hullVertices, ...b.hullVertices]);
-        const conc = Math.max(0, merged.volume - (a.voxelVolume + b.voxelVolume)) / rootHullVolume;
-        if (conc <= bestConc) {
-          bestConc = conc;
-          bestI = i;
-          bestJ = j;
-          bestHull = merged;
-        }
-      }
+  while (pairs.length) {
+    // Lowest concavity first. The latest pair in part order wins a tie.
+    const order = new Map(parts.map((p, i) => [p, i]));
+    let best = pairs[0]!;
+    for (const pair of pairs) {
+      const rank =
+        best.concavity - pair.concavity ||
+        order.get(pair.a)! - order.get(best.a)! ||
+        order.get(pair.b)! - order.get(best.b)!;
+      if (rank > 0) best = pair;
     }
-    if (bestI < 0 || !bestHull) break;
-    const a = parts[bestI]!,
-      b = parts[bestJ]!;
+    const { a, b, hull } = best;
     const mergedVoxels = new Int32Array(a.voxels.length + b.voxels.length);
     mergedVoxels.set(a.voxels, 0);
     mergedVoxels.set(b.voxels, a.voxels.length);
-    parts[bestI] = {
+    const merged: VhacdPart = {
       voxels: mergedVoxels,
       min: [
         Math.min(a.min[0], b.min[0]),
@@ -833,20 +867,22 @@ export function vhacdMesh(
         Math.max(a.max[2], b.max[2]),
       ],
       voxelVolume: a.voxelVolume + b.voxelVolume,
-      hullVertices: bestHull.vertices,
-      hullVolume: bestHull.volume,
-      concavity: bestConc,
+      hullVertices: hull.vertices,
+      hullVolume: hull.volume,
+      concavity: best.concavity,
       depth: Math.min(a.depth, b.depth),
       done: true,
     };
-    parts.splice(bestJ, 1);
+    const at = order.get(a)!;
+    parts[at] = merged;
+    parts.splice(order.get(b)!, 1);
+    pairs = pairs.filter((p) => p.a !== a && p.a !== b && p.b !== a && p.b !== b);
+    for (const [i, p] of parts.entries()) {
+      if (i < at) addPair(p, merged);
+      else if (i > at) addPair(merged, p);
+    }
   }
 
-  const finalHulls = parts.map((p) =>
-    options.maxVerticesPerHull !== undefined
-      ? reduceHullVertices(p.hullVertices, options.maxVerticesPerHull)
-      : p.hullVertices
-  );
   const measure = allVoxels.length * cellVolume;
-  return { parts: finalHulls, measure };
+  return { parts: parts.map((p) => capped(p.hullVertices)), measure };
 }

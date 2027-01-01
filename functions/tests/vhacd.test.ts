@@ -270,3 +270,162 @@ describe('V-HACD fitted convex hull decomposition', () => {
     ).toThrow();
   });
 });
+
+/** Closed box with consistent outward winding, appended to a shared triangle soup. */
+function addBox(soup: { vertices: number[][]; indices: number[] }, min: number[], max: number[]) {
+  const [x0, y0, z0] = min as [number, number, number];
+  const [x1, y1, z1] = max as [number, number, number];
+  const box = prism(
+    [
+      [x0, y0],
+      [x1, y0],
+      [x1, y1],
+      [x0, y1],
+    ],
+    [
+      [0, 1, 2],
+      [0, 2, 3],
+    ],
+    z0,
+    z1
+  );
+  const start = soup.vertices.length;
+  soup.vertices.push(...box.vertices);
+  soup.indices.push(...box.indices.map((i) => i + start));
+  return soup;
+}
+const soup = () => ({ vertices: [] as number[][], indices: [] as number[] });
+const massOf = (parts: ColliderDescriptor[]) => buildWorld(parts).mass;
+
+describe('V-HACD limits and fill rules', () => {
+  it('keeps a convex mesh with oblique faces whole at the default settings', () => {
+    const vertices = [
+      [0, 0, 0],
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ];
+    const indices = [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3];
+    for (const fillMode of ['flood', 'raycast'] as const) {
+      const parts = decomposeMesh(vertices, indices, { mode: 'vhacd', fillMode });
+      expect(parts).toHaveLength(1);
+      expect(massOf(parts)).toBeCloseTo(1 / 6, 10);
+    }
+  });
+
+  it('fails when separate components exceed maxConvexHulls instead of bridging the gap', () => {
+    const two = addBox(addBox(soup(), [0, 0, 0], [1, 1, 1]), [3, 0, 0], [4, 1, 1]);
+    const run = (maxConvexHulls: number) =>
+      decomposeMesh(two.vertices, two.indices, { mode: 'vhacd', maxConvexHulls });
+    expect(() => run(1)).toThrow(/maxConvexHulls exceeded.*2 separate/);
+    const { w, mass } = buildWorld(run(2));
+    expect(mass).toBeCloseTo(2, 10);
+    expect(pointQuery(w, [2, 0.5, 0.5])).toHaveLength(0);
+  });
+
+  it('bounds the work for a 10 x 10 x 10 grid of separate cubes', () => {
+    const grid = soup();
+    for (let x = 0; x < 10; x++)
+      for (let y = 0; y < 10; y++)
+        for (let z = 0; z < 10; z++)
+          addBox(grid, [4 * x, 4 * y, 4 * z], [4 * x + 1, 4 * y + 1, 4 * z + 1]);
+    // Each cube touches 2 or 3 voxels per axis, so one empty voxel separates neighbors.
+    const run = (maxConvexHulls: number) =>
+      decomposeMesh(grid.vertices, grid.indices, {
+        fillMode: 'surface',
+        resolution: 37,
+        maxConvexHulls,
+      });
+    expect(() => run(8)).toThrow(/1000 separate/);
+    expect(run(1000)).toHaveLength(1000);
+  });
+
+  it('merges the pieces of a stepped plate without closing its gaps', () => {
+    const plate = addBox(soup(), [0, 0, 0], [24, 24, 1]);
+    for (let x = 0; x < 6; x++)
+      for (let y = 0; y < 6; y++)
+        addBox(plate, [4 * x, 4 * y, 0], [4 * x + 2, 4 * y + 2, 2 + ((x + y) % 3)]);
+    const parts = decomposeMesh(plate.vertices, plate.indices, {
+      mode: 'vhacd',
+      resolution: 48,
+      concavity: 1e-4,
+      maxConvexHulls: 512,
+    });
+    expect(parts.length).toBeGreaterThanOrEqual(36);
+    expect(parts.length).toBeLessThan(512);
+    const { w } = buildWorld(parts);
+    for (let x = 0; x < 6; x++)
+      for (let y = 0; y < 6; y++) {
+        const top = 2 + ((x + y) % 3);
+        expect(pointQuery(w, [4 * x + 1, 4 * y + 1, top - 0.5]).length).toBeGreaterThan(0);
+        expect(pointQuery(w, [Math.min(4 * x + 3, 21.9), 4 * y + 3, 1.9])).toHaveLength(0);
+      }
+  });
+
+  it('rejects a voxel grid above the cell budget before it allocates the grid', () => {
+    const run = (mode: 'vhacd' | 'voxels', resolution: number) =>
+      decomposeMesh(solidL.vertices, solidL.indices, { mode, resolution });
+    expect(() => run('vhacd', 512)).toThrow(RangeError);
+    expect(() => run('vhacd', 512)).toThrow(/voxel cells/);
+    expect(run('voxels', 128).length).toBeGreaterThan(0);
+  });
+
+  it('fills a cavity in flood mode for closed and defective meshes, and keeps it in raycast mode', () => {
+    const hollow = addBox(addBox(soup(), [0, 0, 0], [3, 3, 3]), [1, 1, 1], [2, 2, 2]);
+    const run = (indices: number[], fillMode: 'flood' | 'raycast') =>
+      decomposeMesh(hollow.vertices, indices, { resolution: 12, concavity: 1e-6, fillMode });
+    const duplicate = [...hollow.indices, ...hollow.indices.slice(0, 3)];
+    const zeroArea = [...hollow.indices, 0, 0, 1];
+    for (const indices of [hollow.indices, duplicate, zeroArea]) {
+      const parts = run(indices, 'flood');
+      expect(parts).toHaveLength(1);
+      expect(massOf(parts)).toBeCloseTo(27, 9);
+    }
+    const kept = buildWorld(run(hollow.indices, 'raycast'));
+    expect(kept.mass).toBeCloseTo(26, 9);
+    expect(pointQuery(kept.w, [1.5, 1.5, 1.5])).toHaveLength(0);
+    expect(() => run(duplicate, 'raycast')).toThrow(RangeError);
+    expect(() => run(zeroArea, 'raycast')).toThrow(/degenerate/);
+  });
+
+  it('applies maxVerticesPerHull to hulls that exceed it, with a loss of volume', () => {
+    const n = 24;
+    const ring = Array.from({ length: n }, (_, i) => [
+      Math.cos((2 * Math.PI * i) / n),
+      Math.sin((2 * Math.PI * i) / n),
+    ]);
+    const fan = Array.from({ length: n - 2 }, (_, i) => [0, i + 1, i + 2]);
+    const cylinder = prism(ring, fan);
+    const run = (limit?: number) =>
+      decomposeMesh(cylinder.vertices, cylinder.indices, {
+        mode: 'vhacd',
+        ...(limit !== undefined && { maxVerticesPerHull: limit }),
+      });
+    const count = (parts: ColliderDescriptor[]) => {
+      expect(parts).toHaveLength(1);
+      const { shape } = parts[0]!;
+      return shape.type === 'convexPolyhedron' ? shape.vertices.length : 0;
+    };
+    const full = run(),
+      capped = run(12);
+    expect(count(full)).toBe(2 * n);
+    expect(count(capped)).toBeLessThanOrEqual(12);
+    expect(count(capped)).toBeGreaterThanOrEqual(4);
+    expect(massOf(capped)).toBeLessThan(massOf(full));
+
+    const cube = addBox(soup(), [0, 0, 0], [1, 1, 1]);
+    const tetrahedron = decomposeMesh(cube.vertices, cube.indices, { maxVerticesPerHull: 4 });
+    expect(count(tetrahedron)).toBe(4);
+    expect(massOf(tetrahedron)).toBeLessThanOrEqual(1 / 3 + 1e-12);
+  });
+
+  it('gives the same result for explicit and implicit exact and voxels modes', () => {
+    const { vertices, indices } = makeObliqueWedge();
+    expect(decomposeMesh(vertices, indices, { mode: 'exact' })).toEqual(
+      decomposeMesh(vertices, indices)
+    );
+    expect(decomposeMesh(vertices, indices, { mode: 'voxels', resolution: 12 })).toEqual(
+      decomposeMesh(vertices, indices, { resolution: 12 })
+    );
+  });
+});

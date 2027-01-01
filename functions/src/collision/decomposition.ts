@@ -23,7 +23,11 @@ export interface DecompositionOptions extends SurfaceOptions {
   readonly fixInternalEdges?: boolean;
   readonly density?: number;
   readonly contributesMass?: boolean;
-  /** Fail instead of overfilling a gap when a partition needs more pieces. */
+  /**
+   * Fail instead of overfilling a gap when a partition needs more pieces (default 4096).
+   * In `'vhacd'` mode this is a budget: splitting stops at the budget, so a piece can keep more
+   * than `concavity`. A mesh with more separate components than the budget still fails.
+   */
   readonly maxConvexHulls?: number;
 }
 /** Controls for splitting a polygon into convex pieces. */
@@ -40,7 +44,10 @@ export interface MeshDecompositionOptions extends DecompositionOptions {
    * - `'vhacd'`: volumetric hierarchical approximate convex decomposition producing fitted convex hulls.
    */
   readonly mode?: 'exact' | 'voxels' | 'vhacd';
-  /** Supply 1–512 samples across the longest axis for `'voxels'` or `'vhacd'` (defaults to 16 in `'vhacd'`). */
+  /**
+   * Supply 1–512 samples across the longest axis for `'voxels'` or `'vhacd'` (defaults to 16 in
+   * `'vhacd'`). `'vhacd'` also rejects a grid above 262144 cells, for example a cube above 64.
+   */
   readonly resolution?: number;
   /** Maximum normalized concavity in [0, 1] for `'vhacd'` (default 0.01). Setting this implies `mode: 'vhacd'`. */
   readonly concavity?: number;
@@ -52,9 +59,17 @@ export interface MeshDecompositionOptions extends DecompositionOptions {
   readonly planeDownsampling?: number;
   /** Intermediate convex-hull voxel downsampling in [1, 16] for `'vhacd'` (default 4). */
   readonly convexHullDownsampling?: number;
-  /** Optional upper bound (>= 4) on vertices per fitted convex hull in `'vhacd'`. */
+  /**
+   * Optional upper bound (>= 4) on vertices per fitted convex hull in `'vhacd'`. The reduced hull
+   * lies inside the fitted hull and loses volume and mass without an error limit. For example, a
+   * box with a bound of 4 keeps at most one third of its volume.
+   */
   readonly maxVerticesPerHull?: number;
-  /** Voxel fill mode for `'vhacd'`: `'flood'` (default), `'surface'` (open soups), or `'raycast'` (exact cavities). */
+  /**
+   * Voxel fill mode for `'vhacd'`: `'flood'` (default) fills every enclosed cavity, `'surface'`
+   * keeps only the voxels that the triangles touch (open soups), and `'raycast'` keeps the cavities
+   * of a closed mesh and rejects an open mesh.
+   */
   readonly fillMode?: VhacdFillMode;
 }
 /** Input options for the supported convex decomposition paths. */
@@ -249,7 +264,8 @@ export function decomposePolygon(
 }
 
 /** Indexed triangle mesh. Exact and voxel modes require closed two-manifold solids;
- * V-HACD mode fits convex hulls with concavity control and supports open meshes via `fillMode: 'surface'`. */
+ * V-HACD mode fits convex hulls with concavity control and supports open meshes via `fillMode: 'surface'`.
+ * Every mode rejects a mesh that is flat along a coordinate axis. */
 export function decomposeMesh(
   vertices: DecompositionVertices,
   indices: NumericInput,

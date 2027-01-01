@@ -273,7 +273,7 @@ function split({ walls, fragments }: Cell, vertices: Polygon): Cell[] | undefine
 
 /** A convex input needs no cuts. Keep only corners, removing redundant
  * vertices from the interior of a triangulated planar face or a straight edge. */
-function convexCorners(mesh: ReturnType<typeof closedMesh>) {
+export function convexCorners(mesh: ReturnType<typeof closedMesh>) {
   const vertices = [...mesh.stars.keys()];
   for (const plane of mesh.faces) {
     if (

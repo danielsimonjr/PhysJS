@@ -1,0 +1,45 @@
+{
+  "usage": "stepWithReports(world, dt, advance, hooks)",
+  "definition": "Advance the rigid world and collect body moves, newly queued events and solved contacts.",
+  "details": [
+    "Use the default synchronous `step` or pass an asynchronous stepper and await the result.",
+    "The report copies the new events and post-solve contact results. The new events remain in the world's event queue.",
+    "The move list omits static bodies, disabled bodies and bodies that were already asleep."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { stepWithReports, addBody, createWorld, getPosition, setPosition, step } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read a moving body's final position from the report.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', linearVelocity: [2, 0] });\nconst report = stepWithReports(world, 0.25);\nassert.equal(report.moves.length, 1);\nassert.equal(report.moves[0].body, body);\nassert.deepEqual(report.moves[0].position, [0.5, 0]);\nconsole.log(JSON.stringify(report.moves[0].position));",
+      "output": "[0.5,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Await the same report shape from an asynchronous step callback.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst report = await stepWithReports(world, 0.25, async (w, dt, hooks) => {\n  step(w, dt, hooks);\n});\nassert.equal(world.time, 0.25);\nassert.deepEqual(report, { moves: [], events: [], contacts: [] });\nconsole.log(world.time, report.events.length);",
+      "output": "0.25 0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A recorded pose stays unchanged when the body moves again.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst body = addBody(world, { type: 'dynamic', linearVelocity: [2, 0] });\nconst report = stepWithReports(world, 0.25);\nsetPosition(world, body, [4, 0]);\nassert.deepEqual(report.moves[0].position, [0.5, 0]);\nassert.deepEqual(getPosition(world, body), [4, 0]);\nconsole.log(JSON.stringify(report.moves[0].position));",
+      "output": "[0.5,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Do not use the move list as a list of all bodies. Static bodies are omitted.",
+      "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\naddBody(world, { type: 'static' });\nconst report = stepWithReports(world, 0.25);\nassert.equal(report.moves.length, 0);\nconsole.log(report.moves.length);",
+      "output": "0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "step",
+    "drainEvents",
+    "createParallelStepper"
+  ]
+}

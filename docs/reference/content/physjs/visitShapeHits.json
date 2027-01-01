@@ -55,7 +55,7 @@
     },
     {
       "section": "Possible Issues",
-      "description": "The limit is a fraction, not a distance. A return value of 3 throws.",
+      "description": "The limit is a fraction, not a distance. A return value of 3 throws. On a rotating or curved path, stopAtPenetration false can report a later return to the same obstacle late or miss it. See [PhysJS #260](https://github.com/danielsimonjr/PhysJS/issues/260) and [PhysJS #266](https://github.com/danielsimonjr/PhysJS/issues/266).",
       "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nconst [near, mid, far] = [5, 10, 15].map((x) => addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 }));\nlet message = '';\ntry {\n  visitShapeHits(world, shape, [0, 0], [20, 0], () => 3);\n} catch (error) {\n  message = error.name + ': ' + error.message;\n}\nassert.equal(message, 'RangeError: visitor must return -1 or a fraction in [0, 1]');\nconsole.log(message);",
       "executed": true,
       "output": "RangeError: visitor must return -1 or a fraction in [0, 1]"

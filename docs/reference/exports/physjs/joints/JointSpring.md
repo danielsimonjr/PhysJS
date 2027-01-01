@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/joints/settings.ts:251`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/joints/settings.ts#L251)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/joints/settings.ts:251`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/joints/settings.ts#L251)
 
 **Usage**
 
@@ -39,6 +39,6 @@ type JointSpring = Pick<JointDescriptor, (typeof springKeys)[number]>;
 - [Public API index](../../../API.md)
 - [Joints category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/joints/settings.ts#L251`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/joints/settings.ts#L251)
+- Source [`functions/src/joints/settings.ts#L251`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/joints/settings.ts#L251)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/chrono.ts:64`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/ros2/chrono.ts#L64)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/ros2/chrono.ts:64`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/ros2/chrono.ts#L64)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function ros2ActuatorState(time: number, state: HydraulicState, force: number, c
 - [Public API index](../../../API.md)
 - [ROS 2 category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/ros2/chrono.ts#L64`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/ros2/chrono.ts#L64)
+- Source [`functions/src/ros2/chrono.ts#L64`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/ros2/chrono.ts#L64)
 
 <!-- END GENERATED -->

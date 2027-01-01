@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:1257`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/colliders.ts#L1257)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/world/colliders.ts:1290`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/colliders.ts#L1290)
 
 **Usage**
 
@@ -45,13 +45,13 @@ type ColliderShapeEdit = Pick<
 
 ## See Also
 
-[`addCollider`](addCollider.md) · [`addColliders`](addColliders.md) · [`applyMassFromShapes`](applyMassFromShapes.md) · [`ColliderPoseEdit`](ColliderPoseEdit.md) · [`getAdditionalMass`](getAdditionalMass.md) · [`getCollider`](getCollider.md)
+[`addCollider`](addCollider.md) · [`addColliders`](addColliders.md) · [`applyMassFromShapes`](applyMassFromShapes.md) · [`colliderHandles`](colliderHandles.md) · [`ColliderPoseEdit`](ColliderPoseEdit.md) · [`getAdditionalMass`](getAdditionalMass.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/colliders.ts#L1257`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/colliders.ts#L1257)
+- Source [`functions/src/world/colliders.ts#L1290`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/colliders.ts#L1290)
 
 <!-- END GENERATED -->

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:112`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/types/collider.ts#L112)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:112`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/collider.ts#L112)
 
 **Usage**
 
@@ -56,6 +56,8 @@ interface ColliderDescriptor
 - `readonly friction?: number` — Coulomb friction coefficient, >= 0. Defaults to `MATERIAL_FIELDS.friction`.
 <a id="member-restitution"></a>
 - `readonly restitution?: number` — Restitution from 0 to 1. Defaults to `MATERIAL_FIELDS.restitution`.
+<a id="member-userdata"></a>
+- `readonly userData?: unknown` — Optional application metadata associated with this collider.
 <a id="member-combine"></a>
 - `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", "geometricMean" | "average" | "min"...` — Optional combination rule per coefficient.
 <a id="member-onesided"></a>
@@ -108,6 +110,6 @@ interface ColliderDescriptor
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/collider.ts#L112`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/types/collider.ts#L112)
+- Source [`core/src/types/collider.ts#L112`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/collider.ts#L112)
 
 <!-- END GENERATED -->

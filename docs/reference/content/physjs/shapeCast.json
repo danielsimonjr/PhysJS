@@ -75,7 +75,7 @@
     },
     {
       "section": "Possible Issues",
-      "description": "A start in an overlap gives a fraction of 0. With `skipInitial` the cast finds the next collider, 2 m away.",
+      "description": "A start in an overlap gives a fraction of 0. With `skipInitial` the cast finds the next collider, 2 m away. On a rotating or curved path, stopAtPenetration false can report a later return to the same obstacle late or miss it. See [PhysJS #260](https://github.com/danielsimonjr/PhysJS/issues/260) and [PhysJS #266](https://github.com/danielsimonjr/PhysJS/issues/266).",
       "input": "const world = createWorld({ dims: 2, gravity: [0, 0] });\nconst shape = { type: 'circle', radius: 1 };\nfor (const x of [0.5, 4]) addCollider(world, addBody(world, { type: 'static', position: [x, 0] }), { shape, density: 1 });\nconst first = shapeCast(world, shape, [0, 0], [10, 0]);\nconst next = shapeCast(world, shape, [0, 0], [10, 0], { skipInitial: true });\nassert.deepEqual([first.fraction, first.initialOverlap], [0, true]);\nassert.ok(Math.abs(next.distance - 2) < 1e-6);\nconsole.log(first.fraction, first.initialOverlap, next.distance.toFixed(4));",
       "executed": true,
       "output": "0 true 2.0000"

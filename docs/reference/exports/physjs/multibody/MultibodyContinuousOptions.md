@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/multibody/continuous.ts:20`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/multibody/continuous.ts#L20)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/multibody/continuous.ts:20`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/continuous.ts#L20)
 
 **Usage**
 
@@ -45,6 +45,6 @@ type MultibodyContinuousOptions = Pick<
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/continuous.ts#L20`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/multibody/continuous.ts#L20)
+- Source [`functions/src/multibody/continuous.ts#L20`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/continuous.ts#L20)
 
 <!-- END GENERATED -->

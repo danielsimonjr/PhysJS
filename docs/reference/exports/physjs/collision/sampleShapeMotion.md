@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shape-pair.ts:402`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/shape-pair.ts#L402)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shape-pair.ts:402`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/shape-pair.ts#L402)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 sampleShapeMotion(m, fraction)
 ```
 
-`sampleShapeMotion(m, fraction)` evaluates the world position in metres and orientation of a `ShapeMotion` at a normalized fraction of the full supplied motion, along the same rigid or curved path that [`timeOfImpact`](timeOfImpact.md) sweeps.
+`sampleShapeMotion(m, fraction)` evaluates the world position in metres and orientation of a `ShapeMotion` at a normalized fraction of the full supplied motion, along the same rigid or curved path that `timeOfImpact` sweeps.
 
 ## Import
 
@@ -277,6 +277,6 @@ See [`timeOfImpact`](timeOfImpact.md) for the sweep that defines the same fracti
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/shape-pair.ts#L402`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/shape-pair.ts#L402)
+- Source [`functions/src/collision/shape-pair.ts#L402`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/shape-pair.ts#L402)
 
 <!-- END GENERATED -->

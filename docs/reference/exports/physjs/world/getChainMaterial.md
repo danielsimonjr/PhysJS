@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/chains.ts:272`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/chains.ts#L272)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/chains.ts:314`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/chains.ts#L314)
 
 **Usage**
 
@@ -26,15 +26,16 @@ import { getChainMaterial } from '@danielsimonjr/physjs';
 
 - The result always has `friction`, `restitution`, `rollingResistance`, `rollingFriction` and `spinningFriction`. A rolling value that was not set is 0.
 - The smooth-contact (SMC) values `youngModulus` (Pa), `poissonRatio` and `adhesion` are in the result only when they were set for the segment.
+- `userMaterialId` is in the result only when the segment has a material ID. The value 0 means no ID, so the result never holds 0.
 - The defaults are a friction of 0.5 and 0 for the other values that are always present.
 - `index` counts from 0 in vertex order. A value outside the range or a value that is not an integer throws a `RangeError`.
-- The result is a new object. It does not include the combination rules or a material ID.
+- The result is a new object. It does not include the combination rules.
 - A chain handle is a counter value of one world and starts at 1. It holds no world identity. A handle from another world can name an unrelated live chain of `world`; the call then uses that chain and does not throw. A handle that names no live chain throws `RangeError: chain handle <h> is not live in this world`.
 
 ### TypeScript signatures
 
 ```ts
-function getChainMaterial(world: World, handle: ChainHandle, index: number): { friction: number; restitution: number; rollingResistance: number; rollingFriction: number; spinningFriction: number; youngModulus?: number; poissonRatio?: number; adhesion?: number; }
+function getChainMaterial(world: World, handle: ChainHandle, index: number): { friction: number; restitution: number; rollingResistance: number; rollingFriction: number; spinningFriction: number; youngModulus?: number; poissonRatio?: number; adhesion?: number; userMaterialId?: number; }
 ```
 
 ## Examples
@@ -99,11 +100,29 @@ console.log([youngModulus, adhesion, basic]);
 [1000000,2,5]
 ```
 
+Segment 0 has the material ID 7, so its result has 6 fields. Segment 1 has no ID, so its result has 5 fields.
+
+**In[4]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const materials = [{ userMaterialId: 7 }, {}];
+const chain = addChain(world, addBody(world, { type: 'static' }), [[4, 0], [2, 0], [0, 0]], { materials });
+const first = getChainMaterial(world, chain, 0);
+const second = getChainMaterial(world, chain, 1);
+const values = [first.userMaterialId, Object.keys(first).length, Object.keys(second).length];
+assert.deepEqual(values, [7, 6, 5]);
+console.log(values);
+```
+**Out[4]=**
+```text
+[7,6,5]
+```
+
 ### Properties and Relations
 
 The values are the values of the segment collider. The restitution is 0.25 in both.
 
-**In[4]:=**
+**In[5]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const ground = addBody(world, { type: 'static' });
@@ -114,7 +133,7 @@ const values = [getChainMaterial(world, chain, 1).restitution, getCollider(world
 assert.deepEqual(values, [0.25, 0.25]);
 console.log(values);
 ```
-**Out[4]=**
+**Out[5]=**
 ```text
 [0.25,0.25]
 ```
@@ -123,7 +142,7 @@ console.log(values);
 
 A chain of 4 vertices has no segment 3.
 
-**In[5]:=**
+**In[6]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const ground = addBody(world, { type: 'static' });
@@ -137,14 +156,14 @@ try {
 assert.equal(message, 'RangeError: invalid chain segment index');
 console.log(message);
 ```
-**Out[5]=**
+**Out[6]=**
 ```text
 RangeError: invalid chain segment index
 ```
 
 A chain handle carries no world identity. The handle from world `a` reads the friction 0.9 of the unrelated chain of world `b`.
 
-**In[6]:=**
+**In[7]:=**
 ```ts
 const a = createWorld({ dims: 2, gravity: [0, 0] });
 const b = createWorld({ dims: 2, gravity: [0, 0] });
@@ -155,9 +174,28 @@ const { friction } = getChainMaterial(b, ha, 0);
 assert.equal(friction, 0.9);
 console.log(friction);
 ```
-**Out[6]=**
+**Out[7]=**
 ```text
 0.9
+```
+
+A cleared material ID is not in the result. Use `?? 0` to read it as 0.
+
+**In[8]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const chain = addChain(world, addBody(world, { type: 'static' }), [[2, 0], [0, 0]], { userMaterialId: 7 });
+setChainMaterial(world, chain, { userMaterialId: 0 });
+const material = getChainMaterial(world, chain, 0);
+const present = 'userMaterialId' in material;
+const id = material.userMaterialId ?? 0;
+assert.equal(present, false);
+assert.equal(id, 0);
+console.log(present, id);
+```
+**Out[8]=**
+```text
+false 0
 ```
 
 ## See Also
@@ -171,6 +209,6 @@ See [`setChainMaterial`](setChainMaterial.md) to change the values, [`getChainSe
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/chains.ts#L272`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/chains.ts#L272)
+- Source [`functions/src/world/chains.ts#L314`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/chains.ts#L314)
 
 <!-- END GENERATED -->

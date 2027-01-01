@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:823`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/scenario.ts#L823)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:828`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/scenario.ts#L828)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function loadScenario(text: string, format?: ScenarioFormat): LoadedScenario
 - [Public API index](../../../API.md)
 - [Scenarios category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/scenario.ts#L823`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/scenario.ts#L823)
+- Source [`functions/src/scenario.ts#L828`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/scenario.ts#L828)
 
 <!-- END GENERATED -->

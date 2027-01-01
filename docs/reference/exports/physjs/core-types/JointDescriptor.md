@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/types/joint.ts#L35)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/joint.ts:35`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/joint.ts#L35)
 
 **Usage**
 
@@ -174,6 +174,8 @@ interface JointDescriptor
 - `readonly breakForce?: number` — Remove this joint after a step exceeding this reaction force, N.
 <a id="member-breaktorque"></a>
 - `readonly breakTorque?: number` — Remove this joint after a step exceeding this reaction couple, N m.
+<a id="member-userdata"></a>
+- `readonly userData?: unknown` — Optional application metadata associated with this joint.
 
 ## See Also
 
@@ -184,6 +186,6 @@ interface JointDescriptor
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/joint.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/types/joint.ts#L35)
+- Source [`core/src/types/joint.ts#L35`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/joint.ts#L35)
 
 <!-- END GENERATED -->

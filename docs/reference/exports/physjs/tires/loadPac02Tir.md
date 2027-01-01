@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/pac02-tir.ts:115`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/pac02-tir.ts#L115)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/pac02-tir.ts:115`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/pac02-tir.ts#L115)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function loadPac02Tir(source: string, options?: Pac02TirOptions): { radius: numb
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/pac02-tir.ts#L115`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/pac02-tir.ts#L115)
+- Source [`functions/src/pac02-tir.ts#L115`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/pac02-tir.ts#L115)
 
 <!-- END GENERATED -->

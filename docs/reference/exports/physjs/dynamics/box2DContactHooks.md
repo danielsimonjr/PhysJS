@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/box-planar.ts:59`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/dynamics/box-planar.ts#L59)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/dynamics/box-planar.ts:59`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/box-planar.ts#L59)
 
 **Usage**
 
@@ -209,6 +209,6 @@ See [`step`](../world/step.md) for the hooks argument, [`box2DJointEvents`](box2
 - [Public API index](../../../API.md)
 - [Dynamics category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/dynamics/box-planar.ts#L59`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/dynamics/box-planar.ts#L59)
+- Source [`functions/src/dynamics/box-planar.ts#L59`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/dynamics/box-planar.ts#L59)
 
 <!-- END GENERATED -->

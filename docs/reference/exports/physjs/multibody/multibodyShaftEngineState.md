@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:646`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/multibody/model.ts#L646)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/multibody/model.ts:646`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/model.ts#L646)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function multibodyShaftEngineState(m: Multibody, id: string): { enabled: boolean
 - [Public API index](../../../API.md)
 - [Multibody category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/multibody/model.ts#L646`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/multibody/model.ts#L646)
+- Source [`functions/src/multibody/model.ts#L646`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/multibody/model.ts#L646)
 
 <!-- END GENERATED -->

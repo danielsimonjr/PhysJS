@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:150`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/types/collider.ts#L150)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:152`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/collider.ts#L152)
 
 **Usage**
 
@@ -57,7 +57,7 @@ interface HeightfieldRecord
 <a id="member-clockwise"></a>
 - `readonly clockwise?: boolean` — 3D alternate cell diagonal split.
 <a id="member-settings"></a>
-- `readonly settings: Partial<Omit<ColliderDescriptor, "rotation" | "shape" | "offset" | "density" | "contributesMass">>` — Shared surface defaults applied when creating or refilling cells.
+- `readonly settings: Partial<Omit<ColliderDescriptor, "rotation" | "shape" | "offset" | "density" | "contributesMass" | "userData">>` — Shared surface defaults applied when creating or refilling cells.
 <a id="member-cellhandles"></a>
 - `readonly cellHandles: Uint32Array<ArrayBufferLike>` — Per-cell handle table (`0` for holes; 1 entry per cell in 2D, 2 entries per cell in 3D).
 <a id="member-handles"></a>
@@ -72,6 +72,6 @@ interface HeightfieldRecord
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/collider.ts#L150`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/types/collider.ts#L150)
+- Source [`core/src/types/collider.ts#L152`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/collider.ts#L152)
 
 <!-- END GENERATED -->

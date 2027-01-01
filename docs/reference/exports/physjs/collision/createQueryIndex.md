@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/query-index.ts:179`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/query-index.ts#L179)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/query-index.ts:179`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/query-index.ts#L179)
 
 **Usage**
 
@@ -390,7 +390,7 @@ RangeError: body handle 1 is not a live body in this world
 4.0000
 ```
 
-`shapeCastBody` does not read `stopAtPenetration`. The probe moves away from the overlapped body, but the hit at 0 m stays. `slide: true` removes it.
+`shapeCastBody` does not read `stopAtPenetration`. The probe moves away from the overlapped body, but the hit at 0 m stays. `slide: true` removes it. See [PhysJS #282](https://github.com/danielsimonjr/PhysJS/issues/282).
 
 **In[15]:=**
 ```ts
@@ -440,6 +440,6 @@ See [`createWorld`](../world/createWorld.md) for the world to capture, [`raycast
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/query-index.ts#L179`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/query-index.ts#L179)
+- Source [`functions/src/collision/query-index.ts#L179`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/query-index.ts#L179)
 
 <!-- END GENERATED -->

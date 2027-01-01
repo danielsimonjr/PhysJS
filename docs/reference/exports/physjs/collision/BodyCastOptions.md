@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/body-queries.ts:91`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/body-queries.ts#L91)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/collision/body-queries.ts:91`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/body-queries.ts#L91)
 
 **Usage**
 
@@ -84,6 +84,6 @@ interface BodyCastOptions
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/body-queries.ts#L91`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/body-queries.ts#L91)
+- Source [`functions/src/collision/body-queries.ts#L91`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/body-queries.ts#L91)
 
 <!-- END GENERATED -->

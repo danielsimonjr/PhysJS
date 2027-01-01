@@ -87,7 +87,7 @@
     },
     {
       "section": "Possible Issues",
-      "description": "The coplanar test does not scale with the cloud. A tetrahedron with legs of 5e-5 m is a valid solid, but it throws; build it at a larger scale.",
+      "description": "The coplanar test does not scale with the cloud. A tetrahedron with legs of 5e-5 m is a valid solid, but it throws; build it at a larger scale. See [PhysJS #281](https://github.com/danielsimonjr/PhysJS/issues/281).",
       "input": "const attempt = (leg) => {\n  try {\n    return convexHull([[0, 0, 0], [leg, 0, 0], [0, leg, 0], [0, 0, leg]]).vertices.length + ' vertices';\n  } catch (e) {\n    return e.name + ': ' + e.message;\n  }\n};\nconst larger = attempt(2e-4);\nconst smaller = attempt(5e-5);\nassert.equal(larger, '4 vertices');\nassert.equal(smaller, 'RangeError: convexHull requires at least four noncoplanar points');\nconsole.log(larger);\nconsole.log(smaller);",
       "output": "4 vertices\nRangeError: convexHull requires at least four noncoplanar points",
       "executed": true

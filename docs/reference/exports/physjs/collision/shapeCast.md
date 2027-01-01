@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:1087`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/queries.ts#L1087)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:1087`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/queries.ts#L1087)
 
 **Usage**
 
@@ -213,7 +213,7 @@ console.log(deeper.fraction, skipped === undefined, still === undefined, stillDe
 
 ### Possible Issues
 
-A start in an overlap gives a fraction of 0. With `skipInitial` the cast finds the next collider, 2 m away.
+A start in an overlap gives a fraction of 0. With `skipInitial` the cast finds the next collider, 2 m away. On a rotating or curved path, stopAtPenetration false can report a later return to the same obstacle late or miss it. See [PhysJS #260](https://github.com/danielsimonjr/PhysJS/issues/260) and [PhysJS #266](https://github.com/danielsimonjr/PhysJS/issues/266).
 
 **In[9]:=**
 ```ts
@@ -261,6 +261,6 @@ See [`shapeCastAll`](shapeCastAll.md) for all hits, [`visitShapeHits`](visitShap
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/queries.ts#L1087`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/queries.ts#L1087)
+- Source [`functions/src/collision/queries.ts#L1087`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/queries.ts#L1087)
 
 <!-- END GENERATED -->

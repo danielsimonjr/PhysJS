@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:194`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/vehicle.ts#L194)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:230`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/vehicle.ts#L230)
 
 **Usage**
 
@@ -14,7 +14,7 @@
 interface VehicleOptions
 ```
 
-Four equal tyres on a rectangular footprint, local forward +Z and up +Y.
+Multi-axle wheeled vehicle configuration (2 or more axles), local forward +Z and up +Y.
 
 ## Import
 
@@ -36,8 +36,18 @@ interface VehicleOptions
 - `readonly wheelbase: number` — *Unverified: no doc comment*
 <a id="member-track"></a>
 - `readonly track: number` — *Unverified: no doc comment*
+<a id="member-axles"></a>
+- `readonly axles?: readonly VehicleAxleOptions[]` — Optional N-axle layout (2+ axles, 6x6, 8x8, etc.) overriding the 2-axle rectangular footprint.
+<a id="member-rearsteerratio"></a>
+- `readonly rearSteerRatio?: number` — Rear-axle steering gain for 2-axle 4WS (-1 counter-steer, +1 parallel, 0 default). Mutually exclusive with axles.
+<a id="member-steeringmode"></a>
+- `readonly steeringMode?: VehicleSteeringMode` — Multi-axle steering mode ('ackermann' default, 'counter' or 'crab').
+<a id="member-steeringcenterz"></a>
+- `readonly steeringCenterZ?: number` — Optional explicit longitudinal turn center Z_icr (m) in chassis local +Z for multi-axle Ackermann.
+<a id="member-rockerbogie"></a>
+- `readonly rockerBogie?: VehicleRockerBogieOptions` — Physical 6-wheel rocker-bogie rover suspension with differential bar. Requires 3 axles and excludes suspension/shaftDrive.
 <a id="member-anchory"></a>
-- `readonly anchorY: number` — Height of the four suspension mounts relative to the chassis origin.
+- `readonly anchorY: number` — Height of the suspension mounts relative to the chassis origin.
 <a id="member-radius"></a>
 - `readonly radius: number` — *Unverified: no doc comment*
 <a id="member-restlength"></a>
@@ -101,13 +111,13 @@ interface VehicleOptions
 
 ## See Also
 
-[`applyVehicle`](applyVehicle.md) · [`createVehicle`](createVehicle.md) · [`CVTVehicleOptions`](CVTVehicleOptions.md) · [`getVehicleState`](getVehicleState.md) · [`setVehicleState`](setVehicleState.md) · [`Vehicle`](Vehicle.md)
+[`applyVehicle`](applyVehicle.md) · [`createVehicle`](createVehicle.md) · [`CVTVehicleOptions`](CVTVehicleOptions.md) · [`getVehicleState`](getVehicleState.md) · [`MultiAxleVehicleOptions`](MultiAxleVehicleOptions.md) · [`setVehicleState`](setVehicleState.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle.ts#L194`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/vehicle.ts#L194)
+- Source [`functions/src/vehicle.ts#L230`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/vehicle.ts#L230)
 
 <!-- END GENERATED -->

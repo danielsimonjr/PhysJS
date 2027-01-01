@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/interaction.ts:6`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/catalog/interaction.ts#L6)
+**Kind:** const · **Entry:** `.` · **Source:** [`core/src/catalog/interaction.ts:6`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/catalog/interaction.ts#L6)
 
 **Usage**
 
@@ -39,6 +39,6 @@ const ActiveCollisionTypes: { readonly NONE: 0; readonly DYNAMIC_DYNAMIC: 1; rea
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/interaction.ts#L6`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/catalog/interaction.ts#L6)
+- Source [`core/src/catalog/interaction.ts#L6`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/catalog/interaction.ts#L6)
 
 <!-- END GENERATED -->

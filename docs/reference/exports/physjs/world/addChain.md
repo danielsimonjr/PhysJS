@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/chains.ts:174`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/chains.ts#L174)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/chains.ts:216`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/chains.ts#L216)
 
 **Usage**
 
@@ -30,8 +30,9 @@ import { addChain } from '@danielsimonjr/physjs';
 - `ghostBefore` and `ghostAfter` give the neighbour points of an open chain. A closed chain does not accept them.
 - `cornerPolicy` is `"unique"` or `"box2d"`. With `"box2d"`, both segments at a corner can report a contact.
 - `materials` holds one patch for all segments or one patch for each segment. Other options, such as `friction` and `collisionGroups`, apply to each segment.
+- `userMaterialId` gives all segments a default material ID. It must be a non-negative safe integer. Another value throws a `RangeError`. A patch in `materials` can give its segment a different ID, or clear the ID with 0. The callbacks of `materialMixHooks` get 0 for a segment that has no ID.
 - A chain adds no mass to the body.
-- Edges that are too short, that cross, or that touch without a shared vertex throw a `RangeError`. An unknown option throws a `TypeError`.
+- An edge that is too short throws a `RangeError`. Two edges that are not neighbours also throw a `RangeError` when they cross or touch. An unknown option throws a `TypeError`.
 - A body handle holds a slot index and a generation, but no world identity. A handle from another world can name an unrelated live body of `world`. The call then uses that body and does not throw. A handle that names no live body of `world` throws a `RangeError`.
 
 ### TypeScript signatures
@@ -46,7 +47,7 @@ Additional imports for these examples
 
 ```ts
 import assert from 'node:assert/strict';
-import { addBody, addChain, addCollider, createWorld, getBodyChains, getChainSegments, getPosition, step } from '@danielsimonjr/physjs';
+import { addBody, addChain, addCollider, createWorld, getBodyChains, getChainMaterial, getChainSegments, getPosition, step } from '@danielsimonjr/physjs';
 ```
 
 ### Basic Examples
@@ -85,11 +86,30 @@ console.log(count);
 4
 ```
 
+The default material ID is 7. The patch of segment 1 sets the ID 9, and the patch of segment 2 clears the ID.
+
+**In[3]:=**
+```ts
+const world = createWorld({ dims: 2, gravity: [0, 0] });
+const body = addBody(world, { type: 'static' });
+const materials = [{}, { userMaterialId: 9 }, { userMaterialId: 0 }];
+const chain = addChain(world, body, [[6, 0], [4, 0], [2, 0], [0, 0]], { userMaterialId: 7, materials });
+const ids = [0, 1].map((i) => getChainMaterial(world, chain, i).userMaterialId);
+const cleared = !('userMaterialId' in getChainMaterial(world, chain, 2));
+assert.deepEqual(ids, [7, 9]);
+assert.equal(cleared, true);
+console.log(ids, cleared);
+```
+**Out[3]=**
+```text
+[7,9] true
+```
+
 ### Properties and Relations
 
 A ball rests on the floor at its radius of 0.5 m.
 
-**In[3]:=**
+**In[4]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, -10] });
 addChain(world, addBody(world, { type: 'static' }), [[4, 0], [0, 0], [-4, 0]]);
@@ -100,7 +120,7 @@ const y = getPosition(world, ball)[1];
 assert.ok(Math.abs(y - 0.5) < 0.01);
 console.log(y.toFixed(1));
 ```
-**Out[3]=**
+**Out[4]=**
 ```text
 0.5
 ```
@@ -109,7 +129,7 @@ console.log(y.toFixed(1));
 
 A floor with the vertices from left to right faces down. The ball falls through it: its height is below -1 m after 1 s.
 
-**In[4]:=**
+**In[5]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, -10] });
 addChain(world, addBody(world, { type: 'static' }), [[-4, 0], [0, 0], [4, 0]]);
@@ -120,14 +140,14 @@ const fell = getPosition(world, ball)[1] < -1;
 assert.equal(fell, true);
 console.log(fell);
 ```
-**Out[4]=**
+**Out[5]=**
 ```text
 true
 ```
 
 Edges that cross throw.
 
-**In[5]:=**
+**In[6]:=**
 ```ts
 const world = createWorld({ dims: 2, gravity: [0, 0] });
 const body = addBody(world, { type: 'static' });
@@ -140,14 +160,14 @@ try {
 assert.equal(message, 'RangeError: chain edges must not intersect');
 console.log(message);
 ```
-**Out[5]=**
+**Out[6]=**
 ```text
 RangeError: chain edges must not intersect
 ```
 
 A body handle carries no world identity. With a handle from world `a`, the chain goes to the unrelated first body of world `b`, which gets 1 chain.
 
-**In[6]:=**
+**In[7]:=**
 ```ts
 const a = createWorld({ dims: 2, gravity: [0, 0] });
 const b = createWorld({ dims: 2, gravity: [0, 0] });
@@ -158,22 +178,22 @@ const count = getBodyChains(b, other).length;
 assert.equal(count, 1);
 console.log(count);
 ```
-**Out[6]=**
+**Out[7]=**
 ```text
 1
 ```
 
 ## See Also
 
-See [`setChainVertices`](setChainVertices.md) and [`spliceChainVertices`](spliceChainVertices.md) to edit the chain, [`removeChain`](removeChain.md), [`getChainSegments`](getChainSegments.md), and [`chain2d`](../collision/chain2d.md) for descriptors without ownership.
+See [`setChainVertices`](setChainVertices.md) and [`spliceChainVertices`](spliceChainVertices.md) to edit the chain, [`setChainMaterial`](setChainMaterial.md) to change its materials, [`removeChain`](removeChain.md), [`getChainSegments`](getChainSegments.md), and [`chain2d`](../collision/chain2d.md) for descriptors without ownership.
 
-[`setChainVertices`](setChainVertices.md) · [`spliceChainVertices`](spliceChainVertices.md) · [`removeChain`](removeChain.md) · [`getChainSegments`](getChainSegments.md) · [`chain2d`](../collision/chain2d.md)
+[`setChainVertices`](setChainVertices.md) · [`spliceChainVertices`](spliceChainVertices.md) · [`setChainMaterial`](setChainMaterial.md) · [`removeChain`](removeChain.md) · [`getChainSegments`](getChainSegments.md) · [`chain2d`](../collision/chain2d.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/chains.ts#L174`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/chains.ts#L174)
+- Source [`functions/src/world/chains.ts#L216`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/chains.ts#L216)
 
 <!-- END GENERATED -->

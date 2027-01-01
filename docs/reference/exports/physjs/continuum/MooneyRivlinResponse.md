@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/mooney-rivlin.ts:15`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/continuum/mooney-rivlin.ts#L15)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/continuum/mooney-rivlin.ts:15`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/mooney-rivlin.ts#L15)
 
 **Usage**
 
@@ -52,6 +52,6 @@ interface MooneyRivlinResponse
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/mooney-rivlin.ts#L15`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/continuum/mooney-rivlin.ts#L15)
+- Source [`functions/src/continuum/mooney-rivlin.ts#L15`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/mooney-rivlin.ts#L15)
 
 <!-- END GENERATED -->

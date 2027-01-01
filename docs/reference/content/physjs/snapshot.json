@@ -1,18 +1,21 @@
 {
   "usage": "snapshot(world)",
-  "definition": "`snapshot(world)` returns the complete state of `world` as a new `ArrayBuffer`. `restore` puts a world back into this state.",
+  "definition": "`snapshot(world)` returns the complete state of `world` and its storable `userData` as a new `ArrayBuffer`. `restore` puts a world back into this state.",
   "details": [
     "The data contains every field of the world: bodies, colliders, joints, solver state, queued events, time and step count.",
+    "The data also contains the `userData` of the bodies, colliders and joints. A value can hold numbers, strings, booleans, `bigint`, `undefined`, `null`, arrays, plain objects, `Map`, `Float64Array`, `Uint32Array` and `Uint8Array`.",
+    "If a `userData` value holds something else, such as a function, a symbol, a class instance or a reference to itself, the complete value is not in the data. The call does not throw.",
+    "The call also keeps a record of the source world and of its `userData` references for the returned buffer. When you restore that buffer into the same world, `restore` puts these references back and does not use the stored values. A different world, or a copy of the buffer, gets decoded copies.",
     "Numbers are stored as float64 values and typed arrays are stored byte for byte. No precision is lost.",
     "The solver keeps contact impulses between steps. They are part of the data, so a restored world continues exactly as the original world did.",
     "A header records the format number, the names of the body fields, the dimension and the integrator. `restore` throws a `RangeError` when one of them is different in the target world.",
-    "The call does not change the world. Two calls without a change between them give equal bytes.",
+    "The call does not change the physical state of the world. Two calls without a change between them give equal bytes.",
     "A handle that was live at the time of the snapshot is valid after a restore, because the slots, the generations and the handle counters are part of the data. Do not use a handle that was made after the snapshot. A later object can get the same value.",
-    "Step hooks and application data outside the world are not part of the data. Supply the hooks again at each step.",
+    "Step hooks, and application data that is not `userData`, are not part of the data. Supply the hooks again at each step.",
     "The size depends on the body capacity of the world and not only on the number of live bodies, because complete columns are stored.",
-    "A world that holds a function, a `bigint`, a symbol or `null` throws a `TypeError`."
+    "A world field that holds a function, a symbol or `null` throws a `TypeError`. This rule does not apply to `userData`."
   ],
-  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, bodyCount, checksum, createWorld, drainEvents, getPosition, hasBody, restore, sleepBody, snapshot, step, wakeBody } from '@danielsimonjr/physjs';",
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, addCollider, bodyCount, checksum, createWorld, drainEvents, getBodyUserData, getPosition, hasBody, restore, sleepBody, snapshot, step, wakeBody } from '@danielsimonjr/physjs';",
   "examples": [
     {
       "section": "Basic Examples",
@@ -27,6 +30,13 @@
       "input": "const world = createWorld({ dims: 3 });\nconst body = addBody(world, { type: 'dynamic', mass: 2, position: [1, 2, 3] });\nconst copy = createWorld({ dims: 3 });\nrestore(copy, snapshot(world));\nconst position = getPosition(copy, body);\nassert.deepEqual(position, [1, 2, 3]);\nassert.equal(bodyCount(copy), 1);\nconsole.log(position);",
       "executed": true,
       "output": "[1,2,3]"
+    },
+    {
+      "section": "Scope",
+      "description": "The `userData` of a body is part of the data. The body in the copy has `hp` equal to 10.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic', mass: 1, userData: { hp: 10 } });\nconst copy = createWorld({ dims: 2 });\nrestore(copy, snapshot(world));\nconst data = getBodyUserData(copy, body);\nassert.deepEqual(data, { hp: 10 });\nconsole.log(data);",
+      "executed": true,
+      "output": "{\"hp\":10}"
     },
     {
       "section": "Properties and Relations",
@@ -62,9 +72,23 @@
       "input": "const world = createWorld({ dims: 2 });\nconst saved = snapshot(world);\nconst late = addBody(world, { type: 'static' });\nrestore(world, saved);\nconst live = hasBody(world, late);\nconst reused = addBody(world, { type: 'dynamic', mass: 1 }) === late;\nassert.deepEqual([live, reused], [false, true]);\nconsole.log(live, reused);",
       "executed": true,
       "output": "false true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A change inside a `userData` object stays after a restore into the same world, because `restore` puts the same object back. A restore from a copy of the buffer gives the saved value. The values of `hp` are 3 and 10.",
+      "input": "const world = createWorld({ dims: 2 });\nconst data = { hp: 10 };\nconst body = addBody(world, { type: 'dynamic', mass: 1, userData: data });\nconst saved = snapshot(world);\ndata.hp = 3;\nrestore(world, saved);\nconst fromBuffer = getBodyUserData(world, body).hp;\nrestore(world, saved.slice(0));\nconst fromCopy = getBodyUserData(world, body).hp;\nassert.deepEqual([fromBuffer, fromCopy], [3, 10]);\nconsole.log(fromBuffer, fromCopy);",
+      "executed": true,
+      "output": "3 10"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A `userData` object that holds a function is not in the data. There is no error, and the body in the copy has no `userData`.",
+      "input": "const world = createWorld({ dims: 2 });\nconst body = addBody(world, { type: 'dynamic', mass: 1, userData: { name: 'crate', onHit: () => {} } });\nconst copy = createWorld({ dims: 2 });\nrestore(copy, snapshot(world));\nconst missing = getBodyUserData(copy, body) === undefined;\nassert.equal(missing, true);\nconsole.log(missing);",
+      "executed": true,
+      "output": "true"
     }
   ],
-  "seeAlsoText": "See [`restore`](restore.md) for the reverse operation, [`checksum`](checksum.md) for a short value of the same bytes, [`createWorld`](createWorld.md), [`drainEvents`](drainEvents.md), and [`step`](step.md).",
+  "seeAlsoText": "See [`restore`](restore.md) for the reverse operation, [`checksum`](checksum.md) for a short value of the physical state without `userData`, [`createWorld`](createWorld.md), [`drainEvents`](drainEvents.md), and [`step`](step.md).",
   "seeAlso": [
     "restore",
     "checksum",

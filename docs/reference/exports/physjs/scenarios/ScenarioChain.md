@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:105`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/scenario.ts#L105)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:110`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/scenario.ts#L110)
 
 **Usage**
 
@@ -44,8 +44,10 @@ interface ScenarioChain
 - `readonly ghostBefore?: NumericInput` — Optional body-space neighbours for the first and last open endpoints.
 <a id="member-ghostafter"></a>
 - `readonly ghostAfter?: NumericInput` — *Unverified: no doc comment*
+<a id="member-usermaterialid"></a>
+- `readonly userMaterialId?: number` — Optional default non-negative integer application material identifier for chain segments.
 <a id="member-materials"></a>
-- `readonly materials?: readonly Partial<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", number>>[]` — One shared patch or one patch per segment, applied over the surface defaults.
+- `readonly materials?: readonly ChainMaterial[]` — One shared patch or one patch per segment, applied over the surface defaults.
 <a id="member-friction"></a>
 - `readonly friction?: number` — Coulomb friction coefficient, >= 0. Defaults to `MATERIAL_FIELDS.friction`.
 <a id="member-rollingresistance"></a>
@@ -72,8 +74,6 @@ interface ScenarioChain
 - `readonly surfaceVelocity?: NumericInput` — Velocity of the surface in collider-local coordinates, m/s. Only tangential motion drives contact.
 <a id="member-combine"></a>
 - `readonly combine?: Partial<Readonly<Record<"friction" | "rollingResistance" | "rollingFriction" | "spinningFriction" | "restitution" | "youngModulus" | "poissonRatio" | "adhesion", "geometricMean" | "average" | "min"...` — Optional combination rule per coefficient.
-<a id="member-usermaterialid"></a>
-- `readonly userMaterialId?: number` — Optional application-defined non-negative integer material ID for custom contact mixing callbacks. Defaults to 0.
 <a id="member-contactskin"></a>
 - `readonly contactSkin?: number` — Outward distance in metres added to physical contacts only. Defaults to zero.
 <a id="member-sensor"></a>
@@ -104,6 +104,6 @@ interface ScenarioChain
 - [Public API index](../../../API.md)
 - [Scenarios category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/scenario.ts#L105`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/scenario.ts#L105)
+- Source [`functions/src/scenario.ts#L110`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/scenario.ts#L110)
 
 <!-- END GENERATED -->

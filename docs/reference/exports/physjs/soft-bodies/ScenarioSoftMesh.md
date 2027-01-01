@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/soft-scenario.ts:43`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/soft-scenario.ts#L43)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/soft-scenario.ts:43`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/soft-scenario.ts#L43)
 
 **Usage**
 
@@ -60,6 +60,6 @@ type ScenarioSoftMesh =
 - [Public API index](../../../API.md)
 - [Soft Bodies category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/soft-scenario.ts#L43`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/soft-scenario.ts#L43)
+- Source [`functions/src/soft-scenario.ts#L43`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/soft-scenario.ts#L43)
 
 <!-- END GENERATED -->

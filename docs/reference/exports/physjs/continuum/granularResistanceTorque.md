@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/granular.ts:515`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/continuum/granular.ts#L515)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/continuum/granular.ts:515`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/granular.ts#L515)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function granularResistanceTorque(normal: readonly number[], relativeSpin: reado
 - [Public API index](../../../API.md)
 - [Continuum category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/continuum/granular.ts#L515`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/continuum/granular.ts#L515)
+- Source [`functions/src/continuum/granular.ts#L515`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/continuum/granular.ts#L515)
 
 <!-- END GENERATED -->

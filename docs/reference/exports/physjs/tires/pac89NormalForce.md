@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tmeasy.ts:306`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/tmeasy.ts#L306)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/tmeasy.ts:306`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/tmeasy.ts#L306)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function pac89NormalForce(model: Pac89Model, radius: number, deflection: number)
 - [Public API index](../../../API.md)
 - [Tires category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/tmeasy.ts#L306`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/tmeasy.ts#L306)
+- Source [`functions/src/tmeasy.ts#L306`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/tmeasy.ts#L306)
 
 <!-- END GENERATED -->

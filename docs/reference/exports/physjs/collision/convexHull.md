@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shapes.ts:163`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/shapes.ts#L163)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shapes.ts:163`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/shapes.ts#L163)
 
 **Usage**
 
@@ -281,7 +281,7 @@ console.log(notPrincipal, mass.toFixed(6));
 true 1.000000
 ```
 
-The coplanar test does not scale with the cloud. A tetrahedron with legs of 5e-5 m is a valid solid, but it throws; build it at a larger scale.
+The coplanar test does not scale with the cloud. A tetrahedron with legs of 5e-5 m is a valid solid, but it throws; build it at a larger scale. See [PhysJS #281](https://github.com/danielsimonjr/PhysJS/issues/281).
 
 **In[11]:=**
 ```ts
@@ -316,6 +316,6 @@ See [`convexPolygon`](convexPolygon.md) for the 2-D counterpart, [`roundedConvex
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/shapes.ts#L163`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/shapes.ts#L163)
+- Source [`functions/src/collision/shapes.ts#L163`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/shapes.ts#L163)
 
 <!-- END GENERATED -->

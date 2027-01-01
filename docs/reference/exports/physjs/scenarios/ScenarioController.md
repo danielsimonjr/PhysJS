@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:221`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/scenario.ts#L221)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:226`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/scenario.ts#L226)
 
 **Usage**
 
@@ -30,7 +30,7 @@ import type { ScenarioController } from '@danielsimonjr/physjs';
 type ScenarioController = ChassisBinding &
   (
     | { readonly type: 'rayVehicle'; readonly options: RayVehicleOptions }
-    | { readonly type: 'wheeled'; readonly options: VehicleOptions }
+    | { readonly type: 'wheeled'; readonly options: VehicleOptions | MultiAxleVehicleOptions }
     | {
         readonly type: 'tracked';
         readonly options: TrackedVehicleOptions;
@@ -48,6 +48,6 @@ type ScenarioController = ChassisBinding &
 - [Public API index](../../../API.md)
 - [Scenarios category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/scenario.ts#L221`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/scenario.ts#L221)
+- Source [`functions/src/scenario.ts#L226`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/scenario.ts#L226)
 
 <!-- END GENERATED -->

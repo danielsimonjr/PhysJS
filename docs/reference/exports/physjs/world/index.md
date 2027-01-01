@@ -4,7 +4,7 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-148 public exports in category **World**.
+157 public exports in category **World**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
@@ -23,7 +23,8 @@
 | [`BodySensorOverlap`](BodySensorOverlap.md) | interface | Active sensor overlap pair involving a queried body. |
 | [`ChainMaterial`](ChainMaterial.md) | type | Material properties shared by chain segments. |
 | [`ChainTopology`](ChainTopology.md) | interface | Connectivity of the segments in a chain. |
-| [`checksum`](checksum.md) | function | `checksum(world)` returns a 32-bit FNV-1a hash of the snapshot of `world`, as a string of 8 hexadecimal digits. |
+| [`checksum`](checksum.md) | function | `checksum(world)` returns a 32-bit FNV-1a hash of the physical state of `world`, as a string of 8 hexadecimal digits. |
+| [`colliderHandles`](colliderHandles.md) | function | List all live collider handles in the world, in insertion order. |
 | [`ColliderPoseEdit`](ColliderPoseEdit.md) | interface | *Unverified: no doc comment* |
 | [`ColliderShapeEdit`](ColliderShapeEdit.md) | type | Replace geometry while retaining the handle, owner, material and interaction settings. Omit offset or rotation to keep that component of the |
 | [`combineVoxelStates`](combineVoxelStates.md) | function | `combineVoxelStates(world, a, b, shift?)` links two voxel grids that share one lattice, so that bodies move over the seam between them witho |
@@ -39,6 +40,7 @@
 | [`getAngularVelocity`](getAngularVelocity.md) | function | `getAngularVelocity(world, body, out?)` reads a body's world-frame angular velocity in rad/s: a three-component vector `[wx, wy, wz]` in 3-D |
 | [`getAxisLocks`](getAxisLocks.md) | function | `getAxisLocks(world, body)` returns `{ translation, rotation }`: a copy of the axis locks of a body. |
 | [`getBodyChains`](getBodyChains.md) | function | `getBodyChains(world, body)` returns a new array with the handles of the chains that are attached to `body`, in creation order. |
+| [`getBodyColliders`](getBodyColliders.md) | function | List all live collider handles attached to `body`, in insertion order. |
 | [`getBodyContacts`](getBodyContacts.md) | function | `getBodyContacts(world, body)` returns the solid contact pairs of `body` that the last detection pass recorded, as an array of `ActiveContac |
 | [`getBodyHeightfields`](getBodyHeightfields.md) | function | List the live heightfields attached to `body`. |
 | [`getBodyMassFrame`](getBodyMassFrame.md) | function | `getBodyMassFrame(world, body)` returns `{ position, rotation }`: the centre of mass and the principal axes of a body, relative to its autho |
@@ -46,6 +48,7 @@
 | [`getBodySensorOverlaps`](getBodySensorOverlaps.md) | function | All active sensor overlap pairs involving any collider owned by `body` from the last sensor pass. |
 | [`getBodySolverOptions`](getBodySolverOptions.md) | function | `getBodySolverOptions(world, body)` returns a copy of the solver options of a body, with the defaults for the options that were not set. |
 | [`getBodyType`](getBodyType.md) | function | `getBodyType(world, handle)` returns the type name of a body: `"static"`, `"dynamic"`, `"kinematic-position"` or `"kinematic-velocity"`. |
+| [`getBodyUserData`](getBodyUserData.md) | function | Read the application metadata associated with a live body, or `undefined`. |
 | [`getBodyVoxelGrids`](getBodyVoxelGrids.md) | function | `getBodyVoxelGrids(world, body)` returns the handles of the voxel grids that are attached to `body`, as a new array. |
 | [`getChain`](getChain.md) | function | `getChain(world, handle)` returns a copy of the topology of a chain, or `undefined` when `handle` names no live chain of `world`. |
 | [`getChainMaterial`](getChainMaterial.md) | function | `getChainMaterial(world, handle, index)` returns the material values of segment `index` of a chain. |
@@ -55,6 +58,10 @@
 | [`getColliderContactSkin`](getColliderContactSkin.md) | function | `getColliderContactSkin(world, handle)` returns the contact skin of a collider, in metres. The default is 0. |
 | [`getColliderPlacement`](getColliderPlacement.md) | function | `getColliderPlacement(world, handle)` returns `{ offset, rotation }`: the local pose of a collider in the authored frame of its body. |
 | [`getColliderPose`](getColliderPose.md) | function | `getColliderPose(world, handle)` returns `{ shape, position, rotation }`: a copy of the shape of a collider and its pose in world coordinate |
+| [`getColliderUserData`](getColliderUserData.md) | function | Read the application metadata associated with a live collider, or `undefined`. |
+| [`getDamping`](getDamping.md) | function | Read linear and angular damping coefficients (1/s) for a body. |
+| [`getGravity`](getGravity.md) | function | Read world gravity in m/s^2 (`[gx, gy]` in 2D, `[gx, gy, gz]` in 3D). |
+| [`getGravityScale`](getGravityScale.md) | function | Read the gravity multiplier for a body. |
 | [`getHeightfield`](getHeightfield.md) | function | Return an independent copy of a live heightfield's stored state, or `undefined` if stale. |
 | [`getHeightfieldColliders`](getHeightfieldColliders.md) | function | List the live collider handles currently owned by a heightfield. |
 | [`getKinematicMotion`](getKinematicMotion.md) | function | `getKinematicMotion(world, body, point?)` returns the velocity that a `kinematic-position` body had in the last step, when that step used a  |
@@ -109,6 +116,7 @@
 | [`setBodySolverOptions`](setBodySolverOptions.md) | function | `setBodySolverOptions(world, body, options)` changes solver options of a dynamic body. An option that you omit keeps its value. |
 | [`setBodyType`](setBodyType.md) | function | `setBodyType(world, body, type, options?)` changes a body to `"static"`, `"dynamic"`, `"kinematic-position"` or `"kinematic-velocity"`. The  |
 | [`SetBodyTypeOptions`](SetBodyTypeOptions.md) | interface | Options for {@link setBodyType}. |
+| [`setBodyUserData`](setBodyUserData.md) | function | Set or clear (`undefined`) the application metadata associated with a live body. |
 | [`setChainMaterial`](setChainMaterial.md) | function | `setChainMaterial(world, handle, material, index?)` changes material values of one segment of a chain, or of all segments when `index` is om |
 | [`setChainVertices`](setChainVertices.md) | function | Replace any number of vertices. Handles and collider settings follow segment indices. Extra segments inherit the final segment's settings. |
 | [`setColliderContactSkin`](setColliderContactSkin.md) | function | `setColliderContactSkin(world, handle, distance)` sets the contact skin of a collider, in metres. Physical contacts then start at a gap inst |
@@ -119,6 +127,7 @@
 | [`setColliderPoses`](setColliderPoses.md) | function | `setColliderPoses(world, edits)` moves one or more colliders relative to their bodies in one operation. Each edit gives a new pose in world  |
 | [`setColliderShape`](setColliderShape.md) | function | Replace just the shape of a live collider, preserving its local pose. |
 | [`setColliderShapes`](setColliderShapes.md) | function | Change multiple shapes atomically, validating the final balance of each affected body. Pair event history survives until the next step. |
+| [`setColliderUserData`](setColliderUserData.md) | function | Set or clear (`undefined`) the application metadata associated with a live collider. |
 | [`setCollisionGroups`](setCollisionGroups.md) | function | `setCollisionGroups(world, handle, value)` sets the `{ membership, filter, groupIndex? }` filter that decides which colliders this collider  |
 | [`setDamping`](setDamping.md) | function | `setDamping(world, body, linear, angular)` sets the linear and the angular damping of a body, in 1/s. In each step of `dt`, damping divides  |
 | [`setDensity`](setDensity.md) | function | `setDensity(world, handle, density, options?)` sets the density of a collider, in kg/m^3 (kg/m^2 in 2-D), and by default updates the mass an |
@@ -142,7 +151,7 @@
 | [`setVoxels`](setVoxels.md) | function | `setVoxels(world, id, edits)` fills or empties several cells of a voxel grid in one operation and updates the colliders of the grid. |
 | [`setWorldSolverOptions`](setWorldSolverOptions.md) | function | Update world-level solver, threshold and sleep settings atomically at runtime. Disabling sleep wakes all sleeping bodies immediately; disabl |
 | [`sleepBody`](sleepBody.md) | function | `sleepBody(world, body)` puts a dynamic body to sleep. The step then skips the body until it wakes. |
-| [`snapshot`](snapshot.md) | function | `snapshot(world)` returns the complete state of `world` as a new `ArrayBuffer`. `restore` puts a world back into this state. |
+| [`snapshot`](snapshot.md) | function | `snapshot(world)` returns the complete state of `world` and its storable `userData` as a new `ArrayBuffer`. `restore` puts a world back into |
 | [`SNAPSHOT_FORMAT`](SNAPSHOT_FORMAT.md) | const | Snapshot format version; bump it when the encoding or the world shape changes. |
 | [`SolverReport`](SolverReport.md) | interface | Measurements from the constraint solver. |
 | [`SolverWorker`](SolverWorker.md) | type | A dedicated Worker or MessagePort using either web or Node messaging. |

@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:1118`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/queries.ts#L1118)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/queries.ts:1118`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/queries.ts#L1118)
 
 **Usage**
 
@@ -166,7 +166,7 @@ true 3.0000
 
 ### Possible Issues
 
-The limit is a fraction, not a distance. A return value of 3 throws.
+The limit is a fraction, not a distance. A return value of 3 throws. On a rotating or curved path, stopAtPenetration false can report a later return to the same obstacle late or miss it. See [PhysJS #260](https://github.com/danielsimonjr/PhysJS/issues/260) and [PhysJS #266](https://github.com/danielsimonjr/PhysJS/issues/266).
 
 **In[6]:=**
 ```ts
@@ -221,6 +221,6 @@ See [`shapeCast`](shapeCast.md) for the first hit, [`shapeCastAll`](shapeCastAll
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/queries.ts#L1118`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/queries.ts#L1118)
+- Source [`functions/src/collision/queries.ts#L1118`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/queries.ts#L1118)
 
 <!-- END GENERATED -->

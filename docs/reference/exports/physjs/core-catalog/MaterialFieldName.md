@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`core/src/catalog/materials.ts:50`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/catalog/materials.ts#L50)
+**Kind:** type · **Entry:** `.` · **Source:** [`core/src/catalog/materials.ts:50`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/catalog/materials.ts#L50)
 
 **Usage**
 
@@ -39,6 +39,6 @@ type MaterialFieldName = keyof typeof MATERIAL_FIELDS;
 - [Public API index](../../../API.md)
 - [Core Catalog category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/catalog/materials.ts#L50`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/catalog/materials.ts#L50)
+- Source [`core/src/catalog/materials.ts#L50`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/catalog/materials.ts#L50)
 
 <!-- END GENERATED -->

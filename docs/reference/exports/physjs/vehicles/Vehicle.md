@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:252`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/vehicle.ts#L252)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/vehicle.ts:298`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/vehicle.ts#L298)
 
 **Usage**
 
@@ -42,6 +42,8 @@ interface Vehicle
 - `readonly shaftDrive?: VehicleShaftDrive` — *Unverified: no doc comment*
 <a id="member-struts"></a>
 - `readonly struts?: readonly VehicleStrut[]` — Present for a vehicle with physical suspension. Wheel order follows telemetry.
+<a id="member-rockerbogie"></a>
+- `readonly rockerBogie?: VehicleRockerBogie` — Present for a 6-wheel rover with physical rocker-bogie linkage and differential bar.
 <a id="member-rack"></a>
 - `readonly rack?: VehicleSteeringRack` — The front rack, when physical steering is enabled.
 <a id="member-state"></a>
@@ -49,13 +51,13 @@ interface Vehicle
 
 ## See Also
 
-[`applyVehicle`](applyVehicle.md) · [`createVehicle`](createVehicle.md) · [`CVTVehicleOptions`](CVTVehicleOptions.md) · [`getVehicleState`](getVehicleState.md) · [`setVehicleState`](setVehicleState.md) · [`VehicleInput`](VehicleInput.md)
+[`applyVehicle`](applyVehicle.md) · [`createVehicle`](createVehicle.md) · [`CVTVehicleOptions`](CVTVehicleOptions.md) · [`getVehicleState`](getVehicleState.md) · [`MultiAxleVehicleOptions`](MultiAxleVehicleOptions.md) · [`setVehicleState`](setVehicleState.md)
 
 ## Reference
 
 - [Public API index](../../../API.md)
 - [Vehicles category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/vehicle.ts#L252`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/vehicle.ts#L252)
+- Source [`functions/src/vehicle.ts#L298`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/vehicle.ts#L298)
 
 <!-- END GENERATED -->

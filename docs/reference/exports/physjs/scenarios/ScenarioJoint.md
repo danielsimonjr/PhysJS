@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:204`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/scenario.ts#L204)
+**Kind:** interface · **Entry:** `.` · **Source:** [`functions/src/scenario.ts:209`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/scenario.ts#L209)
 
 **Usage**
 
@@ -160,6 +160,8 @@ interface ScenarioJoint
 - `readonly twistLimits?: NumericInput` — *Unverified: no doc comment*
 <a id="member-type"></a>
 - `readonly type: "fixed" | "distance" | "rope" | "screw" | "spring" | "motor" | "mover" | "pogo" | "generic" | "hinge" | "universal" | "spherical" | "pulley" | "gear" | "rackPinion" | "filter" | ... 7 more ... | "p...` — Joint type: one of `JOINT_TYPES`.
+<a id="member-userdata"></a>
+- `readonly userData?: unknown` — Optional application metadata associated with this joint.
 <a id="member-enabled"></a>
 - `readonly enabled?: boolean` — Whether the joint participates in stepping and body-pair exclusion. Defaults to true.
 <a id="member-springmodel"></a>
@@ -190,6 +192,6 @@ interface ScenarioJoint
 - [Public API index](../../../API.md)
 - [Scenarios category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/scenario.ts#L204`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/scenario.ts#L204)
+- Source [`functions/src/scenario.ts#L209`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/scenario.ts#L209)
 
 <!-- END GENERATED -->

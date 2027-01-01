@@ -1,6 +1,6 @@
 {
   "usage": "sampleShapeMotion(m, fraction)",
-  "definition": "`sampleShapeMotion(m, fraction)` evaluates the world position in metres and orientation of a `ShapeMotion` at a normalized fraction of the full supplied motion, along the same rigid or curved path that [`timeOfImpact`](timeOfImpact.md) sweeps.",
+  "definition": "`sampleShapeMotion(m, fraction)` evaluates the world position in metres and orientation of a `ShapeMotion` at a normalized fraction of the full supplied motion, along the same rigid or curved path that `timeOfImpact` sweeps.",
   "details": [
     "`fraction` is a normalized sweep parameter in [0, 1]: 0 is the supplied pose and 1 is the final pose, matching the `fraction` reported by [`timeOfImpact`](timeOfImpact.md). A non-finite or out-of-range fraction throws `RangeError` before the motion is validated.",
     "Returns `{ position, rotation }`: `position` is the world position of the shape origin in metres and has 2 components for a 2-D shape and 3 for a 3-D shape; `rotation` is `[angle]` in radians about +z in 2-D, or a normalized `[w, x, y, z]` quaternion in 3-D. A positive angle turns +x toward +y. The 2-D angle is wrapped into [-π, π), so an exact half turn is reported as -π. The sign of the quaternion is not made canonical: `q` and `-q` are the same orientation.",

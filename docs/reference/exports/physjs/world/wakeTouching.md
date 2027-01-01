@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/wake.ts:42`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/wake.ts#L42)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/world/wake.ts:42`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/wake.ts#L42)
 
 **Usage**
 
@@ -39,6 +39,6 @@ function wakeTouching(world: World, body: BodyHandle, options?: WakeTouchingOpti
 - [Public API index](../../../API.md)
 - [World category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/world/wake.ts#L42`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/world/wake.ts#L42)
+- Source [`functions/src/world/wake.ts#L42`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/world/wake.ts#L42)
 
 <!-- END GENERATED -->

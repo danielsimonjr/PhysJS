@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/body.ts:14`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/types/body.ts#L14)
+**Kind:** interface · **Entry:** `.` · **Source:** [`core/src/types/body.ts:14`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/body.ts#L14)
 
 **Usage**
 
@@ -58,6 +58,8 @@ interface BodyDescriptor
 - `angularDamping?: number` — Angular damping coefficient, 1/s, at least 0.
 <a id="member-gravityscale"></a>
 - `gravityScale?: number` — Multiplier on world gravity for this body. 0 is weightless; negative inverts.
+<a id="member-userdata"></a>
+- `userData?: unknown` — Optional application metadata associated with this body.
 
 ## See Also
 
@@ -68,6 +70,6 @@ interface BodyDescriptor
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/body.ts#L14`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/types/body.ts#L14)
+- Source [`core/src/types/body.ts#L14`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/body.ts#L14)
 
 <!-- END GENERATED -->

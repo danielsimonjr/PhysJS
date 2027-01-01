@@ -4,7 +4,7 @@
 
 <!-- BEGIN GENERATED (api-docs-gen) -->
 
-74 public exports in category **Dynamics**.
+78 public exports in category **Dynamics**.
 
 | Export | Kind | Description |
 | --- | --- | --- |
@@ -45,8 +45,10 @@
 | [`ExplosionHit`](ExplosionHit.md) | interface | One shape impulse applied by {@link applyExplosion}. |
 | [`ExplosionOptions`](ExplosionOptions.md) | interface | Options for {@link applyExplosion}. |
 | [`getBodyMassProperties`](getBodyMassProperties.md) | function | `getBodyMassProperties(world, body)` returns a `BodyMassProperties` record: the mass, the principal moments, and the world-frame response of |
+| [`getForce`](getForce.md) | function | Reads the pending one-step force accumulator, N (`[fx, fy]` in 2-D). |
 | [`getPersistentLoad`](getPersistentLoad.md) | function | `getPersistentLoad(world, body)` returns `{ force, torque }`: copies of the persistent world-frame force, in N, and torque, in N m, of `body |
 | [`getRayVehicleState`](getRayVehicleState.md) | function | `getRayVehicleState(car)` returns a copy of the settings and the rolling history of a ray vehicle, without the chassis handle. |
+| [`getTorque`](getTorque.md) | function | Reads the pending one-step torque accumulator, N m (`[tz]` in 2-D). |
 | [`IslandJob`](IslandJob.md) | interface | Structured-clone messages keep shared SolverBody references within a job. |
 | [`IslandResult`](IslandResult.md) | interface | Result of partitioning the active dynamics into islands. |
 | [`isSleeping`](isSleeping.md) | function | `isSleeping(world, body)` returns `true` when the body is asleep, and `false` if not. |
@@ -67,6 +69,8 @@
 | [`RayVehicleWheel`](RayVehicleWheel.md) | interface | *Unverified: no doc comment* |
 | [`RayVehicleWheelOptions`](RayVehicleWheelOptions.md) | interface | *Unverified: no doc comment* |
 | [`RayWheel`](RayWheel.md) | interface | Wheel modeled with a suspension ray. |
+| [`resetForces`](resetForces.md) | function | Clears the pending one-step force accumulator on `body`. |
+| [`resetTorques`](resetTorques.md) | function | Clears the pending one-step torque accumulator on `body`. |
 | [`setPersistentLoad`](setPersistentLoad.md) | function | `setPersistentLoad(world, body, load, wake?)` replaces the persistent force and torque of a dynamic body. Each later `step` applies them whi |
 | [`setRayVehicleState`](setRayVehicleState.md) | function | `setRayVehicleState(car, state)` replaces the settings and the rolling history of a ray vehicle with a record from `getRayVehicleState`. The |
 | [`setRayVehicleWheel`](setRayVehicleWheel.md) | function | `setRayVehicleWheel(car, index, changes)` changes settings of one wheel of a ray vehicle. The rolling angle of the wheel stays. |

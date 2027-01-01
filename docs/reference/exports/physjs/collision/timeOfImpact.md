@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shape-pair.ts:421`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/shape-pair.ts#L421)
+**Kind:** function · **Entry:** `.` · **Source:** [`functions/src/collision/shape-pair.ts:421`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/shape-pair.ts#L421)
 
 **Usage**
 
@@ -382,7 +382,7 @@ undefined
 0
 ```
 
-After an initial penetration, the later hit can be late. This circle starts 0.25 m deep, which the default query reports at fraction 0. It then clears the other circle and touches it again at fraction (2 + sqrt(2)) / 4, about 0.8536. The query reports a later fraction, with the shapes already overlapped. A second query over the second half of the path starts clear and finds the correct contact.
+After an initial penetration, the later hit can be late. This circle starts 0.25 m deep, which the default query reports at fraction 0. It then clears the other circle and touches it again at fraction (2 + sqrt(2)) / 4, about 0.8536. The query reports a later fraction, with the shapes already overlapped. A second query over the second half of the path starts clear and finds the correct contact. See [PhysJS #260](https://github.com/danielsimonjr/PhysJS/issues/260) and [PhysJS #266](https://github.com/danielsimonjr/PhysJS/issues/266).
 
 **In[15]:=**
 ```ts
@@ -421,6 +421,6 @@ See [`castShapePair`](castShapePair.md) for fixed-orientation sweeps in seconds 
 - [Public API index](../../../API.md)
 - [Collision category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/collision/shape-pair.ts#L421`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/collision/shape-pair.ts#L421)
+- Source [`functions/src/collision/shape-pair.ts#L421`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/collision/shape-pair.ts#L421)
 
 <!-- END GENERATED -->

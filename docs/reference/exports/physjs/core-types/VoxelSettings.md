@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:182`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/types/collider.ts#L182)
+**Kind:** type · **Entry:** `.` · **Source:** [`core/src/types/collider.ts:187`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/collider.ts#L187)
 
 **Usage**
 
@@ -39,6 +39,7 @@ type VoxelSettings = Omit<
   | 'cornerPolicy'
   | 'ghostBefore'
   | 'ghostAfter'
+  | 'userData'
 >;
 ```
 
@@ -51,6 +52,6 @@ type VoxelSettings = Omit<
 - [Public API index](../../../API.md)
 - [Core Types category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`core/src/types/collider.ts#L182`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/core/src/types/collider.ts#L182)
+- Source [`core/src/types/collider.ts#L187`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/core/src/types/collider.ts#L187)
 
 <!-- END GENERATED -->

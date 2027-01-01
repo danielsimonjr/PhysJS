@@ -6,7 +6,7 @@
 
 **Package:** [`@danielsimonjr/physjs`](https://www.npmjs.com/package/@danielsimonjr/physjs)
 
-**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/fmi/schedule.ts:496`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/fmi/schedule.ts#L496)
+**Kind:** type · **Entry:** `.` · **Source:** [`functions/src/fmi/schedule.ts:496`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/fmi/schedule.ts#L496)
 
 **Usage**
 
@@ -39,6 +39,6 @@ type Fmi3ScheduledSession = ReturnType<typeof startFmi3ScheduledExecution>;
 - [Public API index](../../../API.md)
 - [FMI category index](index.md)
 - [`@danielsimonjr/physjs` on npm](https://www.npmjs.com/package/@danielsimonjr/physjs)
-- Source [`functions/src/fmi/schedule.ts#L496`](https://github.com/danielsimonjr/PhysJS/blob/64cc4ec349bb72382bc6f2fa7a79356782bc45ac/functions/src/fmi/schedule.ts#L496)
+- Source [`functions/src/fmi/schedule.ts#L496`](https://github.com/danielsimonjr/PhysJS/blob/bb85edeb38647e925f465c3caf85916799778a55/functions/src/fmi/schedule.ts#L496)
 
 <!-- END GENERATED -->

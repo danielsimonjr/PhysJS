@@ -1,0 +1,47 @@
+{
+  "usage": "trackBogieHydraulicAttachment(world, bogie, referenceLength)",
+  "definition": "`trackBogieHydraulicAttachment(world, bogie, referenceLength)` builds a `HydraulicAttachment` connecting a sprung walking-beam `TrackBogie` pivot (`bodyB`) to a fixed chassis pin (`bodyA`) located `referenceLength` metres above the unloaded pivot along the suspension axis.",
+  "details": [
+    "Requires a sprung walking-beam bogie (`LinY` limits and `localSecondaryA` present on `bogie.pivot`); a bogie without `suspension` (a rigid hinge or torsion-only pivot) throws `RangeError(\"hydraulic strut requires a sprung bogie\")`.",
+    "Requires `referenceLength` to be strictly greater than `-limits[0]` (the maximum upward compression travel) so the hydraulic cylinder cannot invert at full bump (`RangeError(\"hydraulic length too short for bogie compression\")`).",
+    "Returns `{ bodyA, bodyB, anchorA, anchorB, referenceLength }` ready to pass to `getHydraulicMotion` or `applyHydraulicActuator`, or to use as the `attachment` of a `stepHydraulicWorld` drive, with positive hydraulic stroke corresponding to downward suspension extension."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createArticulatedTrack, createWorld, getHydraulicMotion, trackBogieHydraulicAttachment } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Create a vertical hydraulic strut attachment on a sprung bogie and read its initial zero stroke with `getHydraulicMotion`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  bogie: {\n    mass: 15,\n    inertia: [0.5, 0.5, 0.5],\n    limits: [-0.35, 0.35],\n    suspension: { stiffness: 18000, damping: 900, preload: 600, limits: [-0.08, 0.08] },\n    torsion: { stiffness: 400, damping: 20, preload: 25 }\n  }\n});\nconst att = trackBogieHydraulicAttachment(world, track.bogies[0], 0.4);\nconst motion = getHydraulicMotion(world, att);\nassert.equal(att.bodyA, chassis);\nassert.equal(att.bodyB, track.bogies[0].body);\nassert.equal(att.referenceLength, 0.4);\nassert.ok(Math.abs(motion.stroke) < 1e-12);\nconsole.log(att.referenceLength, Number(motion.stroke.toFixed(4)));",
+      "executed": true,
+      "output": "0.4 0"
+    },
+    {
+      "section": "Scope",
+      "description": "The fixed anchor `anchorA` sits exactly `referenceLength` above the pivot along `+Y`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  bogie: {\n    mass: 15,\n    inertia: [0.5, 0.5, 0.5],\n    limits: [-0.35, 0.35],\n    suspension: { stiffness: 18000, damping: 900, preload: 600, limits: [-0.08, 0.08] },\n    torsion: { stiffness: 400, damping: 20, preload: 25 }\n  }\n});\nconst a1 = trackBogieHydraulicAttachment(world, track.bogies[0], 0.3);\nconst a2 = trackBogieHydraulicAttachment(world, track.bogies[0], 0.5);\nassert.ok(Math.abs((a2.anchorA[1] - a1.anchorA[1]) - 0.2) < 1e-12);\nconsole.log(Number((a2.anchorA[1] - a1.anchorA[1]).toFixed(4)));",
+      "executed": true,
+      "output": "0.2"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The returned `anchorB` is a fresh copy independent of the internal joint record.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst track = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  bogie: {\n    mass: 15,\n    inertia: [0.5, 0.5, 0.5],\n    limits: [-0.35, 0.35],\n    suspension: { stiffness: 18000, damping: 900, preload: 600, limits: [-0.08, 0.08] },\n    torsion: { stiffness: 400, damping: 20, preload: 25 }\n  }\n});\nconst att = trackBogieHydraulicAttachment(world, track.bogies[0], 0.4);\natt.anchorB[0] = 99;\nconst fresh = trackBogieHydraulicAttachment(world, track.bogies[0], 0.4);\nassert.notEqual(fresh.anchorB[0], 99);\nconsole.log(fresh.anchorB[0] !== 99);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling on an unsprung hinge bogie or passing `referenceLength <= -limits[0]` throws `RangeError`.",
+      "input": "const articOpts = {\n  center: [0, -0.3, 0],\n  pitch: 0.25,\n  teeth: 8,\n  straightShoes: 8,\n  width: 0.35,\n  thickness: 0.04,\n  shoeMass: 3,\n  wheelMass: 12,\n  friction: 0.8\n};\nconst world = createWorld({ dims: 3, gravity: [0, 0, 0] });\nconst chassis = addBody(world, { type: 'static', position: [0, 1, 0] });\nconst sprung = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  roadWheels: 2,\n  bogie: {\n    mass: 15,\n    inertia: [0.5, 0.5, 0.5],\n    limits: [-0.35, 0.35],\n    suspension: { stiffness: 18000, damping: 900, preload: 600, limits: [-0.08, 0.08] },\n    torsion: { stiffness: 400, damping: 20, preload: 25 }\n  }\n});\nconst rigid = createArticulatedTrack(world, chassis, {\n  ...articOpts,\n  center: [1, -0.3, 0],\n  roadWheels: 2,\n  bogie: { mass: 15, inertia: [0.5, 0.5, 0.5], limits: [-0.35, 0.35] }\n});\nconst errs = [];\nfor (const fn of [\n  () => trackBogieHydraulicAttachment(world, sprung.bogies[0], 0.05),\n  () => trackBogieHydraulicAttachment(world, rigid.bogies[0], 0.4)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`getHydraulicMotion`](getHydraulicMotion.md) and [`applyHydraulicActuator`](applyHydraulicActuator.md) to drive the attachment, and [`getTrackBogieState`](getTrackBogieState.md) for bogie telemetry.",
+  "seeAlso": [
+    "getHydraulicMotion",
+    "applyHydraulicActuator",
+    "getTrackBogieState",
+    "setTrackBogiePreload"
+  ]
+}

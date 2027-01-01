@@ -1,0 +1,48 @@
+{
+  "usage": "createTrackedVehicle(world, chassis, options)",
+  "definition": "`createTrackedVehicle(world, chassis, options)` constructs a detached continuous-belt tracked vehicle controller (`TrackedVehicle`) bound to a dynamic 3-D `chassis` (`+Y` up, `+Z` forward), initializing left and right sprocket states, loop length, shoe pitch, and an optional shared limited-slip driveline or massless mapped powertrain.",
+  "details": [
+    "Requires a 3-D world (`world.dims === 3`) and a dynamic `chassis` with positive mass (`RangeError` otherwise).",
+    "Validates positive `track`, `wheelbase`, `radius`, `width` (`width <= track`), `restLength`, `stiffness`, `inertia`; non-negative `damping`, `friction`, `longitudinal`, `lateral`, `maxDriveTorque`, `maxBrakeTorque`; finite `anchorY`; and integer `shoeCount >= 4`.",
+    "Computes `loopLength = 2 * (wheelbase + pi * radius)` and `pitch = loopLength / shoeCount`, and initializes `left` and `right` `angularVelocity` from chassis forward velocity at each track's lower run divided by `radius`.",
+    "Optional `driveline` is `{ maxBias >= 1, powertrain? }`. A supplied `powertrain` (mapped or CVT options) must not set `automatic.clutchTorque`, else `RangeError(\"track differential requires a massless powertrain\")`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { addBody, createTrackedVehicle, createWorld } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Create a tracked vehicle on a dynamic 3-D chassis and inspect `loopLength`, `pitch`, and initial track states.",
+      "input": "const trackedOpts = {\n  track: 2.0,\n  wheelbase: 3.0,\n  anchorY: -0.2,\n  radius: 0.3,\n  width: 0.45,\n  shoeCount: 24,\n  restLength: 0.3,\n  stiffness: 60000,\n  damping: 5000,\n  friction: 0.9,\n  longitudinal: 12000,\n  lateral: 16000,\n  inertia: 6,\n  maxDriveTorque: 4000,\n  maxBrakeTorque: 6000\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 6000, inertia: [5000, 8000, 4000], position: [0, 1, 0] });\nconst veh = createTrackedVehicle(world, chassis, trackedOpts);\nconst expectedLoop = 2 * (3.0 + Math.PI * 0.3);\nassert.ok(Math.abs(veh.loopLength - expectedLoop) < 1e-12);\nassert.ok(Math.abs(veh.pitch - expectedLoop / 24) < 1e-12);\nassert.equal(veh.left.distance, 0);\nassert.equal(veh.time, 0);\nconsole.log(Number(veh.loopLength.toFixed(4)), Number(veh.pitch.toFixed(4)), veh.time);",
+      "executed": true,
+      "output": "7.885 0.3285 0"
+    },
+    {
+      "section": "Scope",
+      "description": "Configure a shared limited-slip `driveline` with a massless automatic `powertrain`.",
+      "input": "const trackedOpts = {\n  track: 2.0,\n  wheelbase: 3.0,\n  anchorY: -0.2,\n  radius: 0.3,\n  width: 0.45,\n  shoeCount: 24,\n  restLength: 0.3,\n  stiffness: 60000,\n  damping: 5000,\n  friction: 0.9,\n  longitudinal: 12000,\n  lateral: 16000,\n  inertia: 6,\n  maxDriveTorque: 4000,\n  maxBrakeTorque: 6000\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, { type: 'dynamic', mass: 6000, inertia: [5000, 8000, 4000], position: [0, 1, 0] });\nconst veh = createTrackedVehicle(world, chassis, {\n  ...trackedOpts,\n  driveline: {\n    maxBias: 2.5,\n    powertrain: {\n      torqueCurve: [[800, 300], [3000, 450]],\n      gears: [4.0, 2.2],\n      reverseRatio: 4.0,\n      finalDrive: 3.5,\n      efficiency: 0.9,\n      automatic: { closedThrottle: [[800, -20], [3000, -60]], shiftBands: [[1000, 2400], [1200, 2800]] }\n    }\n  }\n});\nassert.equal(veh.powertrain.state.gear, 1);\nassert.equal(veh.options.driveline.maxBias, 2.5);\nconsole.log(veh.powertrain.state.gear, veh.options.driveline.maxBias);",
+      "executed": true,
+      "output": "1 2.5"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "If the chassis starts moving forward at `3 m/s`, both sprockets initialize to `3 / radius = 10 rad/s`.",
+      "input": "const trackedOpts = {\n  track: 2.0,\n  wheelbase: 3.0,\n  anchorY: -0.2,\n  radius: 0.3,\n  width: 0.45,\n  shoeCount: 24,\n  restLength: 0.3,\n  stiffness: 60000,\n  damping: 5000,\n  friction: 0.9,\n  longitudinal: 12000,\n  lateral: 16000,\n  inertia: 6,\n  maxDriveTorque: 4000,\n  maxBrakeTorque: 6000\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst chassis = addBody(world, {\n  type: 'dynamic', mass: 6000, inertia: [5000, 8000, 4000],\n  position: [0, 1, 0], linearVelocity: [0, 0, 3]\n});\nconst veh = createTrackedVehicle(world, chassis, trackedOpts);\nassert.ok(Math.abs(veh.left.angularVelocity - 10) < 1e-12);\nassert.ok(Math.abs(veh.right.angularVelocity - 10) < 1e-12);\nconsole.log(veh.left.angularVelocity, veh.right.angularVelocity);",
+      "executed": true,
+      "output": "10 10"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Overlapping track widths (`width > track`), fewer than 4 shoes, or a static chassis throws `RangeError`.",
+      "input": "const trackedOpts = {\n  track: 2.0,\n  wheelbase: 3.0,\n  anchorY: -0.2,\n  radius: 0.3,\n  width: 0.45,\n  shoeCount: 24,\n  restLength: 0.3,\n  stiffness: 60000,\n  damping: 5000,\n  friction: 0.9,\n  longitudinal: 12000,\n  lateral: 16000,\n  inertia: 6,\n  maxDriveTorque: 4000,\n  maxBrakeTorque: 6000\n};\nconst world = createWorld({ dims: 3, gravity: [0, -9.81, 0] });\nconst dyn = addBody(world, { type: 'dynamic', mass: 6000, inertia: [5000, 8000, 4000], position: [0, 1, 0] });\nconst stat = addBody(world, { type: 'static' });\nconst errs = [];\nfor (const fn of [\n  () => createTrackedVehicle(world, dyn, { ...trackedOpts, width: 2.5 }),\n  () => createTrackedVehicle(world, dyn, { ...trackedOpts, shoeCount: 3 }),\n  () => createTrackedVehicle(world, stat, trackedOpts)\n]) {\n  try { fn(); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`applyTrackedVehicle`](applyTrackedVehicle.md) to step the tracks, [`trackShoePoses`](trackShoePoses.md) to sample belt shoe geometry, and [`createArticulatedTrack`](createArticulatedTrack.md) for rigid-body articulated tracks.",
+  "seeAlso": [
+    "applyTrackedVehicle",
+    "trackShoePoses",
+    "trackDifferential",
+    "createArticulatedTrack"
+  ]
+}

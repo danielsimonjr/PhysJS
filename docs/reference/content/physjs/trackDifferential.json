@@ -1,0 +1,46 @@
+{
+  "usage": "trackDifferential(input)",
+  "definition": "`trackDifferential(input)` evaluates one analytical speed-sensitive limited-slip torque split and skid-steering modulation across left and right tracked sprockets with no hidden history.",
+  "details": [
+    "Requires finite `leftSpeed`, `rightSpeed` (rad/s, forward positive), finite `torque` (N m), `maxBias >= 1` (`1` = open differential), `steering` in `[-1, 1]` (positive toward `+X`, reducing right torque), and optional boolean `gyration` (reverses inner torque when `|steering| > 0.5`).",
+    "Computes `ramp = clamp((|leftSpeed - rightSpeed| - 0.25) * 4, 0, 1)` and `bias = 1 + (maxBias - 1) * ramp`. Assigns the larger share `torque * bias / (1 + bias)` to the slower-magnitude shaft (`|leftSpeed| < |rightSpeed|` favors left; on equal magnitudes, including equal and opposite speeds, the right shaft gets the larger share), then scales the inner side by `1 - |steering| * (gyration ? 2 : 1)`.",
+    "Returns `{ speed, bias, inputTorque, leftTorque, rightTorque, inputPower, outputPower }` where `speed = 0.5 * (leftSpeed + rightSpeed)`, `inputPower = torque * speed`, and `outputPower = leftTorque * leftSpeed + rightTorque * rightSpeed`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { trackDifferential } from '@danielsimonjr/physjs';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Split torque across two sprockets moving at different speeds with a 3:1 maximum bias and no steering.",
+      "input": "const out = trackDifferential({\n  maxBias: 3,\n  leftSpeed: 2,\n  rightSpeed: 4,\n  torque: 400,\n  steering: 0\n});\nassert.equal(out.speed, 3);\nassert.equal(out.bias, 3);\nassert.equal(out.leftTorque, 300);\nassert.equal(out.rightTorque, 100);\nconsole.log(out.bias, out.leftTorque, out.rightTorque);",
+      "executed": true,
+      "output": "3 300 100"
+    },
+    {
+      "section": "Scope",
+      "description": "With `gyration: true` and full right steering (`steering: 1`), the inner right sprocket reverses torque (`factor = -1`).",
+      "input": "const out = trackDifferential({\n  maxBias: 1,\n  leftSpeed: 2,\n  rightSpeed: 2,\n  torque: 400,\n  steering: 1,\n  gyration: true\n});\nassert.equal(out.leftTorque, 200);\nassert.equal(out.rightTorque, -200);\nconsole.log(out.leftTorque, out.rightTorque);",
+      "executed": true,
+      "output": "200 -200"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "An open differential (`maxBias: 1`) with zero steering splits torque equally, so `outputPower` equals `inputPower` up to floating-point rounding (exactly for these values).",
+      "input": "const out = trackDifferential({\n  maxBias: 1,\n  leftSpeed: 1,\n  rightSpeed: 5,\n  torque: 200,\n  steering: 0\n});\nassert.equal(out.leftTorque, 100);\nassert.equal(out.rightTorque, 100);\nassert.equal(out.outputPower, out.inputPower);\nassert.equal(out.outputPower, 600);\nconsole.log(out.leftTorque, out.rightTorque, out.outputPower);",
+      "executed": true,
+      "output": "100 100 600"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`maxBias < 1`, `|steering| > 1`, or non-boolean `gyration` throws immediately.",
+      "input": "const base = { maxBias: 2, leftSpeed: 1, rightSpeed: 1, torque: 100, steering: 0 };\nconst errs = [];\nfor (const inp of [\n  { ...base, maxBias: 0.5 },\n  { ...base, steering: 1.5 },\n  { ...base, gyration: 'yes' }\n]) {\n  try { trackDifferential(inp); } catch (e) { errs.push(e.name); }\n}\nassert.deepEqual(errs, ['RangeError', 'RangeError', 'TypeError']);\nconsole.log(JSON.stringify(errs));",
+      "executed": true,
+      "output": "[\"RangeError\",\"RangeError\",\"TypeError\"]"
+    }
+  ],
+  "seeAlsoText": "See [`createTrackedVehicle`](createTrackedVehicle.md) and [`applyTrackedVehicle`](applyTrackedVehicle.md) to use the differential in a tracked vehicle.",
+  "seeAlso": [
+    "createTrackedVehicle",
+    "applyTrackedVehicle",
+    "createTrackDrive"
+  ]
+}
